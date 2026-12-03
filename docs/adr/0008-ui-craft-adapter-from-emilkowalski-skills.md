@@ -28,8 +28,8 @@ The owner chose on 2026-12-03 to include web guidance. That narrows the 2026-10-
 
 ## What the source gets wrong, and hStack does not copy
 
-- **Motion springs set by `duration`.** The animate, gestures (line 69) and apple-design skills write a Motion spring with `type: "spring"`, `duration` and `bounce` and say it keeps velocity when interrupted. Motion documents that a spring set with `duration` lasts exactly that long and ignores velocity, and its changelog (12.34.3) stops velocity reaching such a spring. hStack uses `visualDuration` and `bounce`, and a test rejects the pattern anywhere under `plugin/`.
-- **A drag dismiss at about 40 to 50 percent of travel.** Vaul, a drawer by the source's own author, dismisses at a quarter of the drawer's size or a release faster than 0.4 px/ms (`src/constants.ts`). hStack cites Vaul's values with their source.
+- **Motion springs set by `duration`.** The animate, gestures (line 69) and apple-design skills write a Motion spring with `type: "spring"`, `duration` and `bounce` and say it keeps velocity when interrupted. Motion documents that a spring set with `duration` lasts exactly that long and ignores velocity. From 12.34.3 a spring with `bounce` was time-defined too and started from rest, until 14.12.0 let a `visualDuration` and `bounce` spring take velocity again. A `visualDuration` without `bounce` is skipped for the default physics. hStack uses `visualDuration` and `bounce` on 14.12.0 or later and stiffness, damping and mass below it, and a test rejects a `duration` spring, or a `visualDuration` spring with no `bounce`, anywhere under `plugin/`.
+- **A drag dismiss at about 40 to 50 percent of travel.** Vaul, a drawer by the source's own author, dismisses at a quarter of the drawer's size or a drag averaging faster than 0.4 px/ms (v1.1.2). hStack cites Vaul's values with their source and units.
 - **A 300 ms tap delay as a standing cost.** A browser delays a click only while it waits for a possible double-tap zoom, and `touch-action: manipulation` removes that wait (MDN). hStack leaves the claim out.
 - **Copied tables.** The frequency and duration tables sit in three or four skills and have already drifted apart. hStack keeps one copy of each value, and a test holds each to one file.
 - **A canned first reply that then waits for a question.** It spends a turn and conflicts with the router's Never Block on the Human.
@@ -44,5 +44,5 @@ The owner chose on 2026-12-03 to include web guidance. That narrows the 2026-10-
 ## Consequences
 
 - This is source and static checks only. Whether a run reaches the adapter from the router line, and whether a feel check is recorded as the page says, is unobserved.
-- Library values carry their source and the date they were read. Vaul's release is not pinned. Whether Compose honours the device's animator duration scale is unverified, so the Compose reference says to observe it on the target.
+- Library values carry their source and the version or date they were read. Vaul's values are pinned to v1.1.2. Current Compose reads the device's animator duration scale (androidx-main `WindowRecomposer.android.kt`), and an older version may not, so the Compose reference says to check the version and observe it on the target.
 - A later UI reference adds a row to the adapter's table and its adapted files to the notice.
