@@ -58,9 +58,9 @@ Done when every variant has a name and a direction, and no two directions match.
 - Offer replay only when some variant animates.
 
 On SwiftUI, UIKit or Compose, the analog is a debug-only segmented control that
-floats over the screen, with the selection also read from a launch argument so a
-relaunch opens the same variant. This analog is unobserved: no hStack run has
-built or driven it, so record it as a gap until one does.
+floats over the screen, or a launch argument that picks the variant, so a
+relaunch opens the same one. This analog is unobserved: no hStack run has built
+or driven it, so record it as a gap until one does.
 
 ## Verify
 
@@ -101,3 +101,7 @@ Once a variant wins, promote it: hand its direction to Feature for the real
 build, on the consumer's conventions and tokens, as the playbook says. Then
 delete the other variants and the switcher, unless the user asks to keep them,
 and confirm nothing in production source imports from the scratch folder.
+
+Record the pick and the user's reason, in their own words, as a
+[taste signal](ui-taste.md). The variants passed over are rejections. When the
+user gave no reason, the reason is unknown: never fill it in.

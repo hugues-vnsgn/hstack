@@ -13,6 +13,8 @@ PLUGIN = ROOT / 'plugin'
 ADAPTER = PLUGIN / 'adapters/ui.md'
 REFERENCES = PLUGIN / 'skills/hugues-mode/references'
 VARIANTS = REFERENCES / 'ui-variants.md'
+TASTE = REFERENCES / 'ui-taste.md'
+SKILLS = PLUGIN / 'skills'
 PROTOTYPE = PLUGIN / 'skills/hugues-mode/playbooks/prototype.md'
 NOTICE = PLUGIN / 'adapters/ui-LICENSE'
 ADR = next((ROOT / 'docs/adr').glob('0008-*.md'))
@@ -86,6 +88,51 @@ class UiVariants(unittest.TestCase):
         for path in sorted(PROTOTYPE.parent.glob('*.md')):
             with self.subTest(playbook=path.name):
                 self.assertNotIn('ui-variants', path.read_text())
+
+
+class UiTaste(unittest.TestCase):
+    def test_the_adapter_sends_ui_corrections_and_a_variant_pick_to_the_taste_reference(self):
+        rows = adapter_rows()
+        target = '../skills/hugues-mode/references/ui-taste.md'
+        self.assertIn(target, rows)
+        self.assertIn('correction', rows[target])
+        self.assertEqual((ADAPTER.parent / target).resolve(), TASTE)
+        self.assertTrue(TASTE.is_file())
+        self.assertIn('correction', check_core.section(ADAPTER.read_text(), 'Applicability'))
+        self.assertIn(TASTE, links(VARIANTS, check_core.section(VARIANTS.read_text(), 'After the pick')))
+
+    def test_taste_rules_never_invent_a_reason_and_wait_for_the_users_approval(self):
+        text = TASTE.read_text()
+        for fact in ['explicit correction', 'silent edit', 'repeated nudge', 'revert',
+                     'confirmed non-obvious choice', '*inferred*', 'class of components', 'stricter',
+                     '`DESIGN.md`', '`AGENTS.md`', '`prune`']:
+            with self.subTest(fact=fact):
+                self.assertIn(fact, text)
+        self.assertRegex(text, r'<!-- \d{4}-\d{2}-\d{2}: "[^"]+" -->')
+        gate = check_core.section(text, 'Propose, then stop')
+        self.assertIn(SKILLS / 'reflect/SKILL.md', links(TASTE, gate))
+        self.assertRegex(gate, r"stop and wait for the user's approval before\s+writing anything")
+        mining = next(block for block in text.split('\n\n') if 'transcript' in block)
+        self.assertIn(SKILLS / 'recall/SKILL.md', links(TASTE, mining))
+        self.assertIn('host-special-skills.md#scoped-history', mining)
+        for path in ['.claude/projects', '.codex/', '.cursor/projects']:
+            with self.subTest(host_path=path):
+                self.assertNotIn(path, text)
+        check = next(block for block in text.split('\n\n') if 'lint' in block)
+        self.assertIn(SKILLS / 'principle-encode-lessons-in-structure/SKILL.md', links(TASTE, check))
+
+    def test_the_notice_the_adr_and_the_payload_name_the_taste_reference(self):
+        self.assertEqual(recorded(TASTE), {'notice': True, 'adr': True, 'inventory': True, 'payload': True})
+
+    def test_reflect_and_recall_keep_their_bytes_and_name_no_ui_reference(self):
+        # Reflect is an adapted port, so its receipt moves on reseal; these are its reviewed bytes.
+        reflect = SKILLS / 'reflect/SKILL.md'
+        self.assertEqual(hashlib.sha256(reflect.read_bytes()).hexdigest(),
+                         '0d6d220ca33f88f39cb50258fa1ef7c218cb1ea01e9d229c0267481768741f6d')
+        for path in [reflect, SKILLS / 'recall/SKILL.md', *sorted(PROTOTYPE.parent.glob('*.md'))]:
+            for name in ['ui-taste', 'DESIGN.md']:
+                with self.subTest(path=path.name, name=name):
+                    self.assertNotIn(name, path.read_text())
 
 
 if __name__ == '__main__':
