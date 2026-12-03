@@ -34,6 +34,7 @@ The owner chose on 2026-12-03 to include web guidance. That narrows the 2026-10-
 - **A 300 ms tap delay as a standing cost.** A browser delays a click only while it waits for a possible double-tap zoom, and `touch-action: manipulation` removes that wait (MDN). hStack leaves the claim out.
 - **Copied tables.** The frequency and duration tables sit in three or four skills and have already drifted apart. hStack keeps one copy of each value, and a test holds each to one file.
 - **A canned first reply that then waits for a question.** It spends a turn and conflicts with the router's Never Block on the Human.
+- **Report, then stop.** break-ui reports its findings and waits for the user to pick which to fix. In hStack the selected playbook decides whether a break is fixed now or reported, and a break with more than one right answer goes under Decisions with a recommendation, so a run never waits on the user (Never Block on the Human).
 
 ## Considered options
 

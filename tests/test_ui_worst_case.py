@@ -21,7 +21,8 @@ WEB_WORDS = r'\b(?:CSS|DOM|HTML|React|JSX|[Bb]rowsers?)\b'
 NATIVE_API = (r'\b(?:layoutPriority|truncationMode|monospacedDigit|lineLimit|fixedSize|redacted|ZStack|'
               r'dynamicTypeSize|layoutDirection|launchArguments|simctl|TextOverflow|Modifier|maxLines|'
               r'fontFeatureSettings|pluralStringResource|PreviewParameter\w*|BreakIterator|'
-              r'clearAndSetSemantics|ContentScale|isPseudoLocalesEnabled|screenrecord|adb)\b')
+              r'clearAndSetSemantics|ContentScale|isPseudoLocalesEnabled|screenrecord|adb|'
+              r'minimumScaleFactor|softWrap|TextAutoSize|BasicText)\b')
 NATIVE_PLATFORMS = r'\b(?:SwiftUI|UIKit|Swift|Compose|Jetpack|Kotlin|Android|iOS|Xcode|Simulator)\b'
 # Each value copied from emilkowalski/skills, web.dev or a platform's documentation, and the one file allowed to hold it.
 THRESHOLDS = {
@@ -49,8 +50,9 @@ class UiWorstCase(unittest.TestCase):
     def test_the_neutral_half_holds_the_method_the_catalog_the_truncation_policy_and_the_report(self):
         text = WORST_CASE.read_text()
         rules = section(WORST_CASE, 'Rules')
-        for rule in ['"no limit found"', 'at its boundary', 'never the component', 'across the first rows',
-                     '**Empty**', '**One**', '**Huge**', 'regression test']:
+        for rule in ['"no limit found"', 'a long value a real user could still enter', 'at its boundary',
+                     'never the component', 'across the first rows', '**Empty**', '**One**', '**Huge**',
+                     'A screen with no empty state is a finding', 'regression test']:
             with self.subTest(rule=rule):
                 self.assertIn(rule, rules)
         catalog = check_core.section(text, 'Catalog')
@@ -62,8 +64,16 @@ class UiWorstCase(unittest.TestCase):
                           'pseudo-locale']:
             with self.subTest(condition=condition):
                 self.assertIn(condition, rows['Environment'].lower())
-        policy = section(WORST_CASE, 'Truncate, wrap or clamp')
-        for line in ['Never truncate numbers', 'Middle-truncate', 'file names', 'paths']:
+        self.assertIn('Hostile', rows['Labels and copy'])
+        policy = check_core.section(text, 'Truncate, wrap or clamp')
+        middle = ' '.join(next(item for item in policy.split('\n- ') if '**Middle-truncate**' in item).split())
+        # Emails that share a domain differ at the start, so they are no example of middle truncation.
+        self.assertNotIn('email', middle)
+        for part in ['start and end both carry meaning', 'file names', 'paths', 'hashes']:
+            with self.subTest(middle=part):
+                self.assertIn(part, middle)
+        policy = ' '.join(policy.split())
+        for line in ['**Numbers stay whole.**', 'no room', 'compact form', 'never an ellipsis']:
             with self.subTest(policy=line):
                 self.assertIn(line, policy)
         report = section(WORST_CASE, 'Report')
@@ -73,18 +83,24 @@ class UiWorstCase(unittest.TestCase):
 
     def test_content_that_moves_fixes_causes_and_proves_them_with_a_recording(self):
         moves = section(WORST_CASE, 'Content that moves')
-        for rule in ['**Fix the cause.**', 'Never hide, fade or delay', 'asked for', 'lands late',
-                     '**Measure, then watch the recording.**', 'Submit', '"Saving…"',
+        for rule in ['**Fix the cause.**', 'Never hide, fade or delay the content', 'asked for', 'lands late',
+                     'unless the scroll position is held', '**Measure, then watch the recording.**', 'Submit',
+                     '"Saving…"', '| # | Severity | Where | What moved | Cause | Fix | Before and after |',
                      '**Mis-tap**', '**Jump**', '**Jitter**',
                      "[control-ui](../../control-ui/SKILL.md#cdp-capabilities)'s layout shift inspection",
                      'no layout-shift API', 'screen recording']:
             with self.subTest(rule=rule):
                 self.assertIn(rule, moves)
-        # The motion rules name a hidden layout jump as a removal hazard; both pages keep it a defect.
+        # Animating a change the user asked for is the motion rules' call; this section owns unasked-for movement,
+        # and the motion rules name a hidden layout jump as a removal hazard, so both pages keep it a defect.
+        self.assertIn('nobody asked for', moves)
+        self.assertIn('[UI motion](ui-motion.md#should-it-animate)', moves)
         self.assertIn('[UI motion](ui-motion.md#removing-motion)', moves)
 
     def test_the_native_table_gives_each_need_a_swiftui_and_a_compose_answer(self):
         table = check_core.section(WORST_CASE.read_text(), 'Native')
+        # API names were read in the documentation; no recipe was run on a target, and the page says so.
+        self.assertIn('No recipe here has been run on a target.', ' '.join(table.split()))
         rows = [[cell.strip() for cell in line.split('|')[1:-1]] for line in table.splitlines()
                 if line.startswith('| ')]
         self.assertEqual(rows[0], ['Need', 'SwiftUI', 'Compose'])
@@ -96,17 +112,23 @@ class UiWorstCase(unittest.TestCase):
         swiftui = ' '.join(row[1] for row in rows)
         compose = ' '.join(row[2] for row in rows)
         for name in ['`.layoutPriority(1)`', '`.truncationMode(.middle)`', '`.monospacedDigit()`',
-                     'String Catalog', '`#Preview', 'launch argument', '.accessibility5)',
-                     'Right-to-Left Pseudolanguage', 'Double-Length Pseudolanguage']:
+                     'String Catalog', '`#Preview', 'launch argument', '.accessibility5)', 'Double-Length',
+                     'Accented', 'Tall', 'Bounded String', 'Right-to-Left Pseudolanguage With Right-to-Left Strings',
+                     '`.fixedSize(horizontal: true, vertical: false)`', '`.minimumScaleFactor`']:
             with self.subTest(swiftui=name):
                 self.assertIn(name, swiftui)
         for name in ['`Modifier.weight(1f)`', '`maxLines`', '= "tnum"', '`pluralStringResource(',
                      '`@PreviewParameter`', '`TextOverflow.MiddleEllipsis`', 'font scale 2.0', '`en-XA`',
-                     '`ar-XB`']:
+                     '`ar-XB`', 'developer options', 'restart the device', '`softWrap = false`',
+                     '`TextAutoSize.StepBased()`']:
             with self.subTest(compose=name):
                 self.assertIn(name, compose)
         middle = next(row[2] for row in rows if '`TextOverflow.MiddleEllipsis`' in row[2])
         self.assertIn('single line', middle)
+        # Giving the text first claim on the room does not stop an image being squeezed: separate rows.
+        squeezed = next(row for row in rows if '`.frame(width:height:)`' in row[1])
+        self.assertNotIn('layoutPriority', squeezed[1])
+        self.assertNotIn('weight', squeezed[2])
 
     def test_each_platform_keeps_its_syntax_in_its_own_section(self):
         text = WORST_CASE.read_text()
@@ -127,11 +149,39 @@ class UiWorstCase(unittest.TestCase):
 
     def test_the_web_block_names_what_layout_shift_measurement_misses(self):
         web = section(WORST_CASE, 'Web')
-        for fact in ['within 500 ms of a tap, click or key press', 'Scrolls, drags and hover',
-                     '`transform`', 'grows without moving', 'inside an iframe', 'at most five',
-                     "[control-ui](../../control-ui/SKILL.md#cdp-capabilities)", 'Watch the recording']:
+        for fact in ['within 500 ms of a tap, click or key press', 'left out of the CLS score', 'still reported',
+                     'Scrolls, drags and pinch-zoom are not recent input', 'judge each one',
+                     'Movement by `transform` is not a shift', 'grows without moving', 'inside an iframe',
+                     'at most five', 'Chrome 77', 'Firefox and Safari do not', 'cannot cover them',
+                     "[control-ui](../../control-ui/SKILL.md#cdp-capabilities)", 'a trace with screenshots',
+                     'Watch the recording']:
             with self.subTest(fact=fact):
                 self.assertIn(fact, web)
+        window = next(item for item in web.split('- ') if 'within 500 ms' in item)
+        self.assertNotIn('hover', window)
+        self.assertIn('default font size', web)
+
+    def test_each_web_row_names_one_cause(self):
+        rows = [line for line in check_core.section(WORST_CASE.read_text(), 'Web').splitlines()
+                if line.startswith('| ')]
+        for pair in [('bold', 'border'), ('dvh', '100vw')]:
+            with self.subTest(pair=pair):
+                self.assertEqual([row for row in rows if all(word in row for word in pair)], [])
+                self.assertTrue(all(any(word in row for row in rows) for word in pair))
+
+    def test_the_worst_case_switch_and_fixtures_stay_out_of_release_builds(self):
+        rules = section(WORST_CASE, 'Rules')
+        for rule in ['build-time flag', 'a release build holds neither', 'Check one release build']:
+            with self.subTest(rule=rule):
+                self.assertIn(rule, rules)
+        table = check_core.section(WORST_CASE.read_text(), 'Native')
+        running = next(line.split('|') for line in table.splitlines() if line.startswith('| The fixture in the running app |'))
+        self.assertIn('`#if DEBUG`', running[2])
+        self.assertIn('`debug` source set', running[3])
+        web = section(WORST_CASE, 'Web')
+        for part in ['`?data=worst`', 'production bundle drops', 'search the production bundle']:
+            with self.subTest(web=part):
+                self.assertIn(part, web)
 
     def test_each_worst_case_value_has_one_home(self):
         self.assertIsNone(re.search(THRESHOLDS[r'(?<![–-])\b500 ms'], '| Modal, drawer, sheet | 200–500 ms |'))
@@ -167,6 +217,10 @@ class UiWorstCase(unittest.TestCase):
         adr = check_core.section(ADR.read_text(), 'What it adds')
         self.assertIn('(../../plugin/skills/hugues-mode/references/ui-worst-case.md)', adr)
         self.assertIn('Worst-case data row', adr)
+        # The source stops after its report; hStack lets the playbook decide, so a run never waits on the user.
+        wrong = section(ADR, 'What the source gets wrong, and hStack does not copy')
+        self.assertIn('**Report, then stop.**', wrong)
+        self.assertIn('Never Block on the Human', wrong)
 
 
 def section(path, heading):
