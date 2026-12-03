@@ -16,7 +16,6 @@ import xml.etree.ElementTree as ET
 
 SUMMARY_BYTES = 8192
 INTEROP_MODE = 'SWIFT_TESTING_XCTEST_INTEROP_MODE'
-INTEROP_WARNING = r'recorded a warning at .+: An API was misused|Replace XCTest API such as'
 UNKNOWN = {'executed': None, 'failed': None, 'skipped': None}
 ANSI = re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)')
 
@@ -97,10 +96,11 @@ def absolute(invocation, value):
 def swift_tools_version(invocation):
     try:
         with (absolute(invocation, invocation.target['package']) / 'Package.swift').open('rb') as manifest:
-            first = manifest.readline(1024).decode('utf-8', errors='replace')
+            head = manifest.read(4096).decode('utf-8-sig', errors='replace')
     except (OSError, KeyError, TypeError, ValueError):
         return None
-    found = re.match(r'//\s*swift-tools-version\s*:\s*(\d+(?:\.\d+){0,2}(?:-\w+)?)\s*(?:;.*)?$', first)
+    first = next((line for line in head.splitlines() if line.strip()), '')
+    found = re.match(r'\s*//\s*swift-tools-version\s*:\s*(\d+(?:\.\d+){0,2}(?:-\w+)?)\s*(?:;.*)?$', first)
     return found[1] if found else None
 
 
@@ -345,15 +345,27 @@ def matching_log_lines(attempt, pattern):
             yield match
 
 
-def interop_gap(attempt, mode):
+def interop_warning_seen(attempt):
+    """Look for the console signs of an XCTest API used inside a Swift Testing test."""
+    previous = ''
+    for line, _ in log_lines(attempt):
+        if re.search(r'recorded a warning(?: with .+?)? at .+: An API was misused', line):
+            return True
+        if 'Replace XCTest API such as' in line and 'recorded a known issue' not in previous:
+            return True
+        if not line.startswith('\u21b3'):
+            previous = line
+    return False
+
+
+def interop_gap(attempt, mode, swift_testing_cases):
     """Say why an XCTest failure inside a Swift Testing test may have been hidden, or return None."""
-    if mode in {'complete', 'strict'}:
-        return None
     setting = INTEROP_MODE + '=' + str(mode)
-    if next(matching_log_lines(attempt, INTEROP_WARNING), None):
+    if interop_warning_seen(attempt):
+        if mode in {'complete', 'strict'}:
+            return 'XCTest API used inside a Swift Testing test under ' + setting + ' with no failure counted; this toolchain may ignore or rename the setting, so a pass is not established'
         return 'XCTest API used inside a Swift Testing test under ' + setting + ' can downgrade its failures to warnings; use complete or strict'
-    totals = [m.group(1) for m in matching_log_lines(attempt, r'Test run with (\d+) tests?')]
-    if mode != 'limited' and totals and int(totals[-1]) > 0:
+    if mode not in {'complete', 'strict', 'limited'} and swift_testing_cases:
         return setting + ' hides XCTest failures inside Swift Testing tests without a warning; use complete or strict'
     return None
 
@@ -419,7 +431,7 @@ def retain_reports(sources, stale, attempt):
     return records, retained
 
 
-def xml_counts(reports, pattern, attempt, diagnostics):
+def xml_counts(reports, pattern, attempt, diagnostics, ran=None):
     counts, identities, xctest = {'executed': 0, 'failed': 0, 'skipped': 0}, set(), {}
     if sum(report.path.stat().st_size for report in reports) > 32 * 1024 * 1024:
         raise EvidenceError('unsupported', 'XML report set exceeds 32 MiB interpretation limit')
@@ -471,6 +483,8 @@ def xml_counts(reports, pattern, attempt, diagnostics):
                         or case.find('rerunFailure') is not None):
                     raise EvidenceError('incomplete', 'conflicting or retried native test result: ' + identity)
                 counts['skipped' if skipped else 'executed'] += 1
+                if ran is not None and report.runner == 'swift_testing' and not skipped:
+                    ran['swift_testing'] += 1
                 if report.runner == 'xctest':
                     xctest[identity] = (bool(failures), skipped, 'skipped' in suite.attrib)
                 if failures:
@@ -680,9 +694,10 @@ def interpret(invocation, records, retained, attempt, environment, diagnostics):
                    for file in (sorted(path.rglob('*.xml')) if path.is_dir() else [path])]
         if not reports:
             raise EvidenceError('missing', 'native XML report set is empty')
-        counts = xml_counts(reports, invocation.target.get('suite_pattern'), attempt, diagnostics)
-        if invocation.tool == 'swiftpm' and swift_enabled:
-            gap = interop_gap(attempt, environment.get(INTEROP_MODE))
+        ran = {'swift_testing': 0}
+        counts = xml_counts(reports, invocation.target.get('suite_pattern'), attempt, diagnostics, ran)
+        if invocation.tool == 'swiftpm' and swift_enabled and not counts['failed']:
+            gap = interop_gap(attempt, environment.get(INTEROP_MODE), ran['swift_testing'])
             if gap:
                 diagnostics.add(gap)
                 return 'incomplete', counts
