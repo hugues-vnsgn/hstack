@@ -1,6 +1,6 @@
 # Python test roots and evidence limits
 
-The current candidate collects **639 top-level unittest cases**. One is a driver that
+The current candidate collects **643 top-level unittest cases**. One is a driver that
 separately executes **50 frozen 0.2.0 restoration cases**. Do not add the driver
 and its children as independent coverage, or describe historical passes as current
 native workflow proof. Subtests are not added to case totals.
@@ -21,11 +21,12 @@ native workflow proof. Subtests are not added to case totals.
 | Current native execution helpers | 95 | test_native_exec and test_native_exec_review; 91 controlled installed CLI cases, one live toolchain case that runs a real `swift test` and skips unless Swift 6.4 or later is installed on macOS (or `HSTACK_LIVE_SWIFT=1` is set), two installed workflow/evidence contracts and one collection/accounting guard. Native project observations run separately. |
 | Current UI adapter contracts | 7 | test_ui_motion; the router's UI route beside the mobile routes, every reference the adapter names shipping and leading back to the neutral rules, the motion, touch and keyboard review row, the shipped MIT notice and its adapted-file list, the Motion spring guard (a `duration` spring, or a `visualDuration` one without `bounce`) with the source's bad line as a positive control, the neutral and web references keeping their platform, one home per copied threshold, and no playbook routing to the adapter. Delivered-source contracts, not feel observations. |
 | Current UI worst-case contracts | 12 | test_ui_worst_case; the adapter's row naming the worst-case reference, the neutral rules, catalog, truncation policy and Broken, Ugly and Fragile report, content that moves with its Mis-tap, Jump and Jitter report and recording evidence, a SwiftUI and a Compose answer for each native need, each platform's syntax kept in its own section, the web block's list of what layout-shift measurement misses, one cause per web row, the switch and fixtures kept out of release builds, one home per copied value, no playbook or control-ui file naming the reference, the review lens's Worst-case data row, and the notice and ADR listing what was adapted and the source's report-then-stop rule left out. Delivered-source contracts, not layout or shift observations. |
-| Total collected | 639 | Current, mixed and historical scopes remain distinct |
+| Current UI variants and taste contracts | 4 | test_ui_variants_taste; the adapter's row and applicability line sending a Prototype run that compares UI directions to the variants reference, that reference's direction count, one-variant display, switcher keys, `?v=N` parameter, unobserved native analog, neutral hand-off table and separate recommendation line, the reference named in the notice, ADR 0008, the installed inventory and the payload, and the Prototype playbook keeping its pinned upstream bytes. Delivered-source contracts, not observed runs. |
+| Total collected | 643 | Current, mixed and historical scopes remain distinct |
 
 The [native setup-to-proof check](../tests/setup-proof.md) runs separately on an
 authorized Mac. Its real iOS UI tests and Claude sessions are not included in the
-639 Python cases. The opt-in CI workflow requires a provisioned native runner.
+643 Python cases. The opt-in CI workflow requires a provisioned native runner.
 The source maintenance workflow runs the README's five commands on pull requests
 and pushes to main; it does not run native host or device probes.
 
@@ -768,3 +769,17 @@ no control-ui file names the reference. One holds the review lens's Worst-case d
 and its scenarios. One holds the notice's two adapted-file lines, the ADR's What it
 adds line and its Report, then stop line. The value, platform-split, playbook, `transform`,
 web-row and middle-truncation guards were each seen red under a mutation. These are source checks. No layout, shift or host observation is implied.
+
+The UI variants reference (issue #179) adds four cases in a new module,
+`test_ui_variants_taste`, and takes the tree from 639 to 643 top-level cases. One reads
+the UI adapter's reference table and holds a row that sends a Prototype run comparing
+directions for one piece of UI to `ui-variants.md`, the file shipping, the adapter's
+applicability naming that run, and the reference linking the Prototype playbook. One
+holds the reference's contract: 3 to 5 variants, one variant at a time at full size,
+the `1`–`N`, arrow, `R` and `?v=N` switcher, the native segmented-control analog marked
+unobserved, a hand-off table with "When it's right" and "Its cost" columns, and the
+recommendation on its own line. One holds the reference in the notice's adapted-file
+list, ADR 0008's list, the installed inventory and the payload manifest. One holds the
+Prototype playbook at its pinned upstream bytes and keeps every playbook from naming the
+reference. These are source checks. No Prototype run, switcher or native analog is
+implied.
