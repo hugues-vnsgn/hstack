@@ -1,6 +1,6 @@
 # Swift concurrency
 
-The baseline already records each target's language mode, strict-concurrency
+The baseline already inspects each target's language mode, strict-concurrency
 level, default actor isolation and upcoming features. Change isolation or
 concurrency build settings only when the project already uses them or the owner
 asks. Default isolation and NonisolatedNonsendingByDefault move where existing
@@ -15,8 +15,9 @@ costs more than it saves. See [async function isolation](https://github.com/swif
 
 Main-actor default isolation suits app and UI targets. Never give it to a
 library: library APIs stay `nonisolated` so the client decides where work runs.
-In a target that already defaults to the main actor, declare `nonisolated` or
-`@concurrent` where code must run elsewhere. See
+In a target that already defaults to the main actor, declare `nonisolated`
+where code must be callable from any actor, and `@concurrent` where it must
+leave the caller's actor. See
 [default actor isolation](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0466-control-default-actor-isolation.md).
 
 For a data-race diagnostic, try these fixes in order and stop at the first that
@@ -28,6 +29,7 @@ holds:
 3. Isolate it to the main actor or to an actor that owns it.
 4. Only then guard it with `Mutex` or `Atomic` from Synchronization, held in a
    `let`, or claim `@unchecked Sendable` over real internal synchronization.
+   Check `Mutex` and `Atomic` against the baseline's Availability row.
 
 For a global or static variable, prefer a `let`, then a global actor such as
 `@MainActor`, then a `let` holding a `Mutex`. Use `nonisolated(unsafe)` last,
@@ -37,12 +39,15 @@ only behind external synchronization, with a comment saying which. See
 A legacy delegate protocol has no isolation, so a main-actor class cannot
 conform to it as written. If you own the protocol, declare its real isolation.
 Otherwise confirm in the API's documentation that callbacks arrive on the main
-thread, then use a `@preconcurrency` conformance or a `nonisolated` witness
-that enters `MainActor.assumeIsolated`. Both check at run time and trap on the
-wrong executor instead of racing. When delivery is off the main thread, hop to
-the main actor explicitly. A `@preconcurrency import` quiets Sendable
-diagnostics from a module that has not adopted concurrency; remove it when the
-module does.
+thread, then use a `nonisolated` witness that enters `MainActor.assumeIsolated`
+or a `@preconcurrency` conformance. `MainActor.assumeIsolated` always traps on
+the wrong executor instead of racing. A `@preconcurrency` conformance traps only
+in the Swift 6 language mode; in Swift 5 mode it adds no check, so prefer the
+`assumeIsolated` witness there. When delivery is off the main thread, hop to
+the main actor explicitly. A `@preconcurrency import` of a module that has not
+adopted concurrency turns Sendable errors about its types into warnings or hides
+them, depending on the language mode; remove it once the module adopts
+concurrency.
 See [incremental adoption](https://www.swift.org/migration/documentation/swift-6-concurrency-migration-guide/incrementaladoption).
 
 ```swift
@@ -89,12 +94,14 @@ struct PulseView: View {
 ```
 
 A migration changes settings, so it starts only when the owner asks for it.
-Migrate to the Swift 6 language mode one module at a time, starting from the
-outermost module, the one nothing else depends on. Build first in the current
-mode. Turn on complete checking as warnings for that module. Fix root causes
-first: mutable globals and owned public types that should be Sendable. Then
-switch that module's language mode and move to the next. Keep refactors out of
-the migration change. See the
+Migrate to the Swift 6 language mode one module at a time. Starting from the
+outermost module, the one nothing else depends on, is usually easiest because
+its changes stay local. Root causes such as unsafe global state and types that
+should be Sendable often sit in dependencies you own: fix those first, even
+though they are outside the module. Stay in Swift 5 mode while you enable one
+upcoming concurrency feature at a time, then complete checking, so problems
+surface as warnings. Then switch that module's language mode and move to the
+next. Keep refactors out of the migration change. See the
 [migration strategy](https://www.swift.org/migration/documentation/swift-6-concurrency-migration-guide/migrationstrategy).
 
 Interleaved tasks interleave their log lines. Log through `Logger` with a

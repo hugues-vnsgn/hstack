@@ -31,7 +31,7 @@ class InstalledMobileGuidance(InstalledFixture, unittest.TestCase):
              'swift-best-practices/SKILL.md', 'swift-best-practices/references/swiftui.md'),
             ('UIKit app, UIKit import and controller or view declaration',
              'swift-best-practices/SKILL.md', 'swift-best-practices/references/uikit.md'),
-            ('Swift concurrency, actor, isolation or Sendable declarations, data-race diagnostics or a Swift 6 migration',
+            ('Swift concurrency, actor, isolation or Sendable declarations, data-race diagnostics, or an async or Swift 6 migration',
              'swift-best-practices/SKILL.md', 'swift-best-practices/references/concurrency.md'),
             ('Native Android Compose, Android plugin and Compose UI declarations',
              'kotlin-best-practices/SKILL.md', 'kotlin-best-practices/references/android-compose.md'),
@@ -57,7 +57,7 @@ class InstalledMobileGuidance(InstalledFixture, unittest.TestCase):
         self.assertIn('Change isolation or concurrency build settings only when the project '
                       'already uses them or the owner asks.', text)
         # Upstream's "enable Approachable Concurrency in every project" was not adopted (#177).
-        self.assertNotRegex(text, r'(?i)\bin every (project|target|module)\b')
+        self.assertNotRegex(text, r'(?i)\b(in every (project|target|module)|everywhere|all (projects|targets|modules))\b')
 
     def test_swift_baseline_ties_newer_apis_to_the_deployment_target(self):
         text = (self.plugin / 'skills/swift-best-practices/SKILL.md').read_text()
@@ -66,7 +66,8 @@ class InstalledMobileGuidance(InstalledFixture, unittest.TestCase):
                  for line in text.splitlines() if line.startswith('| '))}
         row = rows['Availability']
         self.assertIn('deployment target, not only the compiler', row)
-        self.assertIn('`#available`', row)
+        self.assertIn('a use with `#available`', row)
+        self.assertIn('a declaration with `@available`', row)
         # The installed SDK is the version source; the row keeps no version table (#177).
         self.assertNotRegex(row, r'\b(iOS|macOS|tvOS|watchOS|visionOS) ?\d')
 

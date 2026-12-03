@@ -699,11 +699,12 @@ The Swift concurrency reference (issue #177) adds two cases to `test_mobile_guid
 and takes the tree from 618 to 620 top-level cases. One reads the installed
 `swift-best-practices/references/concurrency.md` and holds that it changes isolation
 or concurrency build settings only when the project already uses them or the owner
-asks, and that it never tells the agent to turn them on in every project. The other
-holds that the Swift baseline's Availability row ties newer APIs to the deployment
-target, names `#available` and quotes no OS version. Two cases change: the selection
-contract now has ten rows, the tenth loading the concurrency reference, and the
-reference-resolution case reaches the new file and counts twelve mobile guidance
-files in the budget. These are source checks. The reference's two Swift blocks were
+asks, and that it never tells the agent to turn them on in every project or
+everywhere. The other holds that the Swift baseline's Availability row ties newer
+APIs to the deployment target, guards a use with `#available` and a declaration
+with `@available`, and quotes no OS version. Two cases change: the selection
+contract now has ten rows, the fourth, after UIKit, loading the concurrency
+reference, and the reference-resolution case reaches the new file and counts
+twelve mobile guidance files in the budget. These are source checks. The reference's two Swift blocks were
 typechecked by hand with Swift 6.4.2 in Swift 6 mode for an iOS 17 simulator target;
 no case runs a Swift compiler.

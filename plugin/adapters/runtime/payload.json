@@ -545,7 +545,7 @@
     },
     {
       "path": "adapters/host-mobile-languages.md",
-      "sha256": "fabb0ce2e6c793a60dc7b00a1700d082d9c0ece06f79a748476cec61aacf3978",
+      "sha256": "f8ab881d82b63ab2329a79c1fde410f5ccc5bf9ea936135df3d6be042fb6fbef",
       "mode": "100644"
     },
     {
@@ -3605,7 +3605,7 @@
     },
     {
       "path": "skills/swift-best-practices/SKILL.md",
-      "sha256": "8511b412a7ae5c1c5e38da32d4058d41511fba865cd485e22837a95d822ba157",
+      "sha256": "680dfdb7350303c12624467c8e4f6e0a094ee46475c4f3ad5395f91dd1f3b97e",
       "mode": "100644"
     },
     {
@@ -3615,7 +3615,7 @@
     },
     {
       "path": "skills/swift-best-practices/references/concurrency.md",
-      "sha256": "30415082c272eda548eb960f53de34c384d8f067b8870fa8947b088bccebb597",
+      "sha256": "35a5d72c043650dc7cefaf0e7d270c2e949ec70d1ec73b916278e0ae71b082f2",
       "mode": "100644"
     },
     {
