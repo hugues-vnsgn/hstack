@@ -17,7 +17,8 @@ and that is a finished result, not a gap.
 1. **Frequency.** An action started from the keyboard, or used 100+ times a
    day, gets no animation. One used tens of times a day gets a reduced one: a
    short fade or nothing. Occasional surfaces (dialogs, sheets, toasts) get
-   standard motion. Rare or first-run moments may get more.
+   standard motion. Rare or first-run moments may get more. Infer the frequency
+   from the product and record the assumption rather than stop to ask.
 2. **Purpose.** Name one from this list, or do not animate.
    - Feedback that an input landed.
    - Spatial consistency: where the thing came from or went.
@@ -46,8 +47,9 @@ waiting for a response, doing almost nothing.
 | Dropdown, menu | 150–250 ms |
 | Modal, drawer, sheet | 200–500 ms |
 
-Any other UI motion stays under 300 ms. Use a spring for anything a gesture can
-touch or a new trigger can interrupt.
+Any other UI motion, toasts included, stays under 300 ms. Use a spring for
+anything a gesture can touch. Anything a new trigger can interrupt uses motion
+that retargets: a transition or a spring.
 
 ## Interruption and exits
 
@@ -70,12 +72,8 @@ When two or more things move on one event:
   Support moves less and finishes sooner. Decoration fades or stays still.
   Containers whose content animates stay still. Two leads mean the hierarchy is
   wrong, not the motion.
-- **Relate each pair.** Run them *together* when they are one object or their
-  order means nothing. *Sequence* them when showing both at once would look
-  broken: two rich states swapping in a resizing container, one element passing
-  through another, or a cause and then its effect. Even then the handoff
-  overlaps slightly. *Carry* children by moving their parent. Otherwise
-  *overlap* them with a stagger.
+- **Relate each pair** with the first row of the relation table below that
+  fits.
 - **Stagger** 30–80 ms per item, non-uniform with shrinking gaps, and keep the
   whole group under about 300 ms. Only the first few items get their own delay.
   Order by importance, not by source order.
@@ -85,6 +83,13 @@ When two or more things move on one event:
   rows.
 - Exits run together, shorter and simpler, with no reverse stagger.
 - A re-trigger mid-sequence stops the running motion before it starts the next.
+
+| Relation | When |
+| --- | --- |
+| Together | They are one object, or their order means nothing. |
+| Sequence | Showing both at once would look broken: two rich states swapping in a resizing container, one element passing through another, or a cause and then its effect. The handoff still overlaps slightly. |
+| Carry | Children move with their moving parent. |
+| Overlap | Anything else, with a stagger. |
 
 ## Gestures
 
@@ -110,8 +115,8 @@ A gesture has two phases.
 - Derive linked values, such as backdrop opacity or the scale behind a sheet,
   from the one drag value, so an interrupted gesture cannot desync them.
 - Dragging back toward the start cancels.
-- Prefer the platform's or the codebase's sheet and drawer components to a
-  hand-rolled gesture.
+- Prefer the platform's or the codebase's sheet, drawer, menu and toast
+  components to hand-rolled ones.
 
 ## Reduced motion
 
@@ -124,8 +129,9 @@ short fade or a short move. Ship the reduced variant with the animation.
 ## Removing motion
 
 Delete what fails the gates, reduce what is over budget, and keep the rest.
-Frequency outranks every other rule: a high-frequency element reduced to a plain
-fade is correct. Before deleting an animation, check each hazard.
+Frequency outranks every other rule. A tens-a-day element reduced to a plain fade
+is correct, and a 100+ a day one keeps no motion at all. Before deleting an
+animation, check each hazard.
 
 | Hazard | What breaks |
 | --- | --- |
@@ -163,7 +169,7 @@ verdict of its own.
 | --- | --- |
 | Frequency | A keyboard-started or 100+ a day action animates, or a tens-a-day one is not reduced. |
 | Purpose | No purpose from the list can be named, or data the user reads moves for style. |
-| Easing | Ease-in on UI, or an entrance or exit without ease-out. |
+| Easing | Ease-in on UI, or an entrance or exit without ease-out unless a spring drives it. |
 | Duration | Outside its band, other UI over 300 ms, or an exit no faster than its entrance. |
 | Origin | A scale from 0, or an anchored popover growing from its own center. |
 | Interruption | A re-trigger restarts or jumps, input is locked, or a release uses a fixed-duration curve. |

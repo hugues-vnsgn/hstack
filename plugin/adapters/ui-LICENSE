@@ -1,4 +1,4 @@
-hStack's UI adapter adapts motion and gesture rules from
+The references of hStack's UI adapter adapt rules from
 https://github.com/emilkowalski/skills at commit
 f2a50de0df80919bea4a498af1c7d2b38bce5ebf, rewritten in hStack's own words.
 Paths are relative to the installed plugin root. Adapted files:

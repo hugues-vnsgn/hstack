@@ -110,21 +110,27 @@ class UiAdapter(unittest.TestCase):
         self.assertIn('[ui-LICENSE](ui-LICENSE)', ADAPTER.read_text())
         self.assertIn('(plugin/adapters/ui-LICENSE)', (ROOT / 'README.md').read_text())
 
-    def test_no_motion_spring_sets_duration_where_velocity_must_carry(self):
+    def test_no_motion_spring_drops_velocity_or_its_visual_duration(self):
         # emilkowalski/skills gestures/SKILL.md line 69 at f2a50de: Motion ignores the velocity next to `duration`.
         source = "else animate(y, 0, { type: 'spring', duration: 0.5, bounce: 0.2, velocity: info.velocity.y });"
-        self.assertEqual(len(duration_springs(source)), 1)
-        self.assertEqual(duration_springs('transition={{ type: "spring", visualDuration: 0.3, bounce: 0 }}'), [])
+        self.assertEqual(len(unsafe_springs(source)), 1)
+        # Motion skips a `visualDuration` given without `bounce` and runs its default physics.
+        self.assertEqual(len(unsafe_springs('transition={{ type: "spring", visualDuration: 0.3 }}')), 1)
+        self.assertEqual(unsafe_springs('transition={{ type: "spring", visualDuration: 0.3, bounce: 0 }}'), [])
         offenders = {}
         for path in sorted(PLUGIN.rglob('*')):
             if path.is_file() and '__pycache__' not in path.parts:
                 text = path.read_text(errors='ignore')
-                found = duration_springs(text)
+                found = unsafe_springs(text)
                 if found or 'duration: 0.5, bounce: 0.2, velocity' in text:
                     offenders[path.relative_to(PLUGIN).as_posix()] = found
         self.assertEqual(offenders, {})
-        web = WEB.read_text()
-        self.assertIn('**A spring that must carry gesture velocity uses `visualDuration`', web)
+        web = ' '.join(WEB.read_text().split())
+        for rule in ['**A spring that must carry gesture velocity uses `visualDuration` and `bounce` on Motion 14.12.0 or later, never `duration`.**',
+                     'Check the installed version first.', 'Always set `bounce`, 0 included.']:
+            with self.subTest(rule=rule):
+                self.assertIn(rule, web)
+        self.assertNotIn('11.12.0 and later', web)
         self.assertRegex(web, r'\{ type: "spring", visualDuration: [\d.]+, bounce: [\d.]+, velocity: info\.velocity\.y \}')
 
     def test_the_neutral_rules_hold_no_web_syntax_and_the_web_recipes_hold_no_native_code(self):
@@ -155,12 +161,9 @@ class UiAdapter(unittest.TestCase):
                     self.assertNotIn(name, text)
 
 
-def duration_springs(text):
-    """Object literals that make a Motion spring and also give it a time-based `duration`."""
+def unsafe_springs(text):
+    """Motion spring literals that set a time-based `duration`, or a `visualDuration` with no `bounce`."""
     return [literal for literal in re.findall(r'\{[^{}]*\}', text)
             if re.search(r'''\btype\s*:\s*['"]spring['"]''', literal)
-            and re.search(r'(?<![\w$])duration\s*:', literal)]
-
-
-if __name__ == '__main__':
-    unittest.main()
+            and (re.search(r'(?<![\w$])duration\s*:', literal)
+                 or re.search(r'\bvisualDuration\s*:', literal) and not re.search(r'\bbounce\s*:', literal))]

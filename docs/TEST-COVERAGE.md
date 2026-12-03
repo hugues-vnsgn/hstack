@@ -19,7 +19,7 @@ native workflow proof. Subtests are not added to case totals.
 | Current bundled mobile guidance | 8 | test_mobile_guidance; installed ten-context selection contract, the concurrency reference's settings rule, the Swift baseline's availability row, scoped skill controls, reference resolution, review and native-forensics hooks, ten-lane preservation and authored inventory mutations. These are delivered-source contracts, not device journeys. |
 | Current helper and language rules | 5 | test_helper_language_rules; command routing and resolved helper link, per-command exceptions and Gaps, reviewer baseline template, both-host worker briefs and portable lens links. Delivered-source contracts only. |
 | Current native execution helpers | 95 | test_native_exec and test_native_exec_review; 91 controlled installed CLI cases, one live toolchain case that runs a real `swift test` and skips unless Swift 6.4 or later is installed on macOS (or `HSTACK_LIVE_SWIFT=1` is set), two installed workflow/evidence contracts and one collection/accounting guard. Native project observations run separately. |
-| Current UI adapter contracts | 7 | test_ui_motion; the router's UI route beside the mobile routes, every reference the adapter names shipping and leading back to the neutral rules, the motion, touch and keyboard review row, the shipped MIT notice and its adapted-file list, the Motion `duration` spring guard with the source's bad line as its positive control, the neutral and web references keeping their platform, one home per copied threshold, and no playbook routing to the adapter. Delivered-source contracts, not feel observations. |
+| Current UI adapter contracts | 7 | test_ui_motion; the router's UI route beside the mobile routes, every reference the adapter names shipping and leading back to the neutral rules, the motion, touch and keyboard review row, the shipped MIT notice and its adapted-file list, the Motion spring guard (a `duration` spring, or a `visualDuration` one without `bounce`) with the source's bad line as a positive control, the neutral and web references keeping their platform, one home per copied threshold, and no playbook routing to the adapter. Delivered-source contracts, not feel observations. |
 | Total collected | 627 | Current, mixed and historical scopes remain distinct |
 
 The [native setup-to-proof check](../tests/setup-proof.md) runs separately on an
@@ -719,9 +719,11 @@ review lens has the Motion, touch and keyboard row with its scenarios. One holds
 notice: the source and pin, the MIT text, the adapted files existing, and the notice in
 the installed inventory, the payload manifest, the adapter page and the README. One
 rejects any Motion spring object under `plugin/` that sets `type: "spring"` with a
-bare `duration`, using line 69 of emilkowalski/skills' gestures skill as the positive control and a
-`visualDuration` spring as the negative one, and holds the web reference's
-`visualDuration` rule. One keeps web syntax out of the neutral rules and native code out
+bare `duration`, or with a `visualDuration` and no `bounce`. Line 69 of
+emilkowalski/skills' gestures skill and a `visualDuration`-only spring are its
+positive controls, a `visualDuration` spring with `bounce: 0` its negative one, and
+it holds the web reference's version-qualified `visualDuration` rule and its
+always-set-`bounce` rule. One keeps web syntax out of the neutral rules and native code out
 of the web reference. One holds each copied threshold to exactly one file under
 `plugin/`. One holds that no playbook names the adapter or its references. The
 existing reference-reach case in `test_mobile_guidance` now expects the SwiftUI and

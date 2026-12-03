@@ -640,12 +640,12 @@
     },
     {
       "path": "adapters/ui-LICENSE",
-      "sha256": "f437e121a773890a6be7fd70b22e6c57b59be18588d74ce162d6fd99c903ff7a",
+      "sha256": "797d181b7cf475ae75049fb1ec6a295d290045e459eb28d742072a0d72dca1d5",
       "mode": "100644"
     },
     {
       "path": "adapters/ui.md",
-      "sha256": "e3f9736f86b4d36098b9477e00b827a03f83dbb36caad5fc9ee0c4dcf1246834",
+      "sha256": "5c4c19624856fe26642876e215b11bfcfa1f6477e147f79f2f7d40b9cb690746",
       "mode": "100644"
     },
     {
@@ -1045,12 +1045,12 @@
     },
     {
       "path": "skills/hugues-mode/references/ui-motion-web.md",
-      "sha256": "623af3c10ceb83901dabdfed24526c86000db84b798fc8cb33b0106f0278e5ac",
+      "sha256": "2d5fa89b400db8f860910d7edc6f284e8bcfa1541583657dbb9b4d3f372a5c83",
       "mode": "100644"
     },
     {
       "path": "skills/hugues-mode/references/ui-motion.md",
-      "sha256": "0898791f3a8f93e6764e6c5f7a092f686dd59a92382d5346af92cd7a6353a06e",
+      "sha256": "aaf1bf69a321d14d18649c295c074b30829d07bceb96bc2c1d8c24e898c3ac35",
       "mode": "100644"
     },
     {
@@ -1185,7 +1185,7 @@
     },
     {
       "path": "skills/kotlin-best-practices/references/android-compose.md",
-      "sha256": "0712faa4abc84a74b88b62789fdd2439a3f74d2351489f9e8660c50a61f99724",
+      "sha256": "b4950bf941ec81de4c4a498e603e6258cbabdad5f4b22cb2ad523514cd0a461c",
       "mode": "100644"
     },
     {

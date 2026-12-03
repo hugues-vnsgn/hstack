@@ -2,7 +2,7 @@
 
 Read this inside the selected core playbook when the task builds, reviews,
 removes or tunes UI motion, gestures, variants or worst-case states, on the web,
-SwiftUI, UIKit or Compose. It adds guidance only. The playbook keeps its steps,
+SwiftUI or Compose. It adds guidance only. The playbook keeps its steps,
 gates and proof, and this page adds no phase, gate or authority.
 
 ## Applicability
@@ -38,12 +38,12 @@ as a named gap. Observed evidence is a recording or trace of the changed
 interaction on its target, stating the device class and refresh rate, that a
 reviewer can step through frame by frame. Slow it down to look: the browser's
 animation inspector, the iOS Simulator's slow animations, or Android's animator
-duration scale. A code read, a build, a passing test or a still screenshot does
+duration scale, which current Compose reads (see the Compose reference). A code read, a build, a passing test or a still screenshot does
 not establish feel. A check you could not run is a gap that names the missing
 observation and its reason. Carry both into the selected playbook's existing
 proof and final report.
 
 ## Notice
 
-The motion references adapt rules from emilkowalski/skills at `f2a50de`, under
-MIT. The notice and the list of adapted files are in [ui-LICENSE](ui-LICENSE).
+The UI adapter's references adapt rules from emilkowalski/skills at `f2a50de`,
+under MIT. The notice and the list of adapted files are in [ui-LICENSE](ui-LICENSE).

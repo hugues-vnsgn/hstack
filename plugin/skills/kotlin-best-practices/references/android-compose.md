@@ -32,6 +32,7 @@ on touch down, `snapTo` the pointer during the drag and feed each position to a
 `animateTo(target, initialVelocity = velocity)` or fling away with
 `animateDecay`. See [gesture animation](https://developer.android.com/develop/ui/compose/animation/advanced).
 Compose scales animation time through `MotionDurationScale`, where 0 ends the
-motion on the next frame. Whether the device's animator duration scale reaches
-it in the consumer's Compose version is unverified. Observe the change with
-animation scale 0 on the Android target and keep the state change visible.
+motion on the next frame. On androidx-main, `WindowRecomposer.android.kt` reads
+the device's `Settings.Global.ANIMATOR_DURATION_SCALE` into that scale. An older
+Compose may not, so check the consumer's version, observe the change with
+animation scale 0 on the Android target, and keep the state change visible.
