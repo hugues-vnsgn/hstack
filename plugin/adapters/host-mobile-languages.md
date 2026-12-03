@@ -22,6 +22,7 @@ Read only references whose subject the affected behavior reaches.
 | Swift package, Package.swift targets and Swift declarations, no UI imports | swift-best-practices/SKILL.md | - |
 | SwiftUI app, SwiftUI import and View or App declaration | swift-best-practices/SKILL.md | swift-best-practices/references/swiftui.md |
 | UIKit app, UIKit import and controller or view declaration | swift-best-practices/SKILL.md | swift-best-practices/references/uikit.md |
+| Swift concurrency, actor, isolation or Sendable declarations, data-race diagnostics or a Swift 6 migration | swift-best-practices/SKILL.md | swift-best-practices/references/concurrency.md |
 | Native Android Compose, Android plugin and Compose UI declarations | kotlin-best-practices/SKILL.md | kotlin-best-practices/references/android-compose.md |
 | Common Kotlin, multiplatform plugin and commonMain or commonTest declarations | kotlin-best-practices/SKILL.md | kotlin-best-practices/references/kmp.md |
 | Platform Kotlin, multiplatform plugin and iosMain native API declarations | kotlin-best-practices/SKILL.md | kotlin-best-practices/references/kmp.md, kotlin-best-practices/references/native-interop.md |
@@ -29,8 +30,9 @@ Read only references whose subject the affected behavior reaches.
 | Kotlin build scripts, build.gradle.kts or settings.gradle.kts without app declarations | kotlin-best-practices/SKILL.md | - |
 | Unrelated non-mobile task, no Swift or Kotlin source read or edited | - | - |
 
-Combine applicable rows for mixed SwiftUI and UIKit work. Swift callers of an
-exported Kotlin API also read `kotlin-best-practices/references/native-interop.md`.
+Combine applicable rows for mixed SwiftUI, UIKit and concurrency work. Swift
+callers of an exported Kotlin API also read
+`kotlin-best-practices/references/native-interop.md`.
 Android platform source in a KMP module adds Android guidance only for affected
 Android lifecycle or UI behavior. Common Kotlin without UI loads no Compose
 reference. CMP on iOS adds native interop when the exported boundary is affected.

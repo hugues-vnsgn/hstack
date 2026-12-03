@@ -20,7 +20,7 @@ class InstalledMobileGuidance(InstalledFixture, unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
-    def test_installed_selection_contract_covers_the_nine_source_contexts(self):
+    def test_installed_selection_contract_covers_the_ten_source_contexts(self):
         text = self.read('adapters/host-mobile-languages.md')
         rows = [tuple(cell.strip() for cell in line.strip('|').split('|'))
                 for line in text.splitlines() if line.startswith('| ')]
@@ -31,6 +31,8 @@ class InstalledMobileGuidance(InstalledFixture, unittest.TestCase):
              'swift-best-practices/SKILL.md', 'swift-best-practices/references/swiftui.md'),
             ('UIKit app, UIKit import and controller or view declaration',
              'swift-best-practices/SKILL.md', 'swift-best-practices/references/uikit.md'),
+            ('Swift concurrency, actor, isolation or Sendable declarations, data-race diagnostics or a Swift 6 migration',
+             'swift-best-practices/SKILL.md', 'swift-best-practices/references/concurrency.md'),
             ('Native Android Compose, Android plugin and Compose UI declarations',
              'kotlin-best-practices/SKILL.md', 'kotlin-best-practices/references/android-compose.md'),
             ('Common Kotlin, multiplatform plugin and commonMain or commonTest declarations',
@@ -49,6 +51,13 @@ class InstalledMobileGuidance(InstalledFixture, unittest.TestCase):
             self.assertIn(phrase, text)
         host = self.read('adapters/host.md')
         self.assertIn('[Mobile language scope](host-mobile-languages.md)', host)
+
+    def test_concurrency_reference_changes_settings_only_when_the_project_already_uses_them(self):
+        text = ' '.join(self.read('skills/swift-best-practices/references/concurrency.md').split())
+        self.assertIn('Change isolation or concurrency build settings only when the project '
+                      'already uses them or the owner asks.', text)
+        # Upstream's "enable Approachable Concurrency in every project" was not adopted (#177).
+        self.assertNotRegex(text, r'(?i)\bin every (project|target|module)\b')
 
     def test_installed_baselines_are_user_only_and_helpers_refuse_their_bodies(self):
         for name, expected_paths in [
