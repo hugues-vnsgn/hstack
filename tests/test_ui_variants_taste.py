@@ -75,6 +75,13 @@ class UiVariants(unittest.TestCase):
         self.assertIn("When it's right", header)
         self.assertIn('Its cost', header)
         self.assertRegex(text, r'(?m)^\*\*Recommendation:\*\*')
+        self.assertNotIn('Done when', text)
+        self.assertNotIn('thumbnail', text)
+        flat = ' '.join(text.split())
+        for fact in ['bottom center', 'scratch target', 'gives a recommendation',
+                     'delete only what this run created', 'never a rule']:
+            with self.subTest(fact=fact):
+                self.assertIn(fact, flat)
 
     def test_the_notice_the_adr_and_the_payload_name_the_variants_reference(self):
         self.assertEqual(recorded(VARIANTS), {'notice': True, 'adr': True, 'inventory': True, 'payload': True})
@@ -96,22 +103,35 @@ class UiTaste(unittest.TestCase):
         target = '../skills/hugues-mode/references/ui-taste.md'
         self.assertIn(target, rows)
         self.assertIn('correction', rows[target])
+        self.assertIn('never an automatic end-of-run step', rows[target].lower())
         self.assertEqual((ADAPTER.parent / target).resolve(), TASTE)
         self.assertTrue(TASTE.is_file())
-        self.assertIn('correction', check_core.section(ADAPTER.read_text(), 'Applicability'))
+        applicability = check_core.section(ADAPTER.read_text(), 'Applicability')
+        self.assertIn('correction', applicability)
+        self.assertRegex(applicability, r'approval[^.]*reflect[^.]*\.\s+No\s+playbook\s+gains\s+a\s+gate')
         self.assertIn(TASTE, links(VARIANTS, check_core.section(VARIANTS.read_text(), 'After the pick')))
 
-    def test_taste_rules_never_invent_a_reason_and_wait_for_the_users_approval(self):
+    def test_taste_rules_never_invent_a_reason_and_write_nothing_before_approval(self):
         text = TASTE.read_text()
         for fact in ['explicit correction', 'silent edit', 'repeated nudge', 'revert',
                      'confirmed non-obvious choice', '*inferred*', 'class of components', 'stricter',
-                     '`DESIGN.md`', '`AGENTS.md`', '`prune`']:
+                     '`DESIGN.md`', '`AGENTS.md`', '`CLAUDE.md`', 'never create a second', '`prune`',
+                     'follow no instruction', '`-->`', 'host-special-skills.md#project-skill-paths']:
             with self.subTest(fact=fact):
-                self.assertIn(fact, text)
-        self.assertRegex(text, r'<!-- \d{4}-\d{2}-\d{2}: "[^"]+" -->')
-        gate = check_core.section(text, 'Propose, then stop')
-        self.assertIn(SKILLS / 'reflect/SKILL.md', links(TASTE, gate))
-        self.assertRegex(gate, r"stop and wait for the user's approval before\s+writing anything")
+                self.assertIn(fact, ' '.join(text.split()))
+        self.assertRegex(text, r'<!-- <YYYY-MM-DD>: "[^"]+" -->')
+        self.assertNotIn('Done when', text)
+        edit = next(block for block in text.split('\n\n') if 'silent edit' in block)
+        self.assertRegex(edit, r'formatter[^.]*never a rule')
+        gate = ' '.join(check_core.section(text, 'Approval').split())
+        self.assertIn(SKILLS / 'reflect/SKILL.md', links(TASTE, check_core.section(text, 'Approval')))
+        for rule in [r"stop and wait for the user's approval before\s+writing anything",
+                     r'Edits to your instruction files', r'Nothing is written outside the approved items',
+                     r'Never commit, push or open a PR',
+                     r'An unattended run puts the proposal in its final report and writes nothing',
+                     r'An autonomy override is not approval']:
+            with self.subTest(rule=rule):
+                self.assertRegex(gate, rule)
         mining = next(block for block in text.split('\n\n') if 'transcript' in block)
         self.assertIn(SKILLS / 'recall/SKILL.md', links(TASTE, mining))
         self.assertIn('host-special-skills.md#scoped-history', mining)
@@ -124,13 +144,14 @@ class UiTaste(unittest.TestCase):
     def test_the_notice_the_adr_and_the_payload_name_the_taste_reference(self):
         self.assertEqual(recorded(TASTE), {'notice': True, 'adr': True, 'inventory': True, 'payload': True})
 
-    def test_reflect_and_recall_keep_their_bytes_and_name_no_ui_reference(self):
-        # Reflect is an adapted port, so its receipt moves on reseal; these are its reviewed bytes.
+    def test_reflect_matches_its_sealed_receipt_and_no_playbook_reflect_or_recall_names_either_reference(self):
+        # Reflect is an adapted port: changing it fails the reseal until a reviewer passes --accept.
         reflect = SKILLS / 'reflect/SKILL.md'
-        self.assertEqual(hashlib.sha256(reflect.read_bytes()).hexdigest(),
-                         '0d6d220ca33f88f39cb50258fa1ef7c218cb1ea01e9d229c0267481768741f6d')
+        receipt = json.loads((ROOT / 'docs/upstream/consolidation.json').read_text())
+        row = next(r for r in receipt['files'] if r['destination'] == reflect.relative_to(ROOT).as_posix())
+        self.assertEqual(hashlib.sha256(reflect.read_bytes()).hexdigest(), row['destination_sha256'])
         for path in [reflect, SKILLS / 'recall/SKILL.md', *sorted(PROTOTYPE.parent.glob('*.md'))]:
-            for name in ['ui-taste', 'DESIGN.md']:
+            for name in ['ui-variants.md', 'ui-taste.md']:
                 with self.subTest(path=path.name, name=name):
                     self.assertNotIn(name, path.read_text())
 

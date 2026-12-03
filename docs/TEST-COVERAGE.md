@@ -21,7 +21,7 @@ native workflow proof. Subtests are not added to case totals.
 | Current native execution helpers | 95 | test_native_exec and test_native_exec_review; 91 controlled installed CLI cases, one live toolchain case that runs a real `swift test` and skips unless Swift 6.4 or later is installed on macOS (or `HSTACK_LIVE_SWIFT=1` is set), two installed workflow/evidence contracts and one collection/accounting guard. Native project observations run separately. |
 | Current UI adapter contracts | 7 | test_ui_motion; the router's UI route beside the mobile routes, every reference the adapter names shipping and leading back to the neutral rules, the motion, touch and keyboard review row, the shipped MIT notice and its adapted-file list, the Motion spring guard (a `duration` spring, or a `visualDuration` one without `bounce`) with the source's bad line as a positive control, the neutral and web references keeping their platform, one home per copied threshold, and no playbook routing to the adapter. Delivered-source contracts, not feel observations. |
 | Current UI worst-case contracts | 12 | test_ui_worst_case; the adapter's row naming the worst-case reference, the neutral rules, catalog, truncation policy and Broken, Ugly and Fragile report, content that moves with its Mis-tap, Jump and Jitter report and recording evidence, a SwiftUI and a Compose answer for each native need, each platform's syntax kept in its own section, the web block's list of what layout-shift measurement misses, one cause per web row, the switch and fixtures kept out of release builds, one home per copied value, no playbook or control-ui file naming the reference, the review lens's Worst-case data row, and the notice and ADR listing what was adapted and the source's report-then-stop rule left out. Delivered-source contracts, not layout or shift observations. |
-| Current UI variants and taste contracts | 8 | test_ui_variants_taste; the adapter's rows and applicability lines sending a Prototype run that compares UI directions to the variants reference and UI corrections to the taste reference, the variants reference's direction count, one-variant display, switcher keys, `?v=N` parameter, unobserved native analog, neutral hand-off table and separate recommendation line, the taste reference's five signals, *inferred* reasons, class-level rules, dated `DESIGN.md` entries, `AGENTS.md` pointer, `prune`, reflect's approval gate, recall's transcript lookup with no host folder hardcoded and the structural-encoding link, both references named in the notice, ADR 0008, the installed inventory and the payload, and the Prototype playbook, reflect and recall keeping their bytes. Delivered-source contracts, not observed runs. |
+| Current UI variants and taste contracts | 8 | test_ui_variants_taste; the adapter's rows and applicability lines sending a Prototype run that compares UI directions to the variants reference and the user's UI corrections to the taste reference, never as an automatic end-of-run step, with the taste stop tied to reflect's gate and no playbook gaining one; the variants reference's direction count, one-variant display, fixed bottom-center switcher, keys and `?v=N` parameter, scratch-target native analog marked unobserved, neutral hand-off table and separate recommendation, cleanup limited to what the run created, and a reasonless pick becoming a question; the taste reference's five signals, user-made diffs only, the data rule, *inferred* reasons, class-level rules, a dated `<YYYY-MM-DD>` comment, the `AGENTS.md` or `CLAUDE.md` pointer, `prune`, an Approval section that links reflect, lists instruction-file edits, writes nothing unapproved, never commits or pushes, and writes nothing in an unattended run, recall's transcript lookup with no host folder hardcoded, and the structural-encoding link; both references named in the notice, ADR 0008, the installed inventory and the payload; the Prototype playbook at its pinned upstream bytes; reflect at its sealed receipt; and no playbook, reflect or recall naming either reference. Delivered-source contracts, not observed runs. |
 | Total collected | 647 | Current, mixed and historical scopes remain distinct |
 
 The [native setup-to-proof check](../tests/setup-proof.md) runs separately on an
@@ -772,24 +772,35 @@ web-row and middle-truncation guards were each seen red under a mutation. These 
 
 The UI variants and taste references (issue #179) add eight cases in a new module,
 `test_ui_variants_taste`, and take the tree from 639 to 647 top-level cases. Two read
-the UI adapter's reference table: one holds a row that sends a Prototype run comparing
+the UI adapter's reference table. One holds a row that sends a Prototype run comparing
 directions for one piece of UI to `ui-variants.md`, the adapter's applicability naming
-that run, and the reference linking the Prototype playbook; the other holds a row that
-sends UI corrections to `ui-taste.md`, the applicability naming them, and the variants
-reference's After the pick section linking the taste reference. One holds the variants
-contract: 3 to 5 variants, one variant at a time at full size, the `1`–`N`, arrow, `R`
-and `?v=N` switcher, the native segmented-control analog marked unobserved, a hand-off
-table with "When it's right" and "Its cost" columns, and the recommendation on its own
-line. One holds the taste contract: the five signals, *inferred* reasons, rules for a
-class of components, stricter rewrites, a dated comment with the user's words,
-`DESIGN.md`, the `AGENTS.md` pointer, `prune`, a Propose, then stop section that links
-reflect and waits for approval, a transcript paragraph that links recall and the
-scoped-history rule and names no host's transcript folder, and a lint paragraph that
-links the encode-lessons principle. Two hold each reference in the notice's adapted-file
-list, ADR 0008's list, the installed inventory and the payload manifest. One holds the
-Prototype playbook at its pinned upstream bytes, and one holds reflect at its reviewed
-bytes; together they keep every playbook, reflect and recall from naming either
-reference or `DESIGN.md`. Each guard was mutation-checked red: an edited playbook, an
-edited reflect, a hardcoded host transcript folder and a removed approval stop. These
-are source checks. No Prototype run, switcher, native analog or taste session is
-implied.
+that run, and the reference linking the Prototype playbook. The other holds a row that
+sends the user's UI corrections to `ui-taste.md` and says it is never an automatic
+end-of-run step, an applicability line that ties the taste reference's approval stop to
+reflect and says no playbook gains a gate, and the variants reference's After the pick
+section linking the taste reference. One holds the variants contract: 3 to 5 variants,
+one variant at a time at full size with no thumbnails, a fixed bottom-center switcher,
+the `1`–`N`, arrow, `R` and `?v=N` keys, native variants in a scratch target with the
+segmented-control analog marked unobserved, a hand-off table with "When it's right" and
+"Its cost" columns, a recommendation on its own line, deleting only what the run created,
+a pick with no reason becoming a question and never a rule, and no "Done when" lines. One
+holds the taste contract: the five signals, a silent edit counted only when the user made
+it, the data rule, *inferred* reasons, rules for a class of components, stricter
+rewrites, a `<YYYY-MM-DD>` comment with the user's words, quotes kept free of `-->`,
+`DESIGN.md`, a pointer in `AGENTS.md` or `CLAUDE.md` and never a second instruction
+file, project skill paths, `prune`, and an Approval section that links reflect, lists
+edits to instruction files, writes nothing outside approved items, never commits, pushes
+or opens a PR, and has an unattended run write nothing. It also holds a transcript
+paragraph that links recall and the scoped-history rule and names no host's transcript
+folder, and a lint paragraph that links the encode-lessons principle. Two hold each
+reference in the notice's adapted-file list, ADR 0008's list, the installed inventory and
+the payload manifest. One holds the Prototype playbook at its pinned upstream bytes and
+keeps every playbook from naming `ui-variants`. One holds reflect at its sealed receipt
+row, so changing it takes a reseal with an explicit `--accept`. It also keeps every
+playbook, reflect and recall from naming `ui-variants.md` or `ui-taste.md`. Neither guard
+pins a hash of its own, so an upstream re-pin passes both. Each guard was
+mutation-checked red: an edited playbook, an edited reflect, a playbook naming the taste
+reference, a hardcoded host transcript folder, a removed approval stop, a dropped
+instruction-file item, any diff counted as a silent edit, and a dropped unattended-run
+line. These are source checks. No Prototype run, switcher, native analog or taste session
+is implied.

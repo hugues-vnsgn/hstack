@@ -14,7 +14,10 @@ path. For all other work, do not load it. Native mobile work still follows
 that route and replaces nothing in it.
 
 It also applies when a Prototype run compares directions for one piece of UI,
-and when the user's UI corrections are turned into project rules.
+and when the user makes corrections to UI work or asks to capture UI taste.
+Taste capture is never an automatic end-of-run step. The taste reference stops
+for the user's approval before it writes a rule, as reflect does, because every
+later session reads that rule. No playbook gains a gate.
 
 The web guidance here does not claim that hStack supports web work. That claim
 still needs observed proof on both hosts.
@@ -35,7 +38,7 @@ Load a Swift or Kotlin reference after its baseline, through
 | Native review of motion, touch and keyboard | [Mobile review lens](../skills/hugues-mode/references/mobile-review.md), its Motion, touch and keyboard row |
 | Long, short, missing and hostile values, the empty, one and huge states, text size, right-to-left, pseudo-locales, and content that moves | [Worst-case data](../skills/hugues-mode/references/ui-worst-case.md) |
 | A Prototype run comparing directions for one piece of UI: the variants, the switcher, the hand-off table, the pick | [UI variants](../skills/hugues-mode/references/ui-variants.md) |
-| UI corrections, silent edits, reverts or a variant pick, turned into rules in the consumer's `DESIGN.md` after the user approves | [UI taste](../skills/hugues-mode/references/ui-taste.md) |
+| The user corrects UI work or asks to capture UI taste: corrections, silent edits, reverts or a variant pick, proposed as rules for the consumer's `DESIGN.md` that wait for approval. Never an automatic end-of-run step | [UI taste](../skills/hugues-mode/references/ui-taste.md) |
 
 ## Evidence
 
