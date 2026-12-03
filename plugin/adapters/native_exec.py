@@ -15,6 +15,8 @@ import xml.etree.ElementTree as ET
 
 
 SUMMARY_BYTES = 8192
+INTEROP_MODE = 'SWIFT_TESTING_XCTEST_INTEROP_MODE'
+INTEROP_WARNING = r'recorded a warning at .+: An API was misused|Replace XCTest API such as'
 UNKNOWN = {'executed': None, 'failed': None, 'skipped': None}
 ANSI = re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)')
 
@@ -90,6 +92,16 @@ def load_request(tool, path):
 def absolute(invocation, value):
     path = Path(value)
     return path if path.is_absolute() else invocation.cwd / path
+
+
+def swift_tools_version(invocation):
+    try:
+        with (absolute(invocation, invocation.target['package']) / 'Package.swift').open('rb') as manifest:
+            first = manifest.readline(1024).decode('utf-8', errors='replace')
+    except (OSError, KeyError, TypeError, ValueError):
+        return None
+    found = re.match(r'//\s*swift-tools-version\s*:\s*(\d+(?:\.\d+){0,2}(?:-\w+)?)\s*(?:;.*)?$', first)
+    return found[1] if found else None
 
 
 def option(argv, name, default=None):
@@ -331,6 +343,19 @@ def matching_log_lines(attempt, pattern):
         match = re.search(pattern, line)
         if match:
             yield match
+
+
+def interop_gap(attempt, mode):
+    """Say why an XCTest failure inside a Swift Testing test may have been hidden, or return None."""
+    if mode in {'complete', 'strict'}:
+        return None
+    setting = INTEROP_MODE + '=' + str(mode)
+    if next(matching_log_lines(attempt, INTEROP_WARNING), None):
+        return 'XCTest API used inside a Swift Testing test under ' + setting + ' can downgrade its failures to warnings; use complete or strict'
+    totals = [m.group(1) for m in matching_log_lines(attempt, r'Test run with (\d+) tests?')]
+    if mode != 'limited' and totals and int(totals[-1]) > 0:
+        return setting + ' hides XCTest failures inside Swift Testing tests without a warning; use complete or strict'
+    return None
 
 
 def xctest_terminals(attempt, identities):
@@ -656,6 +681,11 @@ def interpret(invocation, records, retained, attempt, environment, diagnostics):
         if not reports:
             raise EvidenceError('missing', 'native XML report set is empty')
         counts = xml_counts(reports, invocation.target.get('suite_pattern'), attempt, diagnostics)
+        if invocation.tool == 'swiftpm' and swift_enabled:
+            gap = interop_gap(attempt, environment.get(INTEROP_MODE))
+            if gap:
+                diagnostics.add(gap)
+                return 'incomplete', counts
     return ('incomplete' if counts['executed'] is None else 'zero_tests' if counts['executed'] == 0 else 'complete'), counts
 
 
@@ -759,12 +789,17 @@ def run(invocation, store):
               'reports': invocation.reports, 'env': invocation.env, 'environment': 'inherited_with_explicit_overrides',
               'timeout_seconds': invocation.timeout_seconds, 'started_at': datetime.now(timezone.utc).isoformat(),
               **consumer_revision(invocation.cwd)}
+    helper_env = {}
+    if invocation.tool == 'swiftpm' and invocation.operation == 'test':
+        if INTEROP_MODE not in invocation.env:
+            helper_env[INTEROP_MODE] = 'complete'
+        record.update(helper_env=helper_env, swift_tools_version=swift_tools_version(invocation))
     write_json(attempt / 'invocation.json', record)
     for name in ['stdout.log', 'stderr.log']:
         (attempt / name).touch()
     counts, diagnostics, interpretation = dict(UNKNOWN), Diagnostics(), 'prerequisite'
     status, code = 'not_started', None
-    environment = dict(os.environ, **invocation.env)
+    environment = dict(os.environ, **helper_env, **invocation.env)
     try:
         validate_target(invocation)
         sources = report_sources(invocation)

@@ -615,12 +615,12 @@
     },
     {
       "path": "adapters/native-execution.md",
-      "sha256": "5d447990d939f26673f177563b91a760a3197409e0f16abc812bcb72c9e66a2c",
+      "sha256": "b1f98b52d73ebaafa05e189eb496d02c020499c6309ea1e75f663c7abbdafdc1",
       "mode": "100644"
     },
     {
       "path": "adapters/native_exec.py",
-      "sha256": "94fc14895b920fba2356ac627baa3d4a1b5c86211a5cab3f5a87f59e3cf3d154",
+      "sha256": "6a7f97e2366e65560fd8d2acea9ca1ca6538b9fd5803920c4d474b7c57e7236d",
       "mode": "100644"
     },
     {

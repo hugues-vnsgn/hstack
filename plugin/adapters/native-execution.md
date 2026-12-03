@@ -51,13 +51,16 @@ The helper passes exact argv tokens without a shell. It applies explicit `env`
 overrides and inherits other environment values without recording them. Keep
 secrets out of requests and disclose required redactions as evidence limitations.
 It never chooses commands, inserts flags, installs tools, retries or uploads.
+The one value it adds is `SWIFT_TESTING_XCTEST_INTEROP_MODE=complete` for `swift test`
+when `env` does not name that variable, replacing any inherited value; the invocation
+record lists it under `helper_env`.
 Use `operation` `build` and empty `reports` for build-only checks. The default
 timeout is 900 seconds; allowed values are greater than zero and at most 86,400.
 
 | Tool | Identity and native report contract |
 |---|---|
 | `xcodebuild` | One `-project` or `-workspace`, explicit `-scheme` and `-destination`. Set `target.scheme` and `target.destination` to the exact argv values. Tests need `id=<device>` in the destination and `-resultBundlePath` equal to the single report path. Keep `-only-testing` selections in argv. Metadata, dependency-resolution, enumeration and dry-run modes cannot satisfy a build or test check. |
-| `swiftpm` | `target.package` must match `--package-path` or `cwd`. XCTest needs `--parallel` to write xunit and `--verbose` to expose terminal case results for skip accounting on the observed Swift 6.4 toolchain. Tests need `--xunit-output` equal to the single report path. Keep configuration, triple, framework flags and filters in argv. Set `cwd` directly; `-C` and `--chdir` directory overrides are rejected. |
+| `swiftpm` | `target.package` must match `--package-path` or `cwd`. XCTest needs `--parallel` to write xunit and `--verbose` to expose terminal case results for skip accounting on the observed Swift 6.4 toolchain. Tests need `--xunit-output` equal to the single report path. Keep configuration, triple, framework flags and filters in argv. Set `cwd` directly; `-C` and `--chdir` directory overrides are rejected. For `swift test` the helper sets `SWIFT_TESTING_XCTEST_INTEROP_MODE=complete` unless `env` names a mode, because on Swift 6.4.2 (observed 2026-12-03) an `XCTFail` inside a Swift Testing `@Test` in a package below `swift-tools-version` 6.4 otherwise passes with warnings and exit 0. Under any other mode, an interop warning in the output (or `none` with Swift Testing tests run) makes the run incomplete. |
 | `gradle` | Use the consumer root's `gradlew`. `target.task` is an explicit fully qualified argv task. `target.report_dir` and the single report path name that task's native output root, established from consumer configuration. Preserve variant, source set and supported filters. Set `cwd` directly; `-p` and `--project-dir` directory overrides are rejected. |
 
 `adb-instrument` accepts only a test request with no external `reports`:
@@ -153,6 +156,25 @@ each issue's diagnostic. XML counts leaf testcases without adding suite totals t
 Inconsistent counts, duplicate identities and retry elements remain incomplete.
 An XML report set over 32 MiB in aggregate is retained but unsupported for
 interpretation.
+
+Swift Testing's XCTest interop mode decides what an `XCTFail` or `XCTAssert*`
+inside a `@Test` does. On Swift 6.4.2 (Xcode 27.2), observed 2026-12-03, `complete`
+fails the test and `strict` stops the process with a fatal error. `limited`, the
+default for a package below `swift-tools-version` 6.4, turns the failure into two
+warnings, passes the test and exits 0. `none` records nothing. Neither report
+shows the downgrade: the Swift Testing sibling lists the case with no `failure`.
+Mode names are case-sensitive, and an unrecognized or empty value falls back to the
+default. Only `complete` and `strict` establish a pass, so under any other mode the
+helper reports `incomplete` with the counts it has when the output carries
+`recorded a warning at ...: An API was misused` or `Replace XCTest API such as`. It
+does the same for `none` or an unrecognized value when Swift Testing ran tests, since
+that output has nothing to detect. A run with counted failures stays `failed`, and
+`--disable-swift-testing` is exempt. For `swift test` the invocation record also
+carries `swift_tools_version`, read from the first line of the package's
+`Package.swift`, or null. Toolchains older than 6.4 are unobserved: there the mode
+may be ignored and a downgraded failure invisible. An `xcodebuild test` run of the
+same package failed with exit 65 and one failed test in its result bundle, so the
+Xcode lane was not affected there; an Xcode project with its own settings is unobserved.
 
 Gradle needs per-testcase XML and the matching `> Task :module:task` execution
 record. Select the supported plain console option when needed. Cached,
