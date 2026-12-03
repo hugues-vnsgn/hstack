@@ -1,6 +1,6 @@
 # Python test roots and evidence limits
 
-The current candidate collects **618 top-level unittest cases**. One is a driver that
+The current candidate collects **620 top-level unittest cases**. One is a driver that
 separately executes **50 frozen 0.2.0 restoration cases**. Do not add the driver
 and its children as independent coverage, or describe historical passes as current
 native workflow proof. Subtests are not added to case totals.
@@ -16,14 +16,14 @@ native workflow proof. Subtests are not added to case totals.
 | Current progressive-disclosure contracts | 16 | test_context_disclosure; retained rules, mandatory phase reads, complete declared source inventories, the skill-list budget (including its pinned pre-PR `a67df90` point), YAML-description quoting, the router's initial read set against `main`'s pinned read set and bound resources |
 | Current installed-tolerance regressions | 48 | test_installed_tolerance; bootstrap dependencies, host metadata, Claude Code session markers (the accepted `.in_use/<pid>` and `.orphaned_at` shapes, twelve look-alikes that still hold, and symlinked marker names), unreadable folders, umask modes, every spelling of a raw skill read, normalized paths (`.`, `..`, letter case, repeated slashes), open quotes and split code spans, every revision/syntax a skill-body guard must still check, a helper command's operand, and a rejection matrix of 2,255 cases (385 `read-workflow`, 1,806 `translate-plan` and 64 in-plan cases) over all 64 bundled skills, the legacy aliases of the 59 that have one, consumer and external paths, with symlink and traversal cases and positive controls |
 | Current setup-to-proof contracts | 10 | test_setup_proof; the optional verification offer and its mobile recipe requirement, native holds, host handoffs, model tiers, Fable's two panel seats with no hardest-tasks role, the budget migration and setup's host-only header, and installed mobile-proof reads from an external consumer with a decoy path. Includes rejection of absent, failed or text-only screenshot reads in native evidence. These ten cases check source/commands and evidence parsing, not host or device execution. |
-| Current bundled mobile guidance | 6 | test_mobile_guidance; installed nine-context selection contract, scoped skill controls, reference resolution, review and native-forensics hooks, ten-lane preservation and authored inventory mutations. These are delivered-source contracts, not device journeys. |
+| Current bundled mobile guidance | 8 | test_mobile_guidance; installed ten-context selection contract, the concurrency reference's settings rule, the Swift baseline's availability row, scoped skill controls, reference resolution, review and native-forensics hooks, ten-lane preservation and authored inventory mutations. These are delivered-source contracts, not device journeys. |
 | Current helper and language rules | 5 | test_helper_language_rules; command routing and resolved helper link, per-command exceptions and Gaps, reviewer baseline template, both-host worker briefs and portable lens links. Delivered-source contracts only. |
 | Current native execution helpers | 95 | test_native_exec and test_native_exec_review; 91 controlled installed CLI cases, one live toolchain case that runs a real `swift test` and skips unless Swift 6.4 or later is installed on macOS (or `HSTACK_LIVE_SWIFT=1` is set), two installed workflow/evidence contracts and one collection/accounting guard. Native project observations run separately. |
-| Total collected | 618 | Current, mixed and historical scopes remain distinct |
+| Total collected | 620 | Current, mixed and historical scopes remain distinct |
 
 The [native setup-to-proof check](../tests/setup-proof.md) runs separately on an
 authorized Mac. Its real iOS UI tests and Claude sessions are not included in the
-618 Python cases. The opt-in CI workflow requires a provisioned native runner.
+620 Python cases. The opt-in CI workflow requires a provisioned native runner.
 The source maintenance workflow runs the README's five commands on pull requests
 and pushes to main; it does not run native host or device probes.
 
@@ -694,3 +694,16 @@ on macOS only unless `HSTACK_LIVE_SWIFT=1` is set, with a 60-second version prob
 helper limit. Four more captures back these cases: parameterized, tree default, tree `none`
 and known-issue `complete`. A known issue in the tree format is not told apart from a warning,
 and the Linux behaviour is unobserved.
+
+The Swift concurrency reference (issue #177) adds two cases to `test_mobile_guidance`
+and takes the tree from 618 to 620 top-level cases. One reads the installed
+`swift-best-practices/references/concurrency.md` and holds that it changes isolation
+or concurrency build settings only when the project already uses them or the owner
+asks, and that it never tells the agent to turn them on in every project. The other
+holds that the Swift baseline's Availability row ties newer APIs to the deployment
+target, names `#available` and quotes no OS version. Two cases change: the selection
+contract now has ten rows, the tenth loading the concurrency reference, and the
+reference-resolution case reaches the new file and counts twelve mobile guidance
+files in the budget. These are source checks. The reference's two Swift blocks were
+typechecked by hand with Swift 6.4.2 in Swift 6 mode for an iOS 17 simulator target;
+no case runs a Swift compiler.
