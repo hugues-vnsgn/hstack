@@ -1,6 +1,6 @@
 # Python test roots and evidence limits
 
-The current candidate collects **620 top-level unittest cases**. One is a driver that
+The current candidate collects **627 top-level unittest cases**. One is a driver that
 separately executes **50 frozen 0.2.0 restoration cases**. Do not add the driver
 and its children as independent coverage, or describe historical passes as current
 native workflow proof. Subtests are not added to case totals.
@@ -19,11 +19,12 @@ native workflow proof. Subtests are not added to case totals.
 | Current bundled mobile guidance | 8 | test_mobile_guidance; installed ten-context selection contract, the concurrency reference's settings rule, the Swift baseline's availability row, scoped skill controls, reference resolution, review and native-forensics hooks, ten-lane preservation and authored inventory mutations. These are delivered-source contracts, not device journeys. |
 | Current helper and language rules | 5 | test_helper_language_rules; command routing and resolved helper link, per-command exceptions and Gaps, reviewer baseline template, both-host worker briefs and portable lens links. Delivered-source contracts only. |
 | Current native execution helpers | 95 | test_native_exec and test_native_exec_review; 91 controlled installed CLI cases, one live toolchain case that runs a real `swift test` and skips unless Swift 6.4 or later is installed on macOS (or `HSTACK_LIVE_SWIFT=1` is set), two installed workflow/evidence contracts and one collection/accounting guard. Native project observations run separately. |
-| Total collected | 620 | Current, mixed and historical scopes remain distinct |
+| Current UI adapter contracts | 7 | test_ui_motion; the router's UI route beside the mobile routes, every reference the adapter names shipping and leading back to the neutral rules, the motion, touch and keyboard review row, the shipped MIT notice and its adapted-file list, the Motion `duration` spring guard with the source's bad line as its positive control, the neutral and web references keeping their platform, one home per copied threshold, and no playbook routing to the adapter. Delivered-source contracts, not feel observations. |
+| Total collected | 627 | Current, mixed and historical scopes remain distinct |
 
 The [native setup-to-proof check](../tests/setup-proof.md) runs separately on an
 authorized Mac. Its real iOS UI tests and Claude sessions are not included in the
-620 Python cases. The opt-in CI workflow requires a provisioned native runner.
+627 Python cases. The opt-in CI workflow requires a provisioned native runner.
 The source maintenance workflow runs the README's five commands on pull requests
 and pushes to main; it does not run native host or device probes.
 
@@ -708,3 +709,22 @@ reference, and the reference-resolution case reaches the new file and counts
 twelve mobile guidance files in the budget. These are source checks. The reference's two Swift blocks were
 typechecked by hand with Swift 6.4.2 in Swift 6 mode for an iOS 17 simulator target;
 no case runs a Swift compiler.
+
+The UI adapter (issue #176) adds seven cases in a new module, `test_ui_motion`, and
+takes the tree from 620 to 627 top-level cases. One holds the router's UI route as the
+line right after the mobile routes, linking the adapter page. One reads the adapter's
+reference table, checks that every file it names ships inside the plugin, that the web,
+SwiftUI, Compose and review references link back to the neutral rules, and that the
+review lens has the Motion, touch and keyboard row with its scenarios. One holds the
+notice: the source and pin, the MIT text, the adapted files existing, and the notice in
+the installed inventory, the payload manifest, the adapter page and the README. One
+rejects any Motion spring object under `plugin/` that sets `type: "spring"` with a
+bare `duration`, using line 69 of emilkowalski/skills' gestures skill as the positive control and a
+`visualDuration` spring as the negative one, and holds the web reference's
+`visualDuration` rule. One keeps web syntax out of the neutral rules and native code out
+of the web reference. One holds each copied threshold to exactly one file under
+`plugin/`. One holds that no playbook names the adapter or its references. The
+existing reference-reach case in `test_mobile_guidance` now expects the SwiftUI and
+Compose references to reach `ui-motion.md` and keeps that file out of the mobile
+inventory; it adds no case. These are source checks. No feel check, recording or
+host run is implied.

@@ -23,6 +23,7 @@ final report. Preserve separate Android and iOS outcomes for shared changes.
 | Resource release | Remove and recreate the owner. Assert subscriptions, tasks, observers and native handles are released, with no duplicate callback. Inspect mixed ARC and GC graphs when native boundaries change. |
 | Offline, error and retry | Fail the affected request, enter the offline or error state, then recover. Assert state and retry effects, including late results and duplicate submissions where relevant. |
 | Accessibility and text scaling | Drive the changed interaction with its semantics or hierarchy and enlarged text. Check focus, labels and reachable controls on each affected runtime. A screenshot alone cannot establish interaction. |
+| Motion, touch and keyboard | Interrupt a running animation and trigger it again. Release a fling and a slow drag past the same point. With Reduce Motion (iOS) or animation scale 0 (Android) on, the state change still shows. A haptic fires on the event it confirms and is never the only feedback. Touch targets are at least 44 pt on iOS and 48 dp on Android. Keyboard-following UI uses the system's keyboard tracking. Seek a recording on each affected target, not a screenshot. The rules are in [UI motion](ui-motion.md). |
 | Native-wrapper ownership | Create, update, dispose and re-enter the wrapper. Check current callbacks, controller containment, input, keyboard and navigation, plus disposal of retained native objects. |
 
 Use existing cheap test seams for state and cancellation. Keep native lifecycle,
