@@ -449,7 +449,7 @@
         "cwd": "/var/folders/bv/lr5_m5gj1h70fzjydjdhf8840000gn/T/interop-exp/tv6.0",
         "env": {},
         "exit_code": 0,
-        "package": "one target, one test file with `@Test func interopFailure() { XCTFail(...) }`, // swift-tools-version:6.0"
+        "package": "one library target and one test file, swift-tools-version 6.0; the interopFailure test file"
       },
       "files": {
         "swift-testing-interop-default.xml": {
@@ -486,7 +486,7 @@
           "SWIFT_TESTING_XCTEST_INTEROP_MODE": "complete"
         },
         "exit_code": 1,
-        "package": "one target, one test file with `@Test func interopFailure() { XCTFail(...) }`, // swift-tools-version:6.0"
+        "package": "one library target and one test file, swift-tools-version 6.0; the interopFailure test file"
       },
       "files": {
         "swift-testing-interop-complete.xml": {
@@ -523,7 +523,7 @@
           "SWIFT_TESTING_XCTEST_INTEROP_MODE": "none"
         },
         "exit_code": 0,
-        "package": "one target, one test file with `@Test func interopFailure() { XCTFail(...) }`, // swift-tools-version:6.0"
+        "package": "one library target and one test file, swift-tools-version 6.0; the interopFailure test file"
       },
       "files": {
         "swift-testing-interop-none.xml": {
@@ -537,6 +537,153 @@
         "swift-testing-interop-none.stdout.txt": {
           "sha256": "4de94a15913946e0b808e8c80bab35d5f42e11bb37e4c4f183dd3eb2ea18f36b",
           "bytes": 360
+        }
+      }
+    },
+    "swift-testing-interop-parameterized": {
+      "captured_at": "2026-12-03",
+      "toolchain": {
+        "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9)",
+        "xcode": "Xcode 27.2"
+      },
+      "command": {
+        "argv": [
+          "swift",
+          "test",
+          "--parallel",
+          "--verbose",
+          "--xunit-output",
+          "../out/param-default.xml"
+        ],
+        "cwd": "/var/folders/bv/lr5_m5gj1h70fzjydjdhf8840000gn/T/interop-exp2/param",
+        "env": {},
+        "exit_code": 0,
+        "package": "one library target and one test file, swift-tools-version 6.0; @Test(arguments: [1, 2]) func paramFailure(x: Int) { XCTFail(...) }"
+      },
+      "files": {
+        "swift-testing-interop-parameterized.xml": {
+          "sha256": "296c8cf1a62e619a3ec1402e3df6c8eb54d650403b538b664e734e65b4c467c2",
+          "bytes": 156
+        },
+        "swift-testing-interop-parameterized-swift-testing.xml": {
+          "sha256": "d230e5a048677fbcad146f19b6dc548a9d3e54fb832b2418ee37bda1a9264ba0",
+          "bytes": 260
+        },
+        "swift-testing-interop-parameterized.stdout.txt": {
+          "sha256": "9a1458a9ef44bcdca9c7beb465e6f89bb624eda466d9c14486128849887cff29",
+          "bytes": 1416
+        }
+      }
+    },
+    "swift-testing-interop-tree-default": {
+      "captured_at": "2026-12-03",
+      "toolchain": {
+        "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9)",
+        "xcode": "Xcode 27.2"
+      },
+      "command": {
+        "argv": [
+          "swift",
+          "test",
+          "--parallel",
+          "--verbose",
+          "--xunit-output",
+          "../out/tree-default-t.xml"
+        ],
+        "cwd": "/var/folders/bv/lr5_m5gj1h70fzjydjdhf8840000gn/T/interop-exp2/tree",
+        "env": {
+          "SWT_ENABLE_EXPERIMENTAL_CONSOLE_OUTPUT": "1"
+        },
+        "exit_code": 0,
+        "package": "one library target and one test file, swift-tools-version 6.0; the interopFailure test file"
+      },
+      "files": {
+        "swift-testing-interop-tree-default.xml": {
+          "sha256": "296c8cf1a62e619a3ec1402e3df6c8eb54d650403b538b664e734e65b4c467c2",
+          "bytes": 156
+        },
+        "swift-testing-interop-tree-default-swift-testing.xml": {
+          "sha256": "749c9edc2a5acd85c78fcec0182894e1f7a740262ffc578f31949df1c04a67a2",
+          "bytes": 260
+        },
+        "swift-testing-interop-tree-default.stdout.txt": {
+          "sha256": "3276c75f703f8f875d8dbeb807dc0e7f0db491586cf8ca95fff9704b6427187b",
+          "bytes": 714
+        }
+      }
+    },
+    "swift-testing-interop-tree-none": {
+      "captured_at": "2026-12-03",
+      "toolchain": {
+        "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9)",
+        "xcode": "Xcode 27.2"
+      },
+      "command": {
+        "argv": [
+          "swift",
+          "test",
+          "--parallel",
+          "--verbose",
+          "--xunit-output",
+          "../out/tree-none-t.xml"
+        ],
+        "cwd": "/var/folders/bv/lr5_m5gj1h70fzjydjdhf8840000gn/T/interop-exp2/tree",
+        "env": {
+          "SWT_ENABLE_EXPERIMENTAL_CONSOLE_OUTPUT": "1",
+          "SWIFT_TESTING_XCTEST_INTEROP_MODE": "none"
+        },
+        "exit_code": 0,
+        "package": "one library target and one test file, swift-tools-version 6.0; the interopFailure test file"
+      },
+      "files": {
+        "swift-testing-interop-tree-none.xml": {
+          "sha256": "296c8cf1a62e619a3ec1402e3df6c8eb54d650403b538b664e734e65b4c467c2",
+          "bytes": 156
+        },
+        "swift-testing-interop-tree-none-swift-testing.xml": {
+          "sha256": "7c4f8dae342b9fb1672ab2154de084f2a742b94d04cb8a428c7d92c29ef8091d",
+          "bytes": 260
+        },
+        "swift-testing-interop-tree-none.stdout.txt": {
+          "sha256": "ff472829e5b98af74fa0c6cdce15632be7c70810776f36cca4d3809683599c83",
+          "bytes": 485
+        }
+      }
+    },
+    "swift-testing-known-issue-complete": {
+      "captured_at": "2026-12-03",
+      "toolchain": {
+        "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9)",
+        "xcode": "Xcode 27.2"
+      },
+      "command": {
+        "argv": [
+          "swift",
+          "test",
+          "--parallel",
+          "--verbose",
+          "--xunit-output",
+          "../out/known-complete.xml"
+        ],
+        "cwd": "/var/folders/bv/lr5_m5gj1h70fzjydjdhf8840000gn/T/interop-exp2/known",
+        "env": {
+          "SWIFT_TESTING_XCTEST_INTEROP_MODE": "complete"
+        },
+        "exit_code": 0,
+        "package": "one library target and one test file, swift-tools-version 6.0; @Test func knownIssueXCT() { withKnownIssue { XCTFail(...) } } and @Test func passingAssert() { XCTAssertTrue(true) }"
+      },
+      "files": {
+        "swift-testing-known-issue-complete.xml": {
+          "sha256": "296c8cf1a62e619a3ec1402e3df6c8eb54d650403b538b664e734e65b4c467c2",
+          "bytes": 156
+        },
+        "swift-testing-known-issue-complete-swift-testing.xml": {
+          "sha256": "e3d87a6bd9b33c3182ea76fe223872086e811f9c95ceab9997c2dd98474045a3",
+          "bytes": 339
+        },
+        "swift-testing-known-issue-complete.stdout.txt": {
+          "sha256": "55a97fbb415fa0e59c43e0f6fb54b03640d01f5d9473eef893b0db8a836133bd",
+          "bytes": 742
         }
       }
     }

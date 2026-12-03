@@ -1,0 +1,19 @@
+◇ Test run started.
+↳ Swift Standard Library Version: 6.4
+↳ Swift Compiler Version: 6.4.2
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+↳ OS Version: 27.2.1 (26B131)
+◇ Test paramFailure(x:) started.
+◇ Test case passing 1 argument x → 2 (Swift.Int) to paramFailure(x:) started.
+◇ Test case passing 1 argument x → 1 (Swift.Int) to paramFailure(x:) started.
+⚠︎ Test paramFailure(x:) recorded a warning with 1 argument x → 1 at T.swift:4:1: Issue recorded
+⚠︎ Test paramFailure(x:) recorded a warning with 1 argument x → 2 at T.swift:4:1: Issue recorded
+⚠︎ Test paramFailure(x:) recorded a warning with 1 argument x → 1 at T.swift:4:1: An API was misused
+↳ Replace XCTest API such as 'XCTAssert' with a Swift Testing equivalent such as '#expect'.
+⚠︎ Test paramFailure(x:) recorded a warning with 1 argument x → 2 at T.swift:4:1: An API was misused
+↳ Replace XCTest API such as 'XCTAssert' with a Swift Testing equivalent such as '#expect'.
+✔ Test case passing 1 argument x → 2 (Swift.Int) to paramFailure(x:) passed after 0.001 seconds with 2 warnings.
+✔ Test case passing 1 argument x → 1 (Swift.Int) to paramFailure(x:) passed after 0.001 seconds with 2 warnings.
+✔ Test paramFailure(x:) with 2 test cases passed after 0.001 seconds with 4 warnings.
+✔ Test run with 1 test in 0 suites passed after 0.001 seconds with 4 warnings.

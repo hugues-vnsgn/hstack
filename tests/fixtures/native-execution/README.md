@@ -45,14 +45,36 @@ The source root is the owner's local `hstack.worktrees/_notes/issue-105/u3-evide
 
 ## Issue 175 XCTest interop captures
 
-The three `swift-testing-interop-*` captures are original output from 2026-12-03 with
-Apple Swift 6.4.2 (Xcode 27.2). Each is one `swift test --parallel --verbose` run of a
-throwaway package declaring `// swift-tools-version:6.0` with one `@Test` that calls
-`XCTFail`. Each has the XCTest XML, the Swift Testing `-swift-testing.xml` sibling and
-the Swift Testing stdout. `default` has no `SWIFT_TESTING_XCTEST_INTEROP_MODE` in the
-environment, which is `limited` for this tools-version: the test passes with two
-warnings and exit 0, and neither XML shows them. `complete` fails the test with exit 1
-and a `failure` element. `none` passes with no warning at all. The package source and
-the full commands are in `captures.json`; the helper tests replay these bytes through a
-controlled `swift`, so they test interpretation, not the toolchain. The optional live
-test builds the same package and runs only where Swift 6.4 or later is installed.
+The `swift-testing-interop-*` and `swift-testing-known-issue-complete` captures are
+original output from 2026-12-03 with Apple Swift 6.4.2 (Xcode 27.2). Each is one
+`swift test --parallel --verbose` run of a throwaway package declaring
+`// swift-tools-version:6.0` with a library target and one test file. Each has the XCTest
+XML, the Swift Testing `-swift-testing.xml` sibling and the Swift Testing stdout. The
+test file is:
+
+```swift
+import Testing
+import XCTest
+@testable import Lib
+@Test func interopFailure() { XCTFail("interop failure inside a Swift Testing test") }
+```
+
+- `default` has no `SWIFT_TESTING_XCTEST_INTEROP_MODE` in the environment, which is
+  `limited` for this tools-version. The test passes with two warnings and exit 0, and
+  neither XML shows them.
+- `complete` fails the test with exit 1 and a `failure` element. `none` passes with no
+  warning at all.
+- `parameterized` is `default` for `@Test(arguments: [1, 2]) func paramFailure(x: Int)`
+  with the same `XCTFail`. Its warnings read `recorded a warning with 1 argument x → 1 at`.
+- `tree-default` and `tree-none` are the `interopFailure` package run with
+  `SWT_ENABLE_EXPERIMENTAL_CONSOLE_OUTPUT=1`, which switches the console to a tree that has
+  no `Test run with N tests` line and no `recorded a warning` line.
+- `known-issue-complete` runs `@Test func knownIssueXCT() { withKnownIssue { XCTFail("known interop failure") } }`
+  and `@Test func passingAssert() { XCTAssertTrue(true) }` under `complete`. It exits 0, and
+  the console shows the interop lines as known issues, not warnings.
+
+`captures.json` records each command, mode and exit code, with a one-line description of the
+package; the test file source is above. The helper tests replay these bytes through a
+controlled `swift`, so they test interpretation, not the toolchain. The optional live test
+builds the `interopFailure` package and runs on macOS, or elsewhere with `HSTACK_LIVE_SWIFT=1`,
+and only where Swift 6.4 or later is installed.
