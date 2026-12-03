@@ -94,6 +94,7 @@ class InstalledMobileGuidance(InstalledFixture, unittest.TestCase):
         self.assertEqual(reached, {
             'skills/swift-best-practices/references/swiftui.md',
             'skills/swift-best-practices/references/uikit.md',
+            'skills/swift-best-practices/references/concurrency.md',
             'skills/kotlin-best-practices/references/android-compose.md',
             'skills/kotlin-best-practices/references/kmp.md',
             'skills/kotlin-best-practices/references/native-interop.md',
@@ -101,7 +102,7 @@ class InstalledMobileGuidance(InstalledFixture, unittest.TestCase):
         })
         mobile = json.loads((ROOT / 'docs/CONTEXT-BUDGET.json').read_text())['mobile_guidance']
         self.assertEqual(set(mobile), {'scope', 'candidate'})
-        self.assertEqual(mobile['candidate']['unique_files'], 11)
+        self.assertEqual(mobile['candidate']['unique_files'], 12)
         self.assertEqual(set(mobile['candidate']['paths']), {'plugin/' + p for p in reached} | {
             'plugin/skills/swift-best-practices/SKILL.md',
             'plugin/skills/kotlin-best-practices/SKILL.md',

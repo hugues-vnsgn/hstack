@@ -37,6 +37,8 @@ Load only the references the affected declarations require.
 
 - SwiftUI state, navigation or task lifetime requires [SwiftUI](references/swiftui.md).
 - UIKit controllers, delegates or SwiftUI native wrappers require [UIKit](references/uikit.md).
+- Actor, isolation or Sendable declarations, data-race diagnostics or a Swift 6
+  migration require [concurrency](references/concurrency.md).
 - A Swift caller of exported Kotlin requires [native interop](../kotlin-best-practices/references/native-interop.md).
 
 SwiftPM tests establish package behavior on their actual runner. They cannot
