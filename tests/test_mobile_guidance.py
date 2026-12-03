@@ -59,6 +59,17 @@ class InstalledMobileGuidance(InstalledFixture, unittest.TestCase):
         # Upstream's "enable Approachable Concurrency in every project" was not adopted (#177).
         self.assertNotRegex(text, r'(?i)\bin every (project|target|module)\b')
 
+    def test_swift_baseline_ties_newer_apis_to_the_deployment_target(self):
+        text = (self.plugin / 'skills/swift-best-practices/SKILL.md').read_text()
+        rows = {cells[0]: cells[1] for cells in
+                (tuple(cell.strip() for cell in line.strip('|').split('|'))
+                 for line in text.splitlines() if line.startswith('| '))}
+        row = rows['Availability']
+        self.assertIn('deployment target, not only the compiler', row)
+        self.assertIn('`#available`', row)
+        # The installed SDK is the version source; the row keeps no version table (#177).
+        self.assertNotRegex(row, r'\b(iOS|macOS|tvOS|watchOS|visionOS) ?\d')
+
     def test_installed_baselines_are_user_only_and_helpers_refuse_their_bodies(self):
         for name, expected_paths in [
                 ('swift-best-practices', '["**/*.swift"]'),

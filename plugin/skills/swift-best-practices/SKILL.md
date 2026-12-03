@@ -22,6 +22,7 @@ Preserve the project's conventions and availability constraints.
 | Decision | Guidance |
 | --- | --- |
 | API | Check the call site. Name effects and argument roles clearly. Represent absence, failure and domain alternatives explicitly instead of sentinel values. Follow the [API design guidelines](https://www.swift.org/documentation/api-design-guidelines/). |
+| Availability | Newer standard-library, Synchronization and Observation APIs depend on the deployment target, not only the compiler. `Mutex`, `InlineArray`, `.span` and `Observations` compile with a current toolchain yet fail for an older deployment target. Read each API's availability in the installed SDK for every affected target. Guard a newer API with `#available`, or keep the older form. |
 | Ownership | Prefer value semantics for independent data. Use a reference for shared identity or managed lifetime. Trace stored closures and delegates through their owners. Choose weak captures from the required lifetime, rather than applying them to every closure. |
 | Isolation | Identify who owns mutable state. Use actor isolation for shared state and MainActor for UI state. Review invariants again after every await because actor code can interleave. Sendable describes safe transfer, not automatic synchronization. |
 | Execution | Async does not guarantee off-main execution. Check the configured isolation and compiler features before moving expensive work. Swift 6.2's NonisolatedNonsendingByDefault changes nonisolated async execution when enabled. |
