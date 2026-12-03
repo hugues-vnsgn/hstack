@@ -42,3 +42,17 @@ excerpt includes the decisive assertion from original stdout line 357.
 
 The source root is the owner's local `hstack.worktrees/_notes/issue-105/u3-evidence/`.
 `adb-zero.txt` and `adb-crash.txt` were captured on the worker-owned read-only Medium_Phone_API_36.1 during issue 109 proof. The zero run excluded the fixture class with `-e notClass`. The crash run force-stopped only the disposable fixture process during instrumentation. Both retained ADB process exit 0. Duplicate, conflicting and truncated variants are explicitly constructed parser counterexamples.
+
+## Issue 175 XCTest interop captures
+
+The three `swift-testing-interop-*` captures are original output from 2026-12-03 with
+Apple Swift 6.4.2 (Xcode 27.2). Each is one `swift test --parallel --verbose` run of a
+throwaway package declaring `// swift-tools-version:6.0` with one `@Test` that calls
+`XCTFail`. Each has the XCTest XML, the Swift Testing `-swift-testing.xml` sibling and
+the Swift Testing stdout. `default` has no `SWIFT_TESTING_XCTEST_INTEROP_MODE` in the
+environment, which is `limited` for this tools-version: the test passes with two
+warnings and exit 0, and neither XML shows them. `complete` fails the test with exit 1
+and a `failure` element. `none` passes with no warning at all. The package source and
+the full commands are in `captures.json`; the helper tests replay these bytes through a
+controlled `swift`, so they test interpretation, not the toolchain. The optional live
+test builds the same package and runs only where Swift 6.4 or later is installed.
