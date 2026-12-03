@@ -30,6 +30,7 @@ Load a Swift or Kotlin reference after its baseline, through
 | SwiftUI springs, drag release, Reduce Motion | [SwiftUI](../skills/swift-best-practices/references/swiftui.md) |
 | Compose springs, drag release, animation scale | [Android Compose](../skills/kotlin-best-practices/references/android-compose.md) |
 | Native review of motion, touch and keyboard | [Mobile review lens](../skills/hugues-mode/references/mobile-review.md), its Motion, touch and keyboard row |
+| Long, short, missing and hostile values, the empty, one and huge states, text size, right-to-left, pseudo-locales, and content that moves | [Worst-case data](../skills/hugues-mode/references/ui-worst-case.md) |
 
 ## Evidence
 

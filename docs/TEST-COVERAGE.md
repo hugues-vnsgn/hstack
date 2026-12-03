@@ -1,6 +1,6 @@
 # Python test roots and evidence limits
 
-The current candidate collects **627 top-level unittest cases**. One is a driver that
+The current candidate collects **637 top-level unittest cases**. One is a driver that
 separately executes **50 frozen 0.2.0 restoration cases**. Do not add the driver
 and its children as independent coverage, or describe historical passes as current
 native workflow proof. Subtests are not added to case totals.
@@ -20,11 +20,12 @@ native workflow proof. Subtests are not added to case totals.
 | Current helper and language rules | 5 | test_helper_language_rules; command routing and resolved helper link, per-command exceptions and Gaps, reviewer baseline template, both-host worker briefs and portable lens links. Delivered-source contracts only. |
 | Current native execution helpers | 95 | test_native_exec and test_native_exec_review; 91 controlled installed CLI cases, one live toolchain case that runs a real `swift test` and skips unless Swift 6.4 or later is installed on macOS (or `HSTACK_LIVE_SWIFT=1` is set), two installed workflow/evidence contracts and one collection/accounting guard. Native project observations run separately. |
 | Current UI adapter contracts | 7 | test_ui_motion; the router's UI route beside the mobile routes, every reference the adapter names shipping and leading back to the neutral rules, the motion, touch and keyboard review row, the shipped MIT notice and its adapted-file list, the Motion spring guard (a `duration` spring, or a `visualDuration` one without `bounce`) with the source's bad line as a positive control, the neutral and web references keeping their platform, one home per copied threshold, and no playbook routing to the adapter. Delivered-source contracts, not feel observations. |
-| Total collected | 627 | Current, mixed and historical scopes remain distinct |
+| Current UI worst-case contracts | 10 | test_ui_worst_case; the adapter's row naming the worst-case reference, the neutral rules, catalog, truncation policy and Broken, Ugly and Fragile report, content that moves with its Mis-tap, Jump and Jitter report and recording evidence, a SwiftUI and a Compose answer for each native need, each platform's syntax kept in its own section, the web block's list of what layout-shift measurement misses, one home per copied value, no playbook or control-ui file naming the reference, the review lens's Worst-case data row, and the notice and ADR listing what was adapted. Delivered-source contracts, not layout or shift observations. |
+| Total collected | 637 | Current, mixed and historical scopes remain distinct |
 
 The [native setup-to-proof check](../tests/setup-proof.md) runs separately on an
 authorized Mac. Its real iOS UI tests and Claude sessions are not included in the
-627 Python cases. The opt-in CI workflow requires a provisioned native runner.
+637 Python cases. The opt-in CI workflow requires a provisioned native runner.
 The source maintenance workflow runs the README's five commands on pull requests
 and pushes to main; it does not run native host or device probes.
 
@@ -730,3 +731,27 @@ existing reference-reach case in `test_mobile_guidance` now expects the SwiftUI 
 Compose references to reach `ui-motion.md` and keeps that file out of the mobile
 inventory; it adds no case. These are source checks. No feel check, recording or
 host run is implied.
+
+The UI adapter's worst-case data reference (issue #178) adds ten cases in a new module,
+`test_ui_worst_case`, and takes the tree from 627 to 637 top-level cases. One reads the
+adapter's reference table and holds a single row naming the worst-case reference, with
+the needs it covers, and the file shipping where the row points. One holds the neutral
+half: the map, schema-backed values, data changed at its boundary, failures spread across
+rows, the Empty, One and Huge states and the kept regression fixture, the nine catalog
+categories with the environment conditions, the per-field truncation policy, and the
+Broken, Ugly and Fragile report with Decisions, What held up and observed or inferred
+findings. One holds content that moves: fix the cause, never hide, fade or delay, the
+asked-for and late-result rule, measure then watch, the after-interaction checks, the
+Mis-tap, Jump and Jitter severities, control-ui on the web and a recording on native,
+and its link to the motion rules' masked-jump hazard. One reads the native table and
+requires a SwiftUI and a Compose cell on every row and the verified API names in the
+right column, with `TextOverflow.MiddleEllipsis` limited to a single line. One keeps web
+syntax and web words out of the neutral half and the native table, and native API and
+platform names out of the neutral half and the web block. One holds the web block's list
+of what layout-shift measurement leaves out. One holds each copied value (1,000+, 320 px,
+200%, the 500 ms input window and font scale 2.0) to the one file under `plugin/`, with
+the motion page's 200–500 ms band as a negative control. One holds that no playbook and
+no control-ui file names the reference. One holds the review lens's Worst-case data row
+and its scenarios. One holds the notice's two adapted-file lines and the ADR's What it
+adds line. The value, platform-split and playbook guards were each seen red under a
+mutation. These are source checks. No layout, shift or host observation is implied.

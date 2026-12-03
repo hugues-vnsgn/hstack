@@ -14,6 +14,7 @@ hStack adds a UI stack adapter: guidance for building, reviewing, removing and t
 - A Motion, touch and keyboard row in the [mobile review lens](../../plugin/skills/hugues-mode/references/mobile-review.md).
 - [The notice](../../plugin/adapters/ui-LICENSE), with the source's MIT text and the files adapted from it.
 - One routing line in the router, beside the mobile routes. It is the only edit to a file mapped to upstream. The router's ledger row names it as kind-two work.
+- [Worst-case data](../../plugin/skills/hugues-mode/references/ui-worst-case.md), from the source's break-ui and the principles of its fix-layout-shift, with a Worst-case data row in the mobile review lens. Its native table is hStack's own, and the source's layout-shift script is left out.
 
 ## The line
 
