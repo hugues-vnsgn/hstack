@@ -17,7 +17,7 @@ RUNTIME_SHA256 = {
     "__init__.py": "277b071e8e40f0aabb4007e0ae389824708b2bdd5259075623998749da582807",
     "json_input.py": "d162867227d23f2c56b0e391977450ddfb81e1311394646947325581651c5423",
     "activity.py": "1ab0f100c6ea9e218a0cb0b0f17f0ba8ff8e1bf07273de8fa4b0e27836d342fa",
-    "payload.py": "cc4fbf71b49a5749b7184bb2b36a3b2df2d2bf019ab00186ee17fbcbbf26c6f6"
+    "payload.py": "259a207b5f1790e200db8fe2cf83a1dcda7500e55bd85b40a58bc4c29b8cd052"
 }
 
 
