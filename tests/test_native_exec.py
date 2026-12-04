@@ -1,11 +1,14 @@
 import json
+import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import subprocess
 import sys
 import time
 import unittest
+from unittest.mock import patch
 
 from test_host_adapters import InstalledFixture
 
@@ -777,6 +780,216 @@ class NativeExecution(NativeExecutionFixture):
         self.tool('swift', body.replace("print('Executed 0 tests, with 0 failures')", ''))
         result, _ = self.result('swiftpm', request, 2)
         self.assertEqual(result['interpretation_status'], 'incomplete')
+
+    INTEROP = 'SWIFT_TESTING_XCTEST_INTEROP_MODE'
+
+    RECORDED = {'complete': ('swift-testing-interop-complete', 1), 'none': ('swift-testing-interop-none', 0),
+                None: ('swift-testing-interop-default', 0)}
+
+    def interop_request(self, mode=None, replay=None, strip=()):
+        """A swift test request whose child replays output recorded on Swift 6.4.2, chosen by the mode it is given.
+
+        replay maps a mode (None for any other) to a (capture name, exit code); strip drops console lines containing
+        any of the given texts, to show that a recognised signal does not depend on its companion line."""
+        table = {}
+        for key, (name, code) in (replay or self.RECORDED).items():
+            out = b''.join(line for line in (NATIVE / (name + '.stdout.txt')).read_bytes().splitlines(keepends=True)
+                           if not any(text.encode() in line for text in strip))
+            table[key] = (code, out, (NATIVE / (name + '.xml')).read_text(), (NATIVE / (name + '-swift-testing.xml')).read_text())
+        body = ("import os,sys\nfrom pathlib import Path\nreplay = %r\nmode = os.environ.get(%r)\n"
+                "Path('observed-mode.txt').write_text(repr(mode))\n"
+                "code, out, primary, sibling = replay.get(mode, replay[None])\n"
+                "Path('result.xml').write_text(primary)\nPath('result-swift-testing.xml').write_text(sibling)\n"
+                "sys.stdout.buffer.write(out)\nsys.exit(code)\n") % (table, self.INTEROP)
+        request = self.request(body=body)
+        request['argv'].remove('--disable-swift-testing')
+        request['argv'] += ['--parallel', '--verbose']
+        if mode is not None:
+            request['env'][self.INTEROP] = mode
+        return request
+
+    def clear_interop_files(self):
+        for name in ['result.xml', 'result-swift-testing.xml', 'observed-mode.txt']:
+            (self.consumer / name).unlink(missing_ok=True)
+
+    def test_xctest_failure_downgraded_inside_swift_testing_is_never_a_pass(self):
+        for mode in ['limited', 'COMPLETE', '']:
+            with self.subTest(mode=mode):
+                self.clear_interop_files()
+                result, _ = self.result('swiftpm', self.interop_request(mode), 2)
+                self.assertEqual((self.consumer / 'observed-mode.txt').read_text(), repr(mode))
+                self.assertEqual(result['command_status'], 'exited')
+                self.assertEqual(result['exit_code'], 0)
+                self.assertEqual(result['interpretation_status'], 'incomplete')
+                self.assertEqual(result['outcome'], 'incomplete')
+                self.assertEqual(result['target_verification'], 'unverified')
+                self.assertEqual(result['counts'], {'executed': 1, 'failed': 0, 'skipped': 0})
+                self.assertTrue(any(self.INTEROP in line and 'XCTest' in line for line in result['diagnostics']),
+                                result['diagnostics'])
+
+    def test_helper_sets_complete_interop_mode_unless_the_request_names_one(self):
+        result, attempt = self.result('swiftpm', self.interop_request(), 1)
+        self.assertEqual((self.consumer / 'observed-mode.txt').read_text(), "'complete'")
+        self.assertEqual(result['interpretation_status'], 'complete')
+        self.assertEqual(result['outcome'], 'failed')
+        self.assertEqual(result['counts'], {'executed': 1, 'failed': 1, 'skipped': 0})
+        self.assertIn('Issue recorded (error)', ' '.join(result['diagnostics']))
+        record = json.loads((attempt / 'invocation.json').read_text())
+        self.assertEqual(record['helper_env'], {self.INTEROP: 'complete'})
+        self.assertNotIn(self.INTEROP, record['env'])
+        self.clear_interop_files()
+        probe = ("import os\nfrom pathlib import Path\nPath('mode.txt').write_text(repr(os.environ.get(%r)))\n" % self.INTEROP)
+        for ambient, requested, seen in [(None, None, 'complete'), ('none', None, 'complete'),
+                                         (None, 'strict', 'strict'), ('complete', 'limited', 'limited'),
+                                         (None, 'none', 'none')]:
+            with self.subTest(ambient=ambient, requested=requested):
+                request = self.request(body=self.xml_child(self.xml(2)) + probe)
+                if requested is not None:
+                    request['env'][self.INTEROP] = requested
+                with patch.dict(os.environ):
+                    os.environ.pop(self.INTEROP, None)
+                    if ambient is not None:
+                        os.environ[self.INTEROP] = ambient
+                    result, attempt = self.result('swiftpm', request)
+                self.assertEqual((self.consumer / 'mode.txt').read_text(), repr(seen))
+                self.assertEqual(result['outcome'], 'passed')
+                record = json.loads((attempt / 'invocation.json').read_text())
+                self.assertEqual(record['env'].get(self.INTEROP), requested)
+                self.assertEqual(record['helper_env'], {self.INTEROP: 'complete'} if requested is None else {})
+                for name in ['mode.txt', 'result.xml']:
+                    (self.consumer / name).unlink()
+
+    def test_interop_mode_is_only_defaulted_for_swift_test_runs(self):
+        probe = ("import os\nfrom pathlib import Path\nPath('mode.txt').write_text(repr(os.environ.get(%r)))\n" % self.INTEROP)
+        for tool, request in [('swiftpm', self.request(body=probe, operation='build')),
+                              ('gradle', self.request('gradle', self.xml_child(self.xml(), 'gradle') + probe)),
+                              ('xcodebuild', self.request('xcodebuild', probe, operation='build'))]:
+            with self.subTest(tool=tool):
+                with patch.dict(os.environ):
+                    os.environ.pop(self.INTEROP, None)
+                    result, attempt = self.result(tool, request)
+                self.assertEqual((self.consumer / 'mode.txt').read_text(), 'None')
+                self.assertNotIn('helper_env', json.loads((attempt / 'invocation.json').read_text()))
+                (self.consumer / 'mode.txt').unlink()
+
+    def test_silent_interop_mode_is_incomplete_only_when_swift_testing_ran_tests(self):
+        result, _ = self.result('swiftpm', self.interop_request('none'), 2)
+        self.assertEqual(result['interpretation_status'], 'incomplete')
+        self.assertEqual(result['outcome'], 'incomplete')
+        self.assertEqual(result['counts'], {'executed': 1, 'failed': 0, 'skipped': 0})
+        self.assertTrue(any(self.INTEROP + '=none' in line and 'hides' in line for line in result['diagnostics']),
+                        result['diagnostics'])
+        for name in ['result.xml', 'result-swift-testing.xml']:
+            (self.consumer / name).unlink()
+        xctest_only = self.request(body=self.captured_child('xctest-passed-verbose'))
+        xctest_only['argv'].remove('--disable-swift-testing')
+        xctest_only['argv'] += ['--parallel', '--verbose']
+        xctest_only['env'][self.INTEROP] = 'none'
+        result, _ = self.result('swiftpm', xctest_only)
+        self.assertEqual(result['interpretation_status'], 'complete')
+        self.assertEqual(result['outcome'], 'passed')
+        (self.consumer / 'result.xml').unlink()
+        disabled = self.request(body=self.captured_child('xctest-passed-verbose'))
+        disabled['argv'] += ['--parallel', '--verbose']
+        disabled['env'][self.INTEROP] = 'none'
+        result, _ = self.result('swiftpm', disabled)
+        self.assertEqual(result['outcome'], 'passed')
+
+    def test_swift_testing_total_comes_from_the_report_not_the_console_format(self):
+        tree = {None: ('swift-testing-interop-tree-none', 0)}
+        result, _ = self.result('swiftpm', self.interop_request('none', tree), 2)
+        self.assertNotIn('Test run with', (NATIVE / 'swift-testing-interop-tree-none.stdout.txt').read_text())
+        self.assertEqual(result['interpretation_status'], 'incomplete')
+        self.assertEqual(result['outcome'], 'incomplete')
+        self.assertEqual(result['counts'], {'executed': 1, 'failed': 0, 'skipped': 0})
+        self.assertTrue(any(self.INTEROP + '=none' in line and 'hides' in line for line in result['diagnostics']),
+                        result['diagnostics'])
+        self.clear_interop_files()
+        tree = {None: ('swift-testing-interop-tree-default', 0)}
+        for mode in ['limited', None]:
+            with self.subTest(mode=mode):
+                self.clear_interop_files()
+                result, _ = self.result('swiftpm', self.interop_request(mode, tree), 2)
+                self.assertEqual(result['outcome'], 'incomplete')
+                self.assertEqual(result['counts'], {'executed': 1, 'failed': 0, 'skipped': 0})
+
+    def test_parameterized_interop_warning_is_recognised_without_its_companion_line(self):
+        recorded = {None: ('swift-testing-interop-parameterized', 0)}
+        for strip in [(), ('Replace XCTest API',)]:
+            with self.subTest(strip=strip):
+                self.clear_interop_files()
+                result, _ = self.result('swiftpm', self.interop_request('limited', recorded, strip), 2)
+                self.assertEqual(result['outcome'], 'incomplete')
+                self.assertEqual(result['counts'], {'executed': 1, 'failed': 0, 'skipped': 0})
+        self.clear_interop_files()
+        result, _ = self.result('swiftpm', self.interop_request('limited', recorded, ('recorded a warning',)), 2)
+        self.assertEqual(result['outcome'], 'incomplete')
+
+    def test_interop_warning_without_a_counted_failure_is_incomplete_in_every_mode(self):
+        quiet = {None: ('swift-testing-interop-default', 0)}
+        for mode in ['complete', 'strict']:
+            with self.subTest(mode=mode):
+                self.clear_interop_files()
+                result, _ = self.result('swiftpm', self.interop_request(mode, quiet), 2)
+                self.assertEqual((self.consumer / 'observed-mode.txt').read_text(), repr(mode))
+                self.assertEqual(result['outcome'], 'incomplete')
+                self.assertEqual(result['target_verification'], 'unverified')
+                self.assertTrue(any(self.INTEROP + '=' + mode in line and 'ignore' in line for line in result['diagnostics']),
+                                result['diagnostics'])
+        self.clear_interop_files()
+        known = {None: ('swift-testing-known-issue-complete', 0)}
+        result, _ = self.result('swiftpm', self.interop_request('complete', known))
+        self.assertEqual(result['interpretation_status'], 'complete')
+        self.assertEqual(result['outcome'], 'passed')
+        self.assertEqual(result['counts'], {'executed': 2, 'failed': 0, 'skipped': 0})
+
+    def test_package_tools_version_is_recorded_when_the_manifest_declares_one(self):
+        for manifest, expected in [('// swift-tools-version:6.0\nimport PackageDescription\n', '6.0'),
+                                   ('// swift-tools-version: 5.9.2\n', '5.9.2'),
+                                   ('//swift-tools-version:6.4-beta\n', '6.4-beta'),
+                                   ('\n  \n// swift-tools-version: 6.1\n', '6.1'),
+                                   ('\ufeff// swift-tools-version:6.0\n', '6.0'),
+                                   ('import PackageDescription\n// swift-tools-version:6.0\n', None),
+                                   ('// swift-tools-version:latest\n', None),
+                                   (None, None)]:
+            with self.subTest(manifest=manifest):
+                package = self.consumer / 'Package.swift'
+                package.unlink(missing_ok=True)
+                (self.consumer / 'result.xml').unlink(missing_ok=True)
+                if manifest is not None:
+                    package.write_text(manifest)
+                request = self.request(body=self.xml_child(self.xml()))
+                _, attempt = self.result('swiftpm', request)
+                self.assertEqual(json.loads((attempt / 'invocation.json').read_text())['swift_tools_version'], expected)
+
+    @unittest.skipUnless(shutil.which('swift') and (sys.platform == 'darwin' or os.environ.get('HSTACK_LIVE_SWIFT') == '1'),
+                         'swift is not installed, or this is not macOS and HSTACK_LIVE_SWIFT=1 is not set')
+    def test_live_swift_package_with_xctest_failure_inside_swift_testing_never_passes(self):
+        try:
+            version = subprocess.run([shutil.which('swift'), '--version'], capture_output=True, text=True, timeout=60).stdout
+        except (OSError, subprocess.TimeoutExpired) as error:
+            self.skipTest('swift --version did not answer: ' + str(error))
+        found = re.search(r'Swift version (\d+)\.(\d+)', version)
+        if not found or (int(found[1]), int(found[2])) < (6, 4):
+            self.skipTest('XCTest interop modes need a Swift 6.4 or later toolchain')
+        package = self.area / 'live package'
+        (package / 'Sources/Lib').mkdir(parents=True)
+        (package / 'Tests/LibTests').mkdir(parents=True)
+        (package / 'Package.swift').write_text('// swift-tools-version:6.0\nimport PackageDescription\n'
+                                              'let package = Package(name: "Interop", targets: [.target(name: "Lib"), '
+                                              '.testTarget(name: "LibTests", dependencies: ["Lib"])])\n')
+        (package / 'Sources/Lib/Lib.swift').write_text('public func lib() {}\n')
+        (package / 'Tests/LibTests/T.swift').write_text('import Testing\nimport XCTest\n@testable import Lib\n'
+                                                      '@Test func interopFailure() { XCTFail("interop failure inside a Swift Testing test") }\n')
+        report = self.area / 'live-report.xml'
+        request = {'argv': [shutil.which('swift'), 'test', '--parallel', '--verbose', '--xunit-output', str(report)],
+                   'cwd': str(package), 'operation': 'test', 'target': {'package': str(package)},
+                   'reports': [str(report)], 'env': {}, 'timeout_seconds': 600}
+        with patch.dict(os.environ):
+            os.environ.pop(self.INTEROP, None)
+            result, _ = self.result('swiftpm', request, 1, timeout=700)
+        self.assertEqual(result['outcome'], 'failed')
+        self.assertEqual(result['counts']['failed'], 1)
 
 
 class NativeExecutionWiring(InstalledFixture, unittest.TestCase):

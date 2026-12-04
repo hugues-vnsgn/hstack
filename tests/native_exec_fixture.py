@@ -59,16 +59,16 @@ class NativeExecutionFixture(unittest.TestCase):
                 'timeout_seconds': 10}
 
 
-    def run_helper(self, tool, request):
+    def run_helper(self, tool, request, timeout=20):
         path = self.area / 'request.json'
         path.write_text(json.dumps(request))
         return subprocess.run([sys.executable, str(self.helper), tool, '--request', str(path),
                                '--store', str(self.store)], cwd=self.consumer,
-                              capture_output=True, timeout=20)
+                              capture_output=True, timeout=timeout)
 
 
-    def result(self, tool, request, exit_code=0):
-        process = self.run_helper(tool, request)
+    def result(self, tool, request, exit_code=0, timeout=20):
+        process = self.run_helper(tool, request, timeout)
         self.assertEqual(process.returncode, exit_code, process.stderr.decode(errors='replace'))
         self.assertLessEqual(len(process.stdout), 8192)
         value = json.loads(process.stdout)

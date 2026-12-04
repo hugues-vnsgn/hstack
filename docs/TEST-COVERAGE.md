@@ -1,6 +1,6 @@
 # Python test roots and evidence limits
 
-The current candidate collects **609 top-level unittest cases**. One is a driver that
+The current candidate collects **618 top-level unittest cases**. One is a driver that
 separately executes **50 frozen 0.2.0 restoration cases**. Do not add the driver
 and its children as independent coverage, or describe historical passes as current
 native workflow proof. Subtests are not added to case totals.
@@ -18,12 +18,12 @@ native workflow proof. Subtests are not added to case totals.
 | Current setup-to-proof contracts | 10 | test_setup_proof; the optional verification offer and its mobile recipe requirement, native holds, host handoffs, model tiers, Fable's two panel seats with no hardest-tasks role, the budget migration and setup's host-only header, and installed mobile-proof reads from an external consumer with a decoy path. Includes rejection of absent, failed or text-only screenshot reads in native evidence. These ten cases check source/commands and evidence parsing, not host or device execution. |
 | Current bundled mobile guidance | 6 | test_mobile_guidance; installed nine-context selection contract, scoped skill controls, reference resolution, review and native-forensics hooks, ten-lane preservation and authored inventory mutations. These are delivered-source contracts, not device journeys. |
 | Current helper and language rules | 5 | test_helper_language_rules; command routing and resolved helper link, per-command exceptions and Gaps, reviewer baseline template, both-host worker briefs and portable lens links. Delivered-source contracts only. |
-| Current native execution helpers | 86 | test_native_exec and test_native_exec_review; 83 controlled installed CLI cases, two installed workflow/evidence contracts and one collection/accounting guard. Native project observations run separately. |
-| Total collected | 609 | Current, mixed and historical scopes remain distinct |
+| Current native execution helpers | 95 | test_native_exec and test_native_exec_review; 91 controlled installed CLI cases, one live toolchain case that runs a real `swift test` and skips unless Swift 6.4 or later is installed on macOS (or `HSTACK_LIVE_SWIFT=1` is set), two installed workflow/evidence contracts and one collection/accounting guard. Native project observations run separately. |
+| Total collected | 618 | Current, mixed and historical scopes remain distinct |
 
 The [native setup-to-proof check](../tests/setup-proof.md) runs separately on an
 authorized Mac. Its real iOS UI tests and Claude sessions are not included in the
-609 Python cases. The opt-in CI workflow requires a provisioned native runner.
+618 Python cases. The opt-in CI workflow requires a provisioned native runner.
 The source maintenance workflow runs the README's five commands on pull requests
 and pushes to main; it does not run native host or device probes.
 
@@ -665,3 +665,32 @@ the same marker names under `skills/`, `.orphaned_at` as a folder or with a suff
 subagent's report-file Write is rejected. These are source and CLI cases on a copied
 payload. Claude Code writing the markers was observed on 2026-11-03 with Claude Code
 2.1.317. The fixed helper running against an installed cache was not observed.
+
+Issue #175 adds six cases to `test_native_exec` and takes the tree from 609 to 615 top-level
+cases. Four cover the interop false pass at the installed helper. One replays the output
+recorded on Swift 6.4.2 for a tools-version 6.0 package under `limited`, `COMPLETE` and an
+empty mode and requires `incomplete`, not `passed`, with the counts kept. One checks that a
+`swift test` run gets `complete` when `env` names no mode, replacing an inherited value, that
+an explicit `strict`, `limited` or `none` is kept, that the invocation record lists
+`helper_env`, and that the recorded `complete` output now ends `failed`. One checks that
+`swift build`, Gradle and Xcode builds get no such value. One checks that `none`, which prints
+nothing, is incomplete only when Swift Testing ran tests. A fifth case checks that the
+package's tools-version is recorded for six manifest shapes. The sixth case builds the same
+package with the installed `swift` and requires a failed run. It skips unless Swift 6.4 or later is
+installed, so it counts as collected here and as skipped on a host without the toolchain. The
+replayed bytes come from three captures indexed in `captures.json`. Toolchains older than 6.4
+and Xcode projects with their own settings are unobserved.
+
+The review of #175 adds three cases and takes the tree from 615 to 618. One shows that the
+Swift Testing total comes from the sibling report, not the console: tree-format output
+(`SWT_ENABLE_EXPERIMENTAL_CONSOLE_OUTPUT=1`) has no `Test run with N tests` line, and under
+`none` it is still incomplete, as is the tree output under `limited` and the default. One shows
+that a parameterized test's warning (`recorded a warning with 1 argument ... at`) is recognised
+with or without its `Replace XCTest API` line, and without its `recorded a warning` line. One
+shows that an interop warning with no counted failure is incomplete under `complete` and
+`strict` as well, while a recorded `withKnownIssue` run under `complete` still passes. The
+tools-version case gains a leading blank line and a byte-order mark, and the live case now runs
+on macOS only unless `HSTACK_LIVE_SWIFT=1` is set, with a 60-second version probe and a 700-second
+helper limit. Four more captures back these cases: parameterized, tree default, tree `none`
+and known-issue `complete`. A known issue in the tree format is not told apart from a warning,
+and the Linux behaviour is unobserved.
