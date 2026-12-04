@@ -640,12 +640,12 @@
     },
     {
       "path": "adapters/ui-LICENSE",
-      "sha256": "797d181b7cf475ae75049fb1ec6a295d290045e459eb28d742072a0d72dca1d5",
+      "sha256": "2dc7a886ebfb0d88b206a87f6c45490642acca306c50abd05a1d9e19b7168e5c",
       "mode": "100644"
     },
     {
       "path": "adapters/ui.md",
-      "sha256": "5c4c19624856fe26642876e215b11bfcfa1f6477e147f79f2f7d40b9cb690746",
+      "sha256": "fc875f6d8a8ebd4d3c6fff2dbfc97ad9a70aa8cabe26ee8130840e47cead56d1",
       "mode": "100644"
     },
     {
@@ -1040,7 +1040,7 @@
     },
     {
       "path": "skills/hugues-mode/references/mobile-review.md",
-      "sha256": "1d70845751ab3bc1bdc6b546addef7cb8a573497414ce4f7f5c45df20da546d0",
+      "sha256": "02ec5e6afcb3818b0bca8a49641ac79244b58e2a91ee5ed6fc3fe2b96237df3e",
       "mode": "100644"
     },
     {
@@ -1051,6 +1051,11 @@
     {
       "path": "skills/hugues-mode/references/ui-motion.md",
       "sha256": "aaf1bf69a321d14d18649c295c074b30829d07bceb96bc2c1d8c24e898c3ac35",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/hugues-mode/references/ui-worst-case.md",
+      "sha256": "5466757532baa85aa817ea520e28f4774afdbbcf95b5e75365985870ae8bb88c",
       "mode": "100644"
     },
     {

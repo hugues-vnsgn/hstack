@@ -6,6 +6,8 @@ Paths are relative to the installed plugin root. Adapted files:
 - `skills/hugues-mode/references/ui-motion.md`
 - `skills/hugues-mode/references/ui-motion-web.md`
 - `skills/hugues-mode/references/mobile-review.md`, its Motion, touch and keyboard row
+- `skills/hugues-mode/references/ui-worst-case.md`
+- `skills/hugues-mode/references/mobile-review.md`, its Worst-case data row
 
 The upstream notice follows.
 

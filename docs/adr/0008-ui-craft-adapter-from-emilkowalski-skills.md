@@ -14,6 +14,7 @@ hStack adds a UI stack adapter: guidance for building, reviewing, removing and t
 - A Motion, touch and keyboard row in the [mobile review lens](../../plugin/skills/hugues-mode/references/mobile-review.md).
 - [The notice](../../plugin/adapters/ui-LICENSE), with the source's MIT text and the files adapted from it.
 - One routing line in the router, beside the mobile routes. It is the only edit to a file mapped to upstream. The router's ledger row names it as kind-two work.
+- [Worst-case data](../../plugin/skills/hugues-mode/references/ui-worst-case.md), from the source's break-ui and the principles of its fix-layout-shift, with a Worst-case data row in the mobile review lens. Its native table is hStack's own, and the source's layout-shift script is left out.
 
 ## The line
 
@@ -33,6 +34,7 @@ The owner chose on 2026-12-03 to include web guidance. That narrows the 2026-10-
 - **A 300 ms tap delay as a standing cost.** A browser delays a click only while it waits for a possible double-tap zoom, and `touch-action: manipulation` removes that wait (MDN). hStack leaves the claim out.
 - **Copied tables.** The frequency and duration tables sit in three or four skills and have already drifted apart. hStack keeps one copy of each value, and a test holds each to one file.
 - **A canned first reply that then waits for a question.** It spends a turn and conflicts with the router's Never Block on the Human.
+- **Report, then stop.** break-ui reports its findings and waits for the user to pick which to fix. In hStack the selected playbook decides whether a break is fixed now or reported, and a break with more than one right answer goes under Decisions with a recommendation, so a run never waits on the user (Never Block on the Human).
 
 ## Considered options
 

@@ -3091,9 +3091,9 @@
         "plugin/skills/swift-best-practices/references/uikit.md"
       ],
       "unique_files": 12,
-      "bytes": 35798,
-      "characters": 35798,
-      "estimated_tokens_characters_divided_by_4": 8949.5,
+      "bytes": 36346,
+      "characters": 36346,
+      "estimated_tokens_characters_divided_by_4": 9086.5,
       "inputs": {
         "plugin/adapters/host-mobile-languages.md": {
           "bytes": 3605,
@@ -3104,8 +3104,8 @@
           "sha256": "65e6df5186eee855d9f0bf80e4c0421cb9854add6fd3a2938060ea09cb485fea"
         },
         "plugin/skills/hugues-mode/references/mobile-review.md": {
-          "bytes": 3372,
-          "sha256": "1d70845751ab3bc1bdc6b546addef7cb8a573497414ce4f7f5c45df20da546d0"
+          "bytes": 3920,
+          "sha256": "02ec5e6afcb3818b0bca8a49641ac79244b58e2a91ee5ed6fc3fe2b96237df3e"
         },
         "plugin/skills/kotlin-best-practices/SKILL.md": {
           "bytes": 3491,
