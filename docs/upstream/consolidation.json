@@ -4721,7 +4721,7 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "39716ef7308b671407c58204f2b976feeee2baee622b6a349eab0caaeff1daec",
+      "sha256": "a5f1017eb16ddf6c1d920e2780a552d77b5376d1efb6af5931fc7b4561c1e6ad",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -4769,19 +4769,19 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "84bc07cbea4679c871922b571586da1d39a3e2d35f7545e2705f1e922a13aa7b",
+      "sha256": "b134f2d1fa131acc5fd07e579d4ed157589491a418405cc89d7c6025a977ab3a",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "5d5646b1d265f077417cc2cd529f82753236dbb3a81f50cab08bfc160d4b24aa",
+      "sha256": "4915c39c79b5c31813c39055a9bad207f2b4e0856e30b7d90b8e3b533e92ecfd",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
-      "sha256": "797d181b7cf475ae75049fb1ec6a295d290045e459eb28d742072a0d72dca1d5",
+      "sha256": "2dc7a886ebfb0d88b206a87f6c45490642acca306c50abd05a1d9e19b7168e5c",
       "mode": 420
     },
     "adapters/ui.md": {
-      "sha256": "5c4c19624856fe26642876e215b11bfcfa1f6477e147f79f2f7d40b9cb690746",
+      "sha256": "fc875f6d8a8ebd4d3c6fff2dbfc97ad9a70aa8cabe26ee8130840e47cead56d1",
       "mode": 420
     },
     "agents/hugues-agent.md": {
@@ -5097,7 +5097,7 @@
       "mode": 420
     },
     "skills/hugues-mode/references/mobile-review.md": {
-      "sha256": "1d70845751ab3bc1bdc6b546addef7cb8a573497414ce4f7f5c45df20da546d0",
+      "sha256": "02ec5e6afcb3818b0bca8a49641ac79244b58e2a91ee5ed6fc3fe2b96237df3e",
       "mode": 420
     },
     "skills/hugues-mode/references/ui-motion-web.md": {
@@ -5106,6 +5106,10 @@
     },
     "skills/hugues-mode/references/ui-motion.md": {
       "sha256": "aaf1bf69a321d14d18649c295c074b30829d07bceb96bc2c1d8c24e898c3ac35",
+      "mode": 420
+    },
+    "skills/hugues-mode/references/ui-worst-case.md": {
+      "sha256": "5466757532baa85aa817ea520e28f4774afdbbcf95b5e75365985870ae8bb88c",
       "mode": 420
     },
     "skills/hugues-mode/scripts/bootstrap.ts": {
