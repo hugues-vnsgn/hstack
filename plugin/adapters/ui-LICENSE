@@ -8,6 +8,8 @@ Paths are relative to the installed plugin root. Adapted files:
 - `skills/hugues-mode/references/mobile-review.md`, its Motion, touch and keyboard row
 - `skills/hugues-mode/references/ui-worst-case.md`
 - `skills/hugues-mode/references/mobile-review.md`, its Worst-case data row
+- `skills/hugues-mode/references/ui-variants.md`, from the source's prototype skill and its picker spec
+- `skills/hugues-mode/references/ui-taste.md`, from the source's learn-taste skill
 
 The upstream notice follows.
 
