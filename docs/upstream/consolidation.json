@@ -4689,7 +4689,7 @@
       "mode": 420
     },
     "adapters/host-mobile-languages.md": {
-      "sha256": "6017f189fe1afa54a804f163aa319a99933fcb25d2cc3d10d71231b3a91817c3",
+      "sha256": "f8ab881d82b63ab2329a79c1fde410f5ccc5bf9ea936135df3d6be042fb6fbef",
       "mode": 420
     },
     "adapters/host-publication.md": {
@@ -4721,7 +4721,7 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "0c854dc6a2a290a6794345dd26d0f5c47349d7a57ca3c81121616d28c3e94437",
+      "sha256": "7b20bad02a8734817e64e8e455fec0dc3b97f026f4912c3eadc14a5f554460ac",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -4769,11 +4769,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "649b7c374ad34f0e1bec8c2eba65e7adf414d18f1f07e5ae9cd117af4c7ec0bc",
+      "sha256": "1976a185d6616d9a9c30c5eb34c54349fb3c289e7234da6f3b10938f28f8f155",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "a731fe2d7e4e60a479a1546643e6ffa9a24051d2785a76a55324da973654c236",
+      "sha256": "3bc6a62fc9d3b76d44ff2bf2a97ae9adc4c5438a0a8714eadbf99923bb738e36",
       "mode": 420
     },
     "agents/hugues-agent.md": {
@@ -7149,11 +7149,15 @@
       "mode": 420
     },
     "skills/swift-best-practices/SKILL.md": {
-      "sha256": "1f1323b9b138d0f7e7475061fc06434e5c22b3552e3fc5017c274a602112f334",
+      "sha256": "680dfdb7350303c12624467c8e4f6e0a094ee46475c4f3ad5395f91dd1f3b97e",
       "mode": 420
     },
     "skills/swift-best-practices/agents/openai.yaml": {
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "mode": 420
+    },
+    "skills/swift-best-practices/references/concurrency.md": {
+      "sha256": "35a5d72c043650dc7cefaf0e7d270c2e949ec70d1ec73b916278e0ae71b082f2",
       "mode": 420
     },
     "skills/swift-best-practices/references/swiftui.md": {

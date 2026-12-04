@@ -545,7 +545,7 @@
     },
     {
       "path": "adapters/host-mobile-languages.md",
-      "sha256": "6017f189fe1afa54a804f163aa319a99933fcb25d2cc3d10d71231b3a91817c3",
+      "sha256": "f8ab881d82b63ab2329a79c1fde410f5ccc5bf9ea936135df3d6be042fb6fbef",
       "mode": "100644"
     },
     {
@@ -3605,12 +3605,17 @@
     },
     {
       "path": "skills/swift-best-practices/SKILL.md",
-      "sha256": "1f1323b9b138d0f7e7475061fc06434e5c22b3552e3fc5017c274a602112f334",
+      "sha256": "680dfdb7350303c12624467c8e4f6e0a094ee46475c4f3ad5395f91dd1f3b97e",
       "mode": "100644"
     },
     {
       "path": "skills/swift-best-practices/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/swift-best-practices/references/concurrency.md",
+      "sha256": "35a5d72c043650dc7cefaf0e7d270c2e949ec70d1ec73b916278e0ae71b082f2",
       "mode": "100644"
     },
     {

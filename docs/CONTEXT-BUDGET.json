@@ -1140,9 +1140,9 @@
         "plugin/skills/why/SKILL.md"
       ],
       "unique_files": 64,
-      "bytes": 214802,
-      "characters": 214713,
-      "estimated_tokens_characters_divided_by_4": 53678.25,
+      "bytes": 215384,
+      "characters": 215295,
+      "estimated_tokens_characters_divided_by_4": 53823.75,
       "inputs": {
         "plugin/skills/architect/SKILL.md": {
           "bytes": 972,
@@ -1373,8 +1373,8 @@
           "sha256": "6f17ddb4e306ed59bf1e7d08a4a7e98d5639636bd979622e97eace34308998a0"
         },
         "plugin/skills/swift-best-practices/SKILL.md": {
-          "bytes": 3654,
-          "sha256": "1f1323b9b138d0f7e7475061fc06434e5c22b3552e3fc5017c274a602112f334"
+          "bytes": 4236,
+          "sha256": "680dfdb7350303c12624467c8e4f6e0a094ee46475c4f3ad5395f91dd1f3b97e"
         },
         "plugin/skills/tdd/SKILL.md": {
           "bytes": 3393,
@@ -1408,9 +1408,9 @@
       "estimated_tokens_characters_divided_by_4": 43821.5
     },
     "workflow_body_only_candidate": {
-      "bytes": 197172,
-      "characters": 197084,
-      "estimated_tokens_characters_divided_by_4": 49271.0
+      "bytes": 197754,
+      "characters": 197666,
+      "estimated_tokens_characters_divided_by_4": 49416.5
     },
     "mode_full_file": {
       "paths": [
@@ -3086,17 +3086,18 @@
         "plugin/skills/kotlin-best-practices/references/kmp.md",
         "plugin/skills/kotlin-best-practices/references/native-interop.md",
         "plugin/skills/swift-best-practices/SKILL.md",
+        "plugin/skills/swift-best-practices/references/concurrency.md",
         "plugin/skills/swift-best-practices/references/swiftui.md",
         "plugin/skills/swift-best-practices/references/uikit.md"
       ],
-      "unique_files": 11,
-      "bytes": 26194,
-      "characters": 26194,
-      "estimated_tokens_characters_divided_by_4": 6548.5,
+      "unique_files": 12,
+      "bytes": 33130,
+      "characters": 33130,
+      "estimated_tokens_characters_divided_by_4": 8282.5,
       "inputs": {
         "plugin/adapters/host-mobile-languages.md": {
-          "bytes": 3389,
-          "sha256": "6017f189fe1afa54a804f163aa319a99933fcb25d2cc3d10d71231b3a91817c3"
+          "bytes": 3605,
+          "sha256": "f8ab881d82b63ab2329a79c1fde410f5ccc5bf9ea936135df3d6be042fb6fbef"
         },
         "plugin/skills/hugues-mode/references/mobile-forensics.md": {
           "bytes": 3025,
@@ -3127,8 +3128,12 @@
           "sha256": "2094b6d1c56a223495e0c94145486773f08966c91722262a790798896d62c25b"
         },
         "plugin/skills/swift-best-practices/SKILL.md": {
-          "bytes": 3654,
-          "sha256": "1f1323b9b138d0f7e7475061fc06434e5c22b3552e3fc5017c274a602112f334"
+          "bytes": 4236,
+          "sha256": "680dfdb7350303c12624467c8e4f6e0a094ee46475c4f3ad5395f91dd1f3b97e"
+        },
+        "plugin/skills/swift-best-practices/references/concurrency.md": {
+          "bytes": 6138,
+          "sha256": "35a5d72c043650dc7cefaf0e7d270c2e949ec70d1ec73b916278e0ae71b082f2"
         },
         "plugin/skills/swift-best-practices/references/swiftui.md": {
           "bytes": 1484,
