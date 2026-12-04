@@ -625,7 +625,7 @@
     },
     {
       "path": "adapters/native_exec.py",
-      "sha256": "7694e71afd674932c8a805bc17c685c13fa010fa6edc70018b192839582115dd",
+      "sha256": "58b9140eef20cd1b205cb7774c68a955ab2a61e80862b05f9864512c583ba461",
       "mode": "100644"
     },
     {

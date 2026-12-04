@@ -4725,7 +4725,7 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "bed0b6a1705e4a30b8639c09613b0429c524f4d2f52ad864b6548898586bb659",
+      "sha256": "af047821fcf736b26fb16b759e4bdb90505cd6846a7248382e6e267b3434a89f",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -4757,7 +4757,7 @@
       "mode": 420
     },
     "adapters/native_exec.py": {
-      "sha256": "7694e71afd674932c8a805bc17c685c13fa010fa6edc70018b192839582115dd",
+      "sha256": "58b9140eef20cd1b205cb7774c68a955ab2a61e80862b05f9864512c583ba461",
       "mode": 420
     },
     "adapters/runtime/__init__.py": {
@@ -4773,11 +4773,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "c5e63c719d01cba9c67e8c10180f0a0c111a3853d1e9b57a39bb22376183803f",
+      "sha256": "eac7b0e3447a0c55a4295136fe4851fe7c64ad9da444fba47f52952828d3a313",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "36535673bab831701e6e83f9d9a846b7281a270dbf2c80ed4dd3298b7a467f39",
+      "sha256": "bb03f3db4522a10bdb26ddc89110cadedfc9d86a256347e89987c38c86fdb421",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
