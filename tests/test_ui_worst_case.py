@@ -184,7 +184,10 @@ class UiWorstCase(unittest.TestCase):
                 self.assertIn(part, web)
 
     def test_each_worst_case_value_has_one_home(self):
-        self.assertIsNone(re.search(THRESHOLDS[r'(?<![–-])\b500 ms'], '| Modal, drawer, sheet | 200–500 ms |'))
+        tap_window = r'(?<![–-])\b500 ms'
+        self.assertIn(tap_window, THRESHOLDS)
+        self.assertIsNone(re.search(tap_window, '| Modal, drawer, sheet | 200–500 ms |'))
+        self.assertIsNotNone(re.search(tap_window, 'within 500 ms of a tap'))
         texts = {path.relative_to(PLUGIN).as_posix(): path.read_text(errors='ignore')
                  for path in PLUGIN.rglob('*') if path.is_file() and '__pycache__' not in path.parts
                  and path.name != 'payload.json'}
