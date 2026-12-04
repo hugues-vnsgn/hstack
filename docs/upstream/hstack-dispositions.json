@@ -1515,7 +1515,7 @@
       "size": 11238,
       "sha256": "7aa026dc1fad7db0ea1ff39171e6b768ee99d03a7f46d0b9cd38973511251d81",
       "disposition": "port with adaptation",
-      "reason": "Upstream moves the Gemini panel seat and its level rule to gemini-4-neon-xhigh. hStack's model defaults live in the workers adapter and its panel has no Gemini seat, so the router's bytes do not change. hStack keeps the host invocation contract, user-only invocation (ADR 0003) with its interview rule, the mobile routes, the Swift and Kotlin brief rule and the Workers line. Original bytes preserved in the upstream provenance archive.",
+      "reason": "Upstream moves the Gemini panel seat and its level rule to gemini-4-neon-xhigh. hStack's model defaults live in the workers adapter and its panel has no Gemini seat, so the router's bytes do not change. hStack keeps the host invocation contract, user-only invocation (ADR 0003) with its interview rule, the mobile routes, the UI route to the UI adapter (ADR 0008; a stack adapter, ADR 0006 kind two), the Swift and Kotlin brief rule and the Workers line. Original bytes preserved in the upstream provenance archive.",
       "release_target": "unreleased-pstack-0.15.48",
       "destinations": [
         "plugin/skills/hugues-mode/SKILL.md"

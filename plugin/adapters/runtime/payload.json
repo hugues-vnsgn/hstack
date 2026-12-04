@@ -639,6 +639,16 @@
       "mode": "100644"
     },
     {
+      "path": "adapters/ui-LICENSE",
+      "sha256": "797d181b7cf475ae75049fb1ec6a295d290045e459eb28d742072a0d72dca1d5",
+      "mode": "100644"
+    },
+    {
+      "path": "adapters/ui.md",
+      "sha256": "5c4c19624856fe26642876e215b11bfcfa1f6477e147f79f2f7d40b9cb690746",
+      "mode": "100644"
+    },
+    {
       "path": "agents/hugues-agent.md",
       "sha256": "41723281e7293e3f3428211f1e3299b6676140ed57b1b21b979d01f252ff1432",
       "mode": "100644"
@@ -855,7 +865,7 @@
     },
     {
       "path": "skills/hugues-mode/SKILL.md",
-      "sha256": "f2c98e05169181fe5dd7d214805ad4f659c58cc4028023c3eb424304a6e35812",
+      "sha256": "92fac596a7c469fdeb67d9fc932aac2da6f8cdc3add0b07d26ca6bc3f24c171c",
       "mode": "100644"
     },
     {
@@ -1030,7 +1040,17 @@
     },
     {
       "path": "skills/hugues-mode/references/mobile-review.md",
-      "sha256": "28e160574eca05ead3e3cde46951e017c447dd0db086b3ed89a65d6a5169e75d",
+      "sha256": "1d70845751ab3bc1bdc6b546addef7cb8a573497414ce4f7f5c45df20da546d0",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/hugues-mode/references/ui-motion-web.md",
+      "sha256": "2d5fa89b400db8f860910d7edc6f284e8bcfa1541583657dbb9b4d3f372a5c83",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/hugues-mode/references/ui-motion.md",
+      "sha256": "aaf1bf69a321d14d18649c295c074b30829d07bceb96bc2c1d8c24e898c3ac35",
       "mode": "100644"
     },
     {
@@ -1165,7 +1185,7 @@
     },
     {
       "path": "skills/kotlin-best-practices/references/android-compose.md",
-      "sha256": "ad8391cd5df3f653fcf695a3f547de774bac33559ad5f522eef55b37bff537dd",
+      "sha256": "b4950bf941ec81de4c4a498e603e6258cbabdad5f4b22cb2ad523514cd0a461c",
       "mode": "100644"
     },
     {
@@ -3620,7 +3640,7 @@
     },
     {
       "path": "skills/swift-best-practices/references/swiftui.md",
-      "sha256": "f33dc5b7a4d788600c61e1b4f53ae64037c70e4c8cf50c3117590be92aa23bb9",
+      "sha256": "542dfe8e1538eaff27c35df49e6dd9e6df62dc61fed7429f8f40a54977d686e0",
       "mode": "100644"
     },
     {

@@ -21,3 +21,18 @@ Verify affected navigation and back behavior, keyboard and focus, TalkBack
 semantics and large font scale on the Android target. Use the existing unit seam
 for transitions and platform tests for lifecycle or native ownership behavior.
 AndroidX APIs and experimental annotations must match installed versions.
+
+For motion and gestures, apply [UI motion](../../hugues-mode/references/ui-motion.md)
+first. Compose animates with `spring` by default. An animation retargeted in
+flight continues from the current value and velocity, while a `tween` runs on a
+fixed duration. For a drag, hold the position in an `Animatable`. Call `stop()`
+on touch down, `snapTo` the pointer during the drag and feed each position to a
+`VelocityTracker`. On release, project the end with
+`splineBasedDecay(...).calculateTargetValue`, then settle with
+`animateTo(target, initialVelocity = velocity)` or fling away with
+`animateDecay`. See [gesture animation](https://developer.android.com/develop/ui/compose/animation/advanced).
+Compose scales animation time through `MotionDurationScale`, where 0 ends the
+motion on the next frame. On androidx-main, `WindowRecomposer.android.kt` reads
+the device's `Settings.Global.ANIMATOR_DURATION_SCALE` into that scale. An older
+Compose may not, so check the consumer's version, observe the change with
+animation scale 0 on the Android target, and keep the state change visible.

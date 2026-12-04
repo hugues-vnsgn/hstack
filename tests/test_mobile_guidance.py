@@ -111,11 +111,15 @@ class InstalledMobileGuidance(InstalledFixture, unittest.TestCase):
             'skills/kotlin-best-practices/references/kmp.md',
             'skills/kotlin-best-practices/references/native-interop.md',
             'skills/kotlin-best-practices/references/cmp.md',
+            # The SwiftUI and Compose motion paragraphs point at the UI adapter's neutral rules.
+            'skills/hugues-mode/references/ui-motion.md',
         })
         mobile = json.loads((ROOT / 'docs/CONTEXT-BUDGET.json').read_text())['mobile_guidance']
         self.assertEqual(set(mobile), {'scope', 'candidate'})
         self.assertEqual(mobile['candidate']['unique_files'], 12)
-        self.assertEqual(set(mobile['candidate']['paths']), {'plugin/' + p for p in reached} | {
+        # The neutral motion rules belong to the UI adapter, so they sit outside the mobile inventory.
+        owned = reached - {'skills/hugues-mode/references/ui-motion.md'}
+        self.assertEqual(set(mobile['candidate']['paths']), {'plugin/' + p for p in owned} | {
             'plugin/skills/swift-best-practices/SKILL.md',
             'plugin/skills/kotlin-best-practices/SKILL.md',
             'plugin/adapters/host-mobile-languages.md',
