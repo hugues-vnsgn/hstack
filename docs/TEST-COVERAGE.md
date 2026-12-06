@@ -1,6 +1,6 @@
 # Python test roots and evidence limits
 
-The current candidate collects **647 top-level unittest cases**. One is a driver that
+The current candidate collects **653 top-level unittest cases**. One is a driver that
 separately executes **50 frozen 0.2.0 restoration cases**. Do not add the driver
 and its children as independent coverage, or describe historical passes as current
 native workflow proof. Subtests are not added to case totals.
@@ -11,22 +11,22 @@ native workflow proof. Subtests are not added to case totals.
 | Current checker, historical 0.1.0 fixtures | 45 | Explicit historical validation mode, package mutations, the Cursor manifest rules, each with its own negative case, and the upstream-name guard |
 | Historical 0.2.0 restoration driver | 1 | Executes 50 cases inside a separate hash-bound archive |
 | Current source/provenance checks | 48 | test_upstream_sync (37), test_retained_provenance (11) |
-| Current installed adapters and regressions | 150 | test_host_adapters (125), test_review_regressions (12), test_rereview_regressions (13) |
+| Current installed adapters and regressions | 153 | test_host_adapters (128), test_review_regressions (12), test_rereview_regressions (13) |
 | Current native-layout contracts | 63 | test_native_layout; canonical source, permissions, host invocation table, seal acceptance, helper receipt, the three bundled Cursor skills from outside upstream (their pinned sources and notices, the user-only and host-contract requirements, one body edit that resealing approves, and 18 drift mutations that resealing cannot approve), budgets (including the explicit list of skills added after 0.2.0 that have no historical context counterpart) and the native-reach lint (a corpus of 49 reviewed contradictions in five line shapes each, 17 correct sentences, the package wiring and a one-entry allowlist), plus the router rewrite: router section pointers and the Principles index, the four dead Cursor frontmatter fields through the plugin check, and five read-only cases on the router and the files it points at (title, host tool names and description, mobile routes, single-source model defaults, the registered `hugues-agent` name and question tool per host, worker definition), and three source-wording cases for issue #48 (the agent finds its own mode file, the Skill-tool rule, the playbook headers) |
 | Current progressive-disclosure contracts | 16 | test_context_disclosure; retained rules, mandatory phase reads, complete declared source inventories, the skill-list budget (including its pinned pre-PR `a67df90` point), YAML-description quoting, the router's initial read set against `main`'s pinned read set and bound resources |
 | Current installed-tolerance regressions | 48 | test_installed_tolerance; bootstrap dependencies, host metadata, Claude Code session markers (the accepted `.in_use/<pid>` and `.orphaned_at` shapes, twelve look-alikes that still hold, and symlinked marker names), unreadable folders, umask modes, every spelling of a raw skill read, normalized paths (`.`, `..`, letter case, repeated slashes), open quotes and split code spans, every revision/syntax a skill-body guard must still check, a helper command's operand, and a rejection matrix of 2,255 cases (385 `read-workflow`, 1,806 `translate-plan` and 64 in-plan cases) over all 64 bundled skills, the legacy aliases of the 59 that have one, consumer and external paths, with symlink and traversal cases and positive controls |
-| Current setup-to-proof contracts | 10 | test_setup_proof; the optional verification offer and its mobile recipe requirement, native holds, host handoffs, model tiers, Fable's two panel seats with no hardest-tasks role, the budget migration and setup's host-only header, and installed mobile-proof reads from an external consumer with a decoy path. Includes rejection of absent, failed or text-only screenshot reads in native evidence. These ten cases check source/commands and evidence parsing, not host or device execution. |
+| Current setup-to-proof contracts | 13 | test_setup_proof; the optional verification offer and its mobile recipe requirement, native holds, host handoffs, model tiers, Fable's two panel seats with no hardest-tasks role, Gemini 4 Neon beside Claude in every default with no Codex model, setup's `agy` detection and its replacement of old Codex defaults, the budget migration and setup's host-only header, and installed mobile-proof reads from an external consumer with a decoy path. Includes rejection of absent, failed or text-only screenshot reads in native evidence. These thirteen cases check source/commands and evidence parsing, not host or device execution. |
 | Current bundled mobile guidance | 8 | test_mobile_guidance; installed ten-context selection contract, the concurrency reference's settings rule, the Swift baseline's availability row, scoped skill controls, reference resolution, review and native-forensics hooks, ten-lane preservation and authored inventory mutations. These are delivered-source contracts, not device journeys. |
 | Current helper and language rules | 5 | test_helper_language_rules; command routing and resolved helper link, per-command exceptions and Gaps, reviewer baseline template, both-host worker briefs and portable lens links. Delivered-source contracts only. |
 | Current native execution helpers | 95 | test_native_exec and test_native_exec_review; 91 controlled installed CLI cases, one live toolchain case that runs a real `swift test` and skips unless Swift 6.4 or later is installed on macOS (or `HSTACK_LIVE_SWIFT=1` is set), two installed workflow/evidence contracts and one collection/accounting guard. Native project observations run separately. |
 | Current UI adapter contracts | 7 | test_ui_motion; the router's UI route beside the mobile routes, every reference the adapter names shipping and leading back to the neutral rules, the motion, touch and keyboard review row, the shipped MIT notice and its adapted-file list, the Motion spring guard (a `duration` spring, or a `visualDuration` one without `bounce`) with the source's bad line as a positive control, the neutral and web references keeping their platform, one home per copied threshold, and no playbook routing to the adapter. Delivered-source contracts, not feel observations. |
 | Current UI worst-case contracts | 12 | test_ui_worst_case; the adapter's row naming the worst-case reference, the neutral rules, catalog, truncation policy and Broken, Ugly and Fragile report, content that moves with its Mis-tap, Jump and Jitter report and recording evidence, a SwiftUI and a Compose answer for each native need, each platform's syntax kept in its own section, the web block's list of what layout-shift measurement misses, one cause per web row, the switch and fixtures kept out of release builds, one home per copied value, no playbook or control-ui file naming the reference, the review lens's Worst-case data row, and the notice and ADR listing what was adapted and the source's report-then-stop rule left out. Delivered-source contracts, not layout or shift observations. |
 | Current UI variants and taste contracts | 8 | test_ui_variants_taste; the adapter's rows and applicability lines sending a Prototype run that compares UI directions to the variants reference and the user's UI corrections to the taste reference, never as an automatic end-of-run step, with the taste stop tied to reflect's gate and no playbook gaining one; the variants reference's direction count, one-variant display, fixed bottom-center switcher, keys and `?v=N` parameter, scratch-target native analog marked unobserved, neutral hand-off table and separate recommendation, cleanup limited to what the run created, and a reasonless pick becoming a question; the taste reference's five signals, user-made diffs only, the data rule, *inferred* reasons, class-level rules, a dated `<YYYY-MM-DD>` comment, the `AGENTS.md` or `CLAUDE.md` pointer, `prune`, an Approval section that links reflect, lists instruction-file edits, writes nothing unapproved, never commits or pushes, and writes nothing in an unattended run, recall's transcript lookup with no host folder hardcoded, and the structural-encoding link; both references named in the notice, ADR 0008, the installed inventory and the payload; the Prototype playbook at its pinned upstream bytes; reflect at its sealed receipt; and no playbook, reflect or recall naming either reference. Delivered-source contracts, not observed runs. |
-| Total collected | 647 | Current, mixed and historical scopes remain distinct |
+| Total collected | 653 | Current, mixed and historical scopes remain distinct |
 
 The [native setup-to-proof check](../tests/setup-proof.md) runs separately on an
 authorized Mac. Its real iOS UI tests and Claude sessions are not included in the
-647 Python cases. The opt-in CI workflow requires a provisioned native runner.
+653 Python cases. The opt-in CI workflow requires a provisioned native runner.
 The source maintenance workflow runs the README's five commands on pull requests
 and pushes to main; it does not run native host or device probes.
 
@@ -804,3 +804,38 @@ reference, a hardcoded host transcript folder, a removed approval stop, a droppe
 instruction-file item, any diff counted as a silent edit, and a dropped unattended-run
 line. These are source checks. No Prototype run, switcher, native analog or taste session
 is implied.
+
+Gemini 4 Neon replaces the Codex models as the second vendor in the defaults, and
+it runs only through `agy`. Three cases join `test_setup_proof`, so 13 sit there,
+and two join `test_host_adapters`, so 127 sit there and 652 top-level cases
+collect. One setup case reads every step 5 role entry and requires a Claude
+alternative, a `gemini-4-neon` alternative and one effort per entry, then scans
+the setup skill outside step 2, the workers adapter, arena, the five code
+playbooks, `hugues-help`, the Cursor model roles and both guides for a Codex
+slug. One holds setup's `agy models` detection and its unverified listing, and
+one holds the step 2 rule that turns `gpt-6-astra` and `gpt-6.1-sol` into
+`gemini-4-neon` at the same effort. The tier case now reads the Gemini column.
+One adapter case reads `host-agy.md` against `tests/fixtures/agy/agy-1.5.25.txt`,
+the recorded `agy --version`, `agy --help` and `agy models` output: every flag
+the page passes is one `agy --help` prints, the four Neon ids are the ones
+`agy models` lists, and the page keeps the no-`--effort` command, the
+no-prompt detection, the fall-through to the next alternative and the
+no-permission-flag rule. The other holds the Orca bot's `antigravity` start.
+The workers adapter's Models row and ` or ` sentence move with them in the
+existing case. These are source checks. One `agy` prompt ran by hand, and no
+worker run through `agy` is implied.
+
+The review of that change adds one case to `test_host_adapters`, so 128 sit there
+and 653 top-level cases collect. The new case requires arena's runner step,
+interrogate's fan-out and arena's cross-judge to send a `gemini-4-neon`
+alternative to the `agy` page. Four existing cases grow. The setup step 2 case
+now requires the Codex migration only in a file without `# defaults: 4`, a kept
+Codex alternative in a file with it, and `# defaults: 4` as the only marker
+step 5 writes and the workers adapter reads. The setup detection case requires
+step 6 to name the Neon seats that spend Gemini quota and how to keep them on
+Claude. The `agy` case requires `--mode plan` for read-only roles and
+`--mode accept-edits` for roles that edit or run commands, each from the modes
+the recorded `agy --help` lists, no `--mode auto`, a quota check through
+`agy usage`, and any `agy` error, a quota error included, counted as a rejected
+alternative rather than a failed worker. Each new assertion failed before the
+change. These are source checks, and no worker run through `agy` is implied.

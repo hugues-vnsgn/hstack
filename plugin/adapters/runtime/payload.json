@@ -539,6 +539,11 @@
       "mode": "100644"
     },
     {
+      "path": "adapters/host-agy.md",
+      "sha256": "417730e2b68bccbab2deef02d7f891a28b886cce97b5c46d45ed7f12634dbc38",
+      "mode": "100644"
+    },
+    {
       "path": "adapters/host-helper-setup.md",
       "sha256": "ed1cbfd62bd0a53cc406f7cecec049d84fc404709919fa9bd36ffd31659e76cc",
       "mode": "100644"
@@ -570,7 +575,7 @@
     },
     {
       "path": "adapters/host-workers.md",
-      "sha256": "eab2f8d415c84c2e6054445ecf3f877be06ad4729c9e27c4a3a9e352de01fe73",
+      "sha256": "1941bfc8eecd39e37859cd61bfd7bfe2eff78a4d22c9a8b85ba805d14a70c738",
       "mode": "100644"
     },
     {
@@ -595,7 +600,7 @@
     },
     {
       "path": "adapters/hosts/orca-bot.md",
-      "sha256": "47f29b9a45db19d01aec8b81dcf1b4ca0514a87a5109ac2c45357fbae71f5ebc",
+      "sha256": "149490d90d1c0e4d743aa3880e1a50e58fc9a0e97d87deed9e8b335aa54dbcec",
       "mode": "100644"
     },
     {
@@ -680,7 +685,7 @@
     },
     {
       "path": "skills/arena/SKILL.md",
-      "sha256": "34e6e5734bba877e7298ece54d5b567a27555a049c4acd5976a8a5bf7e9e66de",
+      "sha256": "d730ca99fc42c5685661e0cd706c1efd9f75064d2ffe859924413bc0b9f3ef9b",
       "mode": "100644"
     },
     {
@@ -845,7 +850,7 @@
     },
     {
       "path": "skills/hugues-help/SKILL.md",
-      "sha256": "958fdd48ef85fa2041701c57e1f1dc57d20a7f9ed25fd3c7a718dccbf661a087",
+      "sha256": "5d8c59b5c0a6d68e1089796c59fed964a8287c5a4d6d6734f7ae00e2ea8e13cd",
       "mode": "100644"
     },
     {
@@ -900,7 +905,7 @@
     },
     {
       "path": "skills/hugues-mode/playbooks/bug-fix.md",
-      "sha256": "218f3a8518fa61b94a1dd01bea99911c52e75abe5d75125992131310738a4d83",
+      "sha256": "300ec2ebae9bba50bfb6bb1cd4421862db810e7f082af128a304dcc3d39ac3a4",
       "mode": "100644"
     },
     {
@@ -920,12 +925,12 @@
     },
     {
       "path": "skills/hugues-mode/playbooks/feature.md",
-      "sha256": "dedcdfcdcf923385917520c7aa4df20e4e3e0b8362cfd04497222f6b163d4139",
+      "sha256": "102549b815e63bdaf5fd5fa6951b38daed21cf2900e251c947d40491fdc50b8a",
       "mode": "100644"
     },
     {
       "path": "skills/hugues-mode/playbooks/hillclimb.md",
-      "sha256": "9a314565402c33371e672c689ec412396f34d369bc3e02e709f5ac569703fe12",
+      "sha256": "4a63f4017a0bb2e688b167808055dfbc94bcf248dedae11ebaa1992337057f40",
       "mode": "100644"
     },
     {
@@ -960,7 +965,7 @@
     },
     {
       "path": "skills/hugues-mode/playbooks/perf-issue.md",
-      "sha256": "d1823c8450af3eea39adf82bbf9bf9fc7c77c9bc89b613c3c9482aecb331738c",
+      "sha256": "76825625848718152aaebdfe44f79035720cf10ba15d4869658b1fd6d56f01c4",
       "mode": "100644"
     },
     {
@@ -970,7 +975,7 @@
     },
     {
       "path": "skills/hugues-mode/playbooks/refactoring.md",
-      "sha256": "ff8e0211dc5d8923be48aa303ee5eb8679b2243dc7179275a5e1565d012df5a7",
+      "sha256": "939e965c2f2759aa1cb392298c71b412896ba416c601f47ab8a4af1995c5612c",
       "mode": "100644"
     },
     {
@@ -1160,7 +1165,7 @@
     },
     {
       "path": "skills/interrogate/SKILL.md",
-      "sha256": "2d1113f91bc14cbfcb4298b3d5ffa5ad964af52ab35919a497badbdb44ae26c2",
+      "sha256": "9faeaa1906460ba9bc100fac4f24e341e51bf8496047693d87335ed4f33a0b25",
       "mode": "100644"
     },
     {
@@ -1530,7 +1535,7 @@
     },
     {
       "path": "skills/setup-hstack/SKILL.md",
-      "sha256": "916605c623cafaedbdd9e2d4b713bde7b26481585d1ff1c9784c4f65a1edde76",
+      "sha256": "30733042372f429949199b7b058de3cf1dc0d89e4461eafe9311a12809f237ba",
       "mode": "100644"
     },
     {
@@ -1540,7 +1545,7 @@
     },
     {
       "path": "skills/setup-hstack/references/cursor-models.md",
-      "sha256": "80176b2758c1ffa6f3395b59e7e907b1abe831ef997074fe70236dc4561abf12",
+      "sha256": "1983fb3b83e1a6627f178c34f165a80b4ad16fcc9cc77d338d3bbf4fd106e9a1",
       "mode": "100644"
     },
     {

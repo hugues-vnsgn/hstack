@@ -16,23 +16,25 @@ tier, followed by its effort.
 The agent tool has no effort setting, so the effort token in a role value is
 recorded but the worker runs at the host's effort. Say so in the report.
 
-Keep the Claude and Codex alternatives after the detected id, so the same file
-still serves the other hosts:
+Keep the Claude and Gemini 4 Neon alternatives after the detected id, so the
+same file still serves the other hosts:
 
 ```
-judgment and prose: claude-opus-5-5 xhigh or gpt-6-astra xhigh
+judgment and prose: claude-opus-5-5 xhigh or gemini-4-neon xhigh
 ```
 
-When Cursor's detected id differs from the Claude and Codex ids, put Cursor's
-first, because a host runs the first alternative its agent tool accepts:
+When Cursor's detected id differs from the Claude ids, put Cursor's first,
+because a host runs the first alternative its agent tool accepts:
 
 ```
-judgment and prose: <cursor-id> xhigh or claude-opus-5-5 xhigh or gpt-6-astra xhigh
+judgment and prose: <cursor-id> xhigh or claude-opus-5-5 xhigh or gemini-4-neon xhigh
 ```
 
-A Claude or Codex id that Cursor's agent tool does not accept is an
-alternative it cannot run, so the roles holding it land on the detected id.
-Say which roles that is.
+A Claude id that Cursor's agent tool does not accept is an alternative it
+cannot run, so the roles holding it land on the detected id. Say which roles
+that is. Never write a Gemini 4 Neon id as the detected id, because
+`gemini-4-neon` runs only through `agy`, as
+[Gemini 4 Neon through agy](../../../adapters/host-agy.md) states.
 
 ## What a Cursor role value cannot say
 
