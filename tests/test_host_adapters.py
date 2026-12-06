@@ -1641,12 +1641,14 @@ class HostAdapterShape(unittest.TestCase):
                     self.assertIn('also for `generalPurpose` without `readonly`', claude, paths)
         with self.subTest('one model rule'):
             claude = self.row('Models', 'A `gemini-*` or other non-Claude slug')[1]
+            self.assertTrue(claude.startswith('`gemini-4-neon` runs through `agy`, per '
+                                              '[Gemini 4 Neon through agy](host-agy.md). Another is not accepted:'), claude)
             self.assertIn('the ` or ` rule above applies', claude)
             self.assertIn('the Workers line names the model that ran', claude)
             self.assertNotIn('Omit `model`', claude)
-            self.assertIn("setup-hstack's ` or ` rule picks first: the first alternative the native tool accepts, "
-                          "else `inherit-parent` at the first alternative's effort. A skill's own fallback to its default "
-                          'applies only if the tool then rejects the value that rule picked.', workers)
+            self.assertIn("setup-hstack's ` or ` rule picks first: the first alternative the native tool accepts "
+                          "or `agy` runs, else `inherit-parent` at the first alternative's effort. A skill's own fallback "
+                          'to its default applies only if the tool then rejects the value that rule picked.', workers)
             self.assertNotIn("Preserve each core skill's fallback sequence", workers)
             self.assertIn('The Workers line records the requested and actual family/model/effort.', workers)
             self.assertIn('A seat needs a family only when its workflow requires one and no alternative on its line is '
@@ -1690,6 +1692,40 @@ class HostAdapterShape(unittest.TestCase):
                 self.assertIn(phrase, claude)
             tools = ' '.join((ROOT / 'plugin/adapters/host-workflow-tools.md').read_text().split())
             self.assertIn('Native local workers substitute for cloud only where the core permits local execution', tools)
+
+    def test_gemini_4_neon_runs_only_through_agy_with_flags_agy_prints(self):
+        reference = (ROOT / 'plugin/adapters/host-agy.md').read_text()
+        flat = ' '.join(reference.split())
+        observed = (ROOT / 'tests/fixtures/agy/agy-1.5.25.txt').read_text()
+        help_flags = set(re.findall(r'^  (--?[a-z-]+)', observed.split('$ agy --help', 1)[1].split('$ agy models', 1)[0], re.M))
+        listed = set(re.findall(r'^(gemini-4-neon-\w+)\t', observed, re.M))
+        with self.subTest('only agy runs Neon, on every host'):
+            self.assertIn('never through a host\'s own agent tool or another route', flat)
+        with self.subTest('every flag the reference passes is one agy --help prints'):
+            flags = set(re.findall(r'(?<![\w-])(--?[a-z][a-z-]*)', ' '.join(re.findall(r'`((?:agy |-)[^`]+)`', reference))))
+            self.assertTrue(flags)
+            self.assertLessEqual(flags, help_flags)
+        with self.subTest('the command carries the effort in the model id and passes no --effort'):
+            self.assertIn('`agy -p "$(cat <brief>)" --model gemini-4-neon-<effort> --output-format json`', flat)
+            self.assertIn('Pass no `--effort`', flat)
+            self.assertEqual(listed, {f'gemini-4-neon-{effort}' for effort in ('low', 'medium', 'high', 'xhigh')})
+            self.assertNotIn('gemini-4-neon-max', observed)
+        with self.subTest('detection sends no prompt and a missing agy falls through, never fails'):
+            for required in ('`command -v agy`', '`agy models`', 'sends no prompt',
+                             'the ` or ` rule takes the next alternative', 'A missing `agy` never fails the run'):
+                self.assertIn(required, flat)
+        with self.subTest('a call agy rejected before any turn is a rejected alternative'):
+            self.assertIn('`num_turns` 0', flat)
+            self.assertIn('`status`, `response`, `usage` and `conversation_id`', flat)
+        with self.subTest('no permission flag without the owner'):
+            self.assertIn('Pass no permission flag', flat)
+            self.assertIn('`--dangerously-skip-permissions` only when the task states the owner approved it', flat)
+
+    def test_the_orca_bot_starts_a_neon_line_on_antigravity(self):
+        page = (ROOT / 'plugin/adapters/hosts/orca-bot.md').read_text()
+        start = {row[0]: row[1] for table in table_rows(page).values() for row in table}['Start']
+        self.assertIn('A `gemini-4-neon <effort>` value starts with `--agent antigravity --model gemini-4-neon-<effort>` '
+                      'and no `--effort`, per [Gemini 4 Neon through agy](../host-agy.md). Unobserved.', start)
 
     def test_workers_adapter_asks_claude_code_delegates_for_findings_as_text(self):
         workers = ' '.join((ROOT / 'plugin/adapters/host-workers.md').read_text().split())

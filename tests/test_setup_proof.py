@@ -60,11 +60,57 @@ class SetupProofContract(unittest.TestCase):
 
     def test_review_seats_use_declared_model_tiers(self):
         body = (SKILLS / 'setup-hstack/SKILL.md').read_text()
-        tiers = set(re.findall(r'^\| (?:Primary|Light|Fable seat) \| `[^`]+` \| `(gpt-[^`]+)`', body, re.M))
-        self.assertTrue(tiers)
+        tiers = set(re.findall(r'^\| (?:Primary|Light|Fable seat) \| `[^`]+` \| `(gemini-[^`]+)`', body, re.M))
+        self.assertEqual(tiers, {'gemini-4-neon'})
         row = re.search(r'^interrogate reviewers: (.+)$', body, re.M).group(1)
         self.assertEqual(len(row.split(',')), 3)
-        self.assertLessEqual(set(re.findall(r'gpt-[\w.-]+', row)), tiers)
+        self.assertLessEqual(set(re.findall(r'gemini-[\w.-]+', row)), tiers)
+
+    def test_every_default_seats_gemini_4_neon_beside_claude_and_no_codex_model(self):
+        setup = (SKILLS / 'setup-hstack/SKILL.md').read_text()
+        lines = dict(re.findall(r'^([a-z][a-z, -]+): (.+)$', setup.split('### 5.', 1)[1], re.M))
+        self.assertEqual(len(lines), 9)
+        for role, value in lines.items():
+            for entry in value.split(', '):
+                alternatives = [alternative.split(' ') for alternative in entry.split(' or ')]
+                with self.subTest(role=role, entry=entry):
+                    self.assertIn('gemini-4-neon', [model for model, _ in alternatives])
+                    self.assertTrue(any(model.startswith('claude-') for model, _ in alternatives))
+                    self.assertEqual(len({effort for _, effort in alternatives}), 1)
+        defaults = {
+            'setup-hstack': setup.split('### 2.', 1)[0] + setup.split('### 3.', 1)[1],
+            'cursor models': (SKILLS / 'setup-hstack/references/cursor-models.md').read_text(),
+            'workers adapter': (ROOT / 'plugin/adapters/host-workers.md').read_text(),
+            'arena': (SKILLS / 'arena/SKILL.md').read_text(),
+            'hugues-help': (SKILLS / 'hugues-help/SKILL.md').read_text(),
+            'setup guide': (ROOT / 'docs/guide/01-setup.md').read_text(),
+            'user guide': (ROOT / 'docs/hstack-user-guide.html').read_text(),
+            **{playbook: (SKILLS / f'hugues-mode/playbooks/{playbook}.md').read_text()
+               for playbook in ('feature', 'bug-fix', 'perf-issue', 'hillclimb', 'refactoring')},
+        }
+        for name, text in defaults.items():
+            with self.subTest(name=name):
+                self.assertNotRegex(text, r'gpt-\d|a GPT model|Codex model')
+                self.assertIn('gemini-4-neon' if name != 'hugues-help' else 'Gemini 4 Neon', text)
+
+    def test_setup_detects_neon_through_agy_and_lists_it_unverified_without_it(self):
+        body = ' '.join((SKILLS / 'setup-hstack/SKILL.md').read_text().split())
+        detect = body.split('### 1.', 1)[1].split('### 2.', 1)[0]
+        for required in ('`agy models`', 'sends no prompt', '`gemini-4-neon-<effort>`',
+                         '[Gemini 4 Neon through agy](../../adapters/host-agy.md)'):
+            self.assertIn(required, detect)
+        validate = body.split('### 4.', 1)[1].split('### 5.', 1)[0]
+        self.assertIn('`gemini-4-neon` alternative that step 1 did not detect', validate)
+        self.assertIn('list it as unverified', validate)
+        self.assertNotIn('Codex and Cursor models when setup runs in Claude Code', validate)
+        self.assertIn('installing `agy`', body.split('### 6.', 1)[1].split('### 7.', 1)[0])
+
+    def test_setup_replaces_old_codex_defaults_with_neon_at_the_same_effort(self):
+        body = ' '.join((SKILLS / 'setup-hstack/SKILL.md').read_text().split())
+        load = body.split('### 2.', 1)[1].split('### 3.', 1)[0]
+        self.assertIn('a `gpt-6-astra` or `gpt-6.1-sol` alternative is an old default and becomes '
+                      '`gemini-4-neon` at its effort', load)
+        self.assertIn('Tell the user which values you replaced', load)
 
     def test_fable_holds_one_panel_seat_and_no_role_runs_above_xhigh(self):
         body = (SKILLS / 'setup-hstack/SKILL.md').read_text()

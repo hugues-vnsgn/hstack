@@ -606,8 +606,8 @@ class HuguesModeRouter(unittest.TestCase):
             self.assertFalse(moved in self.text, moved)
         defaults = check_core.section(self.workers, 'Model defaults and role labels')
         self.assertEqual(self.workers.count('**Defaults for every agent-tool call.**'), 1)
-        for phrase in ['`run_in_background: true`', 'Code, prose and judgment: `claude-opus-5-5 xhigh or gpt-6-astra xhigh`',
-                       'Trivial mechanical edits, swarm workers and verification: `claude-opus-5-5 high or gpt-6.1-sol high`',
+        for phrase in ['`run_in_background: true`', 'Code, prose and judgment: `claude-opus-5-5 xhigh or gemini-4-neon xhigh`',
+                       'Trivial mechanical edits, swarm workers and verification: `claude-opus-5-5 high or gemini-4-neon high`',
                        'No role runs above `xhigh`', 'override these defaults and the model choices in the routed skills',
                        '`feature, refactoring`', '`bug-fix`', '`perf-issue`', '`hillclimb`',
                        '`judgment and prose`']:
