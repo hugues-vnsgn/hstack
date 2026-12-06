@@ -29,7 +29,7 @@
       "blob_sha": "e908a7c6221cdb06d381b4621e265745955d4b2d",
       "sha256": "24366948a9546dcb7dfc15a5cf7a4571edd917a8c1efef060b458a0fad608053",
       "mode": "100644",
-      "destination_sha256": "34e6e5734bba877e7298ece54d5b567a27555a049c4acd5976a8a5bf7e9e66de",
+      "destination_sha256": "44eb7c7dc552e65084fa56518553d6b2975af3512ab067e6ae14e70d17d065f4",
       "retained_contracts": [
         "Read the complete pinned skill and its phase-required references; immutable source, effective loader and behavior checks enforce the contract."
       ],

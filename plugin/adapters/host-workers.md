@@ -59,8 +59,8 @@ independence separately from family diversity.
 
 Pass a role value's effort token through the native tool's effort setting. Where
 the tool has none, the worker runs at the host's effort and the report says so.
-setup-hstack's ` or ` rule picks first: the first alternative the native tool accepts,
-else `inherit-parent` at the first alternative's effort. A skill's own fallback to its
+setup-hstack's ` or ` rule picks first: the first alternative the native tool accepts or
+`agy` runs, else `inherit-parent` at the first alternative's effort. A skill's own fallback to its
 default applies only if the tool then rejects the value that rule picked.
 Report deliberate effort lowering too, with its reason.
 
@@ -101,20 +101,20 @@ In Cursor, read [hosts/cursor.md](hosts/cursor.md) for the field meanings.
 | Cursor | Claude Code | Codex |
 |---|---|---|
 | `claude-<family>-<version>-<effort>[-fast]`, such as `claude-opus-5-5-xhigh` | `model: "opus"` while the Agent tool takes only aliases, and `effort: "xhigh"` to start, which "Match the model to the job" may lower with a reported reason. So does a role value `claude-opus-5-5 xhigh`. Drop `-fast`. | unobserved |
-| A `gemini-*` or other non-Claude slug | Not accepted: the ` or ` rule above applies, and the Workers line names the model that ran. | unobserved |
+| A `gemini-*` or other non-Claude slug | `gemini-4-neon` runs through `agy`, per [Gemini 4 Neon through agy](host-agy.md). Another is not accepted: the ` or ` rule above applies, and the Workers line names the model that ran. | unobserved |
 
 ## Model defaults and role labels
 
 **Defaults for every agent-tool call.** `run_in_background: true` (a steer or resume of a running agent too, because a foreground call holds your turn while other reports wait), agent mode, file pointers instead of inlined context, and an explicit model and effort per role. `/setup-hstack` configures these defaults, and the ` or ` rule above picks the host's model:
 
-- Code, prose and judgment: `claude-opus-5-5 xhigh or gpt-6-astra xhigh`.
-- Trivial mechanical edits, swarm workers and verification: `claude-opus-5-5 high or gpt-6.1-sol high`.
-- Diverse review and design panels, one worker per seat: `claude-fable-5-2 high or claude-opus-5-5 high or gpt-6-astra high`, `claude-opus-5-5 high or gpt-6.1-sol high`, and `gpt-6-astra high or claude-opus-5-5 high`.
+- Code, prose and judgment: `claude-opus-5-5 xhigh or gemini-4-neon xhigh`.
+- Trivial mechanical edits, swarm workers and verification: `claude-opus-5-5 high or gemini-4-neon high`.
+- Diverse review and design panels, one worker per seat: `claude-fable-5-2 high or claude-opus-5-5 high or gemini-4-neon high`, `claude-opus-5-5 high or gemini-4-neon high`, and `gemini-4-neon high or claude-opus-5-5 high`.
 
 Fable 5.2 runs outside a panel only on the router's Fable exception. No role runs above `xhigh`, and none asks for a speed, since the native agent tools have no speed setting to pass.
 
 Per-role lines in `.hstack/models.md`, written by `/setup-hstack`, override these defaults and the model choices in the routed skills (`arena`, `swarm`, `interrogate`). A role with no line keeps its default; `inherit-parent` runs on the parent chat model (omit the agent tool's `model`), and so does a role whose alternatives the native agent tool all rejects. A file without a `# defaults: 3` line comes from an older setup. Keep honoring its lines, and tell the user once per session to rerun `/setup-hstack`. If `.hstack/models.md` is absent and `.huguesstack/models.md` exists, read the legacy file and tell the user to move it.
 
-**Match the model to the job.** Before each spawn, start from the role's line or default, keep its family, and set the reasoning level the job needs. The `/setup-hstack` budget sets each role's starting level. Panel seats keep their listed level. Raise any other role one step, up to `xhigh`, for the hardest or subtlest work. Lower it one step for judgment and two or more steps for routine work. Verification always runs on the `swarm workers` model and level (`claude-opus-5-5 high or gpt-6.1-sol high` by default). Change only the effort level, so a diverse panel stays diverse. If the family has no model at that level, use its nearest one the native agent tool exposes. A role on `auto` or `inherit-parent` stays on the parent model. If the native agent tool rejects the adjusted value, do not try another adjusted value. Use the role's line or default and say so. If the native agent tool rejects that too, continue with the calling skill's fallback, or the ` or ` rule above when it has none. A value counts as rejected once a tool error says the model is not valid or leaves it out of its list of valid values. Never pass it again, and skip any fallback that names it. When the calling skill's fallback runs out without saying what to do next, omit `model` so the worker runs on the parent model, and say so.
+**Match the model to the job.** Before each spawn, start from the role's line or default, keep its family, and set the reasoning level the job needs. The `/setup-hstack` budget sets each role's starting level. Panel seats keep their listed level. Raise any other role one step, up to `xhigh`, for the hardest or subtlest work. Lower it one step for judgment and two or more steps for routine work. Verification always runs on the `swarm workers` model and level (`claude-opus-5-5 high or gemini-4-neon high` by default). Change only the effort level, so a diverse panel stays diverse. If the family has no model at that level, use its nearest one the native agent tool exposes. A role on `auto` or `inherit-parent` stays on the parent model. If the native agent tool rejects the adjusted value, do not try another adjusted value. Use the role's line or default and say so. If the native agent tool rejects that too, continue with the calling skill's fallback, or the ` or ` rule above when it has none. A value counts as rejected once a tool error says the model is not valid or leaves it out of its list of valid values. Never pass it again, and skip any fallback that names it. When the calling skill's fallback runs out without saying what to do next, omit `model` so the worker runs on the parent model, and say so.
 
 **Role labels.** `setup-hstack` writes these labels and the router's playbooks read them. A code playbook's configured model comes from its line: `feature, refactoring`, `bug-fix`, `perf-issue` or `hillclimb`. Prose and judgment read `judgment and prose`. Trivial mechanical edits read `swarm workers`.
