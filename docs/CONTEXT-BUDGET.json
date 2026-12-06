@@ -1140,17 +1140,17 @@
         "plugin/skills/why/SKILL.md"
       ],
       "unique_files": 64,
-      "bytes": 216543,
-      "characters": 216454,
-      "estimated_tokens_characters_divided_by_4": 54113.5,
+      "bytes": 217285,
+      "characters": 217196,
+      "estimated_tokens_characters_divided_by_4": 54299.0,
       "inputs": {
         "plugin/skills/architect/SKILL.md": {
           "bytes": 972,
           "sha256": "92823290dca073c4eb17db70f8dceb56ebb5edf0be914d5adf4c28f1b9ece5dc"
         },
         "plugin/skills/arena/SKILL.md": {
-          "bytes": 5063,
-          "sha256": "44eb7c7dc552e65084fa56518553d6b2975af3512ab067e6ae14e70d17d065f4"
+          "bytes": 5244,
+          "sha256": "d730ca99fc42c5685661e0cd706c1efd9f75064d2ffe859924413bc0b9f3ef9b"
         },
         "plugin/skills/automate-me/SKILL.md": {
           "bytes": 7652,
@@ -1213,8 +1213,8 @@
           "sha256": "878dbf431e5ca74e80d52bc22a1976eef12a3afe04cfe8e7f327e1f3dbac8317"
         },
         "plugin/skills/interrogate/SKILL.md": {
-          "bytes": 3248,
-          "sha256": "2d1113f91bc14cbfcb4298b3d5ffa5ad964af52ab35919a497badbdb44ae26c2"
+          "bytes": 3358,
+          "sha256": "9faeaa1906460ba9bc100fac4f24e341e51bf8496047693d87335ed4f33a0b25"
         },
         "plugin/skills/ketchup-video/SKILL.md": {
           "bytes": 4137,
@@ -1353,8 +1353,8 @@
           "sha256": "be846487eaabb624763916b6ee16d565477e0479d59aabfcce1fff8bf05ca936"
         },
         "plugin/skills/setup-hstack/SKILL.md": {
-          "bytes": 13338,
-          "sha256": "c5de2ec0bd6aad33237e3c65e29dbd3cda75ee05ac2e67d6787359bece26740e"
+          "bytes": 13789,
+          "sha256": "30733042372f429949199b7b058de3cf1dc0d89e4461eafe9311a12809f237ba"
         },
         "plugin/skills/sharpen/SKILL.md": {
           "bytes": 1066,
@@ -1408,9 +1408,9 @@
       "estimated_tokens_characters_divided_by_4": 43821.5
     },
     "workflow_body_only_candidate": {
-      "bytes": 198913,
-      "characters": 198825,
-      "estimated_tokens_characters_divided_by_4": 49706.25
+      "bytes": 199655,
+      "characters": 199567,
+      "estimated_tokens_characters_divided_by_4": 49891.75
     },
     "mode_full_file": {
       "paths": [
@@ -1645,7 +1645,7 @@
           "inputs": {
             "plugin/adapters/host-workers.md": {
               "bytes": 10885,
-              "sha256": "16aec3c62651cb1ac4d6563fa59e42f4cf419b7a3615f99c7336047a6bf7564d"
+              "sha256": "1941bfc8eecd39e37859cd61bfd7bfe2eff78a4d22c9a8b85ba805d14a70c738"
             },
             "plugin/adapters/host.md": {
               "bytes": 6909,
@@ -2038,7 +2038,7 @@
           },
           "plugin/adapters/host-workers.md": {
             "bytes": 10885,
-            "sha256": "16aec3c62651cb1ac4d6563fa59e42f4cf419b7a3615f99c7336047a6bf7564d"
+            "sha256": "1941bfc8eecd39e37859cd61bfd7bfe2eff78a4d22c9a8b85ba805d14a70c738"
           },
           "plugin/adapters/host-workflow-tools.md": {
             "bytes": 4494,
@@ -2254,7 +2254,7 @@
           "inputs": {
             "plugin/adapters/host-workers.md": {
               "bytes": 10885,
-              "sha256": "16aec3c62651cb1ac4d6563fa59e42f4cf419b7a3615f99c7336047a6bf7564d"
+              "sha256": "1941bfc8eecd39e37859cd61bfd7bfe2eff78a4d22c9a8b85ba805d14a70c738"
             },
             "plugin/adapters/host.md": {
               "bytes": 6909,
@@ -2758,9 +2758,9 @@
           "plugin/skills/unslop/SKILL.md"
         ],
         "unique_files": 40,
-        "bytes": 99815,
-        "characters": 99774,
-        "estimated_tokens_characters_divided_by_4": 24943.5,
+        "bytes": 99996,
+        "characters": 99955,
+        "estimated_tokens_characters_divided_by_4": 24988.75,
         "inputs": {
           "plugin/adapters/host-publication.md": {
             "bytes": 1286,
@@ -2772,7 +2772,7 @@
           },
           "plugin/adapters/host-workers.md": {
             "bytes": 10885,
-            "sha256": "16aec3c62651cb1ac4d6563fa59e42f4cf419b7a3615f99c7336047a6bf7564d"
+            "sha256": "1941bfc8eecd39e37859cd61bfd7bfe2eff78a4d22c9a8b85ba805d14a70c738"
           },
           "plugin/adapters/host-workflow-tools.md": {
             "bytes": 4494,
@@ -2799,8 +2799,8 @@
             "sha256": "92823290dca073c4eb17db70f8dceb56ebb5edf0be914d5adf4c28f1b9ece5dc"
           },
           "plugin/skills/arena/SKILL.md": {
-            "bytes": 5063,
-            "sha256": "44eb7c7dc552e65084fa56518553d6b2975af3512ab067e6ae14e70d17d065f4"
+            "bytes": 5244,
+            "sha256": "d730ca99fc42c5685661e0cd706c1efd9f75064d2ffe859924413bc0b9f3ef9b"
           },
           "plugin/skills/control-cli/SKILL.md": {
             "bytes": 4614,
@@ -3038,7 +3038,7 @@
           "inputs": {
             "plugin/adapters/host-workers.md": {
               "bytes": 10885,
-              "sha256": "16aec3c62651cb1ac4d6563fa59e42f4cf419b7a3615f99c7336047a6bf7564d"
+              "sha256": "1941bfc8eecd39e37859cd61bfd7bfe2eff78a4d22c9a8b85ba805d14a70c738"
             },
             "plugin/adapters/host.md": {
               "bytes": 6909,

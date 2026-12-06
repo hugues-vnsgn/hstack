@@ -48,9 +48,9 @@ Then detect Gemini 4 Neon. Run `command -v agy`, then `agy models`, which lists 
 
 The starting role values are the file shape shown in step 5 below. If `.hstack/models.md` already exists, read it and treat its `# budget` line and its role values as the current choices. If `.hstack/models.md` is absent and `.huguesstack/models.md` exists, read the legacy file and tell the user to move it. Treat its values as the current choices. Otherwise start from those values. A line whose role is not in step 5 is from a retired role. Drop it without asking. The retired roles include `hardest tasks`, `how explorer`, `how explainer`, `why investigators`, `why synthesizer`, `architect runners`, `reflect tooling` and `reflect judgment, divergent, synthesizer`.
 
-Older defaults named Codex models as the second vendor. In any role, a `gpt-6-astra` or `gpt-6.1-sol` alternative is an old default and becomes `gemini-4-neon` at its effort. Tell the user which values you replaced.
+A file without a `# defaults: 4` line comes from a setup that named Codex models as the second vendor. In that file only, each `gpt-6-astra` or `gpt-6.1-sol` alternative is an old default and becomes `gemini-4-neon` at its effort. Tell the user which values you replaced. In a file with `# defaults: 4`, a Codex alternative is the user's choice and stays.
 
-A file without the `# defaults: 3` line comes from an older setup. Before step 3, read its `# budget: unlimited` line as `large`, because no role runs above `xhigh`. Do not ask about this or about the dropped roles. Mention both changes once in step 6.
+A file with neither a `# defaults: 3` nor a `# defaults: 4` line comes from an older setup. Before step 3, read its `# budget: unlimited` line as `large`, because no role runs above `xhigh`. Do not ask about this or about the dropped roles. Mention both changes once in step 6.
 
 ### 3. Budget, map, and confirm
 
@@ -72,12 +72,12 @@ In Cursor, read [Cursor model roles](references/cursor-models.md) first and foll
 
 ### 5. Write the file
 
-Write `.hstack/models.md` with the `# defaults: 3` line, a `# budget` line naming the chosen label and the effort that label names, and one line per role, using the role labels in [workers and models](../../adapters/host-workers.md#model-defaults-and-role-labels). Overwrite the whole file so re-runs stay idempotent. Setup writes only `.hstack/`; it never writes or deletes `.huguesstack/`. Shape:
+Write `.hstack/models.md` with the `# defaults: 4` line, a `# budget` line naming the chosen label and the effort that label names, and one line per role, using the role labels in [workers and models](../../adapters/host-workers.md#model-defaults-and-role-labels). Overwrite the whole file so re-runs stay idempotent. Setup writes only `.hstack/`; it never writes or deletes `.huguesstack/`. Shape:
 
 ```
 # hStack model roles. One line per role. Delete a line to fall back to the skill default.
 # Value: alternatives joined by ` or `, each `<model> <effort>`. Claude models are full IDs; Claude Code passes the alias when its agent tool accepts only aliases. A host runs the first one its agent tool accepts or `agy` runs. `gemini-4-neon` runs only through `agy`. Panel seats alternate which vendor's model comes first. `inherit-parent` leaves the agent tool's `model` unset. Each comma-separated panel entry runs one subagent.
-# defaults: 3
+# defaults: 4
 # budget: large (xhigh)
 feature, refactoring: claude-opus-5-5 xhigh or gemini-4-neon xhigh
 bug-fix: claude-opus-5-5 xhigh or gemini-4-neon xhigh
@@ -92,7 +92,7 @@ interrogate reviewers: claude-fable-5-2 high or claude-opus-5-5 high or gemini-4
 
 ### 6. Confirm
 
-Tell the user the file was written and that each skill reads it at its next role selection. Re-running this skill updates it. If step 2 read `unlimited` as `large` or dropped a retired role, say so once. Name the alternatives step 4 left unverified. Re-running setup on the other host, or after installing `agy`, confirms them.
+Tell the user the file was written and that each skill reads it at its next role selection. Re-running this skill updates it. If step 2 read `unlimited` as `large` or dropped a retired role, say so once. Name the alternatives step 4 left unverified. Re-running setup on the other host, or after installing `agy`, confirms them. When step 1 detected Neon, say that in Claude Code the third `arena runners` seat, the third `interrogate reviewers` seat and the arena cross-judge run on Neon through `agy` and spend Gemini quota. To keep one on Claude, put its Claude alternative first or delete its Neon alternative.
 
 ### 7. Offer a verification skill (optional)
 

@@ -4,24 +4,26 @@ hStack runs Gemini 4 Neon only through Google's Antigravity CLI, `agy`, never th
 
 ## Check that agy can run it
 
-Run `command -v agy`, then `agy models`. `agy models` lists model ids and sends no prompt. The alternative can run when the list holds `gemini-4-neon-<effort>`. Otherwise the ` or ` rule takes the next alternative, and `inherit-parent` at the first alternative's effort after the last one. Name the skipped alternative and its reason on the Workers line. A missing `agy` never fails the run.
+Run `command -v agy`, then `agy models`. `agy models` lists model ids and sends no prompt. The alternative can run when the list holds `gemini-4-neon-<effort>` and `agy usage` shows quota left. `agy usage` sends no prompt either, and an alternative with 0% left on either Gemini line cannot run. Otherwise the ` or ` rule takes the next alternative, and `inherit-parent` at the first alternative's effort after the last one. Name the skipped alternative and its reason on the Workers line. A missing `agy` never fails the run.
 
 ## Start a worker
 
 Write the brief to a file. From the worker's checkout, run this command through the host's shell, in the background where the host allows it:
 
-`agy -p "$(cat <brief>)" --model gemini-4-neon-<effort> --output-format json`
+`agy -p "$(cat <brief>)" --model gemini-4-neon-<effort> --mode <mode> --output-format json`
 
 Pass no `--effort`. The model id carries the effort, and `agy` rejects an `--effort` that differs from the id's suffix.
 
+- A read-only role, such as the arena cross-judge, passes `--mode plan`. It also keeps the translation in [Workers and models](host-workers.md#subagent-fields): the brief says "do not edit files", then run `git status` in the worker's checkout.
+- A role that edits files or runs commands, such as an arena runner, an interrogate reviewer or a code delegate, passes `--mode accept-edits`.
+- Never pass `--mode auto`. On the account it was checked on, `agy` refused it and fell back to its default mode. `agy`'s changelog says that mode asks before file edits, and a print-mode run cannot answer.
 - A role that runs `hugues-agent` adds `--agent hugues-agent`. `agy` lists that agent when hStack is installed in it. Other roles add no `--agent`.
-- A read-only role keeps the translation in [Workers and models](host-workers.md#subagent-fields): the brief says "do not edit files", then run `git status` in the worker's checkout.
-- Pass no permission flag. Add `--dangerously-skip-permissions` only when the task states the owner approved it.
+- Pass no other permission flag. Add `--dangerously-skip-permissions` only when the task states the owner approved it.
 - Give the shell call the longest timeout the host allows. `--print-timeout` stays at its default 0, so `agy` waits until the turn ends.
 
 ## Read the result
 
-The command prints one JSON object with `status`, `response`, `usage` and `conversation_id`. With `status` `SUCCESS`, `response` holds the worker's final message, and the coordinator writes any evidence file from that text. A `status` of `ERROR` with `num_turns` 0 means `agy` rejected the call before any turn, as it does for an unknown model or agent. Treat that alternative as rejected and let the ` or ` rule take the next one. Any other failure is a failed worker, and the calling skill's own rule decides what follows. `agy usage` prints the Gemini quota left.
+The command prints one JSON object with `status`, `response`, `usage` and `conversation_id`. With `status` `SUCCESS`, `response` holds the worker's final message, and the coordinator writes any evidence file from that text. Any other result is a rejected alternative: a non-zero exit, no JSON, or a `status` other than `SUCCESS`, such as a quota error. `agy` reports `ERROR` with `num_turns` 0 when it rejects a call before any turn, as it does for an unknown model or agent. Name the error on the Workers line and let the ` or ` rule take the next alternative. When `git status` shows that the rejected run changed files, start the next alternative in a fresh checkout of the same base.
 
 ## When hStack runs inside agy
 
@@ -36,7 +38,8 @@ These facts come from `agy` 1.5.25 on macOS on 2026-12-06. `agy -p "/model" --ou
 - Neon has no `max` effort. `--model gemini-4-neon --effort max` and `--model gemini-4-neon-max` both exit 1.
 - `--model gemini-4-neon` alone resolves to `gemini-4-neon-high`.
 - `--agent hugues-agent` resolves. An unknown agent is rejected before any turn.
+- `--mode plan` and `--mode accept-edits` resolve with no warning. `--mode auto` printed that it is not available for this account and continued in the default mode. An unknown `--mode` value only warns, also in the default mode.
 
-One prompt ran through the command above with `gemini-4-neon-low`, a one-line brief, no `--agent` and `--print-timeout 120s`. It exited 0 in 9 seconds with `status` `SUCCESS`, the requested word in `response`, `num_turns` 1 and 10,113 tokens.
+One prompt ran through the command above with `gemini-4-neon-low`, a one-line brief, no `--mode`, no `--agent` and `--print-timeout 120s`. It exited 0 in 9 seconds with `status` `SUCCESS`, the requested word in `response`, `num_turns` 1 and 10,113 tokens.
 
-Unobserved: a full worker run through `agy`, file edits and shell commands in print mode without a permission flag, `agy`'s own agent tool, the `num_turns` of a quota error, and every `agy` version after 1.5.25.
+Unobserved: a full worker run through `agy`, how `plan` and `accept-edits` treat file edits and shell commands in print mode, the result of a quota error, `agy`'s own agent tool, and every `agy` version after 1.5.25.

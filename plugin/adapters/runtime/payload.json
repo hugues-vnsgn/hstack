@@ -540,7 +540,7 @@
     },
     {
       "path": "adapters/host-agy.md",
-      "sha256": "8eedf947996b490b2e0dd9662cb62d458ddf409a7d9e244e8f2edc0121dc7520",
+      "sha256": "417730e2b68bccbab2deef02d7f891a28b886cce97b5c46d45ed7f12634dbc38",
       "mode": "100644"
     },
     {
@@ -575,7 +575,7 @@
     },
     {
       "path": "adapters/host-workers.md",
-      "sha256": "16aec3c62651cb1ac4d6563fa59e42f4cf419b7a3615f99c7336047a6bf7564d",
+      "sha256": "1941bfc8eecd39e37859cd61bfd7bfe2eff78a4d22c9a8b85ba805d14a70c738",
       "mode": "100644"
     },
     {
@@ -685,7 +685,7 @@
     },
     {
       "path": "skills/arena/SKILL.md",
-      "sha256": "44eb7c7dc552e65084fa56518553d6b2975af3512ab067e6ae14e70d17d065f4",
+      "sha256": "d730ca99fc42c5685661e0cd706c1efd9f75064d2ffe859924413bc0b9f3ef9b",
       "mode": "100644"
     },
     {
@@ -1165,7 +1165,7 @@
     },
     {
       "path": "skills/interrogate/SKILL.md",
-      "sha256": "2d1113f91bc14cbfcb4298b3d5ffa5ad964af52ab35919a497badbdb44ae26c2",
+      "sha256": "9faeaa1906460ba9bc100fac4f24e341e51bf8496047693d87335ed4f33a0b25",
       "mode": "100644"
     },
     {
@@ -1535,7 +1535,7 @@
     },
     {
       "path": "skills/setup-hstack/SKILL.md",
-      "sha256": "c5de2ec0bd6aad33237e3c65e29dbd3cda75ee05ac2e67d6787359bece26740e",
+      "sha256": "30733042372f429949199b7b058de3cf1dc0d89e4461eafe9311a12809f237ba",
       "mode": "100644"
     },
     {
