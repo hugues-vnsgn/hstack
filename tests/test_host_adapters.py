@@ -1706,7 +1706,7 @@ class HostAdapterShape(unittest.TestCase):
             self.assertTrue(flags)
             self.assertLessEqual(flags, help_flags)
         with self.subTest('the command carries the effort in the model id and passes no --effort'):
-            self.assertIn('`agy -p "$(cat <brief>)" --model gemini-4-neon-<effort> --output-format json`', flat)
+            self.assertIn('`agy -p "$(cat <brief>)" --model gemini-4-neon-<effort> --mode <mode> --output-format json`', flat)
             self.assertIn('Pass no `--effort`', flat)
             self.assertEqual(listed, {f'gemini-4-neon-{effort}' for effort in ('low', 'medium', 'high', 'xhigh')})
             self.assertNotIn('gemini-4-neon-max', observed)
@@ -1714,12 +1714,38 @@ class HostAdapterShape(unittest.TestCase):
             for required in ('`command -v agy`', '`agy models`', 'sends no prompt',
                              'the ` or ` rule takes the next alternative', 'A missing `agy` never fails the run'):
                 self.assertIn(required, flat)
-        with self.subTest('a call agy rejected before any turn is a rejected alternative'):
+        with self.subTest('a quota or any other agy error is a rejected alternative, never a failed run'):
             self.assertIn('`num_turns` 0', flat)
             self.assertIn('`status`, `response`, `usage` and `conversation_id`', flat)
-        with self.subTest('no permission flag without the owner'):
-            self.assertIn('Pass no permission flag', flat)
+            self.assertIn('Any other result is a rejected alternative: a non-zero exit, no JSON, or a `status` other '
+                          'than `SUCCESS`, such as a quota error.', flat)
+            self.assertIn('let the ` or ` rule take the next alternative', flat)
+            self.assertNotIn('failed worker', flat)
+            self.assertIn('0% left on either Gemini line', flat)
+        with self.subTest('each job gets the agy mode it needs, from the modes agy --help lists'):
+            modes = set(re.search(r'^  --mode .*\(([a-z, -]+)\)$', observed, re.M)[1].split(', '))
+            self.assertEqual(set(re.findall(r'`--mode ([a-z-]+)`', reference)), {'plan', 'accept-edits', 'auto'})
+            self.assertLessEqual({'plan', 'accept-edits', 'auto'}, modes)
+            self.assertIn('A read-only role, such as the arena cross-judge, passes `--mode plan`', flat)
+            self.assertIn('A role that edits files or runs commands, such as an arena runner, an interrogate reviewer '
+                          'or a code delegate, passes `--mode accept-edits`', flat)
+            self.assertIn('Never pass `--mode auto`', flat)
+        with self.subTest('no other permission flag without the owner'):
+            self.assertIn('Pass no other permission flag', flat)
             self.assertIn('`--dangerously-skip-permissions` only when the task states the owner approved it', flat)
+
+    def test_arena_and_interrogate_send_a_neon_alternative_to_agy(self):
+        route = 'A `gemini-4-neon` alternative runs through `agy` per [Gemini 4 Neon through agy](../../adapters/host-agy.md).'
+        arena = (ROOT / 'plugin/skills/arena/SKILL.md').read_text().splitlines()
+        interrogate = (ROOT / 'plugin/skills/interrogate/SKILL.md').read_text().splitlines()
+        runners = next(line for line in arena if line.startswith('3. Pick the runners'))
+        judge = next(line for line in arena if line.startswith('After all Phase B candidates complete'))
+        reviewers = next(line for line in interrogate if line.startswith('Run Phase A steps 3 and 4'))
+        for name, line in (('arena runners', runners), ('interrogate reviewers', reviewers)):
+            with self.subTest(name):
+                self.assertIn(route, line)
+                self.assertLess(line.index(route), line.index('inherit-parent') if 'inherit-parent' in line else len(line))
+        self.assertIn('A `gemini-4-neon` alternative runs through `agy` as in Phase A step 3.', judge)
 
     def test_the_orca_bot_starts_a_neon_line_on_antigravity(self):
         page = (ROOT / 'plugin/adapters/hosts/orca-bot.md').read_text()

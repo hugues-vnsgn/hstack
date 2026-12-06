@@ -103,14 +103,26 @@ class SetupProofContract(unittest.TestCase):
         self.assertIn('`gemini-4-neon` alternative that step 1 did not detect', validate)
         self.assertIn('list it as unverified', validate)
         self.assertNotIn('Codex and Cursor models when setup runs in Claude Code', validate)
-        self.assertIn('installing `agy`', body.split('### 6.', 1)[1].split('### 7.', 1)[0])
+        confirm = body.split('### 6.', 1)[1].split('### 7.', 1)[0]
+        self.assertIn('installing `agy`', confirm)
+        self.assertIn('When step 1 detected Neon, say that in Claude Code the third `arena runners` seat, the third '
+                      '`interrogate reviewers` seat and the arena cross-judge run on Neon through `agy` and spend '
+                      'Gemini quota. To keep one on Claude, put its Claude alternative first or delete its Neon '
+                      'alternative.', confirm)
 
     def test_setup_replaces_old_codex_defaults_with_neon_at_the_same_effort(self):
-        body = ' '.join((SKILLS / 'setup-hstack/SKILL.md').read_text().split())
+        raw = (SKILLS / 'setup-hstack/SKILL.md').read_text()
+        body = ' '.join(raw.split())
         load = body.split('### 2.', 1)[1].split('### 3.', 1)[0]
-        self.assertIn('a `gpt-6-astra` or `gpt-6.1-sol` alternative is an old default and becomes '
-                      '`gemini-4-neon` at its effort', load)
-        self.assertIn('Tell the user which values you replaced', load)
+        self.assertIn('A file without a `# defaults: 4` line comes from a setup that named Codex models as the second '
+                      'vendor. In that file only, each `gpt-6-astra` or `gpt-6.1-sol` alternative is an old default and '
+                      'becomes `gemini-4-neon` at its effort. Tell the user which values you replaced.', load)
+        self.assertIn("In a file with `# defaults: 4`, a Codex alternative is the user's choice and stays.", load)
+        shape = raw.split('### 5.', 1)[1].split('### 6.', 1)[0]
+        self.assertIn('Write `.hstack/models.md` with the `# defaults: 4` line', ' '.join(shape.split()))
+        self.assertEqual(re.findall(r'^# defaults: \d+$', shape, re.M), ['# defaults: 4'])
+        workers = ' '.join((ROOT / 'plugin/adapters/host-workers.md').read_text().split())
+        self.assertIn('A file without a `# defaults: 4` line comes from an older setup.', workers)
 
     def test_fable_holds_one_panel_seat_and_no_role_runs_above_xhigh(self):
         body = (SKILLS / 'setup-hstack/SKILL.md').read_text()
@@ -129,7 +141,7 @@ class SetupProofContract(unittest.TestCase):
             if ' or ' in value:
                 self.assertNotRegex(value, r'\bmax\b', role)
         self.assertIn('read its `# budget: unlimited` line as `large`', body)
-        self.assertIn('`# defaults: 3`', body)
+        self.assertIn('`# defaults: 4`', body)
         self.assertIn('`claude-fable-5-2` is `fable`', body)
         self.assertIn('drop the undetected one, say so, and the role runs the next', body)
         header = body.split('# Setup hStack', 1)[0]
