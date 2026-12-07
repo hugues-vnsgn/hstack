@@ -1763,8 +1763,8 @@ class HostAdapterShape(unittest.TestCase):
                            'whether Carbon draws on the Gemini Models quota lines']:
                 self.assertIn(phrase, seen)
 
-    def test_arena_and_interrogate_send_a_neon_alternative_to_agy(self):
-        route = 'A `gemini-4-neon` alternative runs through `agy` per [Gemini 4 Neon through agy](../../adapters/host-agy.md).'
+    def test_arena_and_interrogate_send_a_neon_or_carbon_alternative_to_agy(self):
+        route = 'A `gemini-4-neon` or `gemini-4-carbon` alternative runs through `agy` per [Gemini 4 Neon through agy](../../adapters/host-agy.md).'
         arena = (ROOT / 'plugin/skills/arena/SKILL.md').read_text().splitlines()
         interrogate = (ROOT / 'plugin/skills/interrogate/SKILL.md').read_text().splitlines()
         runners = next(line for line in arena if line.startswith('3. Pick the runners'))
@@ -1774,7 +1774,7 @@ class HostAdapterShape(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn(route, line)
                 self.assertLess(line.index(route), line.index('inherit-parent') if 'inherit-parent' in line else len(line))
-        self.assertIn('A `gemini-4-neon` alternative runs through `agy` as in Phase A step 3.', judge)
+        self.assertIn('A `gemini-4-neon` or `gemini-4-carbon` alternative runs through `agy` as in Phase A step 3.', judge)
 
     def test_the_orca_bot_starts_a_neon_line_on_antigravity(self):
         page = (ROOT / 'plugin/adapters/hosts/orca-bot.md').read_text()

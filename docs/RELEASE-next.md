@@ -43,7 +43,8 @@ role value. The Codex host stays supported. Only its models left the defaults.
   setup writes a Carbon alternative at `high` when its target is `xhigh`. No
   default holds Carbon and it is in no tier. Setup detects it with `agy models` and
   keeps an undetected one as unverified, as it does Neon. The workers adapter's
-  model row routes it like Neon.
+  model row, arena's runner and judge steps and interrogate's reviewers route it
+  like Neon.
 - **Orca bot reviewer.** The independent check now runs on another vendor than
   the builder when a seat allows it. The bot takes the first seat on the
   `interrogate reviewers` line whose first alternative `worker-start` can run is
