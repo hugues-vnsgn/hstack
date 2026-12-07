@@ -1140,9 +1140,9 @@
         "plugin/skills/why/SKILL.md"
       ],
       "unique_files": 64,
-      "bytes": 217285,
-      "characters": 217196,
-      "estimated_tokens_characters_divided_by_4": 54299.0,
+      "bytes": 217700,
+      "characters": 217611,
+      "estimated_tokens_characters_divided_by_4": 54402.75,
       "inputs": {
         "plugin/skills/architect/SKILL.md": {
           "bytes": 972,
@@ -1353,8 +1353,8 @@
           "sha256": "be846487eaabb624763916b6ee16d565477e0479d59aabfcce1fff8bf05ca936"
         },
         "plugin/skills/setup-hstack/SKILL.md": {
-          "bytes": 13789,
-          "sha256": "30733042372f429949199b7b058de3cf1dc0d89e4461eafe9311a12809f237ba"
+          "bytes": 14204,
+          "sha256": "e83c8e818ec701a40caa6d7f143f1dfe15828d6d51273fc10ae701168b788114"
         },
         "plugin/skills/sharpen/SKILL.md": {
           "bytes": 1066,
@@ -1408,9 +1408,9 @@
       "estimated_tokens_characters_divided_by_4": 43821.5
     },
     "workflow_body_only_candidate": {
-      "bytes": 199655,
-      "characters": 199567,
-      "estimated_tokens_characters_divided_by_4": 49891.75
+      "bytes": 200070,
+      "characters": 199982,
+      "estimated_tokens_characters_divided_by_4": 49995.5
     },
     "mode_full_file": {
       "paths": [
@@ -1639,13 +1639,13 @@
             "plugin/skills/hugues-mode/SKILL.md"
           ],
           "unique_files": 5,
-          "bytes": 32660,
-          "characters": 32622,
-          "estimated_tokens_characters_divided_by_4": 8155.5,
+          "bytes": 32681,
+          "characters": 32643,
+          "estimated_tokens_characters_divided_by_4": 8160.75,
           "inputs": {
             "plugin/adapters/host-workers.md": {
-              "bytes": 10885,
-              "sha256": "1941bfc8eecd39e37859cd61bfd7bfe2eff78a4d22c9a8b85ba805d14a70c738"
+              "bytes": 10906,
+              "sha256": "612d647763305cdf618b89d300d6c59901500e43683eba20396d15df9006e02f"
             },
             "plugin/adapters/host.md": {
               "bytes": 6909,
@@ -2028,17 +2028,17 @@
           "plugin/skills/why/SKILL.md"
         ],
         "unique_files": 29,
-        "bytes": 77257,
-        "characters": 77216,
-        "estimated_tokens_characters_divided_by_4": 19304.0,
+        "bytes": 77278,
+        "characters": 77237,
+        "estimated_tokens_characters_divided_by_4": 19309.25,
         "inputs": {
           "plugin/adapters/host-publication.md": {
             "bytes": 1286,
             "sha256": "9b4105a68132271af537817421ec8ed0cbc2879ec53cbce178226dbae7963359"
           },
           "plugin/adapters/host-workers.md": {
-            "bytes": 10885,
-            "sha256": "1941bfc8eecd39e37859cd61bfd7bfe2eff78a4d22c9a8b85ba805d14a70c738"
+            "bytes": 10906,
+            "sha256": "612d647763305cdf618b89d300d6c59901500e43683eba20396d15df9006e02f"
           },
           "plugin/adapters/host-workflow-tools.md": {
             "bytes": 4494,
@@ -2248,13 +2248,13 @@
             "plugin/skills/hugues-mode/SKILL.md"
           ],
           "unique_files": 5,
-          "bytes": 32660,
-          "characters": 32622,
-          "estimated_tokens_characters_divided_by_4": 8155.5,
+          "bytes": 32681,
+          "characters": 32643,
+          "estimated_tokens_characters_divided_by_4": 8160.75,
           "inputs": {
             "plugin/adapters/host-workers.md": {
-              "bytes": 10885,
-              "sha256": "1941bfc8eecd39e37859cd61bfd7bfe2eff78a4d22c9a8b85ba805d14a70c738"
+              "bytes": 10906,
+              "sha256": "612d647763305cdf618b89d300d6c59901500e43683eba20396d15df9006e02f"
             },
             "plugin/adapters/host.md": {
               "bytes": 6909,
@@ -2274,8 +2274,8 @@
             }
           },
           "mode_workers": 1,
-          "repeated_bytes_floor": 32660,
-          "repeated_estimated_tokens_floor": 8155.5
+          "repeated_bytes_floor": 32681,
+          "repeated_estimated_tokens_floor": 8160.75
         }
       },
       "complete_execution_tokens": null,
@@ -2758,9 +2758,9 @@
           "plugin/skills/unslop/SKILL.md"
         ],
         "unique_files": 40,
-        "bytes": 99996,
-        "characters": 99955,
-        "estimated_tokens_characters_divided_by_4": 24988.75,
+        "bytes": 100017,
+        "characters": 99976,
+        "estimated_tokens_characters_divided_by_4": 24994.0,
         "inputs": {
           "plugin/adapters/host-publication.md": {
             "bytes": 1286,
@@ -2771,8 +2771,8 @@
             "sha256": "27f7d09bad9e656c2f34e7bafdeaf6230b04d2034799f47ec14a7a1a3c229a0e"
           },
           "plugin/adapters/host-workers.md": {
-            "bytes": 10885,
-            "sha256": "1941bfc8eecd39e37859cd61bfd7bfe2eff78a4d22c9a8b85ba805d14a70c738"
+            "bytes": 10906,
+            "sha256": "612d647763305cdf618b89d300d6c59901500e43683eba20396d15df9006e02f"
           },
           "plugin/adapters/host-workflow-tools.md": {
             "bytes": 4494,
@@ -3032,13 +3032,13 @@
             "plugin/skills/hugues-mode/SKILL.md"
           ],
           "unique_files": 5,
-          "bytes": 32660,
-          "characters": 32622,
-          "estimated_tokens_characters_divided_by_4": 8155.5,
+          "bytes": 32681,
+          "characters": 32643,
+          "estimated_tokens_characters_divided_by_4": 8160.75,
           "inputs": {
             "plugin/adapters/host-workers.md": {
-              "bytes": 10885,
-              "sha256": "1941bfc8eecd39e37859cd61bfd7bfe2eff78a4d22c9a8b85ba805d14a70c738"
+              "bytes": 10906,
+              "sha256": "612d647763305cdf618b89d300d6c59901500e43683eba20396d15df9006e02f"
             },
             "plugin/adapters/host.md": {
               "bytes": 6909,
@@ -3058,8 +3058,8 @@
             }
           },
           "mode_workers": 8,
-          "repeated_bytes_floor": 261280,
-          "repeated_estimated_tokens_floor": 65244.0
+          "repeated_bytes_floor": 261448,
+          "repeated_estimated_tokens_floor": 65286.0
         }
       },
       "complete_execution_tokens": null,

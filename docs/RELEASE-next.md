@@ -35,6 +35,15 @@ role value. The Codex host stays supported. Only its models left the defaults.
   bot did this 14 times from 2026-11-30 to 2026-12-02, and each receipt showed
   `agent` `antigravity`, `model` `gemini-4-neon`, `effort` `high` and `mode`
   `structured`. The Orca build was not recorded.
+- **Gemini 4 Carbon.** A role value can name `gemini-4-carbon <effort>`, such as
+  the second `arena runners` seat. hStack runs it exactly as Neon. It runs only
+  through `agy`, with `--model gemini-4-carbon-<effort>` and no `--effort`, and in
+  an Orca bot with `--agent antigravity --model gemini-4-carbon-<effort>`.
+  `agy` 1.5.25 lists Carbon at `low`, `medium` and `high` and not at `xhigh`, so
+  setup writes a Carbon alternative at `high` when its target is `xhigh`. No
+  default holds Carbon and it is in no tier. Setup detects it with `agy models` and
+  keeps an undetected one as unverified, as it does Neon. The workers adapter's
+  model row routes it like Neon.
 - **Orca bot reviewer.** The independent check now runs on another vendor than
   the builder when a seat allows it. The bot takes the first seat on the
   `interrogate reviewers` line whose first alternative `worker-start` can run is
@@ -58,6 +67,10 @@ alternative first or delete its Neon alternative.
 - `agy` 1.5.25 on macOS, 2026-12-06. `agy -p "/model"` resolved each model and
   effort selection without sending a prompt. One prompt on `gemini-4-neon-low`
   returned `status` `SUCCESS`.
+- `agy` 1.5.25 on macOS, 2026-12-07. `agy models` listed `gemini-4-carbon-low`,
+  `-medium` and `-high` and no Carbon `xhigh`. `agy -p "/model" --model
+  gemini-4-carbon-high --output-format json` resolved the model without sending a
+  prompt. One prompt on `gemini-4-carbon-low` returned `status` `SUCCESS`.
 - A lead bot's transcripts, 2026-11-30 to 2026-12-02, Orca build not recorded.
   14 `worker-start` calls with `--agent antigravity --model gemini-4-neon-high`
   and no `--effort`. Each receipt showed `agent` `antigravity`, `model`
@@ -72,5 +85,6 @@ alternative first or delete its Neon alternative.
 Unobserved: a full worker run through `agy`, how `--mode plan` and
 `--mode accept-edits` treat file edits and shell commands in print mode, the
 result of a quota error, `agy`'s own agent tool when hStack runs
-inside `agy`, a bot run that applies the cross-vendor reviewer pick, and `agy`
-from Codex or Cursor.
+inside `agy`, a bot run that applies the cross-vendor reviewer pick, an Orca
+start of Carbon, what `agy` does with `gemini-4-carbon-xhigh`, whether Carbon
+draws on the Gemini Models quota lines, and `agy` from Codex or Cursor.

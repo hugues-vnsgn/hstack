@@ -101,7 +101,7 @@ In Cursor, read [hosts/cursor.md](hosts/cursor.md) for the field meanings.
 | Cursor | Claude Code | Codex |
 |---|---|---|
 | `claude-<family>-<version>-<effort>[-fast]`, such as `claude-opus-5-5-xhigh` | `model: "opus"` while the Agent tool takes only aliases, and `effort: "xhigh"` to start, which "Match the model to the job" may lower with a reported reason. So does a role value `claude-opus-5-5 xhigh`. Drop `-fast`. | unobserved |
-| A `gemini-*` or other non-Claude slug | `gemini-4-neon` runs through `agy`, per [Gemini 4 Neon through agy](host-agy.md). Another is not accepted: the ` or ` rule above applies, and the Workers line names the model that ran. | unobserved |
+| A `gemini-*` or other non-Claude slug | `gemini-4-neon` and `gemini-4-carbon` run through `agy`, per [Gemini 4 Neon through agy](host-agy.md). Another is not accepted: the ` or ` rule above applies, and the Workers line names the model that ran. | unobserved |
 
 ## Model defaults and role labels
 

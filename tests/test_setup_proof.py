@@ -100,7 +100,7 @@ class SetupProofContract(unittest.TestCase):
                          '[Gemini 4 Neon through agy](../../adapters/host-agy.md)'):
             self.assertIn(required, detect)
         validate = body.split('### 4.', 1)[1].split('### 5.', 1)[0]
-        self.assertIn('`gemini-4-neon` alternative that step 1 did not detect', validate)
+        self.assertIn('`gemini-4-neon` or `gemini-4-carbon` alternative that step 1 did not detect', validate)
         self.assertIn('list it as unverified', validate)
         self.assertNotIn('Codex and Cursor models when setup runs in Claude Code', validate)
         confirm = body.split('### 6.', 1)[1].split('### 7.', 1)[0]
@@ -109,6 +109,39 @@ class SetupProofContract(unittest.TestCase):
                       '`interrogate reviewers` seat and the arena cross-judge run on Neon through `agy` and spend '
                       'Gemini quota. To keep one on Claude, put its Claude alternative first or delete its Neon '
                       'alternative.', confirm)
+
+    def test_setup_detects_and_caps_carbon_but_seats_it_in_no_default_and_no_tier(self):
+        raw = (SKILLS / 'setup-hstack/SKILL.md').read_text()
+        body = ' '.join(raw.split())
+        observed = (ROOT / 'tests/fixtures/agy/agy-1.5.25.txt').read_text()
+        ladder = ['low', 'medium', 'high', 'xhigh']
+        offered = [effort for effort in ladder if f'gemini-4-carbon-{effort}\t' in observed]
+        with self.subTest('a role value can name Carbon, which runs only through agy'):
+            roles = body.split('## Role values', 1)[1].split('## Model tiers', 1)[0]
+            self.assertIn('`gemini-4-neon` or `gemini-4-carbon`, which run only through `agy` per '
+                          '[Gemini 4 Neon through agy](../../adapters/host-agy.md)', roles)
+        with self.subTest('step 1 detects each Carbon id agy lists and step 4 keeps an undetected one unverified'):
+            detect = body.split('### 1.', 1)[1].split('### 2.', 1)[0]
+            self.assertIn('`gemini-4-carbon-<effort>`', detect)
+            self.assertIn('`gemini-4-carbon <effort>` alternative', detect)
+            validate = body.split('### 4.', 1)[1].split('### 5.', 1)[0]
+            self.assertIn('Keep each `gemini-4-neon` or `gemini-4-carbon` alternative that step 1 did not detect too, '
+                          'and list it as unverified', validate)
+        with self.subTest('the effort cap comes from the listed ids and goes through the existing rule'):
+            self.assertEqual(offered, ['low', 'medium', 'high'])
+            tiers = body.split('## Model tiers', 1)[1].split('## Steps', 1)[0]
+            self.assertIn(f'Carbon at `low` through `{offered[-1]}`', tiers)
+            apply = body.split('**(b) Apply it.**', 1)[1].split('**(c)', 1)[0]
+            self.assertIn("use its highest accepted effort below the target", apply)
+            self.assertIn(f'a `gemini-4-carbon` alternative at an `xhigh` target is written at `{offered[-1]}`', apply)
+        with self.subTest('Carbon is in no tier and in no default role value'):
+            self.assertIn('Carbon is in no tier and no default holds it', tiers)
+            table = [line for line in tiers.split('| Tier |', 1)[1].splitlines() if line.startswith('| ')]
+            self.assertFalse([line for line in table if 'carbon' in line.lower()])
+            shape = raw.split('### 5.', 1)[1].split('### 6.', 1)[0]
+            roles = re.findall(r'^[a-z][a-z, -]+: .+$', shape, re.M)
+            self.assertEqual(len(roles), 9)
+            self.assertFalse([line for line in roles if 'carbon' in line.lower()])
 
     def test_setup_replaces_old_codex_defaults_with_neon_at_the_same_effort(self):
         raw = (SKILLS / 'setup-hstack/SKILL.md').read_text()

@@ -3254,7 +3254,7 @@
       "size": 8751,
       "sha256": "9347e6a17d41c92fd9d57e689c63d81defbd63df18dbcd5e9858ab03de5994ea",
       "disposition": "port with adaptation",
-      "reason": "Upstream seats Gemini 4 Neon at xhigh in the panels and migrates an old Gemini entry in a user's rule. hStack seats `gemini-4-neon` as every role's second vendor at the tier's effort and runs it only through `agy`. It migrates its own old Codex defaults to Neon once, in a file without its `# defaults: 4` marker. It never wrote a Gemini slug, so there is no old Gemini entry to migrate. It keeps its model-ID translation, ` or ` alternatives, the `# defaults: 4` marker, the `unlimited` to `large` migration, its tiers and its optional verification-skill offer. Original bytes preserved in the upstream provenance archive.",
+      "reason": "Upstream seats Gemini 4 Neon at xhigh in the panels and migrates an old Gemini entry in a user's rule. hStack seats `gemini-4-neon` as every role's second vendor at the tier's effort and runs it only through `agy`. It migrates its own old Codex defaults to Neon once, in a file without its `# defaults: 4` marker. A role value can also name `gemini-4-carbon`, which setup detects, keeps unverified without `agy` and caps at `high`, and no default holds. It never wrote a Gemini slug, so there is no old Gemini entry to migrate. It keeps its model-ID translation, ` or ` alternatives, the `# defaults: 4` marker, the `unlimited` to `large` migration, its tiers and its optional verification-skill offer. Original bytes preserved in the upstream provenance archive.",
       "release_target": "unreleased-pstack-0.15.48",
       "destinations": [
         "plugin/skills/setup-hstack/SKILL.md"

@@ -1059,7 +1059,7 @@
       "source_mode": 420,
       "destination": "plugin/skills/setup-hstack/SKILL.md",
       "disposition": "canonical",
-      "destination_sha256": "30733042372f429949199b7b058de3cf1dc0d89e4461eafe9311a12809f237ba"
+      "destination_sha256": "e83c8e818ec701a40caa6d7f143f1dfe15828d6d51273fc10ae701168b788114"
     },
     {
       "source": "pstack/skills/sharpen/SKILL.md",
@@ -4685,7 +4685,7 @@
       "mode": 420
     },
     "adapters/host-agy.md": {
-      "sha256": "417730e2b68bccbab2deef02d7f891a28b886cce97b5c46d45ed7f12634dbc38",
+      "sha256": "a8b898b0fddf4710b7e353e61124d085e816b000e17da4aeab8ef80cb2db87fb",
       "mode": 420
     },
     "adapters/host-helper-setup.md": {
@@ -4713,7 +4713,7 @@
       "mode": 420
     },
     "adapters/host-workers.md": {
-      "sha256": "1941bfc8eecd39e37859cd61bfd7bfe2eff78a4d22c9a8b85ba805d14a70c738",
+      "sha256": "612d647763305cdf618b89d300d6c59901500e43683eba20396d15df9006e02f",
       "mode": 420
     },
     "adapters/host-workflow-tools.md": {
@@ -4725,7 +4725,7 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "d9324e0e066d01941eacff449a0e9c94924f4c349f140357e5ec1857e77332ac",
+      "sha256": "34442bd8d19d6ad520285171148633a3e2302e2a3bbb6e7cfc5372583e25a84f",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -4737,7 +4737,7 @@
       "mode": 420
     },
     "adapters/hosts/orca-bot.md": {
-      "sha256": "dd331e7695e2cf158f08728068d45134285fb079a14c71c49df1ec692154e95f",
+      "sha256": "f3d51cbddeda595f001b28341e920db509e0def1b293fd14c86ed739cc291539",
       "mode": 420
     },
     "adapters/hosts/orca.md": {
@@ -4773,11 +4773,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "9b58d138ca42ed6334a8edc6b0b72fb88c61031dae34d46836ac11f967b7514b",
+      "sha256": "50715e9f1c0f0ccbec9a6a42b050a61416f07daeda9152365ea9fcdc496a38b4",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "cb17e61774589ed0a45de9d1f33e32d0df363f07cee127d04cd777a7bdc41c94",
+      "sha256": "80ae0c77a57851a922b6ea674f9ea18540430e244782a51e6c1e8f103ae10106",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
@@ -5493,7 +5493,7 @@
       "mode": 420
     },
     "skills/setup-hstack/SKILL.md": {
-      "sha256": "30733042372f429949199b7b058de3cf1dc0d89e4461eafe9311a12809f237ba",
+      "sha256": "e83c8e818ec701a40caa6d7f143f1dfe15828d6d51273fc10ae701168b788114",
       "mode": 420
     },
     "skills/setup-hstack/agents/openai.yaml": {

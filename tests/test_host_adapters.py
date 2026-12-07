@@ -1641,7 +1641,7 @@ class HostAdapterShape(unittest.TestCase):
                     self.assertIn('also for `generalPurpose` without `readonly`', claude, paths)
         with self.subTest('one model rule'):
             claude = self.row('Models', 'A `gemini-*` or other non-Claude slug')[1]
-            self.assertTrue(claude.startswith('`gemini-4-neon` runs through `agy`, per '
+            self.assertTrue(claude.startswith('`gemini-4-neon` and `gemini-4-carbon` run through `agy`, per '
                                               '[Gemini 4 Neon through agy](host-agy.md). Another is not accepted:'), claude)
             self.assertIn('the ` or ` rule above applies', claude)
             self.assertIn('the Workers line names the model that ran', claude)
@@ -1734,6 +1734,35 @@ class HostAdapterShape(unittest.TestCase):
             self.assertIn('Pass no other permission flag', flat)
             self.assertIn('`--dangerously-skip-permissions` only when the task states the owner approved it', flat)
 
+    def test_gemini_4_carbon_runs_like_neon_through_agy_and_has_no_xhigh(self):
+        reference = (ROOT / 'plugin/adapters/host-agy.md').read_text()
+        flat = ' '.join(reference.split())
+        observed = (ROOT / 'tests/fixtures/agy/agy-1.5.25.txt').read_text()
+        listed = set(re.findall(r'^(gemini-4-carbon-\w+)\t', observed, re.M))
+        with self.subTest('the recorded agy models list Carbon at low, medium and high and not at xhigh'):
+            self.assertEqual(listed, {f'gemini-4-carbon-{effort}' for effort in ('low', 'medium', 'high')})
+        with self.subTest('the page keeps its title and sections, and runs Carbon only through agy like Neon'):
+            self.assertEqual(reference.splitlines()[0], '# Gemini 4 Neon through agy')
+            self.assertEqual(re.findall(r'^## (.+)$', reference, re.M),
+                             ['Check that agy can run it', 'Start a worker', 'Read the result',
+                              'When hStack runs inside agy', 'What was observed'])
+            self.assertIn("hStack runs Gemini 4 Neon and Gemini 4 Carbon only through Google's Antigravity CLI, `agy`, "
+                          "never through a host's own agent tool or another route", flat)
+            self.assertIn('A role alternative `gemini-4-neon <effort>` or `gemini-4-carbon <effort>` names one', flat)
+            self.assertIn('the list holds its id, `gemini-4-neon-<effort>` or `gemini-4-carbon-<effort>`', flat)
+            self.assertIn('For Carbon, pass `--model gemini-4-carbon-<effort>` and pass no `--effort`', flat)
+        with self.subTest('Carbon has no xhigh, so an xhigh Carbon alternative cannot run'):
+            self.assertIn('Carbon is listed at `low`, `medium` and `high` only, so a `gemini-4-carbon xhigh` alternative '
+                          'cannot run', flat)
+        with self.subTest('what was observed on 2026-12-07 is dated, with the command and what stays unobserved'):
+            seen = ' '.join(reference.split('## What was observed', 1)[1].split())
+            for phrase in ['`agy` 1.5.25 on macOS on 2026-12-07', '`agy models` lists `gemini-4-carbon-low`, '
+                           '`gemini-4-carbon-medium` and `gemini-4-carbon-high`, and no `gemini-4-carbon-xhigh`',
+                           '`agy -p "/model" --model gemini-4-carbon-high --output-format json`',
+                           'One prompt ran through the command above with `gemini-4-carbon-low`',
+                           'whether Carbon draws on the Gemini Models quota lines']:
+                self.assertIn(phrase, seen)
+
     def test_arena_and_interrogate_send_a_neon_alternative_to_agy(self):
         route = 'A `gemini-4-neon` alternative runs through `agy` per [Gemini 4 Neon through agy](../../adapters/host-agy.md).'
         arena = (ROOT / 'plugin/skills/arena/SKILL.md').read_text().splitlines()
@@ -1765,6 +1794,9 @@ class HostAdapterShape(unittest.TestCase):
                 self.assertIn(phrase, observed, phrase)
             self.assertNotIn('Unobserved.', observed)
             self.assertNotIn('1.4.', observed)
+        with self.subTest('a Carbon line starts the same way and that start is unobserved'):
+            self.assertIn('A `gemini-4-carbon <effort>` value starts the same way, with `--model gemini-4-carbon-<effort>`. '
+                          'Unobserved: an Orca start of Carbon.', start)
         with self.subTest('no list of gaps still calls the antigravity start unobserved'):
             self.assertNotIn('Unobserved. `worker-start --help`', start)
             for name in ('docs/RELEASE-next.md', 'plugin/adapters/host-agy.md'):
