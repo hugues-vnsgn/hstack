@@ -1751,7 +1751,25 @@ class HostAdapterShape(unittest.TestCase):
         page = (ROOT / 'plugin/adapters/hosts/orca-bot.md').read_text()
         start = {row[0]: row[1] for table in table_rows(page).values() for row in table}['Start']
         self.assertIn('A `gemini-4-neon <effort>` value starts with `--agent antigravity --model gemini-4-neon-<effort>` '
-                      'and no `--effort`, per [Gemini 4 Neon through agy](../host-agy.md). Unobserved.', start)
+                      'and no `--effort`, per [Gemini 4 Neon through agy](../host-agy.md).', start)
+        with self.subTest('the start was observed, with its dates, its flags and its receipts, and the build is not claimed'):
+            self.assertIn('Observed from a lead bot\'s transcripts', start)
+            observed = start.split('Observed from a lead bot\'s transcripts', 1)[1].split('`worker-start --help`', 1)[0]
+            for phrase in ['2026-11-30 to 2026-12-02', 'Orca build not recorded',
+                           '14 starts with `--agent antigravity --model gemini-4-neon-high` and no `--effort`',
+                           '`agent` `antigravity`, `model` `gemini-4-neon`, `effort` `high`, `mode` `structured` '
+                           'and a `terminal` named `structworker_<uuid>`',
+                           'The workers were fresh reviewers',
+                           "A reviewer's verdict from 2026-12-01 listed `worker.md`, the mode file, the hosts index "
+                           'and [orca.md](orca.md) as read before the task']:
+                self.assertIn(phrase, observed, phrase)
+            self.assertNotIn('Unobserved.', observed)
+            self.assertNotIn('1.4.', observed)
+        with self.subTest('no list of gaps still calls the antigravity start unobserved'):
+            self.assertNotIn('Unobserved. `worker-start --help`', start)
+            for name in ('docs/RELEASE-next.md', 'plugin/adapters/host-agy.md'):
+                text = ' '.join((ROOT / name).read_text().split())
+                self.assertNotRegex(text, r"[Uu]nobserved:[^.]*(Orca bot's|Orca) `antigravity` start", name)
 
     def test_the_orca_bot_checks_with_a_reviewer_from_another_vendor_than_the_builder(self):
         page = (ROOT / 'plugin/adapters/hosts/orca-bot.md').read_text()

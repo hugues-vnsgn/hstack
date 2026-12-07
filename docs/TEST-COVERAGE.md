@@ -849,3 +849,10 @@ observation of a repo with no `interrogate reviewers` line true. It also reads s
 default line and requires the seats' first alternatives to run Claude, Claude and Gemini
 in that order, so a Claude builder and a Gemini builder each have a seat from the other
 vendor. These are source checks, and no bot run of the new pick is implied.
+
+A lead bot's transcripts showed the Orca `antigravity` start. The existing Orca start case
+now requires the Start row to carry the dated receipts of those 14 starts, their flags and
+the reviewers' reads, to say the Orca build was not recorded, and to stop calling the start
+unobserved. It also requires `docs/RELEASE-next.md` and `host-agy.md` to list no
+`antigravity` start among their unobserved items. No case joins, so 654 top-level cases
+still collect. These are source checks of the page text, and no Orca run is implied.

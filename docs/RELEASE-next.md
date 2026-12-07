@@ -31,7 +31,10 @@ role value. The Codex host stays supported. Only its models left the defaults.
   it replaced. Setup also says which seats spend Gemini quota and how to keep them
   on Claude.
 - **Orca bot.** The bot starts a `gemini-4-neon <effort>` role line with
-  `--agent antigravity --model gemini-4-neon-<effort>` and no `--effort`.
+  `--agent antigravity --model gemini-4-neon-<effort>` and no `--effort`. A lead
+  bot did this 14 times from 2026-11-30 to 2026-12-02, and each receipt showed
+  `agent` `antigravity`, `model` `gemini-4-neon`, `effort` `high` and `mode`
+  `structured`. The Orca build was not recorded.
 - **Orca bot reviewer.** The independent check now runs on another vendor than
   the builder when a seat allows it. The bot takes the first seat on the
   `interrogate reviewers` line whose first alternative `worker-start` can run is
@@ -55,6 +58,13 @@ alternative first or delete its Neon alternative.
 - `agy` 1.5.25 on macOS, 2026-12-06. `agy -p "/model"` resolved each model and
   effort selection without sending a prompt. One prompt on `gemini-4-neon-low`
   returned `status` `SUCCESS`.
+- A lead bot's transcripts, 2026-11-30 to 2026-12-02, Orca build not recorded.
+  14 `worker-start` calls with `--agent antigravity --model gemini-4-neon-high`
+  and no `--effort`. Each receipt showed `agent` `antigravity`, `model`
+  `gemini-4-neon`, `effort` `high`, `mode` `structured` and a
+  `structworker_<uuid>` terminal. The workers were fresh reviewers, and a
+  verdict from 2026-12-01 listed `worker.md`, the mode file, the hosts index and
+  `orca.md` as read before the task.
 - The README's five source commands pass at the pull request head.
 
 ## Known gaps
@@ -62,5 +72,5 @@ alternative first or delete its Neon alternative.
 Unobserved: a full worker run through `agy`, how `--mode plan` and
 `--mode accept-edits` treat file edits and shell commands in print mode, the
 result of a quota error, `agy`'s own agent tool when hStack runs
-inside `agy`, the Orca bot's `antigravity` start, a bot run that applies the
-cross-vendor reviewer pick, and `agy` from Codex or Cursor.
+inside `agy`, a bot run that applies the cross-vendor reviewer pick, and `agy`
+from Codex or Cursor.
