@@ -32,6 +32,13 @@ role value. The Codex host stays supported. Only its models left the defaults.
   on Claude.
 - **Orca bot.** The bot starts a `gemini-4-neon <effort>` role line with
   `--agent antigravity --model gemini-4-neon-<effort>` and no `--effort`.
+- **Orca bot reviewer.** The independent check now runs on another vendor than
+  the builder when a seat allows it. The bot takes the first seat on the
+  `interrogate reviewers` line whose first alternative `worker-start` can run is
+  from the other vendor, Claude against Gemini. With the default line and a
+  Claude builder that is the third seat, on Neon. When no seat differs, the bot
+  keeps the first seat that names a model, as before. The evidence folder
+  records both vendors.
 
 ## Upgrade
 
@@ -55,4 +62,5 @@ alternative first or delete its Neon alternative.
 Unobserved: a full worker run through `agy`, how `--mode plan` and
 `--mode accept-edits` treat file edits and shell commands in print mode, the
 result of a quota error, `agy`'s own agent tool when hStack runs
-inside `agy`, the Orca bot's `antigravity` start, and `agy` from Codex or Cursor.
+inside `agy`, the Orca bot's `antigravity` start, a bot run that applies the
+cross-vendor reviewer pick, and `agy` from Codex or Cursor.

@@ -1753,6 +1753,29 @@ class HostAdapterShape(unittest.TestCase):
         self.assertIn('A `gemini-4-neon <effort>` value starts with `--agent antigravity --model gemini-4-neon-<effort>` '
                       'and no `--effort`, per [Gemini 4 Neon through agy](../host-agy.md). Unobserved.', start)
 
+    def test_the_orca_bot_checks_with_a_reviewer_from_another_vendor_than_the_builder(self):
+        page = (ROOT / 'plugin/adapters/hosts/orca-bot.md').read_text()
+        start = {row[0]: row[1] for table in table_rows(page).values() for row in table}['Start']
+        setup = (ROOT / 'plugin/skills/setup-hstack/SKILL.md').read_text()
+        with self.subTest('the pick is the first seat from another vendor, and the old rule is the fallback'):
+            self.assertIn('from another vendor than the model the builder ran on (Claude versus Gemini)', start)
+            self.assertIn('the first seat on the `interrogate reviewers` line whose first alternative that `worker-start` '
+                          'can run is from the other vendor', start)
+            self.assertIn('When no seat differs, the check keeps the first seat on the `interrogate reviewers` line '
+                          'that names a model rather than `inherit-parent`', start)
+            self.assertLess(start.index('whose first alternative that `worker-start` can run'),
+                            start.index('When no seat differs'))
+        with self.subTest('the evidence records both vendors'):
+            self.assertIn("The evidence folder records the builder's vendor and the reviewer's", start)
+        with self.subTest('the 1.4.277 observation still says why that repo used its judgment and prose line'):
+            self.assertIn("a fresh reviewer on its `judgment and prose` line, because that repo's file had no "
+                          '`interrogate reviewers` line', start)
+        with self.subTest('the default line gives a Claude builder a Gemini seat first and a Gemini builder a Claude seat'):
+            line = re.search(r'^interrogate reviewers: (.+)$', setup.split('### 5.', 1)[1], re.M)[1]
+            vendors = [('Gemini' if entry.split(' ')[0].startswith('gemini-') else 'Claude')
+                       for entry in (seat.split(' or ')[0] for seat in line.split(', '))]
+            self.assertEqual(vendors, ['Claude', 'Claude', 'Gemini'])
+
     def test_workers_adapter_asks_claude_code_delegates_for_findings_as_text(self):
         workers = ' '.join((ROOT / 'plugin/adapters/host-workers.md').read_text().split())
         self.assertIn("On Claude Code a subagent's Write of a report file is rejected, so the brief asks for "
