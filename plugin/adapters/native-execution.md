@@ -60,7 +60,7 @@ timeout is 900 seconds; allowed values are greater than zero and at most 86,400.
 | Tool | Identity and native report contract |
 |---|---|
 | `xcodebuild` | One `-project` or `-workspace`, explicit `-scheme` and `-destination`. Set `target.scheme` and `target.destination` to the exact argv values. Tests need `id=<device>` in the destination and `-resultBundlePath` equal to the single report path. Keep `-only-testing` selections in argv. Metadata, dependency-resolution, enumeration and dry-run modes cannot satisfy a build or test check. |
-| `swiftpm` | `target.package` must match `--package-path` or `cwd`. XCTest needs `--parallel` to write xunit and `--verbose` to expose terminal case results for skip accounting on the observed Swift 6.4 toolchain. Tests need `--xunit-output` equal to the single report path. Keep configuration, triple, framework flags and filters in argv. Set `cwd` directly; `-C` and `--chdir` directory overrides are rejected. For `swift test` the helper sets `SWIFT_TESTING_XCTEST_INTEROP_MODE=complete` unless `env` names a mode, because on Swift 6.4.2 (observed 2026-12-03) an `XCTFail` inside a Swift Testing `@Test` in a package below `swift-tools-version` 6.4 otherwise passes with warnings and exit 0. A run with no counted failure is incomplete, not passed, when its output shows an XCTest interop warning in any mode, or when the mode is `none` or unrecognized and Swift Testing ran tests. |
+| `swiftpm` | `target.package` must match `--package-path` or `cwd`. XCTest needs `--parallel` to write xunit and `--verbose` to expose terminal case results for skip accounting on the observed Swift 6.4 toolchain. Tests need `--xunit-output` equal to the single report path. Keep configuration, triple, framework flags and filters in argv. Set `cwd` directly; `-C` and `--chdir` directory overrides are rejected. For `swift test` the helper sets `SWIFT_TESTING_XCTEST_INTEROP_MODE=complete` unless `env` names a mode, because on Swift 6.4.2 (observed 2026-12-03) an `XCTFail` inside a Swift Testing `@Test` in a package below `swift-tools-version` 6.4 otherwise passes with warnings and exit 0. A run with no counted failure is incomplete, not passed, when its output shows an XCTest interop warning in any mode, when the mode is `none` or unrecognized and Swift Testing ran tests, or when the mode is `none` and an XCTest case ran. |
 | `gradle` | Use the consumer root's `gradlew`. `target.task` is an explicit fully qualified argv task. `target.report_dir` and the single report path name that task's native output root, established from consumer configuration. Preserve variant, source set and supported filters. Set `cwd` directly; `-p` and `--project-dir` directory overrides are rejected. |
 
 `adb-instrument` accepts only a test request with no external `reports`:
@@ -167,7 +167,7 @@ Mode names are case-sensitive, and an unrecognized or empty value falls back to 
 default.
 
 A run with no counted failure is `incomplete`, with the counts the helper has, in
-either of two cases. In the first, the output shows an XCTest interop warning,
+any of three cases. In the first, the output shows an XCTest interop warning,
 whatever the mode, because a toolchain can ignore or rename the setting. The signs
 are `recorded a warning ... : An API was misused` (a parameterized test puts
 `with <arguments>` before `at`) and a `Replace XCTest API such as` line, which is
@@ -176,10 +176,17 @@ console format, lines that follow `recorded a known issue` from `withKnownIssue`
 ignored. The tree format shows a known issue like a warning, so it reads as
 incomplete there. In the second case, the mode is `none` or unrecognized, which
 print nothing to detect, and the Swift Testing report lists a test that ran. The
-helper counts that from the report, not from the console total. A run with a counted
-failure stays `failed`, and `--disable-swift-testing` is exempt. This rule covers
-XCTest assertions inside Swift Testing tests. A Swift Testing check inside an XCTest
-case is not examined in any mode.
+helper counts that from the report, not from the console total. In the third case, the
+mode is exactly `none` and the XCTest report lists a case that ran. On Swift 6.4.2
+(Xcode 27.2), observed 2026-12-04, a failing Swift Testing `#expect` inside an XCTest
+case under `none` left that case passed in the XCTest report, printed no warning and
+exited 0. It did so with and without `--disable-swift-testing`. The same package failed
+under the default, `limited`, `strict` and an unrecognized mode. Nothing in the output or
+the reports separates that run from a correct pass. Under explicit `none`, a passing
+XCTest run is therefore not established. Use `complete` or `strict`.
+
+A run with a counted failure stays `failed`. `--disable-swift-testing` is checked too:
+no Swift Testing test runs there, so the third case is the one that applies.
 
 For `swift test` the invocation record also carries `helper_env` and
 `swift_tools_version`. The version is the declaration on the first non-blank line of

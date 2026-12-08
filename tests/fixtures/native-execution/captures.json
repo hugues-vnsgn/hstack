@@ -686,6 +686,112 @@
           "bytes": 742
         }
       }
+    },
+    "swift-testing-expect-in-xctest-none": {
+      "captured_at": "2026-12-04",
+      "toolchain": {
+        "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9)",
+        "xcode": "Xcode 27.2"
+      },
+      "command": {
+        "argv": [
+          "/usr/bin/swift",
+          "test",
+          "--parallel",
+          "--verbose",
+          "--xunit-output",
+          "/tmp/issue-180-capture/none/r.xml"
+        ],
+        "cwd": "/private/tmp/issue-180-capture/pkg",
+        "env": {
+          "SWIFT_TESTING_XCTEST_INTEROP_MODE": "none"
+        },
+        "exit_code": 0,
+        "package": "one library target and one XCTestCase, swift-tools-version 6.0; testExpectInsideXCTest does #expect(lib() == 2) and lib() returns 1"
+      },
+      "files": {
+        "swift-testing-expect-in-xctest-none.xml": {
+          "sha256": "eed85074c764114f31f2c49ed033d4dde1bc8cca8e2da2952ffa45dea1f4dd7d",
+          "bytes": 266
+        },
+        "swift-testing-expect-in-xctest-none-swift-testing.xml": {
+          "sha256": "72aeb35dfbe69de5fd69c025700f3fb900952f80c3d32e49945f97357eb76963",
+          "bytes": 180
+        },
+        "swift-testing-expect-in-xctest-none.stdout.txt": {
+          "sha256": "266fd20aca2c7e8c9aacafe229c72eb6442c5a228486194041c67f9464bbd509",
+          "bytes": 1079
+        }
+      }
+    },
+    "swift-testing-expect-in-xctest-none-disabled": {
+      "captured_at": "2026-12-04",
+      "toolchain": {
+        "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9)",
+        "xcode": "Xcode 27.2"
+      },
+      "command": {
+        "argv": [
+          "/usr/bin/swift",
+          "test",
+          "--parallel",
+          "--verbose",
+          "--xunit-output",
+          "/tmp/issue-180-capture/none-disabled/r.xml",
+          "--disable-swift-testing"
+        ],
+        "cwd": "/private/tmp/issue-180-capture/pkg",
+        "env": {
+          "SWIFT_TESTING_XCTEST_INTEROP_MODE": "none"
+        },
+        "exit_code": 0,
+        "package": "one library target and one XCTestCase, swift-tools-version 6.0; testExpectInsideXCTest does #expect(lib() == 2) and lib() returns 1"
+      },
+      "files": {
+        "swift-testing-expect-in-xctest-none-disabled.xml": {
+          "sha256": "7113e7c786d24a7a32c808ec58278c937bc88e26e86b41436641a24acf373eb2",
+          "bytes": 268
+        },
+        "swift-testing-expect-in-xctest-none-disabled.stdout.txt": {
+          "sha256": "24329ee65ad8bcd3ce402fcaebd3e0ef8f451c9243ecf5d958a9d15bc0087d5d",
+          "bytes": 807
+        }
+      }
+    },
+    "swift-testing-expect-in-xctest-default": {
+      "captured_at": "2026-12-04",
+      "toolchain": {
+        "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9)",
+        "xcode": "Xcode 27.2"
+      },
+      "command": {
+        "argv": [
+          "/usr/bin/swift",
+          "test",
+          "--parallel",
+          "--verbose",
+          "--xunit-output",
+          "/tmp/issue-180-capture/default/r.xml"
+        ],
+        "cwd": "/private/tmp/issue-180-capture/pkg",
+        "env": {},
+        "exit_code": 1,
+        "package": "one library target and one XCTestCase, swift-tools-version 6.0; testExpectInsideXCTest does #expect(lib() == 2) and lib() returns 1"
+      },
+      "files": {
+        "swift-testing-expect-in-xctest-default.xml": {
+          "sha256": "4bbc3c22c5fcfd97c1ed84c430511e26364bf67ba1c50d0f66b26d6b8aac040e",
+          "bytes": 306
+        },
+        "swift-testing-expect-in-xctest-default-swift-testing.xml": {
+          "sha256": "889b1f4efa5902a7df1f5467b52a6b4459b4f4a08b18ffcd6bf43c9a201d4f20",
+          "bytes": 180
+        },
+        "swift-testing-expect-in-xctest-default.stdout.txt": {
+          "sha256": "77c5402fe63a1e2383cb5a14777a9d5c30d9bf8a2da3aed018830866ddd591b3",
+          "bytes": 1359
+        }
+      }
     }
   }
 }

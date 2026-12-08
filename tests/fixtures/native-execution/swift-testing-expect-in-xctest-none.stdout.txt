@@ -1,0 +1,20 @@
+[1/1] Testing LibTests.XCTestSide/testExpectInsideXCTest
+Test Suite 'Selected tests' started at 2026-12-04 15:24:23.819.
+Test Suite 'LibTests.xctest' started at 2026-12-04 15:24:23.820.
+Test Suite 'XCTestSide' started at 2026-12-04 15:24:23.820.
+Test Case '-[LibTests.XCTestSide testExpectInsideXCTest]' started.
+Test Case '-[LibTests.XCTestSide testExpectInsideXCTest]' passed (0.001 seconds).
+Test Suite 'XCTestSide' passed at 2026-12-04 15:24:23.821.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'LibTests.xctest' passed at 2026-12-04 15:24:23.821.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'Selected tests' passed at 2026-12-04 15:24:23.821.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.002) seconds
+
+◇ Test run started.
+↳ Swift Standard Library Version: 6.4
+↳ Swift Compiler Version: 6.4.2
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+↳ OS Version: 27.2.1 (26B131)
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.

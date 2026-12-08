@@ -358,8 +358,8 @@ def interop_warning_seen(attempt):
     return False
 
 
-def interop_gap(attempt, mode, swift_testing_cases):
-    """Say why an XCTest failure inside a Swift Testing test may have been hidden, or return None."""
+def interop_gap(attempt, mode, swift_testing_cases, xctest_cases):
+    """Say why a failure that crosses between XCTest and Swift Testing may have been hidden, or return None."""
     setting = INTEROP_MODE + '=' + str(mode)
     if interop_warning_seen(attempt):
         if mode in {'complete', 'strict'}:
@@ -367,6 +367,8 @@ def interop_gap(attempt, mode, swift_testing_cases):
         return 'XCTest API used inside a Swift Testing test under ' + setting + ' can downgrade its failures to warnings; use complete or strict'
     if mode not in {'complete', 'strict', 'limited'} and swift_testing_cases:
         return setting + ' hides XCTest failures inside Swift Testing tests without a warning; use complete or strict'
+    if mode == 'none' and xctest_cases:
+        return setting + ' hides Swift Testing failures inside XCTest cases without a warning; use complete or strict'
     return None
 
 
@@ -431,7 +433,7 @@ def retain_reports(sources, stale, attempt):
     return records, retained
 
 
-def xml_counts(reports, pattern, attempt, diagnostics, ran=None):
+def xml_counts(reports, pattern, attempt, diagnostics, ran):
     counts, identities, xctest = {'executed': 0, 'failed': 0, 'skipped': 0}, set(), {}
     if sum(report.path.stat().st_size for report in reports) > 32 * 1024 * 1024:
         raise EvidenceError('unsupported', 'XML report set exceeds 32 MiB interpretation limit')
@@ -483,8 +485,8 @@ def xml_counts(reports, pattern, attempt, diagnostics, ran=None):
                         or case.find('rerunFailure') is not None):
                     raise EvidenceError('incomplete', 'conflicting or retried native test result: ' + identity)
                 counts['skipped' if skipped else 'executed'] += 1
-                if ran is not None and report.runner == 'swift_testing' and not skipped:
-                    ran['swift_testing'] += 1
+                if report.runner in ran and not skipped:
+                    ran[report.runner] += 1
                 if report.runner == 'xctest':
                     xctest[identity] = (bool(failures), skipped, 'skipped' in suite.attrib)
                 if failures:
@@ -505,6 +507,7 @@ def xml_counts(reports, pattern, attempt, diagnostics, ran=None):
                 elif terminal == 'skipped' and not failed:
                     counts['executed'] -= 1
                     counts['skipped'] += 1
+                    ran['xctest'] -= 1
         if uncertain:
             counts.update(executed=None, skipped=None)
             diagnostics.add('XCTest skip counts require matching terminal case results; use swift test --parallel --verbose')
@@ -694,10 +697,10 @@ def interpret(invocation, records, retained, attempt, environment, diagnostics):
                    for file in (sorted(path.rglob('*.xml')) if path.is_dir() else [path])]
         if not reports:
             raise EvidenceError('missing', 'native XML report set is empty')
-        ran = {'swift_testing': 0}
+        ran = {'swift_testing': 0, 'xctest': 0}
         counts = xml_counts(reports, invocation.target.get('suite_pattern'), attempt, diagnostics, ran)
-        if invocation.tool == 'swiftpm' and swift_enabled and not counts['failed']:
-            gap = interop_gap(attempt, environment.get(INTEROP_MODE), ran['swift_testing'])
+        if invocation.tool == 'swiftpm' and not counts['failed']:
+            gap = interop_gap(attempt, environment.get(INTEROP_MODE), ran['swift_testing'], ran['xctest'])
             if gap:
                 diagnostics.add(gap)
                 return 'incomplete', counts
