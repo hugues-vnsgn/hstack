@@ -163,7 +163,7 @@
       "source_mode": 420,
       "destination": "docs/guide/01-setup.md",
       "disposition": "canonical",
-      "destination_sha256": "4faea9017c8dbfcfc98d5a4a19af7873e1f14a7e9a3bfeb56a322036a251e9f5"
+      "destination_sha256": "9ab3705e726b8d9295b3259d9a7993df13ab24b622fbbabeae23934a6ccfeefc"
     },
     {
       "source": "pstack/docs/guide/02-poteto-mode.md",
@@ -1059,7 +1059,7 @@
       "source_mode": 420,
       "destination": "plugin/skills/setup-hstack/SKILL.md",
       "disposition": "canonical",
-      "destination_sha256": "112efb8b24b336deecba069c86890cfca4ba1f44745109246074817e2ea81a9d"
+      "destination_sha256": "7f6dff6727ec29f343d043547c9b5c3f0a78885442d5a72a1b3eb1d274bd780f"
     },
     {
       "source": "pstack/skills/sharpen/SKILL.md",
@@ -4713,7 +4713,7 @@
       "mode": 420
     },
     "adapters/host-workers.md": {
-      "sha256": "66dda2acceb027a2bbc6633ac746acca0a1986fc60e136c507e3b894eaf7be05",
+      "sha256": "2fbe3596cbc2f2dbc429cfb0f68f2c078c3a57bb1b222091ab94bb981afed981",
       "mode": 420
     },
     "adapters/host-workflow-tools.md": {
@@ -4725,7 +4725,7 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "6a91cb13417b2319fe2a1bea68049805866a2cb09450ab38e9db63a57fd213e9",
+      "sha256": "26fdd82113341549a814c925b0c5c4fe9eb42e9ef3ba606ec919183e5da0e200",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -4773,11 +4773,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "c26ba61cbf08b53c66ab1fdf5b9d869cfd605e6e388a23f7263241506d4a0f9f",
+      "sha256": "009d7530d3978ce832bc3e9ce5cade7a0a861ce71aa78f6c56909d2301550324",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "251bcb4ce482c0b218574db66b7e7076febe0e034ce3462178ffd1619057fb0e",
+      "sha256": "d1851ba6129d6da1ba862495b156d3f1111e759f9b9edcbb72a161f26edeb721",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
@@ -5493,7 +5493,7 @@
       "mode": 420
     },
     "skills/setup-hstack/SKILL.md": {
-      "sha256": "112efb8b24b336deecba069c86890cfca4ba1f44745109246074817e2ea81a9d",
+      "sha256": "7f6dff6727ec29f343d043547c9b5c3f0a78885442d5a72a1b3eb1d274bd780f",
       "mode": 420
     },
     "skills/setup-hstack/agents/openai.yaml": {
@@ -5501,7 +5501,7 @@
       "mode": 420
     },
     "skills/setup-hstack/references/cursor-models.md": {
-      "sha256": "1983fb3b83e1a6627f178c34f165a80b4ad16fcc9cc77d338d3bbf4fd106e9a1",
+      "sha256": "a1113a7c711fe3b0933fe606d94aadc2fafce4462eecf12dff405b0ea965af4c",
       "mode": 420
     },
     "skills/sharpen/SKILL.md": {

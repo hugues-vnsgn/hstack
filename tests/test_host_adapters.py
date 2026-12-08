@@ -1765,7 +1765,7 @@ class HostAdapterShape(unittest.TestCase):
                            'whether Carbon draws on the Gemini Models quota lines']:
                 self.assertIn(phrase, seen)
 
-    def test_gemini_4_hydrogen_runs_like_neon_through_agy_at_all_four_efforts(self):
+    def test_gemini_4_hydrogen_runs_like_neon_through_agy_and_is_the_light_tier(self):
         reference = (ROOT / 'plugin/adapters/host-agy.md').read_text()
         flat = ' '.join(reference.split())
         observed = (ROOT / 'tests/fixtures/agy/agy-1.5.25.txt').read_text()
@@ -1798,6 +1798,18 @@ class HostAdapterShape(unittest.TestCase):
             unobserved = seen.split('Unobserved:', 1)[1]
             self.assertIn('whether Carbon draws on the Gemini Models quota lines', unobserved)
             self.assertNotIn('Hydrogen', unobserved)
+        with self.subTest('Hydrogen is the Light tier, at an effort the record lists, and holds the Light roles'):
+            raw = (ROOT / 'plugin/skills/setup-hstack/SKILL.md').read_text()
+            light = re.search(r'^\| Light \| `[^`]+` \| `(gemini-[^`]+)` \| `(\w+)` \|(.+)\|$', raw, re.M)
+            self.assertEqual(light.group(1), 'gemini-4-hydrogen')
+            self.assertIn(light.group(2), efforts)
+            self.assertIn(f'gemini-4-hydrogen-{light.group(2)}\t', observed)
+            self.assertIn('Neon and Hydrogen at `low` through `xhigh`', ' '.join(raw.split()))
+            lines = dict(re.findall(r'^([a-z][a-z, -]+): (.+)$', raw.split('### 5.', 1)[1], re.M))
+            self.assertEqual(lines['swarm workers'], f'claude-opus-5-5 {light.group(2)} or gemini-4-hydrogen {light.group(2)}')
+            workers = (ROOT / 'plugin/adapters/host-workers.md').read_text()
+            self.assertIn(f'swarm workers and verification: `{lines["swarm workers"]}`', workers)
+            self.assertIn(f'(`{lines["swarm workers"]}` by default)', workers)
         with self.subTest('setup detects Hydrogen through agy models and keeps an undetected one unverified'):
             setup = ' '.join((ROOT / 'plugin/skills/setup-hstack/SKILL.md').read_text().split())
             detect = setup.split('### 1.', 1)[1].split('### 2.', 1)[0]

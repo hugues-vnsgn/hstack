@@ -575,7 +575,7 @@
     },
     {
       "path": "adapters/host-workers.md",
-      "sha256": "66dda2acceb027a2bbc6633ac746acca0a1986fc60e136c507e3b894eaf7be05",
+      "sha256": "2fbe3596cbc2f2dbc429cfb0f68f2c078c3a57bb1b222091ab94bb981afed981",
       "mode": "100644"
     },
     {
@@ -1535,7 +1535,7 @@
     },
     {
       "path": "skills/setup-hstack/SKILL.md",
-      "sha256": "112efb8b24b336deecba069c86890cfca4ba1f44745109246074817e2ea81a9d",
+      "sha256": "7f6dff6727ec29f343d043547c9b5c3f0a78885442d5a72a1b3eb1d274bd780f",
       "mode": "100644"
     },
     {
@@ -1545,7 +1545,7 @@
     },
     {
       "path": "skills/setup-hstack/references/cursor-models.md",
-      "sha256": "1983fb3b83e1a6627f178c34f165a80b4ad16fcc9cc77d338d3bbf4fd106e9a1",
+      "sha256": "a1113a7c711fe3b0933fe606d94aadc2fafce4462eecf12dff405b0ea965af4c",
       "mode": "100644"
     },
     {

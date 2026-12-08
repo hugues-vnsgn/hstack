@@ -60,13 +60,21 @@ class SetupProofContract(unittest.TestCase):
 
     def test_review_seats_use_declared_model_tiers(self):
         body = (SKILLS / 'setup-hstack/SKILL.md').read_text()
-        tiers = set(re.findall(r'^\| (?:Primary|Light|Fable seat) \| `[^`]+` \| `(gemini-[^`]+)`', body, re.M))
-        self.assertEqual(tiers, {'gemini-4-neon'})
+        tiers = dict(re.findall(r'^\| (Primary|Light|Fable seat) \| `[^`]+` \| `(gemini-[^`]+)`', body, re.M))
+        self.assertEqual(tiers, {'Primary': 'gemini-4-neon', 'Light': 'gemini-4-hydrogen',
+                                 'Fable seat': 'gemini-4-carbon'})
         row = re.search(r'^interrogate reviewers: (.+)$', body, re.M).group(1)
-        self.assertEqual(len(row.split(',')), 3)
-        self.assertLessEqual(set(re.findall(r'gemini-[\w.-]+', row)), tiers)
+        seats = row.split(', ')
+        self.assertEqual(len(seats), 3)
+        # The Fable seat and the Light seat hold their tier's Gemini model. The Gemini-first seat holds the
+        # Primary tier's model at the Light effort.
+        self.assertEqual([re.findall(r'gemini-[\w.-]+', seat) for seat in seats],
+                         [[tiers['Fable seat']], [tiers['Light']], [tiers['Primary']]])
+        self.assertEqual(seats[2].split(' or ')[0], f"{tiers['Primary']} high")
+        self.assertIn("The Gemini-first entry in each panel and in the cross-judge pool names the Primary tier's "
+                      "Gemini model at the Light effort", ' '.join(body.split()))
 
-    def test_every_default_seats_gemini_4_neon_beside_claude_and_no_codex_model(self):
+    def test_every_default_seats_a_gemini_4_model_beside_claude_and_no_codex_model(self):
         setup = (SKILLS / 'setup-hstack/SKILL.md').read_text()
         lines = dict(re.findall(r'^([a-z][a-z, -]+): (.+)$', setup.split('### 5.', 1)[1], re.M))
         self.assertEqual(len(lines), 9)
@@ -74,9 +82,16 @@ class SetupProofContract(unittest.TestCase):
             for entry in value.split(', '):
                 alternatives = [alternative.split(' ') for alternative in entry.split(' or ')]
                 with self.subTest(role=role, entry=entry):
-                    self.assertIn('gemini-4-neon', [model for model, _ in alternatives])
+                    self.assertTrue(any(model.startswith('gemini-4-') for model, _ in alternatives))
                     self.assertTrue(any(model.startswith('claude-') for model, _ in alternatives))
                     self.assertEqual(len({effort for _, effort in alternatives}), 1)
+        single = {role: value for role, value in lines.items() if ', ' not in value}
+        self.assertEqual(len(single), 6)
+        for role, value in single.items():
+            with self.subTest(role=role):
+                model, effort = value.split(' or ')[1].split(' ')
+                self.assertEqual((model, effort), ('gemini-4-hydrogen', 'high') if role == 'swarm workers'
+                                 else ('gemini-4-neon', 'xhigh'))
         defaults = {
             'setup-hstack': setup.split('### 2.', 1)[0] + setup.split('### 3.', 1)[1],
             'cursor models': (SKILLS / 'setup-hstack/references/cursor-models.md').read_text(),
@@ -110,7 +125,7 @@ class SetupProofContract(unittest.TestCase):
                       'Gemini quota. To keep one on Claude, put its Claude alternative first or delete its Neon '
                       'alternative.', confirm)
 
-    def test_setup_detects_and_caps_carbon_but_seats_it_in_no_default_and_no_tier(self):
+    def test_setup_detects_and_caps_carbon_and_seats_it_as_the_first_panel_seat_only(self):
         raw = (SKILLS / 'setup-hstack/SKILL.md').read_text()
         body = ' '.join(raw.split())
         observed = (ROOT / 'tests/fixtures/agy/agy-1.5.25.txt').read_text()
@@ -134,28 +149,45 @@ class SetupProofContract(unittest.TestCase):
             apply = body.split('**(b) Apply it.**', 1)[1].split('**(c)', 1)[0]
             self.assertIn("use its highest accepted effort below the target", apply)
             self.assertIn(f'a `gemini-4-carbon` alternative at an `xhigh` target is written at `{offered[-1]}`', apply)
-        with self.subTest('Carbon is in no tier and in no default role value'):
-            self.assertIn('Carbon is in no tier and no default holds it', tiers)
-            table = [line for line in tiers.split('| Tier |', 1)[1].splitlines() if line.startswith('| ')]
-            self.assertFalse([line for line in table if 'carbon' in line.lower()])
+        with self.subTest('Carbon is the Fable seat tier and the first seat of each panel, and no other role holds it'):
+            self.assertNotIn('Carbon is in no tier', tiers)
+            table_text = raw.split('## Model tiers', 1)[1].split('## Steps', 1)[0]
+            table = [line for line in table_text.split('| Tier |', 1)[1].splitlines() if line.startswith('| ')]
+            self.assertEqual(len(table), 3)
+            self.assertEqual([line.split(' | ')[0].lstrip('| ') for line in table if 'carbon' in line.lower()],
+                             ['Fable seat'])
             shape = raw.split('### 5.', 1)[1].split('### 6.', 1)[0]
-            roles = re.findall(r'^[a-z][a-z, -]+: .+$', shape, re.M)
+            roles = re.findall(r'^([a-z][a-z, -]+): (.+)$', shape, re.M)
             self.assertEqual(len(roles), 9)
-            self.assertFalse([line for line in roles if 'carbon' in line.lower()])
+            holders = {role: value.split(', ') for role, value in roles if 'carbon' in value}
+            self.assertEqual(sorted(holders), ['arena runners', 'interrogate reviewers'])
+            for role, seats in holders.items():
+                self.assertEqual([number for number, seat in enumerate(seats) if 'carbon' in seat], [0], role)
+                self.assertTrue(seats[0].startswith('claude-fable-5-2 high or claude-opus-5-5 high or '), role)
 
-    def test_setup_replaces_old_codex_defaults_with_neon_at_the_same_effort(self):
+    def test_setup_names_no_codex_model_and_migrates_none_but_keeps_the_defaults_marker(self):
         raw = (SKILLS / 'setup-hstack/SKILL.md').read_text()
         body = ' '.join(raw.split())
-        load = body.split('### 2.', 1)[1].split('### 3.', 1)[0]
-        self.assertIn('A file without a `# defaults: 4` line comes from a setup that named Codex models as the second '
-                      'vendor. In that file only, each `gpt-6-astra` or `gpt-6.1-sol` alternative is an old default and '
-                      'becomes `gemini-4-neon` at its effort. Tell the user which values you replaced.', load)
-        self.assertIn("In a file with `# defaults: 4`, a Codex alternative is the user's choice and stays.", load)
-        shape = raw.split('### 5.', 1)[1].split('### 6.', 1)[0]
-        self.assertIn('Write `.hstack/models.md` with the `# defaults: 4` line', ' '.join(shape.split()))
-        self.assertEqual(re.findall(r'^# defaults: \d+$', shape, re.M), ['# defaults: 4'])
-        workers = ' '.join((ROOT / 'plugin/adapters/host-workers.md').read_text().split())
-        self.assertIn('A file without a `# defaults: 4` line comes from an older setup.', workers)
+        models = raw.split('### 7.', 1)[0]
+        with self.subTest('the model sections name no Codex model and no gpt slug'):
+            self.assertNotRegex(models, r'(?i)codex|gpt-\d|\bultra\b')
+        with self.subTest('step 2 keeps the retired-role and budget rules and has no model migration'):
+            load = body.split('### 2.', 1)[1].split('### 3.', 1)[0]
+            self.assertIn('A file with neither a `# defaults: 3` nor a `# defaults: 4` line comes from an older setup. '
+                          'Before step 3, read its `# budget: unlimited` line as `large`', load)
+            self.assertIn('A line whose role is not in step 5 is from a retired role. Drop it without asking.', load)
+            self.assertNotRegex(load, r'(?i)old default|becomes `gemini|user\'s choice')
+        with self.subTest('step 5 still writes the defaults marker, and the workers adapter still honors an older file'):
+            shape = raw.split('### 5.', 1)[1].split('### 6.', 1)[0]
+            self.assertIn('Write `.hstack/models.md` with the `# defaults: 4` line', ' '.join(shape.split()))
+            self.assertEqual(re.findall(r'^# defaults: \d+$', shape, re.M), ['# defaults: 4'])
+            workers = ' '.join((ROOT / 'plugin/adapters/host-workers.md').read_text().split())
+            self.assertIn('A file without a `# defaults: 4` line comes from an older setup.', workers)
+        with self.subTest('the guide says a rerun does not replace an old default'):
+            guide = ' '.join((ROOT / 'docs/guide/01-setup.md').read_text().split())
+            self.assertIn('a file written before the change still pins the old default, and a rerun of setup does not '
+                          'replace it. To take the new default, delete that role\'s line or the file first.', guide)
+            self.assertNotIn('replaces the old defaults it recognizes', guide)
 
     def test_fable_holds_one_panel_seat_and_no_role_runs_above_xhigh(self):
         body = (SKILLS / 'setup-hstack/SKILL.md').read_text()
