@@ -1887,6 +1887,38 @@ class HostAdapterShape(unittest.TestCase):
                        for entry in (seat.split(' or ')[0] for seat in line.split(', '))]
             self.assertEqual(vendors, ['Claude', 'Claude', 'Gemini'])
 
+    def test_the_orca_bot_start_checks_the_agent_list_and_stamps_the_1_4_297_catalog_as_a_pane_observation(self):
+        page = (ROOT / 'plugin/adapters/hosts/orca-bot.md').read_text()
+        start = ' '.join({row[0]: row[1] for table in table_rows(page).values() for row in table}['Start'].split())
+        with self.subTest('a start needs its agent in Orca\'s list, else the next alternative runs and the report says so'):
+            for phrase in ('Before a start, check that `orca agent installed --json` lists the agent the alternative '
+                           'needs, `claude` or `antigravity`',
+                           "When it does not, the ` or ` rule takes the role's next alternative, and the report names "
+                           'the alternative it skipped and why'):
+                self.assertIn(phrase, start)
+            self.assertLess(start.index('Before a start, check that `orca agent installed --json`'),
+                            start.index('If `.hstack/models.md` is absent'))
+        with self.subTest('the catalog lists base ids with efforts, the fused id stays the observed start'):
+            for phrase in ('Observed 1.4.297 (2026-12-08, from an Orca pane running Claude Code, not from a bot chat)',
+                           '`orca agent installed --json` listed `claude`, `claude-agent-teams`, `codex`, `omp`, '
+                           '`gemini` and `antigravity`',
+                           'listed the base ids `gemini-4-neon`, `gemini-4-carbon` and `gemini-4-hydrogen` with their '
+                           'efforts', "Orca's catalog lists base ids with efforts",
+                           'the fused id `gemini-4-neon-<effort>` with no `--effort` stays the observed start',
+                           'An antigravity start with `--model gemini-4-neon --effort high` is unobserved, and so are '
+                           'both commands in a bot chat'):
+                self.assertIn(phrase, start)
+        with self.subTest('the earlier antigravity observation is untouched'):
+            self.assertIn('14 starts with `--agent antigravity --model gemini-4-neon-high` and no `--effort`', start)
+            self.assertIn('Orca build not recorded', start)
+        with self.subTest('the intro stamps the pane observation and keeps the older stamps'):
+            intro = ' '.join(page.split('| Row | Mechanics |', 1)[0].split())
+            self.assertIn('A cell that cites 1.4.297 was seen on that build on 2026-12-08 from an Orca pane running '
+                          'Claude Code, not from a bot chat.', intro)
+            self.assertIn('so a cell with no 1.4.277 stamp is unobserved on 1.4.277, one with no 1.4.281 stamp is '
+                          'unobserved on 1.4.281, and one with no 1.4.297 stamp is unobserved on 1.4.297.', intro)
+            self.assertIn('A cell that cites 1.4.281 was seen on that build on 2026-11-28', intro)
+
     def test_workers_adapter_asks_claude_code_delegates_for_findings_as_text(self):
         workers = ' '.join((ROOT / 'plugin/adapters/host-workers.md').read_text().split())
         self.assertIn("On Claude Code a subagent's Write of a report file is rejected, so the brief asks for "

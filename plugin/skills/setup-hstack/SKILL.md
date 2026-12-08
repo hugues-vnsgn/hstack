@@ -44,6 +44,8 @@ Read the `model` and effort values your host's native agent tool accepts from it
 
 Then detect Gemini 4 Neon, Gemini 4 Carbon and Gemini 4 Hydrogen. Run `command -v agy`, then `agy models`, which lists model ids and sends no prompt. Each `gemini-4-neon-<effort>` id it lists counts as detected for the `gemini-4-neon <effort>` alternative, each `gemini-4-carbon-<effort>` id for the `gemini-4-carbon <effort>` alternative and each `gemini-4-hydrogen-<effort>` id for the `gemini-4-hydrogen <effort>` alternative, as [Gemini 4 Neon through agy](../../adapters/host-agy.md) states. Without `agy`, or when `agy models` fails, no Neon, Carbon or Hydrogen alternative is detected.
 
+In Orca, read [Orca agents and routes](references/harnesses.md) in full. It adds Orca's agents to this step and rules to steps 3 and 6.
+
 ### 2. Load current state
 
 The starting role values are the file shape shown in step 5 below. If `.hstack/models.md` already exists, read it and treat its `# budget` line and its role values as the current choices. If `.hstack/models.md` is absent and `.huguesstack/models.md` exists, read the legacy file and tell the user to move it. Treat its values as the current choices. Otherwise start from those values. A line whose role is not in step 5 is from a retired role. Drop it without asking. The retired roles include `hardest tasks`, `how explorer`, `how explainer`, `why investigators`, `why synthesizer`, `architect runners`, `reflect tooling` and `reflect judgment, divergent, synthesizer`.

@@ -1059,7 +1059,7 @@
       "source_mode": 420,
       "destination": "plugin/skills/setup-hstack/SKILL.md",
       "disposition": "canonical",
-      "destination_sha256": "7f6dff6727ec29f343d043547c9b5c3f0a78885442d5a72a1b3eb1d274bd780f"
+      "destination_sha256": "fbe9eaa90d4ce59565503059ab22a1a1ded01e13289cfa4438e9c351b58fd1aa"
     },
     {
       "source": "pstack/skills/sharpen/SKILL.md",
@@ -4737,7 +4737,7 @@
       "mode": 420
     },
     "adapters/hosts/orca-bot.md": {
-      "sha256": "9ac1f906e438a1abf25b5df71412480a065444c390753e873908afddaa038845",
+      "sha256": "b1adc2a701f4493785c1a434ef601387581d24d2d78834b93e7786ef92de1cd5",
       "mode": 420
     },
     "adapters/hosts/orca.md": {
@@ -5493,7 +5493,7 @@
       "mode": 420
     },
     "skills/setup-hstack/SKILL.md": {
-      "sha256": "7f6dff6727ec29f343d043547c9b5c3f0a78885442d5a72a1b3eb1d274bd780f",
+      "sha256": "fbe9eaa90d4ce59565503059ab22a1a1ded01e13289cfa4438e9c351b58fd1aa",
       "mode": 420
     },
     "skills/setup-hstack/agents/openai.yaml": {
@@ -5502,6 +5502,10 @@
     },
     "skills/setup-hstack/references/cursor-models.md": {
       "sha256": "a1113a7c711fe3b0933fe606d94aadc2fafce4462eecf12dff405b0ea965af4c",
+      "mode": 420
+    },
+    "skills/setup-hstack/references/harnesses.md": {
+      "sha256": "83790afd58640bc84511d70b3af068d6134410fa22eec829d07a80205bb85a0f",
       "mode": 420
     },
     "skills/sharpen/SKILL.md": {
