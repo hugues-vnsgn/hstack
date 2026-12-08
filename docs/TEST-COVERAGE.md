@@ -1,6 +1,6 @@
 # Python test roots and evidence limits
 
-The current candidate collects **653 top-level unittest cases**. One is a driver that
+The current candidate collects **656 top-level unittest cases**. One is a driver that
 separately executes **50 frozen 0.2.0 restoration cases**. Do not add the driver
 and its children as independent coverage, or describe historical passes as current
 native workflow proof. Subtests are not added to case totals.
@@ -18,15 +18,15 @@ native workflow proof. Subtests are not added to case totals.
 | Current setup-to-proof contracts | 13 | test_setup_proof; the optional verification offer and its mobile recipe requirement, native holds, host handoffs, model tiers, Fable's two panel seats with no hardest-tasks role, Gemini 4 Neon beside Claude in every default with no Codex model, setup's `agy` detection and its replacement of old Codex defaults, the budget migration and setup's host-only header, and installed mobile-proof reads from an external consumer with a decoy path. Includes rejection of absent, failed or text-only screenshot reads in native evidence. These thirteen cases check source/commands and evidence parsing, not host or device execution. |
 | Current bundled mobile guidance | 8 | test_mobile_guidance; installed ten-context selection contract, the concurrency reference's settings rule, the Swift baseline's availability row, scoped skill controls, reference resolution, review and native-forensics hooks, ten-lane preservation and authored inventory mutations. These are delivered-source contracts, not device journeys. |
 | Current helper and language rules | 5 | test_helper_language_rules; command routing and resolved helper link, per-command exceptions and Gaps, reviewer baseline template, both-host worker briefs and portable lens links. Delivered-source contracts only. |
-| Current native execution helpers | 95 | test_native_exec and test_native_exec_review; 91 controlled installed CLI cases, one live toolchain case that runs a real `swift test` and skips unless Swift 6.4 or later is installed on macOS (or `HSTACK_LIVE_SWIFT=1` is set), two installed workflow/evidence contracts and one collection/accounting guard. Native project observations run separately. |
+| Current native execution helpers | 98 | test_native_exec and test_native_exec_review; 94 controlled installed CLI cases, one live toolchain case that runs a real `swift test` and skips unless Swift 6.4 or later is installed on macOS (or `HSTACK_LIVE_SWIFT=1` is set), two installed workflow/evidence contracts and one collection/accounting guard. Native project observations run separately. |
 | Current UI adapter contracts | 7 | test_ui_motion; the router's UI route beside the mobile routes, every reference the adapter names shipping and leading back to the neutral rules, the motion, touch and keyboard review row, the shipped MIT notice and its adapted-file list, the Motion spring guard (a `duration` spring, or a `visualDuration` one without `bounce`) with the source's bad line as a positive control, the neutral and web references keeping their platform, one home per copied threshold, and no playbook routing to the adapter. Delivered-source contracts, not feel observations. |
 | Current UI worst-case contracts | 12 | test_ui_worst_case; the adapter's row naming the worst-case reference, the neutral rules, catalog, truncation policy and Broken, Ugly and Fragile report, content that moves with its Mis-tap, Jump and Jitter report and recording evidence, a SwiftUI and a Compose answer for each native need, each platform's syntax kept in its own section, the web block's list of what layout-shift measurement misses, one cause per web row, the switch and fixtures kept out of release builds, one home per copied value, no playbook or control-ui file naming the reference, the review lens's Worst-case data row, and the notice and ADR listing what was adapted and the source's report-then-stop rule left out. Delivered-source contracts, not layout or shift observations. |
 | Current UI variants and taste contracts | 8 | test_ui_variants_taste; the adapter's rows and applicability lines sending a Prototype run that compares UI directions to the variants reference and the user's UI corrections to the taste reference, never as an automatic end-of-run step, with the taste stop tied to reflect's gate and no playbook gaining one; the variants reference's direction count, one-variant display, fixed bottom-center switcher, keys and `?v=N` parameter, scratch-target native analog marked unobserved, neutral hand-off table and separate recommendation, cleanup limited to what the run created, and a reasonless pick becoming a question; the taste reference's five signals, user-made diffs only, the data rule, *inferred* reasons, class-level rules, a dated `<YYYY-MM-DD>` comment, the `AGENTS.md` or `CLAUDE.md` pointer, `prune`, an Approval section that links reflect, lists instruction-file edits, writes nothing unapproved, never commits or pushes, and writes nothing in an unattended run, recall's transcript lookup with no host folder hardcoded, and the structural-encoding link; both references named in the notice, ADR 0008, the installed inventory and the payload; the Prototype playbook at its pinned upstream bytes; reflect at its sealed receipt; and no playbook, reflect or recall naming either reference. Delivered-source contracts, not observed runs. |
-| Total collected | 653 | Current, mixed and historical scopes remain distinct |
+| Total collected | 656 | Current, mixed and historical scopes remain distinct |
 
 The [native setup-to-proof check](../tests/setup-proof.md) runs separately on an
 authorized Mac. Its real iOS UI tests and Claude sessions are not included in the
-653 Python cases. The opt-in CI workflow requires a provisioned native runner.
+656 Python cases. The opt-in CI workflow requires a provisioned native runner.
 The source maintenance workflow runs the README's five commands on pull requests
 and pushes to main; it does not run native host or device probes.
 
@@ -839,3 +839,20 @@ the recorded `agy --help` lists, no `--mode auto`, a quota check through
 `agy usage`, and any `agy` error, a quota error included, counted as a rejected
 alternative rather than a failed worker. Each new assertion failed before the
 change. These are source checks, and no worker run through `agy` is implied.
+
+Issue #180 adds three cases to `test_native_exec` and takes the tree from 653 to 656
+top-level cases. One replays output recorded on Swift 6.4.2 (Xcode 27.2) for a package
+whose XCTest case runs a failing Swift Testing `#expect`. It runs under
+`SWIFT_TESTING_XCTEST_INTEROP_MODE=none`, once with Swift Testing enabled and once with
+`--disable-swift-testing`. It requires `incomplete` with the counts kept and the mode named
+in the diagnostics, not `passed`. One replays the default run and the same run under
+`none` with a counted failure, and requires `failed` in both. One replays a skipped XCTest
+case under `none` and requires the diagnostics to leave the interop mode out. Two earlier
+cases change. The explicit `none` row of the mode pass-through case now expects
+`incomplete`. The Swift Testing silent-mode case loses its two assertions that an XCTest-only
+run under `none` passed. Three captures indexed in `captures.json` back the new cases. The
+new cases were seen red against the helper at the base commit, except the `failed` and
+skipped-case guards, which pass there by design. A live run of the fixed helper over the
+recorded package returned `incomplete` under `none` with and without
+`--disable-swift-testing`. Toolchains older than 6.4 and Xcode projects with their own
+settings are unobserved.

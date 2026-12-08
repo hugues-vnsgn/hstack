@@ -839,9 +839,9 @@ class NativeExecution(NativeExecutionFixture):
         self.assertNotIn(self.INTEROP, record['env'])
         self.clear_interop_files()
         probe = ("import os\nfrom pathlib import Path\nPath('mode.txt').write_text(repr(os.environ.get(%r)))\n" % self.INTEROP)
-        for ambient, requested, seen in [(None, None, 'complete'), ('none', None, 'complete'),
-                                         (None, 'strict', 'strict'), ('complete', 'limited', 'limited'),
-                                         (None, 'none', 'none')]:
+        for ambient, requested, seen, outcome in [(None, None, 'complete', 'passed'), ('none', None, 'complete', 'passed'),
+                                                  (None, 'strict', 'strict', 'passed'), ('complete', 'limited', 'limited', 'passed'),
+                                                  (None, 'none', 'none', 'incomplete')]:
             with self.subTest(ambient=ambient, requested=requested):
                 request = self.request(body=self.xml_child(self.xml(2)) + probe)
                 if requested is not None:
@@ -850,9 +850,9 @@ class NativeExecution(NativeExecutionFixture):
                     os.environ.pop(self.INTEROP, None)
                     if ambient is not None:
                         os.environ[self.INTEROP] = ambient
-                    result, attempt = self.result('swiftpm', request)
+                    result, attempt = self.result('swiftpm', request, 0 if outcome == 'passed' else 2)
                 self.assertEqual((self.consumer / 'mode.txt').read_text(), repr(seen))
-                self.assertEqual(result['outcome'], 'passed')
+                self.assertEqual(result['outcome'], outcome)
                 record = json.loads((attempt / 'invocation.json').read_text())
                 self.assertEqual(record['env'].get(self.INTEROP), requested)
                 self.assertEqual(record['helper_env'], {self.INTEROP: 'complete'} if requested is None else {})
@@ -872,28 +872,52 @@ class NativeExecution(NativeExecutionFixture):
                 self.assertNotIn('helper_env', json.loads((attempt / 'invocation.json').read_text()))
                 (self.consumer / 'mode.txt').unlink()
 
-    def test_silent_interop_mode_is_incomplete_only_when_swift_testing_ran_tests(self):
+    def test_silent_interop_mode_is_incomplete_when_swift_testing_ran_tests(self):
         result, _ = self.result('swiftpm', self.interop_request('none'), 2)
         self.assertEqual(result['interpretation_status'], 'incomplete')
         self.assertEqual(result['outcome'], 'incomplete')
         self.assertEqual(result['counts'], {'executed': 1, 'failed': 0, 'skipped': 0})
         self.assertTrue(any(self.INTEROP + '=none' in line and 'hides' in line for line in result['diagnostics']),
                         result['diagnostics'])
-        for name in ['result.xml', 'result-swift-testing.xml']:
-            (self.consumer / name).unlink()
-        xctest_only = self.request(body=self.captured_child('xctest-passed-verbose'))
-        xctest_only['argv'].remove('--disable-swift-testing')
-        xctest_only['argv'] += ['--parallel', '--verbose']
-        xctest_only['env'][self.INTEROP] = 'none'
-        result, _ = self.result('swiftpm', xctest_only)
-        self.assertEqual(result['interpretation_status'], 'complete')
-        self.assertEqual(result['outcome'], 'passed')
-        (self.consumer / 'result.xml').unlink()
-        disabled = self.request(body=self.captured_child('xctest-passed-verbose'))
+
+    def test_swift_testing_check_inside_xctest_is_incomplete_under_explicit_none(self):
+        recorded = {None: ('swift-testing-expect-in-xctest-none', 0)}
+        disabled = self.request(body=self.captured_child('swift-testing-expect-in-xctest-none-disabled'))
         disabled['argv'] += ['--parallel', '--verbose']
         disabled['env'][self.INTEROP] = 'none'
-        result, _ = self.result('swiftpm', disabled)
-        self.assertEqual(result['outcome'], 'passed')
+        for name, request in [('swift testing enabled', self.interop_request('none', recorded)),
+                              ('--disable-swift-testing', disabled)]:
+            with self.subTest(run=name):
+                self.clear_interop_files()
+                result, _ = self.result('swiftpm', request, 2)
+                self.assertEqual(result['command_status'], 'exited')
+                self.assertEqual(result['exit_code'], 0)
+                self.assertEqual(result['interpretation_status'], 'incomplete')
+                self.assertEqual(result['outcome'], 'incomplete')
+                self.assertEqual(result['counts'], {'executed': 1, 'failed': 0, 'skipped': 0})
+                self.assertTrue(any(self.INTEROP + '=none' in line and 'Swift Testing failures inside XCTest' in line
+                                    for line in result['diagnostics']), result['diagnostics'])
+
+    def test_swift_testing_check_inside_xctest_that_fails_is_a_failure_under_any_mode(self):
+        recorded = {None: ('swift-testing-expect-in-xctest-default', 1)}
+        for mode, seen in [(None, 'complete'), ('none', 'none')]:
+            with self.subTest(mode=mode):
+                self.clear_interop_files()
+                result, _ = self.result('swiftpm', self.interop_request(mode, recorded), 1)
+                self.assertEqual((self.consumer / 'observed-mode.txt').read_text(), repr(seen))
+                self.assertEqual(result['interpretation_status'], 'complete')
+                self.assertEqual(result['outcome'], 'failed')
+                self.assertEqual(result['counts'], {'executed': 1, 'failed': 1, 'skipped': 0})
+                self.assertIn('Expectation failed: lib() == 2', ' '.join(result['diagnostics']))
+
+    def test_skipped_xctest_under_explicit_none_is_not_blamed_on_the_interop_mode(self):
+        request = self.request(body=self.captured_child('xctest-skipped-verbose'))
+        request['argv'] += ['--parallel', '--verbose']
+        request['env'][self.INTEROP] = 'none'
+        result, _ = self.result('swiftpm', request, 2)
+        self.assertEqual(result['interpretation_status'], 'zero_tests')
+        self.assertEqual(result['counts'], {'executed': 0, 'failed': 0, 'skipped': 1})
+        self.assertFalse(any(self.INTEROP in line for line in result['diagnostics']), result['diagnostics'])
 
     def test_swift_testing_total_comes_from_the_report_not_the_console_format(self):
         tree = {None: ('swift-testing-interop-tree-none', 0)}

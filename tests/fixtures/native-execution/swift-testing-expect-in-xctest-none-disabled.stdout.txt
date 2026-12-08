@@ -1,0 +1,13 @@
+[1/1] Testing LibTests.XCTestSide/testExpectInsideXCTest
+Test Suite 'Selected tests' started at 2026-12-04 15:24:24.829.
+Test Suite 'LibTests.xctest' started at 2026-12-04 15:24:24.829.
+Test Suite 'XCTestSide' started at 2026-12-04 15:24:24.829.
+Test Case '-[LibTests.XCTestSide testExpectInsideXCTest]' started.
+Test Case '-[LibTests.XCTestSide testExpectInsideXCTest]' passed (0.001 seconds).
+Test Suite 'XCTestSide' passed at 2026-12-04 15:24:24.830.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'LibTests.xctest' passed at 2026-12-04 15:24:24.830.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'Selected tests' passed at 2026-12-04 15:24:24.830.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.002) seconds
+

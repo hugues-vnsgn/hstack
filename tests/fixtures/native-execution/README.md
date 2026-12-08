@@ -78,3 +78,36 @@ package; the test file source is above. The helper tests replay these bytes thro
 controlled `swift`, so they test interpretation, not the toolchain. The optional live test
 builds the `interopFailure` package and runs on macOS, or elsewhere with `HSTACK_LIVE_SWIFT=1`,
 and only where Swift 6.4 or later is installed.
+
+## Issue 180 Swift Testing check inside an XCTest case
+
+The `swift-testing-expect-in-xctest-*` captures are original output from 2026-12-04 with
+Apple Swift 6.4.2 (Xcode 27.2). Each is one `swift test --parallel --verbose` run of a throwaway
+package declaring `// swift-tools-version:6.0`, with a library whose `lib()` returns 1 and one test
+file, run through `plugin/adapters/native_exec.py swiftpm` as of `f27d6fa`. The test file is:
+
+```swift
+import XCTest
+import Testing
+@testable import Lib
+
+final class XCTestSide: XCTestCase {
+    func testExpectInsideXCTest() {
+        #expect(lib() == 2, "expect failure inside an XCTest case")
+    }
+}
+```
+
+- `default` has no `SWIFT_TESTING_XCTEST_INTEROP_MODE` in the request, so the helper sets
+  `complete`. The case fails with exit 1 and a `failure` element, and the console shows
+  `Expectation failed: lib() == 2`.
+- `none` passes with exit 0. The console is a plain XCTest pass with no warning, the XCTest
+  XML lists the case with no `failure`, and the Swift Testing sibling reports 0 tests.
+- `none-disabled` is `none` with `--disable-swift-testing`. It also passes with exit 0 and has
+  no Swift Testing sibling.
+
+The helper reported `passed` for `none` and `none-disabled` at that commit. The `none` stdout
+and both reports look like a correct XCTest pass, so no rule can read a hidden failure from them.
+`limited`, `strict`, the unrecognized mode `bogus` and the default mode with
+`--disable-swift-testing` failed the same package with exit 1 through the same helper. They are
+not captured.
