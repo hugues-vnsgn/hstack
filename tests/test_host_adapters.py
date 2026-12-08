@@ -1890,14 +1890,21 @@ class HostAdapterShape(unittest.TestCase):
     def test_the_orca_bot_start_checks_the_agent_list_and_stamps_the_1_4_297_catalog_as_a_pane_observation(self):
         page = (ROOT / 'plugin/adapters/hosts/orca-bot.md').read_text()
         start = ' '.join({row[0]: row[1] for table in table_rows(page).values() for row in table}['Start'].split())
-        with self.subTest('a start needs its agent in Orca\'s list, else the next alternative runs and the report says so'):
+        with self.subTest('a start needs its agent and its model at that effort in Orca\'s lists, else the next alternative runs'):
             for phrase in ('Before a start, check that `orca agent installed --json` lists the agent the alternative '
-                           'needs, `claude` or `antigravity`',
-                           "When it does not, the ` or ` rule takes the role's next alternative, and the report names "
-                           'the alternative it skipped and why'):
+                           'needs, `claude` or `antigravity`, and that `orca agent models --agent <id> --json` lists '
+                           'the model at that effort, the base id plus the effort for `antigravity`',
+                           "When either check fails, the ` or ` rule takes the role's next alternative, and the report "
+                           'names the alternative it skipped and why'):
                 self.assertIn(phrase, start)
             self.assertLess(start.index('Before a start, check that `orca agent installed --json`'),
                             start.index('If `.hstack/models.md` is absent'))
+        with self.subTest('the independent check falls back only to a seat that worker-start can run by that check'):
+            self.assertIn('the first seat on the `interrogate reviewers` line that names a model rather than '
+                          '`inherit-parent` and whose alternative `worker-start` can run by the check before a start',
+                          start)
+            self.assertLess(start.index('Before a start, check that'),
+                            start.index('can run by the check before a start'))
         with self.subTest('the catalog lists base ids with efforts, the fused id stays the observed start'):
             for phrase in ('Observed 1.4.297 (2026-12-08, from an Orca pane running Claude Code, not from a bot chat)',
                            '`orca agent installed --json` listed `claude`, `claude-agent-teams`, `codex`, `omp`, '

@@ -6,16 +6,21 @@ rules to steps 3 and 6.
 
 ## When it applies
 
-It applies in an Orca pane or an Orca bot, as the detection tests in the hosts
-index decide. The workers adapter sends you to that index. Elsewhere, run step 1
-as written and ignore this file.
+It applies in an Orca pane or an Orca bot. Test the environment and never print
+a value.
+
+- An Orca pane: `[ -n "${ORCA_TERMINAL_HANDLE-}" ]`, `[ -n "${ORCA_PANE_KEY-}" ]` or `[ -n "${ORCA_TAB_ID-}" ]` is true.
+- An Orca bot: `[ -n "${ORCA_BOT_TOOLS_TOKEN-}" ]` is true and the three pane tests are false.
+
+Never print the token. It is Orca's key to the bot tool relay. With none of
+these set, run step 1 as written and ignore this file.
 
 ## Detect the agents Orca can start
 
 Run step 1 first. Then run these commands. Orca's help says a query sends no task
 prompt and that the first query may open a temporary discovery session.
 
-1. `orca agent installed --json` lists the agent CLIs Orca can start, with the ids that `--agent` takes. An agent turned off in Orca's Settings, under Agents, is left out. `default` marks the user's default agent. It does not choose a model for any role.
+1. `orca agent installed --json` lists the agent CLIs Orca can start, with the ids that `--agent` takes. Orca's help says an agent turned off in Settings, under Agents, is left out. That is unobserved here. `default` marks the user's default agent. It does not choose a model for any role.
 2. For `claude` and `antigravity`, when listed, run `orca agent models --agent <id> --json`. Each entry of `result.models` has `id`, `label`, `isDefault` and `efforts[].value`.
 
 A model id with an effort listed there counts as detected for `<model> <effort>`,
@@ -50,6 +55,9 @@ pane starts `claude-*` on its agent tool and `gemini-4-*` through `agy`. The Orc
 pane page maps no antigravity start, so in a pane a `gemini-4-*` alternative that
 only Orca lists is unverified. A bot starts every worker through `worker-start`.
 There only an Orca route runs, and an alternative that only `agy` lists does not.
+A vendor runs here when at least one detected model of its family has a route that
+runs here. A vendor that was detected and has no route that runs here does not run
+here.
 
 ## Show what runs here (step 3c)
 
@@ -69,45 +77,62 @@ This display keeps a Claude-first line from reading as Claude-only.
 
 ## Check that a review runs on another vendor than the builder
 
-Take the vendors from the table above. Take the vendor each builder role runs on
-here: `feature, refactoring`, `bug-fix`, `perf-issue` and `hillclimb`. Then take the vendor of every seat of `interrogate
-reviewers` and of every value in `arena cross-judge pool`. An `inherit-parent`
-seat has the vendor of the parent chat's model.
+Check `interrogate reviewers` and `arena cross-judge pool` one line at a time. The
+Orca bot's independent check reads the `interrogate reviewers` line only, so a
+seat in the pool does not stand in for it.
 
-A builder role has no check on another vendor when no seat runs on a vendor
-other than its own. Flag each such role in step 3c, and say which vendor the
-seats share with it. The flag never blocks the write.
+Take the vendor of each builder role: `feature, refactoring`, `bug-fix`,
+`perf-issue` and `hillclimb`. It is the vendor of the first alternative that runs
+here. An `inherit-parent` builder has the vendor of the parent chat's model. Take
+the vendor of each seat of `interrogate reviewers` and each value of `arena
+cross-judge pool` the same way. An `inherit-parent` seat counts for no vendor,
+because its model depends on the session, and the Orca bot page skips it for the
+check. A seat with no alternative that runs here is an `inherit-parent` seat.
 
-When step 1 or the Orca commands detected an alternative from another vendor that
-runs here, offer to put it first in one seat. Show that seat's new value. Keep
-its effort. With one vendor detected, say that the check cannot run on another
-vendor, and offer nothing to move.
+Flag a builder role for `interrogate reviewers` when no seat of that line is on
+another vendor than the builder's. Flag it for `arena cross-judge pool` when no
+value of that pool is. Show each flag in step 3c, say which line it is for, and
+name the seats on the builder's vendor. The flag never blocks the write.
 
-## Name the second-vendor seats (step 6)
+Base each branch on the vendors that run here, not on the vendors that were
+detected.
 
-The second vendor is the one no builder role runs on here. After step 6's
-existing text, name each seat that runs on it, by role and seat. A `gemini-4-*`
-seat spends Gemini Models quota, and `agy usage` shows that quota. For a
-second-vendor seat on `claude-*`, say that hStack reads no quota line for it. To
-keep a seat on one vendor, put that vendor's alternative first or delete the
-other one.
+- With one vendor running here, say the check cannot run on another vendor here, and offer nothing to move. The same holds with none.
+- With two vendors running here, offer to write an alternative from the other vendor first in one seat of each flagged line. Show that seat's new value. Write the alternative at the effort step 3b gives it, not at the seat's effort. Carbon caps at `high`, so a `gemini-4-carbon` alternative at an `xhigh` target is written at `high`.
+
+## Name the review seats (step 6)
+
+After step 6's existing text, list each review role, `interrogate reviewers` and
+`arena cross-judge pool`. For each seat or value, name the vendor and the route it
+runs on here, as step 3c shows them. List an `inherit-parent` seat as
+`inherit-parent`, with no vendor. In an Orca bot, this list replaces step 6's
+sentence about Claude Code and Neon through `agy`, because a bot starts every seat
+through `worker-start`.
+
+A seat run through `agy` spends Gemini Models quota, and `agy usage` shows that
+quota. Whether a start through Orca's `antigravity` agent spends the same quota is
+unobserved, and the list says so. hStack reads no quota line for a seat on
+`claude-*`. To keep a seat on one vendor, put that vendor's alternative first or
+delete the other one.
 
 ## What was observed
 
-Orca 1.4.297, 2026-12-08, from an Orca pane running Claude Code. Nothing was run
-from a bot chat.
+Orca 1.4.297, 2026-12-08, from an Orca pane running Claude Code. No `orca agent`
+command was run from a bot chat.
 
 - `orca agent installed --json` listed `claude` (the default), `claude-agent-teams`, `codex`, `omp`, `gemini` and `antigravity`.
 - `orca agent models --agent antigravity --json` listed `gemini-4-neon` and `gemini-4-hydrogen` at `low`, `medium`, `high` and `xhigh`, and `gemini-4-carbon` at `low`, `medium` and `high`. It listed three `gemini-pro-orchestrator` ids with no efforts, and `claude-opus-5-5` and `claude-sonnet-5-5` at `low` through `high`.
-- `orca agent models --agent claude --json` listed `claude-opus-5-5`, `claude-fable-5-2`, `claude-sonnet-5-5` and `claude-haiku-5-5`, and the aliases `opus`, `fable`, `sonnet` and `haiku`.
+- `orca agent models --agent claude --json` listed `claude-opus-5-5`, `claude-fable-5-2`, `claude-sonnet-5-5` and `claude-haiku-5-5`, and the aliases `opus`, `fable`, `sonnet` and `haiku`. Each of the eight entries listed the efforts `low`, `medium`, `high`, `xhigh` and `max`, and `claude-opus-5-5` had `isDefault` set.
 - `orca agent models --agent gemini` returned the error `capability_unsupported`, with the text that the agent does not support `--model` at launch.
 - A Claude worker that a lead bot started the same day returned a receipt with `agent` `claude`, `model` `claude-sonnet-5-5` and `effort` `medium`.
 - The first bot run of setup on hStack 0.5.13, by a lead bot the same day, detected Neon, Carbon and Hydrogen through `agy models` and showed them. It did not use Orca's agent or model lists.
 
 Unobserved:
 
-- Any command on this page from a bot chat, and whether a bot's list matches a pane's.
+- Any `orca agent` command from a bot chat, and whether a bot's list matches a pane's.
+- Orca's help says an agent turned off in Settings, under Agents, is left out of `orca agent installed --json`. That behavior is unobserved.
 - The claim in Orca's help that a query sends no task prompt. It is Orca's statement.
 - An antigravity start with `--model gemini-4-neon --effort high`. The observed start uses `--model gemini-4-neon-high` and no `--effort`, as the Orca bot page says.
+- Orca starts of `gemini-4-carbon` and `gemini-4-hydrogen`, and Orca starts of `gemini-4-neon` at an effort other than `high`.
 - The step 3c display, the same-vendor check and the step 6 text in a setup run. They are source rules only.
 - Whether an antigravity start through Orca draws on the Gemini Models quota that `agy usage` shows.

@@ -169,29 +169,48 @@ class SetupProofContract(unittest.TestCase):
         raw = (SKILLS / 'setup-hstack/SKILL.md').read_text()
         detect = raw.split('### 1.', 1)[1].split('### 2.', 1)[0].rstrip()
         hook = detect.splitlines()[-1]
-        self.assertTrue(hook.startswith('In Orca, read [Orca agents and routes](references/harnesses.md) in full.'))
-        self.assertTrue(hook.endswith('rules to steps 3 and 6.'))
-        self.assertEqual(raw.count('harnesses.md'), 1)
-        self.assertTrue((SKILLS / 'setup-hstack/references/harnesses.md').is_file())
-        # The hook adds no trigger text to the skill list.
-        self.assertIn("description: Configure hStack's model and reasoning budget per role. "
-                      'Use when setting up hStack or changing which models it uses.\n', raw.split('---', 2)[1])
+        with self.subTest('the hook names the variables that decide, not "in Orca"'):
+            self.assertTrue(hook.startswith('When an `ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY`, `ORCA_TAB_ID` or '
+                                            '`ORCA_BOT_TOOLS_TOKEN` variable is set, read '
+                                            '[Orca agents and routes](references/orca-agents.md) in full.'))
+            self.assertTrue(hook.endswith('rules to steps 3 and 6.'))
+        with self.subTest('the file exists, the old name is gone and nothing else in the skill points at it'):
+            self.assertEqual(raw.count('orca-agents.md'), 1)
+            self.assertTrue((SKILLS / 'setup-hstack/references/orca-agents.md').is_file())
+            self.assertFalse((SKILLS / 'setup-hstack/references/harnesses.md').exists())
+            self.assertNotIn('harnesses.md', raw)
+        with self.subTest('the hook adds no trigger text to the skill list'):
+            self.assertIn("description: Configure hStack's model and reasoning budget per role. "
+                          'Use when setting up hStack or changing which models it uses.\n', raw.split('---', 2)[1])
 
     def test_the_orca_reference_detects_agents_and_models_without_a_prompt_and_adds_them_to_step_1(self):
-        ref = ' '.join((SKILLS / 'setup-hstack/references/harnesses.md').read_text().split())
-        with self.subTest('it applies in an Orca pane or bot and nowhere else'):
+        ref = ' '.join((SKILLS / 'setup-hstack/references/orca-agents.md').read_text().split())
+        with self.subTest('it applies in an Orca pane or bot, and the reference holds the test'):
             applies = ref.split('## When it applies', 1)[1].split('## Detect', 1)[0]
-            for phrase in ('an Orca pane or an Orca bot', 'the detection tests in the hosts index decide',
-                           'Elsewhere, run step 1 as written'):
+            for phrase in ('an Orca pane or an Orca bot', 'never print a value',
+                           'An Orca pane: `[ -n "${ORCA_TERMINAL_HANDLE-}" ]`, `[ -n "${ORCA_PANE_KEY-}" ]` or '
+                           '`[ -n "${ORCA_TAB_ID-}" ]` is true',
+                           'An Orca bot: `[ -n "${ORCA_BOT_TOOLS_TOKEN-}" ]` is true and the three pane tests are false',
+                           'Never print the token', 'With none of these set, run step 1 as written'):
                 self.assertIn(phrase, applies)
+            self.assertNotIn('the hosts index', applies)
+        with self.subTest('the reference tests the same variables the hosts index and the two Orca pages do'):
+            hosts = ' '.join((ROOT / 'plugin/adapters/hosts/README.md').read_text().split())
+            for phrase in ('`$ORCA_TERMINAL_HANDLE`, `$ORCA_PANE_KEY` or `$ORCA_TAB_ID` is set',
+                           '`$ORCA_BOT_TOOLS_TOKEN` is set and the three Orca variables below are not',
+                           '`[ -n "${ORCA_BOT_TOOLS_TOKEN-}" ]`'):
+                self.assertIn(phrase, hosts)
         detect = ref.split('## Detect the agents Orca can start', 1)[1].split('## Routes by family', 1)[0]
         with self.subTest('the agent list and the model lists come from Orca, and send no task prompt'):
             for phrase in ('Run step 1 first', '`orca agent installed --json` lists the agent CLIs Orca can start',
-                           'the ids that `--agent` takes', 'turned off in Orca', 'is left out',
+                           'the ids that `--agent` takes',
                            'For `claude` and `antigravity`, when listed, run `orca agent models --agent <id> --json`',
                            '`result.models`', '`efforts[].value`', 'a query sends no task prompt',
                            'the first query may open a temporary discovery session'):
                 self.assertIn(phrase, detect)
+        with self.subTest('an agent turned off in Settings is left out only as Orca\'s help says, and is unobserved'):
+            self.assertIn("Orca's help says an agent turned off in Settings, under Agents, is left out. "
+                          'That is unobserved here.', detect)
         with self.subTest('a model with an effort is detected for that effort on the Orca route'):
             for phrase in ('counts as detected for `<model> <effort>`, with route `orca --agent <id>`',
                            "Apply step 3b's effort rule", 'A model with no efforts counts for nothing',
@@ -210,7 +229,7 @@ class SetupProofContract(unittest.TestCase):
             self.assertNotRegex(ref, r'(worker-start|orca|launch) --agent (codex|omp|gemini)\b')
 
     def test_the_orca_reference_routes_each_family_the_way_the_bot_and_agy_pages_do(self):
-        ref = ' '.join((SKILLS / 'setup-hstack/references/harnesses.md').read_text().split())
+        ref = ' '.join((SKILLS / 'setup-hstack/references/orca-agents.md').read_text().split())
         routes = ref.split('## Routes by family', 1)[1].split('## Show what runs here', 1)[0]
         rows = {cells[0]: cells for cells in
                 ([cell.strip() for cell in line.strip('|').split(' | ')] for line in
@@ -234,10 +253,14 @@ class SetupProofContract(unittest.TestCase):
                            'A bot starts every worker through `worker-start`',
                            'only an Orca route runs, and an alternative that only `agy` lists does not'):
                 self.assertIn(phrase, routes)
+        with self.subTest('a vendor runs here only through a route that runs here, not by being detected'):
+            self.assertIn('A vendor runs here when at least one detected model of its family has a route that runs '
+                          'here. A vendor that was detected and has no route that runs here does not run here.',
+                          routes)
 
-    def test_the_orca_reference_shows_what_runs_and_flags_a_review_on_the_builders_vendor(self):
+    def test_the_orca_reference_shows_what_runs_and_flags_each_review_line_on_the_builders_vendor(self):
         setup = (SKILLS / 'setup-hstack/SKILL.md').read_text()
-        ref = ' '.join((SKILLS / 'setup-hstack/references/harnesses.md').read_text().split())
+        ref = ' '.join((SKILLS / 'setup-hstack/references/orca-agents.md').read_text().split())
         show = ref.split('## Show what runs here (step 3c)', 1)[1].split('## Check that', 1)[0]
         with self.subTest('step 3c shows the alternative that runs and lists the rest as fallbacks with routes'):
             for phrase in ('show the first alternative that runs here with its route',
@@ -248,59 +271,122 @@ class SetupProofContract(unittest.TestCase):
                            'keeps a Claude-first line from reading as Claude-only'):
                 self.assertIn(phrase, show)
         check = ref.split('## Check that a review runs on another vendor than the builder', 1)[1].split('## Name the', 1)[0]
-        with self.subTest('the check names the builder roles and the review seats by their step 5 labels'):
+        with self.subTest('the check names the builder roles and the review lines by their step 5 labels'):
             labels = dict(re.findall(r'^([a-z][a-z, -]+): (.+)$', setup.split('### 5.', 1)[1], re.M))
             for role in ('feature, refactoring', 'bug-fix', 'perf-issue', 'hillclimb', 'interrogate reviewers',
                          'arena cross-judge pool'):
                 self.assertIn(role, labels)
                 self.assertIn(f'`{role}`', check)
-            self.assertIn('An `inherit-parent` seat has the vendor of the parent chat\'s model', check)
-        with self.subTest('a flagged role is reported, offered a move and never blocked'):
-            for phrase in ('when no seat runs on a vendor other than its own', 'Flag each such role in step 3c',
-                           'The flag never blocks the write', 'offer to put it first in one seat',
-                           'Show that seat\'s new value. Keep its effort',
-                           'With one vendor detected, say that the check cannot run on another vendor, and offer '
-                           'nothing to move'):
+        with self.subTest('the two review lines are checked one at a time, not pooled'):
+            for phrase in ('Check `interrogate reviewers` and `arena cross-judge pool` one line at a time',
+                           "The Orca bot's independent check reads the `interrogate reviewers` line only",
+                           'Flag a builder role for `interrogate reviewers` when no seat of that line is on another '
+                           "vendor than the builder's",
+                           'Flag it for `arena cross-judge pool` when no value of that pool is',
+                           'say which line it is for'):
                 self.assertIn(phrase, check)
-        with self.subTest('step 6 names the second-vendor seats and the quota they spend'):
-            sixth = ref.split('## Name the second-vendor seats (step 6)', 1)[1].split('## What was observed', 1)[0]
-            for phrase in ('The second vendor is the one no builder role runs on here',
-                           'name each seat that runs on it, by role and seat',
-                           'A `gemini-4-*` seat spends Gemini Models quota, and `agy usage` shows that quota',
-                           'say that hStack reads no quota line for it',
-                           'put that vendor\'s alternative first or delete the other one'):
+            self.assertNotIn('and of every value', check)
+        with self.subTest('an inherit-parent seat counts for no vendor and an inherit-parent builder has the parent\'s'):
+            for phrase in ("An `inherit-parent` builder has the vendor of the parent chat's model",
+                           'An `inherit-parent` seat counts for no vendor, because its model depends on the session, '
+                           'and the Orca bot page skips it for the check',
+                           'A seat with no alternative that runs here is an `inherit-parent` seat'):
+                self.assertIn(phrase, check)
+            bot = ' '.join((ROOT / 'plugin/adapters/hosts/orca-bot.md').read_text().split())
+            self.assertIn('names a model rather than `inherit-parent`', bot)
+        with self.subTest('a flag is shown, names the seats on the builder\'s vendor and never blocks'):
+            for phrase in ('Show each flag in step 3c', "name the seats on the builder's vendor",
+                           'The flag never blocks the write'):
+                self.assertIn(phrase, check)
+        with self.subTest('every branch rests on the vendors that run here, not the ones detected'):
+            self.assertIn('Base each branch on the vendors that run here, not on the vendors that were detected',
+                          check)
+            self.assertIn('With one vendor running here, say the check cannot run on another vendor here, and offer '
+                          'nothing to move. The same holds with none.', check)
+            self.assertNotIn('With one vendor detected', check)
+        with self.subTest('the move offer writes the alternative at the effort step 3b gives it'):
+            for phrase in ('With two vendors running here, offer to write an alternative from the other vendor first '
+                           'in one seat of each flagged line', "Show that seat's new value",
+                           'Write the alternative at the effort step 3b gives it, not at the seat\'s effort',
+                           'Carbon caps at `high`, so a `gemini-4-carbon` alternative at an `xhigh` target is written '
+                           'at `high`'):
+                self.assertIn(phrase, check)
+            self.assertNotIn('Keep its effort', check)
+            self.assertIn('Carbon has no `xhigh`, so a `gemini-4-carbon` alternative at an `xhigh` target is written '
+                          'at `high`', ' '.join(setup.split()))
+        with self.subTest('step 6 names each review seat with its vendor and route, and says what is unobserved'):
+            sixth = ref.split('## Name the review seats (step 6)', 1)[1].split('## What was observed', 1)[0]
+            for phrase in ('list each review role, `interrogate reviewers` and `arena cross-judge pool`',
+                           'name the vendor and the route it runs on here, as step 3c shows them',
+                           "In an Orca bot, this list replaces step 6's sentence about Claude Code and Neon through "
+                           '`agy`, because a bot starts every seat through `worker-start`',
+                           'A seat run through `agy` spends Gemini Models quota, and `agy usage` shows that quota',
+                           "Whether a start through Orca's `antigravity` agent spends the same quota is unobserved, "
+                           'and the list says so',
+                           'hStack reads no quota line for a seat on `claude-*`',
+                           "put that vendor's alternative first or delete the other one"):
                 self.assertIn(phrase, sixth)
+            self.assertNotIn('The second vendor is the one no builder role runs on', ref)
+            self.assertIn('run on Neon through `agy` and spend Gemini quota', ' '.join(setup.split()))
 
-    def test_the_shipped_defaults_pass_the_same_vendor_check_only_with_a_second_vendor_detected(self):
+    def test_the_shipped_defaults_pass_the_same_vendor_check_per_line_only_with_two_vendors_running_here(self):
         setup = (SKILLS / 'setup-hstack/SKILL.md').read_text()
         lines = dict(re.findall(r'^([a-z][a-z, -]+): (.+)$', setup.split('### 5.', 1)[1], re.M))
         builders = ('feature, refactoring', 'bug-fix', 'perf-issue', 'hillclimb')
         reviews = ('interrogate reviewers', 'arena cross-judge pool')
         vendors = {'claude': 'Anthropic', 'gemini': 'Google'}
+        parent = 'Anthropic'
 
-        def runs_here(value, detected):
+        def vendor(value, runs):
+            """The vendor of the first alternative that runs here. A seat with none is `inherit-parent`."""
             models = [alternative.split(' ')[0] for alternative in value.split(' or ')]
-            return next(model for model in models if model in detected)
+            model = next((model for model in models if model in runs), 'inherit-parent')
+            return None if model == 'inherit-parent' else vendors[model.split('-')[0]]
 
-        def unchecked(detected):
-            """The builder roles that no review seat checks from another vendor, by the reference's rule."""
-            seats = [seat for role in reviews for seat in lines[role].split(', ')]
-            seat_vendors = {vendors[runs_here(seat, detected).split('-')[0]] for seat in seats}
-            return [role for role in builders
-                    if seat_vendors <= {vendors[runs_here(lines[role], detected).split('-')[0]]}]
+        def unchecked(runs, table=lines):
+            """The (builder role, review line) pairs with no seat on another vendor, by the reference's rule."""
+            flags = []
+            for role in builders:
+                own = vendor(table[role], runs) or parent
+                for review in reviews:
+                    seats = {vendor(seat, runs) for seat in table[review].split(', ')}
+                    if not seats - {own, None}:
+                        flags.append((role, review))
+            return flags
 
         claude = {'claude-opus-5-5', 'claude-fable-5-2'}
         gemini = {'gemini-4-neon', 'gemini-4-carbon', 'gemini-4-hydrogen'}
-        self.assertEqual(unchecked(claude | gemini), [])
-        self.assertEqual(unchecked(claude), list(builders))
-        self.assertEqual(unchecked(gemini), list(builders))
+        everything = [(role, review) for role in builders for review in reviews]
+        with self.subTest('with both vendors running here, every builder has a seat on another vendor on each line'):
+            self.assertEqual(unchecked(claude | gemini), [])
+        with self.subTest('with one vendor running here, every builder is flagged on each line'):
+            self.assertEqual(unchecked(claude), everything)
+            self.assertEqual(unchecked(gemini), everything)
+        with self.subTest('a seat on another vendor in one line does not stand in for the other line'):
+            table = dict(lines, **{'interrogate reviewers': 'claude-opus-5-5 high, claude-opus-5-5 high'})
+            self.assertEqual(unchecked(claude | gemini, table),
+                             [(role, 'interrogate reviewers') for role in builders])
+            table = dict(lines, **{'arena cross-judge pool': 'claude-opus-5-5 high'})
+            self.assertEqual(unchecked(claude | gemini, table),
+                             [(role, 'arena cross-judge pool') for role in builders])
+        with self.subTest('an inherit-parent seat counts for no vendor, though the parent runs on another one'):
+            table = dict(lines, **{'feature, refactoring': 'gemini-4-neon xhigh or claude-opus-5-5 xhigh',
+                                   'interrogate reviewers': 'inherit-parent high, gemini-4-neon high'})
+            self.assertIn(('feature, refactoring', 'interrogate reviewers'), unchecked(claude | gemini, table))
+        with self.subTest('an inherit-parent builder has the parent\'s vendor'):
+            table = dict(lines, **{'feature, refactoring': 'inherit-parent xhigh',
+                                   'interrogate reviewers': 'claude-opus-5-5 high, claude-opus-5-5 high'})
+            self.assertIn(('feature, refactoring', 'interrogate reviewers'), unchecked(claude | gemini, table))
+            table = dict(table, **{'interrogate reviewers': 'claude-opus-5-5 high, gemini-4-neon high'})
+            self.assertNotIn(('feature, refactoring', 'interrogate reviewers'), unchecked(claude | gemini, table))
 
     def test_the_orca_reference_states_what_was_observed_and_what_was_not(self):
-        ref = ' '.join((SKILLS / 'setup-hstack/references/harnesses.md').read_text().split())
+        ref = ' '.join((SKILLS / 'setup-hstack/references/orca-agents.md').read_text().split())
         observed, unobserved = ref.split('## What was observed', 1)[1].split('Unobserved:', 1)
         with self.subTest('the observation names the build, the date and that it came from a pane'):
-            self.assertIn('Orca 1.4.297, 2026-12-08, from an Orca pane running Claude Code. Nothing was run from a '
-                          'bot chat.', observed)
+            self.assertIn('Orca 1.4.297, 2026-12-08, from an Orca pane running Claude Code. No `orca agent` command '
+                          'was run from a bot chat.', observed)
+            self.assertNotIn('Nothing was run from a bot chat', observed)
         with self.subTest('the catalog and the errors are the ones seen'):
             for phrase in ('`claude` (the default), `claude-agent-teams`, `codex`, `omp`, `gemini` and `antigravity`',
                            '`gemini-4-neon` and `gemini-4-hydrogen` at `low`, `medium`, `high` and `xhigh`',
@@ -312,11 +398,22 @@ class SetupProofContract(unittest.TestCase):
                            'detected Neon, Carbon and Hydrogen through `agy models` and showed them. It did not use '
                            "Orca's agent or model lists"):
                 self.assertIn(phrase, observed)
-        with self.subTest('the gaps name the bot chat, the base-id start, the display and the quota'):
-            for phrase in ('from a bot chat, and whether a bot\'s list matches a pane\'s',
+        with self.subTest('the Claude catalog lists every effort, max included, and one default'):
+            claude = observed.split('`orca agent models --agent claude --json`', 1)[1].split('- `orca agent models '
+                                                                                            '--agent gemini`', 1)[0]
+            for phrase in ('the aliases `opus`, `fable`, `sonnet` and `haiku`',
+                           'Each of the eight entries listed the efforts `low`, `medium`, `high`, `xhigh` and `max`',
+                           '`claude-opus-5-5` had `isDefault` set'):
+                self.assertIn(phrase, claude)
+        with self.subTest('the gaps name the bot chat, the help text, the base-id start, the display and the quota'):
+            for phrase in ("Any `orca agent` command from a bot chat, and whether a bot's list matches a pane's",
+                           "Orca's help says an agent turned off in Settings, under Agents, is left out of "
+                           '`orca agent installed --json`. That behavior is unobserved',
                            'It is Orca\'s statement',
                            '`--model gemini-4-neon --effort high`. The observed start uses `--model gemini-4-neon-high` '
                            'and no `--effort`',
+                           'Orca starts of `gemini-4-carbon` and `gemini-4-hydrogen`, and Orca starts of '
+                           '`gemini-4-neon` at an effort other than `high`',
                            'the same-vendor check and the step 6 text in a setup run. They are source rules only',
                            'draws on the Gemini Models quota that `agy usage` shows'):
                 self.assertIn(phrase, unobserved)

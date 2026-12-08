@@ -935,21 +935,34 @@ ran; no worker was observed reading the main checkout's file.
 In Orca, setup now finds the agents and models Orca can start. Six cases join
 `test_setup_proof`, so 20 sit there, and one joins `test_host_adapters`, so 132 sit there
 and 668 top-level cases collect. The first setup case requires the hook as the last line of
-step 1, the only mention of `harnesses.md` in the skill, the file's presence, and the
-skill's description unchanged. The second requires the reference to apply in an Orca pane or
-bot only, to run `orca agent installed --json` and `orca agent models --agent <id> --json`
-for `claude` and `antigravity`, to say a query sends no task prompt, to count a model with an
-effort for that effort on the `orca --agent <id>` route, to union the result with step 1's
-sets, to leave an unlisted agent out as a route, and to show but never route `codex`, `omp`,
-`gemini` and `claude-agent-teams`. The third reads the route table as rows, requires the
-bot flags to match the Orca bot page's start, and requires the pane and bot difference. The
-fourth requires step 3c's display, the same-vendor check by step 5's role labels with its
-flag, offer and one-vendor sentence, and step 6's second-vendor seats and quota. The fifth
-runs the check's rule over setup's shipped default lines: with Claude and Gemini detected,
-every builder role has a review seat on another vendor, and with one vendor detected none
-does. The sixth requires the dated, pane-only observation and the list of gaps. The
-`test_host_adapters` case requires the Orca bot Start row to check `orca agent installed
---json` before a start, to take the next alternative when the agent is not listed, to
-record the 1.4.297 catalog as a pane observation with the fused id as the observed start,
-and the intro to stamp 1.4.297. The earlier antigravity observation must stay. These are
-source checks. No bot chat ran an Orca command, and no setup run applied the new rules.
+step 1 to name the four Orca variables, to point at `references/orca-agents.md` once, the
+file's presence, the old `harnesses.md` name gone from the skill and the disk, and the
+skill's description unchanged. The second requires the reference to state its own pane and
+bot tests with `[ -n "${VAR-}" ]` and never print the token, to run `orca agent installed
+--json` and `orca agent models --agent <id> --json` for `claude` and `antigravity`, to say
+a query sends no task prompt, to give Orca's help as the only source for an agent turned off
+in Settings and call it unobserved, to count a model with an effort for that effort on the
+`orca --agent <id>` route, to union the result with step 1's sets, to leave an unlisted agent
+out as a route, and to show but never route `codex`, `omp`, `gemini` and
+`claude-agent-teams`. The third reads the route table as rows, requires the bot flags to
+match the Orca bot page's start, the pane and bot difference, and that a vendor runs here
+only through a route that runs here. The fourth requires step 3c's display and a check that
+reads `interrogate reviewers` and `arena cross-judge pool` one line at a time by step 5's
+role labels, counts an `inherit-parent` seat for no vendor and gives an `inherit-parent`
+builder the parent's, bases each branch on the vendors that run here, keeps the one-vendor
+sentence, writes a move at the effort step 3b gives it, and names each review seat's vendor
+and route in step 6 with the `agy` quota and the unobserved Orca `antigravity` quota. The
+fifth runs that rule over setup's shipped default lines: with Claude and Gemini running here,
+every builder role has a seat on another vendor on each line, with one vendor running here no
+builder role does, a
+seat on another vendor in one line does not stand in for the other, and the two
+`inherit-parent` cases hold. The sixth requires the dated observation, scoped to the
+`orca agent` commands for the bot chat, with every Claude effort and the default, and the
+list of gaps, which now holds Orca's help text on a turned-off agent and the Orca starts of
+Carbon, Hydrogen and Neon at an effort other than `high`. The `test_host_adapters` case
+requires the Orca bot Start row to check `orca agent installed --json` and `orca agent
+models --agent <id> --json` before a start, to take the next alternative when either fails,
+to fall back to the first reviewer seat that `worker-start` can run by that check, to record
+the 1.4.297 catalog as a pane observation with the fused id as the observed start, and the
+intro to stamp 1.4.297. The earlier antigravity observation must stay. These are source
+checks. No bot chat ran an Orca command, and no setup run applied the new rules.
