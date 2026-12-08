@@ -163,7 +163,7 @@
       "source_mode": 420,
       "destination": "docs/guide/01-setup.md",
       "disposition": "canonical",
-      "destination_sha256": "4faea9017c8dbfcfc98d5a4a19af7873e1f14a7e9a3bfeb56a322036a251e9f5"
+      "destination_sha256": "9ab3705e726b8d9295b3259d9a7993df13ab24b622fbbabeae23934a6ccfeefc"
     },
     {
       "source": "pstack/docs/guide/02-poteto-mode.md",
@@ -323,7 +323,7 @@
       "source_mode": 420,
       "destination": "plugin/skills/arena/SKILL.md",
       "disposition": "canonical",
-      "destination_sha256": "d730ca99fc42c5685661e0cd706c1efd9f75064d2ffe859924413bc0b9f3ef9b"
+      "destination_sha256": "ad08b9949313e5a770c68ef7396f742031da288e80a7b93a21907cdf2ac6dbd9"
     },
     {
       "source": "pstack/skills/automate-me/SKILL.md",
@@ -435,7 +435,7 @@
       "source_mode": 420,
       "destination": "plugin/skills/interrogate/SKILL.md",
       "disposition": "canonical",
-      "destination_sha256": "9faeaa1906460ba9bc100fac4f24e341e51bf8496047693d87335ed4f33a0b25"
+      "destination_sha256": "331156cab4664aeb4b263c18af60a8eba9c636029c3379fa82208adeec65ece3"
     },
     {
       "source": "pstack/skills/ketchup-video/SKILL.md",
@@ -1059,7 +1059,7 @@
       "source_mode": 420,
       "destination": "plugin/skills/setup-hstack/SKILL.md",
       "disposition": "canonical",
-      "destination_sha256": "30733042372f429949199b7b058de3cf1dc0d89e4461eafe9311a12809f237ba"
+      "destination_sha256": "7f6dff6727ec29f343d043547c9b5c3f0a78885442d5a72a1b3eb1d274bd780f"
     },
     {
       "source": "pstack/skills/sharpen/SKILL.md",
@@ -4685,7 +4685,7 @@
       "mode": 420
     },
     "adapters/host-agy.md": {
-      "sha256": "417730e2b68bccbab2deef02d7f891a28b886cce97b5c46d45ed7f12634dbc38",
+      "sha256": "5e03b195b1f02a1be01702ece9b8555d41ad8c96275329a30b29950ac248b12d",
       "mode": 420
     },
     "adapters/host-helper-setup.md": {
@@ -4713,7 +4713,7 @@
       "mode": 420
     },
     "adapters/host-workers.md": {
-      "sha256": "1941bfc8eecd39e37859cd61bfd7bfe2eff78a4d22c9a8b85ba805d14a70c738",
+      "sha256": "407f6b6d23cb3dfab6ea9530d15bc9c06030dbe68f6acba1317c6adba4520bb3",
       "mode": 420
     },
     "adapters/host-workflow-tools.md": {
@@ -4725,7 +4725,7 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "5bf29c279e529f6b9c000aa6468b9b9680e2c7aeb102fda0146fd28b22692385",
+      "sha256": "7437902603176b38274644ed3e68f71d8d4dad0d2710124e92fb596097f97f43",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -4737,7 +4737,7 @@
       "mode": 420
     },
     "adapters/hosts/orca-bot.md": {
-      "sha256": "149490d90d1c0e4d743aa3880e1a50e58fc9a0e97d87deed9e8b335aa54dbcec",
+      "sha256": "9ac1f906e438a1abf25b5df71412480a065444c390753e873908afddaa038845",
       "mode": 420
     },
     "adapters/hosts/orca.md": {
@@ -4773,11 +4773,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "2745bd073e8e880316da918971b6132d1f3faeb1d9da97e79a9723c84fc29f7d",
+      "sha256": "5066d44e2bf813be5b3c78fdc2a1b018dd30decadff851d8bad5b241036073f1",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "3113b12fb72c09ac3a24fd02f075961a3b1a2c94c98ed93e17bc77b441f59d69",
+      "sha256": "e9b68924f1ef792ca211fe1bf504cfc159c0e71bbedd0731a7dc3dd34aa18c61",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
@@ -4813,7 +4813,7 @@
       "mode": 420
     },
     "skills/arena/SKILL.md": {
-      "sha256": "d730ca99fc42c5685661e0cd706c1efd9f75064d2ffe859924413bc0b9f3ef9b",
+      "sha256": "ad08b9949313e5a770c68ef7396f742031da288e80a7b93a21907cdf2ac6dbd9",
       "mode": 420
     },
     "skills/arena/agents/openai.yaml": {
@@ -5197,7 +5197,7 @@
       "mode": 420
     },
     "skills/interrogate/SKILL.md": {
-      "sha256": "9faeaa1906460ba9bc100fac4f24e341e51bf8496047693d87335ed4f33a0b25",
+      "sha256": "331156cab4664aeb4b263c18af60a8eba9c636029c3379fa82208adeec65ece3",
       "mode": 420
     },
     "skills/interrogate/agents/openai.yaml": {
@@ -5493,7 +5493,7 @@
       "mode": 420
     },
     "skills/setup-hstack/SKILL.md": {
-      "sha256": "30733042372f429949199b7b058de3cf1dc0d89e4461eafe9311a12809f237ba",
+      "sha256": "7f6dff6727ec29f343d043547c9b5c3f0a78885442d5a72a1b3eb1d274bd780f",
       "mode": 420
     },
     "skills/setup-hstack/agents/openai.yaml": {
@@ -5501,7 +5501,7 @@
       "mode": 420
     },
     "skills/setup-hstack/references/cursor-models.md": {
-      "sha256": "1983fb3b83e1a6627f178c34f165a80b4ad16fcc9cc77d338d3bbf4fd106e9a1",
+      "sha256": "a1113a7c711fe3b0933fe606d94aadc2fafce4462eecf12dff405b0ea965af4c",
       "mode": 420
     },
     "skills/sharpen/SKILL.md": {

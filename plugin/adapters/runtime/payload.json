@@ -540,7 +540,7 @@
     },
     {
       "path": "adapters/host-agy.md",
-      "sha256": "417730e2b68bccbab2deef02d7f891a28b886cce97b5c46d45ed7f12634dbc38",
+      "sha256": "5e03b195b1f02a1be01702ece9b8555d41ad8c96275329a30b29950ac248b12d",
       "mode": "100644"
     },
     {
@@ -575,7 +575,7 @@
     },
     {
       "path": "adapters/host-workers.md",
-      "sha256": "1941bfc8eecd39e37859cd61bfd7bfe2eff78a4d22c9a8b85ba805d14a70c738",
+      "sha256": "407f6b6d23cb3dfab6ea9530d15bc9c06030dbe68f6acba1317c6adba4520bb3",
       "mode": "100644"
     },
     {
@@ -600,7 +600,7 @@
     },
     {
       "path": "adapters/hosts/orca-bot.md",
-      "sha256": "149490d90d1c0e4d743aa3880e1a50e58fc9a0e97d87deed9e8b335aa54dbcec",
+      "sha256": "9ac1f906e438a1abf25b5df71412480a065444c390753e873908afddaa038845",
       "mode": "100644"
     },
     {
@@ -685,7 +685,7 @@
     },
     {
       "path": "skills/arena/SKILL.md",
-      "sha256": "d730ca99fc42c5685661e0cd706c1efd9f75064d2ffe859924413bc0b9f3ef9b",
+      "sha256": "ad08b9949313e5a770c68ef7396f742031da288e80a7b93a21907cdf2ac6dbd9",
       "mode": "100644"
     },
     {
@@ -1165,7 +1165,7 @@
     },
     {
       "path": "skills/interrogate/SKILL.md",
-      "sha256": "9faeaa1906460ba9bc100fac4f24e341e51bf8496047693d87335ed4f33a0b25",
+      "sha256": "331156cab4664aeb4b263c18af60a8eba9c636029c3379fa82208adeec65ece3",
       "mode": "100644"
     },
     {
@@ -1535,7 +1535,7 @@
     },
     {
       "path": "skills/setup-hstack/SKILL.md",
-      "sha256": "30733042372f429949199b7b058de3cf1dc0d89e4461eafe9311a12809f237ba",
+      "sha256": "7f6dff6727ec29f343d043547c9b5c3f0a78885442d5a72a1b3eb1d274bd780f",
       "mode": "100644"
     },
     {
@@ -1545,7 +1545,7 @@
     },
     {
       "path": "skills/setup-hstack/references/cursor-models.md",
-      "sha256": "1983fb3b83e1a6627f178c34f165a80b4ad16fcc9cc77d338d3bbf4fd106e9a1",
+      "sha256": "a1113a7c711fe3b0933fe606d94aadc2fafce4462eecf12dff405b0ea965af4c",
       "mode": "100644"
     },
     {

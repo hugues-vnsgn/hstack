@@ -941,7 +941,7 @@
       "size": 4601,
       "sha256": "24366948a9546dcb7dfc15a5cf7a4571edd917a8c1efef060b458a0fad608053",
       "disposition": "port with adaptation",
-      "reason": "Upstream moves the panel's Gemini seat to gemini-4-neon-xhigh in the runner and cross-judge steps. hStack seats `gemini-4-neon high` there beside Fable and Opus, and runs it only through `agy`. It keeps its `.hstack/models.md` lines, its own model IDs, its host invocation contract header and the cross-judge fallback to a model that differs from the parent. Original bytes preserved in the upstream provenance archive.",
+      "reason": "Upstream moves the panel's Gemini seat to gemini-4-neon-xhigh in the runner and cross-judge steps. hStack seats `gemini-4-neon high` there beside Fable and Opus, and runs it only through `agy`. A `gemini-4-carbon` or `gemini-4-hydrogen` alternative runs through `agy` the same way. It keeps its `.hstack/models.md` lines, its own model IDs, its host invocation contract header and the cross-judge fallback to a model that differs from the parent. Original bytes preserved in the upstream provenance archive.",
       "release_target": "unreleased-pstack-0.15.48",
       "destinations": [
         "plugin/skills/arena/SKILL.md"
@@ -1515,7 +1515,7 @@
       "size": 11238,
       "sha256": "7aa026dc1fad7db0ea1ff39171e6b768ee99d03a7f46d0b9cd38973511251d81",
       "disposition": "port with adaptation",
-      "reason": "Upstream moves the Gemini panel seat and its level rule to gemini-4-neon-xhigh. hStack's model defaults live in the workers adapter, which seats `gemini-4-neon high` and runs it through `agy`, so the router's bytes do not change. hStack keeps the host invocation contract, user-only invocation (ADR 0003) with its interview rule, the mobile routes, the UI route to the UI adapter (ADR 0008; a stack adapter, ADR 0006 kind two), the Swift and Kotlin brief rule and the Workers line. Original bytes preserved in the upstream provenance archive.",
+      "reason": "Upstream moves the Gemini panel seat and its level rule to gemini-4-neon-xhigh. hStack's model defaults live in the workers adapter, which seats `gemini-4-neon`, `gemini-4-hydrogen` and `gemini-4-carbon` and runs them through `agy`, so the router's bytes do not change. hStack keeps the host invocation contract, user-only invocation (ADR 0003) with its interview rule, the mobile routes, the UI route to the UI adapter (ADR 0008; a stack adapter, ADR 0006 kind two), the Swift and Kotlin brief rule and the Workers line. Original bytes preserved in the upstream provenance archive.",
       "release_target": "unreleased-pstack-0.15.48",
       "destinations": [
         "plugin/skills/hugues-mode/SKILL.md"
@@ -3254,7 +3254,7 @@
       "size": 8751,
       "sha256": "9347e6a17d41c92fd9d57e689c63d81defbd63df18dbcd5e9858ab03de5994ea",
       "disposition": "port with adaptation",
-      "reason": "Upstream seats Gemini 4 Neon at xhigh in the panels and migrates an old Gemini entry in a user's rule. hStack seats `gemini-4-neon` as every role's second vendor at the tier's effort and runs it only through `agy`. It migrates its own old Codex defaults to Neon once, in a file without its `# defaults: 4` marker. It never wrote a Gemini slug, so there is no old Gemini entry to migrate. It keeps its model-ID translation, ` or ` alternatives, the `# defaults: 4` marker, the `unlimited` to `large` migration, its tiers and its optional verification-skill offer. Original bytes preserved in the upstream provenance archive.",
+      "reason": "Upstream seats Gemini 4 Neon at xhigh in the panels and migrates an old Gemini entry in a user's rule. hStack gives each tier its own Gemini model as every role's second vendor, Neon for Primary, Hydrogen for Light and Carbon for the Fable seat, at the tier's effort, and runs each only through `agy`. It names no Codex model and migrates none. Setup detects each model with `agy models`, keeps one unverified without `agy` and caps Carbon at `high`. It never wrote a Gemini slug, so there is no old Gemini entry to migrate. It keeps its model-ID translation, ` or ` alternatives, the `# defaults: 4` marker, the `unlimited` to `large` migration, its tiers and its optional verification-skill offer. Original bytes preserved in the upstream provenance archive.",
       "release_target": "unreleased-pstack-0.15.48",
       "destinations": [
         "plugin/skills/setup-hstack/SKILL.md"

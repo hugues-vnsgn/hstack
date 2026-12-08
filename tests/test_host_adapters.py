@@ -1641,11 +1641,14 @@ class HostAdapterShape(unittest.TestCase):
                     self.assertIn('also for `generalPurpose` without `readonly`', claude, paths)
         with self.subTest('one model rule'):
             claude = self.row('Models', 'A `gemini-*` or other non-Claude slug')[1]
-            self.assertTrue(claude.startswith('`gemini-4-neon` runs through `agy`, per '
+            self.assertTrue(claude.startswith('`gemini-4-neon`, `gemini-4-carbon` and `gemini-4-hydrogen` run through `agy`, per '
                                               '[Gemini 4 Neon through agy](host-agy.md). Another is not accepted:'), claude)
             self.assertIn('the ` or ` rule above applies', claude)
             self.assertIn('the Workers line names the model that ran', claude)
             self.assertNotIn('Omit `model`', claude)
+            codex = self.row('Models', 'A `gemini-*` or other non-Claude slug')[2]
+            self.assertIn("run through `agy` from Codex's shell", codex)
+            self.assertIn('Unobserved in Codex.', codex)
             self.assertIn("setup-hstack's ` or ` rule picks first: the first alternative the native tool accepts "
                           "or `agy` runs, else `inherit-parent` at the first alternative's effort. A skill's own fallback "
                           'to its default applies only if the tool then rejects the value that rule picked.', workers)
@@ -1734,8 +1737,93 @@ class HostAdapterShape(unittest.TestCase):
             self.assertIn('Pass no other permission flag', flat)
             self.assertIn('`--dangerously-skip-permissions` only when the task states the owner approved it', flat)
 
-    def test_arena_and_interrogate_send_a_neon_alternative_to_agy(self):
-        route = 'A `gemini-4-neon` alternative runs through `agy` per [Gemini 4 Neon through agy](../../adapters/host-agy.md).'
+    def test_gemini_4_carbon_runs_like_neon_through_agy_and_has_no_xhigh(self):
+        reference = (ROOT / 'plugin/adapters/host-agy.md').read_text()
+        flat = ' '.join(reference.split())
+        observed = (ROOT / 'tests/fixtures/agy/agy-1.5.25.txt').read_text()
+        listed = set(re.findall(r'^(gemini-4-carbon-\w+)\t', observed, re.M))
+        with self.subTest('the recorded agy models list Carbon at low, medium and high and not at xhigh'):
+            self.assertEqual(listed, {f'gemini-4-carbon-{effort}' for effort in ('low', 'medium', 'high')})
+        with self.subTest('the page keeps its title and sections, and runs Carbon only through agy like Neon'):
+            self.assertEqual(reference.splitlines()[0], '# Gemini 4 Neon through agy')
+            self.assertEqual(re.findall(r'^## (.+)$', reference, re.M),
+                             ['Check that agy can run it', 'Start a worker', 'Read the result',
+                              'When hStack runs inside agy', 'What was observed'])
+            self.assertIn("hStack runs Gemini 4 Neon, Gemini 4 Carbon and Gemini 4 Hydrogen only through Google's "
+                          "Antigravity CLI, `agy`, never through a host's own agent tool or another route", flat)
+            self.assertIn('A role alternative `gemini-4-neon <effort>`, `gemini-4-carbon <effort>` or '
+                          '`gemini-4-hydrogen <effort>` names one', flat)
+            self.assertIn('the list holds its id, `gemini-4-neon-<effort>`, `gemini-4-carbon-<effort>` or '
+                          '`gemini-4-hydrogen-<effort>`', flat)
+            self.assertIn('For Carbon, pass `--model gemini-4-carbon-<effort>` and pass no `--effort`', flat)
+        with self.subTest('Carbon has no xhigh, so an xhigh Carbon alternative cannot run'):
+            self.assertIn('Carbon is listed at `low`, `medium` and `high` only, so a `gemini-4-carbon xhigh` alternative '
+                          'cannot run', flat)
+        with self.subTest('what was observed on 2026-12-07 is dated, with the command and what stays unobserved'):
+            seen = ' '.join(reference.split('## What was observed', 1)[1].split())
+            for phrase in ['`agy` 1.5.25 on macOS on 2026-12-07', '`agy models` lists `gemini-4-carbon-low`, '
+                           '`gemini-4-carbon-medium` and `gemini-4-carbon-high`, and no `gemini-4-carbon-xhigh`',
+                           '`agy -p "/model" --model gemini-4-carbon-high --output-format json`',
+                           'One prompt ran through the command above with `gemini-4-carbon-low`',
+                           'whether Carbon draws on the Gemini Models quota lines']:
+                self.assertIn(phrase, seen)
+
+    def test_gemini_4_hydrogen_runs_like_neon_through_agy_and_is_the_light_tier(self):
+        reference = (ROOT / 'plugin/adapters/host-agy.md').read_text()
+        flat = ' '.join(reference.split())
+        observed = (ROOT / 'tests/fixtures/agy/agy-1.5.25.txt').read_text()
+        efforts = ('low', 'medium', 'high', 'xhigh')
+        with self.subTest('the recorded agy models list Hydrogen at every effort Neon has'):
+            listed = set(re.findall(r'^(gemini-4-hydrogen-\w+)\t', observed, re.M))
+            self.assertEqual(listed, {f'gemini-4-hydrogen-{effort}' for effort in efforts})
+            self.assertEqual({id.replace('hydrogen', 'neon') for id in listed}, set(re.findall(r'^(gemini-4-neon-\w+)\t', observed, re.M)))
+        with self.subTest('the page runs Hydrogen only through agy, with its own id, no --effort and xhigh'):
+            self.assertIn('Carbon and Hydrogen run exactly as Neon does below, each with its own id', flat)
+            self.assertIn('Carbon has no `xhigh`, and Hydrogen has it, like Neon', flat)
+            self.assertIn('Neon and Hydrogen are listed at `low` through `xhigh`', flat)
+            self.assertIn('For Hydrogen, pass `--model gemini-4-hydrogen-<effort>` and pass no `--effort`. '
+                          'Every rule below holds for both.', flat)
+            self.assertIn("Pass it the alternative's Neon, Carbon or Hydrogen id", flat)
+        with self.subTest('what was observed on 2026-12-08 is dated, with the command, the quota lines and the gaps'):
+            seen = ' '.join(reference.split('## What was observed', 1)[1].split())
+            for phrase in ['`agy` 1.5.25 on macOS on 2026-12-08',
+                           '`agy models` lists `gemini-4-hydrogen-low`, `gemini-4-hydrogen-medium`, '
+                           '`gemini-4-hydrogen-high` and `gemini-4-hydrogen-xhigh`',
+                           '`agy -p "/model" --model gemini-4-hydrogen-high --output-format json` and the same with '
+                           '`gemini-4-hydrogen-xhigh` each exited 0 with `status` `SUCCESS`',
+                           '(`Gemini 4 Hydrogen (High)` and `Gemini 4 Hydrogen (XHigh)`), `num_turns` 0 and zero tokens',
+                           'One prompt ran through the command above with `gemini-4-hydrogen-low`',
+                           'It exited 0 in 5 seconds with `status` `SUCCESS`, the requested word in `response`, '
+                           '`num_turns` 1 and 10,795 tokens',
+                           'the Gemini Models five-hour line fall from 100% to 99% and its weekly line from 83% to 82%, '
+                           'so Hydrogen draws on the Gemini Models quota lines']:
+                self.assertIn(phrase, seen)
+            unobserved = seen.split('Unobserved:', 1)[1]
+            self.assertIn('whether Carbon draws on the Gemini Models quota lines', unobserved)
+            self.assertNotIn('Hydrogen', unobserved)
+        with self.subTest('Hydrogen is the Light tier, at an effort the record lists, and holds the Light roles'):
+            raw = (ROOT / 'plugin/skills/setup-hstack/SKILL.md').read_text()
+            light = re.search(r'^\| Light \| `[^`]+` \| `(gemini-[^`]+)` \| `(\w+)` \|(.+)\|$', raw, re.M)
+            self.assertEqual(light.group(1), 'gemini-4-hydrogen')
+            self.assertIn(light.group(2), efforts)
+            self.assertIn(f'gemini-4-hydrogen-{light.group(2)}\t', observed)
+            self.assertIn('Neon and Hydrogen at `low` through `xhigh`', ' '.join(raw.split()))
+            lines = dict(re.findall(r'^([a-z][a-z, -]+): (.+)$', raw.split('### 5.', 1)[1], re.M))
+            self.assertEqual(lines['swarm workers'], f'claude-opus-5-5 {light.group(2)} or gemini-4-hydrogen {light.group(2)}')
+            workers = (ROOT / 'plugin/adapters/host-workers.md').read_text()
+            self.assertIn(f'swarm workers and verification: `{lines["swarm workers"]}`', workers)
+            self.assertIn(f'(`{lines["swarm workers"]}` by default)', workers)
+        with self.subTest('setup detects Hydrogen through agy models and keeps an undetected one unverified'):
+            setup = ' '.join((ROOT / 'plugin/skills/setup-hstack/SKILL.md').read_text().split())
+            detect = setup.split('### 1.', 1)[1].split('### 2.', 1)[0]
+            self.assertIn('`gemini-4-hydrogen-<effort>` id for the `gemini-4-hydrogen <effort>` alternative', detect)
+            validate = setup.split('### 4.', 1)[1].split('### 5.', 1)[0]
+            self.assertIn('`gemini-4-hydrogen` alternative that step 1 did not detect too, and list it as unverified',
+                          validate)
+
+    def test_arena_and_interrogate_send_a_neon_carbon_or_hydrogen_alternative_to_agy(self):
+        route = ('A `gemini-4-neon`, `gemini-4-carbon` or `gemini-4-hydrogen` alternative runs through `agy` per '
+                 '[Gemini 4 Neon through agy](../../adapters/host-agy.md).')
         arena = (ROOT / 'plugin/skills/arena/SKILL.md').read_text().splitlines()
         interrogate = (ROOT / 'plugin/skills/interrogate/SKILL.md').read_text().splitlines()
         runners = next(line for line in arena if line.startswith('3. Pick the runners'))
@@ -1745,13 +1833,59 @@ class HostAdapterShape(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn(route, line)
                 self.assertLess(line.index(route), line.index('inherit-parent') if 'inherit-parent' in line else len(line))
-        self.assertIn('A `gemini-4-neon` alternative runs through `agy` as in Phase A step 3.', judge)
+        self.assertIn('A `gemini-4-neon`, `gemini-4-carbon` or `gemini-4-hydrogen` alternative runs through `agy` as in '
+                      'Phase A step 3.', judge)
 
     def test_the_orca_bot_starts_a_neon_line_on_antigravity(self):
         page = (ROOT / 'plugin/adapters/hosts/orca-bot.md').read_text()
         start = {row[0]: row[1] for table in table_rows(page).values() for row in table}['Start']
         self.assertIn('A `gemini-4-neon <effort>` value starts with `--agent antigravity --model gemini-4-neon-<effort>` '
-                      'and no `--effort`, per [Gemini 4 Neon through agy](../host-agy.md). Unobserved.', start)
+                      'and no `--effort`, per [Gemini 4 Neon through agy](../host-agy.md).', start)
+        with self.subTest('the start was observed, with its dates, its flags and its receipts, and the build is not claimed'):
+            self.assertIn('Observed from a lead bot\'s transcripts', start)
+            observed = start.split('Observed from a lead bot\'s transcripts', 1)[1].split('`worker-start --help`', 1)[0]
+            for phrase in ['2026-11-30 to 2026-12-02', 'Orca build not recorded',
+                           '14 starts with `--agent antigravity --model gemini-4-neon-high` and no `--effort`',
+                           '`agent` `antigravity`, `model` `gemini-4-neon`, `effort` `high`, `mode` `structured` '
+                           'and a `terminal` named `structworker_<uuid>`',
+                           'The workers were fresh reviewers',
+                           "A reviewer's verdict from 2026-12-01 listed `worker.md`, the mode file, the hosts index "
+                           'and [orca.md](orca.md) as read before the task']:
+                self.assertIn(phrase, observed, phrase)
+            self.assertNotIn('Unobserved.', observed)
+            self.assertNotIn('1.4.', observed)
+        with self.subTest('a Carbon or Hydrogen line starts the same way and that start is unobserved'):
+            self.assertIn('A `gemini-4-carbon <effort>` or `gemini-4-hydrogen <effort>` value starts the same way, with '
+                          '`--model gemini-4-carbon-<effort>` or `--model gemini-4-hydrogen-<effort>`. '
+                          'Unobserved: an Orca start of Carbon or Hydrogen.', start)
+        with self.subTest('no list of gaps still calls the antigravity start unobserved'):
+            self.assertNotIn('Unobserved. `worker-start --help`', start)
+            for name in ('docs/RELEASE-next.md', 'plugin/adapters/host-agy.md'):
+                text = ' '.join((ROOT / name).read_text().split())
+                self.assertNotRegex(text, r"[Uu]nobserved:[^.]*(Orca bot's|Orca) `antigravity` start", name)
+
+    def test_the_orca_bot_checks_with_a_reviewer_from_another_vendor_than_the_builder(self):
+        page = (ROOT / 'plugin/adapters/hosts/orca-bot.md').read_text()
+        start = {row[0]: row[1] for table in table_rows(page).values() for row in table}['Start']
+        setup = (ROOT / 'plugin/skills/setup-hstack/SKILL.md').read_text()
+        with self.subTest('the pick is the first seat from another vendor, and the old rule is the fallback'):
+            self.assertIn('from another vendor than the model the builder ran on (Claude versus Gemini)', start)
+            self.assertIn('the first seat on the `interrogate reviewers` line whose first alternative that `worker-start` '
+                          'can run is from the other vendor', start)
+            self.assertIn('When no seat differs, the check keeps the first seat on the `interrogate reviewers` line '
+                          'that names a model rather than `inherit-parent`', start)
+            self.assertLess(start.index('whose first alternative that `worker-start` can run'),
+                            start.index('When no seat differs'))
+        with self.subTest('the evidence records both vendors'):
+            self.assertIn("The evidence folder records the builder's vendor and the reviewer's", start)
+        with self.subTest('the 1.4.277 observation still says why that repo used its judgment and prose line'):
+            self.assertIn("a fresh reviewer on its `judgment and prose` line, because that repo's file had no "
+                          '`interrogate reviewers` line', start)
+        with self.subTest('the default line gives a Claude builder a Gemini seat first and a Gemini builder a Claude seat'):
+            line = re.search(r'^interrogate reviewers: (.+)$', setup.split('### 5.', 1)[1], re.M)[1]
+            vendors = [('Gemini' if entry.split(' ')[0].startswith('gemini-') else 'Claude')
+                       for entry in (seat.split(' or ')[0] for seat in line.split(', '))]
+            self.assertEqual(vendors, ['Claude', 'Claude', 'Gemini'])
 
     def test_workers_adapter_asks_claude_code_delegates_for_findings_as_text(self):
         workers = ' '.join((ROOT / 'plugin/adapters/host-workers.md').read_text().split())
