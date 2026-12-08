@@ -1,6 +1,6 @@
 # Python test roots and evidence limits
 
-The current candidate collects **656 top-level unittest cases**. One is a driver that
+The current candidate collects **657 top-level unittest cases**. One is a driver that
 separately executes **50 frozen 0.2.0 restoration cases**. Do not add the driver
 and its children as independent coverage, or describe historical passes as current
 native workflow proof. Subtests are not added to case totals.
@@ -11,7 +11,7 @@ native workflow proof. Subtests are not added to case totals.
 | Current checker, historical 0.1.0 fixtures | 45 | Explicit historical validation mode, package mutations, the Cursor manifest rules, each with its own negative case, and the upstream-name guard |
 | Historical 0.2.0 restoration driver | 1 | Executes 50 cases inside a separate hash-bound archive |
 | Current source/provenance checks | 48 | test_upstream_sync (37), test_retained_provenance (11) |
-| Current installed adapters and regressions | 155 | test_host_adapters (130), test_review_regressions (12), test_rereview_regressions (13) |
+| Current installed adapters and regressions | 156 | test_host_adapters (131), test_review_regressions (12), test_rereview_regressions (13) |
 | Current native-layout contracts | 63 | test_native_layout; canonical source, permissions, host invocation table, seal acceptance, helper receipt, the three bundled Cursor skills from outside upstream (their pinned sources and notices, the user-only and host-contract requirements, one body edit that resealing approves, and 18 drift mutations that resealing cannot approve), budgets (including the explicit list of skills added after 0.2.0 that have no historical context counterpart) and the native-reach lint (a corpus of 49 reviewed contradictions in five line shapes each, 17 correct sentences, the package wiring and a one-entry allowlist), plus the router rewrite: router section pointers and the Principles index, the four dead Cursor frontmatter fields through the plugin check, and five read-only cases on the router and the files it points at (title, host tool names and description, mobile routes, single-source model defaults, the registered `hugues-agent` name and question tool per host, worker definition), and three source-wording cases for issue #48 (the agent finds its own mode file, the Skill-tool rule, the playbook headers) |
 | Current progressive-disclosure contracts | 16 | test_context_disclosure; retained rules, mandatory phase reads, complete declared source inventories, the skill-list budget (including its pinned pre-PR `a67df90` point), YAML-description quoting, the router's initial read set against `main`'s pinned read set and bound resources |
 | Current installed-tolerance regressions | 48 | test_installed_tolerance; bootstrap dependencies, host metadata, Claude Code session markers (the accepted `.in_use/<pid>` and `.orphaned_at` shapes, twelve look-alikes that still hold, and symlinked marker names), unreadable folders, umask modes, every spelling of a raw skill read, normalized paths (`.`, `..`, letter case, repeated slashes), open quotes and split code spans, every revision/syntax a skill-body guard must still check, a helper command's operand, and a rejection matrix of 2,255 cases (385 `read-workflow`, 1,806 `translate-plan` and 64 in-plan cases) over all 64 bundled skills, the legacy aliases of the 59 that have one, consumer and external paths, with symlink and traversal cases and positive controls |
@@ -22,11 +22,11 @@ native workflow proof. Subtests are not added to case totals.
 | Current UI adapter contracts | 7 | test_ui_motion; the router's UI route beside the mobile routes, every reference the adapter names shipping and leading back to the neutral rules, the motion, touch and keyboard review row, the shipped MIT notice and its adapted-file list, the Motion spring guard (a `duration` spring, or a `visualDuration` one without `bounce`) with the source's bad line as a positive control, the neutral and web references keeping their platform, one home per copied threshold, and no playbook routing to the adapter. Delivered-source contracts, not feel observations. |
 | Current UI worst-case contracts | 12 | test_ui_worst_case; the adapter's row naming the worst-case reference, the neutral rules, catalog, truncation policy and Broken, Ugly and Fragile report, content that moves with its Mis-tap, Jump and Jitter report and recording evidence, a SwiftUI and a Compose answer for each native need, each platform's syntax kept in its own section, the web block's list of what layout-shift measurement misses, one cause per web row, the switch and fixtures kept out of release builds, one home per copied value, no playbook or control-ui file naming the reference, the review lens's Worst-case data row, and the notice and ADR listing what was adapted and the source's report-then-stop rule left out. Delivered-source contracts, not layout or shift observations. |
 | Current UI variants and taste contracts | 8 | test_ui_variants_taste; the adapter's rows and applicability lines sending a Prototype run that compares UI directions to the variants reference and the user's UI corrections to the taste reference, never as an automatic end-of-run step, with the taste stop tied to reflect's gate and no playbook gaining one; the variants reference's direction count, one-variant display, fixed bottom-center switcher, keys and `?v=N` parameter, scratch-target native analog marked unobserved, neutral hand-off table and separate recommendation, cleanup limited to what the run created, and a reasonless pick becoming a question; the taste reference's five signals, user-made diffs only, the data rule, *inferred* reasons, class-level rules, a dated `<YYYY-MM-DD>` comment, the `AGENTS.md` or `CLAUDE.md` pointer, `prune`, an Approval section that links reflect, lists instruction-file edits, writes nothing unapproved, never commits or pushes, and writes nothing in an unattended run, recall's transcript lookup with no host folder hardcoded, and the structural-encoding link; both references named in the notice, ADR 0008, the installed inventory and the payload; the Prototype playbook at its pinned upstream bytes; reflect at its sealed receipt; and no playbook, reflect or recall naming either reference. Delivered-source contracts, not observed runs. |
-| Total collected | 656 | Current, mixed and historical scopes remain distinct |
+| Total collected | 657 | Current, mixed and historical scopes remain distinct |
 
 The [native setup-to-proof check](../tests/setup-proof.md) runs separately on an
 authorized Mac. Its real iOS UI tests and Claude sessions are not included in the
-656 Python cases. The opt-in CI workflow requires a provisioned native runner.
+657 Python cases. The opt-in CI workflow requires a provisioned native runner.
 The source maintenance workflow runs the README's five commands on pull requests
 and pushes to main; it does not run native host or device probes.
 
@@ -870,3 +870,18 @@ and no step 5 role line to name Carbon. Three existing cases move with it: the w
 adapter's Models row now names both ids, the Orca start case requires the Carbon start and
 marks it unobserved, and the setup detection case requires step 4's wording. These are source checks. One
 `agy` prompt ran by hand on Carbon, and no worker run through `agy` is implied.
+
+Gemini 4 Hydrogen runs like Neon, through `agy`, and a role value can name it. One case
+joins `test_host_adapters`, so 131 sit there and 657 top-level cases collect. It reads
+`tests/fixtures/agy/agy-1.5.25.txt` and requires the recorded `agy models` output to list
+Hydrogen at the same four efforts as Neon. It requires `host-agy.md` to run Hydrogen only
+through `agy` with its own id, no `--effort` and an `xhigh`, to date the 2026-12-08
+observation with its commands, its 10,795-token prompt and the Gemini Models quota lines it
+moved, and to leave Hydrogen out of the unobserved list while Carbon's quota line stays on
+it. It also requires setup's step 1 to detect each Hydrogen id and step 4 to keep an
+undetected one as unverified. Six existing cases move with it. The workers adapter's Models
+row case requires all three ids. The arena and interrogate routing case and the Orca start
+case require Hydrogen in their sentences. The Carbon adapter case requires the page's
+three-model intro, and the setup detection and Carbon setup cases require the three-model
+wording. These are source checks. One `agy` prompt ran by hand on Hydrogen, and no worker
+run through `agy` and no Orca start of Hydrogen is implied.

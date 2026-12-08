@@ -100,7 +100,7 @@ class SetupProofContract(unittest.TestCase):
                          '[Gemini 4 Neon through agy](../../adapters/host-agy.md)'):
             self.assertIn(required, detect)
         validate = body.split('### 4.', 1)[1].split('### 5.', 1)[0]
-        self.assertIn('`gemini-4-neon` or `gemini-4-carbon` alternative that step 1 did not detect', validate)
+        self.assertIn('`gemini-4-neon`, `gemini-4-carbon` or `gemini-4-hydrogen` alternative that step 1 did not detect', validate)
         self.assertIn('list it as unverified', validate)
         self.assertNotIn('Codex and Cursor models when setup runs in Claude Code', validate)
         confirm = body.split('### 6.', 1)[1].split('### 7.', 1)[0]
@@ -118,15 +118,15 @@ class SetupProofContract(unittest.TestCase):
         offered = [effort for effort in ladder if f'gemini-4-carbon-{effort}\t' in observed]
         with self.subTest('a role value can name Carbon, which runs only through agy'):
             roles = body.split('## Role values', 1)[1].split('## Model tiers', 1)[0]
-            self.assertIn('`gemini-4-neon` or `gemini-4-carbon`, which run only through `agy` per '
+            self.assertIn('`gemini-4-neon`, `gemini-4-carbon` or `gemini-4-hydrogen`, which run only through `agy` per '
                           '[Gemini 4 Neon through agy](../../adapters/host-agy.md)', roles)
         with self.subTest('step 1 detects each Carbon id agy lists and step 4 keeps an undetected one unverified'):
             detect = body.split('### 1.', 1)[1].split('### 2.', 1)[0]
             self.assertIn('`gemini-4-carbon-<effort>`', detect)
             self.assertIn('`gemini-4-carbon <effort>` alternative', detect)
             validate = body.split('### 4.', 1)[1].split('### 5.', 1)[0]
-            self.assertIn('Keep each `gemini-4-neon` or `gemini-4-carbon` alternative that step 1 did not detect too, '
-                          'and list it as unverified', validate)
+            self.assertIn('Keep each `gemini-4-neon`, `gemini-4-carbon` or `gemini-4-hydrogen` alternative that step 1 '
+                          'did not detect too, and list it as unverified', validate)
         with self.subTest('the effort cap comes from the listed ids and goes through the existing rule'):
             self.assertEqual(offered, ['low', 'medium', 'high'])
             tiers = body.split('## Model tiers', 1)[1].split('## Steps', 1)[0]

@@ -941,7 +941,7 @@
       "size": 4601,
       "sha256": "24366948a9546dcb7dfc15a5cf7a4571edd917a8c1efef060b458a0fad608053",
       "disposition": "port with adaptation",
-      "reason": "Upstream moves the panel's Gemini seat to gemini-4-neon-xhigh in the runner and cross-judge steps. hStack seats `gemini-4-neon high` there beside Fable and Opus, and runs it only through `agy`. A `gemini-4-carbon` alternative runs through `agy` the same way. It keeps its `.hstack/models.md` lines, its own model IDs, its host invocation contract header and the cross-judge fallback to a model that differs from the parent. Original bytes preserved in the upstream provenance archive.",
+      "reason": "Upstream moves the panel's Gemini seat to gemini-4-neon-xhigh in the runner and cross-judge steps. hStack seats `gemini-4-neon high` there beside Fable and Opus, and runs it only through `agy`. A `gemini-4-carbon` or `gemini-4-hydrogen` alternative runs through `agy` the same way. It keeps its `.hstack/models.md` lines, its own model IDs, its host invocation contract header and the cross-judge fallback to a model that differs from the parent. Original bytes preserved in the upstream provenance archive.",
       "release_target": "unreleased-pstack-0.15.48",
       "destinations": [
         "plugin/skills/arena/SKILL.md"
