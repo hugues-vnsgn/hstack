@@ -870,7 +870,8 @@ vendor. These are source checks, and no bot run of the new pick is implied.
 A lead bot's transcripts showed the Orca `antigravity` start. The existing Orca start case
 now requires the Start row to carry the dated receipts of those 14 starts, their flags and
 the reviewers' reads, to say the Orca build was not recorded, and to stop calling the start
-unobserved. It also requires `docs/RELEASE-next.md` and `host-agy.md` to list no
+unobserved. It also requires the release notes (`docs/RELEASE-next.md` until the release,
+`docs/RELEASE-0.5.13.md` since) and `host-agy.md` to list no
 `antigravity` start among their unobserved items. No case joins, so 657 top-level cases
 still collect. These are source checks of the page text, and no Orca run is implied.
 
