@@ -67,6 +67,10 @@ Only its models left the defaults.
   Claude builder that is the third seat, on Neon. When no seat differs, the bot
   keeps the first seat that names a model, as before. The evidence folder
   records both vendors.
+- **Codex host.** hStack still runs in Codex. The workers adapter's Codex
+  column now sends a `gemini-4-*` alternative through `agy` from Codex's shell,
+  and when Codex's agent tool rejects a Claude ID, the ` or ` rule takes the
+  role's Gemini alternative. Neither is observed in Codex yet.
 
 ## Upgrade
 

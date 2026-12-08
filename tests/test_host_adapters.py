@@ -1646,6 +1646,9 @@ class HostAdapterShape(unittest.TestCase):
             self.assertIn('the ` or ` rule above applies', claude)
             self.assertIn('the Workers line names the model that ran', claude)
             self.assertNotIn('Omit `model`', claude)
+            codex = self.row('Models', 'A `gemini-*` or other non-Claude slug')[2]
+            self.assertIn("run through `agy` from Codex's shell", codex)
+            self.assertIn('Unobserved in Codex.', codex)
             self.assertIn("setup-hstack's ` or ` rule picks first: the first alternative the native tool accepts "
                           "or `agy` runs, else `inherit-parent` at the first alternative's effort. A skill's own fallback "
                           'to its default applies only if the tool then rejects the value that rule picked.', workers)

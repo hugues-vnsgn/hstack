@@ -31,6 +31,7 @@ For routed research/review calls, preserve the workflow's
 own prompt, readonly/agent-mode requirement, model, cardinality and handoff order.
 Do not replace these workers with `hugues-agent`.
 Codex uses a fresh native worker with the workflow's prompt.
+On every host, a `gemini-4-*` alternative starts through `agy`, per [Gemini 4 Neon through agy](host-agy.md).
 Each owning skill names its complete worker prompts alongside its workflow.
 Read the selected role's ordinary prompt reference, fill its named placeholders,
 and preserve the owning workflow's order, cardinality and context isolation.
@@ -100,8 +101,8 @@ In Cursor, read [hosts/cursor.md](hosts/cursor.md) for the field meanings.
 
 | Cursor | Claude Code | Codex |
 |---|---|---|
-| `claude-<family>-<version>-<effort>[-fast]`, such as `claude-opus-5-5-xhigh` | `model: "opus"` while the Agent tool takes only aliases, and `effort: "xhigh"` to start, which "Match the model to the job" may lower with a reported reason. So does a role value `claude-opus-5-5 xhigh`. Drop `-fast`. | unobserved |
-| A `gemini-*` or other non-Claude slug | `gemini-4-neon`, `gemini-4-carbon` and `gemini-4-hydrogen` run through `agy`, per [Gemini 4 Neon through agy](host-agy.md). Another is not accepted: the ` or ` rule above applies, and the Workers line names the model that ran. | unobserved |
+| `claude-<family>-<version>-<effort>[-fast]`, such as `claude-opus-5-5-xhigh` | `model: "opus"` while the Agent tool takes only aliases, and `effort: "xhigh"` to start, which "Match the model to the job" may lower with a reported reason. So does a role value `claude-opus-5-5 xhigh`. Drop `-fast`. | When Codex's agent tool rejects a Claude ID, the ` or ` rule takes the role's next alternative, the Gemini one in every setup-hstack default. Unobserved. |
+| A `gemini-*` or other non-Claude slug | `gemini-4-neon`, `gemini-4-carbon` and `gemini-4-hydrogen` run through `agy`, per [Gemini 4 Neon through agy](host-agy.md). Another is not accepted: the ` or ` rule above applies, and the Workers line names the model that ran. | The same three run through `agy` from Codex's shell, per [Gemini 4 Neon through agy](host-agy.md). Unobserved in Codex. |
 
 ## Model defaults and role labels
 

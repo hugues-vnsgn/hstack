@@ -1639,13 +1639,13 @@
             "plugin/skills/hugues-mode/SKILL.md"
           ],
           "unique_files": 5,
-          "bytes": 32716,
-          "characters": 32678,
-          "estimated_tokens_characters_divided_by_4": 8169.5,
+          "bytes": 33078,
+          "characters": 33040,
+          "estimated_tokens_characters_divided_by_4": 8260.0,
           "inputs": {
             "plugin/adapters/host-workers.md": {
-              "bytes": 10941,
-              "sha256": "2fbe3596cbc2f2dbc429cfb0f68f2c078c3a57bb1b222091ab94bb981afed981"
+              "bytes": 11303,
+              "sha256": "407f6b6d23cb3dfab6ea9530d15bc9c06030dbe68f6acba1317c6adba4520bb3"
             },
             "plugin/adapters/host.md": {
               "bytes": 6909,
@@ -2028,17 +2028,17 @@
           "plugin/skills/why/SKILL.md"
         ],
         "unique_files": 29,
-        "bytes": 77313,
-        "characters": 77272,
-        "estimated_tokens_characters_divided_by_4": 19318.0,
+        "bytes": 77675,
+        "characters": 77634,
+        "estimated_tokens_characters_divided_by_4": 19408.5,
         "inputs": {
           "plugin/adapters/host-publication.md": {
             "bytes": 1286,
             "sha256": "9b4105a68132271af537817421ec8ed0cbc2879ec53cbce178226dbae7963359"
           },
           "plugin/adapters/host-workers.md": {
-            "bytes": 10941,
-            "sha256": "2fbe3596cbc2f2dbc429cfb0f68f2c078c3a57bb1b222091ab94bb981afed981"
+            "bytes": 11303,
+            "sha256": "407f6b6d23cb3dfab6ea9530d15bc9c06030dbe68f6acba1317c6adba4520bb3"
           },
           "plugin/adapters/host-workflow-tools.md": {
             "bytes": 4494,
@@ -2248,13 +2248,13 @@
             "plugin/skills/hugues-mode/SKILL.md"
           ],
           "unique_files": 5,
-          "bytes": 32716,
-          "characters": 32678,
-          "estimated_tokens_characters_divided_by_4": 8169.5,
+          "bytes": 33078,
+          "characters": 33040,
+          "estimated_tokens_characters_divided_by_4": 8260.0,
           "inputs": {
             "plugin/adapters/host-workers.md": {
-              "bytes": 10941,
-              "sha256": "2fbe3596cbc2f2dbc429cfb0f68f2c078c3a57bb1b222091ab94bb981afed981"
+              "bytes": 11303,
+              "sha256": "407f6b6d23cb3dfab6ea9530d15bc9c06030dbe68f6acba1317c6adba4520bb3"
             },
             "plugin/adapters/host.md": {
               "bytes": 6909,
@@ -2274,8 +2274,8 @@
             }
           },
           "mode_workers": 1,
-          "repeated_bytes_floor": 32716,
-          "repeated_estimated_tokens_floor": 8169.5
+          "repeated_bytes_floor": 33078,
+          "repeated_estimated_tokens_floor": 8260.0
         }
       },
       "complete_execution_tokens": null,
@@ -2758,9 +2758,9 @@
           "plugin/skills/unslop/SKILL.md"
         ],
         "unique_files": 40,
-        "bytes": 100136,
-        "characters": 100095,
-        "estimated_tokens_characters_divided_by_4": 25023.75,
+        "bytes": 100498,
+        "characters": 100457,
+        "estimated_tokens_characters_divided_by_4": 25114.25,
         "inputs": {
           "plugin/adapters/host-publication.md": {
             "bytes": 1286,
@@ -2771,8 +2771,8 @@
             "sha256": "27f7d09bad9e656c2f34e7bafdeaf6230b04d2034799f47ec14a7a1a3c229a0e"
           },
           "plugin/adapters/host-workers.md": {
-            "bytes": 10941,
-            "sha256": "2fbe3596cbc2f2dbc429cfb0f68f2c078c3a57bb1b222091ab94bb981afed981"
+            "bytes": 11303,
+            "sha256": "407f6b6d23cb3dfab6ea9530d15bc9c06030dbe68f6acba1317c6adba4520bb3"
           },
           "plugin/adapters/host-workflow-tools.md": {
             "bytes": 4494,
@@ -3032,13 +3032,13 @@
             "plugin/skills/hugues-mode/SKILL.md"
           ],
           "unique_files": 5,
-          "bytes": 32716,
-          "characters": 32678,
-          "estimated_tokens_characters_divided_by_4": 8169.5,
+          "bytes": 33078,
+          "characters": 33040,
+          "estimated_tokens_characters_divided_by_4": 8260.0,
           "inputs": {
             "plugin/adapters/host-workers.md": {
-              "bytes": 10941,
-              "sha256": "2fbe3596cbc2f2dbc429cfb0f68f2c078c3a57bb1b222091ab94bb981afed981"
+              "bytes": 11303,
+              "sha256": "407f6b6d23cb3dfab6ea9530d15bc9c06030dbe68f6acba1317c6adba4520bb3"
             },
             "plugin/adapters/host.md": {
               "bytes": 6909,
@@ -3058,8 +3058,8 @@
             }
           },
           "mode_workers": 8,
-          "repeated_bytes_floor": 261728,
-          "repeated_estimated_tokens_floor": 65356.0
+          "repeated_bytes_floor": 264624,
+          "repeated_estimated_tokens_floor": 66080.0
         }
       },
       "complete_execution_tokens": null,
