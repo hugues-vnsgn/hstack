@@ -15,13 +15,14 @@ checker are removed. A Cursor user installs the plugin, sees its skills and runs
 the same `plugin/skills/` and `plugin/agents/`, so one tree serves all three
 hosts. Start a run by typing
 `/hstack:hugues-mode` in Claude Code or `$hugues-mode` in Codex. The release
-changes one native helper lane, SwiftPM tests. The [0.5.12 release notes](docs/RELEASE-0.5.12.md) record
+moves the second model vendor from Codex's models to Gemini 4 through `agy`
+and changes one native helper lane, SwiftPM tests. The [0.5.13 release notes](docs/RELEASE-0.5.13.md) record
 upgrade steps, checks and remaining gaps. hStack supports Swift/iOS, Kotlin/Android, KMP
 and CMP development through its optional mobile adapter. A complete journey on a real
 consumer project remains unobserved on any host. The plugin remains `hstack`. Its
 commands start with `/hstack:`, and the setup skill is `setup-hstack`.
 The 0.5.0 release has 57 public skills, 23 generic playbooks, two agents and four mobile playbooks.
-Version 0.5.1 added two authored user-only language skills. Version 0.5.11 added upstream's `reframe`, for 64 in total, and 0.5.12 keeps 64. Each skill owns one canonical `SKILL.md`.
+Version 0.5.1 added two authored user-only language skills. Version 0.5.11 added upstream's `reframe`, for 64 in total, and 0.5.12 and 0.5.13 keep 64. Each skill owns one canonical `SKILL.md`.
 Against 0.3.0's 50 skills, 0.4.0 merges upstream 0.15.25 and adds four user-only
 skills. After 0.4.0, hStack bundles `deslop`, `control-cli` and `control-ui` from
 Cursor's `cursor-team-kit`. Upstream calls these skills but does not ship them.
@@ -117,8 +118,8 @@ appears before using `$hugues-mode`. The 0.5.0 pretest exercised an installed
 Codex copy. Updates from 0.4.0 to 0.5.0, 0.5.0 to 0.5.1 and 0.5.1 to 0.5.2
 were later observed on both hosts, and both hosts on the maintainer machine
 hold 0.5.3 copies that match its tag. Updating from 0.5.3 to 0.5.4, from 0.5.4
-to 0.5.5, from 0.5.5 to 0.5.6, from 0.5.6 to 0.5.7, from 0.5.7 to 0.5.8, from 0.5.8 to 0.5.9, from 0.5.9 to 0.5.10, from 0.5.10 to 0.5.11 and from 0.5.11 to 0.5.12
-remains unobserved. See the [upgrade instructions](docs/RELEASE-0.5.12.md#upgrade). If
+to 0.5.5, from 0.5.5 to 0.5.6, from 0.5.6 to 0.5.7, from 0.5.7 to 0.5.8, from 0.5.8 to 0.5.9, from 0.5.9 to 0.5.10, from 0.5.10 to 0.5.11, from 0.5.11 to 0.5.12 and from 0.5.12 to 0.5.13
+remains unobserved. See the [upgrade instructions](docs/RELEASE-0.5.13.md#upgrade). If
 `hugues-mode` is unavailable or disabled, stop; direct-reading its body is
 not an invocation fallback. The [developer guide](docs/DEVELOPER-GUIDE.md#use-codex)
 explains the boundary and a first-task workflow.
@@ -183,7 +184,7 @@ limits. It establishes no complete mobile journey. Read the
 
 ## Bundled mobile guidance
 
-Version 0.5.12 includes `swift-best-practices` and `kotlin-best-practices`.
+Version 0.5.13 includes `swift-best-practices` and `kotlin-best-practices`.
 Before source reads, the router and fresh workers read the relevant baseline in
 full. Source declarations and consumer configuration select SwiftUI, UIKit,
 Android Compose, KMP native-boundary and CMP wrapper references as needed.
@@ -206,7 +207,10 @@ helper observations, including failed and incomplete attempts. The
 source and why no 0.5.2 fixture re-runs were made. Versions 0.5.3 to 0.5.11 do not
 change the native helpers. Version 0.5.12 changes the SwiftPM test lane so an
 `XCTFail` hidden by Swift Testing's interop mode no longer passes; see the
-[0.5.12 notes](docs/RELEASE-0.5.12.md). Helper checks complement the consumer's
+[0.5.12 notes](docs/RELEASE-0.5.12.md). Version 0.5.13 changes it again, so a
+run under an explicit interop mode of `none` that executed XCTest cases and
+counted no failure reports `incomplete`; see the
+[0.5.13 notes](docs/RELEASE-0.5.13.md). Helper checks complement the consumer's
 required native runtime proof.
 
 ## Reference and maintenance
