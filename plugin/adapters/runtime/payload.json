@@ -600,7 +600,7 @@
     },
     {
       "path": "adapters/hosts/orca-bot.md",
-      "sha256": "9ac1f906e438a1abf25b5df71412480a065444c390753e873908afddaa038845",
+      "sha256": "95553129fb686369c7d8d08aacaefb8f48527fb0f1d73344521ac59da467a981",
       "mode": "100644"
     },
     {
@@ -1535,7 +1535,7 @@
     },
     {
       "path": "skills/setup-hstack/SKILL.md",
-      "sha256": "7f6dff6727ec29f343d043547c9b5c3f0a78885442d5a72a1b3eb1d274bd780f",
+      "sha256": "f7031cceefa7c4e801e7104176c7e4aa2dd8bbff57e2bb4c30c0cc5dec8a529e",
       "mode": "100644"
     },
     {
@@ -1546,6 +1546,11 @@
     {
       "path": "skills/setup-hstack/references/cursor-models.md",
       "sha256": "a1113a7c711fe3b0933fe606d94aadc2fafce4462eecf12dff405b0ea965af4c",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/setup-hstack/references/orca-agents.md",
+      "sha256": "6fd688e68c552e4e24996bee4b9daf22d297db3e2a6591c78232077e802d2788",
       "mode": "100644"
     },
     {

@@ -1140,9 +1140,9 @@
         "plugin/skills/why/SKILL.md"
       ],
       "unique_files": 64,
-      "bytes": 217719,
-      "characters": 217630,
-      "estimated_tokens_characters_divided_by_4": 54407.5,
+      "bytes": 217955,
+      "characters": 217866,
+      "estimated_tokens_characters_divided_by_4": 54466.5,
       "inputs": {
         "plugin/skills/architect/SKILL.md": {
           "bytes": 972,
@@ -1353,8 +1353,8 @@
           "sha256": "be846487eaabb624763916b6ee16d565477e0479d59aabfcce1fff8bf05ca936"
         },
         "plugin/skills/setup-hstack/SKILL.md": {
-          "bytes": 14097,
-          "sha256": "7f6dff6727ec29f343d043547c9b5c3f0a78885442d5a72a1b3eb1d274bd780f"
+          "bytes": 14333,
+          "sha256": "f7031cceefa7c4e801e7104176c7e4aa2dd8bbff57e2bb4c30c0cc5dec8a529e"
         },
         "plugin/skills/sharpen/SKILL.md": {
           "bytes": 1066,
@@ -1408,9 +1408,9 @@
       "estimated_tokens_characters_divided_by_4": 43821.5
     },
     "workflow_body_only_candidate": {
-      "bytes": 200089,
-      "characters": 200001,
-      "estimated_tokens_characters_divided_by_4": 50000.25
+      "bytes": 200325,
+      "characters": 200237,
+      "estimated_tokens_characters_divided_by_4": 50059.25
     },
     "mode_full_file": {
       "paths": [

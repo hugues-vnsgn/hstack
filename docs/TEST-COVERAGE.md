@@ -1,6 +1,6 @@
 # Python test roots and evidence limits
 
-The current candidate collects **661 top-level unittest cases**. One is a driver that
+The current candidate collects **668 top-level unittest cases**. One is a driver that
 separately executes **50 frozen 0.2.0 restoration cases**. Do not add the driver
 and its children as independent coverage, or describe historical passes as current
 native workflow proof. Subtests are not added to case totals.
@@ -11,22 +11,22 @@ native workflow proof. Subtests are not added to case totals.
 | Current checker, historical 0.1.0 fixtures | 45 | Explicit historical validation mode, package mutations, the Cursor manifest rules, each with its own negative case, and the upstream-name guard |
 | Historical 0.2.0 restoration driver | 1 | Executes 50 cases inside a separate hash-bound archive |
 | Current source/provenance checks | 48 | test_upstream_sync (37), test_retained_provenance (11) |
-| Current installed adapters and regressions | 156 | test_host_adapters (131), test_review_regressions (12), test_rereview_regressions (13) |
+| Current installed adapters and regressions | 157 | test_host_adapters (132), test_review_regressions (12), test_rereview_regressions (13) |
 | Current native-layout contracts | 64 | test_native_layout; canonical source, permissions, host invocation table, seal acceptance, helper receipt, the three bundled Cursor skills from outside upstream (their pinned sources and notices, the user-only and host-contract requirements, one body edit that resealing approves, and 18 drift mutations that resealing cannot approve), budgets (including the explicit list of skills added after 0.2.0 that have no historical context counterpart) and the native-reach lint (a corpus of 49 reviewed contradictions in five line shapes each, 17 correct sentences, the package wiring and a one-entry allowlist), plus the router rewrite: router section pointers and the Principles index, the four dead Cursor frontmatter fields through the plugin check, and five read-only cases on the router and the files it points at (title, host tool names and description, mobile routes, single-source model defaults, the registered `hugues-agent` name and question tool per host, worker definition), and three source-wording cases for issue #48 (the agent finds its own mode file, the Skill-tool rule, the playbook headers), and the models file a linked worktree reads |
 | Current progressive-disclosure contracts | 16 | test_context_disclosure; retained rules, mandatory phase reads, complete declared source inventories, the skill-list budget (including its pinned pre-PR `a67df90` point), YAML-description quoting, the router's initial read set against `main`'s pinned read set and bound resources |
 | Current installed-tolerance regressions | 48 | test_installed_tolerance; bootstrap dependencies, host metadata, Claude Code session markers (the accepted `.in_use/<pid>` and `.orphaned_at` shapes, twelve look-alikes that still hold, and symlinked marker names), unreadable folders, umask modes, every spelling of a raw skill read, normalized paths (`.`, `..`, letter case, repeated slashes), open quotes and split code spans, every revision/syntax a skill-body guard must still check, a helper command's operand, and a rejection matrix of 2,255 cases (385 `read-workflow`, 1,806 `translate-plan` and 64 in-plan cases) over all 64 bundled skills, the legacy aliases of the 59 that have one, consumer and external paths, with symlink and traversal cases and positive controls |
-| Current setup-to-proof contracts | 14 | test_setup_proof; the optional verification offer and its mobile recipe requirement, native holds, host handoffs, model tiers, Fable's two panel seats with no hardest-tasks role, a Gemini 4 model beside Claude in every default with no Codex model, setup's `agy` detection and its model sections naming no Codex model, Gemini 4 Carbon's detection, its `high` cap and its place as the Fable seat's first panel seat only, the budget migration and setup's host-only header, and installed mobile-proof reads from an external consumer with a decoy path. Includes rejection of absent, failed or text-only screenshot reads in native evidence. These fourteen cases check source/commands and evidence parsing, not host or device execution. |
+| Current setup-to-proof contracts | 20 | test_setup_proof; the optional verification offer and its mobile recipe requirement, native holds, host handoffs, model tiers, Fable's two panel seats with no hardest-tasks role, a Gemini 4 model beside Claude in every default with no Codex model, setup's `agy` detection and its model sections naming no Codex model, Gemini 4 Carbon's detection, its `high` cap and its place as the Fable seat's first panel seat only, in Orca the hook at the end of step 1 and the Orca agents reference's detection, routes, display, same-vendor check, step 6 text and observed and unobserved lists, the budget migration and setup's host-only header, and installed mobile-proof reads from an external consumer with a decoy path. Includes rejection of absent, failed or text-only screenshot reads in native evidence. These twenty cases check source/commands and evidence parsing, not host or device execution. |
 | Current bundled mobile guidance | 8 | test_mobile_guidance; installed ten-context selection contract, the concurrency reference's settings rule, the Swift baseline's availability row, scoped skill controls, reference resolution, review and native-forensics hooks, ten-lane preservation and authored inventory mutations. These are delivered-source contracts, not device journeys. |
 | Current helper and language rules | 5 | test_helper_language_rules; command routing and resolved helper link, per-command exceptions and Gaps, reviewer baseline template, both-host worker briefs and portable lens links. Delivered-source contracts only. |
 | Current native execution helpers | 98 | test_native_exec and test_native_exec_review; 94 controlled installed CLI cases, one live toolchain case that runs a real `swift test` and skips unless Swift 6.4 or later is installed on macOS (or `HSTACK_LIVE_SWIFT=1` is set), two installed workflow/evidence contracts and one collection/accounting guard. Native project observations run separately. |
 | Current UI adapter contracts | 7 | test_ui_motion; the router's UI route beside the mobile routes, every reference the adapter names shipping and leading back to the neutral rules, the motion, touch and keyboard review row, the shipped MIT notice and its adapted-file list, the Motion spring guard (a `duration` spring, or a `visualDuration` one without `bounce`) with the source's bad line as a positive control, the neutral and web references keeping their platform, one home per copied threshold, and no playbook routing to the adapter. Delivered-source contracts, not feel observations. |
 | Current UI worst-case contracts | 12 | test_ui_worst_case; the adapter's row naming the worst-case reference, the neutral rules, catalog, truncation policy and Broken, Ugly and Fragile report, content that moves with its Mis-tap, Jump and Jitter report and recording evidence, a SwiftUI and a Compose answer for each native need, each platform's syntax kept in its own section, the web block's list of what layout-shift measurement misses, one cause per web row, the switch and fixtures kept out of release builds, one home per copied value, no playbook or control-ui file naming the reference, the review lens's Worst-case data row, and the notice and ADR listing what was adapted and the source's report-then-stop rule left out. Delivered-source contracts, not layout or shift observations. |
 | Current UI variants and taste contracts | 8 | test_ui_variants_taste; the adapter's rows and applicability lines sending a Prototype run that compares UI directions to the variants reference and the user's UI corrections to the taste reference, never as an automatic end-of-run step, with the taste stop tied to reflect's gate and no playbook gaining one; the variants reference's direction count, one-variant display, fixed bottom-center switcher, keys and `?v=N` parameter, scratch-target native analog marked unobserved, neutral hand-off table and separate recommendation, cleanup limited to what the run created, and a reasonless pick becoming a question; the taste reference's five signals, user-made diffs only, the data rule, *inferred* reasons, class-level rules, a dated `<YYYY-MM-DD>` comment, the `AGENTS.md` or `CLAUDE.md` pointer, `prune`, an Approval section that links reflect, lists instruction-file edits, writes nothing unapproved, never commits or pushes, and writes nothing in an unattended run, recall's transcript lookup with no host folder hardcoded, and the structural-encoding link; both references named in the notice, ADR 0008, the installed inventory and the payload; the Prototype playbook at its pinned upstream bytes; reflect at its sealed receipt; and no playbook, reflect or recall naming either reference. Delivered-source contracts, not observed runs. |
-| Total collected | 661 | Current, mixed and historical scopes remain distinct |
+| Total collected | 668 | Current, mixed and historical scopes remain distinct |
 
 The [native setup-to-proof check](../tests/setup-proof.md) runs separately on an
 authorized Mac. Its real iOS UI tests and Claude sessions are not included in the
-661 Python cases. The opt-in CI workflow requires a provisioned native runner.
+668 Python cases. The opt-in CI workflow requires a provisioned native runner.
 The source maintenance workflow runs the README's five commands on pull requests
 and pushes to main; it does not run native host or device probes.
 
@@ -931,3 +931,38 @@ the Workers line and in a worker's brief. It then runs the adapter's own two com
 throwaway repositories: they find the main checkout from the checkout and from its linked
 worktree, and find none in a submodule or in a bare repository's worktree. The commands
 ran; no worker was observed reading the main checkout's file.
+
+In Orca, setup now finds the agents and models Orca can start. Six cases join
+`test_setup_proof`, so 20 sit there, and one joins `test_host_adapters`, so 132 sit there
+and 668 top-level cases collect. The first setup case requires the hook as the last line of
+step 1 to name the four Orca variables, to point at `references/orca-agents.md` once, the
+file's presence, the old `harnesses.md` name gone from the skill and the disk, and the
+skill's description unchanged. The second requires the reference to state its own pane and
+bot tests with `[ -n "${VAR-}" ]` and never print the token, to run `orca agent installed
+--json` and `orca agent models --agent <id> --json` for `claude` and `antigravity`, to say
+a query sends no task prompt, to give Orca's help as the only source for an agent turned off
+in Settings and call it unobserved, to count a model with an effort for that effort on the
+`orca --agent <id>` route, to union the result with step 1's sets, to leave an unlisted agent
+out as a route, and to show but never route `codex`, `omp`, `gemini` and
+`claude-agent-teams`. The third reads the route table as rows, requires the bot flags to
+match the Orca bot page's start, the pane and bot difference, and that a vendor runs here
+only through a route that runs here. The fourth requires step 3c's display and a check that
+reads `interrogate reviewers` and `arena cross-judge pool` one line at a time by step 5's
+role labels, counts an `inherit-parent` seat for no vendor and gives an `inherit-parent`
+builder the parent's, bases each branch on the vendors that run here, keeps the one-vendor
+sentence, writes a move at the effort step 3b gives it, and names each review seat's vendor
+and route in step 6 with the `agy` quota and the unobserved Orca `antigravity` quota. The
+fifth runs that rule over setup's shipped default lines: with Claude and Gemini running here,
+every builder role has a seat on another vendor on each line, with one vendor running here no
+builder role does, a
+seat on another vendor in one line does not stand in for the other, and the two
+`inherit-parent` cases hold. The sixth requires the dated observation, scoped to the
+`orca agent` commands for the bot chat, with every Claude effort and the default, and the
+list of gaps, which now holds Orca's help text on a turned-off agent and the Orca starts of
+Carbon, Hydrogen and Neon at an effort other than `high`. The `test_host_adapters` case
+requires the Orca bot Start row to check `orca agent installed --json` and `orca agent
+models --agent <id> --json` before a start, to take the next alternative when either fails,
+to fall back to the first reviewer seat that `worker-start` can run by that check, to record
+the 1.4.297 catalog as a pane observation with the fused id as the observed start, and the
+intro to stamp 1.4.297. The earlier antigravity observation must stay. These are source
+checks. No bot chat ran an Orca command, and no setup run applied the new rules.
