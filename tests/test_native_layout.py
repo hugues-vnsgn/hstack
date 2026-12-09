@@ -2,6 +2,9 @@ from pathlib import Path
 import shutil
 import textwrap
 import unittest
+import tempfile
+import subprocess
+import re
 ROOT = Path(__file__).resolve().parents[1]
 class NativeLayout(unittest.TestCase):
     def test_native_entry_owns_the_single_file_architect_without_runtime_core(self):
@@ -27,6 +30,45 @@ class NativeLayout(unittest.TestCase):
         for name in sorted(readers):
             text = (ROOT / 'plugin' / name).read_text()
             self.assertIn(legacy, ' '.join(text.split()), name)
+
+    def test_a_linked_worktree_reads_the_main_checkouts_models_file(self):
+        # 2026-12-08: a project kept `.hstack/` out of git, so worker worktrees had no models
+        # file and their helpers ran on the built-in defaults instead of the owner's roles.
+        workers = ' '.join((ROOT / 'plugin/adapters/host-workers.md').read_text().split())
+        order = re.search(r'Read the first file that exists, in this order: (.*?) 4\. The defaults\.', workers)
+        self.assertIsNotNone(order)
+        self.assertEqual(re.findall(r'\d\. `([^`]+)`', order[1]),
+                         ['.hstack/models.md', '<main>/.hstack/models.md', '.huguesstack/models.md'])
+        self.assertIn('then in `<main>`', order[1])
+        self.assertIn('Setup writes the current worktree\'s `.hstack/models.md` when that file exists or there '
+                      'is no `<main>`, and `<main>/.hstack/models.md` otherwise', workers)
+        self.assertIn('Name the path read in the Workers line. A worker\'s brief names the same path', workers)
+        # Run the adapter's own two commands: `<main>` exists for a checkout and its linked
+        # worktree, and not for a submodule or a bare repository's worktree.
+        main_cmd = re.search(r'`<main>` is `([^`]+)` when `([^`]+)` prints `<main>` itself', workers)
+        self.assertIsNotNone(main_cmd)
+        script = ('c=$(%s); t=$(%s 2>/dev/null); [ "$t" = "$c" ] && printf %%s "$c"'
+                  % (main_cmd[1], main_cmd[2].replace('<main>', '"$c"')))
+        if shutil.which('git') is None:
+            self.skipTest('git is not installed')
+        def git(cwd, *args):
+            subprocess.run(['git', '-c', 'protocol.file.allow=always', '-c', 'user.name=t', '-c', 'user.email=t@t',
+                            *args], cwd=cwd, check=True, capture_output=True)
+        def main_of(cwd):
+            return subprocess.run(['sh', '-c', script], cwd=cwd, capture_output=True, text=True).stdout
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp).resolve()
+            git(tmp, 'init', '-q', 'app')
+            git(tmp / 'app', 'commit', '-q', '--allow-empty', '-m', 'i')
+            git(tmp / 'app', 'worktree', 'add', '-q', str(tmp / 'wt'), '-b', 'feat')
+            git(tmp, 'init', '-q', 'sup')
+            git(tmp / 'sup', 'submodule', 'add', '-q', str(tmp / 'app'), 'sub')
+            git(tmp, 'clone', '-q', '--bare', 'app', 'bare.git')
+            git(tmp / 'bare.git', 'worktree', 'add', '-q', str(tmp / 'bwt'), '-b', 'b')
+            cases = {'app': str(tmp / 'app'), 'wt': str(tmp / 'app'), 'sup/sub': '', 'bwt': ''}
+            for where, expected in cases.items():
+                with self.subTest(where=where):
+                    self.assertEqual(main_of(tmp / where), expected)
 
     def test_setup_writes_only_the_new_models_folder(self):
         setup = ' '.join((ROOT / 'plugin/skills/setup-hstack/SKILL.md').read_text().split())

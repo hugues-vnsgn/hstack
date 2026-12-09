@@ -76,6 +76,22 @@ rule, only after the skill's confirmation and current filesystem authority. Read
 before all role selection. This file is guidance; restoring the plugin does not
 execute setup or change any user's configuration.
 
+Projects often keep `.hstack/` out of git, so a linked worktree may lack the file.
+`<main>` is `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"` when
+`git -C <main> rev-parse --show-toplevel` prints `<main>` itself. In a submodule, a
+bare repository or outside git it prints something else or fails, and there is no
+`<main>`. Read the first file that exists, in this order:
+
+1. `.hstack/models.md` in the current worktree.
+2. `<main>/.hstack/models.md`.
+3. `.huguesstack/models.md` in the current worktree, then in `<main>`, as the legacy rule below says.
+4. The defaults.
+
+Setup writes the current worktree's `.hstack/models.md` when that file exists or there
+is no `<main>`, and `<main>/.hstack/models.md` otherwise, so the next read finds what it
+wrote. Name the path read in the Workers line. A worker's brief names the same path, so the helpers it
+starts read the same roles.
+
 For Bun helper setup, read [helper setup](host-helper-setup.md) in full.
 
 ## Subagent fields and models
