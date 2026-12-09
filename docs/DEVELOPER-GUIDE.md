@@ -1,6 +1,6 @@
-# Use hStack 0.5.13
+# Use hStack 0.5.14
 
-This guide is for version 0.5.13. `hugues-mode` is user-only, so type
+This guide is for version 0.5.14. `hugues-mode` is user-only, so type
 `/hstack:hugues-mode` or `$hugues-mode` to start it.
 The hStack rename shipped in 0.4.0. Your app stays in its own repository. Skills are instruction files for
 specific jobs. Playbooks order the steps of a larger task. Start with `hugues-mode` and describe the result you want.
@@ -18,14 +18,14 @@ performs no installation or authentication setup.
 
 ## Install in Claude Code
 
-Once its tag exists, version 0.5.13 can load for one session from a `v0.5.13` checkout.
+Once its tag exists, version 0.5.14 can load for one session from a `v0.5.14` checkout.
 Keep an active task on its recorded older copy until you reconcile its binding.
 Updates from 0.4.0 to 0.5.0, 0.5.0 to 0.5.1 and 0.5.1 to 0.5.2 were observed on
 Claude Code and Codex. Those two hosts on the maintainer machine hold 0.5.3 copies
 that match its tag. Updating from 0.5.3 to 0.5.4, from 0.5.4 to 0.5.5, from 0.5.5 to 0.5.6,
-from 0.5.6 to 0.5.7, from 0.5.7 to 0.5.8, from 0.5.8 to 0.5.9, from 0.5.9 to 0.5.10, from 0.5.10 to 0.5.11, from 0.5.11 to 0.5.12 and from 0.5.12 to 0.5.13 remains unobserved. Restart the Claude Code process
+from 0.5.6 to 0.5.7, from 0.5.7 to 0.5.8, from 0.5.8 to 0.5.9, from 0.5.9 to 0.5.10, from 0.5.10 to 0.5.11, from 0.5.11 to 0.5.12, from 0.5.12 to 0.5.13 and from 0.5.13 to 0.5.14 remains unobserved. Restart the Claude Code process
 after updating. A process started before an update can keep loading its old cache. Follow the
-[upgrade instructions](RELEASE-0.5.13.md#upgrade) for persistent installs.
+[upgrade instructions](RELEASE-0.5.14.md#upgrade) for persistent installs.
 Start from your app directory:
 
 ```sh
@@ -39,7 +39,7 @@ settings to force discovery or bypass an owner-disabled skill.
 For an earlier release, use its release notes ([0.2.0](RELEASE-0.2.0.md),
 [0.3.0](RELEASE-0.3.0.md)) and the instructions at that tag. Their historical
 instructions use the earlier names and do not apply to this version. The
-[0.5.13 release notes](RELEASE-0.5.13.md) describe the current upgrade and its
+[0.5.14 release notes](RELEASE-0.5.14.md) describe the current upgrade and its
 limits. The [0.4.0 notes](RELEASE-0.4.0.md) retain the historical rename and
 migration from 0.3.0.
 
@@ -51,7 +51,7 @@ The 0.5.0 pretest used an installed Codex copy on CLI 0.163.0. Updates from
 0.4.0 to 0.5.0, 0.5.0 to 0.5.1 and 0.5.1 to 0.5.2 were later observed on Claude
 Code and Codex. Those two hosts on the maintainer machine hold 0.5.3 copies that
 match its tag. Updating from 0.5.3 to 0.5.4, from 0.5.4 to 0.5.5, from 0.5.5 to 0.5.6,
-from 0.5.6 to 0.5.7, from 0.5.7 to 0.5.8, from 0.5.8 to 0.5.9, from 0.5.9 to 0.5.10, from 0.5.10 to 0.5.11, from 0.5.11 to 0.5.12 and from 0.5.12 to 0.5.13
+from 0.5.6 to 0.5.7, from 0.5.7 to 0.5.8, from 0.5.8 to 0.5.9, from 0.5.9 to 0.5.10, from 0.5.10 to 0.5.11, from 0.5.11 to 0.5.12, from 0.5.12 to 0.5.13 and from 0.5.13 to 0.5.14
 remains unobserved.
 Use your host's supported native discovery route, and check that `hugues-mode`
 is available before invoking `$hugues-mode`. Keep the complete resource layout.
@@ -214,7 +214,9 @@ the Orca bot proof runs. The
 [0.5.12 validation](RELEASE-0.5.12.md#validation) records the static checks and
 the SwiftPM interop run. The
 [0.5.13 validation](RELEASE-0.5.13.md#validation) records the static checks, the
-`agy` checks and the SwiftPM `none` run.
+`agy` checks and the SwiftPM `none` run. The
+[0.5.14 validation](RELEASE-0.5.14.md#validation) records the static checks and
+the Orca agent and model lists read from a pane.
 hStack supports Swift/iOS, Kotlin/Android, KMP and CMP development through its
 mobile adapter. A complete journey on a real consumer project remains
 unobserved on any host.

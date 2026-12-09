@@ -4673,11 +4673,11 @@
   ],
   "installed_files": {
     ".claude-plugin/plugin.json": {
-      "sha256": "ea0dddc0666b851ae071e6a063a981bb7220030dd9fd2f2079c1cf78c7cdde30",
+      "sha256": "ed7fc5efbee2ba22a44d39503f13ab6c9e5ea5ad56f56827bc1d29c9801d574a",
       "mode": 420
     },
     ".cursor-plugin/plugin.json": {
-      "sha256": "8b27953c980f68ab79b60c9aa59a650f743a16cf5b531c99da7cbc237ee85d0a",
+      "sha256": "28649b04402967cac7d025316d69f2bf6501c7e42535baf070f075b3bd74f260",
       "mode": 420
     },
     "UPSTREAM-LICENSE": {
@@ -4725,7 +4725,7 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "104edb069ef2c150feca7f2bedd4e4ee6f8309f69fae4afb62f8c9643a7448a3",
+      "sha256": "937a8f3d876a0bfbffbbe16df29b94f400acc1022e3b3363e0d498e66aa5d65f",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -4773,11 +4773,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "d507600a26d0c9cb663803aed2d627013a6b2bb3d5a18a906c37333becb5c590",
+      "sha256": "733f49ffd0ab90c1003c9bb7cf72e9f188ab726c5892232c05781bcb4b085d02",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "bb8ea48ea4b6fab3f57db05e8b58200b5b99befcc110f114d46c8c1e9b4dde9c",
+      "sha256": "ec67cce5a09418af590503fef926210b60c7d805ad9e35069cc5da0f15c628e5",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
