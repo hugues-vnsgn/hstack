@@ -3267,7 +3267,7 @@
       },
       "previous_decision": {
         "disposition": "port with adaptation",
-        "reason": "Opus 5.5 at xhigh for code, prose and judgment and at high for trivial, swarm and verification work, panels with Fable 5.2, no role above xhigh, `unlimited` becomes `large`, and the `# defaults: 3` marker. Cursor slugs are translated to hStack's model IDs, a re-run reads an old `unlimited` as `large` and drops a `hardest tasks` line silently, and setup-hstack keeps its tiers, `.hstack/models.md` and its optional verification-skill offer. When an Orca variable is set, one line at the end of step 1 points to a reference that adds Orca's agents and models to detection, shows what runs for each role and flags a review line that has no seat on another vendor than the builder's. Original bytes preserved in the upstream provenance archive.",
+        "reason": "Opus 5.5 at xhigh for code, prose and judgment and at high for trivial, swarm and verification work, panels with Fable 5.2, no role above xhigh, `unlimited` becomes `large`, and the `# defaults: 3` marker. Cursor slugs are translated to hStack's model IDs, a re-run reads an old `unlimited` as `large` and drops a `hardest tasks` line silently, and setup-hstack keeps its tiers, `.hstack/models.md` and its optional verification-skill offer. Original bytes preserved in the upstream provenance archive.",
         "release_target": "unreleased-pstack-0.15.43",
         "destinations": [
           "plugin/skills/setup-hstack/SKILL.md"
