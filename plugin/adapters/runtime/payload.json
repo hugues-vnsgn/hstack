@@ -525,12 +525,12 @@
   "files": [
     {
       "path": ".claude-plugin/plugin.json",
-      "sha256": "ea0dddc0666b851ae071e6a063a981bb7220030dd9fd2f2079c1cf78c7cdde30",
+      "sha256": "ed7fc5efbee2ba22a44d39503f13ab6c9e5ea5ad56f56827bc1d29c9801d574a",
       "mode": "100644"
     },
     {
       "path": ".cursor-plugin/plugin.json",
-      "sha256": "8b27953c980f68ab79b60c9aa59a650f743a16cf5b531c99da7cbc237ee85d0a",
+      "sha256": "28649b04402967cac7d025316d69f2bf6501c7e42535baf070f075b3bd74f260",
       "mode": "100644"
     },
     {
