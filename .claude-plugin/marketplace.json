@@ -11,7 +11,7 @@
   "plugins": [
     {
       "name": "hstack",
-      "description": "Mobile routing, proof guidance and principles for hStack in Claude Code, Codex and Cursor.",
+      "description": "Mobile routing, proof guidance and principles for hStack in Claude Code, Codex, Cursor and Google Antigravity.",
       "source": "./plugin",
       "version": "0.5.14",
       "author": {

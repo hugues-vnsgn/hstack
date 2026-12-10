@@ -1,6 +1,6 @@
 # hStack
 
-hStack gives Claude Code, Codex and Cursor a set of workflows for investigating, changing and checking code. It adds optional guidance for Swift/iOS, Kotlin/Android, Kotlin Multiplatform (KMP) shared logic and Compose Multiplatform (CMP) shared UI. Your app stays in its own repository.
+hStack gives Claude Code, Codex, Cursor and Google Antigravity a set of workflows for investigating, changing and checking code. It adds optional guidance for Swift/iOS, Kotlin/Android, Kotlin Multiplatform (KMP) shared logic and Compose Multiplatform (CMP) shared UI. Your app stays in its own repository.
 
 Setup starts the code, prose and judgment roles on `claude-opus-5-5` at `xhigh`
 and runs review panels at `high`. No role runs above `xhigh`, and
@@ -123,6 +123,39 @@ remains unobserved. See the [upgrade instructions](docs/RELEASE-0.5.14.md#upgrad
 `hugues-mode` is unavailable or disabled, stop; direct-reading its body is
 not an invocation fallback. The [developer guide](docs/DEVELOPER-GUIDE.md#use-codex)
 explains the boundary and a first-task workflow.
+
+## Start with Google Antigravity
+
+The same `plugin/` folder is a native Google Antigravity plugin. It holds
+`.antigravity-plugin/plugin.json`, a root `hooks.json` and an `agents.json`. The
+`agy` CLI and the Antigravity desktop app share `~/.gemini/config/plugins/`, so
+one install serves both. Install from a checkout (replace the absolute path):
+
+```sh
+agy plugin validate "/absolute/path/to/hstack/plugin"
+agy plugin install "/absolute/path/to/hstack/plugin"
+```
+
+`validate` reports no error. It warns that Antigravity skips `agents/*.md` for
+the copies in `antigravity-agents/`, and that it never reads `hooks/hooks.json`.
+Both are by design, because those files serve Claude Code and Cursor. Reinstall
+from the checkout to update.
+
+If `agy plugin list` shows `hstack` with `Source: claude-code`, that copy came
+from `agy plugin import claude`. It runs no hStack hook, and it gives
+`hugues-agent` read-only tools. Run `agy plugin uninstall hstack` first, then
+install as above. Type `/hugues-mode` to start a run. The session-start hook
+sends every Antigravity session to the
+[Google Antigravity page](plugin/adapters/hosts/antigravity.md), which maps
+Claude Code's tools to Antigravity's.
+
+Status: on 2026-12-10, `agy` 1.5.27 on Windows loaded a renamed copy of this
+folder from a workspace's `.agents/plugins/` folder. Its hook ran through
+`cmd /c` and `sh`, and its message reached the model. Its `hugues-agent` copy
+listed `read_file`, `edit_file`, `write_file`, `run_command`, `manage_task` and
+`search_web`. Gaps: `agy plugin install` of this folder, the desktop app, macOS
+and Linux, a Windows machine without `sh` on `PATH`, the `/hugues-mode` and
+`/hstack:hugues-mode` commands, `invoke_subagent` dispatch, and a full run.
 
 ## Run hStack inside Orca
 
