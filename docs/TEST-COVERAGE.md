@@ -1,6 +1,6 @@
 # Python test roots and evidence limits
 
-The current candidate collects **681 top-level unittest cases**. One is a driver that
+The current candidate collects **685 top-level unittest cases**. One is a driver that
 separately executes **50 frozen 0.2.0 restoration cases**. Do not add the driver
 and its children as independent coverage, or describe historical passes as current
 native workflow proof. Subtests are not added to case totals.
@@ -8,7 +8,7 @@ native workflow proof. Subtests are not added to case totals.
 | Group | Collected cases | Evidence |
 |---|---:|---|
 | Historical 0.1.0 contracts | 131 | Unchanged SHA256-bound release archive |
-| Current checker, historical 0.1.0 fixtures | 52 | Explicit historical validation mode, package mutations, the Cursor manifest rules and the Google Antigravity manifest, hooks and agents rules, each with its own negative case, and the upstream-name guard |
+| Current checker, historical 0.1.0 fixtures | 56 | Explicit historical validation mode, package mutations, the Cursor manifest rules and the Google Antigravity manifest, Marketplace listing, hooks and agents rules, each with its own negative case, and the upstream-name guard |
 | Historical 0.2.0 restoration driver | 1 | Executes 50 cases inside a separate hash-bound archive |
 | Current source/provenance checks | 48 | test_upstream_sync (37), test_retained_provenance (11) |
 | Current installed adapters and regressions | 163 | test_host_adapters (138), test_review_regressions (12), test_rereview_regressions (13) |
@@ -22,11 +22,11 @@ native workflow proof. Subtests are not added to case totals.
 | Current UI adapter contracts | 7 | test_ui_motion; the router's UI route beside the mobile routes, every reference the adapter names shipping and leading back to the neutral rules, the motion, touch and keyboard review row, the shipped MIT notice and its adapted-file list, the Motion spring guard (a `duration` spring, or a `visualDuration` one without `bounce`) with the source's bad line as a positive control, the neutral and web references keeping their platform, one home per copied threshold, and no playbook routing to the adapter. Delivered-source contracts, not feel observations. |
 | Current UI worst-case contracts | 12 | test_ui_worst_case; the adapter's row naming the worst-case reference, the neutral rules, catalog, truncation policy and Broken, Ugly and Fragile report, content that moves with its Mis-tap, Jump and Jitter report and recording evidence, a SwiftUI and a Compose answer for each native need, each platform's syntax kept in its own section, the web block's list of what layout-shift measurement misses, one cause per web row, the switch and fixtures kept out of release builds, one home per copied value, no playbook or control-ui file naming the reference, the review lens's Worst-case data row, and the notice and ADR listing what was adapted and the source's report-then-stop rule left out. Delivered-source contracts, not layout or shift observations. |
 | Current UI variants and taste contracts | 8 | test_ui_variants_taste; the adapter's rows and applicability lines sending a Prototype run that compares UI directions to the variants reference and the user's UI corrections to the taste reference, never as an automatic end-of-run step, with the taste stop tied to reflect's gate and no playbook gaining one; the variants reference's direction count, one-variant display, fixed bottom-center switcher, keys and `?v=N` parameter, scratch-target native analog marked unobserved, neutral hand-off table and separate recommendation, cleanup limited to what the run created, and a reasonless pick becoming a question; the taste reference's five signals, user-made diffs only, the data rule, *inferred* reasons, class-level rules, a dated `<YYYY-MM-DD>` comment, the `AGENTS.md` or `CLAUDE.md` pointer, `prune`, an Approval section that links reflect, lists instruction-file edits, writes nothing unapproved, never commits or pushes, and writes nothing in an unattended run, recall's transcript lookup with no host folder hardcoded, and the structural-encoding link; both references named in the notice, ADR 0008, the installed inventory and the payload; the Prototype playbook at its pinned upstream bytes; reflect at its sealed receipt; and no playbook, reflect or recall naming either reference. Delivered-source contracts, not observed runs. |
-| Total collected | 681 | Current, mixed and historical scopes remain distinct |
+| Total collected | 685 | Current, mixed and historical scopes remain distinct |
 
 The [native setup-to-proof check](../tests/setup-proof.md) runs separately on an
 authorized Mac. Its real iOS UI tests and Claude sessions are not included in the
-681 Python cases. The opt-in CI workflow requires a provisioned native runner.
+685 Python cases. The opt-in CI workflow requires a provisioned native runner.
 The source maintenance workflow runs the README's five commands on pull requests
 and pushes to main; it does not run native host or device probes.
 
@@ -983,3 +983,13 @@ path with a quote survives both encoders, and the Claude Code call ignores `PLUG
 The host page test now lists `antigravity.md` under Agents, and the hosts index cap moved
 from 1750 to 1900 bytes. These are source checks. The `agy` 1.5.27 observations on Windows
 on 2026-12-10 are recorded on the Google Antigravity page.
+
+Antigravity Marketplace readiness adds four cases to `test_check_plugin`, so 56 sit in the
+checker group and 685 top-level cases collect. Each case gives one listing rule its own
+negative case. A `displayName` fails when it has no text, starts with Antigravity, Gemini,
+Claude or Cursor, or ends with Plugin or MCP. A `logo` fails when it is missing, absolute,
+outside `plugin/` or not an `.svg`, `.png`, `.jpg`, `.jpeg` or `.webp` file. The
+`suggestedPrompts` fail when they are not a list of one to three prompts with text. A missing
+`plugin/README.md` fails. The case that shows the current files pass now covers the three
+fields, the owner's logo and the plugin README. These are source checks. On 2026-12-10,
+`agy plugin validate` 1.5.27 on Windows reported no error and no logo note for this folder.
