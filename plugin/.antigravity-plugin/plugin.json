@@ -1,0 +1,25 @@
+{
+  "name": "hstack",
+  "displayName": "hStack",
+  "version": "0.5.14",
+  "description": "Routes each coding task to a playbook and ends it in checked evidence, with optional mobile guidance, in Claude Code, Codex, Cursor and Google Antigravity.",
+  "author": {
+    "name": "hugues-vnsgn"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/hugues-vnsgn/hstack",
+  "repository": "https://github.com/hugues-vnsgn/hstack",
+  "keywords": [
+    "mobile",
+    "swift",
+    "kotlin",
+    "kmp",
+    "compose-multiplatform"
+  ],
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/hugues-mode Fix the failing test and prove the fix",
+    "/hugues-mode Plan this feature, then build it in small verified steps",
+    "/hugues-help What can hStack do in this repository?"
+  ]
+}

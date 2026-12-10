@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# hStack host detection. Runs at session start in Claude Code.
+# hStack host detection. Runs at session start in Claude Code and in Google
+# Antigravity.
 #
 # A session in an ADE, or in an agent beyond Claude Code and Codex, needs the hosts
 # index before its first dispatch. Prose could not make that reliable: across rounds
@@ -28,7 +29,18 @@
 # unobserved, and that worker must read the Orca page, not the bot page. The token
 # is Orca's key to the bot tool relay, so the hook tests that it is set and never
 # prints, echoes or logs its value.
+#
+# Google Antigravity reads the plugin's root hooks.json, never hooks/hooks.json, and
+# that file runs `sh ./hooks/host-detect.sh antigravity`. Antigravity is an agent
+# with its own hosts page, so every Antigravity session gets the index, in an ADE or
+# not. Antigravity runs a hook from the plugin root, sets PLUGIN_ROOT rather than
+# CLAUDE_PLUGIN_ROOT, runs it through cmd /c on Windows, and parses its output
+# strictly: only `injectSteps` adds context there, and Claude's `hookSpecificOutput`
+# would add nothing. The script stays POSIX sh, because `sh` is what that command
+# names. An Orca bot runs Claude Code, so the bot chat branch is Claude Code's only.
 set -u
+
+host="${1:-claude}"
 
 pane=0
 if [ -n "${ORCA_TERMINAL_HANDLE:-}" ] || [ -n "${ORCA_PANE_KEY:-}" ] || [ -n "${ORCA_TAB_ID:-}" ]; then
@@ -39,37 +51,63 @@ if [ -n "${ORCA_BOT_TOOLS_TOKEN:-}" ]; then
     token=1
 fi
 
-if [ "$pane" = 0 ] && [ "$token" = 0 ]; then
-    exit 0
-fi
-bot_chat=0
-if [ "$token" = 1 ] && [ "$pane" = 0 ]; then
-    bot_chat=1
-fi
+if [ "$host" = antigravity ]; then
+    # Without the plugin root there is no absolute index path to name, so the
+    # hook says nothing rather than naming one guessed from the working directory.
+    plugin_root="${PLUGIN_ROOT:-}"
+    if [ -z "$plugin_root" ]; then
+        exit 0
+    fi
+    index="${plugin_root}/adapters/hosts/README.md"
+    opening="This session runs in Google Antigravity."
+    if [ "$pane" = 1 ]; then
+        opening="This session runs in Google Antigravity, in an ADE."
+    fi
+    message="${opening} Before your first dispatch, read ${index} in full, then read the page of the first ADE or agent in its lists whose detection test is true. A session that matches no line reads no page."
+else
+    if [ "$pane" = 0 ] && [ "$token" = 0 ]; then
+        exit 0
+    fi
+    bot_chat=0
+    if [ "$token" = 1 ] && [ "$pane" = 0 ]; then
+        bot_chat=1
+    fi
 
-# Without the plugin root there is no absolute index path to name, so the hook
-# says nothing rather than naming one guessed from the working directory.
-if [ -z "${CLAUDE_PLUGIN_ROOT:-}" ]; then
-    exit 0
-fi
+    # Without the plugin root there is no absolute index path to name, so the hook
+    # says nothing rather than naming one guessed from the working directory.
+    if [ -z "${CLAUDE_PLUGIN_ROOT:-}" ]; then
+        exit 0
+    fi
 
-# The plugin root is a filesystem path, so it may hold a quote or a backslash.
-# It goes through a JSON encoder, because a hand-built string breaks the moment
-# the path does.
-index="${CLAUDE_PLUGIN_ROOT}/adapters/hosts/README.md"
-message="This session runs in an ADE. Before your first dispatch, read ${index} in full, then read the page of the first ADE or agent in its lists whose detection test is true. A session that matches no line reads no page."
-if [ "$bot_chat" = 1 ]; then
-    mode="${CLAUDE_PLUGIN_ROOT}/skills/hugues-mode/SKILL.md"
-    message="${message} This is an Orca bot chat. For any code task, read ${mode} in full before anything else."
+    # The plugin root is a filesystem path, so it may hold a quote or a backslash.
+    # It goes through a JSON encoder, because a hand-built string breaks the moment
+    # the path does.
+    index="${CLAUDE_PLUGIN_ROOT}/adapters/hosts/README.md"
+    message="This session runs in an ADE. Before your first dispatch, read ${index} in full, then read the page of the first ADE or agent in its lists whose detection test is true. A session that matches no line reads no page."
+    if [ "$bot_chat" = 1 ]; then
+        mode="${CLAUDE_PLUGIN_ROOT}/skills/hugues-mode/SKILL.md"
+        message="${message} This is an Orca bot chat. For any code task, read ${mode} in full before anything else."
+    fi
 fi
 
 # Run python3 rather than look it up: Windows puts a Microsoft Store stub named
 # python3 on PATH, which `command -v` finds and which exits 49 when run.
 if python3 -c '' >/dev/null 2>&1; then
-    python3 -c 'import json,sys; print(json.dumps({"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":sys.argv[1]}}))' "$message"
+    python3 -c '
+import json, sys
+host, text = sys.argv[1], sys.argv[2]
+if host == "antigravity":
+    output = {"injectSteps": [{"systemMessage": {"systemMessage": text}}]}
+else:
+    output = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}
+print(json.dumps(output))' "$host" "$message"
 else
     # No JSON encoder on the host. Escape the two characters a path may hold
     # that JSON reserves, and the control characters a path cannot.
     escaped=$(printf '%s' "$message" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr -d '\000-\037')
-    printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' "$escaped"
+    if [ "$host" = antigravity ]; then
+        printf '{"injectSteps":[{"systemMessage":{"systemMessage":"%s"}}]}\n' "$escaped"
+    else
+        printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' "$escaped"
+    fi
 fi

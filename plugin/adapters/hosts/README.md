@@ -2,7 +2,7 @@
 
 [host-workers.md](../host-workers.md) sends you here when an Orca variable named below is set, `t3-code` tools are listed, or the agent is omp. Read this once. Run each list's detection test, read the page of the first match, and go on under host.md when none matches.
 
-Unobserved: omp matches at dispatch, not its first tool call, so an omp agent that never dispatches reads no page. Codex's `shell_environment_policy` may strip `ORCA_TERMINAL_HANDLE` in Orca. Every process an Orca pane starts inherits it. A Claude Code hook also sends you here.
+Unobserved: omp matches at dispatch, not its first tool call, so an omp agent that never dispatches reads no page. Codex's `shell_environment_policy` may strip `ORCA_TERMINAL_HANDLE` in Orca. Every process an Orca pane starts inherits it. A Claude Code or Antigravity hook also sends you here.
 
 ## Shared ADE rule
 
@@ -15,6 +15,7 @@ Each agent or ADE gets one page, `<name>.md`, with one table `| Row | Mechanics 
 ## Agents
 
 - [Cursor](cursor.md): you are running in the Cursor IDE.
+- [Google Antigravity](antigravity.md): you are running in the `agy` CLI or the Antigravity app.
 
 ## ADEs
 

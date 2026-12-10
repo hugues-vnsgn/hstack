@@ -27,7 +27,7 @@ The command prints one JSON object with `status`, `response`, `usage` and `conve
 
 ## When hStack runs inside agy
 
-`agy`'s own agent tool is then the native one. Pass it the alternative's Neon, Carbon or Hydrogen id when its schema lists one. Otherwise run the command above. hStack has not observed `agy`'s agent tool.
+`agy`'s own agent tool, `invoke_subagent`, is then the native one. Pass it the alternative's Neon, Carbon or Hydrogen id when its schema lists one. Otherwise run the command above. hStack has not observed `invoke_subagent`'s arguments.
 
 ## What was observed
 

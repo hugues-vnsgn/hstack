@@ -524,13 +524,23 @@
   },
   "files": [
     {
+      "path": ".antigravity-plugin/plugin.json",
+      "sha256": "dae51d51a7cf5bfa40878df7a0c50aaae17d98fac361cdc489c98866f8ab685b",
+      "mode": "100644"
+    },
+    {
       "path": ".claude-plugin/plugin.json",
-      "sha256": "ed7fc5efbee2ba22a44d39503f13ab6c9e5ea5ad56f56827bc1d29c9801d574a",
+      "sha256": "d4fb48c9e91cf7bf687527adef3501fa42a2e24712387d747cc6487abbabaf15",
       "mode": "100644"
     },
     {
       "path": ".cursor-plugin/plugin.json",
-      "sha256": "28649b04402967cac7d025316d69f2bf6501c7e42535baf070f075b3bd74f260",
+      "sha256": "dde08f052ab1b3c8cafa82b050d438f9ba368a6877641d35297116fe41ca353f",
+      "mode": "100644"
+    },
+    {
+      "path": "README.md",
+      "sha256": "4987a4b1887cfe0242375d361a9cfc4ac28b53919cc15c856cb5fb336a3af1c6",
       "mode": "100644"
     },
     {
@@ -540,7 +550,7 @@
     },
     {
       "path": "adapters/host-agy.md",
-      "sha256": "5e03b195b1f02a1be01702ece9b8555d41ad8c96275329a30b29950ac248b12d",
+      "sha256": "e505e6ac751e6194e7174493c30999b6241694739759d02e285241e4ddd64e6b",
       "mode": "100644"
     },
     {
@@ -590,7 +600,12 @@
     },
     {
       "path": "adapters/hosts/README.md",
-      "sha256": "3a47e3381491dad5046888b41ad566e2818b649eabc79a6e64eec5d47867a6d4",
+      "sha256": "3374a119436980b9693595cc17afb57a49b16b8beb0aa9f62abf9599221d4916",
+      "mode": "100644"
+    },
+    {
+      "path": "adapters/hosts/antigravity.md",
+      "sha256": "920642e3243403026247320b356178418aa8696a79dc295807227fbf11902d77",
       "mode": "100644"
     },
     {
@@ -654,6 +669,11 @@
       "mode": "100644"
     },
     {
+      "path": "agents.json",
+      "sha256": "9c47efd74887e89d7243cdf5c6e1661865fd5a1b8e5736fe0e4cf3d04c03e19b",
+      "mode": "100644"
+    },
+    {
       "path": "agents/hugues-agent.md",
       "sha256": "41723281e7293e3f3428211f1e3299b6676140ed57b1b21b979d01f252ff1432",
       "mode": "100644"
@@ -664,13 +684,33 @@
       "mode": "100644"
     },
     {
+      "path": "antigravity-agents/hugues-agent.md",
+      "sha256": "ee32d1be70f965f158e3182c5245b6de32170917357fba476b81784cf7299db2",
+      "mode": "100644"
+    },
+    {
+      "path": "antigravity-agents/hugues-comment-sicko.md",
+      "sha256": "06e5a7440a561be38b3bdbd30bd176d795fab3e0142e4481233308559bb59b96",
+      "mode": "100644"
+    },
+    {
+      "path": "assets/logo.svg",
+      "sha256": "e035a199cb2ae0cbc2a49b797368b4225027e09e724c8740a6ea3eac143650dd",
+      "mode": "100644"
+    },
+    {
+      "path": "hooks.json",
+      "sha256": "92115b476d68054f33579fb0896b83803e9f3639e3163faa102f8a608ed03c34",
+      "mode": "100644"
+    },
+    {
       "path": "hooks/hooks.json",
       "sha256": "d2b31d1f0568700ebdbe8e840b6b0b6f656a1b2c484362eb3d9707e54f98f899",
       "mode": "100644"
     },
     {
       "path": "hooks/host-detect.sh",
-      "sha256": "48340a8a1be9a237de44ca4ea9506915f89f5c18f2e9e29ad0dee856433d0190",
+      "sha256": "03889e00ac67b57848522669c8ad44cf387a4bd94c3d4166d4761ad0440e42c5",
       "mode": "100755"
     },
     {

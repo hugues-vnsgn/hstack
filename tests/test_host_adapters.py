@@ -1479,6 +1479,7 @@ HOST_PAGES = {
     'orca-bot.md': HostPage(listing='ADEs', skip_only=['task DAGs', 'decision gates', 'coordinator loop',
                                                        'automations', 'orca artifacts', 'bot new-chat']),
     'cursor.md': HostPage(listing='Agents', skip_only=[]),
+    'antigravity.md': HostPage(listing='Agents', skip_only=[]),
 }
 HARNESS_MEMBER = 'pstack/docs/harness/claude-code.md'
 
@@ -1935,7 +1936,9 @@ class HostAdapterShape(unittest.TestCase):
     def test_host_pages_follow_the_page_shape_and_the_index_lists_them(self):
         directory = ROOT / 'plugin/adapters/hosts'
         readme = (directory / 'README.md').read_text()
-        self.assertLessEqual(len(readme.encode()), 1750)
+        # 1750 held three pages. Google Antigravity's line and the hook sentence that names
+        # it cost 112 bytes, so the cap moved to 1900.
+        self.assertLessEqual(len(readme.encode()), 1900)
         self.assertIn(', '.join(HOST_PAGE_ROWS), readme)
         pages = sorted(path.name for path in directory.glob('*.md') if path.name != 'README.md')
         self.assertEqual(host_index_errors(readme, pages), [])
@@ -2447,6 +2450,103 @@ class HostDetectionHook(unittest.TestCase):
             for line in self.HOOK.read_text().splitlines():
                 if self.BOT_VARIABLE in line and not line.lstrip().startswith('#'):
                     self.assertIn('[ -n "${ORCA_BOT_TOOLS_TOKEN:-}" ]', line)
+
+    AGY_MANIFEST = ROOT / 'plugin/hooks.json'
+    AGY_OPENING = 'This session runs in Google Antigravity'
+
+    def run_agy_hook(self, env=None, root=None):
+        # Antigravity runs the root hooks.json command, `sh ./hooks/host-detect.sh
+        # antigravity`, from the plugin root with PLUGIN_ROOT set and no
+        # CLAUDE_PLUGIN_ROOT. `sh` is dash on the CI runner, so the script stays POSIX.
+        environment = dict(os.environ)
+        for name in (*self.ORCA_VARIABLES, self.BOT_VARIABLE, 'CLAUDE_PLUGIN_ROOT', 'PLUGIN_ROOT'):
+            environment.pop(name, None)
+        if root != '':
+            environment['PLUGIN_ROOT'] = str(root or ROOT / 'plugin')
+        environment.update(env or {})
+        return subprocess.run(['sh', './hooks/host-detect.sh', 'antigravity'], capture_output=True, text=True,
+                              env=environment, cwd=ROOT / 'plugin')
+
+    def agy_context(self, result):
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, '')
+        # Antigravity parses hook output strictly, so the one accepted key is the whole object.
+        payload = json.loads(result.stdout)
+        self.assertEqual(list(payload), ['injectSteps'])
+        self.assertEqual(len(payload['injectSteps']), 1)
+        return payload['injectSteps'][0]['systemMessage']['systemMessage']
+
+    def test_antigravity_runs_the_same_script_from_its_root_hooks_file(self):
+        manifest = json.loads(self.AGY_MANIFEST.read_text())
+        self.assertEqual(list(manifest), ['hstack'])
+        self.assertEqual(list(manifest['hstack']), ['SessionStart'])
+        (hook,) = manifest['hstack']['SessionStart']
+        self.assertEqual(hook['command'], 'sh ./hooks/host-detect.sh antigravity')
+        # Antigravity sets PLUGIN_ROOT in the environment and never substitutes it into
+        # the command, and it runs the command from the plugin root.
+        self.assertNotIn('PLUGIN_ROOT', hook['command'])
+        self.assertTrue((ROOT / 'plugin' / hook['command'].split()[1]).is_file())
+        self.assertGreaterEqual(hook['timeout'], 1)
+
+    def test_every_antigravity_session_gets_the_index(self):
+        index = str(ROOT / 'plugin/adapters/hosts/README.md')
+        with self.subTest('outside an ADE'):
+            context = self.agy_context(self.run_agy_hook())
+            self.assertTrue(context.startswith(self.AGY_OPENING + '. Before your first dispatch'), context)
+            self.assertIn(index, context)
+        for name in self.ORCA_VARIABLES:
+            with self.subTest('in an Orca pane', variable=name):
+                context = self.agy_context(self.run_agy_hook({name: 'probe-value'}))
+                self.assertTrue(context.startswith(self.AGY_OPENING + ', in an ADE.'), context)
+                self.assertIn(index, context)
+        with self.subTest('the bot chat branch is Claude Code only'):
+            context = self.agy_context(self.run_agy_hook({self.BOT_VARIABLE: self.BOT_SECRET}))
+            self.assertNotIn(self.BOT_SECRET, context)
+            self.assertNotIn('hugues-mode', context)
+            self.assertNotIn('bot chat', context)
+
+    def test_the_antigravity_door_names_the_index_only_and_grants_no_authority(self):
+        context = self.agy_context(self.run_agy_hook()).replace(str(ROOT / 'plugin'), '')
+        for page in ['hosts/antigravity.md', 'hosts/orca.md', 'hosts/orca-bot.md', 'hosts/cursor.md']:
+            with self.subTest(page=page):
+                self.assertNotIn(page, context)
+        for word in ['must', 'required', 'never', 'shall', 'only', 'always', 'mandatory',
+                     'approve', 'permission', 'allow', 'gate', 'block']:
+            with self.subTest(word=word):
+                self.assertNotIn(word, context.lower())
+
+    def test_antigravity_without_a_plugin_root_gets_no_output(self):
+        result = self.run_agy_hook({'ORCA_TERMINAL_HANDLE': 'probe-value'}, root='')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, '')
+        self.assertEqual(result.stderr, '')
+
+    def test_a_windows_plugin_root_survives_both_encoders(self):
+        # Antigravity hands a Windows hook a backslash path. The fake python3 forces
+        # the sed fallback, which is the encoder on a Windows machine whose python3
+        # is the Microsoft Store stub.
+        root = 'C:\\Users\\we"ird\\hstack'
+        with tempfile.TemporaryDirectory() as stub_dir:
+            stub = Path(stub_dir) / 'python3'
+            stub.write_text('#!/bin/sh\nexit 49\n')
+            stub.chmod(0o755)
+            for encoder, extra in [('python3', {}),
+                                   ('the sed fallback', {'PATH': stub_dir + os.pathsep + os.environ['PATH']})]:
+                with self.subTest(encoder=encoder):
+                    context = self.agy_context(self.run_agy_hook(extra, root=root))
+                    self.assertIn(root + '/adapters/hosts/README.md', context)
+                    self.assertNotIn('hookSpecificOutput', context)
+
+    def test_the_claude_hook_ignores_an_antigravity_plugin_root(self):
+        # A host that sets PLUGIN_ROOT but passes no argument keeps Claude Code's
+        # behavior: no Orca variable, no output.
+        environment = dict(os.environ)
+        for name in (*self.ORCA_VARIABLES, self.BOT_VARIABLE, 'CLAUDE_PLUGIN_ROOT'):
+            environment.pop(name, None)
+        environment['PLUGIN_ROOT'] = str(ROOT / 'plugin')
+        result = subprocess.run([str(self.HOOK)], capture_output=True, text=True, env=environment)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, '')
 
     def test_the_written_check_stays_for_the_hosts_that_load_no_hook(self):
         workers = (ROOT / 'plugin/adapters/host-workers.md').read_text()

@@ -194,6 +194,93 @@ if not historical:
         if target and not target.is_dir():
             fail(f'cursor plugin {field}: expected directory')
 
+# Google Antigravity reads its own manifest from `.antigravity-plugin/plugin.json`,
+# hooks only from the plugin's root `hooks.json`, and agents from `agents/` plus the
+# folders a root `agents.json` names, where a named folder wins over `agents/` for an
+# agent of the same name. `agy plugin validate` 1.5.27 reported exactly that.
+AGY_HOOK_COMMAND = 'sh ./hooks/host-detect.sh antigravity'
+AGY_AGENT_TOOLS = '[read_file, edit_file, write_file, run_command, manage_task, search_web]'
+if not historical:
+    agy_plugin = load(root / 'plugin/.antigravity-plugin/plugin.json')
+    # Antigravity's schema takes the author as a string or an object; the object
+    # keeps the one identity check the other manifests use.
+    for field in ('name', 'version', 'description', 'author', 'license', 'keywords'):
+        if agy_plugin.get(field) != standard.get(field):
+            fail(f'antigravity plugin: {field} differs from the Claude manifest')
+    # `skills/` is the default folder, and Antigravity has no agents field.
+    # `$schema` would switch its loader to the portable Agent Plugins layout.
+    # Only the Antigravity Marketplace shows a display name, a logo and prompts.
+    AGY_FIELDS = (allowed - {'skills', 'agents'}) | {'displayName', 'logo', 'suggestedPrompts'}
+    if set(agy_plugin) - AGY_FIELDS:
+        fail('antigravity plugin: unsupported fields ' + ', '.join(sorted(set(agy_plugin) - AGY_FIELDS)))
+    # The Marketplace listing rules in https://antigravity.google/docs/build-plugins.md.
+    title = agy_plugin.get('displayName')
+    title = title.strip() if isinstance(title, str) else ''
+    if not title or re.match(r'(antigravity|gemini|claude|cursor)', title, re.I) \
+            or re.search(r'(plugin|mcp)\Z', title, re.I):
+        fail('antigravity plugin: expected a displayName with no Antigravity, Gemini, Claude or Cursor prefix '
+             'and no Plugin or MCP suffix')
+    logo = agy_plugin.get('logo')
+    image = local(root / 'plugin', './' + logo, 'antigravity plugin logo') \
+        if isinstance(logo, str) and not logo.startswith('/') else None
+    if not image or not image.is_file() or image.suffix not in {'.svg', '.png', '.jpg', '.jpeg', '.webp'}:
+        fail('antigravity plugin: expected logo to name an .svg, .png, .jpg, .jpeg or .webp file inside plugin/')
+    prompts = agy_plugin.get('suggestedPrompts')
+    if not isinstance(prompts, list) or not 1 <= len(prompts) <= 3 \
+            or not all(isinstance(prompt, str) and prompt.strip() for prompt in prompts):
+        fail('antigravity plugin: expected 1 to 3 suggestedPrompts, each with text')
+    if not (root / 'plugin/README.md').is_file():
+        fail('antigravity plugin: missing plugin/README.md, which the Marketplace shows before install')
+    for shadow in ('plugin/plugin.json', 'plugin/.gemini-plugin/plugin.json'):
+        if (root / shadow).exists():
+            fail(f'antigravity plugin: {shadow} competes with .antigravity-plugin/plugin.json')
+
+    agy_hooks = load(root / 'plugin/hooks.json')
+    group = agy_hooks.get('hstack') if set(agy_hooks) == {'hstack'} else None
+    starts = group.get('SessionStart') if isinstance(group, dict) and set(group) == {'SessionStart'} else None
+    if not isinstance(starts, list) or len(starts) != 1 or not isinstance(starts[0], dict):
+        fail('antigravity hooks: expected one hstack SessionStart command')
+    else:
+        hook = starts[0]
+        if hook.get('type') != 'command' or hook.get('command') != AGY_HOOK_COMMAND:
+            fail(f'antigravity hooks: expected the command {AGY_HOOK_COMMAND}')
+        if not isinstance(hook.get('timeout'), int) or hook['timeout'] < 1:
+            fail('antigravity hooks: expected a timeout')
+
+    agy_agents = load(root / 'plugin/agents.json')
+    entries = agy_agents.get('entries')
+    if set(agy_agents) != {'entries'} or not isinstance(entries, list) or len(entries) != 1 \
+            or not isinstance(entries[0], dict) or set(entries[0]) != {'path'}:
+        fail('antigravity agents: expected one entries path')
+    else:
+        folder = local(root / 'plugin', './' + str(entries[0]['path']), 'antigravity agents')
+        claude_agents = {p.name: p for p in (root / 'plugin/agents').glob('*.md')}
+        agy_files = {p.name: p for p in folder.glob('*.md')} if folder and folder.is_dir() else {}
+        if folder and set(agy_files) != set(claude_agents):
+            fail('antigravity agents: expected one Antigravity file per agent in agents/')
+        frontmatter = re.compile(r'\A---\n(.*?)\n---\n', re.S)
+        for name in sorted(set(agy_files) & set(claude_agents)):
+            agy_text, claude_text = agy_files[name].read_text(), claude_agents[name].read_text()
+            agy_head, claude_head = frontmatter.match(agy_text), frontmatter.match(claude_text)
+            if not agy_head or not claude_head:
+                fail(f'antigravity agents: {name} has no frontmatter')
+                continue
+            # The body is the agent's prompt, so the two hosts must run the same one.
+            if agy_text[agy_head.end():] != claude_text[claude_head.end():]:
+                fail(f'antigravity agents: {name} body differs from agents/{name}')
+            agy_fields = dict(line.split(': ', 1) for line in agy_head[1].splitlines())
+            claude_fields = dict(line.split(': ', 1) for line in claude_head[1].splitlines())
+            for field in ('name', 'description'):
+                if agy_fields.get(field) != claude_fields.get(field):
+                    fail(f'antigravity agents: {name} {field} differs from agents/{name}')
+            # An Antigravity agent with no tools list gets a small read-only set, so
+            # a code delegate needs the list. Claude Code would read the same field
+            # as its own allowlist, which is why the two files are separate.
+            if agy_fields.get('tools') != AGY_AGENT_TOOLS:
+                fail(f'antigravity agents: {name} expected tools {AGY_AGENT_TOOLS}')
+            if 'tools' in claude_fields:
+                fail(f'agents: {name} sets tools, which Claude Code reads as an allowlist')
+
 skill_dirs = standard.get('skills')
 if isinstance(skill_dirs, str):
     skill_dirs = [skill_dirs]

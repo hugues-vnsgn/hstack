@@ -35,7 +35,8 @@ jobs:
           version = os.environ['VERSION']
           found = {}
           for path in ['.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json',
-                       'plugin/.claude-plugin/plugin.json', 'plugin/.cursor-plugin/plugin.json']:
+                       'plugin/.claude-plugin/plugin.json', 'plugin/.cursor-plugin/plugin.json',
+                       'plugin/.antigravity-plugin/plugin.json']:
               def walk(node):
                   if isinstance(node, dict):
                       for key, value in node.items():
@@ -47,7 +48,7 @@ jobs:
                           walk(value)
               walk(json.load(open(path)))
           wrong = {path: values for path, values in found.items() if set(values) != {version}}
-          if len(found) != 4 or wrong:
+          if len(found) != 5 or wrong:
               sys.exit(f'manifest versions differ from {version}: {wrong or found}')
           EOF
           test -s "docs/RELEASE-$VERSION.md" || { echo "missing docs/RELEASE-$VERSION.md"; exit 1; }

@@ -1,0 +1,53 @@
+# hStack
+
+hStack matches each coding task to a playbook, such as Investigation, Bug fix, Feature or Refactoring. The playbook runs the task in steps and ends it in evidence you can check, such as a passing test, a measured number or a reviewed diff.
+
+## Start a run
+
+Type `/hugues-mode` and then the task:
+
+```text
+/hugues-mode Fix the failing test and prove the fix
+```
+
+Type `/hugues-help` to ask what hStack can do in the current repository.
+
+## What the plugin adds
+
+- 64 skills. `hugues-mode` picks the playbook, and the playbook reads the other skills when a step needs them. Guidance for Swift, Kotlin, Kotlin Multiplatform and Compose Multiplatform loads only for a mobile task.
+- Two agents. `hugues-agent` writes code for one step of a run. `hugues-comment-sicko` deletes needless comments from a diff and flags the code that needs a rename or a redesign instead.
+- One session-start hook, described below.
+
+## What the hook does
+
+At session start, Antigravity runs `sh ./hooks/host-detect.sh antigravity` from the plugin folder. The script adds one message to the session. The message says that the session runs in Google Antigravity and names the hosts index to read before the first dispatch. The index sends the session to the Google Antigravity page, which maps Claude Code's tool names to Antigravity's. The hook changes no file and adds no step to a run.
+
+## Install
+
+To install from a checkout of the repository, replace the absolute path:
+
+```sh
+agy plugin validate "/absolute/path/to/hstack/plugin"
+agy plugin install "/absolute/path/to/hstack/plugin"
+```
+
+To install from GitHub:
+
+```sh
+agy plugin install https://github.com/hugues-vnsgn/hstack/tree/main/plugin
+```
+
+`validate` reports no error and three warnings. Antigravity skips the two files in `agents/` for their copies in `antigravity-agents/`, and it never reads `hooks/hooks.json`. Those files serve Claude Code and Cursor.
+
+If `agy plugin list` shows `hstack` with `Source: claude-code`, that copy came from `agy plugin import claude` and runs no hStack hook. Run `agy plugin uninstall hstack`, then install as above.
+
+## Status
+
+On 2026-12-10, `agy` 1.5.27 on Windows validated this folder. It also loaded a renamed copy of the folder from a workspace, ran the hook and gave `hugues-agent` its tools. Both install commands installed 64 skills, two agents and one hook into a clean profile, the GitHub one from a branch of this repository. The Antigravity desktop app, macOS, Linux and a full run are unobserved.
+
+## More
+
+- The [repository README](https://github.com/hugues-vnsgn/hstack#readme) covers every host, setup and the mobile adapter.
+- The [Google Antigravity page](adapters/hosts/antigravity.md) lists what hStack has observed in Antigravity and what it has not.
+
+hStack is released under the MIT license.

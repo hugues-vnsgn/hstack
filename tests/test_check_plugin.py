@@ -13,6 +13,7 @@ import seal_payload
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKER = ROOT / 'scripts/check-plugin.sh'
+AGY_MANIFEST = 'plugin/.antigravity-plugin/plugin.json'
 
 
 class PackageChecks(unittest.TestCase):
@@ -368,6 +369,122 @@ class CursorManifestChecks(unittest.TestCase):
         reference.unlink()
         seal_payload.seal(self.repo, accept=['plugin/skills/setup-hstack/references/cursor-models.md'])
         self.assert_rejected('broken local link')
+
+
+class AntigravityManifestChecks(unittest.TestCase):
+    """Google Antigravity loads the same plugin folder through its own manifest,
+    its root hooks.json and its agents.json. Each rule gets a negative test."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix='hstack-antigravity-manifest-')
+        self.addCleanup(temp.cleanup)
+        self.repo = Path(temp.name) / 'package'
+        shutil.copytree(ROOT, self.repo, ignore=shutil.ignore_patterns('.git', '__pycache__', 'planning'))
+
+    def run_check(self):
+        return subprocess.run([sys.executable, str(ROOT / 'scripts/check_plugin.py'), str(self.repo)],
+                              text=True, capture_output=True)
+
+    def assert_rejected(self, diagnostic):
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(diagnostic, result.stderr)
+        self.assertNotIn('Traceback', result.stderr)
+
+    def change_json(self, relative, change):
+        file = self.repo / relative
+        data = json.loads(file.read_text())
+        change(data)
+        file.write_text(json.dumps(data, indent=2))
+
+    def change_text(self, relative, old, new):
+        file = self.repo / relative
+        text = file.read_text()
+        self.assertIn(old, text)
+        file.write_text(text.replace(old, new, 1))
+
+    def test_the_current_antigravity_files_pass(self):
+        result = self.run_check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_an_identity_drift_from_the_claude_manifest_is_rejected(self):
+        for field, value in [('name', 'other'), ('version', '9.9.9'), ('description', 'another'),
+                             ('author', 'hugues-vnsgn'), ('license', 'Apache-2.0'), ('keywords', ['mobile'])]:
+            with self.subTest(field=field):
+                self.setUp()
+                self.change_json('plugin/.antigravity-plugin/plugin.json', lambda m: m.update({field: value}))
+                self.assert_rejected(f'antigravity plugin: {field} differs from the Claude manifest')
+
+    def test_a_schema_skills_or_agents_field_is_rejected(self):
+        for field, value in [('$schema', 'https://agent-plugins.org/schema.json'), ('skills', './skills/'),
+                             ('agents', './agents/')]:
+            with self.subTest(field=field):
+                self.setUp()
+                self.change_json('plugin/.antigravity-plugin/plugin.json', lambda m: m.update({field: value}))
+                self.assert_rejected('antigravity plugin: unsupported fields ' + field)
+
+    def test_a_competing_manifest_is_rejected(self):
+        for shadow in ('plugin/plugin.json', 'plugin/.gemini-plugin/plugin.json'):
+            with self.subTest(shadow=shadow):
+                self.setUp()
+                target = self.repo / shadow
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(self.repo / 'plugin/.antigravity-plugin/plugin.json', target)
+                self.assert_rejected(f'antigravity plugin: {shadow} competes')
+
+    def test_a_display_name_the_marketplace_refuses_is_rejected(self):
+        for title in [None, ' ', 'Antigravity hStack', 'gemini hStack', 'Claude hStack', 'Cursor hStack',
+                      'hStack Plugin', 'hStack MCP']:
+            with self.subTest(title=title):
+                self.change_json(AGY_MANIFEST, lambda m: m.update(displayName=title))
+                self.assert_rejected('antigravity plugin: expected a displayName')
+
+    def test_a_logo_outside_the_plugin_or_of_another_type_is_rejected(self):
+        for logo in [None, 'assets/missing.svg', '/assets/logo.svg', '../README.md', 'hooks.json']:
+            with self.subTest(logo=logo):
+                self.change_json(AGY_MANIFEST, lambda m: m.update(logo=logo))
+                self.assert_rejected('antigravity plugin: expected logo')
+
+    def test_suggested_prompts_beyond_three_or_without_text_are_rejected(self):
+        for prompts in [None, 'Fix the test', [], ['a', 'b', 'c', 'd'], ['  '], [7]]:
+            with self.subTest(prompts=prompts):
+                self.change_json(AGY_MANIFEST, lambda m: m.update(suggestedPrompts=prompts))
+                self.assert_rejected('antigravity plugin: expected 1 to 3 suggestedPrompts')
+
+    def test_a_missing_plugin_readme_is_rejected(self):
+        (self.repo / 'plugin/README.md').unlink()
+        self.assert_rejected('antigravity plugin: missing plugin/README.md')
+
+    def test_a_hook_that_drops_the_host_argument_or_the_timeout_is_rejected(self):
+        hook = lambda m: m['hstack']['SessionStart'][0]
+        self.change_json('plugin/hooks.json', lambda m: hook(m).update(command='sh ./hooks/host-detect.sh'))
+        self.assert_rejected('antigravity hooks: expected the command sh ./hooks/host-detect.sh antigravity')
+        self.setUp()
+        self.change_json('plugin/hooks.json', lambda m: hook(m).pop('timeout'))
+        self.assert_rejected('antigravity hooks: expected a timeout')
+        self.setUp()
+        # Claude Code's shape loads in Antigravity as one hook named `hooks`.
+        shutil.copy(self.repo / 'plugin/hooks/hooks.json', self.repo / 'plugin/hooks.json')
+        self.assert_rejected('antigravity hooks: expected one hstack SessionStart command')
+
+    def test_an_antigravity_agent_that_drifts_from_its_claude_agent_is_rejected(self):
+        agent = 'plugin/antigravity-agents/hugues-agent.md'
+        self.change_text(agent, 'Apply [host invocation and authority]', 'Apply [host authority]')
+        self.assert_rejected('antigravity agents: hugues-agent.md body differs from agents/hugues-agent.md')
+        self.setUp()
+        self.change_text(agent, 'description: Delegate subagent', 'description: A subagent')
+        self.assert_rejected('antigravity agents: hugues-agent.md description differs')
+        self.setUp()
+        self.change_text(agent, ', run_command', '')
+        self.assert_rejected('antigravity agents: hugues-agent.md expected tools')
+        self.setUp()
+        (self.repo / 'plugin/antigravity-agents/hugues-comment-sicko.md').unlink()
+        self.assert_rejected('antigravity agents: expected one Antigravity file per agent in agents/')
+
+    def test_a_tools_line_in_a_claude_agent_is_rejected(self):
+        self.change_text('plugin/agents/hugues-agent.md', 'model: inherit\n',
+                         'model: inherit\ntools: [read_file]\n')
+        self.assert_rejected('agents: hugues-agent.md sets tools')
 
 
 if __name__ == '__main__':
