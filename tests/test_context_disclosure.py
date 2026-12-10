@@ -132,9 +132,12 @@ class ContextDisclosure(unittest.TestCase):
             # The Orca door stays the only dispatch-time door in the workers adapter. The
             # Cursor page is a host door: host.md names it for a Cursor session, and the
             # workers adapter names it for the Cursor agent and field meanings. A session
-            # on another host reads the line and nothing under hosts/.
-            self.assertEqual([path for path, _ in references],
-                             ['plugin/adapters/host-workers.md',
+            # on another host reads the line and nothing under hosts/. The plugin README is
+            # the page a person reads in the Antigravity Marketplace, and no skill or
+            # adapter links to it.
+            self.assertEqual(sorted(path for path, _ in references),
+                             ['plugin/README.md',
+                              'plugin/adapters/host-workers.md',
                               'plugin/adapters/host-workers.md',
                               'plugin/adapters/host-workers.md',
                               'plugin/adapters/host.md'])
@@ -144,6 +147,9 @@ class ContextDisclosure(unittest.TestCase):
                               'In Cursor, read [hosts/cursor.md](hosts/cursor.md) for the field meanings.'])
             self.assertEqual([line for path, line in references if path == 'plugin/adapters/host.md'],
                              ['In Cursor, read [hosts/cursor.md](hosts/cursor.md) before the first tool call.'])
+            self.assertEqual([line for path, line in references if path == 'plugin/README.md'],
+                             ['- The [Google Antigravity page](adapters/hosts/antigravity.md) lists what hStack '
+                              'has observed in Antigravity and what it has not.'])
             measured = measure_context.measure(ROOT)
             for name, profile in measured['scenarios'].items():
                 self.assertEqual([p for p in profile['candidate']['paths'] if '/hosts/' in p], [], name)

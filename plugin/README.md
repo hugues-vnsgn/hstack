@@ -20,7 +20,7 @@ Type `/hugues-help` to ask what hStack can do in the current repository.
 
 ## What the hook does
 
-At session start, Antigravity runs `sh ./hooks/host-detect.sh antigravity` from the plugin folder. The script adds one message to the session. The message says that the session runs in Google Antigravity and names the hosts index to read before the first dispatch. The index sends the session to the [Google Antigravity page](adapters/hosts/antigravity.md), which maps Claude Code's tool names to Antigravity's. The hook changes no file and adds no step to a run.
+At session start, Antigravity runs `sh ./hooks/host-detect.sh antigravity` from the plugin folder. The script adds one message to the session. The message says that the session runs in Google Antigravity and names the hosts index to read before the first dispatch. The index sends the session to the Google Antigravity page, which maps Claude Code's tool names to Antigravity's. The hook changes no file and adds no step to a run.
 
 ## Install
 
