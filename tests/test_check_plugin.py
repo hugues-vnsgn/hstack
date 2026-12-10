@@ -13,6 +13,7 @@ import seal_payload
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKER = ROOT / 'scripts/check-plugin.sh'
+AGY_MANIFEST = 'plugin/.antigravity-plugin/plugin.json'
 
 
 class PackageChecks(unittest.TestCase):
@@ -430,6 +431,29 @@ class AntigravityManifestChecks(unittest.TestCase):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(self.repo / 'plugin/.antigravity-plugin/plugin.json', target)
                 self.assert_rejected(f'antigravity plugin: {shadow} competes')
+
+    def test_a_display_name_the_marketplace_refuses_is_rejected(self):
+        for title in [None, ' ', 'Antigravity hStack', 'gemini hStack', 'Claude hStack', 'Cursor hStack',
+                      'hStack Plugin', 'hStack MCP']:
+            with self.subTest(title=title):
+                self.change_json(AGY_MANIFEST, lambda m: m.update(displayName=title))
+                self.assert_rejected('antigravity plugin: expected a displayName')
+
+    def test_a_logo_outside_the_plugin_or_of_another_type_is_rejected(self):
+        for logo in [None, 'assets/missing.svg', '/assets/logo.svg', '../README.md', 'hooks.json']:
+            with self.subTest(logo=logo):
+                self.change_json(AGY_MANIFEST, lambda m: m.update(logo=logo))
+                self.assert_rejected('antigravity plugin: expected logo')
+
+    def test_suggested_prompts_beyond_three_or_without_text_are_rejected(self):
+        for prompts in [None, 'Fix the test', [], ['a', 'b', 'c', 'd'], ['  '], [7]]:
+            with self.subTest(prompts=prompts):
+                self.change_json(AGY_MANIFEST, lambda m: m.update(suggestedPrompts=prompts))
+                self.assert_rejected('antigravity plugin: expected 1 to 3 suggestedPrompts')
+
+    def test_a_missing_plugin_readme_is_rejected(self):
+        (self.repo / 'plugin/README.md').unlink()
+        self.assert_rejected('antigravity plugin: missing plugin/README.md')
 
     def test_a_hook_that_drops_the_host_argument_or_the_timeout_is_rejected(self):
         hook = lambda m: m['hstack']['SessionStart'][0]

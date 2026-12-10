@@ -1,7 +1,7 @@
 {
   "name": "hstack",
   "version": "0.5.14",
-  "description": "Mobile routing, proof guidance and principles for hStack in Claude Code, Codex, Cursor and Google Antigravity.",
+  "description": "Routes each coding task to a playbook and ends it in checked evidence, with optional mobile guidance, in Claude Code, Codex, Cursor and Google Antigravity.",
   "author": {
     "name": "hugues-vnsgn"
   },

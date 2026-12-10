@@ -207,11 +207,30 @@ if not historical:
     for field in ('name', 'version', 'description', 'author', 'license', 'keywords'):
         if agy_plugin.get(field) != standard.get(field):
             fail(f'antigravity plugin: {field} differs from the Claude manifest')
-    if set(agy_plugin) - allowed or 'skills' in agy_plugin or 'agents' in agy_plugin:
-        # `skills/` is the default folder, and Antigravity has no agents field.
-        # `$schema` would switch its loader to the portable Agent Plugins layout.
-        fail('antigravity plugin: unsupported fields ' + ', '.join(sorted(
-            (set(agy_plugin) - allowed) | ({'skills', 'agents'} & set(agy_plugin)))))
+    # `skills/` is the default folder, and Antigravity has no agents field.
+    # `$schema` would switch its loader to the portable Agent Plugins layout.
+    # Only the Antigravity Marketplace shows a display name, a logo and prompts.
+    AGY_FIELDS = (allowed - {'skills', 'agents'}) | {'displayName', 'logo', 'suggestedPrompts'}
+    if set(agy_plugin) - AGY_FIELDS:
+        fail('antigravity plugin: unsupported fields ' + ', '.join(sorted(set(agy_plugin) - AGY_FIELDS)))
+    # The Marketplace listing rules in https://antigravity.google/docs/build-plugins.md.
+    title = agy_plugin.get('displayName')
+    title = title.strip() if isinstance(title, str) else ''
+    if not title or re.match(r'(antigravity|gemini|claude|cursor)', title, re.I) \
+            or re.search(r'(plugin|mcp)\Z', title, re.I):
+        fail('antigravity plugin: expected a displayName with no Antigravity, Gemini, Claude or Cursor prefix '
+             'and no Plugin or MCP suffix')
+    logo = agy_plugin.get('logo')
+    image = local(root / 'plugin', './' + logo, 'antigravity plugin logo') \
+        if isinstance(logo, str) and not logo.startswith('/') else None
+    if not image or not image.is_file() or image.suffix not in {'.svg', '.png', '.jpg', '.jpeg', '.webp'}:
+        fail('antigravity plugin: expected logo to name an .svg, .png, .jpg, .jpeg or .webp file inside plugin/')
+    prompts = agy_plugin.get('suggestedPrompts')
+    if not isinstance(prompts, list) or not 1 <= len(prompts) <= 3 \
+            or not all(isinstance(prompt, str) and prompt.strip() for prompt in prompts):
+        fail('antigravity plugin: expected 1 to 3 suggestedPrompts, each with text')
+    if not (root / 'plugin/README.md').is_file():
+        fail('antigravity plugin: missing plugin/README.md, which the Marketplace shows before install')
     for shadow in ('plugin/plugin.json', 'plugin/.gemini-plugin/plugin.json'):
         if (root / shadow).exists():
             fail(f'antigravity plugin: {shadow} competes with .antigravity-plugin/plugin.json')
