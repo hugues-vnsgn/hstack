@@ -4672,12 +4672,16 @@
     "Host invocation table replaces inherited Cursor manual-only metadata; four history/service entry points stay user-only."
   ],
   "installed_files": {
+    ".antigravity-plugin/plugin.json": {
+      "sha256": "f84c733106ee61e96d95b38d4f792072bad3e4f9423ad1643afc84c621a29f31",
+      "mode": 420
+    },
     ".claude-plugin/plugin.json": {
-      "sha256": "ed7fc5efbee2ba22a44d39503f13ab6c9e5ea5ad56f56827bc1d29c9801d574a",
+      "sha256": "d5481448375920a93ef20de40ace747745de1c7bbce14a46d7ccb3e9ada13152",
       "mode": 420
     },
     ".cursor-plugin/plugin.json": {
-      "sha256": "28649b04402967cac7d025316d69f2bf6501c7e42535baf070f075b3bd74f260",
+      "sha256": "504d920fc6ec509b6740b0e980696f71665ed05b66f583d239279a4d006899d1",
       "mode": 420
     },
     "UPSTREAM-LICENSE": {
@@ -4685,7 +4689,7 @@
       "mode": 420
     },
     "adapters/host-agy.md": {
-      "sha256": "5e03b195b1f02a1be01702ece9b8555d41ad8c96275329a30b29950ac248b12d",
+      "sha256": "e505e6ac751e6194e7174493c30999b6241694739759d02e285241e4ddd64e6b",
       "mode": 420
     },
     "adapters/host-helper-setup.md": {
@@ -4725,11 +4729,15 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "937a8f3d876a0bfbffbbe16df29b94f400acc1022e3b3363e0d498e66aa5d65f",
+      "sha256": "b480f5be66e2d73a8cc03f3d4307ccf76a8bb13fa7106dad9fac782fa9e83c86",
       "mode": 420
     },
     "adapters/hosts/README.md": {
-      "sha256": "3a47e3381491dad5046888b41ad566e2818b649eabc79a6e64eec5d47867a6d4",
+      "sha256": "3374a119436980b9693595cc17afb57a49b16b8beb0aa9f62abf9599221d4916",
+      "mode": 420
+    },
+    "adapters/hosts/antigravity.md": {
+      "sha256": "920642e3243403026247320b356178418aa8696a79dc295807227fbf11902d77",
       "mode": 420
     },
     "adapters/hosts/cursor.md": {
@@ -4773,11 +4781,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "733f49ffd0ab90c1003c9bb7cf72e9f188ab726c5892232c05781bcb4b085d02",
+      "sha256": "3105173e56e15ad047aab8140b36e0a965cae7bb642d44ab72f368efd4e8191a",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "ec67cce5a09418af590503fef926210b60c7d805ad9e35069cc5da0f15c628e5",
+      "sha256": "98487507769bd0ec4daf2f025dfd70049b41dff99f792d006deb344addeb4fd7",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
@@ -4796,13 +4804,29 @@
       "sha256": "58783096cb7d28bab30f40eafa64e588e3f2a0375ced8187fbbb6c0f55e5cb5f",
       "mode": 420
     },
+    "agents.json": {
+      "sha256": "9c47efd74887e89d7243cdf5c6e1661865fd5a1b8e5736fe0e4cf3d04c03e19b",
+      "mode": 420
+    },
+    "antigravity-agents/hugues-agent.md": {
+      "sha256": "ee32d1be70f965f158e3182c5245b6de32170917357fba476b81784cf7299db2",
+      "mode": 420
+    },
+    "antigravity-agents/hugues-comment-sicko.md": {
+      "sha256": "06e5a7440a561be38b3bdbd30bd176d795fab3e0142e4481233308559bb59b96",
+      "mode": 420
+    },
     "hooks/hooks.json": {
       "sha256": "d2b31d1f0568700ebdbe8e840b6b0b6f656a1b2c484362eb3d9707e54f98f899",
       "mode": 420
     },
     "hooks/host-detect.sh": {
-      "sha256": "48340a8a1be9a237de44ca4ea9506915f89f5c18f2e9e29ad0dee856433d0190",
+      "sha256": "03889e00ac67b57848522669c8ad44cf387a4bd94c3d4166d4761ad0440e42c5",
       "mode": 493
+    },
+    "hooks.json": {
+      "sha256": "92115b476d68054f33579fb0896b83803e9f3639e3163faa102f8a608ed03c34",
+      "mode": 420
     },
     "skills/architect/SKILL.md": {
       "sha256": "92823290dca073c4eb17db70f8dceb56ebb5edf0be914d5adf4c28f1b9ece5dc",
