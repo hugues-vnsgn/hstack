@@ -43,7 +43,7 @@ If `agy plugin list` shows `hstack` with `Source: claude-code`, that copy came f
 
 ## Status
 
-On 2026-12-10, `agy` 1.5.27 on Windows validated this folder. It also loaded a renamed copy of the folder from a workspace, ran the hook and gave `hugues-agent` its tools. Both install commands are unobserved. The Antigravity desktop app, macOS, Linux and a full run are unobserved too.
+On 2026-12-10, `agy` 1.5.27 on Windows validated this folder. It also loaded a renamed copy of the folder from a workspace, ran the hook and gave `hugues-agent` its tools. Both install commands installed 64 skills, two agents and one hook into a clean profile, the GitHub one from a branch of this repository. The Antigravity desktop app, macOS, Linux and a full run are unobserved.
 
 ## More
 

@@ -153,8 +153,9 @@ Status: on 2026-12-10, `agy` 1.5.27 on Windows loaded a renamed copy of this
 folder from a workspace's `.agents/plugins/` folder. Its hook ran through
 `cmd /c` and `sh`, and its message reached the model. Its `hugues-agent` copy
 listed `read_file`, `edit_file`, `write_file`, `run_command`, `manage_task` and
-`search_web`. Gaps: `agy plugin install` of this folder, the desktop app, macOS
-and Linux, a Windows machine without `sh` on `PATH`, the `/hugues-mode` and
+`search_web`. `agy plugin install` of this folder, from a checkout and from its
+GitHub tree URL, installed 64 skills, two agents and one hook into a clean
+profile. Gaps: the desktop app, macOS and Linux, a Windows machine without `sh` on `PATH`, the `/hugues-mode` and
 `/hstack:hugues-mode` commands, `invoke_subagent` dispatch, and a full run.
 
 ## Run hStack inside Orca
