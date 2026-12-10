@@ -4673,15 +4673,19 @@
   ],
   "installed_files": {
     ".antigravity-plugin/plugin.json": {
-      "sha256": "f84c733106ee61e96d95b38d4f792072bad3e4f9423ad1643afc84c621a29f31",
+      "sha256": "dae51d51a7cf5bfa40878df7a0c50aaae17d98fac361cdc489c98866f8ab685b",
       "mode": 420
     },
     ".claude-plugin/plugin.json": {
-      "sha256": "d5481448375920a93ef20de40ace747745de1c7bbce14a46d7ccb3e9ada13152",
+      "sha256": "d4fb48c9e91cf7bf687527adef3501fa42a2e24712387d747cc6487abbabaf15",
       "mode": 420
     },
     ".cursor-plugin/plugin.json": {
-      "sha256": "504d920fc6ec509b6740b0e980696f71665ed05b66f583d239279a4d006899d1",
+      "sha256": "dde08f052ab1b3c8cafa82b050d438f9ba368a6877641d35297116fe41ca353f",
+      "mode": 420
+    },
+    "README.md": {
+      "sha256": "b4d3f7ac75c219769a6fba4f77403554f09a9f53a559f03e50f1bb8dc0a0ea49",
       "mode": 420
     },
     "UPSTREAM-LICENSE": {
@@ -4729,7 +4733,7 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "b480f5be66e2d73a8cc03f3d4307ccf76a8bb13fa7106dad9fac782fa9e83c86",
+      "sha256": "9cb10b6ae2254e9003954eb2e988778893cd68edd24ab504f65be48362d3a938",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -4781,11 +4785,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "3105173e56e15ad047aab8140b36e0a965cae7bb642d44ab72f368efd4e8191a",
+      "sha256": "852a417b4f240ae7d6b4362d6a48b83a67459f98b874c3f0590d141b96009654",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "98487507769bd0ec4daf2f025dfd70049b41dff99f792d006deb344addeb4fd7",
+      "sha256": "dccbb141531b5139897d312230ee66ea276875c4d4d409b87fa35b7e2413b736",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
@@ -4814,6 +4818,10 @@
     },
     "antigravity-agents/hugues-comment-sicko.md": {
       "sha256": "06e5a7440a561be38b3bdbd30bd176d795fab3e0142e4481233308559bb59b96",
+      "mode": 420
+    },
+    "assets/logo.svg": {
+      "sha256": "e035a199cb2ae0cbc2a49b797368b4225027e09e724c8740a6ea3eac143650dd",
       "mode": 420
     },
     "hooks/hooks.json": {
