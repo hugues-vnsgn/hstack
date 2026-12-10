@@ -4685,7 +4685,7 @@
       "mode": 420
     },
     "README.md": {
-      "sha256": "b4d3f7ac75c219769a6fba4f77403554f09a9f53a559f03e50f1bb8dc0a0ea49",
+      "sha256": "5df3c7a1eecf402cb303d5706da9482d09723f16876540308ab2344b46d03201",
       "mode": 420
     },
     "UPSTREAM-LICENSE": {
@@ -4733,7 +4733,7 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "9cb10b6ae2254e9003954eb2e988778893cd68edd24ab504f65be48362d3a938",
+      "sha256": "604497e37fad1c11710d0ace004aa979294263ed1d8b408fb016a6a3be53bb94",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -4785,11 +4785,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "852a417b4f240ae7d6b4362d6a48b83a67459f98b874c3f0590d141b96009654",
+      "sha256": "10f4a4a6a79084d1c8da54c690694c50bef8b231a201f99741f8072aaa71164a",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "dccbb141531b5139897d312230ee66ea276875c4d4d409b87fa35b7e2413b736",
+      "sha256": "0cad7c2268738bfe43bdc1ab29debee5d39bd643b807e4e5ec4cd0e9fabd8c83",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
