@@ -61,8 +61,9 @@ codex plugin marketplace upgrade hstack
 codex plugin add hstack@hstack
 ```
 
-In Cursor, route A loads hStack from Claude Code's install and needs no step
-of its own. For route B, copy the plugin tree again, as in the
+In Cursor, route A has no step of its own, because Cursor is expected to load
+hStack from Claude Code's install. Route A is unobserved. For route B, copy the
+plugin tree again, as in the
 [0.5.8 upgrade](RELEASE-0.5.8.md#installing-in-cursor), then reload the window.
 
 In Antigravity, run `agy plugin list` first. If it shows `hstack` with
