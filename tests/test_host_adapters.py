@@ -2488,32 +2488,33 @@ class HostDetectionHook(unittest.TestCase):
         self.assertTrue((ROOT / 'plugin' / hook['command'].split()[1]).is_file())
         self.assertGreaterEqual(hook['timeout'], 1)
 
-    def test_every_antigravity_session_gets_the_index(self):
-        index = str(ROOT / 'plugin/adapters/hosts/README.md')
+    def test_every_antigravity_session_gets_its_page_and_an_orca_pane_adds_the_orca_page(self):
+        hosts = ROOT / 'plugin/adapters/hosts'
         with self.subTest('outside an ADE'):
             context = self.agy_context(self.run_agy_hook())
-            self.assertTrue(context.startswith(self.AGY_OPENING + '. Before your first dispatch'), context)
-            self.assertIn(index, context)
+            self.assertEqual(context, f'{self.AGY_OPENING}. Before your first tool call, read '
+                                      f'{hosts / "antigravity.md"} in full.')
         for name in self.ORCA_VARIABLES:
             with self.subTest('in an Orca pane', variable=name):
                 context = self.agy_context(self.run_agy_hook({name: 'probe-value'}))
-                self.assertTrue(context.startswith(self.AGY_OPENING + ', in an ADE.'), context)
-                self.assertIn(index, context)
+                self.assertEqual(context, f'{self.AGY_OPENING}, in an Orca pane. Before your first tool call, read '
+                                          f'{hosts / "antigravity.md"} and {hosts / "orca.md"} in full.')
         with self.subTest('the bot chat branch is Claude Code only'):
             context = self.agy_context(self.run_agy_hook({self.BOT_VARIABLE: self.BOT_SECRET}))
             self.assertNotIn(self.BOT_SECRET, context)
             self.assertNotIn('hugues-mode', context)
             self.assertNotIn('bot chat', context)
 
-    def test_the_antigravity_door_names_the_index_only_and_grants_no_authority(self):
-        context = self.agy_context(self.run_agy_hook()).replace(str(ROOT / 'plugin'), '')
-        for page in ['hosts/antigravity.md', 'hosts/orca.md', 'hosts/orca-bot.md', 'hosts/cursor.md']:
-            with self.subTest(page=page):
-                self.assertNotIn(page, context)
-        for word in ['must', 'required', 'never', 'shall', 'only', 'always', 'mandatory',
-                     'approve', 'permission', 'allow', 'gate', 'block']:
-            with self.subTest(word=word):
-                self.assertNotIn(word, context.lower())
+    def test_the_antigravity_door_names_its_pages_and_grants_no_authority(self):
+        plain = self.agy_context(self.run_agy_hook()).replace(str(ROOT / 'plugin'), '')
+        pane = self.agy_context(self.run_agy_hook({'ORCA_PANE_KEY': 'probe-value'})).replace(str(ROOT / 'plugin'), '')
+        self.assertEqual(re.findall(r'hosts/[\w.-]+', plain), ['hosts/antigravity.md'])
+        self.assertEqual(re.findall(r'hosts/[\w.-]+', pane), ['hosts/antigravity.md', 'hosts/orca.md'])
+        for context in (plain, pane):
+            for word in ['must', 'required', 'never', 'shall', 'only', 'always', 'mandatory',
+                         'approve', 'permission', 'allow', 'gate', 'block']:
+                with self.subTest(word=word):
+                    self.assertNotIn(word, context.lower())
 
     def test_antigravity_without_a_plugin_root_gets_no_output(self):
         result = self.run_agy_hook({'ORCA_TERMINAL_HANDLE': 'probe-value'}, root='')
@@ -2534,7 +2535,7 @@ class HostDetectionHook(unittest.TestCase):
                                    ('the sed fallback', {'PATH': stub_dir + os.pathsep + os.environ['PATH']})]:
                 with self.subTest(encoder=encoder):
                     context = self.agy_context(self.run_agy_hook(extra, root=root))
-                    self.assertIn(root + '/adapters/hosts/README.md', context)
+                    self.assertIn(root + '/adapters/hosts/antigravity.md', context)
                     self.assertNotIn('hookSpecificOutput', context)
 
     def test_the_claude_hook_ignores_an_antigravity_plugin_root(self):

@@ -4693,7 +4693,7 @@
       "mode": 420
     },
     "adapters/host-agy.md": {
-      "sha256": "e505e6ac751e6194e7174493c30999b6241694739759d02e285241e4ddd64e6b",
+      "sha256": "ed2e096d395fd17878a17dc077d2d4bc25e9ce96a8a0aea2c6128f9b05698ddb",
       "mode": 420
     },
     "adapters/host-helper-setup.md": {
@@ -4733,15 +4733,15 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "05b063172874779f446a22aa432d9905bd053446c7c008a4cb2e1a09224ad02d",
+      "sha256": "0a92a6a59e96d2cbb7fde641ac798af2bfa0b5e3e90b4635c05ae1342f7b2692",
       "mode": 420
     },
     "adapters/hosts/README.md": {
-      "sha256": "3374a119436980b9693595cc17afb57a49b16b8beb0aa9f62abf9599221d4916",
+      "sha256": "1cc9998a6eb926affc5b37e054224b225582ab63514f6ab60db2a4206117d8b7",
       "mode": 420
     },
     "adapters/hosts/antigravity.md": {
-      "sha256": "920642e3243403026247320b356178418aa8696a79dc295807227fbf11902d77",
+      "sha256": "b15da884dc1f83f22c9533ab25bd9461143e4c7f503f8d155f4871d86aa516f1",
       "mode": 420
     },
     "adapters/hosts/cursor.md": {
@@ -4753,7 +4753,7 @@
       "mode": 420
     },
     "adapters/hosts/orca.md": {
-      "sha256": "36cb7857caa9fee70baac1b9d1890a2257ea59e0cbb1ac72e2c39603c64e729b",
+      "sha256": "841ed88c8b6a6bc18a47cecea36cbad693b9460a4974fac7656809ea0141846f",
       "mode": 420
     },
     "adapters/mobile-workflows.md": {
@@ -4785,11 +4785,15 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "abef867ba1c8d2cac4a5d5740e1c67b123d1f1273ba09ea8ccbccf86b83ddc18",
+      "sha256": "af9e1cddb8946e16ba581d1e03022f2940ce8c0b7e3bb42d00e96305d8f5217d",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "34f71e1f8a1698f98c903b60144d5f02bd8f5104efd1b9e0fb2f15528d6b4bc6",
+      "sha256": "7810e57a521455eb55db808f2e5031104c925c23cfb8b1d59db84676552b4513",
+      "mode": 420
+    },
+    "adapters/runtime/worker.py": {
+      "sha256": "ba54049ac163fd92e2158e4fc1038f4f0bc79b319ad337511ba8643d51dde9e5",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
@@ -4829,7 +4833,7 @@
       "mode": 420
     },
     "hooks/host-detect.sh": {
-      "sha256": "03889e00ac67b57848522669c8ad44cf387a4bd94c3d4166d4761ad0440e42c5",
+      "sha256": "4d9873fb0bd5d533a8694fd4297682cf9de59e39c01fe3acd2747283665de7d9",
       "mode": 493
     },
     "hooks.json": {

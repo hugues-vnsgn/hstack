@@ -351,7 +351,9 @@ def hook_errors(root, load):
         errors.append('hook does not resolve the plugin root')
     if 'hookSpecificOutput' not in script or HOOK_EVENT not in script:
         errors.append('hook does not emit a ' + HOOK_EVENT + ' context')
-    for forbidden in ['hosts/orca.md', 'hosts/orca-bot.md', 'hosts/t3-code.md', 'hosts/omp.md']:
+    # The Antigravity branch names its own page, and the Orca page in a pane (ADR 0004),
+    # so the Claude Code branch's rule of no page is checked on its output below.
+    for forbidden in ['hosts/orca-bot.md', 'hosts/t3-code.md', 'hosts/omp.md']:
         if forbidden in script:
             errors.append('hook names a page instead of the index: ' + forbidden)
     # The hook and the written door must test the same variables, so a session
@@ -446,6 +448,10 @@ def hook_output_errors(script_path, root):
                                   + encoder)
                 if label in ('a plain path', 'a bot chat', 'the token beside a pane variable') and named != index:
                     errors.append('the hook names a path that is not the loaded plugin index')
+                for page in re.findall(r'/hosts/([^/\s]+\.md)', context):
+                    if page != 'README.md':
+                        errors.append('the hook names a page instead of the index on ' + label
+                                      + ' with ' + encoder + ': ' + page)
                 # A bot chat, the token with all three pane variables unset, gets the mode
                 # file as well. A pane gets the index alone, with or without the token.
                 if label == 'a bot chat' and mode not in context:

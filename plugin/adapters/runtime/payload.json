@@ -550,7 +550,7 @@
     },
     {
       "path": "adapters/host-agy.md",
-      "sha256": "e505e6ac751e6194e7174493c30999b6241694739759d02e285241e4ddd64e6b",
+      "sha256": "ed2e096d395fd17878a17dc077d2d4bc25e9ce96a8a0aea2c6128f9b05698ddb",
       "mode": "100644"
     },
     {
@@ -600,12 +600,12 @@
     },
     {
       "path": "adapters/hosts/README.md",
-      "sha256": "3374a119436980b9693595cc17afb57a49b16b8beb0aa9f62abf9599221d4916",
+      "sha256": "1cc9998a6eb926affc5b37e054224b225582ab63514f6ab60db2a4206117d8b7",
       "mode": "100644"
     },
     {
       "path": "adapters/hosts/antigravity.md",
-      "sha256": "920642e3243403026247320b356178418aa8696a79dc295807227fbf11902d77",
+      "sha256": "b15da884dc1f83f22c9533ab25bd9461143e4c7f503f8d155f4871d86aa516f1",
       "mode": "100644"
     },
     {
@@ -620,7 +620,7 @@
     },
     {
       "path": "adapters/hosts/orca.md",
-      "sha256": "36cb7857caa9fee70baac1b9d1890a2257ea59e0cbb1ac72e2c39603c64e729b",
+      "sha256": "841ed88c8b6a6bc18a47cecea36cbad693b9460a4974fac7656809ea0141846f",
       "mode": "100644"
     },
     {
@@ -656,6 +656,11 @@
     {
       "path": "adapters/runtime/json_input.py",
       "sha256": "d162867227d23f2c56b0e391977450ddfb81e1311394646947325581651c5423",
+      "mode": "100644"
+    },
+    {
+      "path": "adapters/runtime/worker.py",
+      "sha256": "ba54049ac163fd92e2158e4fc1038f4f0bc79b319ad337511ba8643d51dde9e5",
       "mode": "100644"
     },
     {
@@ -710,7 +715,7 @@
     },
     {
       "path": "hooks/host-detect.sh",
-      "sha256": "03889e00ac67b57848522669c8ad44cf387a4bd94c3d4166d4761ad0440e42c5",
+      "sha256": "4d9873fb0bd5d533a8694fd4297682cf9de59e39c01fe3acd2747283665de7d9",
       "mode": "100755"
     },
     {

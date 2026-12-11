@@ -1,6 +1,6 @@
 # Python test roots and evidence limits
 
-The current candidate collects **685 top-level unittest cases**. One is a driver that
+The current candidate collects **700 top-level unittest cases**. One is a driver that
 separately executes **50 frozen 0.2.0 restoration cases**. Do not add the driver
 and its children as independent coverage, or describe historical passes as current
 native workflow proof. Subtests are not added to case totals.
@@ -22,11 +22,12 @@ native workflow proof. Subtests are not added to case totals.
 | Current UI adapter contracts | 7 | test_ui_motion; the router's UI route beside the mobile routes, every reference the adapter names shipping and leading back to the neutral rules, the motion, touch and keyboard review row, the shipped MIT notice and its adapted-file list, the Motion spring guard (a `duration` spring, or a `visualDuration` one without `bounce`) with the source's bad line as a positive control, the neutral and web references keeping their platform, one home per copied threshold, and no playbook routing to the adapter. Delivered-source contracts, not feel observations. |
 | Current UI worst-case contracts | 12 | test_ui_worst_case; the adapter's row naming the worst-case reference, the neutral rules, catalog, truncation policy and Broken, Ugly and Fragile report, content that moves with its Mis-tap, Jump and Jitter report and recording evidence, a SwiftUI and a Compose answer for each native need, each platform's syntax kept in its own section, the web block's list of what layout-shift measurement misses, one cause per web row, the switch and fixtures kept out of release builds, one home per copied value, no playbook or control-ui file naming the reference, the review lens's Worst-case data row, and the notice and ADR listing what was adapted and the source's report-then-stop rule left out. Delivered-source contracts, not layout or shift observations. |
 | Current UI variants and taste contracts | 8 | test_ui_variants_taste; the adapter's rows and applicability lines sending a Prototype run that compares UI directions to the variants reference and the user's UI corrections to the taste reference, never as an automatic end-of-run step, with the taste stop tied to reflect's gate and no playbook gaining one; the variants reference's direction count, one-variant display, fixed bottom-center switcher, keys and `?v=N` parameter, scratch-target native analog marked unobserved, neutral hand-off table and separate recommendation, cleanup limited to what the run created, and a reasonless pick becoming a question; the taste reference's five signals, user-made diffs only, the data rule, *inferred* reasons, class-level rules, a dated `<YYYY-MM-DD>` comment, the `AGENTS.md` or `CLAUDE.md` pointer, `prune`, an Approval section that links reflect, lists instruction-file edits, writes nothing unapproved, never commits or pushes, and writes nothing in an unattended run, recall's transcript lookup with no host folder hardcoded, and the structural-encoding link; both references named in the notice, ADR 0008, the installed inventory and the payload; the Prototype playbook at its pinned upstream bytes; reflect at its sealed receipt; and no playbook, reflect or recall naming either reference. Delivered-source contracts, not observed runs. |
-| Total collected | 685 | Current, mixed and historical scopes remain distinct |
+| Current headless worker runner | 15 | test_worker_runner; the runner's command table for Claude Code and Antigravity at each access level (Antigravity never gets `--add-dir` or `--mode auto`, and an allow list becomes one `--settings` object), model ids with and without an effort suffix, the denied, failed, done and blocked classification order, an `agy` `SUCCESS` that denied a tool, a Claude error reported with subtype `success`, the last of several result events, stdout that is not JSON, the three files a run writes, a failed rename that leaves no status file, a timeout that kills the harness's process group, a missing CLI and a rejected job. Stub `claude` and `agy` executables, not live runs. |
+| Total collected | 700 | Current, mixed and historical scopes remain distinct |
 
 The [native setup-to-proof check](../tests/setup-proof.md) runs separately on an
 authorized Mac. Its real iOS UI tests and Claude sessions are not included in the
-685 Python cases. The opt-in CI workflow requires a provisioned native runner.
+700 Python cases. The opt-in CI workflow requires a provisioned native runner.
 The source maintenance workflow runs the README's five commands on pull requests
 and pushes to main; it does not run native host or device probes.
 
@@ -993,3 +994,12 @@ outside `plugin/` or not an `.svg`, `.png`, `.jpg`, `.jpeg` or `.webp` file. The
 `plugin/README.md` fails. The case that shows the current files pass now covers the three
 fields, the owner's logo and the plugin README. These are source checks. On 2026-12-10,
 `agy plugin validate` 1.5.27 on Windows reported no error and no logo note for this folder.
+
+The headless worker runner adds `test_worker_runner` with 15 cases, so 700 top-level cases
+collect. It drives `plugin/adapters/runtime/worker.py` through stub `claude` and `agy`
+executables on `PATH` and reads the files the runner writes. The two Antigravity hook cases in
+`test_host_adapters.HostDetectionHook` now expect the hook to name the Antigravity page, and the
+Orca page as well in an Orca pane, instead of the hosts index, and the Windows path case reads
+the page path; the count there stays 138. These are source checks. The live pane runs on Orca
+1.4.300 with Claude Code 2.1.337 and `agy` 1.5.28 on macOS on 2026-12-11 are recorded outside
+the repository.
