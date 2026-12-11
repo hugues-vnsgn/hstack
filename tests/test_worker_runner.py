@@ -18,6 +18,10 @@ SCHEMA = {'type': 'object', 'properties': {'status': {'type': 'string', 'enum': 
 
 STUB = '''import json, os, subprocess, sys, time
 from pathlib import Path
+if sys.argv[1:2] == ['usage']:
+    Path(os.environ['STUB_ARGV'] + '.usage').write_text(json.dumps(sys.argv[1:]))
+    sys.stdout.write(Path(os.environ['STUB_USAGE']).read_text() if os.environ.get('STUB_USAGE') else '')
+    sys.exit(0 if os.environ.get('STUB_USAGE') else 1)
 Path(os.environ['STUB_ARGV']).write_text(json.dumps(sys.argv[1:]))
 if os.environ.get('STUB_CHILD'):
     child = subprocess.Popen(['sleep', '30'])
@@ -44,6 +48,18 @@ def agy_result(**fields):
             'usage': {'input_tokens': 19906, 'output_tokens': 433, 'cache_read_tokens': 26955}}
     base.update(fields)
     return base
+
+
+USAGE = json.loads((ROOT / 'tests/fixtures/agy/agy-1.5.28-usage.json').read_text())
+
+
+def usage_with(**fractions):
+    usage = json.loads(json.dumps(USAGE))
+    for group in usage['command']['data']['groups']:
+        for bucket in group['buckets']:
+            if bucket['id'] in fractions:
+                bucket['remaining_fraction'] = fractions[bucket['id']]
+    return usage
 
 
 def flag(cmd, name):
@@ -270,6 +286,78 @@ class RunJob(Fixture):
             self.assertEqual(worker.main([str(path)]), 0)
         status = json.loads((self.area / 'out/job-1.status.json').read_text())
         self.assertEqual((status['state'], status['denials']), ('denied', ['Bash']))
+
+
+class Quota(Fixture):
+    def test_the_recorded_usage_maps_gemini_and_claude_models_to_their_pools(self):
+        for model, group, ids in [('gemini-4-hydrogen-low', 'Gemini Models', ['gemini-weekly', 'gemini-5h']),
+                                  ('gemini-4-carbon-high', 'Gemini Models', ['gemini-weekly', 'gemini-5h']),
+                                  ('claude-sonnet-5-5-low', 'Claude and GPT models', ['3p-weekly', '3p-5h'])]:
+            with self.subTest(model=model):
+                report = worker.check_quota(model, USAGE)
+                self.assertEqual((report['available'], report['check'], report['group']), (True, 'ok', group))
+                self.assertEqual([b['id'] for b in report['buckets']], ids)
+        self.assertEqual(worker.check_quota('gemini-4-hydrogen-low', USAGE)['buckets'][1],
+                         {'id': 'gemini-5h', 'remaining_fraction': 0.3175433874130249,
+                          'reset_time': '2026-12-11T04:53:50Z'})
+
+    def test_an_empty_bucket_makes_its_pool_unavailable_and_names_the_reset(self):
+        for label, fractions, model, reason in [
+                ('gemini 5h', {'gemini-5h': 0}, 'gemini-4-neon-xhigh', 'gemini-5h at 0%, resets 2026-12-11T04:53:50Z'),
+                ('gemini weekly', {'gemini-weekly': 0.0}, 'gemini-4-hydrogen-low',
+                 'gemini-weekly at 0%, resets 2026-12-17T03:53:50Z'),
+                ('claude 5h with no reset time', {'3p-5h': 0}, 'claude-opus-5-5-high', '3p-5h at 0%, resets no reset shown')]:
+            with self.subTest(label):
+                report = worker.check_quota(model, usage_with(**fractions))
+                self.assertEqual((report['available'], report['check'], report['reason']), (False, 'exhausted', reason))
+        self.assertTrue(worker.check_quota('gemini-4-hydrogen-low', usage_with(**{'3p-5h': 0}))['available'])
+
+    def test_an_unknown_model_or_unreadable_usage_never_blocks(self):
+        report = worker.check_quota('orchestrator-argon', USAGE)
+        self.assertEqual((report['available'], report['check'], report['group']), (True, 'unknown-model', None))
+        missing = usage_with()
+        del missing['command']['data']['groups'][0]['buckets'][1]['remaining_fraction']
+        for label, usage in [('no command', {'status': 'SUCCESS'}), ('no group', {'command': {'data': {'groups': []}}}),
+                             ('a bucket without a fraction', missing), ('not an object', [])]:
+            with self.subTest(label):
+                report = worker.check_quota('gemini-4-hydrogen-low', usage)
+                self.assertEqual((report['available'], report['check']), (True, 'unreadable'))
+        with patch.dict(os.environ, self.env):
+            report = worker.check_quota('gemini-4-hydrogen-low')
+        self.assertEqual((report['available'], report['check']), (True, 'unreadable'))
+
+    def test_an_exhausted_pool_blocks_an_antigravity_job_before_it_runs(self):
+        usage = self.area / 'usage.json'
+        usage.write_text(json.dumps(usage_with(**{'gemini-5h': 0})))
+        result = self.run_stub(self.job('antigravity'), agy_result(), STUB_USAGE=str(usage))
+        self.assertEqual(result['state'], 'blocked')
+        self.assertEqual(result['quota_check'], 'exhausted')
+        self.assertEqual(result['reason'], 'agy quota: gemini-5h at 0%, resets 2026-12-11T04:53:50Z')
+        self.assertEqual(json.loads((self.area / 'argv.json.usage').read_text()), ['usage', '--output-format', 'json'])
+        self.assertFalse((self.area / 'argv.json').exists())
+        self.assertEqual(sorted(p.name for p in (self.area / 'out').iterdir()), ['job-1.status.json'])
+
+    def test_a_skipped_or_unreadable_check_still_runs_the_job(self):
+        empty, healthy = self.area / 'empty.json', self.area / 'healthy.json'
+        empty.write_text(json.dumps(usage_with(**{'gemini-5h': 0})))
+        healthy.write_text(json.dumps(USAGE))
+        for label, fields, env, check in [('skipped', {'skip_quota_check': True}, {'STUB_USAGE': str(empty)}, 'skipped'),
+                                          ('unreadable', {}, {}, 'unreadable'),
+                                          ('healthy', {}, {'STUB_USAGE': str(healthy)}, 'ok')]:
+            with self.subTest(label):
+                result = self.run_stub(self.job('antigravity', **fields), agy_result(), **env)
+                self.assertEqual((result['state'], result['quota_check']), ('done', check))
+        self.assertNotIn('quota_check', self.run_stub(self.job(), claude_result()))
+
+    def test_the_check_quota_flag_prints_the_report(self):
+        usage = self.area / 'usage.json'
+        usage.write_text(json.dumps(usage_with(**{'3p-5h': 0})))
+        with patch.dict(os.environ, {**self.env, 'STUB_USAGE': str(usage)}), patch('sys.stdout') as stdout:
+            self.assertEqual(worker.main(['--check-quota', 'claude-sonnet-5-5-low']), 0)
+        report = json.loads(''.join(call.args[0] for call in stdout.write.call_args_list))
+        self.assertEqual({k: report[k] for k in ('available', 'group', 'reason')},
+                         {'available': False, 'group': 'Claude and GPT models', 'reason': '3p-5h at 0%, resets no reset shown'})
+        self.assertEqual([b['id'] for b in report['buckets']], ['3p-weekly', '3p-5h'])
 
 
 if __name__ == '__main__':

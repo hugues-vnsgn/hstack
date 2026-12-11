@@ -1,6 +1,7 @@
 """Run one headless Claude Code or Google Antigravity worker and write its result.
 
 Usage: python3 worker.py <job.json>
+       python3 worker.py --check-quota <agy model id>
 
 The runner reads a Job, builds the harness command from the two-row HARNESS table,
 runs it with an argument list, turns the CLI's JSON into one Result and writes
@@ -24,6 +25,7 @@ STATES = ("done", "blocked", "denied", "failed", "timeout")
 EFFORTS = ("low", "medium", "high", "xhigh")
 REQUIRED = ("id", "harness", "brief", "cwd", "model", "effort", "access", "schema_path", "out_dir")
 GRACE_S = 30
+QUOTA_GROUPS = (("gemini-", "Gemini Models"), ("claude-", "Claude and GPT models"), ("gpt-", "Claude and GPT models"))
 
 
 class Job(TypedDict, total=False):
@@ -40,6 +42,7 @@ class Job(TypedDict, total=False):
     max_turns: int
     allow: list
     plugin_dir: str
+    skip_quota_check: bool
 
 
 class Result(TypedDict, total=False):
@@ -58,6 +61,7 @@ class Result(TypedDict, total=False):
     session: Optional[str]
     exit: Optional[int]
     duration_s: float
+    quota_check: str
 
 
 class Parsed(NamedTuple):
@@ -218,6 +222,36 @@ def load_job(path: str) -> Job:
     return job
 
 
+def quota_group(model: str) -> Optional[str]:
+    return next((group for prefix, group in QUOTA_GROUPS if model.startswith(prefix)), None)
+
+
+def read_usage() -> dict:
+    agy = shutil.which("agy") or "agy"
+    done = subprocess.run([agy, "usage", "--output-format", "json"], stdin=subprocess.DEVNULL,
+                          capture_output=True, encoding="utf-8", errors="replace", timeout=GRACE_S)
+    return last_result(done.stdout)
+
+
+def check_quota(model: str, usage: Optional[dict] = None) -> dict:
+    group = quota_group(model)
+    report = {"model": model, "available": True, "group": group, "buckets": [], "check": "ok", "reason": ""}
+    if group is None:
+        return {**report, "check": "unknown-model", "reason": f"no agy quota group for {model}"}
+    try:
+        usage = read_usage() if usage is None else usage
+        buckets = next(g["buckets"] for g in usage["command"]["data"]["groups"] if g["name"] == group)
+        report["buckets"] = [{"id": b["id"], "remaining_fraction": float(b["remaining_fraction"]),
+                              "reset_time": b.get("reset_time")} for b in buckets]
+    except (OSError, ValueError, KeyError, TypeError, StopIteration, subprocess.TimeoutExpired) as error:
+        return {**report, "check": "unreadable", "reason": f"agy usage unreadable: {type(error).__name__}"}
+    empty = [b for b in report["buckets"] if b["remaining_fraction"] <= 0]
+    if not empty:
+        return report
+    reason = "; ".join(f"{b['id']} at 0%, resets {b['reset_time'] or 'no reset shown'}" for b in empty)
+    return {**report, "available": False, "check": "exhausted", "reason": reason}
+
+
 def write_atomic(path: Path, text: str) -> None:
     handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
     with os.fdopen(handle, "w", encoding="utf-8") as stream:
@@ -245,6 +279,26 @@ def run(cmd: list, cwd: str, timeout_s: float) -> tuple:
         return None, stdout, stderr, True
 
 
+def execute(job: Job, cmd: list, out_dir: Path) -> dict:
+    try:
+        code, stdout, stderr, timed_out = run(cmd, job["cwd"], job.get("timeout_s", 600) + GRACE_S)
+    except OSError as error:
+        code, stdout, stderr, timed_out = None, "", str(error), False
+    (out_dir / f"{job['id']}.raw.json").write_text(stdout, encoding="utf-8")
+    (out_dir / f"{job['id']}.stderr.txt").write_text(stderr, encoding="utf-8")
+    if code is None and not timed_out:
+        return {"exit": None, "state": "failed", "reason": f"could not start {cmd[0]}: {stderr}"}
+    if timed_out:
+        return {"exit": None, "state": "timeout", "reason": f"no exit within {job.get('timeout_s', 600) + GRACE_S} s"}
+    try:
+        parsed = parse_output(job["harness"], stdout, stderr)
+    except ValueError:
+        return {"exit": code, "state": "failed",
+                "reason": "stdout is not JSON: " + (stdout[:200] + stderr[:200]).strip()}
+    state, reason = classify(parsed)
+    return {"exit": code, "state": state, "reason": reason, **parsed._asdict()}
+
+
 def run_job(job: Job) -> Result:
     out_dir = Path(job["out_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -254,24 +308,14 @@ def run_job(job: Job) -> Result:
     result: Result = {key: job[key] for key in ("id", "harness", "model", "effort", "access")}
     result["argv_flags"] = [arg for arg in cmd[3:] if arg.startswith("--")]
     started = time.monotonic()
-    try:
-        code, stdout, stderr, timed_out = run(cmd, job["cwd"], job.get("timeout_s", 600) + GRACE_S)
-    except OSError as error:
-        code, stdout, stderr, timed_out = None, "", str(error), False
-        result.update(state="failed", reason=f"could not start {cmd[0]}: {error}")
-    (out_dir / f"{job['id']}.raw.json").write_text(stdout, encoding="utf-8")
-    (out_dir / f"{job['id']}.stderr.txt").write_text(stderr, encoding="utf-8")
-    result["exit"] = code
-    if timed_out:
-        result.update(state="timeout", reason=f"no exit within {job.get('timeout_s', 600) + GRACE_S} s")
-    elif "state" not in result:
-        try:
-            parsed = parse_output(job["harness"], stdout, stderr)
-        except ValueError:
-            result.update(state="failed", reason="stdout is not JSON: " + (stdout[:200] + stderr[:200]).strip())
-        else:
-            state, reason = classify(parsed)
-            result.update(state=state, reason=reason, **parsed._asdict())
+    quota = None
+    if job["harness"] == "antigravity":
+        quota = {"check": "skipped", "available": True} if job.get("skip_quota_check") else check_quota(agy_model(job))
+        result["quota_check"] = quota["check"]
+    if quota and not quota["available"]:
+        result.update(exit=None, state="blocked", reason="agy quota: " + quota["reason"])
+    else:
+        result.update(execute(job, cmd, out_dir))
     result["duration_s"] = round(time.monotonic() - started, 2)
     write_atomic(out_dir / f"{job['id']}.status.json", json.dumps(result, indent=2) + "\n")
     return result
@@ -279,8 +323,11 @@ def run_job(job: Job) -> Result:
 
 def main(argv: Optional[list] = None) -> int:
     args = sys.argv[1:] if argv is None else argv
+    if len(args) == 2 and args[0] == "--check-quota":
+        print(json.dumps(check_quota(args[1]), indent=2))
+        return 0
     if len(args) != 1:
-        print("usage: worker.py <job.json>", file=sys.stderr)
+        print("usage: worker.py <job.json> | worker.py --check-quota <agy model id>", file=sys.stderr)
         return 2
     try:
         result = run_job(load_job(args[0]))

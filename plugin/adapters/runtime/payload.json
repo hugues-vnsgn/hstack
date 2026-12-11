@@ -550,7 +550,7 @@
     },
     {
       "path": "adapters/host-agy.md",
-      "sha256": "ed2e096d395fd17878a17dc077d2d4bc25e9ce96a8a0aea2c6128f9b05698ddb",
+      "sha256": "c9fda8095dadf4ae4237f589a51f63a96b3e2ca0af051578b5b8e94238e1f0a3",
       "mode": "100644"
     },
     {
@@ -620,7 +620,7 @@
     },
     {
       "path": "adapters/hosts/orca.md",
-      "sha256": "841ed88c8b6a6bc18a47cecea36cbad693b9460a4974fac7656809ea0141846f",
+      "sha256": "7ec8c5e3a2c3b69811d5107158a27b3b78f956f3f57cc27915408994288928f0",
       "mode": "100644"
     },
     {
@@ -660,7 +660,7 @@
     },
     {
       "path": "adapters/runtime/worker.py",
-      "sha256": "ba54049ac163fd92e2158e4fc1038f4f0bc79b319ad337511ba8643d51dde9e5",
+      "sha256": "3f3a87d4839d75331b1624cc335355e11b21441b8a0a39e4c2761204e5261427",
       "mode": "100644"
     },
     {
