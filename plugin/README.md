@@ -14,7 +14,7 @@ Type `/hugues-help` to ask what hStack can do in the current repository.
 
 ## What the plugin adds
 
-- 64 skills. `hugues-mode` picks the playbook, and the playbook reads the other skills when a step needs them. Guidance for Swift, Kotlin, Kotlin Multiplatform and Compose Multiplatform loads only for a mobile task.
+- 65 skills. `hugues-mode` picks the playbook, and the playbook reads the other skills when a step needs them. Guidance for Swift, Kotlin, Kotlin Multiplatform and Compose Multiplatform loads only for a mobile task.
 - Two agents. `hugues-agent` writes code for one step of a run. `hugues-comment-sicko` deletes needless comments from a diff and flags the code that needs a rename or a redesign instead.
 - One session-start hook, described below.
 

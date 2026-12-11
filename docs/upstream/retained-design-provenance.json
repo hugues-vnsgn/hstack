@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/cursor/plugins",
-  "revision": "9e278fe4d4ecd8bfe98b1b79bf4be662efb338cc",
-  "upstream_version": "0.15.48",
+  "revision": "aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb",
+  "upstream_version": "0.15.51",
   "package": "design",
   "files": [
     {

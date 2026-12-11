@@ -356,7 +356,7 @@ agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.5.15/plugin</c
 <p>Type <code>/hugues-mode</code> to start a run. The hook sends every session to the Google Antigravity page, which maps Claude Code's tools to Antigravity's. <span class="lbl obs">Observed</span> With <code>agy</code> 1.5.27 on Windows: an install from a checkout and from a GitHub tree URL, the hook, and <code>hugues-agent</code>'s edit, write and shell tools. <span class="lbl def">Defined, not yet observed</span> The desktop app, macOS, Linux, typing <code>/hugues-mode</code>, and a full run.</p></div>
 
 <h2 id="commands">4. Command reference</h2>
-<p>Claude Code prefixes plugin skills with <code>/hstack:</code>. Codex uses <code>$</code> and the bare name. Cursor uses <code>/</code> and the bare name. Arguments are plain English. Release 0.5.15 bundles 64 skills, as 0.5.14, 0.5.13, 0.5.12 and 0.5.11 did. Releases 0.5.6 to 0.5.10 bundled 63, and the upstream 0.15.48 merge in 0.5.11 adds <code>reframe</code>. The four added in 0.5.5 are listed after the table.</p>
+<p>Claude Code prefixes plugin skills with <code>/hstack:</code>. Codex uses <code>$</code> and the bare name. Cursor uses <code>/</code> and the bare name. Arguments are plain English. Release 0.5.15 bundles 64 skills, as 0.5.14, 0.5.13, 0.5.12 and 0.5.11 did. Releases 0.5.6 to 0.5.10 bundled 63, and the upstream 0.15.48 merge in 0.5.11 adds <code>reframe</code>. The upstream 0.15.51 merge, not yet released, adds <code>no-prose</code> for 65. The four added in 0.5.5 are listed after the table.</p>
 <table>
 <tr><th>Skill</th><th>Claude Code</th><th>Codex</th><th>Cursor</th><th>Use it to</th></tr>
 <tr><td>hugues-mode</td><td><code>/hstack:hugues-mode</code></td><td><code>$hugues-mode</code></td><td><code>/hugues-mode</code></td><td>Start any nontrivial task. The front door.</td></tr>
@@ -373,7 +373,7 @@ agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.5.15/plugin</c
 <tr><td>create- / maintain-verification-skill</td><td><code>/hstack:create-verification-skill</code></td><td><code>$create-verification-skill</code></td><td>not observed</td><td>Generate and maintain the app's <code>verify-&lt;app&gt;</code> recipe</td></tr>
 <tr><td>swift- / kotlin-best-practices</td><td><code>/hstack:swift-best-practices</code></td><td><code>$swift-best-practices</code></td><td>not observed</td><td>Language baselines. The router reads them automatically before Swift or Kotlin source.</td></tr>
 <tr><td>benchmark-checklist</td><td><code>/hstack:benchmark-checklist</code></td><td><code>$benchmark-checklist</code></td><td>not observed</td><td>Vet a measured number before you trust it</td></tr>
-<tr><td>correct · reflect</td><td><code>/hstack:correct</code></td><td><code>$correct</code></td><td>not observed</td><td>Make repeated agent mistakes impossible, or learn from this transcript</td></tr>
+<tr><td>correct · no-prose · reflect</td><td><code>/hstack:correct</code></td><td><code>$correct</code></td><td>not observed</td><td>Make repeated agent mistakes impossible, prune agent-facing prose that code or checks can replace, or learn from this transcript. <code>no-prose</code> is unreleased: it comes with the upstream 0.15.51 merge.</td></tr>
 </table>
 <p>Rows with several skills show the first one's command. The others follow the same pattern. The Cursor column is honest about what was run: <code>/hugues-mode</code>, <code>/hugues-help</code> and <code>/setup-hstack</code> were observed in the Cursor IDE, and no other row was. The <a href="#limits">Appendix A</a> lists the observed and unobserved lanes.</p>
 <h3>New in 0.5.5</h3>
@@ -382,10 +382,11 @@ agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.5.15/plugin</c
 <tr><th>Skill</th><th>Claude Code</th><th>Codex</th><th>Use it to</th></tr>
 <tr><td>create-formal-verification-skill</td><td><code>/hstack:create-formal-verification-skill</code></td><td><code>$create-formal-verification-skill</code></td><td>Generate a project skill that checks a key property, such as a race or an invariant, past what tests reach</td></tr>
 <tr><td>maintain-formal-verification-skill</td><td><code>/hstack:maintain-formal-verification-skill</code></td><td><code>$maintain-formal-verification-skill</code></td><td>Bring that verification back in line with changed code, and learn whether a failure is drift or a bug</td></tr>
-<tr><td>statechart</td><td><code>/hstack:statechart</code></td><td><code>$statechart</code></td><td>Draw how a system moves between states as a Mermaid chart from a TLA+ model, with each bug as a numbered path</td></tr>
+<tr><td>statechart</td><td><code>/hstack:statechart</code></td><td><code>$statechart</code></td><td>Draw how a system moves between states as a Mermaid chart from a TLA+ model, with each bug as a numbered path. After the unreleased 0.15.51 merge it also draws a Lean 4 proof as a lemma chart and a proof tree</td></tr>
 <tr><td>ketchup-video</td><td><code>/hstack:ketchup-video</code></td><td><code>$ketchup-video</code></td><td>Catch up like <code>ketchup</code>, as a short silent video of slides with the waiting calls as text</td></tr>
 </table>
 <p>The 0.15.48 merge also takes upstream's native Windows fix for <code>statechart</code>. On native Windows the skill says to run its TypeScript script with Node directly. hStack has observed no Windows run.</p>
+<p>The 0.15.51 merge, not yet released, teaches <code>statechart</code> to compile a Lean 4 proof into a lemma dependency chart and a proof tree that flag unproven gaps, failing steps, native code and custom axioms. Its offline tests pass. Lean was not installed, so no live Lean run has been observed.</p>
 
 <h2 id="prompting">5. Talk to hugues-mode</h2>
 <p>You do not write a spec. You say what is wrong or what you want, plus anything that saves the agent time.</p>
