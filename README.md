@@ -180,9 +180,12 @@ Orca holds the sessions and their worktrees.
 - **In an Orca bot**, you set up one lead bot per project by hand, from the
   [bot kit](docs/orca-bots.md). hStack ships no setup skill. The bot runs
   `hugues-mode` in its own chat, coordinates and edits no repo: every change
-  goes to a worker in its own worktree, which Orca makes. It pushes and opens a
-  PR only when you typed the go-ahead in the bot's own chat for that job, and it
-  never merges or releases. The [Orca bot page](plugin/adapters/hosts/orca-bot.md)
+  goes to a worker in its own worktree, which Orca makes. It pushes, opens a PR,
+  merges a PR or cuts a release only when you typed the go-ahead in the bot's own
+  chat for that job, and it merges or releases only after the independent check
+  passed that exact head SHA. A run started by a handoff, a schedule, an event or
+  a webhook never pushes, opens a PR, merges or releases. A merge or a release by
+  a bot is unobserved. The [Orca bot page](plugin/adapters/hosts/orca-bot.md)
   gives the mechanics and
   [ADR 0007](docs/adr/0007-an-orca-bot-uses-supervised-workers-as-transport.md)
   the reason.

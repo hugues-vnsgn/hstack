@@ -2051,7 +2051,11 @@ class HostAdapterShape(unittest.TestCase):
             'Close': ['worker-release', 'on the owner\'s word', '--delete-branch', 'never `--force`'],
             'Allowed tools': ['orca bot item add`, `set`, `comment`, `done`, `link`, `list` and `show`',
                               'orca bot work list', '--status needs-you', 'a recommended one', 'write the report last',
-                              'A bot never merges and never releases', 'Never ask for, accept or type a password or token',
+                              'A lead bot pushes, opens a PR, merges a PR or cuts a release only on that word',
+                              'only after the independent check passed that exact head SHA', '--match-head-commit <sha>',
+                              'holds locally and never pushes, opens a PR, merges or releases',
+                              'never edits a repo file itself, release prep included',
+                              'A merge or a release by a bot is unobserved', 'Never ask for, accept or type a password or token',
                               'a handoff, a schedule, an event or a webhook holds'],
             'Skip line': ['Orca Runs', 'task DAGs', 'decision gates', 'the coordinator loop', '`bot create`',
                           '`bot new-chat`', 'automations', '`orca artifacts`'],
@@ -2290,12 +2294,23 @@ class HostAdapterShape(unittest.TestCase):
                            'only when the owner typed the go-ahead in this chat for that job',
                            'a handoff, a schedule, an event or a webhook holds', 'PR title and body',
                            '`orca worktree rm --delete-branch` and never `--force`', '::orca-visual',
-                           'never ask for, accept or type a password or token', 'merge a PR or cut a release',
+                           'never ask for, accept or type a password or token',
+                           'I push, open a PR, merge a PR or cut a release only when the owner typed the go-ahead in this chat',
+                           'only after a fresh worker\'s check passed that exact head SHA',
+                           'never pushes, opens a PR, merges or releases',
+                           'I never edit a file in a repo myself, release prep included',
+                           'without the owner\'s go-ahead in this chat for that job and a passed check on that exact head SHA',
                            'Gmail, Google Drive, Google Calendar or Slack', 'a fresh worker that did not write the code',
                            'I never rewrite my SOUL unless my owner asks me to in the chat',
                            'I never offer to break one of my own Never lines. If my owner wants such a thing done, my owner does it']:
                 self.assertIn(phrase, soul, phrase)
             self.assertIsNone(re.search(r'\d+\.\d+\.\d+', soul))
+        with self.subTest('no active text keeps the old ban on a bot merge or release'):
+            for path in ['plugin/adapters/hosts/orca-bot.md', 'docs/orca-bots.md', 'README.md', 'docs/hstack-user-guide.html',
+                         'docs/adr/0007-an-orca-bot-uses-supervised-workers-as-transport.md']:
+                text = (ROOT / path).read_text()
+                self.assertIn('exact head SHA', text, path)
+                self.assertNotRegex(text, r'(?i)(?<!said )\ba bot never merges|\bit\s+never merges or releases', path)
         with self.subTest('the app settings are listed'):
             for setting in ['Model and effort', 'Permission mode', 'Look around', 'Reports']:
                 self.assertRegex(kit, r'(?m)^\| ' + setting + r' \|')

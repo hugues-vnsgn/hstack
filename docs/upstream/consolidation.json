@@ -4733,7 +4733,7 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "5c9e7b75a28638c2ff41ebd12a60cf7665dcadc1c7b37e8072ce9d25c49bac5c",
+      "sha256": "f4ee9e899af277a91af8e14a4a399ca1df0385ba53796fd0c848f195144ff28e",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -4749,7 +4749,7 @@
       "mode": 420
     },
     "adapters/hosts/orca-bot.md": {
-      "sha256": "95553129fb686369c7d8d08aacaefb8f48527fb0f1d73344521ac59da467a981",
+      "sha256": "935850099e7ea52abe5249a8537bb129883ae190a119f1ff4f01afc00ce1307b",
       "mode": 420
     },
     "adapters/hosts/orca.md": {
@@ -4785,11 +4785,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "f6a817ee1cd7256800839453c8c9d4d9c0c7be47be0c58a8c73a22e71e8631e2",
+      "sha256": "6ff7c3cdc1b30104dbbcdf57096bf273e4e227119bdee7f86094894ed3ae813e",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "a435be22c667c8d06701e4ee815738b73ca4c9cc807a1f4fbc205def133bdc6d",
+      "sha256": "cf3267a0bb80dde9e4c563eb0b9c614c3b104c6f33526a7cdba891f6b701c74b",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
