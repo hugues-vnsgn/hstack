@@ -43,6 +43,7 @@ class Job(TypedDict, total=False):
     allow: list
     plugin_dir: str
     skip_quota_check: bool
+    trim_claude: bool
 
 
 class Result(TypedDict, total=False):
@@ -86,7 +87,7 @@ AGY_ACCESS = {
 }
 
 
-def claude_command(job: Job, prompt: str, schema_text: str) -> list:
+def claude_command(job: Job, prompt: str, schema_text: str, mcp_config: Optional[str] = None) -> list:
     flags, tools = CLAUDE_ACCESS[job["access"]]
     cmd = [shutil.which("claude") or "claude", "-p", prompt,
            "--model", job["model"], "--effort", job["effort"],
@@ -96,6 +97,8 @@ def claude_command(job: Job, prompt: str, schema_text: str) -> list:
     tools = tools + list(job.get("allow", []))
     if tools:
         cmd += ["--allowedTools", ",".join(tools)]
+    if mcp_config:
+        cmd += ["--setting-sources", "project", "--strict-mcp-config", "--mcp-config", mcp_config]
     if job.get("plugin_dir"):
         cmd += ["--plugin-dir", job["plugin_dir"]]
     return cmd
@@ -108,7 +111,7 @@ def agy_model(job: Job) -> str:
     return f"{model}-{job['effort']}"
 
 
-def agy_command(job: Job, prompt: str, schema_text: str) -> list:
+def agy_command(job: Job, prompt: str, schema_text: str, mcp_config: Optional[str] = None) -> list:
     cmd = [shutil.which("agy") or "agy", "-p", prompt, "--model", agy_model(job),
            "--output-format", "json", "--json-schema", job["schema_path"],
            "--print-timeout", f"{job.get('timeout_s', 600)}s", *AGY_ACCESS[job["access"]]]
@@ -164,9 +167,20 @@ HARNESS: dict = {
 }
 
 
-def build_command(job: Job, prompt: str, schema_text: str) -> list:
+def build_command(job: Job, prompt: str, schema_text: str, mcp_config: Optional[str] = None) -> list:
     build: Callable = HARNESS[job["harness"]][0]
-    return build(job, prompt, schema_text)
+    return build(job, prompt, schema_text, mcp_config)
+
+
+def trims_claude(job: Job) -> bool:
+    return job["harness"] == "claude" and job.get("trim_claude", True)
+
+
+def empty_mcp_config() -> str:
+    handle, path = tempfile.mkstemp(prefix="hstack-worker-mcp-", suffix=".json")
+    with os.fdopen(handle, "w", encoding="utf-8") as stream:
+        stream.write('{"mcpServers":{}}')
+    return path
 
 
 def last_result(stdout: str) -> dict:
@@ -304,21 +318,26 @@ def run_job(job: Job) -> Result:
     out_dir.mkdir(parents=True, exist_ok=True)
     prompt = Path(job["brief"]).read_text(encoding="utf-8")
     schema_text = Path(job["schema_path"]).read_text(encoding="utf-8")
-    cmd = build_command(job, prompt, schema_text)
-    result: Result = {key: job[key] for key in ("id", "harness", "model", "effort", "access")}
-    result["argv_flags"] = [arg for arg in cmd[3:] if arg.startswith("--")]
-    started = time.monotonic()
-    quota = None
-    if job["harness"] == "antigravity":
-        quota = {"check": "skipped", "available": True} if job.get("skip_quota_check") else check_quota(agy_model(job))
-        result["quota_check"] = quota["check"]
-    if quota and not quota["available"]:
-        result.update(exit=None, state="blocked", reason="agy quota: " + quota["reason"])
-    else:
-        result.update(execute(job, cmd, out_dir))
-    result["duration_s"] = round(time.monotonic() - started, 2)
-    write_atomic(out_dir / f"{job['id']}.status.json", json.dumps(result, indent=2) + "\n")
-    return result
+    mcp_config = empty_mcp_config() if trims_claude(job) else None
+    try:
+        cmd = build_command(job, prompt, schema_text, mcp_config)
+        result: Result = {key: job[key] for key in ("id", "harness", "model", "effort", "access")}
+        result["argv_flags"] = [arg for arg in cmd[3:] if arg.startswith("--")]
+        started = time.monotonic()
+        quota = None
+        if job["harness"] == "antigravity":
+            quota = {"check": "skipped", "available": True} if job.get("skip_quota_check") else check_quota(agy_model(job))
+            result["quota_check"] = quota["check"]
+        if quota and not quota["available"]:
+            result.update(exit=None, state="blocked", reason="agy quota: " + quota["reason"])
+        else:
+            result.update(execute(job, cmd, out_dir))
+        result["duration_s"] = round(time.monotonic() - started, 2)
+        write_atomic(out_dir / f"{job['id']}.status.json", json.dumps(result, indent=2) + "\n")
+        return result
+    finally:
+        if mcp_config:
+            os.unlink(mcp_config)
 
 
 def main(argv: Optional[list] = None) -> int:

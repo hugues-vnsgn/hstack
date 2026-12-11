@@ -620,7 +620,7 @@
     },
     {
       "path": "adapters/hosts/orca.md",
-      "sha256": "7ec8c5e3a2c3b69811d5107158a27b3b78f956f3f57cc27915408994288928f0",
+      "sha256": "966e97eeec2c2218b6313f6d2c25d17dc178a7650dc89fc3e0532ec5aa9e151c",
       "mode": "100644"
     },
     {
@@ -660,7 +660,7 @@
     },
     {
       "path": "adapters/runtime/worker.py",
-      "sha256": "3f3a87d4839d75331b1624cc335355e11b21441b8a0a39e4c2761204e5261427",
+      "sha256": "7b1a3d3de90b1ee9e0afce851493fecd2677988acc6b26f27fc12f582bb86f53",
       "mode": "100644"
     },
     {

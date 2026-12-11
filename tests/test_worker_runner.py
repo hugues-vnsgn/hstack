@@ -23,6 +23,8 @@ if sys.argv[1:2] == ['usage']:
     sys.stdout.write(Path(os.environ['STUB_USAGE']).read_text() if os.environ.get('STUB_USAGE') else '')
     sys.exit(0 if os.environ.get('STUB_USAGE') else 1)
 Path(os.environ['STUB_ARGV']).write_text(json.dumps(sys.argv[1:]))
+if '--mcp-config' in sys.argv:
+    Path(os.environ['STUB_ARGV'] + '.mcp').write_text(Path(sys.argv[sys.argv.index('--mcp-config') + 1]).read_text())
 if os.environ.get('STUB_CHILD'):
     child = subprocess.Popen(['sleep', '30'])
     Path(os.environ['STUB_CHILD']).write_text(str(child.pid))
@@ -286,6 +288,51 @@ class RunJob(Fixture):
             self.assertEqual(worker.main([str(path)]), 0)
         status = json.loads((self.area / 'out/job-1.status.json').read_text())
         self.assertEqual((status['state'], status['denials']), ('denied', ['Bash']))
+
+
+class StartupTrim(Fixture):
+    TRIM = ['--setting-sources', 'project', '--strict-mcp-config', '--mcp-config']
+
+    def argv(self):
+        return json.loads((self.area / 'argv.json').read_text())
+
+    def test_a_claude_job_loads_no_user_settings_or_mcp_server_by_default(self):
+        self.run_stub(self.job(plugin_dir='/opt/hstack/plugin'), claude_result())
+        argv = self.argv()
+        start = argv.index('--setting-sources')
+        self.assertEqual(argv[start:start + 4], self.TRIM)
+        self.assertEqual(json.loads((self.area / 'argv.json.mcp').read_text()), {'mcpServers': {}})
+        self.assertFalse(Path(argv[start + 4]).exists())
+        self.assertEqual(flag(argv, '--plugin-dir'), '/opt/hstack/plugin')
+        self.assertNotIn('--bare', argv)
+
+    def test_trim_claude_false_and_antigravity_jobs_keep_the_full_setup(self):
+        for job in (self.job(trim_claude=False), self.job('antigravity', skip_quota_check=True)):
+            with self.subTest(harness=job['harness']):
+                self.run_stub(job, claude_result() if job['harness'] == 'claude' else agy_result())
+                argv = self.argv()
+                for name in ('--setting-sources', '--strict-mcp-config', '--mcp-config'):
+                    self.assertNotIn(name, argv)
+                self.assertFalse((self.area / 'argv.json.mcp').exists())
+
+    def test_the_temporary_mcp_config_is_removed_when_a_run_fails(self):
+        Path(self.env['STUB_OUT']).write_text(json.dumps(claude_result()))
+        made = []
+        real = worker.empty_mcp_config
+
+        def record():
+            made.append(real())
+            return made[-1]
+        with patch.dict(os.environ, self.env), patch.object(worker, 'empty_mcp_config', record), \
+                patch.object(worker.os, 'replace', side_effect=OSError('disk full')):
+            with self.assertRaises(OSError):
+                worker.run_job(self.job())
+        with patch.dict(os.environ, {**self.env, 'PATH': str(self.area / 'empty')}), \
+                patch.object(worker, 'empty_mcp_config', record):
+            self.assertEqual(worker.run_job(self.job(id='job-2'))['state'], 'failed')
+        self.assertEqual(len(made), 2)
+        for path in made:
+            self.assertFalse(Path(path).exists(), path)
 
 
 class Quota(Fixture):
