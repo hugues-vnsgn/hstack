@@ -36,7 +36,8 @@
 # through cmd /c on Windows, and parses its output
 # strictly: only `injectSteps` adds context there, and Claude's `hookSpecificOutput`
 # would add nothing. The script stays POSIX sh, because `sh` is what that command
-# names. An Orca bot runs Claude Code, so the bot chat branch is Claude Code's only.
+# names. An Antigravity bot chat gets the bot page and the mode file, as a Claude
+# Code one does.
 set -u
 
 host="${1:-claude}"
@@ -60,8 +61,14 @@ if [ "$host" = antigravity ]; then
     if [ "$pane" = 1 ]; then
         pages="${pages} and ${plugin_root}/adapters/hosts/orca.md"
         opening="This session runs in Google Antigravity, in an Orca pane."
+    elif [ "$token" = 1 ]; then
+        pages="${pages} and ${plugin_root}/adapters/hosts/orca-bot.md"
+        opening="This session runs in Google Antigravity, in an Orca bot chat."
     fi
     message="${opening} Before your first tool call, read ${pages} in full."
+    if [ "$pane" = 0 ] && [ "$token" = 1 ]; then
+        message="${message} For any code task, read ${plugin_root}/skills/hugues-mode/SKILL.md in full before anything else."
+    fi
 else
     if [ "$pane" = 0 ] && [ "$token" = 0 ]; then
         exit 0

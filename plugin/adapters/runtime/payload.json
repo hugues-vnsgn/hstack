@@ -550,7 +550,7 @@
     },
     {
       "path": "adapters/host-agy.md",
-      "sha256": "c9fda8095dadf4ae4237f589a51f63a96b3e2ca0af051578b5b8e94238e1f0a3",
+      "sha256": "06fd408e75cd9c1e80a2f971dbf4bb93053b30b28f79e5f0eb49833dee6e07eb",
       "mode": "100644"
     },
     {
@@ -605,7 +605,7 @@
     },
     {
       "path": "adapters/hosts/antigravity.md",
-      "sha256": "b15da884dc1f83f22c9533ab25bd9461143e4c7f503f8d155f4871d86aa516f1",
+      "sha256": "f22544d798e4198f15697a8decf76cd9377ce7eeb580210f509c324e42ac8621",
       "mode": "100644"
     },
     {
@@ -620,7 +620,7 @@
     },
     {
       "path": "adapters/hosts/orca.md",
-      "sha256": "966e97eeec2c2218b6313f6d2c25d17dc178a7650dc89fc3e0532ec5aa9e151c",
+      "sha256": "88fb1f86895031e3794d83ffe52db0741f9045826e2797cb289fb664ebe673d5",
       "mode": "100644"
     },
     {
@@ -659,11 +659,6 @@
       "mode": "100644"
     },
     {
-      "path": "adapters/runtime/worker.py",
-      "sha256": "766caee479323de8bcccbc2743d024876d89f233b53bb2a56be26f32993d0748",
-      "mode": "100644"
-    },
-    {
       "path": "adapters/ui-LICENSE",
       "sha256": "4f2907fda925a113063fd710edb0bc66be4b9cf7652e420da41c76ffaf9ba4bd",
       "mode": "100644"
@@ -671,6 +666,11 @@
     {
       "path": "adapters/ui.md",
       "sha256": "2774ac436e00c7ed7348221c67f23464f398a6e4cec5486ef050a41337463631",
+      "mode": "100644"
+    },
+    {
+      "path": "adapters/worker.py",
+      "sha256": "6c5fc7b95478ca727ebc2b444bc14bb2cb2809e04a228dfd4e12cb0be386f412",
       "mode": "100644"
     },
     {
@@ -715,12 +715,12 @@
     },
     {
       "path": "hooks/host-detect.sh",
-      "sha256": "c273438da61c5268b1f92429737e39c403ebaede4ea46b5ddd4b72295b2e14fa",
+      "sha256": "275e9fd74c84b6838cce0d31ecddffb6739deb92b846f1e72d9b77029af7745b",
       "mode": "100755"
     },
     {
       "path": "hooks/subagent-start.sh",
-      "sha256": "9b8a50bdb24df063b3ae0a9c5aee18d0c00daa3c6a7d0653849b129a65b5006a",
+      "sha256": "8ce9cf9b1d3d49881e7c2039524a0c567c0efaf7570031b6f2ce2107d65c05c9",
       "mode": "100755"
     },
     {

@@ -2499,18 +2499,27 @@ class HostDetectionHook(unittest.TestCase):
                 context = self.agy_context(self.run_agy_hook({name: 'probe-value'}))
                 self.assertEqual(context, f'{self.AGY_OPENING}, in an Orca pane. Before your first tool call, read '
                                           f'{hosts / "antigravity.md"} and {hosts / "orca.md"} in full.')
-        with self.subTest('the bot chat branch is Claude Code only'):
-            context = self.agy_context(self.run_agy_hook({self.BOT_VARIABLE: self.BOT_SECRET}))
-            self.assertNotIn(self.BOT_SECRET, context)
+        with self.subTest('in an Orca bot chat'):
+            result = self.run_agy_hook({self.BOT_VARIABLE: self.BOT_SECRET})
+            self.assertNotIn(self.BOT_SECRET, result.stdout + result.stderr)
+            self.assertEqual(self.agy_context(result),
+                             f'{self.AGY_OPENING}, in an Orca bot chat. Before your first tool call, read '
+                             f'{hosts / "antigravity.md"} and {hosts / "orca-bot.md"} in full. For any code task, '
+                             f'read {self.MODE} in full before anything else.')
+        with self.subTest('the token beside a pane variable is a pane'):
+            context = self.agy_context(self.run_agy_hook({self.BOT_VARIABLE: self.BOT_SECRET, 'ORCA_TAB_ID': 'probe'}))
+            self.assertIn(str(hosts / 'orca.md'), context)
+            self.assertNotIn('orca-bot.md', context)
             self.assertNotIn('hugues-mode', context)
-            self.assertNotIn('bot chat', context)
 
     def test_the_antigravity_door_names_its_pages_and_grants_no_authority(self):
         plain = self.agy_context(self.run_agy_hook()).replace(str(ROOT / 'plugin'), '')
         pane = self.agy_context(self.run_agy_hook({'ORCA_PANE_KEY': 'probe-value'})).replace(str(ROOT / 'plugin'), '')
+        bot = self.agy_context(self.run_agy_hook({self.BOT_VARIABLE: self.BOT_SECRET})).replace(str(ROOT / 'plugin'), '')
         self.assertEqual(re.findall(r'hosts/[\w.-]+', plain), ['hosts/antigravity.md'])
         self.assertEqual(re.findall(r'hosts/[\w.-]+', pane), ['hosts/antigravity.md', 'hosts/orca.md'])
-        for context in (plain, pane):
+        self.assertEqual(re.findall(r'hosts/[\w.-]+', bot), ['hosts/antigravity.md', 'hosts/orca-bot.md'])
+        for context in (plain, pane, bot):
             for word in ['must', 'required', 'never', 'shall', 'only', 'always', 'mandatory',
                          'approve', 'permission', 'allow', 'gate', 'block']:
                 with self.subTest(word=word):
@@ -2670,14 +2679,14 @@ class HostDetectionHook(unittest.TestCase):
 class SubagentStartHook(unittest.TestCase):
     SCRIPT = ROOT / 'plugin/hooks/subagent-start.sh'
 
-    def run_hook(self, agent_type, root=None):
+    def run_hook(self, agent_type, root=None, stdin=None):
         environment = dict(os.environ)
         environment.pop('CLAUDE_PLUGIN_ROOT', None)
         if root != '':
             environment['CLAUDE_PLUGIN_ROOT'] = str(root or ROOT / 'plugin')
         event = {'session_id': 's', 'agent_id': 'a', 'agent_type': agent_type, 'hook_event_name': 'SubagentStart'}
-        return subprocess.run([str(self.SCRIPT)], input=json.dumps(event), capture_output=True, text=True,
-                              env=environment)
+        return subprocess.run([str(self.SCRIPT)], input=json.dumps(event) if stdin is None else stdin,
+                              capture_output=True, text=True, env=environment)
 
     def test_the_manifest_runs_the_script_once_and_both_are_sealed(self):
         manifest = json.loads((ROOT / 'plugin/hooks/hooks.json').read_text())
@@ -2711,6 +2720,15 @@ class SubagentStartHook(unittest.TestCase):
             with self.subTest(agent_type=agent_type, root=root):
                 result = self.run_hook(agent_type, root)
                 self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))
+
+    def test_empty_or_non_object_input_exits_quietly(self):
+        for label, stdin in [('empty', ''), ('a list', '[]'), ('not JSON', 'hugues-agent')]:
+            with self.subTest(label):
+                result = self.run_hook('hugues-agent', stdin=stdin)
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))
+
+    def test_one_python3_call_reads_the_event(self):
+        self.assertEqual(self.SCRIPT.read_text().count('python3'), 1)
 
     def test_the_written_kickoff_rule_stays_as_the_fallback(self):
         skill = (ROOT / 'plugin/skills/hugues-mode/SKILL.md').read_text()

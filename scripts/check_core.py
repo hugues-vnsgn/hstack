@@ -874,10 +874,12 @@ def check(root=ROOT):
             installed[relative] = {'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
                                    'mode': stat.S_IMODE(path.stat().st_mode)}
     require(installed == receipt['installed_files'], 'installed inventory/bytes/mode differs')
-    # The detection script runs from a command hook, so it must stay executable.
+    # Both hook scripts run from a command hook, so they must stay executable.
     # The manifest is data, so it must not be.
     require(installed['hooks/host-detect.sh']['mode'] == 0o755,
             'host detection script is not executable')
+    require(installed['hooks/subagent-start.sh']['mode'] == 0o755,
+            'subagent start script is not executable')
     require(installed['hooks/hooks.json']['mode'] == 0o644,
             'host detection manifest is not read-only data')
     helpers = upstream.load(root / 'docs/HELPER-INPUTS.json')

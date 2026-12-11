@@ -8,13 +8,17 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from typing import NamedTuple, Optional, TypedDict
 
 STATES = ("done", "blocked", "denied", "failed", "timeout")
 EFFORTS = ("low", "medium", "high", "xhigh")
 REQUIRED = ("id", "harness", "brief", "cwd", "model", "effort", "access", "schema_path", "out_dir")
+FLAGS = ("trim_claude", "skip_quota_check")
 GRACE_S = 30
+DRAIN_S = 2
+FORWARDED = tuple(getattr(signal, name) for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name))
 QUOTA_GROUPS = (("gemini-", "Gemini Models"), ("claude-", "Claude and GPT models"), ("gpt-", "Claude and GPT models"))
 
 
@@ -28,7 +32,7 @@ class Job(TypedDict, total=False):
     access: str
     schema_path: str
     out_dir: str
-    timeout_s: int
+    timeout_s: float
     max_turns: int
     allow: list
     plugin_dir: str
@@ -83,8 +87,8 @@ def claude_command(job: Job, prompt: str, schema_text: str, mcp_config: Optional
            "--model", job["model"], "--effort", job["effort"],
            "--output-format", "json", "--json-schema", schema_text,
            "--no-session-persistence", "--permission-prompts", "none",
-           "--max-turns", str(job.get("max_turns", 12)), *flags]
-    tools = tools + list(job.get("allow", []))
+           "--max-turns", str(job["max_turns"]), *flags]
+    tools = tools + job["allow"]
     if tools:
         cmd += ["--allowedTools", ",".join(tools)]
     if mcp_config:
@@ -94,19 +98,21 @@ def claude_command(job: Job, prompt: str, schema_text: str, mcp_config: Optional
     return cmd
 
 
+def model_effort(model: str) -> Optional[str]:
+    return next((effort for effort in EFFORTS if model.endswith("-" + effort)), None)
+
+
 def agy_model(job: Job) -> str:
     model = job["model"]
-    if model.endswith(tuple("-" + effort for effort in EFFORTS)):
-        return model
-    return f"{model}-{job['effort']}"
+    return model if model_effort(model) else f"{model}-{job['effort']}"
 
 
 def agy_command(job: Job, prompt: str, schema_text: str, mcp_config: Optional[str] = None) -> list:
     cmd = [shutil.which("agy") or "agy", "-p", prompt, "--model", agy_model(job),
            "--output-format", "json", "--json-schema", job["schema_path"],
-           "--print-timeout", f"{job.get('timeout_s', 600)}s", *AGY_ACCESS[job["access"]]]
-    if job.get("allow"):
-        cmd += ["--settings", json.dumps({"permissions": {"allow": list(job["allow"])}})]
+           "--print-timeout", f"{job['timeout_s']}s", *AGY_ACCESS[job["access"]]]
+    if job["allow"]:
+        cmd += ["--settings", json.dumps({"permissions": {"allow": job["allow"]}})]
     return cmd
 
 
@@ -198,11 +204,13 @@ def parse_output(harness: str, stdout: str, stderr: str) -> Parsed:
     return HARNESS[harness][1](last_result(stdout), stderr)
 
 
-def classify(p: Parsed) -> tuple:
+def classify(p: Parsed, code: int) -> tuple:
     if p.denials:
         return "denied", "permission denials: " + ", ".join(p.denials)
     if p.harness_error:
         return "failed", p.harness_error
+    if code != 0:
+        return "failed", f"harness exited {code}"
     if not isinstance(p.structured, dict):
         return "failed", "no structured_output"
     if p.structured.get("status") in ("done", "blocked"):
@@ -210,18 +218,40 @@ def classify(p: Parsed) -> tuple:
     return "failed", "structured_output has no done or blocked status"
 
 
-def load_job(path: str) -> Job:
-    job = json.loads(Path(path).read_text(encoding="utf-8"))
+def check_job(job: object) -> Job:
     if not isinstance(job, dict):
         raise ValueError("job is not a JSON object")
     missing = [key for key in REQUIRED if key not in job]
     if missing:
         raise ValueError("job is missing " + ", ".join(missing))
+    blank = [key for key in REQUIRED if not isinstance(job[key], str) or not job[key]]
+    if blank:
+        raise ValueError("job needs a non-empty string in " + ", ".join(blank))
     if job["harness"] not in HARNESS:
-        raise ValueError("unknown harness " + str(job["harness"]))
+        raise ValueError("unknown harness " + job["harness"])
     if job["access"] not in CLAUDE_ACCESS:
-        raise ValueError("unknown access " + str(job["access"]))
+        raise ValueError("unknown access " + job["access"])
+    if job["effort"] not in EFFORTS:
+        raise ValueError("unknown effort " + job["effort"])
+    if model_effort(job["model"]) not in (None, job["effort"]):
+        raise ValueError(f"model {job['model']} does not run at effort {job['effort']}")
+    job = {"timeout_s": 600, "max_turns": 12, **job, "allow": [] if job.get("allow") is None else job["allow"]}
+    if isinstance(job["timeout_s"], bool) or not isinstance(job["timeout_s"], (int, float)) or job["timeout_s"] <= 0:
+        raise ValueError("timeout_s must be a positive number")
+    if isinstance(job["max_turns"], bool) or not isinstance(job["max_turns"], int) or job["max_turns"] <= 0:
+        raise ValueError("max_turns must be a positive integer")
+    if not isinstance(job["allow"], list) or not all(isinstance(rule, str) for rule in job["allow"]):
+        raise ValueError("allow must be a list of strings")
+    if job.get("plugin_dir") is not None and not isinstance(job["plugin_dir"], str):
+        raise ValueError("plugin_dir must be a string")
+    wrong = [key for key in FLAGS if not isinstance(job.get(key, False), bool)]
+    if wrong:
+        raise ValueError("job needs true or false in " + ", ".join(wrong))
     return job
+
+
+def load_job(path: str) -> Job:
+    return check_job(json.loads(Path(path).read_text(encoding="utf-8")))
 
 
 def quota_group(model: str) -> Optional[str]:
@@ -256,9 +286,16 @@ def check_quota(model: str, usage: Optional[dict] = None) -> dict:
 
 def write_atomic(path: Path, text: str) -> None:
     handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
-    with os.fdopen(handle, "w", encoding="utf-8") as stream:
-        stream.write(text)
-    os.replace(temporary, path)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        os.replace(temporary, path)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
 
 
 def stop(process: subprocess.Popen) -> None:
@@ -267,32 +304,60 @@ def stop(process: subprocess.Popen) -> None:
         return
     try:
         os.killpg(process.pid, signal.SIGKILL)
-    except ProcessLookupError:
+    except OSError:
         pass
 
 
-def run(cmd: list, cwd: str, timeout_s: float) -> tuple:
-    process = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, encoding="utf-8", errors="replace",
-                               start_new_session=True)
+def forward_signals(process: subprocess.Popen) -> dict:
+    if threading.current_thread() is not threading.main_thread():
+        return {}
+
+    def handler(signum: int, frame: object) -> None:
+        stop(process)
+        raise SystemExit(128 + signum)
+    return {signum: signal.signal(signum, handler) for signum in FORWARDED}
+
+
+def decoded(output: object) -> str:
+    if isinstance(output, bytes):
+        return output.decode("utf-8", errors="replace")
+    return output or ""
+
+
+def wait(process: subprocess.Popen, timeout_s: float) -> tuple:
+    previous = forward_signals(process)
     try:
         stdout, stderr = process.communicate(timeout=timeout_s)
         return process.returncode, stdout, stderr, False
     except subprocess.TimeoutExpired:
         stop(process)
-        stdout, stderr = process.communicate()
+        try:
+            stdout, stderr = process.communicate(timeout=DRAIN_S)
+        except subprocess.TimeoutExpired as held:
+            process.stdout.close()
+            process.stderr.close()
+            process.wait()
+            stdout, stderr = decoded(held.output), decoded(held.stderr)
         return None, stdout, stderr, True
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, signal.SIG_DFL if handler is None else handler)
 
 
 def execute(job: Job, cmd: list, out_dir: Path) -> dict:
+    limit = job["timeout_s"] + GRACE_S
     try:
-        code, stdout, stderr, timed_out = run(cmd, job["cwd"], job.get("timeout_s", 600) + GRACE_S)
+        process = subprocess.Popen(cmd, cwd=job["cwd"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, encoding="utf-8", errors="replace",
+                                   start_new_session=True)
     except OSError as error:
         code, stdout, stderr, timed_out = None, "", str(error), False
+    else:
+        code, stdout, stderr, timed_out = wait(process, limit)
     (out_dir / f"{job['id']}.raw.json").write_text(stdout, encoding="utf-8")
     (out_dir / f"{job['id']}.stderr.txt").write_text(stderr, encoding="utf-8")
     if timed_out:
-        return {"exit": None, "state": "timeout", "reason": f"no exit within {job.get('timeout_s', 600) + GRACE_S} s"}
+        return {"exit": None, "state": "timeout", "reason": f"no exit within {limit} s"}
     if code is None:
         return {"exit": None, "state": "failed", "reason": f"could not start {cmd[0]}: {stderr}"}
     try:
@@ -300,8 +365,9 @@ def execute(job: Job, cmd: list, out_dir: Path) -> dict:
     except ValueError:
         return {"exit": code, "state": "failed",
                 "reason": "stdout is not JSON: " + (stdout[:200] + stderr[:200]).strip()}
-    state, reason = classify(parsed)
-    return {"exit": code, "state": state, "reason": reason, **parsed._asdict()}
+    state, reason = classify(parsed, code)
+    return {"exit": code, "state": state, "reason": reason,
+            **{key: value for key, value in parsed._asdict().items() if key != "harness_error"}}
 
 
 def run_job(job: Job) -> Result:

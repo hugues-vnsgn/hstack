@@ -1,6 +1,9 @@
+import importlib.util
 import json
 import os
 from pathlib import Path
+import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -8,8 +11,12 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'plugin/adapters'))
-from runtime import worker
+WORKER = ROOT / 'plugin/adapters/worker.py'
+SPEC = importlib.util.spec_from_file_location('hstack_worker', WORKER)
+worker = importlib.util.module_from_spec(SPEC)
+WRITES, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+SPEC.loader.exec_module(worker)
+sys.dont_write_bytecode = WRITES
 
 SCHEMA = {'type': 'object', 'properties': {'status': {'type': 'string', 'enum': ['done', 'blocked']},
                                            'summary': {'type': 'string'}},
@@ -21,15 +28,19 @@ if sys.argv[1:2] == ['usage']:
     Path(os.environ['STUB_ARGV'] + '.usage').write_text(json.dumps(sys.argv[1:]))
     sys.stdout.write(Path(os.environ['STUB_USAGE']).read_text() if os.environ.get('STUB_USAGE') else '')
     sys.exit(0 if os.environ.get('STUB_USAGE') else 1)
+Path(os.environ['STUB_ARGV'] + '.pid').write_text(str(os.getpid()))
 Path(os.environ['STUB_ARGV']).write_text(json.dumps(sys.argv[1:]))
 if '--mcp-config' in sys.argv:
     Path(os.environ['STUB_ARGV'] + '.mcp').write_text(Path(sys.argv[sys.argv.index('--mcp-config') + 1]).read_text())
 if os.environ.get('STUB_CHILD'):
     child = subprocess.Popen(['sleep', '30'])
     Path(os.environ['STUB_CHILD']).write_text(str(child.pid))
+if os.environ.get('STUB_DETACH'):
+    subprocess.Popen(['sleep', os.environ['STUB_DETACH']], start_new_session=True)
 time.sleep(float(os.environ.get('STUB_SLEEP', '0')))
 sys.stdout.write(Path(os.environ['STUB_OUT']).read_text())
 sys.stderr.write(os.environ.get('STUB_ERR', ''))
+sys.exit(int(os.environ.get('STUB_EXIT', '0')))
 '''
 
 
@@ -84,7 +95,7 @@ class Fixture(unittest.TestCase):
         self.env = {'PATH': str(self.bin) + os.pathsep + os.environ['PATH'],
                     'STUB_ARGV': str(self.area / 'argv.json'), 'STUB_OUT': str(self.area / 'stdout.txt')}
 
-    def job(self, harness='claude', **fields):
+    def raw_job(self, harness='claude', **fields):
         job = {'id': 'job-1', 'harness': harness, 'brief': str(self.area / 'brief.md'), 'cwd': str(self.area / 'ws'),
                'model': 'claude-sonnet-5-5' if harness == 'claude' else 'gemini-4-hydrogen', 'effort': 'low',
                'access': 'read', 'schema_path': str(self.area / 'schema.json'), 'out_dir': str(self.area / 'out'),
@@ -92,12 +103,16 @@ class Fixture(unittest.TestCase):
         job.update(fields)
         return job
 
+    def job(self, harness='claude', **fields):
+        return worker.check_job(self.raw_job(harness, **fields))
+
     def run_stub(self, job, stdout, **env):
         Path(self.env['STUB_OUT']).write_text(stdout if isinstance(stdout, str) else json.dumps(stdout))
         with patch.dict(os.environ, {**self.env, **env}):
             result = worker.run_job(job)
         status = json.loads((Path(job['out_dir']) / f"{job['id']}.status.json").read_text())
         self.assertEqual(status, json.loads(json.dumps(result)))
+        self.assertLessEqual(set(status), set(worker.Result.__annotations__))
         return result
 
     def command(self, job):
@@ -152,8 +167,8 @@ class CommandTable(Fixture):
 
     def test_antigravity_model_ids_keep_an_effort_suffix_or_gain_the_jobs_effort(self):
         for model, effort, expected in [('gemini-4-hydrogen', 'low', 'gemini-4-hydrogen-low'),
-                                        ('gemini-4-neon-xhigh', 'low', 'gemini-4-neon-xhigh'),
-                                        ('gemini-4-carbon-medium', 'high', 'gemini-4-carbon-medium'),
+                                        ('gemini-4-neon-xhigh', 'xhigh', 'gemini-4-neon-xhigh'),
+                                        ('gemini-4-carbon-medium', 'medium', 'gemini-4-carbon-medium'),
                                         ('claude-sonnet-5-5', 'high', 'claude-sonnet-5-5-high')]:
             with self.subTest(model=model):
                 cmd = self.command(self.job('antigravity', model=model, effort=effort))
@@ -200,8 +215,17 @@ class Classification(Fixture):
                 ('blocked', parsed(structured={'status': 'blocked', 'summary': 'needs git'}), ('blocked', 'needs git')),
                 ('done', parsed(), ('done', 'main'))]:
             with self.subTest(label):
-                self.assertEqual(worker.classify(value), expected)
+                self.assertEqual(worker.classify(value, 0), expected)
                 self.assertIn(expected[0], worker.STATES)
+        self.assertEqual(worker.classify(parsed(denials=['Bash']), 1), ('denied', 'permission denials: Bash'))
+        self.assertEqual(worker.classify(parsed(harness_error='boom'), 1), ('failed', 'boom'))
+
+    def test_a_done_result_from_a_cli_that_exited_non_zero_fails(self):
+        for harness, stdout in [('antigravity', agy_result(structured_output={'status': 'done', 'summary': 'ok'})),
+                                ('claude', claude_result())]:
+            with self.subTest(harness=harness):
+                result = self.run_stub(self.job(harness, skip_quota_check=True), stdout, STUB_EXIT='1')
+                self.assertEqual((result['state'], result['exit'], result['reason']), ('failed', 1, 'harness exited 1'))
 
     def test_the_last_result_event_wins_when_claude_prints_several(self):
         first = claude_result(structured_output=None, result='The subagent is still running')
@@ -234,13 +258,17 @@ class RunJob(Fixture):
         self.assertEqual(result['usage']['input'], 19906)
         self.assertEqual(result['session'], 'c-1')
 
-    def test_a_failed_rename_leaves_no_status_file(self):
+    def test_a_failed_rename_leaves_no_status_or_temporary_file(self):
         Path(self.env['STUB_OUT']).write_text(json.dumps(claude_result()))
         with patch.dict(os.environ, self.env), patch.object(worker.os, 'replace', side_effect=OSError('disk full')):
             with self.assertRaises(OSError):
                 worker.run_job(self.job())
-        self.assertFalse((self.area / 'out/job-1.status.json').exists())
-        self.assertTrue((self.area / 'out/job-1.raw.json').exists())
+        self.assertEqual(sorted(p.name for p in (self.area / 'out').iterdir()), ['job-1.raw.json', 'job-1.stderr.txt'])
+
+    def test_a_status_file_never_carries_the_internal_harness_error(self):
+        result = self.run_stub(self.job(), claude_result(is_error=True, result='Not logged in'))
+        self.assertEqual(result['state'], 'failed')
+        self.assertNotIn('harness_error', result)
 
     @unittest.skipUnless(os.name == 'posix', 'process groups are POSIX')
     def test_a_run_past_its_deadline_times_out_and_its_process_group_dies(self):
@@ -261,23 +289,94 @@ class RunJob(Fixture):
         else:
             self.fail('the harness child outlived the timeout')
 
+    @unittest.skipUnless(os.name == 'posix', 'process groups are POSIX')
+    def test_a_timeout_stays_a_timeout_when_the_group_kill_is_refused(self):
+        with patch.object(worker, 'GRACE_S', 0), patch.object(worker.os, 'killpg', side_effect=PermissionError(1, 'no')):
+            result = self.run_stub(self.job(timeout_s=0.5), claude_result(), STUB_SLEEP='1.5')
+        self.assertEqual((result['state'], result['exit']), ('timeout', None))
+        self.assertNotIn('could not start', result['reason'])
+
+    @unittest.skipUnless(os.name == 'posix', 'process groups are POSIX')
+    def test_a_detached_descendant_holding_stdout_does_not_hold_the_timeout(self):
+        started = time.monotonic()
+        with patch.object(worker, 'GRACE_S', 0):
+            result = self.run_stub(self.job(timeout_s=0.5), claude_result(), STUB_SLEEP='30', STUB_DETACH='5')
+        self.assertLess(time.monotonic() - started, 4)
+        self.assertEqual((result['state'], result['exit']), ('timeout', None))
+
+    @unittest.skipUnless(os.name == 'posix', 'SIGHUP is POSIX')
+    def test_a_stopped_runner_kills_its_cli_and_removes_the_mcp_file(self):
+        for signum in (signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(signal=signum.name):
+                for name in ('argv.json', 'argv.json.pid'):
+                    (self.area / name).unlink(missing_ok=True)
+                path = self.area / 'job.json'
+                path.write_text(json.dumps(self.job()))
+                Path(self.env['STUB_OUT']).write_text(json.dumps(claude_result()))
+                runner = subprocess.Popen([sys.executable, '-B', str(WORKER), str(path)],
+                                          env={**os.environ, **self.env, 'STUB_SLEEP': '30', 'TMPDIR': str(self.area)},
+                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                for _ in range(100):
+                    if (self.area / 'argv.json').exists():
+                        break
+                    time.sleep(0.1)
+                runner.send_signal(signum)
+                self.assertEqual(runner.wait(timeout=10), 128 + signum)
+                mcp = flag(json.loads((self.area / 'argv.json').read_text()), '--mcp-config')
+                self.assertFalse(Path(mcp).exists())
+                self.assertEqual(list(self.area.glob('hstack-worker-mcp-*')), [])
+                pid = int((self.area / 'argv.json.pid').read_text())
+                for _ in range(50):
+                    try:
+                        os.kill(pid, 0)
+                    except ProcessLookupError:
+                        break
+                    time.sleep(0.1)
+                else:
+                    self.fail('the CLI outlived its runner')
+
     def test_a_missing_cli_fails_with_its_name(self):
         result = self.run_stub(self.job(), claude_result(), PATH=str(self.area / 'empty'))
         self.assertEqual(result['state'], 'failed')
         self.assertIn('could not start claude', result['reason'])
 
     def test_main_rejects_a_bad_job_without_a_status_file(self):
-        bad = self.job(access='auto')
+        bad = self.raw_job(access='auto')
         path = self.area / 'job.json'
-        for label, job, message in [('unknown access', bad, 'unknown access auto'),
-                                    ('missing field', {k: v for k, v in bad.items() if k != 'cwd'}, 'job is missing cwd'),
-                                    ('unknown harness', self.job(harness='codex'), 'unknown harness codex')]:
+        for label, job, message in [
+                ('unknown access', bad, 'unknown access auto'),
+                ('missing field', {k: v for k, v in bad.items() if k != 'cwd'}, 'job is missing cwd'),
+                ('unknown harness', self.raw_job(harness='codex'), 'unknown harness codex'),
+                ('a null field', self.raw_job(cwd=None), 'non-empty string in cwd'),
+                ('an empty field', self.raw_job(model=''), 'non-empty string in model'),
+                ('unknown effort', self.raw_job(effort='max'), 'unknown effort max'),
+                ('a model at another effort', self.raw_job('antigravity', model='gemini-4-neon-high'),
+                 'model gemini-4-neon-high does not run at effort low'),
+                ('null allow is no rules, a string is not', self.raw_job(allow='Read'), 'allow must be a list of strings'),
+                ('allow holding a number', self.raw_job(allow=[1]), 'allow must be a list of strings'),
+                ('null timeout', self.raw_job(timeout_s=None), 'timeout_s must be a positive number'),
+                ('string timeout', self.raw_job(timeout_s='600'), 'timeout_s must be a positive number'),
+                ('boolean timeout', self.raw_job(timeout_s=True), 'timeout_s must be a positive number'),
+                ('zero timeout', self.raw_job(timeout_s=0), 'timeout_s must be a positive number'),
+                ('fractional turns', self.raw_job(max_turns=1.5), 'max_turns must be a positive integer'),
+                ('boolean turns', self.raw_job(max_turns=True), 'max_turns must be a positive integer'),
+                ('a string flag', self.raw_job(trim_claude='false'), 'true or false in trim_claude'),
+                ('a null flag', self.raw_job(skip_quota_check=None), 'true or false in skip_quota_check')]:
             with self.subTest(label):
                 path.write_text(json.dumps(job))
                 with patch('sys.stderr') as stderr:
                     self.assertEqual(worker.main([str(path)]), 2)
                 self.assertIn(message, ''.join(call.args[0] for call in stderr.write.call_args_list))
                 self.assertFalse((self.area / 'out').exists())
+
+    def test_a_job_file_gets_defaults_and_treats_null_allow_as_no_rules(self):
+        path = self.area / 'job.json'
+        job = self.raw_job(allow=None)
+        del job['timeout_s']
+        path.write_text(json.dumps(job))
+        loaded = worker.load_job(str(path))
+        self.assertEqual((loaded['allow'], loaded['timeout_s'], loaded['max_turns']), ([], 600, 12))
+        self.assertEqual(flag(self.command(loaded), '--allowedTools'), 'Read,Glob,Grep')
 
     def test_main_runs_the_job_and_returns_zero_whatever_the_state(self):
         path = self.area / 'job.json'
