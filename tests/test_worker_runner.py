@@ -1,4 +1,3 @@
-"""The headless worker runner, driven through stub claude and agy executables."""
 import json
 import os
 from pathlib import Path

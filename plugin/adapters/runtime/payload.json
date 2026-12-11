@@ -660,7 +660,7 @@
     },
     {
       "path": "adapters/runtime/worker.py",
-      "sha256": "7b1a3d3de90b1ee9e0afce851493fecd2677988acc6b26f27fc12f582bb86f53",
+      "sha256": "766caee479323de8bcccbc2743d024876d89f233b53bb2a56be26f32993d0748",
       "mode": "100644"
     },
     {
@@ -715,12 +715,12 @@
     },
     {
       "path": "hooks/host-detect.sh",
-      "sha256": "4d9873fb0bd5d533a8694fd4297682cf9de59e39c01fe3acd2747283665de7d9",
+      "sha256": "c273438da61c5268b1f92429737e39c403ebaede4ea46b5ddd4b72295b2e14fa",
       "mode": "100755"
     },
     {
       "path": "hooks/subagent-start.sh",
-      "sha256": "c4a9c8e7d0b07e82287100c7b79d95834b7f8eb8b768c6843d505134b568b5e0",
+      "sha256": "9b8a50bdb24df063b3ae0a9c5aee18d0c00daa3c6a7d0653849b129a65b5006a",
       "mode": "100755"
     },
     {

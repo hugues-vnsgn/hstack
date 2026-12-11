@@ -2668,12 +2668,6 @@ class HostDetectionHook(unittest.TestCase):
 
 
 class SubagentStartHook(unittest.TestCase):
-    """A hugues-agent subagent gets worker.md and the hugues-mode skill as it starts.
-
-    Observed on Claude Code 2.1.337: SubagentStart fires for `hstack:hugues-agent` and the
-    subagent receives the hook's additionalContext. The kickoff rule in hugues-mode stays,
-    because a host without the hook still needs it.
-    """
     SCRIPT = ROOT / 'plugin/hooks/subagent-start.sh'
 
     def run_hook(self, agent_type, root=None):

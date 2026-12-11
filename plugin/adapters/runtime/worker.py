@@ -1,13 +1,3 @@
-"""Run one headless Claude Code or Google Antigravity worker and write its result.
-
-Usage: python3 worker.py <job.json>
-       python3 worker.py --check-quota <agy model id>
-
-The runner reads a Job, builds the harness command from the two-row HARNESS table,
-runs it with an argument list, turns the CLI's JSON into one Result and writes
-<out_dir>/<id>.status.json last, through a temporary file and os.replace. That file
-existing means the job finished. The raw stdout and stderr land beside it first.
-"""
 from __future__ import annotations
 
 import json
@@ -19,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import Callable, NamedTuple, Optional, TypedDict
+from typing import NamedTuple, Optional, TypedDict
 
 STATES = ("done", "blocked", "denied", "failed", "timeout")
 EFFORTS = ("low", "medium", "high", "xhigh")
@@ -168,8 +158,7 @@ HARNESS: dict = {
 
 
 def build_command(job: Job, prompt: str, schema_text: str, mcp_config: Optional[str] = None) -> list:
-    build: Callable = HARNESS[job["harness"]][0]
-    return build(job, prompt, schema_text, mcp_config)
+    return HARNESS[job["harness"]][0](job, prompt, schema_text, mcp_config)
 
 
 def trims_claude(job: Job) -> bool:
@@ -206,8 +195,7 @@ def last_result(stdout: str) -> dict:
 
 
 def parse_output(harness: str, stdout: str, stderr: str) -> Parsed:
-    parse: Callable = HARNESS[harness][1]
-    return parse(last_result(stdout), stderr)
+    return HARNESS[harness][1](last_result(stdout), stderr)
 
 
 def classify(p: Parsed) -> tuple:
@@ -274,10 +262,13 @@ def write_atomic(path: Path, text: str) -> None:
 
 
 def stop(process: subprocess.Popen) -> None:
-    if os.name == "posix":
-        os.killpg(process.pid, signal.SIGKILL)
-    else:
+    if os.name != "posix":
         process.kill()
+        return
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
 
 
 def run(cmd: list, cwd: str, timeout_s: float) -> tuple:
@@ -300,10 +291,10 @@ def execute(job: Job, cmd: list, out_dir: Path) -> dict:
         code, stdout, stderr, timed_out = None, "", str(error), False
     (out_dir / f"{job['id']}.raw.json").write_text(stdout, encoding="utf-8")
     (out_dir / f"{job['id']}.stderr.txt").write_text(stderr, encoding="utf-8")
-    if code is None and not timed_out:
-        return {"exit": None, "state": "failed", "reason": f"could not start {cmd[0]}: {stderr}"}
     if timed_out:
         return {"exit": None, "state": "timeout", "reason": f"no exit within {job.get('timeout_s', 600) + GRACE_S} s"}
+    if code is None:
+        return {"exit": None, "state": "failed", "reason": f"could not start {cmd[0]}: {stderr}"}
     try:
         parsed = parse_output(job["harness"], stdout, stderr)
     except ValueError:

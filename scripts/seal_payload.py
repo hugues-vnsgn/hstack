@@ -63,9 +63,9 @@ def seal(root=ROOT, accept=()):
     payload = plugin / 'adapters/runtime/payload.py'
     payload.write_text(re.sub(r"MANIFEST_SHA256 = '[^']+'", "MANIFEST_SHA256 = '" + digest(manifest) + "'", payload.read_text()))
     bootstrap = plugin / 'adapters/host_tools.py'
-    # host_tools executes the runtime in this order, so its four modules keep theirs.
-    order = ['__init__.py', 'json_input.py', 'activity.py', 'payload.py']
-    names = order + sorted(p.name for p in (plugin / 'adapters/runtime').glob('*.py') if p.name not in order)
+    loaded = list(json.loads(re.search(r'RUNTIME_SHA256 = (\{.*?\n\})', bootstrap.read_text(), re.S)[1]))
+    present = {p.name for p in (plugin / 'adapters/runtime').glob('*.py')}
+    names = [name for name in loaded if name in present] + sorted(present - set(loaded))
     hashes = {name: digest(plugin / 'adapters/runtime' / name) for name in names}
     bootstrap.write_text(re.sub(r'RUNTIME_SHA256 = \{.*?\n\}', 'RUNTIME_SHA256 = ' + json.dumps(hashes, indent=4), bootstrap.read_text(), flags=re.S))
     for row in receipt['files']:

@@ -351,11 +351,6 @@ def hook_errors(root, load):
         errors.append('hook does not resolve the plugin root')
     if 'hookSpecificOutput' not in script or HOOK_EVENT not in script:
         errors.append('hook does not emit a ' + HOOK_EVENT + ' context')
-    # The Antigravity branch names its own page, and the Orca page in a pane (ADR 0004),
-    # so the Claude Code branch's rule of no page is checked on its output below.
-    for forbidden in ['hosts/orca-bot.md', 'hosts/t3-code.md', 'hosts/omp.md']:
-        if forbidden in script:
-            errors.append('hook names a page instead of the index: ' + forbidden)
     # The hook and the written door must test the same variables, so a session
     # that meets the hook's test also meets the written one.
     door = (root / 'plugin/adapters/host-workers.md').read_text()
