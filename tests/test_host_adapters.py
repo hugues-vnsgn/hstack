@@ -2665,3 +2665,61 @@ class HostDetectionHook(unittest.TestCase):
                 self.assertNotIn('host-detect.sh', (ROOT / relative).read_text())
         # host.md, which every session reads, carries none of the detection.
         self.assertNotIn('ORCA_TERMINAL_HANDLE', (ROOT / 'plugin/adapters/host.md').read_text())
+
+
+class SubagentStartHook(unittest.TestCase):
+    """A hugues-agent subagent gets worker.md and the hugues-mode skill as it starts.
+
+    Observed on Claude Code 2.1.337: SubagentStart fires for `hstack:hugues-agent` and the
+    subagent receives the hook's additionalContext. The kickoff rule in hugues-mode stays,
+    because a host without the hook still needs it.
+    """
+    SCRIPT = ROOT / 'plugin/hooks/subagent-start.sh'
+
+    def run_hook(self, agent_type, root=None):
+        environment = dict(os.environ)
+        environment.pop('CLAUDE_PLUGIN_ROOT', None)
+        if root != '':
+            environment['CLAUDE_PLUGIN_ROOT'] = str(root or ROOT / 'plugin')
+        event = {'session_id': 's', 'agent_id': 'a', 'agent_type': agent_type, 'hook_event_name': 'SubagentStart'}
+        return subprocess.run([str(self.SCRIPT)], input=json.dumps(event), capture_output=True, text=True,
+                              env=environment)
+
+    def test_the_manifest_runs_the_script_once_and_both_are_sealed(self):
+        manifest = json.loads((ROOT / 'plugin/hooks/hooks.json').read_text())
+        (entry,) = manifest['hooks']['SubagentStart']
+        (hook,) = entry['hooks']
+        self.assertEqual(hook['type'], 'command')
+        self.assertEqual(hook['command'], '"${CLAUDE_PLUGIN_ROOT}/hooks/subagent-start.sh"')
+        self.assertGreaterEqual(hook['timeout'], 1)
+        self.assertNotIn('matcher', entry)
+        receipt = json.loads((ROOT / 'docs/upstream/consolidation.json').read_text())
+        self.assertEqual(receipt['installed_files']['hooks/subagent-start.sh']['mode'], 0o755)
+        self.assertNotIn('SubagentStart', (ROOT / 'plugin/hooks.json').read_text())
+
+    def test_a_hugues_agent_is_told_to_read_worker_md_then_the_mode(self):
+        mode = ROOT / 'plugin/skills/hugues-mode'
+        for agent_type in ('hstack:hugues-agent', 'hugues-agent'):
+            with self.subTest(agent_type=agent_type):
+                result = self.run_hook(agent_type)
+                self.assertEqual((result.returncode, result.stderr), (0, ''))
+                self.assertEqual(json.loads(result.stdout), {'hookSpecificOutput': {
+                    'hookEventName': 'SubagentStart',
+                    'additionalContext': f'Read {mode}/worker.md before anything else, then read {mode}/SKILL.md in full.'}})
+        root = '/tmp/we"ird\\path'
+        context = json.loads(self.run_hook('hstack:hugues-agent', root).stdout)['hookSpecificOutput']['additionalContext']
+        self.assertIn(root + '/skills/hugues-mode/worker.md', context)
+        self.assertTrue((mode / 'worker.md').is_file() and (mode / 'SKILL.md').is_file())
+
+    def test_every_other_agent_and_a_missing_plugin_root_get_nothing(self):
+        for agent_type, root in [('general-purpose', None), ('Explore', None), ('hstack:hugues-comment-sicko', None),
+                                 ('hugues-agent-impostor', None), ('hstack:hugues-agent', '')]:
+            with self.subTest(agent_type=agent_type, root=root):
+                result = self.run_hook(agent_type, root)
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))
+
+    def test_the_written_kickoff_rule_stays_as_the_fallback(self):
+        skill = (ROOT / 'plugin/skills/hugues-mode/SKILL.md').read_text()
+        self.assertIn('the first line of its kickoff is `Read <path>/worker.md before anything else.`', skill)
+        agent = (ROOT / 'plugin/agents/hugues-agent.md').read_text()
+        self.assertIn('SKILL.md', agent)

@@ -4733,7 +4733,7 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "163e60c1eac4f7d77ffe0a2a2ebfca60c797037acea32c80b66087b87e65d2a4",
+      "sha256": "81ad6e4d7a0b493857d917d75cd915732f81c388840ca3473ae5102f7d939bc5",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -4785,11 +4785,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "aa87013ed1d87450d5abb95e7a5e905ac5b80856ed078b17303b65ef0efb94ea",
+      "sha256": "2d2452a7bc18839721732439d823d71947a8ff5190aeecd660ca5628377e17c1",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "4867773542f9a70d673c4aba0e25406ba0672bbacc0bff3eefbe5b603c51c1fc",
+      "sha256": "fad9163c02f075379fd51e7352785f32b95d12dfebcdb8c540213bce033c7900",
       "mode": 420
     },
     "adapters/runtime/worker.py": {
@@ -4829,11 +4829,15 @@
       "mode": 420
     },
     "hooks/hooks.json": {
-      "sha256": "d2b31d1f0568700ebdbe8e840b6b0b6f656a1b2c484362eb3d9707e54f98f899",
+      "sha256": "456ceb6bf952bc835bcfe94d60057652647a7a5863b9d854c410e7408c4e39fc",
       "mode": 420
     },
     "hooks/host-detect.sh": {
       "sha256": "4d9873fb0bd5d533a8694fd4297682cf9de59e39c01fe3acd2747283665de7d9",
+      "mode": 493
+    },
+    "hooks/subagent-start.sh": {
+      "sha256": "c4a9c8e7d0b07e82287100c7b79d95834b7f8eb8b768c6843d505134b568b5e0",
       "mode": 493
     },
     "hooks.json": {

@@ -710,12 +710,17 @@
     },
     {
       "path": "hooks/hooks.json",
-      "sha256": "d2b31d1f0568700ebdbe8e840b6b0b6f656a1b2c484362eb3d9707e54f98f899",
+      "sha256": "456ceb6bf952bc835bcfe94d60057652647a7a5863b9d854c410e7408c4e39fc",
       "mode": "100644"
     },
     {
       "path": "hooks/host-detect.sh",
       "sha256": "4d9873fb0bd5d533a8694fd4297682cf9de59e39c01fe3acd2747283665de7d9",
+      "mode": "100755"
+    },
+    {
+      "path": "hooks/subagent-start.sh",
+      "sha256": "c4a9c8e7d0b07e82287100c7b79d95834b7f8eb8b768c6843d505134b568b5e0",
       "mode": "100755"
     },
     {
