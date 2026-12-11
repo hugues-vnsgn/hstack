@@ -1,7 +1,7 @@
 ## Native consolidation
 
-All 554 pstack 0.15.48 source files are preserved byte-for-byte with their modes in
-`provenance/upstream/pstack-0.15.48.tar.gz`. Canonical native bodies retain all 59 top-level skills,
+All 643 pstack 0.15.51 source files are preserved byte-for-byte with their modes in
+`provenance/upstream/pstack-0.15.51.tar.gz`. Canonical native bodies retain all 60 top-level skills,
 both upstream agents, 22 generic playbooks and four mobile routes. The runtime
 core mirror and generated body loaders are retired. The current ledger and
 [consolidation map](consolidation.json) distinguish adapted runtime files from
@@ -14,7 +14,7 @@ reverses that: it returns to pstack's own router design, where only
 `poteto-mode` (here `hugues-mode`) was model-invocable and read every other
 skill as a file. At the 0.15.25 pin `poteto-mode` is manual-only too, so
 `hugues-mode` is user-only ([ADR 0003](../adr/0003-hugues-mode-is-user-only.md)). Only `setup-hstack` stays
-model-invocable now; the other 63 bundled skills are user-only (58 from pstack, three from Cursor's
+model-invocable now; the other 64 bundled skills are user-only (59 from pstack, three from Cursor's
 `cursor-team-kit`, and the two hStack-authored Swift and Kotlin baselines), which is the host invocation table's `user_only` list in [consolidation.json](consolidation.json).
 The invocation-exposure change moves no upstream responsibility or destination.
 Issue #105 adds hStack-authored mobile baselines in the separate authored inventory.
@@ -38,6 +38,40 @@ flag, and replaced `AskUserQuestion` in the question trigger with asking the
 user, plus an interview on a call no experiment can settle.
 The next upstream sync of this file is a manual merge against this body, not
 a line-by-line port.
+
+## pstack 0.15.51 merge
+
+The pin moves from 0.15.48 to 0.15.51 at upstream `aa9d1dfe`, the `/no-prose`
+commit (#1422), whose pstack tree is `defc4895`. Upstream changed 13 files,
+added 89 and removed none. Four statechart files whose hStack bytes still
+equalled the 0.15.48 upstream bytes took the new bytes, and the 88 new Lean 4
+files ship verbatim. `statechart` took upstream's change by a clean three-way
+merge. Guide chapters 6 and 9, `hugues-help`, its recipes and the Eval playbook
+each had one conflict, resolved by taking upstream's text and putting hStack's
+names, links and model ID back. [ADR 0006](../adr/0006-follow-upstream-and-record-what-hstack-adds.md)
+decided each adaptation again.
+
+- `no-prose` is new and user-only. It audits agent-facing prose, moves
+  enforceable rules into code and checks, and prunes the rest by blinded
+  ablation. hStack adds the host invocation contract and the Codex policy file
+  `agents/openai.yaml`, points its Eval link at `hugues-mode`, and names project
+  rules and skills folders host-neutrally where upstream names two Cursor
+  folders (kind one, host adapter). `hugues-help`, its recipes and guide
+  chapter 9 list it.
+- `statechart` adds Lean 4: it compiles a proof into a lemma dependency chart
+  and a proof tree and flags gaps, failing steps, native code and custom axioms.
+  hStack ships the compiler, its tests and its corpus verbatim. Lean was not
+  installed here, so the 18 live Lean tests were skipped. The offline Lean and
+  pipeline tests ran in a scratch copy: 109 passed and none failed. The CLI and
+  message replay tests passed 166 of 167, and the one failure, the relative-symlink
+  launcher case, fails the same way on the 0.15.48 bytes on this Mac.
+- The Eval playbook takes upstream's whole new text: change-scaled sizing,
+  preregistration, paired and negative controls, ablation, deterministic checks
+  before the judge, swapped-order judging, repeat trials and blinded pairs. hStack
+  keeps `claude-opus-5-5 medium` for dispatcher agents.
+- Upstream's README and both manifests stay in the provenance archive only.
+- Changed and added rows carry the release target `unreleased-pstack-0.15.51`
+  until a release ships them.
 
 ## pstack 0.15.48 merge
 
@@ -184,26 +218,27 @@ Changed and added rows carry the release target
 
 # Upstream sync
 
-The current pin is [cursor/plugins pstack 0.15.48](https://github.com/cursor/plugins/tree/9e278fe4d4ecd8bfe98b1b79bf4be662efb338cc/pstack)
-at `9e278fe4d4ecd8bfe98b1b79bf4be662efb338cc`, committed
-24 November 2026 at 00:41:29 UTC. [pin.json](pin.json) binds the version, date,
-554-file inventory and pstack tree hash to the checked-in snapshot bytes.
-The previous pin, 0.15.43, is now the [baseline pin](baseline-pin.json) and
-accounts for 551 files. A local Git snapshot of upstream `main` reproduced
-**3 added / 15 changed / 0 removed** paths in [the delta](delta-2f87c854-9e278fe4.md).
-The 0.15.36 to 0.15.43 sync stays in [its delta](delta-4dd1d058-2f87c854.md),
+The current pin is [cursor/plugins pstack 0.15.51](https://github.com/cursor/plugins/tree/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack)
+at `aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb`, committed
+4 December 2026 at 02:00:21 UTC. [pin.json](pin.json) binds the version, date,
+643-file inventory and pstack tree hash to the checked-in snapshot bytes.
+The previous pin, 0.15.48, is now the [baseline pin](baseline-pin.json) and
+accounts for 554 files. A local Git snapshot of upstream reproduced
+**89 added / 13 changed / 0 removed** paths in [the delta](delta-9e278fe4-aa9d1dfe.md).
+The 0.15.43 to 0.15.48 sync stays in [its delta](delta-2f87c854-9e278fe4.md),
+the 0.15.36 to 0.15.43 sync in [its delta](delta-4dd1d058-2f87c854.md),
 the 0.15.32 to 0.15.36 sync in [its delta](delta-e73df471-4dd1d058.md),
 the 0.15.25 to 0.15.32 sync in [its delta](delta-6ce45c59-e73df471.md),
 the 0.15.9 to 0.15.25 sync in [its delta](delta-e43c7ee2-6ce45c59.md),
 and WP5's first sync, 0.15.5 to 0.15.9, in [its delta](delta-2eb7ed46-e43c7ee2.md).
-Their 573-file, 200-file, 169-file, 161-file and 158-file pins and ledgers are in [history](history/).
+Their 551-file, 573-file, 200-file, 169-file, 161-file and 158-file pins and ledgers are in [history](history/).
 
 [The current ledger](hstack-dispositions.json), also available as
 [CSV](hstack-dispositions.csv), has one active row per upstream file.
-The 551 responsibilities at 0.15.43 remain in
+The 554 responsibilities at 0.15.48 remain in
 [baseline-dispositions.json](baseline-dispositions.json); the current ledger
 retains their `earlier_proposal` fields and the previous decisions for the
-15 changed files. Current decisions follow [the revised plan](../PLAN.md).
+13 changed files. Current decisions follow [the revised plan](../PLAN.md).
 The inaccessible prototype ZIP contributes no rows or implementation claims.
 
 Each row distinguishes its decision (`port verbatim`, `port with adaptation`,
@@ -237,10 +272,10 @@ execution is needed. From the repository root:
 ```sh
 python3 scripts/upstream-diff.py check
 python3 scripts/upstream-diff.py diff \
-  --from-snapshot docs/upstream/snapshots/pstack-0.15.43.json \
-  --to-snapshot docs/upstream/snapshots/pstack-0.15.48.json \
+  --from-snapshot docs/upstream/snapshots/pstack-0.15.48.json \
+  --to-snapshot docs/upstream/snapshots/pstack-0.15.51.json \
   --ledger docs/upstream/hstack-dispositions.json \
-  --output docs/upstream/delta-2f87c854-9e278fe4.md --check
+  --output docs/upstream/delta-9e278fe4-aa9d1dfe.md --check
 python3 -m unittest discover -s tests -v
 ./scripts/check-plugin.sh
 ```
@@ -260,8 +295,8 @@ To recapture from public Git, use a separate bare clone outside the plugin:
 ```sh
 git clone --bare https://github.com/cursor/plugins.git /tmp/pstack-upstream.git
 python3 scripts/upstream-diff.py snapshot --repo /tmp/pstack-upstream.git \
-  --revision 9e278fe4d4ecd8bfe98b1b79bf4be662efb338cc \
-  --output docs/upstream/snapshots/pstack-0.15.48.json --check
+  --revision aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb \
+  --output docs/upstream/snapshots/pstack-0.15.51.json --check
 ```
 
 Capture resolves a ref once and records its full commit SHA. Git replacement
@@ -289,7 +324,7 @@ and generate a separate ledger proposal:
 
 ```sh
 python3 scripts/upstream-diff.py reconcile \
-  --from-snapshot docs/upstream/snapshots/pstack-0.15.48.json \
+  --from-snapshot docs/upstream/snapshots/pstack-0.15.51.json \
   --to-snapshot /tmp/pstack-candidate.json \
   --ledger docs/upstream/hstack-dispositions.json \
   --output /tmp/pstack-ledger-proposal.json
