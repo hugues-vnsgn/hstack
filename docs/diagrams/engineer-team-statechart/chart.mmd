@@ -1,0 +1,67 @@
+---
+title: "Engineer Team hStack flow"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: orchestrate
+    lg1: build
+    lg2: verify
+    lg3: hold
+    lg4: ship
+  }
+  class lg0 blue
+  class lg1 purple
+  class lg2 orange
+  class lg3 tan
+  class lg4 teal
+  s0: Waiting for task (Leader bot)
+  s1: Intake and brief (Leader bot)
+  s2: Building: agy_coder_bot (Gemini)
+  s3: Building: Coder bot overflow
+  s4: Building: Leader Claude worker
+  s5: Checking: Claude reviewer + bug-hunter
+  s6: Checking: Code Reviewer Bot + bug-hunter
+  s7: Fix round: fresh Gemini builder
+  s8: Fix round: fresh Claude builder
+  s9: Both checks passed on head SHA
+  s10: Verified + PR text drafted (technical_writer_bot)
+  s11: Held locally, no push (Leader bot)
+  s12: Report sent to owner (Leader bot)
+  s13: PR open for merge (Leader bot)
+  s14: Merged and released (Leader bot)
+  [*] --> s0
+  s0 --> s1: owner types task in chat or handoff, schedule, event, or webhook
+  s1 --> s2: Leader bot hands Gemini or arena seat
+  s1 --> s3: Leader bot hands overflow (4 slots full)
+  s1 --> s4: Leader bot starts worker (slots < 4)
+  s2 --> s5: commit locally and freeze head SHA
+  s3 --> s6: commit locally and freeze head SHA
+  s4 --> s6: commit locally and freeze head SHA
+  s5 --> s7: review or gate FAILS
+  s6 --> s8: review or gate FAILS
+  s5 --> s9: reviewer and bug-hunter both PASS
+  s6 --> s9: reviewer and bug-hunter both PASS
+  s7 --> s5: commit locally and freeze head SHA
+  s8 --> s6: commit locally and freeze head SHA
+  s9 --> s10: technical_writer_bot drafts PR and report
+  s9 --> s12: owner chat run, send report
+  s9 --> s11: unsolicited wake, save PR draft locally
+  s10 --> s12: owner chat run, send report
+  s10 --> s11: unsolicited wake, save PR draft locally
+  s12 --> s13: owner types push/PR go-ahead
+  s13 --> s14: owner types merge/release go-ahead
+  class s0 blue
+  class s1 blue
+  class s2 purple
+  class s3 purple
+  class s4 purple
+  class s5 orange
+  class s6 orange
+  class s7 purple
+  class s8 purple
+  class s9 orange
+  class s10 orange
+  class s11 tan
+  class s12 teal
+  class s13 teal
+  class s14 teal
