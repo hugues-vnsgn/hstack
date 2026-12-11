@@ -4693,7 +4693,7 @@
       "mode": 420
     },
     "adapters/host-agy.md": {
-      "sha256": "e505e6ac751e6194e7174493c30999b6241694739759d02e285241e4ddd64e6b",
+      "sha256": "06fd408e75cd9c1e80a2f971dbf4bb93053b30b28f79e5f0eb49833dee6e07eb",
       "mode": 420
     },
     "adapters/host-helper-setup.md": {
@@ -4733,15 +4733,15 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "05b063172874779f446a22aa432d9905bd053446c7c008a4cb2e1a09224ad02d",
+      "sha256": "5c9e7b75a28638c2ff41ebd12a60cf7665dcadc1c7b37e8072ce9d25c49bac5c",
       "mode": 420
     },
     "adapters/hosts/README.md": {
-      "sha256": "3374a119436980b9693595cc17afb57a49b16b8beb0aa9f62abf9599221d4916",
+      "sha256": "1cc9998a6eb926affc5b37e054224b225582ab63514f6ab60db2a4206117d8b7",
       "mode": 420
     },
     "adapters/hosts/antigravity.md": {
-      "sha256": "920642e3243403026247320b356178418aa8696a79dc295807227fbf11902d77",
+      "sha256": "f22544d798e4198f15697a8decf76cd9377ce7eeb580210f509c324e42ac8621",
       "mode": 420
     },
     "adapters/hosts/cursor.md": {
@@ -4753,7 +4753,7 @@
       "mode": 420
     },
     "adapters/hosts/orca.md": {
-      "sha256": "36cb7857caa9fee70baac1b9d1890a2257ea59e0cbb1ac72e2c39603c64e729b",
+      "sha256": "88fb1f86895031e3794d83ffe52db0741f9045826e2797cb289fb664ebe673d5",
       "mode": 420
     },
     "adapters/mobile-workflows.md": {
@@ -4785,11 +4785,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "abef867ba1c8d2cac4a5d5740e1c67b123d1f1273ba09ea8ccbccf86b83ddc18",
+      "sha256": "f6a817ee1cd7256800839453c8c9d4d9c0c7be47be0c58a8c73a22e71e8631e2",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "34f71e1f8a1698f98c903b60144d5f02bd8f5104efd1b9e0fb2f15528d6b4bc6",
+      "sha256": "a435be22c667c8d06701e4ee815738b73ca4c9cc807a1f4fbc205def133bdc6d",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
@@ -4798,6 +4798,10 @@
     },
     "adapters/ui.md": {
       "sha256": "2774ac436e00c7ed7348221c67f23464f398a6e4cec5486ef050a41337463631",
+      "mode": 420
+    },
+    "adapters/worker.py": {
+      "sha256": "6c5fc7b95478ca727ebc2b444bc14bb2cb2809e04a228dfd4e12cb0be386f412",
       "mode": 420
     },
     "agents/hugues-agent.md": {
@@ -4825,11 +4829,15 @@
       "mode": 420
     },
     "hooks/hooks.json": {
-      "sha256": "d2b31d1f0568700ebdbe8e840b6b0b6f656a1b2c484362eb3d9707e54f98f899",
+      "sha256": "456ceb6bf952bc835bcfe94d60057652647a7a5863b9d854c410e7408c4e39fc",
       "mode": 420
     },
     "hooks/host-detect.sh": {
-      "sha256": "03889e00ac67b57848522669c8ad44cf387a4bd94c3d4166d4761ad0440e42c5",
+      "sha256": "275e9fd74c84b6838cce0d31ecddffb6739deb92b846f1e72d9b77029af7745b",
+      "mode": 493
+    },
+    "hooks/subagent-start.sh": {
+      "sha256": "8ce9cf9b1d3d49881e7c2039524a0c567c0efaf7570031b6f2ce2107d65c05c9",
       "mode": 493
     },
     "hooks.json": {

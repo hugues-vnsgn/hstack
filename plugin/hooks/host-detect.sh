@@ -31,13 +31,13 @@
 # prints, echoes or logs its value.
 #
 # Google Antigravity reads the plugin's root hooks.json, never hooks/hooks.json, and
-# that file runs `sh ./hooks/host-detect.sh antigravity`. Antigravity is an agent
-# with its own hosts page, so every Antigravity session gets the index, in an ADE or
-# not. Antigravity runs a hook from the plugin root, sets PLUGIN_ROOT rather than
-# CLAUDE_PLUGIN_ROOT, runs it through cmd /c on Windows, and parses its output
+# that file runs `sh ./hooks/host-detect.sh antigravity`. Antigravity runs a hook
+# from the plugin root, sets PLUGIN_ROOT rather than CLAUDE_PLUGIN_ROOT, runs it
+# through cmd /c on Windows, and parses its output
 # strictly: only `injectSteps` adds context there, and Claude's `hookSpecificOutput`
 # would add nothing. The script stays POSIX sh, because `sh` is what that command
-# names. An Orca bot runs Claude Code, so the bot chat branch is Claude Code's only.
+# names. An Antigravity bot chat gets the bot page and the mode file, as a Claude
+# Code one does.
 set -u
 
 host="${1:-claude}"
@@ -52,18 +52,23 @@ if [ -n "${ORCA_BOT_TOOLS_TOKEN:-}" ]; then
 fi
 
 if [ "$host" = antigravity ]; then
-    # Without the plugin root there is no absolute index path to name, so the
-    # hook says nothing rather than naming one guessed from the working directory.
     plugin_root="${PLUGIN_ROOT:-}"
     if [ -z "$plugin_root" ]; then
         exit 0
     fi
-    index="${plugin_root}/adapters/hosts/README.md"
+    pages="${plugin_root}/adapters/hosts/antigravity.md"
     opening="This session runs in Google Antigravity."
     if [ "$pane" = 1 ]; then
-        opening="This session runs in Google Antigravity, in an ADE."
+        pages="${pages} and ${plugin_root}/adapters/hosts/orca.md"
+        opening="This session runs in Google Antigravity, in an Orca pane."
+    elif [ "$token" = 1 ]; then
+        pages="${pages} and ${plugin_root}/adapters/hosts/orca-bot.md"
+        opening="This session runs in Google Antigravity, in an Orca bot chat."
     fi
-    message="${opening} Before your first dispatch, read ${index} in full, then read the page of the first ADE or agent in its lists whose detection test is true. A session that matches no line reads no page."
+    message="${opening} Before your first tool call, read ${pages} in full."
+    if [ "$pane" = 0 ] && [ "$token" = 1 ]; then
+        message="${message} For any code task, read ${plugin_root}/skills/hugues-mode/SKILL.md in full before anything else."
+    fi
 else
     if [ "$pane" = 0 ] && [ "$token" = 0 ]; then
         exit 0

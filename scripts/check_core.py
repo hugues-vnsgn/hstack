@@ -351,9 +351,6 @@ def hook_errors(root, load):
         errors.append('hook does not resolve the plugin root')
     if 'hookSpecificOutput' not in script or HOOK_EVENT not in script:
         errors.append('hook does not emit a ' + HOOK_EVENT + ' context')
-    for forbidden in ['hosts/orca.md', 'hosts/orca-bot.md', 'hosts/t3-code.md', 'hosts/omp.md']:
-        if forbidden in script:
-            errors.append('hook names a page instead of the index: ' + forbidden)
     # The hook and the written door must test the same variables, so a session
     # that meets the hook's test also meets the written one.
     door = (root / 'plugin/adapters/host-workers.md').read_text()
@@ -446,6 +443,10 @@ def hook_output_errors(script_path, root):
                                   + encoder)
                 if label in ('a plain path', 'a bot chat', 'the token beside a pane variable') and named != index:
                     errors.append('the hook names a path that is not the loaded plugin index')
+                for page in re.findall(r'/hosts/([^/\s]+\.md)', context):
+                    if page != 'README.md':
+                        errors.append('the hook names a page instead of the index on ' + label
+                                      + ' with ' + encoder + ': ' + page)
                 # A bot chat, the token with all three pane variables unset, gets the mode
                 # file as well. A pane gets the index alone, with or without the token.
                 if label == 'a bot chat' and mode not in context:
@@ -873,10 +874,12 @@ def check(root=ROOT):
             installed[relative] = {'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
                                    'mode': stat.S_IMODE(path.stat().st_mode)}
     require(installed == receipt['installed_files'], 'installed inventory/bytes/mode differs')
-    # The detection script runs from a command hook, so it must stay executable.
+    # Both hook scripts run from a command hook, so they must stay executable.
     # The manifest is data, so it must not be.
     require(installed['hooks/host-detect.sh']['mode'] == 0o755,
             'host detection script is not executable')
+    require(installed['hooks/subagent-start.sh']['mode'] == 0o755,
+            'subagent start script is not executable')
     require(installed['hooks/hooks.json']['mode'] == 0o644,
             'host detection manifest is not read-only data')
     helpers = upstream.load(root / 'docs/HELPER-INPUTS.json')

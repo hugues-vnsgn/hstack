@@ -1,5 +1,5 @@
 {
-  "description": "hStack host detection: a session in an ADE reads the hosts index before its first dispatch.",
+  "description": "hStack host detection, and the operator rules for a hugues-agent subagent: a session in an ADE reads the hosts index before its first dispatch, and a hugues-agent subagent reads worker.md and the hugues-mode skill first.",
   "hooks": {
     "SessionStart": [
       {
@@ -7,6 +7,17 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/host-detect.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/subagent-start.sh\"",
             "timeout": 10
           }
         ]

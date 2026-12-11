@@ -550,7 +550,7 @@
     },
     {
       "path": "adapters/host-agy.md",
-      "sha256": "e505e6ac751e6194e7174493c30999b6241694739759d02e285241e4ddd64e6b",
+      "sha256": "06fd408e75cd9c1e80a2f971dbf4bb93053b30b28f79e5f0eb49833dee6e07eb",
       "mode": "100644"
     },
     {
@@ -600,12 +600,12 @@
     },
     {
       "path": "adapters/hosts/README.md",
-      "sha256": "3374a119436980b9693595cc17afb57a49b16b8beb0aa9f62abf9599221d4916",
+      "sha256": "1cc9998a6eb926affc5b37e054224b225582ab63514f6ab60db2a4206117d8b7",
       "mode": "100644"
     },
     {
       "path": "adapters/hosts/antigravity.md",
-      "sha256": "920642e3243403026247320b356178418aa8696a79dc295807227fbf11902d77",
+      "sha256": "f22544d798e4198f15697a8decf76cd9377ce7eeb580210f509c324e42ac8621",
       "mode": "100644"
     },
     {
@@ -620,7 +620,7 @@
     },
     {
       "path": "adapters/hosts/orca.md",
-      "sha256": "36cb7857caa9fee70baac1b9d1890a2257ea59e0cbb1ac72e2c39603c64e729b",
+      "sha256": "88fb1f86895031e3794d83ffe52db0741f9045826e2797cb289fb664ebe673d5",
       "mode": "100644"
     },
     {
@@ -669,6 +669,11 @@
       "mode": "100644"
     },
     {
+      "path": "adapters/worker.py",
+      "sha256": "6c5fc7b95478ca727ebc2b444bc14bb2cb2809e04a228dfd4e12cb0be386f412",
+      "mode": "100644"
+    },
+    {
       "path": "agents.json",
       "sha256": "9c47efd74887e89d7243cdf5c6e1661865fd5a1b8e5736fe0e4cf3d04c03e19b",
       "mode": "100644"
@@ -705,12 +710,17 @@
     },
     {
       "path": "hooks/hooks.json",
-      "sha256": "d2b31d1f0568700ebdbe8e840b6b0b6f656a1b2c484362eb3d9707e54f98f899",
+      "sha256": "456ceb6bf952bc835bcfe94d60057652647a7a5863b9d854c410e7408c4e39fc",
       "mode": "100644"
     },
     {
       "path": "hooks/host-detect.sh",
-      "sha256": "03889e00ac67b57848522669c8ad44cf387a4bd94c3d4166d4761ad0440e42c5",
+      "sha256": "275e9fd74c84b6838cce0d31ecddffb6739deb92b846f1e72d9b77029af7745b",
+      "mode": "100755"
+    },
+    {
+      "path": "hooks/subagent-start.sh",
+      "sha256": "8ce9cf9b1d3d49881e7c2039524a0c567c0efaf7570031b6f2ce2107d65c05c9",
       "mode": "100755"
     },
     {
