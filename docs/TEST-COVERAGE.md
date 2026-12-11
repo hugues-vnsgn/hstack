@@ -1036,3 +1036,10 @@ temporary file is left. `test_host_adapters` gains two `SubagentStartHook` cases
 non-object stdin exiting quietly and one `python3` call, so 144 sit there, and the
 Antigravity hook case adds a bot chat, which names the Orca bot page and the mode file. 721
 top-level cases collect. These are source checks.
+
+The Orca bot orchestrator rule adds no case and keeps 721. The bot page case and the kit's
+SOUL-text case now pin that a lead bot merges or releases only on the owner's go-ahead typed in
+its own chat and after the independent check passed that exact head SHA, that a handoff,
+schedule, event or webhook run never pushes, opens a PR, merges or releases, and that the bot
+edits no repo file. A new subtest holds that no active bot text keeps the old ban on a bot
+merge or release. These are source checks. A merge or a release by a bot is unobserved.
