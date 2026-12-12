@@ -36,6 +36,22 @@ if not path:
 sys.stdout.write(Path(path).read_text())
 '''
 
+ECHO_TOKEN = '''import json, os, sys
+from pathlib import Path
+token = os.environ['ORCA_BOT_TOOLS_TOKEN']
+sys.stderr.write(token + '\\n')
+args = sys.argv[1:]
+if Path(sys.argv[0]).name == 'agy':
+    sys.stdout.write('gemini-4-hydrogen-high\\t' + token + '\\n' if args == ['models'] else token)
+elif args[:2] == ['agent', 'installed']:
+    sys.stdout.write(Path(os.environ['STUB_INSTALLED']).read_text())
+elif 'antigravity' in args:
+    efforts = [{'value': 'high', 'label': token}]
+    print(json.dumps({'ok': True, 'result': {'models': [{'id': 'gemini-4-hydrogen', 'label': token, 'efforts': efforts}]}}))
+else:
+    print(json.dumps({'ok': False, 'error': {'code': 'model_list_failed', 'message': token}}))
+'''
+
 
 class Stubs(unittest.TestCase):
     def setUp(self):
@@ -256,6 +272,22 @@ class SameVendorCheck(Stubs):
         self.assertTrue(all(f['note'] == 'The check cannot run on another vendor here.' and f['offer'] is None
                             for f in full['flags']))
 
+    def test_a_host_where_only_gemini_runs_flags_every_pair(self):
+        self.agy()
+        full = self.report(DEFAULTS, parent='gemini-4-neon', models=[])
+        self.assertEqual(full['vendors_here'], ['Google'])
+        self.assertEqual([(f['builder'], f['line'], f['vendor']) for f in full['flags']],
+                         [(b, line, 'Google') for b in detect.BUILDERS for line in detect.REVIEWS])
+        self.assertTrue(all(f['offer'] is None for f in full['flags']))
+
+    def test_a_pool_with_no_seat_on_another_vendor_flags_only_the_pool(self):
+        self.agy()
+        roles = DEFAULTS.replace(
+            'arena cross-judge pool: claude-opus-5-5 high or gemini-4-hydrogen high, gemini-4-neon high or '
+            'claude-opus-5-5 high', 'arena cross-judge pool: claude-opus-5-5 high, claude-fable-5-2 high')
+        self.assertNotEqual(roles, DEFAULTS)
+        self.assertEqual(self.flags(roles), [(b, 'arena cross-judge pool') for b in detect.BUILDERS])
+
     def test_a_seat_on_another_vendor_in_one_line_does_not_stand_in_for_the_other(self):
         self.agy(usage=(FIXTURES / 'agy/agy-1.5.28-usage.json').read_text())
         roles = DEFAULTS.replace(
@@ -345,6 +377,26 @@ class StepSixSeats(Stubs):
         done = subprocess.run([sys.executable, str(SKILL / 'scripts/detect.py'), '--agent-tool', 'opus', '--json'],
                               capture_output=True, text=True, cwd=self.area, env={**os.environ, **self.env})
         self.assertEqual(len(json.loads(done.stdout)['roles']), 9)
+
+    def test_the_command_line_never_prints_the_bot_token_its_own_environment_holds(self):
+        for name in ('orca', 'agy'):
+            path = self.bin / name
+            path.write_text(f'#!{sys.executable}\n' + ECHO_TOKEN)
+            path.chmod(0o755)
+        installed = self.area / 'installed.json'
+        installed.write_text((FIXTURES / 'orca/orca-1.4.306-agent-installed.json').read_text())
+        token = 'SENTINEL-bot-token-5e1d'
+        env = {key: value for key, value in os.environ.items() if key not in detect.PANE_VARIABLES}
+        env.update(self.env, STUB_INSTALLED=str(installed), ORCA_BOT_TOOLS_TOKEN=token)
+        for extra in ([], ['--json']):
+            with self.subTest(extra=extra):
+                done = subprocess.run([sys.executable, str(SKILL / 'scripts/detect.py'), '--agent-tool', 'opus',
+                                       '--parent', 'claude-opus-5-5', *extra], capture_output=True, text=True,
+                                      cwd=self.area, env=env)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertIn('an Orca bot' if not extra else '"context": "bot"', done.stdout)
+                self.assertIn('gemini-4-hydrogen', done.stdout)
+                self.assertNotIn(token, done.stdout + done.stderr)
 
 if __name__ == '__main__':
     unittest.main()
