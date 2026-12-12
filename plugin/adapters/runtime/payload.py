@@ -18,7 +18,7 @@ SESSION_MARKER = re.compile(r'\.orphaned_at|\.in_use/[0-9]+')
 # A run of path characters names a file when it holds a slash or follows a Git revision's colon;
 # a bare SKILL.md in prose names none.
 PATH_RUN = re.compile(r'(:?)([\w./-]+)')
-MANIFEST_SHA256 = '68c36ff72766ac79fc5e5726c52e063c4a0c1469f530ffff1265508b8c16dbb8'
+MANIFEST_SHA256 = '9d3c5e7c93a06260e4c5d4300a26ee459dbaf0915239f24639ebdd3aed50260e'
 
 
 def digest(path):

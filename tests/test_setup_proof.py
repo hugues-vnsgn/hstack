@@ -362,7 +362,8 @@ class SetupProofContract(unittest.TestCase):
                            'and no `--effort`',
                            'Orca starts of `gemini-4-carbon` and `gemini-4-hydrogen`, and Orca starts of '
                            '`gemini-4-neon` at an effort other than `high`',
-                           'the same-vendor check and the step 6 text in a setup run. They are source rules only',
+                           'the same-vendor check and the step 6 text in a setup run, in a pane or a bot. Only the '
+                           "script's output above was seen",
                            'draws on the Gemini Models quota that `agy usage` shows'):
                 self.assertIn(phrase, unobserved)
 

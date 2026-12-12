@@ -1079,5 +1079,6 @@ step 6's seat list into `plugin/skills/setup-hstack/scripts/detect.py`. `test_se
 drives it with stub executables on `PATH` in 17 cases. The `test_setup_proof` case that
 re-implemented the same-vendor rule in the test is removed, because the new cases run the
 script's own rule, so 19 sit there. Two of its assertions now read step 6's new text. 740
-top-level cases collect. These are source checks. A setup run that shows the new display is
+top-level cases collect. These are source checks. One run of the script in an Orca pane on
+2026-12-12 is recorded in the Orca agents reference. A setup run in an Orca bot chat is
 unobserved.
