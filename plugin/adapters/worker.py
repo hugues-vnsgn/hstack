@@ -267,10 +267,12 @@ def check_quota(model: str, usage: Optional[dict] = None) -> dict:
         return {**report, "check": "unknown-model", "reason": f"no agy quota group for {model}"}
     try:
         usage = read_usage() if usage is None else usage
-        buckets = next(g["buckets"] for g in usage["command"]["data"]["groups"] if g["name"] == group)
+        buckets = next((g["buckets"] for g in usage["command"]["data"]["groups"] if g["name"] == group), None)
+        if buckets is None:
+            return {**report, "check": "unreadable", "reason": f"agy usage lists no {group} group"}
         report["buckets"] = [{"id": b["id"], "remaining_fraction": float(b["remaining_fraction"]),
                               "reset_time": b.get("reset_time")} for b in buckets]
-    except (OSError, ValueError, KeyError, TypeError, StopIteration, subprocess.TimeoutExpired) as error:
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
         return {**report, "check": "unreadable", "reason": f"agy usage unreadable: {type(error).__name__}"}
     empty = [b for b in report["buckets"] if b["remaining_fraction"] <= 0]
     if not empty:
@@ -319,16 +321,30 @@ def decoded(output: object) -> str:
     return output or ""
 
 
+def feed(process: subprocess.Popen, text: str) -> None:
+    stream, process.stdin = process.stdin, None
+
+    def write() -> None:
+        try:
+            with stream:
+                stream.write(text)
+        except OSError:
+            pass
+    threading.Thread(target=write, daemon=True).start()
+
+
 def wait(process: subprocess.Popen, timeout_s: float, stdin_text: Optional[str]) -> tuple:
     previous = forward_signals(process)
     deadline = time.monotonic() + timeout_s
     try:
+        if stdin_text is not None:
+            feed(process, stdin_text)
         while True:
             try:
-                stdout, stderr = process.communicate(stdin_text, timeout=max(0, min(POLL_S, deadline - time.monotonic())))
+                stdout, stderr = process.communicate(timeout=max(0, min(POLL_S, deadline - time.monotonic())))
                 return process.returncode, stdout, stderr, False
             except subprocess.TimeoutExpired:
-                stdin_text = None
+                pass
             exited = process.poll() is not None
             if exited or time.monotonic() >= deadline:
                 break

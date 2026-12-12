@@ -30,6 +30,7 @@ if sys.argv[1:2] == ['usage']:
     sys.exit(0 if os.environ.get('STUB_USAGE') else 1)
 Path(os.environ['STUB_ARGV'] + '.pid').write_text(str(os.getpid()))
 Path(os.environ['STUB_ARGV']).write_text(json.dumps(sys.argv[1:]))
+time.sleep(float(os.environ.get('STUB_READ_DELAY', '0')))
 Path(os.environ['STUB_ARGV'] + '.stdin').write_text(sys.stdin.read())
 Path(os.environ['STUB_ARGV'] + '.tmp').write_text(json.dumps(sorted(os.listdir(tempfile.gettempdir()))))
 if os.environ.get('STUB_CHILD'):
@@ -359,6 +360,15 @@ class RunJob(Fixture):
                 self.assertEqual((self.area / 'argv.json.stdin').read_text(), stdin)
                 self.assertNotIn(brief, result['argv_flags'])
 
+    def test_a_brief_larger_than_the_pipe_reaches_a_cli_that_starts_reading_late(self):
+        brief = ''.join(f'line {n} of a long brief\n' for n in range(16000))
+        self.assertGreater(len(brief), 256 * 1024)
+        (self.area / 'brief.md').write_text(brief)
+        with patch.object(worker, 'POLL_S', 0.2), patch.object(worker, 'GRACE_S', 0):
+            result = self.run_stub(self.job(timeout_s=10), claude_result(), STUB_READ_DELAY='1.5')
+        self.assertEqual((result['state'], result['exit']), ('done', 0))
+        self.assertEqual((self.area / 'argv.json.stdin').read_text(), brief)
+
     def test_a_missing_cli_fails_with_its_name(self):
         result = self.run_stub(self.job(), claude_result(), PATH=str(self.area / 'empty'))
         self.assertEqual(result['state'], 'failed')
@@ -473,6 +483,18 @@ class Quota(Fixture):
         with patch.dict(os.environ, self.env):
             report = worker.check_quota('gemini-4-hydrogen-low')
         self.assertEqual((report['available'], report['check']), (True, 'unreadable'))
+
+    def test_a_known_model_whose_pool_group_is_missing_reads_unreadable_and_names_the_group(self):
+        usage = json.loads(json.dumps(USAGE))
+        usage['command']['data']['groups'] = usage['command']['data']['groups'][:1]
+        usage['command']['data']['groups'][0]['buckets'] = usage['command']['data']['groups'][0]['buckets'][:1]
+        usage['command']['data']['groups'][0]['buckets'][0]['remaining_fraction'] = 0
+        for model, available, check, reason in [
+                ('claude-sonnet-5-5-low', True, 'unreadable', 'agy usage lists no Claude and GPT models group'),
+                ('gemini-4-hydrogen-low', False, 'exhausted', 'gemini-weekly at 0%, resets 2026-12-17T03:53:50Z')]:
+            with self.subTest(model=model):
+                report = worker.check_quota(model, usage)
+                self.assertEqual((report['available'], report['check'], report['reason']), (available, check, reason))
 
     def test_an_exhausted_pool_blocks_an_antigravity_job_before_it_runs(self):
         usage = self.area / 'usage.json'
