@@ -51,8 +51,8 @@ unchanged.
 - **The Antigravity hook names pages (#201).** In Antigravity, `host-detect.sh`
   now names the
   [Google Antigravity page](../plugin/adapters/hosts/antigravity.md) instead of
-  the hosts index. In an Orca pane it names the Orca page as well. In an Orca bot
-  chat it names the Orca bot page as well, and it tells the session to read the
+  the hosts index. It also names the Orca page in an Orca pane, and the Orca bot
+  page in an Orca bot chat. In a bot chat it tells the session to read the
   hugues-mode skill in full before any code task. The Claude Code message still
   names the hosts index.
   [ADR 0004](adr/0004-adapters-for-ades-and-agents.md) records the change.
@@ -144,22 +144,21 @@ at the release head on macOS, with Python 3.15.2.
 
 | Static release check | Result | Scope |
 |---|---|---|
-| `python3 -m unittest discover -s tests` | PASS, 721 cases, 1 skipped | Current source, installed adapters, helper contracts and historical restoration driver. |
+| `python3 -m unittest discover -s tests` | PASS, 721 cases, none skipped | Current source, installed adapters, helper contracts and historical restoration driver. |
 | `./scripts/check-plugin.sh` | PASS, 65 skills | Plugin layout, the five manifests, the Antigravity files, installed payload and the upstream-name guard. |
 | `python3 scripts/check_core.py` | PASS, 643 archive files, 22 core playbooks | Canonical source and core workflow contracts. |
 | `python3 scripts/upstream-diff.py check` | PASS, 643 ledger rows | Pinned upstream source and responsibility accounting. |
 | `python3 scripts/check_whitespace.py` | PASS | Repository whitespace. |
 
 The version check from the [Release workflow](../.github/workflows/release.yml)
-also ran locally for 0.5.16. It found 0.5.16 in all five manifests and found
-this file.
+also ran locally for 0.5.16. It found 0.5.16 in all five manifests, found this
+file and found no `v0.5.16` tag on `origin`.
 
 PR #201 adds 36 source cases. Thirty join `test_worker_runner` and drive the
 runner through stub `claude` and `agy` executables. Six join
 `test_host_adapters.SubagentStartHook` and run the hook script on a
 `SubagentStart` event. PR #202 and PR #203 add none, so 721 top-level cases
-collect. The
-[test accounting](TEST-COVERAGE.md) lists them.
+collect. The [test accounting](TEST-COVERAGE.md) lists them.
 
 These runs were observed on macOS on 2026-12-11.
 
@@ -180,8 +179,8 @@ These runs were observed on macOS on 2026-12-11.
 
 For the upstream merge, the `statechart` TypeScript tests ran in a scratch copy
 outside the repository with Node 22.23.4. The pipeline and Lean test files ran
-127 tests. 109 passed, none failed, and the 18 live Lean tests were skipped
-because Lean was not installed. The CLI and message replay tests passed 166 of
+127 tests. Of those, 109 passed, none failed, and the 18 live Lean tests were
+skipped because Lean was not installed. The CLI and message replay tests passed 166 of
 167. The one failure is the relative-symlink launcher case, and it fails the
 same way on the 0.15.48 bytes. These tests were not rerun at the release head.
 
