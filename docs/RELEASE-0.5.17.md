@@ -127,14 +127,16 @@ at the release head on macOS, with Python 3.15.2.
 
 | Static release check | Result | Scope |
 |---|---|---|
-| `python3 -m unittest discover -s tests` | PASS, 745 cases | Current source, installed adapters, helper contracts and historical restoration driver. |
+| `python3 -m unittest discover -s tests` | PASS, 745 cases, none skipped | Current source, installed adapters, helper contracts and historical restoration driver. |
 | `./scripts/check-plugin.sh` | PASS, 65 skills | Plugin layout, the five manifests, the Antigravity files, installed payload and the upstream-name guard. |
 | `python3 scripts/check_core.py` | PASS, 643 archive files, 22 core playbooks | Canonical source and core workflow contracts. |
 | `python3 scripts/upstream-diff.py check` | PASS, 643 ledger rows | Pinned upstream source and responsibility accounting. |
 | `python3 scripts/check_whitespace.py` | PASS | Repository whitespace. |
 
 The version check from the [Release workflow](../.github/workflows/release.yml)
-also ran locally for 0.5.17.
+also ran locally for 0.5.17. It found 0.5.17 in all five manifests, found this
+file and found no `v0.5.17` tag on `origin`. With `VERSION=0.5.16` it failed on
+the manifests.
 
 Since 0.5.16, 24 top-level cases join, so 745 collect. PR #208 adds one case to
 `test_worker_runner` and PR #210 adds two, so 33 sit there. PR #211 adds the 22
@@ -155,7 +157,10 @@ These runs were observed on macOS on 2026-12-12.
   pane's Python was 3.15, so it does not show the stall.
 - Observed: with `agy` 1.5.29, `agy usage` listed only the `Gemini Models`
   group, with `gemini-weekly` at 0 and a reset at 2026-12-16T12:49:01Z. The
-  runner blocked a `gemini-*` job and named the bucket and its reset.
+  runner blocked a `gemini-*` job and named the bucket and its reset. At the
+  release head, `worker.py --check-quota gemini-4-neon-high` returned
+  `"check": "exhausted"` for the same bucket in 2.5 s, and `agy models` listed
+  only the four Gemini 4 Hydrogen ids.
 - Observed: in an Orca 1.4.306 pane with `agy` 1.5.29, `detect.py` found that
   `agy models` listed only Gemini 4 Hydrogen, while Orca's `antigravity` list
   still held Neon, Carbon and Hydrogen. Every default review seat ran on
@@ -195,9 +200,9 @@ since 0.5.16 and were not rerun.
   paths are covered only by the 33 stub-based cases in
   `tests/test_worker_runner.py`.
 - A release cut by an Orca bot is unobserved. The
-  [Orca bot page](../plugin/adapters/hosts/orca-bot.md), the README and the
-  test accounting still say that a bot merge is unobserved, although the bot
-  merges above were observed.
+  [Orca bot page](../plugin/adapters/hosts/orca-bot.md), the README, the user
+  guide and the test accounting still say that a bot merge is unobserved,
+  although the bot merges above were observed.
 - The Engineer Team statechart is a design model. No live Orca team run has
   been checked against it. The model allows one fix round and one item, with
   no retry and no slot queue.
