@@ -22,7 +22,7 @@ SCHEMA = {'type': 'object', 'properties': {'status': {'type': 'string', 'enum': 
                                            'summary': {'type': 'string'}},
           'required': ['status', 'summary']}
 
-STUB = '''import json, os, subprocess, sys, time
+STUB = '''import json, os, subprocess, sys, tempfile, time
 from pathlib import Path
 if sys.argv[1:2] == ['usage']:
     Path(os.environ['STUB_ARGV'] + '.usage').write_text(json.dumps(sys.argv[1:]))
@@ -30,13 +30,14 @@ if sys.argv[1:2] == ['usage']:
     sys.exit(0 if os.environ.get('STUB_USAGE') else 1)
 Path(os.environ['STUB_ARGV'] + '.pid').write_text(str(os.getpid()))
 Path(os.environ['STUB_ARGV']).write_text(json.dumps(sys.argv[1:]))
-if '--mcp-config' in sys.argv:
-    Path(os.environ['STUB_ARGV'] + '.mcp').write_text(Path(sys.argv[sys.argv.index('--mcp-config') + 1]).read_text())
+Path(os.environ['STUB_ARGV'] + '.stdin').write_text(sys.stdin.read())
+Path(os.environ['STUB_ARGV'] + '.tmp').write_text(json.dumps(sorted(os.listdir(tempfile.gettempdir()))))
 if os.environ.get('STUB_CHILD'):
     child = subprocess.Popen(['sleep', '30'])
     Path(os.environ['STUB_CHILD']).write_text(str(child.pid))
 if os.environ.get('STUB_DETACH'):
-    subprocess.Popen(['sleep', os.environ['STUB_DETACH']], start_new_session=True)
+    detached = subprocess.Popen(['sleep', os.environ['STUB_DETACH']], start_new_session=True)
+    Path(os.environ['STUB_ARGV'] + '.detached').write_text(str(detached.pid))
 time.sleep(float(os.environ.get('STUB_SLEEP', '0')))
 sys.stdout.write(Path(os.environ['STUB_OUT']).read_text())
 sys.stderr.write(os.environ.get('STUB_ERR', ''))
@@ -116,7 +117,7 @@ class Fixture(unittest.TestCase):
         return result
 
     def command(self, job):
-        return worker.build_command(job, 'the brief', json.dumps(SCHEMA))
+        return worker.build_command(job, 'the brief', json.dumps(SCHEMA))[0]
 
 
 class CommandTable(Fixture):
@@ -125,8 +126,9 @@ class CommandTable(Fixture):
                     'owner-approved': ('bypassPermissions', None)}
         for access, (mode, tools) in expected.items():
             with self.subTest(access=access):
-                cmd = self.command(self.job(access=access))
-                self.assertEqual(cmd[1:3], ['-p', 'the brief'])
+                cmd, stdin = worker.build_command(self.job(access=access), 'the brief', json.dumps(SCHEMA))
+                self.assertEqual((cmd[1], stdin), ('-p', 'the brief'))
+                self.assertNotIn('the brief', cmd)
                 self.assertEqual(flag(cmd, '--permission-mode'), mode)
                 self.assertEqual(flag(cmd, '--allowedTools') if '--allowedTools' in cmd else None, tools)
                 self.assertEqual(flag(cmd, '--permission-prompts'), 'none')
@@ -151,8 +153,9 @@ class CommandTable(Fixture):
         for access, flags in expected.items():
             for allow in ([], ['command(git status)']):
                 with self.subTest(access=access, allow=allow):
-                    cmd = self.command(self.job('antigravity', access=access, allow=allow))
-                    self.assertEqual(cmd[1:3], ['-p', 'the brief'])
+                    cmd, stdin = worker.build_command(self.job('antigravity', access=access, allow=allow),
+                                                      'the brief', json.dumps(SCHEMA))
+                    self.assertEqual((cmd[1:3], stdin), (['-p', 'the brief'], None))
                     self.assertEqual(cmd[cmd.index(flags[0]):cmd.index(flags[0]) + len(flags)], flags)
                     self.assertNotIn('--add-dir', cmd)
                     self.assertNotIn('auto', cmd)
@@ -304,11 +307,20 @@ class RunJob(Fixture):
         self.assertLess(time.monotonic() - started, 4)
         self.assertEqual((result['state'], result['exit']), ('timeout', None))
 
+    @unittest.skipUnless(os.name == 'posix', 'process groups are POSIX')
+    def test_a_cli_that_exits_with_a_result_while_a_descendant_holds_stdout_is_done(self):
+        started = time.monotonic()
+        with patch.object(worker, 'GRACE_S', 0):
+            result = self.run_stub(self.job(timeout_s=8), claude_result(), STUB_DETACH='30')
+        os.kill(int((self.area / 'argv.json.detached').read_text()), signal.SIGKILL)
+        self.assertLess(time.monotonic() - started, 6)
+        self.assertEqual((result['state'], result['exit'], result['reason']), ('done', 0, 'main'))
+
     @unittest.skipUnless(os.name == 'posix', 'SIGHUP is POSIX')
-    def test_a_stopped_runner_kills_its_cli_and_removes_the_mcp_file(self):
+    def test_a_stopped_runner_kills_its_cli_and_never_writes_an_mcp_file(self):
         for signum in (signal.SIGTERM, signal.SIGHUP):
             with self.subTest(signal=signum.name):
-                for name in ('argv.json', 'argv.json.pid'):
+                for name in ('argv.json', 'argv.json.pid', 'argv.json.tmp'):
                     (self.area / name).unlink(missing_ok=True)
                 path = self.area / 'job.json'
                 path.write_text(json.dumps(self.job()))
@@ -317,13 +329,13 @@ class RunJob(Fixture):
                                           env={**os.environ, **self.env, 'STUB_SLEEP': '30', 'TMPDIR': str(self.area)},
                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 for _ in range(100):
-                    if (self.area / 'argv.json').exists():
+                    if (self.area / 'argv.json.tmp').exists():
                         break
                     time.sleep(0.1)
                 runner.send_signal(signum)
                 self.assertEqual(runner.wait(timeout=10), 128 + signum)
-                mcp = flag(json.loads((self.area / 'argv.json').read_text()), '--mcp-config')
-                self.assertFalse(Path(mcp).exists())
+                during = json.loads((self.area / 'argv.json.tmp').read_text())
+                self.assertEqual([name for name in during if name.startswith('hstack-worker-mcp-')], [])
                 self.assertEqual(list(self.area.glob('hstack-worker-mcp-*')), [])
                 pid = int((self.area / 'argv.json.pid').read_text())
                 for _ in range(50):
@@ -334,6 +346,18 @@ class RunJob(Fixture):
                     time.sleep(0.1)
                 else:
                     self.fail('the CLI outlived its runner')
+
+    def test_a_claude_brief_goes_on_stdin_so_a_leading_dash_never_reads_as_a_flag(self):
+        brief = '---\nrole: reader\n---\nRead README.md and return its second line.\n'
+        (self.area / 'brief.md').write_text(brief)
+        for harness, stdout, argv_brief, stdin in [('claude', claude_result(), False, brief),
+                                                   ('antigravity', agy_result(), True, '')]:
+            with self.subTest(harness=harness):
+                result = self.run_stub(self.job(harness, skip_quota_check=True), stdout)
+                self.assertEqual(result['state'], 'done')
+                self.assertEqual(brief in json.loads((self.area / 'argv.json').read_text()), argv_brief)
+                self.assertEqual((self.area / 'argv.json.stdin').read_text(), stdin)
+                self.assertNotIn(brief, result['argv_flags'])
 
     def test_a_missing_cli_fails_with_its_name(self):
         result = self.run_stub(self.job(), claude_result(), PATH=str(self.area / 'empty'))
@@ -399,8 +423,7 @@ class StartupTrim(Fixture):
         argv = self.argv()
         start = argv.index('--setting-sources')
         self.assertEqual(argv[start:start + 4], self.TRIM)
-        self.assertEqual(json.loads((self.area / 'argv.json.mcp').read_text()), {'mcpServers': {}})
-        self.assertFalse(Path(argv[start + 4]).exists())
+        self.assertEqual(json.loads(argv[start + 4]), {'mcpServers': {}})
         self.assertEqual(flag(argv, '--plugin-dir'), '/opt/hstack/plugin')
         self.assertNotIn('--bare', argv)
 
@@ -411,26 +434,6 @@ class StartupTrim(Fixture):
                 argv = self.argv()
                 for name in ('--setting-sources', '--strict-mcp-config', '--mcp-config'):
                     self.assertNotIn(name, argv)
-                self.assertFalse((self.area / 'argv.json.mcp').exists())
-
-    def test_the_temporary_mcp_config_is_removed_when_a_run_fails(self):
-        Path(self.env['STUB_OUT']).write_text(json.dumps(claude_result()))
-        made = []
-        real = worker.empty_mcp_config
-
-        def record():
-            made.append(real())
-            return made[-1]
-        with patch.dict(os.environ, self.env), patch.object(worker, 'empty_mcp_config', record), \
-                patch.object(worker.os, 'replace', side_effect=OSError('disk full')):
-            with self.assertRaises(OSError):
-                worker.run_job(self.job())
-        with patch.dict(os.environ, {**self.env, 'PATH': str(self.area / 'empty')}), \
-                patch.object(worker, 'empty_mcp_config', record):
-            self.assertEqual(worker.run_job(self.job(id='job-2'))['state'], 'failed')
-        self.assertEqual(len(made), 2)
-        for path in made:
-            self.assertFalse(Path(path).exists(), path)
 
 
 class Quota(Fixture):

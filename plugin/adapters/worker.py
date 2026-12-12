@@ -18,6 +18,8 @@ REQUIRED = ("id", "harness", "brief", "cwd", "model", "effort", "access", "schem
 FLAGS = ("trim_claude", "skip_quota_check")
 GRACE_S = 30
 DRAIN_S = 2
+POLL_S = 1
+EMPTY_MCP = '{"mcpServers":{}}'
 FORWARDED = tuple(getattr(signal, name) for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name))
 QUOTA_GROUPS = (("gemini-", "Gemini Models"), ("claude-", "Claude and GPT models"), ("gpt-", "Claude and GPT models"))
 
@@ -81,9 +83,9 @@ AGY_ACCESS = {
 }
 
 
-def claude_command(job: Job, prompt: str, schema_text: str, mcp_config: Optional[str] = None) -> list:
+def claude_command(job: Job, prompt: str, schema_text: str) -> tuple:
     flags, tools = CLAUDE_ACCESS[job["access"]]
-    cmd = [shutil.which("claude") or "claude", "-p", prompt,
+    cmd = [shutil.which("claude") or "claude", "-p",
            "--model", job["model"], "--effort", job["effort"],
            "--output-format", "json", "--json-schema", schema_text,
            "--no-session-persistence", "--permission-prompts", "none",
@@ -91,11 +93,11 @@ def claude_command(job: Job, prompt: str, schema_text: str, mcp_config: Optional
     tools = tools + job["allow"]
     if tools:
         cmd += ["--allowedTools", ",".join(tools)]
-    if mcp_config:
-        cmd += ["--setting-sources", "project", "--strict-mcp-config", "--mcp-config", mcp_config]
+    if trims_claude(job):
+        cmd += ["--setting-sources", "project", "--strict-mcp-config", "--mcp-config", EMPTY_MCP]
     if job.get("plugin_dir"):
         cmd += ["--plugin-dir", job["plugin_dir"]]
-    return cmd
+    return cmd, prompt
 
 
 def model_effort(model: str) -> Optional[str]:
@@ -107,13 +109,13 @@ def agy_model(job: Job) -> str:
     return model if model_effort(model) else f"{model}-{job['effort']}"
 
 
-def agy_command(job: Job, prompt: str, schema_text: str, mcp_config: Optional[str] = None) -> list:
+def agy_command(job: Job, prompt: str, schema_text: str) -> tuple:
     cmd = [shutil.which("agy") or "agy", "-p", prompt, "--model", agy_model(job),
            "--output-format", "json", "--json-schema", job["schema_path"],
            "--print-timeout", f"{job['timeout_s']}s", *AGY_ACCESS[job["access"]]]
     if job["allow"]:
         cmd += ["--settings", json.dumps({"permissions": {"allow": job["allow"]}})]
-    return cmd
+    return cmd, None
 
 
 def claude_error(d: dict) -> str:
@@ -163,19 +165,12 @@ HARNESS: dict = {
 }
 
 
-def build_command(job: Job, prompt: str, schema_text: str, mcp_config: Optional[str] = None) -> list:
-    return HARNESS[job["harness"]][0](job, prompt, schema_text, mcp_config)
+def build_command(job: Job, prompt: str, schema_text: str) -> tuple:
+    return HARNESS[job["harness"]][0](job, prompt, schema_text)
 
 
 def trims_claude(job: Job) -> bool:
     return job["harness"] == "claude" and job.get("trim_claude", True)
-
-
-def empty_mcp_config() -> str:
-    handle, path = tempfile.mkstemp(prefix="hstack-worker-mcp-", suffix=".json")
-    with os.fdopen(handle, "w", encoding="utf-8") as stream:
-        stream.write('{"mcpServers":{}}')
-    return path
 
 
 def last_result(stdout: str) -> dict:
@@ -324,13 +319,21 @@ def decoded(output: object) -> str:
     return output or ""
 
 
-def wait(process: subprocess.Popen, timeout_s: float) -> tuple:
+def wait(process: subprocess.Popen, timeout_s: float, stdin_text: Optional[str]) -> tuple:
     previous = forward_signals(process)
+    deadline = time.monotonic() + timeout_s
     try:
-        stdout, stderr = process.communicate(timeout=timeout_s)
-        return process.returncode, stdout, stderr, False
-    except subprocess.TimeoutExpired:
-        stop(process)
+        while True:
+            try:
+                stdout, stderr = process.communicate(stdin_text, timeout=max(0, min(POLL_S, deadline - time.monotonic())))
+                return process.returncode, stdout, stderr, False
+            except subprocess.TimeoutExpired:
+                stdin_text = None
+            exited = process.poll() is not None
+            if exited or time.monotonic() >= deadline:
+                break
+        if not exited:
+            stop(process)
         try:
             stdout, stderr = process.communicate(timeout=DRAIN_S)
         except subprocess.TimeoutExpired as held:
@@ -338,22 +341,23 @@ def wait(process: subprocess.Popen, timeout_s: float) -> tuple:
             process.stderr.close()
             process.wait()
             stdout, stderr = decoded(held.output), decoded(held.stderr)
-        return None, stdout, stderr, True
+        return (process.returncode if exited else None), stdout, stderr, not exited
     finally:
         for signum, handler in previous.items():
             signal.signal(signum, signal.SIG_DFL if handler is None else handler)
 
 
-def execute(job: Job, cmd: list, out_dir: Path) -> dict:
+def execute(job: Job, cmd: list, stdin_text: Optional[str], out_dir: Path) -> dict:
     limit = job["timeout_s"] + GRACE_S
+    stdin = subprocess.DEVNULL if stdin_text is None else subprocess.PIPE
     try:
-        process = subprocess.Popen(cmd, cwd=job["cwd"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        process = subprocess.Popen(cmd, cwd=job["cwd"], stdin=stdin, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, encoding="utf-8", errors="replace",
                                    start_new_session=True)
     except OSError as error:
         code, stdout, stderr, timed_out = None, "", str(error), False
     else:
-        code, stdout, stderr, timed_out = wait(process, limit)
+        code, stdout, stderr, timed_out = wait(process, limit, stdin_text)
     (out_dir / f"{job['id']}.raw.json").write_text(stdout, encoding="utf-8")
     (out_dir / f"{job['id']}.stderr.txt").write_text(stderr, encoding="utf-8")
     if timed_out:
@@ -375,26 +379,21 @@ def run_job(job: Job) -> Result:
     out_dir.mkdir(parents=True, exist_ok=True)
     prompt = Path(job["brief"]).read_text(encoding="utf-8")
     schema_text = Path(job["schema_path"]).read_text(encoding="utf-8")
-    mcp_config = empty_mcp_config() if trims_claude(job) else None
-    try:
-        cmd = build_command(job, prompt, schema_text, mcp_config)
-        result: Result = {key: job[key] for key in ("id", "harness", "model", "effort", "access")}
-        result["argv_flags"] = [arg for arg in cmd[3:] if arg.startswith("--")]
-        started = time.monotonic()
-        quota = None
-        if job["harness"] == "antigravity":
-            quota = {"check": "skipped", "available": True} if job.get("skip_quota_check") else check_quota(agy_model(job))
-            result["quota_check"] = quota["check"]
-        if quota and not quota["available"]:
-            result.update(exit=None, state="blocked", reason="agy quota: " + quota["reason"])
-        else:
-            result.update(execute(job, cmd, out_dir))
-        result["duration_s"] = round(time.monotonic() - started, 2)
-        write_atomic(out_dir / f"{job['id']}.status.json", json.dumps(result, indent=2) + "\n")
-        return result
-    finally:
-        if mcp_config:
-            os.unlink(mcp_config)
+    cmd, stdin_text = build_command(job, prompt, schema_text)
+    result: Result = {key: job[key] for key in ("id", "harness", "model", "effort", "access")}
+    result["argv_flags"] = [arg for arg in cmd[1:] if arg.startswith("--") and arg != prompt]
+    started = time.monotonic()
+    quota = None
+    if job["harness"] == "antigravity":
+        quota = {"check": "skipped", "available": True} if job.get("skip_quota_check") else check_quota(agy_model(job))
+        result["quota_check"] = quota["check"]
+    if quota and not quota["available"]:
+        result.update(exit=None, state="blocked", reason="agy quota: " + quota["reason"])
+    else:
+        result.update(execute(job, cmd, stdin_text, out_dir))
+    result["duration_s"] = round(time.monotonic() - started, 2)
+    write_atomic(out_dir / f"{job['id']}.status.json", json.dumps(result, indent=2) + "\n")
+    return result
 
 
 def main(argv: Optional[list] = None) -> int:
