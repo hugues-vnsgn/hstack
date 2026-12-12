@@ -107,8 +107,10 @@ TLC summary: 123 distinct states, 170 steps, zero violations. The chart draws 15
 
 ## What the chart hides
 
-- 24 intermediate steps, where one checker passes before the other. The state still reads `Checking`, so the chart does not draw an arrow for them.
-- 24 `Done` self-loops on the end states. They keep `NoDeadlock` true and change nothing.
+The generated report counts two groups of steps that the chart does not draw.
+
+- 24 single-checker steps, where one checker passes before the other. The view hides them, because `step` in `view.mjs` returns `null` for each one.
+- 24 steps that stay in one chart state. Each is a `Done` self-loop on `Merged and released` or `Held locally, no push`. These loops keep `NoDeadlock` true and change nothing.
 
 ## What the model leaves out
 
