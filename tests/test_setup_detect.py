@@ -165,14 +165,20 @@ class StepOneDetection(Stubs):
         tool = self.source(self.found(CLAUDE_CODE_USE_BEDROCK='1'), 'the agent tool')
         self.assertEqual(tool['models'], {})
 
-    def test_step_1_runs_the_script_with_the_agent_tools_values_and_reads_no_model_list_from_other_clis(self):
+    def test_each_step_runs_the_script_with_the_agent_tools_values_and_it_reads_no_model_list_from_other_clis(self):
         body = ' '.join((SKILL / 'SKILL.md').read_text().split())
         detected = body.split('### 1.', 1)[1].split('### 2.', 1)[0]
         for phrase in ('python3 <skill dir>/scripts/detect.py --agent-tool <models> --efforts <efforts> '
                        '--parent <model ID>', 'The script sends no prompt',
-                       'It also lists each other agent CLI it finds on `PATH`',
+                       "It also checks `PATH` for a fixed list of five other agent CLIs, the script's `OTHER_CLIS`, "
+                       'and lists each one it finds',
                        'the script reads no model list from them'):
             self.assertIn(phrase, detected)
+        self.assertEqual(detect.OTHER_CLIS, ('codex', 'gemini', 'omp', 'cursor-agent', 'opencode'))
+        for step, end, flag in (('### 3.', '### 4.', '--roles -'), ('### 6.', '### 7.', '--roles .hstack/models.md')):
+            with self.subTest(step=step):
+                self.assertIn(f"with step 1's `--agent-tool`, `--efforts` and `--parent` values and `{flag}`",
+                              body.split(step, 1)[1].split(end, 1)[0])
         self.stub('codex', models='codex-model')
         self.assertEqual([cli['name'] for cli in self.found()['other_clis']], ['codex'])
         self.assertEqual(self.calls(), [])

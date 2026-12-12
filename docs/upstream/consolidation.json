@@ -163,7 +163,7 @@
       "source_mode": 420,
       "destination": "docs/guide/01-setup.md",
       "disposition": "canonical",
-      "destination_sha256": "f9f203c838f85ee39ea5d0385f4262573808ee6d02909e228ab2c86abfabdccc"
+      "destination_sha256": "602adb2a6dee498a7ac46a0e1bcba8cf684e6f3e60975257ed81a3c2f3e7a773"
     },
     {
       "source": "pstack/docs/guide/02-poteto-mode.md",
@@ -1067,7 +1067,7 @@
       "source_mode": 420,
       "destination": "plugin/skills/setup-hstack/SKILL.md",
       "disposition": "canonical",
-      "destination_sha256": "8e5a5f8492d9bf119b67067272f7e24f70250d9d209bd70cd9e0e4b321b8cd8e"
+      "destination_sha256": "523e639b53596bbd20d061af1c15eca67f31cc1d050927851f227461d4f05bb6"
     },
     {
       "source": "pstack/skills/sharpen/SKILL.md",
@@ -5447,7 +5447,7 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "2effb8436cf9af20de6e6b26e86cdc0a2f5b063b69acbc579fb7a2a22ed6c2ce",
+      "sha256": "bd46ebc457348c6ea6395e0a91a0803c4ee6aeb12af76141fbd46f95fd0ee113",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -5499,11 +5499,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "cd802a65856045c68191f558f83a56f63244b32ef5399083022929ead0f45377",
+      "sha256": "c51d4902b8bf69d00fb2e2769417ad3afaf7566843c90d255471972b780fca65",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "4611c5b5dfc5f9fa939cd83fa83b6f299a18c04bed1779cefa906de538430ae0",
+      "sha256": "5606502076dbc7c4622251fcb45dba061a8d1930fd3a072cebdf13128adc09be",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
@@ -6255,7 +6255,7 @@
       "mode": 420
     },
     "skills/setup-hstack/SKILL.md": {
-      "sha256": "8e5a5f8492d9bf119b67067272f7e24f70250d9d209bd70cd9e0e4b321b8cd8e",
+      "sha256": "523e639b53596bbd20d061af1c15eca67f31cc1d050927851f227461d4f05bb6",
       "mode": 420
     },
     "skills/setup-hstack/agents/openai.yaml": {
