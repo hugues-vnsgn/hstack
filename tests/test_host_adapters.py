@@ -1861,7 +1861,7 @@ class HostAdapterShape(unittest.TestCase):
                           'Unobserved: an Orca start of Carbon or Hydrogen.', start)
         with self.subTest('no list of gaps still calls the antigravity start unobserved'):
             self.assertNotIn('Unobserved. `worker-start --help`', start)
-            for name in ('docs/RELEASE-0.5.15.md', 'plugin/adapters/host-agy.md'):
+            for name in ('docs/RELEASE-0.5.16.md', 'plugin/adapters/host-agy.md'):
                 text = ' '.join((ROOT / name).read_text().split())
                 self.assertNotRegex(text, r"[Uu]nobserved:[^.]*(Orca bot's|Orca) `antigravity` start", name)
 
