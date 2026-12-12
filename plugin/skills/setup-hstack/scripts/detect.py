@@ -1,0 +1,382 @@
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+from typing import Optional
+
+SKILL = Path(__file__).resolve().parents[1]
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+ALIASES = {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5",
+           "fable": "claude-fable-5-2"}
+OFF_ANTHROPIC = ("CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY")
+PANE_VARIABLES = ("ORCA_TERMINAL_HANDLE", "ORCA_PANE_KEY", "ORCA_TAB_ID")
+BOT_VARIABLE = "ORCA_BOT_TOOLS_TOKEN"
+OTHER_CLIS = ("codex", "gemini", "omp", "cursor-agent", "opencode")
+VENDORS = (("claude-", "Anthropic"), ("gemini-", "Google"))
+SLUG = re.compile(r"^(claude-[a-z]+(-\d+)+|gemini-4-[a-z]+)$")
+AGY_ID = re.compile(r"^(gemini-4-[a-z]+)-(low|medium|high|xhigh)$")
+ROLE_LINE = re.compile(r"^([a-z][a-z, -]+): (.+)$", re.M)
+PANELS = ("arena runners", "arena cross-judge pool", "interrogate reviewers")
+BUILDERS = ("feature, refactoring", "bug-fix", "perf-issue", "hillclimb")
+REVIEWS = ("interrogate reviewers", "arena cross-judge pool")
+AGENT_TOOL, AGY, ORCA_CLAUDE, ORCA_AGY = "the agent tool", "agy", "orca --agent claude", "orca --agent antigravity"
+PARENT = "the parent model"
+ORCA_AGENTS = {"claude": (ORCA_CLAUDE, "claude-"), "antigravity": (ORCA_AGY, "gemini-4-")}
+ROUTES = {
+    "plain": ((AGENT_TOOL, ""), (AGY, "gemini-4-")),
+    "pane": ((AGENT_TOOL, ""), (AGY, "gemini-4-")),
+    "bot": ((ORCA_CLAUDE, "claude-"), (ORCA_AGY, "gemini-4-")),
+}
+TIMEOUT_S = 60
+
+
+def context(env) -> str:
+    if any(env.get(name) for name in PANE_VARIABLES):
+        return "pane"
+    return "bot" if env.get(BOT_VARIABLE) else "plain"
+
+
+def vendor(model: str) -> Optional[str]:
+    return next((name for prefix, name in VENDORS if model.startswith(prefix)), None)
+
+
+def run(argv: list) -> tuple:
+    path = shutil.which(argv[0])
+    if path is None:
+        return None, f"{argv[0]} is not on PATH"
+    try:
+        done = subprocess.run([path, *argv[1:]], stdin=subprocess.DEVNULL, capture_output=True,
+                              encoding="utf-8", errors="replace", timeout=TIMEOUT_S)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return None, f"{' '.join(argv)} failed: {type(error).__name__}"
+    if done.returncode != 0:
+        return None, f"{' '.join(argv)} exited {done.returncode}"
+    return done.stdout, ""
+
+
+def agent_tool(models: list, efforts: Optional[list], env) -> dict:
+    found, notes = {}, []
+    for name in models:
+        model = ALIASES.get(name, name)
+        if name in ALIASES:
+            family = name.upper()
+            pinned = env.get(f"ANTHROPIC_DEFAULT_{family}_MODEL")
+            off = [variable for variable in OFF_ANTHROPIC if env.get(variable)]
+            if off:
+                notes.append(f"{name} is not counted as {model}: {off[0]} is set, so the alias names another model")
+                continue
+            if pinned and pinned != model:
+                notes.append(f"{name} is not counted as {model}: ANTHROPIC_DEFAULT_{family}_MODEL names {pinned}")
+                continue
+        found[model] = list(efforts or EFFORTS)
+    return {"route": AGENT_TOOL, "models": found, "error": "", "notes": notes}
+
+
+def agy() -> dict:
+    out, error = run(["agy", "models"])
+    models: dict = {}
+    for line in (out or "").splitlines():
+        match = AGY_ID.match(line.split("\t", 1)[0].strip())
+        if match:
+            models.setdefault(match[1], []).append(match[2])
+    models = {model: sorted(efforts, key=EFFORTS.index) for model, efforts in models.items()}
+    return {"route": AGY, "models": models, "error": error, "notes": []}
+
+
+def orca_json(argv: list) -> tuple:
+    out, error = run(["orca", *argv, "--json"])
+    if error:
+        return None, error
+    try:
+        reply = json.loads(out)
+    except ValueError:
+        return None, f"orca {' '.join(argv)} printed no JSON"
+    if not isinstance(reply, dict) or not reply.get("ok"):
+        code = (reply.get("error") or {}).get("code") if isinstance(reply, dict) else None
+        return None, f"orca {' '.join(argv)} returned {code or 'an error'}"
+    return reply.get("result") or {}, ""
+
+
+def orca() -> tuple:
+    result, error = orca_json(["agent", "installed"])
+    if error:
+        return {"agents": [], "error": error}, []
+    agents = [{"id": agent.get("id"), "default": bool(agent.get("default"))} for agent in result.get("agents") or []]
+    sources = []
+    for agent in agents:
+        if agent["id"] not in ORCA_AGENTS:
+            continue
+        route, family = ORCA_AGENTS[agent["id"]]
+        listing, error = orca_json(["agent", "models", "--agent", agent["id"]])
+        models = {}
+        for entry in (listing or {}).get("models") or []:
+            model = entry.get("id") or ""
+            efforts = [effort.get("value") for effort in entry.get("efforts") or [] if effort.get("value") in EFFORTS]
+            if SLUG.match(model) and model.startswith(family) and efforts:
+                models[model] = efforts
+        sources.append({"route": route, "models": models, "error": error, "notes": []})
+    return {"agents": agents, "error": ""}, sources
+
+
+def other_clis() -> list:
+    return [{"name": name, "path": shutil.which(name)} for name in OTHER_CLIS if shutil.which(name)]
+
+
+def detect(models: list, efforts: Optional[list], env=None) -> dict:
+    env = os.environ if env is None else env
+    where = context(env)
+    sources = [agent_tool(models, efforts, env), agy()]
+    orca_agents = None
+    if where != "plain":
+        orca_agents, orca_sources = orca()
+        sources += orca_sources
+    running = {route for route, _ in ROUTES[where]}
+    for source in sources:
+        source["runs_here"] = source["route"] in running
+    return {"context": where, "sources": sources, "orca": orca_agents, "other_clis": other_clis()}
+
+
+def parse_roles(text: str) -> dict:
+    roles = {}
+    for role, value in ROLE_LINE.findall("\n".join(line for line in text.splitlines() if not line.startswith("#"))):
+        seats = value.split(", ") if role in PANELS else [value]
+        roles[role] = [[split_alternative(alternative) for alternative in seat.split(" or ")] for seat in seats]
+    return roles
+
+
+def split_alternative(text: str) -> tuple:
+    words = text.split()
+    return (words[0], words[-1]) if len(words) > 1 else (text.strip(), "")
+
+
+def default_roles() -> str:
+    return (SKILL / "SKILL.md").read_text(encoding="utf-8").split("### 5.", 1)[1].split("```", 2)[1]
+
+
+def route_for(model: str, effort: str, found: dict) -> tuple:
+    where = found["context"]
+    for route, family in ROUTES[where]:
+        source = next((s for s in found["sources"] if s["route"] == route), None)
+        if source and model.startswith(family) and effort in source["models"].get(model, ()):
+            return route, ""
+    listed = [s for s in found["sources"] if model in s["models"]]
+    exact = [s["route"] for s in listed if effort in s["models"][model]]
+    if exact:
+        return None, f"only {' and '.join(exact)} lists it, and that route does not start workers here"
+    if listed:
+        offers = ", ".join(f"{s['route']} offers {', '.join(s['models'][model])}" for s in listed)
+        return None, f"not offered at {effort}: {offers}"
+    return None, "not detected"
+
+
+def show_seat(alternatives: list, found: dict) -> dict:
+    lines = []
+    for model, effort in alternatives:
+        route, reason = (PARENT, "") if model == "inherit-parent" else route_for(model, effort, found)
+        lines.append({"model": model, "effort": effort, "route": route, "reason": reason})
+    first = next((line for line in lines if line["route"]), None)
+    runs = first or {"model": "inherit-parent", "effort": alternatives[0][1], "route": PARENT, "reason": ""}
+    return {"lines": lines, "runs": runs, "fallbacks": [line for line in lines if line is not first]}
+
+
+def vendors_here(found: dict) -> list:
+    running = [s for s in found["sources"] if s["runs_here"]]
+    return sorted({vendor(model) for s in running for model in s["models"]} - {None})
+
+
+def seat_vendor(seat: dict) -> Optional[str]:
+    return vendor(seat["runs"]["model"])
+
+
+def same_vendor_flags(table: dict, found: dict, parent: Optional[str]) -> list:
+    here = vendors_here(found)
+    flags = []
+    for builder in BUILDERS:
+        if builder not in table:
+            continue
+        own = seat_vendor(table[builder][0]) or (vendor(parent) if parent else None)
+        for line in REVIEWS:
+            if line not in table:
+                continue
+            seats = table[line]
+            if any(seat_vendor(seat) not in (None, own) for seat in seats):
+                continue
+            flag = {"builder": builder, "vendor": own, "line": line,
+                    "same": [n for n, seat in enumerate(seats, 1) if seat_vendor(seat) == own], "offer": None}
+            if len(here) < 2:
+                flag["note"] = "The check cannot run on another vendor here."
+            else:
+                flag["offer"] = move_offer(seats, own)
+                flag["note"] = "" if flag["offer"] else "No seat holds an alternative on another vendor that runs here."
+            flags.append(flag)
+    return flags
+
+
+def move_offer(seats: list, own: Optional[str]) -> Optional[dict]:
+    for number, seat in enumerate(seats, 1):
+        other = next((line for line in seat["lines"] if line["route"] and vendor(line["model"]) not in (None, own)), None)
+        if other:
+            order = [other] + [line for line in seat["lines"] if line is not other]
+            return {"seat": number, "value": " or ".join(alternative(line) for line in order)}
+    return None
+
+
+def load_worker():
+    spec = importlib.util.spec_from_file_location("hstack_worker", SKILL.parents[1] / "adapters/worker.py")
+    worker = importlib.util.module_from_spec(spec)
+    writes, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(worker)
+    finally:
+        sys.dont_write_bytecode = writes
+    return worker
+
+
+def read_quota(model: str, effort: str, cache: dict) -> dict:
+    if "worker" not in cache:
+        cache["worker"] = load_worker()
+        try:
+            cache["usage"] = cache["worker"].read_usage()
+        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+            cache["error"] = f"agy usage unreadable: {type(error).__name__}"
+    if "error" in cache:
+        return {"check": "unreadable", "reason": cache["error"], "buckets": []}
+    return cache["worker"].check_quota(f"{model}-{effort}", cache["usage"])
+
+
+def listed_seats(shown: dict, parent: Optional[str]) -> list:
+    home = vendor(parent) if parent else None
+    cache: dict = {}
+    listed = []
+    for role, role_seats in shown.items():
+        for number, seat in enumerate(role_seats, 1):
+            runs = seat["runs"]
+            other = home is not None and seat_vendor(seat) not in (None, home)
+            if role not in REVIEWS and not other:
+                continue
+            entry = {"role": role, "seat": number if role in PANELS else None, "model": runs["model"],
+                     "effort": runs["effort"], "vendor": seat_vendor(seat), "route": runs["route"],
+                     "second_vendor": other, "quota": None}
+            if runs["route"] in (AGY, ORCA_AGY):
+                entry["quota"] = read_quota(runs["model"], runs["effort"], cache)
+            listed.append(entry)
+    return listed
+
+
+def report(found: dict, roles_text: str, parent: Optional[str]) -> dict:
+    table = parse_roles(roles_text)
+    shown = {role: [show_seat(seat, found) for seat in role_seats] for role, role_seats in table.items()}
+    return {**found, "parent": parent, "vendors_here": vendors_here(found), "roles": shown,
+            "flags": same_vendor_flags(shown, found, parent), "seats": listed_seats(shown, parent)}
+
+
+def alternative(line: dict) -> str:
+    return f"{line['model']} {line['effort']}"
+
+
+def where(line: dict) -> str:
+    if line["route"] == PARENT:
+        return "on the parent model"
+    if line["route"] == AGENT_TOOL:
+        return "on the agent tool"
+    return f"through {line['route']}"
+
+
+def render(full: dict) -> str:
+    names = {"plain": "no Orca variable", "pane": "an Orca pane", "bot": "an Orca bot"}
+    out = ["## CLIs found", f"- context: {names[full['context']]}"]
+    for source in full["sources"]:
+        state = "runs here" if source["runs_here"] else "listed only, no start here"
+        models = "; ".join(f"{model} at {', '.join(efforts)}" for model, efforts in source["models"].items())
+        out.append(f"- {source['route']} ({state}): {models or 'no models'}"
+                   + (f". {source['error']}" if source["error"] else ""))
+        out += [f"  - {note}" for note in source["notes"]]
+    if full["orca"] is not None:
+        agents = ", ".join(a["id"] + (" (default)" if a["default"] else "") for a in full["orca"]["agents"])
+        out.append(f"- orca agents: {agents or 'none'}" + (f". {full['orca']['error']}" if full["orca"]["error"] else ""))
+    for cli in full["other_clis"]:
+        out.append(f"- {cli['name']} at {cli['path']}: no route. No role value names a model for it, so its models are not read")
+    out.append(f"- vendors that run here: {', '.join(full['vendors_here']) or 'none'}")
+    out.append("\n## Roles")
+    for role, role_seats in full["roles"].items():
+        for number, seat in enumerate(role_seats, 1):
+            label = f"{role}, seat {number}" if role in PANELS else role
+            text = f"{label}: {alternative(seat['runs'])} {where(seat['runs'])}."
+            fallbacks = [f"{alternative(line)} {where(line)}" if line["route"] else f"{alternative(line)}, no route here ({line['reason']})"
+                         for line in seat["fallbacks"]]
+            out.append(text + (f" Fallback: {'; '.join(fallbacks)}." if fallbacks else ""))
+    out.append("\n## Same-vendor check")
+    if not full["flags"]:
+        out.append("- every builder role has a seat on another vendor in each review line")
+    groups: dict = {}
+    for flag in full["flags"]:
+        groups.setdefault((flag["line"], flag["vendor"]), []).append(flag)
+    for (line, own), flags in groups.items():
+        first = flags[0]
+        text = (f"- `{line}`: no seat runs on another vendor than {', '.join(f['builder'] for f in flags)} "
+                f"({own or 'unknown vendor'}). Seats on that vendor: {', '.join(map(str, first['same'])) or 'none'}.")
+        if first["offer"]:
+            text += f" Offer: seat {first['offer']['seat']} becomes `{first['offer']['value']}`."
+        elif first["note"]:
+            text += f" {first['note']}"
+        out.append(text)
+    out.append("\n## Review and second-vendor seats")
+    if full["parent"] is None:
+        out.append("- no --parent given, so no seat is marked as a second vendor")
+    elif not any(seat["second_vendor"] for seat in full["seats"]):
+        out.append(f"- no seat runs on a second vendor: every seat that runs here is on {vendor(full['parent'])} or inherit-parent")
+    for seat in full["seats"]:
+        label = f"{seat['role']}, seat {seat['seat']}" if seat["seat"] else seat["role"]
+        if seat["model"] == "inherit-parent":
+            out.append(f"- {label}: inherit-parent, no vendor.")
+            continue
+        text = f"- {label}: {seat['model']} {seat['effort']}, {seat['vendor']}, {where(seat)}"
+        text += ", second vendor" if seat["second_vendor"] else ""
+        quota = seat["quota"]
+        if quota and quota.get("check") in ("ok", "exhausted"):
+            buckets = ", ".join(f"{b['id']} {round(b['remaining_fraction'] * 100)}% left, resets {b['reset_time']}"
+                                for b in quota["buckets"])
+            text += f". {quota['group']} quota: {buckets}"
+        elif quota:
+            text += f". Quota: {quota['reason']}"
+        if seat["route"] == ORCA_AGY:
+            text += ". Whether a start through Orca's antigravity agent spends this quota is unobserved"
+        out.append(text + ".")
+    return "\n".join(out) + "\n"
+
+
+def listed(text: str) -> list:
+    return [item.strip() for item in text.split(",") if item.strip()]
+
+
+def main(argv: Optional[list] = None) -> int:
+    parser = argparse.ArgumentParser(description="List the agent CLIs and models setup-hstack can use, without a prompt.")
+    parser.add_argument("--agent-tool", default="", help="comma-separated model values the host's agent tool lists")
+    parser.add_argument("--efforts", default="", help="comma-separated efforts the agent tool lists; empty means any")
+    parser.add_argument("--parent", help="the parent chat's model ID")
+    parser.add_argument("--roles", help="a models file to show; - reads stdin")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+    found = detect(listed(args.agent_tool), listed(args.efforts) or None)
+    if args.roles == "-":
+        roles = sys.stdin.read()
+    elif args.roles:
+        roles = Path(args.roles).read_text(encoding="utf-8")
+    elif Path(".hstack/models.md").is_file():
+        roles = Path(".hstack/models.md").read_text(encoding="utf-8")
+    else:
+        roles = default_roles()
+    full = report(found, roles, args.parent)
+    sys.stdout.write(json.dumps(full, indent=2) + "\n" if args.json else render(full))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

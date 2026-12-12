@@ -105,9 +105,9 @@ detected.
 After step 6's existing text, list each review role, `interrogate reviewers` and
 `arena cross-judge pool`. For each seat or value, name the vendor and the route it
 runs on here, as step 3c shows them. List an `inherit-parent` seat as
-`inherit-parent`, with no vendor. In an Orca bot, this list replaces step 6's
-sentence about Claude Code and Neon through `agy`, because a bot starts every seat
-through `worker-start`.
+`inherit-parent`, with no vendor. In an Orca bot, each route is `orca --agent
+claude` or `orca --agent antigravity`, because a bot starts every seat through
+`worker-start`.
 
 A seat run through `agy` spends Gemini Models quota, and `agy usage` shows that
 quota. Whether a start through Orca's `antigravity` agent spends the same quota is

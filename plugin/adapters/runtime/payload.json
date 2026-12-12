@@ -1684,7 +1684,7 @@
     },
     {
       "path": "skills/setup-hstack/SKILL.md",
-      "sha256": "f7031cceefa7c4e801e7104176c7e4aa2dd8bbff57e2bb4c30c0cc5dec8a529e",
+      "sha256": "8e5a5f8492d9bf119b67067272f7e24f70250d9d209bd70cd9e0e4b321b8cd8e",
       "mode": "100644"
     },
     {
@@ -1699,7 +1699,12 @@
     },
     {
       "path": "skills/setup-hstack/references/orca-agents.md",
-      "sha256": "6fd688e68c552e4e24996bee4b9daf22d297db3e2a6591c78232077e802d2788",
+      "sha256": "77264f80b66c2036eebea6881d20951da137b70df754d6e05147cde7b7f89c65",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/setup-hstack/scripts/detect.py",
+      "sha256": "fbf81ca7ce6d922522497a1bc08559c00cca7541431bc1f568f648e81fdbfb8f",
       "mode": "100644"
     },
     {

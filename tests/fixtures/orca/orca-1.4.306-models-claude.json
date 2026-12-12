@@ -1,0 +1,315 @@
+{
+  "id": "1ba6ba5f-a5ad-483c-8938-d9b39f306bd1",
+  "ok": true,
+  "result": {
+    "agent": "claude",
+    "origin": "probe",
+    "models": [
+      {
+        "id": "claude-opus-5-5",
+        "resolvedModel": "claude-opus-5-5",
+        "label": "Opus 5.5",
+        "description": "Opus 5.5 · Best for everyday, complex tasks",
+        "isDefault": true,
+        "efforts": [
+          {
+            "value": "low",
+            "label": "Low"
+          },
+          {
+            "value": "medium",
+            "label": "Medium"
+          },
+          {
+            "value": "high",
+            "label": "High"
+          },
+          {
+            "value": "xhigh",
+            "label": "Extra high"
+          },
+          {
+            "value": "max",
+            "label": "Max"
+          }
+        ],
+        "supportsFastMode": true,
+        "supportsAutoMode": true,
+        "chatEfforts": [
+          {
+            "value": "ultracode",
+            "label": "Ultracode"
+          }
+        ],
+        "defaultEffort": "high",
+        "declaredDefaultEffort": "high"
+      },
+      {
+        "id": "claude-fable-5-2",
+        "resolvedModel": "claude-fable-5-2",
+        "label": "Fable 5.2",
+        "description": "Fable 5.2 · Most capable for your hardest and longest-running tasks",
+        "isDefault": false,
+        "efforts": [
+          {
+            "value": "low",
+            "label": "Low"
+          },
+          {
+            "value": "medium",
+            "label": "Medium"
+          },
+          {
+            "value": "high",
+            "label": "High"
+          },
+          {
+            "value": "xhigh",
+            "label": "Extra high"
+          },
+          {
+            "value": "max",
+            "label": "Max"
+          }
+        ],
+        "supportsFastMode": true,
+        "supportsAutoMode": true,
+        "chatEfforts": [
+          {
+            "value": "ultracode",
+            "label": "Ultracode"
+          }
+        ]
+      },
+      {
+        "id": "claude-sonnet-5-5",
+        "resolvedModel": "claude-sonnet-5-5",
+        "label": "Sonnet 5.5",
+        "description": "Sonnet 5.5 · Efficient for routine tasks",
+        "isDefault": false,
+        "efforts": [
+          {
+            "value": "low",
+            "label": "Low"
+          },
+          {
+            "value": "medium",
+            "label": "Medium"
+          },
+          {
+            "value": "high",
+            "label": "High"
+          },
+          {
+            "value": "xhigh",
+            "label": "Extra high"
+          },
+          {
+            "value": "max",
+            "label": "Max"
+          }
+        ],
+        "supportsAutoMode": true,
+        "chatEfforts": [
+          {
+            "value": "ultracode",
+            "label": "Ultracode"
+          }
+        ]
+      },
+      {
+        "id": "claude-haiku-5-5",
+        "resolvedModel": "claude-haiku-5-5",
+        "label": "Haiku 5.5",
+        "description": "Haiku 5.5 · Fastest for quick answers",
+        "isDefault": false,
+        "efforts": [
+          {
+            "value": "low",
+            "label": "Low"
+          },
+          {
+            "value": "medium",
+            "label": "Medium"
+          },
+          {
+            "value": "high",
+            "label": "High"
+          },
+          {
+            "value": "xhigh",
+            "label": "Extra high"
+          },
+          {
+            "value": "max",
+            "label": "Max"
+          }
+        ],
+        "supportsAutoMode": true,
+        "chatEfforts": [
+          {
+            "value": "ultracode",
+            "label": "Ultracode"
+          }
+        ]
+      },
+      {
+        "id": "opus",
+        "resolvedModel": "claude-opus-5-5",
+        "label": "Opus",
+        "description": "Opus 5.5 · Best for everyday, complex tasks",
+        "isDefault": false,
+        "efforts": [
+          {
+            "value": "low",
+            "label": "Low"
+          },
+          {
+            "value": "medium",
+            "label": "Medium"
+          },
+          {
+            "value": "high",
+            "label": "High"
+          },
+          {
+            "value": "xhigh",
+            "label": "Extra high"
+          },
+          {
+            "value": "max",
+            "label": "Max"
+          }
+        ],
+        "supportsFastMode": true,
+        "supportsAutoMode": true,
+        "chatEfforts": [
+          {
+            "value": "ultracode",
+            "label": "Ultracode"
+          }
+        ],
+        "defaultEffort": "high",
+        "declaredDefaultEffort": "high"
+      },
+      {
+        "id": "claude-fable-5-2[1m]",
+        "resolvedModel": "claude-fable-5-2",
+        "label": "Fable",
+        "description": "Fable 5.2 · Most capable for your hardest and longest-running tasks",
+        "isDefault": false,
+        "efforts": [
+          {
+            "value": "low",
+            "label": "Low"
+          },
+          {
+            "value": "medium",
+            "label": "Medium"
+          },
+          {
+            "value": "high",
+            "label": "High"
+          },
+          {
+            "value": "xhigh",
+            "label": "Extra high"
+          },
+          {
+            "value": "max",
+            "label": "Max"
+          }
+        ],
+        "supportsFastMode": true,
+        "supportsAutoMode": true,
+        "chatEfforts": [
+          {
+            "value": "ultracode",
+            "label": "Ultracode"
+          }
+        ]
+      },
+      {
+        "id": "sonnet",
+        "resolvedModel": "claude-sonnet-5-5",
+        "label": "Sonnet",
+        "description": "Sonnet 5.5 · Efficient for routine tasks",
+        "isDefault": false,
+        "efforts": [
+          {
+            "value": "low",
+            "label": "Low"
+          },
+          {
+            "value": "medium",
+            "label": "Medium"
+          },
+          {
+            "value": "high",
+            "label": "High"
+          },
+          {
+            "value": "xhigh",
+            "label": "Extra high"
+          },
+          {
+            "value": "max",
+            "label": "Max"
+          }
+        ],
+        "supportsAutoMode": true,
+        "chatEfforts": [
+          {
+            "value": "ultracode",
+            "label": "Ultracode"
+          }
+        ]
+      },
+      {
+        "id": "haiku",
+        "resolvedModel": "claude-haiku-5-5",
+        "label": "Haiku",
+        "description": "Haiku 5.5 · Fastest for quick answers",
+        "isDefault": false,
+        "efforts": [
+          {
+            "value": "low",
+            "label": "Low"
+          },
+          {
+            "value": "medium",
+            "label": "Medium"
+          },
+          {
+            "value": "high",
+            "label": "High"
+          },
+          {
+            "value": "xhigh",
+            "label": "Extra high"
+          },
+          {
+            "value": "max",
+            "label": "Max"
+          }
+        ],
+        "supportsAutoMode": true,
+        "chatEfforts": [
+          {
+            "value": "ultracode",
+            "label": "Ultracode"
+          }
+        ]
+      }
+    ],
+    "fastModeSupport": {
+      "supported": true
+    },
+    "fetchedAt": 1797033332682,
+    "listingNamesConfiguredModel": true,
+    "modelsDifferByWorkspace": true
+  },
+  "_meta": {
+    "runtimeId": "01a937c0-36ea-4b45-bd04-d4f3a9e63be1"
+  }
+}
