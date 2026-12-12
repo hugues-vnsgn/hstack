@@ -55,6 +55,11 @@ pane starts `claude-*` on its agent tool and `gemini-4-*` through `agy`. The Orc
 pane page maps no antigravity start, so in a pane a `gemini-4-*` alternative that
 only Orca lists is unverified. A bot starts every worker through `worker-start`.
 There only an Orca route runs, and an alternative that only `agy` lists does not.
+In a bot, a `gemini-4-*` alternative has the route `orca --agent antigravity`
+only when Orca lists it at that effort and, when `agy models` runs without error
+in the same shell, `agy models` also lists `<model>-<effort>`. When `agy` is
+missing or `agy models` fails, keep Orca's list and mark the alternative
+"unverified: agy models unreadable".
 A vendor runs here when at least one detected model of its family has a route that
 runs here. A vendor that was detected and has no route that runs here does not run
 here.
@@ -105,9 +110,9 @@ detected.
 After step 6's existing text, list each review role, `interrogate reviewers` and
 `arena cross-judge pool`. For each seat or value, name the vendor and the route it
 runs on here, as step 3c shows them. List an `inherit-parent` seat as
-`inherit-parent`, with no vendor. In an Orca bot, this list replaces step 6's
-sentence about Claude Code and Neon through `agy`, because a bot starts every seat
-through `worker-start`.
+`inherit-parent`, with no vendor. In an Orca bot, each route is `orca --agent
+claude` or `orca --agent antigravity`, because a bot starts every seat through
+`worker-start`.
 
 A seat run through `agy` spends Gemini Models quota, and `agy usage` shows that
 quota. Whether a start through Orca's `antigravity` agent spends the same quota is
@@ -127,6 +132,14 @@ command was run from a bot chat.
 - A Claude worker that a lead bot started the same day returned a receipt with `agent` `claude`, `model` `claude-sonnet-5-5` and `effort` `medium`.
 - The first bot run of setup on hStack 0.5.13, by a lead bot the same day, detected Neon, Carbon and Hydrogen through `agy models` and showed them. It did not use Orca's agent or model lists.
 
+Orca 1.4.306 and `agy` 1.5.29, 2026-12-12, from an Orca pane running Claude Code.
+`scripts/detect.py` ran against a scratch repository with no models file, so it
+showed the step 5 shape.
+
+- `agy models` listed only `gemini-4-hydrogen`, at `low` through `xhigh`. `orca agent models --agent antigravity --json` still listed Neon, Carbon and Hydrogen.
+- Every review seat ran on Anthropic in the pane. The script flagged all four builder roles on both review lines and offered a Hydrogen-first seat for each line.
+- `orca agent models --agent claude --json` also listed `claude-fable-5-2[1m]`, which the script leaves out.
+
 Unobserved:
 
 - Any `orca agent` command from a bot chat, and whether a bot's list matches a pane's.
@@ -134,5 +147,5 @@ Unobserved:
 - The claim in Orca's help that a query sends no task prompt. It is Orca's statement.
 - An antigravity start with `--model gemini-4-neon --effort high`. The observed start uses `--model gemini-4-neon-high` and no `--effort`, as the Orca bot page says.
 - Orca starts of `gemini-4-carbon` and `gemini-4-hydrogen`, and Orca starts of `gemini-4-neon` at an effort other than `high`.
-- The step 3c display, the same-vendor check and the step 6 text in a setup run. They are source rules only.
+- The step 3c display, the same-vendor check and the step 6 text in a setup run, in a pane or a bot. Only the script's output above was seen.
 - Whether an antigravity start through Orca draws on the Gemini Models quota that `agy usage` shows.

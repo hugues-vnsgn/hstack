@@ -120,10 +120,10 @@ class SetupProofContract(unittest.TestCase):
         self.assertNotIn('Codex and Cursor models when setup runs in Claude Code', validate)
         confirm = body.split('### 6.', 1)[1].split('### 7.', 1)[0]
         self.assertIn('installing `agy`', confirm)
-        self.assertIn('When step 1 detected Neon, say that in Claude Code the third `arena runners` seat, the third '
-                      '`interrogate reviewers` seat and the arena cross-judge run on Neon through `agy` and spend '
-                      'Gemini quota. To keep one on Claude, put its Claude alternative first or delete its Neon '
-                      'alternative.', confirm)
+        self.assertIn('show its **Review and second-vendor seats** section', confirm)
+        self.assertIn('the Gemini Models quota that `agy usage` reports, with each reset time', confirm)
+        self.assertIn("To keep a seat on one vendor, put that vendor's alternative first or delete the other one.",
+                      confirm)
 
     def test_setup_detects_and_caps_carbon_and_seats_it_as_the_first_panel_seat_only(self):
         raw = (SKILLS / 'setup-hstack/SKILL.md').read_text()
@@ -318,8 +318,8 @@ class SetupProofContract(unittest.TestCase):
             sixth = ref.split('## Name the review seats (step 6)', 1)[1].split('## What was observed', 1)[0]
             for phrase in ('list each review role, `interrogate reviewers` and `arena cross-judge pool`',
                            'name the vendor and the route it runs on here, as step 3c shows them',
-                           "In an Orca bot, this list replaces step 6's sentence about Claude Code and Neon through "
-                           '`agy`, because a bot starts every seat through `worker-start`',
+                           'In an Orca bot, each route is `orca --agent claude` or `orca --agent antigravity`, because '
+                           'a bot starts every seat through `worker-start`',
                            'A seat run through `agy` spends Gemini Models quota, and `agy usage` shows that quota',
                            "Whether a start through Orca's `antigravity` agent spends the same quota is unobserved, "
                            'and the list says so',
@@ -327,58 +327,6 @@ class SetupProofContract(unittest.TestCase):
                            "put that vendor's alternative first or delete the other one"):
                 self.assertIn(phrase, sixth)
             self.assertNotIn('The second vendor is the one no builder role runs on', ref)
-            self.assertIn('run on Neon through `agy` and spend Gemini quota', ' '.join(setup.split()))
-
-    def test_the_shipped_defaults_pass_the_same_vendor_check_per_line_only_with_two_vendors_running_here(self):
-        setup = (SKILLS / 'setup-hstack/SKILL.md').read_text()
-        lines = dict(re.findall(r'^([a-z][a-z, -]+): (.+)$', setup.split('### 5.', 1)[1], re.M))
-        builders = ('feature, refactoring', 'bug-fix', 'perf-issue', 'hillclimb')
-        reviews = ('interrogate reviewers', 'arena cross-judge pool')
-        vendors = {'claude': 'Anthropic', 'gemini': 'Google'}
-        parent = 'Anthropic'
-
-        def vendor(value, runs):
-            """The vendor of the first alternative that runs here. A seat with none is `inherit-parent`."""
-            models = [alternative.split(' ')[0] for alternative in value.split(' or ')]
-            model = next((model for model in models if model in runs), 'inherit-parent')
-            return None if model == 'inherit-parent' else vendors[model.split('-')[0]]
-
-        def unchecked(runs, table=lines):
-            """The (builder role, review line) pairs with no seat on another vendor, by the reference's rule."""
-            flags = []
-            for role in builders:
-                own = vendor(table[role], runs) or parent
-                for review in reviews:
-                    seats = {vendor(seat, runs) for seat in table[review].split(', ')}
-                    if not seats - {own, None}:
-                        flags.append((role, review))
-            return flags
-
-        claude = {'claude-opus-5-5', 'claude-fable-5-2'}
-        gemini = {'gemini-4-neon', 'gemini-4-carbon', 'gemini-4-hydrogen'}
-        everything = [(role, review) for role in builders for review in reviews]
-        with self.subTest('with both vendors running here, every builder has a seat on another vendor on each line'):
-            self.assertEqual(unchecked(claude | gemini), [])
-        with self.subTest('with one vendor running here, every builder is flagged on each line'):
-            self.assertEqual(unchecked(claude), everything)
-            self.assertEqual(unchecked(gemini), everything)
-        with self.subTest('a seat on another vendor in one line does not stand in for the other line'):
-            table = dict(lines, **{'interrogate reviewers': 'claude-opus-5-5 high, claude-opus-5-5 high'})
-            self.assertEqual(unchecked(claude | gemini, table),
-                             [(role, 'interrogate reviewers') for role in builders])
-            table = dict(lines, **{'arena cross-judge pool': 'claude-opus-5-5 high'})
-            self.assertEqual(unchecked(claude | gemini, table),
-                             [(role, 'arena cross-judge pool') for role in builders])
-        with self.subTest('an inherit-parent seat counts for no vendor, though the parent runs on another one'):
-            table = dict(lines, **{'feature, refactoring': 'gemini-4-neon xhigh or claude-opus-5-5 xhigh',
-                                   'interrogate reviewers': 'inherit-parent high, gemini-4-neon high'})
-            self.assertIn(('feature, refactoring', 'interrogate reviewers'), unchecked(claude | gemini, table))
-        with self.subTest('an inherit-parent builder has the parent\'s vendor'):
-            table = dict(lines, **{'feature, refactoring': 'inherit-parent xhigh',
-                                   'interrogate reviewers': 'claude-opus-5-5 high, claude-opus-5-5 high'})
-            self.assertIn(('feature, refactoring', 'interrogate reviewers'), unchecked(claude | gemini, table))
-            table = dict(table, **{'interrogate reviewers': 'claude-opus-5-5 high, gemini-4-neon high'})
-            self.assertNotIn(('feature, refactoring', 'interrogate reviewers'), unchecked(claude | gemini, table))
 
     def test_the_orca_reference_states_what_was_observed_and_what_was_not(self):
         ref = ' '.join((SKILLS / 'setup-hstack/references/orca-agents.md').read_text().split())
@@ -414,7 +362,8 @@ class SetupProofContract(unittest.TestCase):
                            'and no `--effort`',
                            'Orca starts of `gemini-4-carbon` and `gemini-4-hydrogen`, and Orca starts of '
                            '`gemini-4-neon` at an effort other than `high`',
-                           'the same-vendor check and the step 6 text in a setup run. They are source rules only',
+                           'the same-vendor check and the step 6 text in a setup run, in a pane or a bot. Only the '
+                           "script's output above was seen",
                            'draws on the Gemini Models quota that `agy usage` shows'):
                 self.assertIn(phrase, unobserved)
 

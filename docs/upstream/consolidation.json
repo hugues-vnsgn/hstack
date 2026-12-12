@@ -163,7 +163,7 @@
       "source_mode": 420,
       "destination": "docs/guide/01-setup.md",
       "disposition": "canonical",
-      "destination_sha256": "9ab3705e726b8d9295b3259d9a7993df13ab24b622fbbabeae23934a6ccfeefc"
+      "destination_sha256": "602adb2a6dee498a7ac46a0e1bcba8cf684e6f3e60975257ed81a3c2f3e7a773"
     },
     {
       "source": "pstack/docs/guide/02-poteto-mode.md",
@@ -1067,7 +1067,7 @@
       "source_mode": 420,
       "destination": "plugin/skills/setup-hstack/SKILL.md",
       "disposition": "canonical",
-      "destination_sha256": "f7031cceefa7c4e801e7104176c7e4aa2dd8bbff57e2bb4c30c0cc5dec8a529e"
+      "destination_sha256": "523e639b53596bbd20d061af1c15eca67f31cc1d050927851f227461d4f05bb6"
     },
     {
       "source": "pstack/skills/sharpen/SKILL.md",
@@ -5447,7 +5447,7 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "300cbca4e1365929d09a38c24bafdd0dc1307e58288b76674e719e26db1f8528",
+      "sha256": "bd46ebc457348c6ea6395e0a91a0803c4ee6aeb12af76141fbd46f95fd0ee113",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -5463,7 +5463,7 @@
       "mode": 420
     },
     "adapters/hosts/orca-bot.md": {
-      "sha256": "935850099e7ea52abe5249a8537bb129883ae190a119f1ff4f01afc00ce1307b",
+      "sha256": "96245a0badf2ada2fa80cac14e3f0de7673e7aa76c24d61db80b1e83b6e958c3",
       "mode": 420
     },
     "adapters/hosts/orca.md": {
@@ -5499,11 +5499,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "1fa2ff61a7991571e7d79a7fd99206c64bef45a5b22222b84e02ce1e52494b8f",
+      "sha256": "c51d4902b8bf69d00fb2e2769417ad3afaf7566843c90d255471972b780fca65",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "da746eff5b11ac566b24424ac4796f250649f5675f173787cf762cceb51af380",
+      "sha256": "5606502076dbc7c4622251fcb45dba061a8d1930fd3a072cebdf13128adc09be",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
@@ -6255,7 +6255,7 @@
       "mode": 420
     },
     "skills/setup-hstack/SKILL.md": {
-      "sha256": "f7031cceefa7c4e801e7104176c7e4aa2dd8bbff57e2bb4c30c0cc5dec8a529e",
+      "sha256": "523e639b53596bbd20d061af1c15eca67f31cc1d050927851f227461d4f05bb6",
       "mode": 420
     },
     "skills/setup-hstack/agents/openai.yaml": {
@@ -6267,7 +6267,11 @@
       "mode": 420
     },
     "skills/setup-hstack/references/orca-agents.md": {
-      "sha256": "6fd688e68c552e4e24996bee4b9daf22d297db3e2a6591c78232077e802d2788",
+      "sha256": "4aa3a4f5fe3af1002a79821a3bfb96ecd7eb67fec548c7cb35946a8167a2353e",
+      "mode": 420
+    },
+    "skills/setup-hstack/scripts/detect.py": {
+      "sha256": "71218f8ea217e9cf0c968b5371efee272ad9693a35cd22552efd9c9315dff490",
       "mode": 420
     },
     "skills/sharpen/SKILL.md": {

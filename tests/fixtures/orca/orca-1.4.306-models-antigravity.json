@@ -1,0 +1,142 @@
+{
+  "id": "03cff5c3-1720-4131-9cc0-38d781802316",
+  "ok": true,
+  "result": {
+    "agent": "antigravity",
+    "origin": "live-session",
+    "models": [
+      {
+        "id": "gemini-4-neon",
+        "label": "Gemini 4 Neon",
+        "isDefault": true,
+        "efforts": [
+          {
+            "value": "low",
+            "label": "Low"
+          },
+          {
+            "value": "medium",
+            "label": "Medium"
+          },
+          {
+            "value": "high",
+            "label": "High"
+          },
+          {
+            "value": "xhigh",
+            "label": "Extra"
+          }
+        ],
+        "defaultEffort": "high",
+        "declaredDefaultEffort": "high"
+      },
+      {
+        "id": "gemini-4-carbon",
+        "label": "Gemini 4 Carbon",
+        "isDefault": false,
+        "efforts": [
+          {
+            "value": "low",
+            "label": "Low"
+          },
+          {
+            "value": "medium",
+            "label": "Medium"
+          },
+          {
+            "value": "high",
+            "label": "High"
+          }
+        ]
+      },
+      {
+        "id": "gemini-4-hydrogen",
+        "label": "Gemini 4 Hydrogen",
+        "isDefault": false,
+        "efforts": [
+          {
+            "value": "low",
+            "label": "Low"
+          },
+          {
+            "value": "medium",
+            "label": "Medium"
+          },
+          {
+            "value": "high",
+            "label": "High"
+          },
+          {
+            "value": "xhigh",
+            "label": "XHigh"
+          }
+        ]
+      },
+      {
+        "id": "gemini-pro-orchestrator-neon",
+        "label": "Orchestrator (Neon)",
+        "isDefault": false,
+        "efforts": [],
+        "effortsKnown": false
+      },
+      {
+        "id": "gemini-pro-orchestrator",
+        "label": "Orchestrator (Carbon)",
+        "isDefault": false,
+        "efforts": [],
+        "effortsKnown": false
+      },
+      {
+        "id": "gemini-pro-orchestrator-argon",
+        "label": "Orchestrator (Argon)",
+        "isDefault": false,
+        "efforts": [],
+        "effortsKnown": false
+      },
+      {
+        "id": "claude-opus-5-5",
+        "label": "Claude Opus 5.5",
+        "isDefault": false,
+        "efforts": [
+          {
+            "value": "low",
+            "label": "Low"
+          },
+          {
+            "value": "medium",
+            "label": "Medium"
+          },
+          {
+            "value": "high",
+            "label": "High"
+          }
+        ]
+      },
+      {
+        "id": "claude-sonnet-5-5",
+        "label": "Claude Sonnet 5.5",
+        "isDefault": false,
+        "efforts": [
+          {
+            "value": "low",
+            "label": "Low"
+          },
+          {
+            "value": "medium",
+            "label": "Medium"
+          },
+          {
+            "value": "high",
+            "label": "High"
+          }
+        ]
+      }
+    ],
+    "fetchedAt": 1797043593679,
+    "listingNamesConfiguredModel": true,
+    "defaultHoldsInEveryWorkspace": true
+  },
+  "_meta": {
+    "runtimeId": "01a937c0-36ea-4b45-bd04-d4f3a9e63be1"
+  }
+}
