@@ -35,6 +35,21 @@ The command prints one JSON object with `status`, `response`, `usage` and `conve
 
 `agy`'s own agent tool, `invoke_subagent`, is then the native one. Pass it the alternative's Neon, Carbon or Hydrogen id when its schema lists one. Otherwise run the command above. hStack has not observed `invoke_subagent`'s arguments.
 
+## Update hStack in agy after a release
+
+`agy plugin install` copies hStack into `~/.gemini/config/plugins/hstack/`, and that copy follows no marketplace. After an hStack release, that copy stays on the old version until you reinstall it. A worker that runs with `--agent hugues-agent` on a stale copy follows the old rules.
+
+To check the installed version, run `agy plugin list`. The `hstack` entry shows the version after `enabled`, such as `hstack (enabled, 0.5.16)`, and a `Source:` line below it. `Source: claude-code` marks a converted copy, which runs no hStack hook.
+
+Update to release `<version>` with these steps:
+
+1. Run `agy plugin list`.
+2. If the list shows `hstack`, whatever its source, run `agy plugin uninstall hstack`.
+3. Run `agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v<version>/plugin`.
+4. Run `agy plugin list` again. The `hstack` entry must show `<version>` and `Source: antigravity`.
+
+Keep step 2, because whether an install from the GitHub tree replaces an installed copy is unobserved. On macOS on 2026-12-09, `agy` installed the 0.5.14 folder from the Claude Code cache over an installed 0.5.13 copy with source `claude-code`. It printed `replaced existing installation`, and the list then showed 0.5.14. Steps 2 and 3 updated the copy to 0.5.15 on 2026-12-10 and to 0.5.16 on 2026-12-12. On 2026-12-12, `agy` 1.5.29 listed it as `hstack (enabled, 0.5.16)` with `Source: antigravity`, 65 skills, two agents and one hook.
+
 ## What was observed
 
 These facts come from `agy` 1.5.25 on macOS on 2026-12-06. `agy -p "/model" --output-format json` resolves a model selection, sends no prompt and reports `num_turns` 0 with zero tokens:
@@ -54,4 +69,4 @@ Hydrogen was checked the same way on `agy` 1.5.25 on macOS on 2026-12-08. `agy m
 
 `agy` 1.5.28 was checked on macOS on 2026-12-11 with `gemini-4-hydrogen-low` from a scratch repository, with the brief "run `git status`, return the branch name". With `--mode plan` or `--mode accept-edits` and no rule, the run exited 0 with `status` `SUCCESS`, an empty `response`, `denied_actions` `[{"action":"command"}]` and the `auto-denied` stderr line. Adding `--settings` with `command(git status)` made the same run return the branch name, in both modes. With `--add-dir <dir>` added, `pwd` printed `<dir>`. On Windows on 2026-12-10, `agy` 1.5.28 denied the same command with inline `--settings` rules for `command(git status)` and `command(git)`, in runs that also passed `--add-dir`.
 
-Unobserved: how `plan` and `accept-edits` treat file edits in print mode, the result of a quota error, a Windows allow rule without `--add-dir`, a settings file inside a workspace that `agy` trusts, `agy`'s own agent tool, what `agy` does with `gemini-4-carbon-xhigh`, whether Carbon draws on the Gemini Models quota lines, and every `agy` version after 1.5.25 beyond the 1.5.28 checks above.
+Unobserved: how `plan` and `accept-edits` treat file edits in print mode, the result of a quota error, a Windows allow rule without `--add-dir`, a settings file inside a workspace that `agy` trusts, `agy`'s own agent tool, what `agy` does with `gemini-4-carbon-xhigh`, whether Carbon draws on the Gemini Models quota lines, and every `agy` version after 1.5.25 beyond the 1.5.28 and 1.5.29 checks above.
