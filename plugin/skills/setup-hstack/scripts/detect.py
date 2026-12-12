@@ -140,7 +140,26 @@ def detect(models: list, efforts: Optional[list], env=None) -> dict:
     running = {route for route, _ in ROUTES[where]}
     for source in sources:
         source["runs_here"] = source["route"] in running
+    if where == "bot":
+        check_orca_against_agy(sources)
     return {"context": where, "sources": sources, "orca": orca_agents, "other_clis": other_clis()}
+
+
+def source_for(sources: list, route: str) -> Optional[dict]:
+    return next((s for s in sources if s["route"] == route), None)
+
+
+def check_orca_against_agy(sources: list) -> None:
+    local, listed = source_for(sources, AGY), source_for(sources, ORCA_AGY)
+    if listed is None:
+        return
+    if local["error"]:
+        listed["notes"].append("unverified: agy models unreadable, so Orca's list stands")
+        return
+    for model, efforts in listed["models"].items():
+        missing = [effort for effort in efforts if effort not in local["models"].get(model, ())]
+        if missing:
+            listed["notes"].append(f"{model} at {', '.join(missing)}: Orca lists it, `agy models` does not")
 
 
 def parse_roles(text: str) -> dict:
@@ -161,11 +180,18 @@ def default_roles() -> str:
 
 
 def route_for(model: str, effort: str, found: dict) -> tuple:
-    where = found["context"]
-    for route, family in ROUTES[where]:
-        source = next((s for s in found["sources"] if s["route"] == route), None)
-        if source and model.startswith(family) and effort in source["models"].get(model, ()):
+    for route, family in ROUTES[found["context"]]:
+        source = source_for(found["sources"], route)
+        if not (source and model.startswith(family) and effort in source["models"].get(model, ())):
+            continue
+        if route != ORCA_AGY:
             return route, ""
+        local = source_for(found["sources"], AGY)
+        if local["error"]:
+            return route, "unverified: agy models unreadable"
+        if effort in local["models"].get(model, ()):
+            return route, ""
+        return None, "Orca lists it, `agy models` does not"
     listed = [s for s in found["sources"] if model in s["models"]]
     exact = [s["route"] for s in listed if effort in s["models"][model]]
     if exact:
@@ -188,14 +214,15 @@ def show_seat(alternatives: list, found: dict) -> dict:
 
 def vendors_here(found: dict) -> list:
     running = [s for s in found["sources"] if s["runs_here"]]
-    return sorted({vendor(model) for s in running for model in s["models"]} - {None})
+    return sorted({vendor(model) for s in running for model, efforts in s["models"].items()
+                   if any(route_for(model, effort, found)[0] for effort in efforts)} - {None})
 
 
 def seat_vendor(seat: dict) -> Optional[str]:
     return vendor(seat["runs"]["model"])
 
 
-def same_vendor_flags(table: dict, found: dict, parent: Optional[str]) -> list:
+def same_vendor_flags(table: dict, found: dict, parent: Optional[str], cache: dict) -> list:
     here = vendors_here(found)
     flags = []
     for builder in BUILDERS:
@@ -213,18 +240,19 @@ def same_vendor_flags(table: dict, found: dict, parent: Optional[str]) -> list:
             if len(here) < 2:
                 flag["note"] = "The check cannot run on another vendor here."
             else:
-                flag["offer"] = move_offer(seats, own)
+                flag["offer"] = move_offer(seats, own, cache)
                 flag["note"] = "" if flag["offer"] else "No seat holds an alternative on another vendor that runs here."
             flags.append(flag)
     return flags
 
 
-def move_offer(seats: list, own: Optional[str]) -> Optional[dict]:
+def move_offer(seats: list, own: Optional[str], cache: dict) -> Optional[dict]:
     for number, seat in enumerate(seats, 1):
         other = next((line for line in seat["lines"] if line["route"] and vendor(line["model"]) not in (None, own)), None)
         if other:
             order = [other] + [line for line in seat["lines"] if line is not other]
-            return {"seat": number, "value": " or ".join(alternative(line) for line in order)}
+            quota = read_quota(other["model"], other["effort"], cache) if other["route"] in (AGY, ORCA_AGY) else None
+            return {"seat": number, "value": " or ".join(alternative(line) for line in order), "quota": quota}
     return None
 
 
@@ -251,9 +279,8 @@ def read_quota(model: str, effort: str, cache: dict) -> dict:
     return cache["worker"].check_quota(f"{model}-{effort}", cache["usage"])
 
 
-def listed_seats(shown: dict, parent: Optional[str]) -> list:
+def listed_seats(shown: dict, parent: Optional[str], cache: dict) -> list:
     home = vendor(parent) if parent else None
-    cache: dict = {}
     listed = []
     for role, role_seats in shown.items():
         for number, seat in enumerate(role_seats, 1):
@@ -263,7 +290,7 @@ def listed_seats(shown: dict, parent: Optional[str]) -> list:
                 continue
             entry = {"role": role, "seat": number if role in PANELS else None, "model": runs["model"],
                      "effort": runs["effort"], "vendor": seat_vendor(seat), "route": runs["route"],
-                     "second_vendor": other, "quota": None}
+                     "reason": runs["reason"], "second_vendor": other, "quota": None}
             if runs["route"] in (AGY, ORCA_AGY):
                 entry["quota"] = read_quota(runs["model"], runs["effort"], cache)
             listed.append(entry)
@@ -273,8 +300,9 @@ def listed_seats(shown: dict, parent: Optional[str]) -> list:
 def report(found: dict, roles_text: str, parent: Optional[str]) -> dict:
     table = parse_roles(roles_text)
     shown = {role: [show_seat(seat, found) for seat in role_seats] for role, role_seats in table.items()}
+    cache: dict = {}
     return {**found, "parent": parent, "vendors_here": vendors_here(found), "roles": shown,
-            "flags": same_vendor_flags(shown, found, parent), "seats": listed_seats(shown, parent)}
+            "flags": same_vendor_flags(shown, found, parent, cache), "seats": listed_seats(shown, parent, cache)}
 
 
 def alternative(line: dict) -> str:
@@ -283,10 +311,20 @@ def alternative(line: dict) -> str:
 
 def where(line: dict) -> str:
     if line["route"] == PARENT:
-        return "on the parent model"
-    if line["route"] == AGENT_TOOL:
-        return "on the agent tool"
-    return f"through {line['route']}"
+        text = "on the parent model"
+    elif line["route"] == AGENT_TOOL:
+        text = "on the agent tool"
+    else:
+        text = f"through {line['route']}"
+    return text + (f" ({line['reason']})" if line["reason"] else "")
+
+
+def quota_text(quota: dict) -> str:
+    if quota.get("check") in ("ok", "exhausted"):
+        buckets = ", ".join(f"{b['id']} {round(b['remaining_fraction'] * 100)}% left, resets {b['reset_time']}"
+                            for b in quota["buckets"])
+        return f"{quota['group']} quota: {buckets}"
+    return f"Quota: {quota['reason']}"
 
 
 def render(full: dict) -> str:
@@ -313,6 +351,8 @@ def render(full: dict) -> str:
                          for line in seat["fallbacks"]]
             out.append(text + (f" Fallback: {'; '.join(fallbacks)}." if fallbacks else ""))
     out.append("\n## Same-vendor check")
+    if full["parent"] is None:
+        out.append("- no --parent given, so an inherit-parent builder has no vendor and is never flagged")
     if not full["flags"]:
         out.append("- every builder role has a seat on another vendor in each review line")
     groups: dict = {}
@@ -324,6 +364,8 @@ def render(full: dict) -> str:
                 f"({own or 'unknown vendor'}). Seats on that vendor: {', '.join(map(str, first['same'])) or 'none'}.")
         if first["offer"]:
             text += f" Offer: seat {first['offer']['seat']} becomes `{first['offer']['value']}`."
+            if first["offer"]["quota"]:
+                text += f" {quota_text(first['offer']['quota'])}."
         elif first["note"]:
             text += f" {first['note']}"
         out.append(text)
@@ -339,13 +381,8 @@ def render(full: dict) -> str:
             continue
         text = f"- {label}: {seat['model']} {seat['effort']}, {seat['vendor']}, {where(seat)}"
         text += ", second vendor" if seat["second_vendor"] else ""
-        quota = seat["quota"]
-        if quota and quota.get("check") in ("ok", "exhausted"):
-            buckets = ", ".join(f"{b['id']} {round(b['remaining_fraction'] * 100)}% left, resets {b['reset_time']}"
-                                for b in quota["buckets"])
-            text += f". {quota['group']} quota: {buckets}"
-        elif quota:
-            text += f". Quota: {quota['reason']}"
+        if seat["quota"]:
+            text += f". {quota_text(seat['quota'])}"
         if seat["route"] == ORCA_AGY:
             text += ". Whether a start through Orca's antigravity agent spends this quota is unobserved"
         out.append(text + ".")

@@ -55,6 +55,11 @@ pane starts `claude-*` on its agent tool and `gemini-4-*` through `agy`. The Orc
 pane page maps no antigravity start, so in a pane a `gemini-4-*` alternative that
 only Orca lists is unverified. A bot starts every worker through `worker-start`.
 There only an Orca route runs, and an alternative that only `agy` lists does not.
+In a bot, a `gemini-4-*` alternative has the route `orca --agent antigravity`
+only when Orca lists it at that effort and, when `agy models` runs without error
+in the same shell, `agy models` also lists `<model>-<effort>`. When `agy` is
+missing or `agy models` fails, keep Orca's list and mark the alternative
+"unverified: agy models unreadable".
 A vendor runs here when at least one detected model of its family has a route that
 runs here. A vendor that was detected and has no route that runs here does not run
 here.

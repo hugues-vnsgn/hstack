@@ -704,7 +704,7 @@
     },
     {
       "path": "adapters/hosts/orca-bot.md",
-      "sha256": "935850099e7ea52abe5249a8537bb129883ae190a119f1ff4f01afc00ce1307b",
+      "sha256": "96245a0badf2ada2fa80cac14e3f0de7673e7aa76c24d61db80b1e83b6e958c3",
       "mode": "100644"
     },
     {
@@ -1699,12 +1699,12 @@
     },
     {
       "path": "skills/setup-hstack/references/orca-agents.md",
-      "sha256": "263deec69086e50605c08d7c44e1545f6a24baee02259aa2e7cf9984cb01cd43",
+      "sha256": "4aa3a4f5fe3af1002a79821a3bfb96ecd7eb67fec548c7cb35946a8167a2353e",
       "mode": "100644"
     },
     {
       "path": "skills/setup-hstack/scripts/detect.py",
-      "sha256": "fbf81ca7ce6d922522497a1bc08559c00cca7541431bc1f568f648e81fdbfb8f",
+      "sha256": "71218f8ea217e9cf0c968b5371efee272ad9693a35cd22552efd9c9315dff490",
       "mode": "100644"
     },
     {

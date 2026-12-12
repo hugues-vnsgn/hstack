@@ -18,6 +18,8 @@ sys.dont_write_bytecode = WRITES
 
 FIXTURES = ROOT / 'tests/fixtures'
 AGY_MODELS = (FIXTURES / 'agy/agy-1.5.25.txt').read_text().split('$ agy models\n', 1)[1].split('$ ', 1)[0]
+AGY_HYDROGEN_ONLY = (FIXTURES / 'agy/agy-1.5.29-models.txt').read_text()
+DEFAULTS = (SKILL / 'SKILL.md').read_text().split('### 5.', 1)[1].split('```', 2)[1]
 CLAUDE_TOOL = ['opus', 'sonnet', 'haiku', 'fable']
 EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
 
@@ -199,6 +201,40 @@ class StepThreeDisplay(Stubs):
                            'bot')['roles']['interrogate reviewers'][0]
         self.assertEqual(seat['runs']['route'], 'orca --agent antigravity')
 
+    def test_in_a_bot_an_alternative_orca_lists_and_agy_models_does_not_has_no_route(self):
+        self.agy(models=AGY_HYDROGEN_ONLY)
+        self.orca()
+        full = self.report(DEFAULTS, 'bot')
+        lines = [line for seats in full['roles'].values() for seat in seats for line in seat['lines']]
+        unlisted = [line for line in lines if line['model'] in ('gemini-4-neon', 'gemini-4-carbon')]
+        self.assertTrue(unlisted)
+        for line in unlisted:
+            self.assertEqual((line['route'], line['reason']), (None, 'Orca lists it, `agy models` does not'))
+        self.assertEqual({seat['runs']['model'] for seats in full['roles'].values() for seat in seats},
+                         {'claude-opus-5-5', 'claude-fable-5-2'})
+        self.assertEqual([(f['builder'], f['line']) for f in full['flags']],
+                         [(b, line) for b in detect.BUILDERS for line in detect.REVIEWS])
+        self.assertEqual({f['offer']['value'] for f in full['flags']}, {'gemini-4-hydrogen high or claude-opus-5-5 high'})
+        text = detect.render(full)
+        self.assertIn('  - gemini-4-neon at low, medium, high, xhigh: Orca lists it, `agy models` does not', text)
+        self.assertIn('interrogate reviewers, seat 3: claude-opus-5-5 high through orca --agent claude. Fallback: '
+                      'gemini-4-neon high, no route here (Orca lists it, `agy models` does not).', text)
+        self.agy(models='')
+        full = self.report(DEFAULTS, 'bot')
+        self.assertEqual(full['vendors_here'], ['Anthropic'])
+        self.assertTrue(all(f['offer'] is None and f['note'] == 'The check cannot run on another vendor here.'
+                            for f in full['flags']))
+
+    def test_in_a_bot_with_agy_models_unreadable_orcas_list_stands_and_the_line_says_unverified(self):
+        self.orca()
+        full = self.report('interrogate reviewers: gemini-4-neon high or claude-opus-5-5 high\n', 'bot')
+        runs = full['roles']['interrogate reviewers'][0]['runs']
+        self.assertEqual((runs['route'], runs['reason']), ('orca --agent antigravity', 'unverified: agy models unreadable'))
+        text = detect.render(full)
+        self.assertIn('interrogate reviewers, seat 1: gemini-4-neon high through orca --agent antigravity '
+                      '(unverified: agy models unreadable).', text)
+        self.assertIn("  - unverified: agy models unreadable, so Orca's list stands", text)
+
     def test_with_no_roles_file_the_script_shows_the_step_5_shape(self):
         shape = (SKILL / 'SKILL.md').read_text().split('### 5.', 1)[1].split('```', 2)[1]
         self.assertEqual(detect.default_roles(), shape)
@@ -207,8 +243,6 @@ class StepThreeDisplay(Stubs):
 
 
 class SameVendorCheck(Stubs):
-    DEFAULTS = (SKILL / 'SKILL.md').read_text().split('### 5.', 1)[1].split('```', 2)[1]
-
     def flags(self, roles=DEFAULTS, **kwargs):
         return [(f['builder'], f['line']) for f in self.report(roles, **kwargs)['flags']]
 
@@ -218,21 +252,27 @@ class SameVendorCheck(Stubs):
         everything = [(b, line) for b in detect.BUILDERS for line in detect.REVIEWS]
         self.agy(models='')
         self.assertEqual(self.flags(), everything)
-        full = self.report(self.DEFAULTS)
+        full = self.report(DEFAULTS)
         self.assertTrue(all(f['note'] == 'The check cannot run on another vendor here.' and f['offer'] is None
                             for f in full['flags']))
 
     def test_a_seat_on_another_vendor_in_one_line_does_not_stand_in_for_the_other(self):
-        self.agy()
-        roles = self.DEFAULTS.replace(
+        self.agy(usage=(FIXTURES / 'agy/agy-1.5.28-usage.json').read_text())
+        roles = DEFAULTS.replace(
             'interrogate reviewers: claude-fable-5-2 high or claude-opus-5-5 high or gemini-4-carbon high, '
             'claude-opus-5-5 high or gemini-4-hydrogen high, gemini-4-neon high or claude-opus-5-5 high',
             'interrogate reviewers: claude-opus-5-5 high or gemini-4-hydrogen high, claude-fable-5-2 high')
-        self.assertNotEqual(roles, self.DEFAULTS)
+        self.assertNotEqual(roles, DEFAULTS)
         self.assertEqual(self.flags(roles), [(b, 'interrogate reviewers') for b in detect.BUILDERS])
-        flag = self.report(roles)['flags'][0]
+        self.log.unlink()
+        full = self.report(roles)
+        flag = full['flags'][0]
         self.assertEqual(flag['same'], [1, 2])
-        self.assertEqual(flag['offer'], {'seat': 1, 'value': 'gemini-4-hydrogen high or claude-opus-5-5 high'})
+        self.assertEqual((flag['offer']['seat'], flag['offer']['value']),
+                         (1, 'gemini-4-hydrogen high or claude-opus-5-5 high'))
+        self.assertIn('Offer: seat 1 becomes `gemini-4-hydrogen high or claude-opus-5-5 high`. Gemini Models quota: '
+                      'gemini-weekly 24% left, resets 2026-12-17T03:53:50Z, gemini-5h 32% left', detect.render(full))
+        self.assertEqual(self.calls().count(['agy', 'usage', '--output-format', 'json']), 1)
 
     def test_an_inherit_parent_seat_counts_for_no_vendor_and_an_inherit_parent_builder_takes_the_parents(self):
         self.agy()
@@ -242,6 +282,10 @@ class SameVendorCheck(Stubs):
         roles = 'feature, refactoring: inherit-parent xhigh\ninterrogate reviewers: claude-opus-5-5 high\n'
         self.assertEqual(self.flags(roles), [('feature, refactoring', 'interrogate reviewers')])
         self.assertEqual(self.flags(roles, parent='gemini-4-neon'), [])
+        full = self.report(roles, parent=None)
+        self.assertEqual(full['flags'], [])
+        same_vendor = detect.render(full).split('## Same-vendor check', 1)[1].split('##', 1)[0]
+        self.assertIn('- no --parent given, so an inherit-parent builder has no vendor and is never flagged', same_vendor)
 
     def test_a_flag_is_shown_with_its_line_and_offer_and_a_missing_line_is_not_checked(self):
         self.agy()
