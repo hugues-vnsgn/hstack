@@ -2,7 +2,7 @@
 
 This is the kit for running hStack in an Orca bot. You read it and do the steps by hand. hStack ships no setup skill, and no coder bot or checker bot: the lead bot starts workers, and a fresh worker does the independent check.
 
-A bot chat has no terminal. hStack's [Orca bot page](../plugin/adapters/hosts/orca-bot.md) says how the bot starts workers, waits for them and reports. [ADR 0007](adr/0007-an-orca-bot-uses-supervised-workers-as-transport.md) gives the reason, and issue #168 holds the spec.
+A bot chat has no terminal. hStack's [Orca bot page](../plugin/adapters/hosts/orca-bot.md) says how the bot starts workers, waits for them and reports. [ADR 0007](adr/0007-an-orca-bot-uses-supervised-workers-as-transport.md) gives the reason, and issue #168 holds the spec. The [Engineer Team statechart](engineer-team-statechart.md) shows the TLC-checked design model of the Engineer Team.
 
 Everything here was observed on Orca 1.4.271 with a Claude Code bot and Claude Code workers, unless a line says otherwise. A line that cites 1.4.269 was seen while the app was updating to 1.4.271, so it may be either build. A line that cites 1.4.277 was seen on that build on 2026-11-27, in a proof run with a throwaway bot and a throwaway repo. A line that cites 1.4.281 was seen on that build on 2026-11-28, in a second proof run with the same bot and repo as the 2026-11-27 run, in a new chat, with hStack 0.5.11 installed. A Codex or omp bot, a Codex worker, a bot group room and any Orca build a line does not cite are unobserved.
 
