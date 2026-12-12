@@ -193,7 +193,8 @@ Orca holds the sessions and their worktrees.
   the reason.
 
   Status: released in 0.5.11; see the
-  [0.5.11 validation](docs/RELEASE-0.5.11.md#validation). The page's Orca facts
+  [0.5.11 validation](docs/RELEASE-0.5.11.md#validation). Version 0.5.16 adds
+  the merge and release rule. The page's Orca facts
   were observed on Orca 1.4.271 with a Claude Code bot and Claude Code workers; a
   few, stamped 1.4.269, were seen during the update and may come from either
   build. On 2026-11-27, on Orca 1.4.277, a proof run with a throwaway bot and repo
