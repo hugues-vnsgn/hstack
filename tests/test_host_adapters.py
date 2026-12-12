@@ -1873,7 +1873,7 @@ class HostAdapterShape(unittest.TestCase):
                           'Unobserved: an Orca start of Carbon or Hydrogen.', start)
         with self.subTest('no list of gaps still calls the antigravity start unobserved'):
             self.assertNotIn('Unobserved. `worker-start --help`', start)
-            for name in ('docs/RELEASE-0.5.16.md', 'plugin/adapters/host-agy.md'):
+            for name in ('docs/RELEASE-0.5.17.md', 'plugin/adapters/host-agy.md'):
                 text = ' '.join((ROOT / name).read_text().split())
                 self.assertNotRegex(text, r"[Uu]nobserved:[^.]*(Orca bot's|Orca) `antigravity` start", name)
 
@@ -1907,7 +1907,7 @@ class HostAdapterShape(unittest.TestCase):
             for phrase in ('Before a start, check that `orca agent installed --json` lists the agent the alternative '
                            'needs, `claude` or `antigravity`, and that `orca agent models --agent <id> --json` lists '
                            'the model at that effort, the base id plus the effort for `antigravity`',
-                           "When either check fails, the ` or ` rule takes the role's next alternative, and the report "
+                           "When any of the three checks fails, the ` or ` rule takes the role's next alternative, and the report "
                            'names the alternative it skipped and why'):
                 self.assertIn(phrase, start)
             self.assertLess(start.index('Before a start, check that `orca agent installed --json`'),
