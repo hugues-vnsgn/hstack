@@ -874,7 +874,8 @@ now requires the Start row to carry the dated receipts of those 14 starts, their
 the reviewers' reads, to say the Orca build was not recorded, and to stop calling the start
 unobserved. It also requires the release notes (`docs/RELEASE-next.md` until the release,
 `docs/RELEASE-0.5.13.md` in 0.5.13, `docs/RELEASE-0.5.14.md` in 0.5.14,
-`docs/RELEASE-0.5.15.md` in 0.5.15 and `docs/RELEASE-0.5.16.md` since) and `host-agy.md` to list no `antigravity` start among their unobserved items. No case joins, so 657 top-level cases
+`docs/RELEASE-0.5.15.md` in 0.5.15, `docs/RELEASE-0.5.16.md` in 0.5.16 and
+`docs/RELEASE-0.5.17.md` since) and `host-agy.md` to list no `antigravity` start among their unobserved items. No case joins, so 657 top-level cases
 still collect. These are source checks of the page text, and no Orca run is implied.
 
 Gemini 4 Carbon runs like Neon, through `agy`, and a role value can name it. One case
