@@ -363,6 +363,12 @@ class StepSixSeats(Stubs):
         text = detect.render(self.report('interrogate reviewers: gemini-4-neon high\n', 'bot'))
         self.assertIn('through orca --agent antigravity, second vendor. Quota: agy usage unreadable', text)
         self.assertIn("Whether a start through Orca's antigravity agent spends this quota is unobserved", text)
+        usage = json.loads(self.USAGE)
+        usage['command']['data']['groups'] = [g for g in usage['command']['data']['groups'] if g['name'] != 'Gemini Models']
+        self.agy(usage=json.dumps(usage))
+        text = detect.render(self.report('interrogate reviewers: gemini-4-neon high\n'))
+        self.assertIn('- interrogate reviewers, seat 1: gemini-4-neon high, Google, through agy, second vendor. '
+                      'Quota: agy usage lists no Gemini Models group.', text)
 
     def test_the_command_line_prints_the_four_sections_and_writes_no_bytecode_into_the_plugin(self):
         self.agy(usage=self.USAGE)
