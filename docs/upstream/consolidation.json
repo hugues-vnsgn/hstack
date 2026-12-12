@@ -5387,15 +5387,15 @@
   ],
   "installed_files": {
     ".antigravity-plugin/plugin.json": {
-      "sha256": "b0c5677858b1b440383b6d0538d709f3d5e682c55ed173faa2371029ca8c46fb",
+      "sha256": "79548d2d0c3eb722baf29f387a697d8550ba4fd66f5a22aff1a41ece00c5ea78",
       "mode": 420
     },
     ".claude-plugin/plugin.json": {
-      "sha256": "790ca42f89b4394118afd20d1260dd063537a8b5f22013a34c6741d6660274f7",
+      "sha256": "f7edaff4a184ca9ab8dc6a282f99256b28d1a7955ef5134fc89a7c4a4fd450e7",
       "mode": 420
     },
     ".cursor-plugin/plugin.json": {
-      "sha256": "5a5d8c79e9f2b64369db2a2af6a73e336949740dafae5f9461f5bfb55cff99c0",
+      "sha256": "bb189bc908105c6b32028529aa1b31d4dac6085c4c9e07c1f532e1ba507ac23a",
       "mode": 420
     },
     "README.md": {
@@ -5447,7 +5447,7 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "b6d281c7131a0475a9b32b620d665fa8878792568e29d5854048dfd2c95d4e3c",
+      "sha256": "94d69069d95e68867c6a4a29b62680dc2652abf9c710453f9b34edc8ffe9077a",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -5499,11 +5499,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "8c301faaff798c5cc44b3a25e7efef74ffbcf835bd89af5644516b1d92aec979",
+      "sha256": "46b95ffddecea04044ad409cb285b7c9d1b5e790809c0299ef8aff0a66eafff8",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "89953c5614c4a991acc24be2198a17d8955b8dfe79ce7889efc090f3bbc4d1f0",
+      "sha256": "abb7bf13abbbb2109847de11717f667201a436d8b56dd3fbbabedf9681eff875",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
