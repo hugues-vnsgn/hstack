@@ -163,7 +163,7 @@
       "source_mode": 420,
       "destination": "docs/guide/01-setup.md",
       "disposition": "canonical",
-      "destination_sha256": "9ab3705e726b8d9295b3259d9a7993df13ab24b622fbbabeae23934a6ccfeefc"
+      "destination_sha256": "f9f203c838f85ee39ea5d0385f4262573808ee6d02909e228ab2c86abfabdccc"
     },
     {
       "source": "pstack/docs/guide/02-poteto-mode.md",
