@@ -19,12 +19,14 @@ number. The hooks and the native build and test helpers are unchanged.
   line per role or panel seat with the alternative that runs here, its route
   and each fallback. It flags a builder role when no seat of
   `interrogate reviewers` or `arena cross-judge pool` runs on another vendor.
-  When a second vendor runs here, it offers a seat from that vendor. In an Orca
-  bot, a Gemini alternative runs through `orca --agent antigravity` only when
-  `agy models` also lists it. Step 6 lists the review seats and every
-  second-vendor seat, with the Gemini Models quota from `agy usage`. The models
-  file format and the `# defaults: 4` marker are unchanged. #193 stays open
-  until a full setup run in an Orca bot is observed.
+  When a second vendor runs here and a seat of the flagged line holds an
+  alternative from it that runs here, setup offers that seat with that
+  alternative first. In an Orca bot, a Gemini alternative runs through
+  `orca --agent antigravity` only when Orca lists it at that effort and
+  `agy models`, when it can be read, lists it too. Step 6 lists the review
+  seats and every second-vendor seat, with the Gemini Models quota from
+  `agy usage`. The models file format and the `# defaults: 4` marker are
+  unchanged. #193 stays open until a full setup run in an Orca bot is observed.
 - **The headless runner's review notes (#208).** A `claude` job passes the
   empty MCP server list inline, so the runner writes no temporary file and no
   signal can leave one behind. A `claude` job gets its brief on stdin, so `ps`
@@ -169,9 +171,25 @@ These runs were observed on macOS on 2026-12-12.
   step ran with the bot token set. Neon and Carbon got no route, only Hydrogen
   routed through `orca --agent antigravity`, and the token appeared nowhere in
   the output.
-- Observed: the lead Orca bot merged #207 to #211 from its own chat, with
-  Claude Code 2.1.337. Each merge used `gh pr merge --match-head-commit <sha>`
-  at the head that its reviewer and its read-only gate had passed.
+- Observed: the lead Orca bot merged #205 to #211 from its own chat. Each
+  merge used `gh pr merge --match-head-commit <sha>` at the head that its
+  reviewer and its read-only gate had passed. The owner typed the go-ahead in
+  the bot's chat for #205 ("help me ship this version") and for #207 to #211
+  ("tell your workers to finish all of the backlog that we have left. Then
+  release!"). For #206, the go-ahead was the owner's answer on the bot's item
+  ("Yes, merge PR #206"). The bot ran in Antigravity with `claude-opus-5-5`
+  high for #205 and #206, and in Claude Code 2.1.337 for #207 to #211.
+- Observed: the same bot cut the `v0.5.16` release with `gh`, not through the
+  Release workflow. The go-ahead was the owner's answer on the bot's item
+  ("Create tag and release from here with gh (no Actions)"). The bot ran the
+  workflow's version check locally and pushed an annotated tag `v0.5.16` on
+  the #205 merge `fb2c706`. Then it ran
+  `gh release create v0.5.16 --verify-tag --title 'hStack 0.5.16' --notes-file docs/RELEASE-0.5.16.md`.
+  `gh release view v0.5.16` shows the release published at
+  2026-12-12T02:35:43Z. After the release, the bot updated Claude Code from
+  0.5.15 to 0.5.16 and Codex to 0.5.16 on the same Mac. In Antigravity, it
+  uninstalled 0.5.15 and installed 0.5.16 from the `v0.5.16` tree.
+  `agy plugin list` now shows `hstack` 0.5.16 with `Source: antigravity`.
 - Observed: run from `plugin/` with `PLUGIN_ROOT` set,
   `sh ./hooks/host-detect.sh antigravity` printed the pages that the
   Antigravity Detect row and `plugin/README.md` now name, alone, in an Orca pane
@@ -199,10 +217,17 @@ since 0.5.16 and were not rerun.
   without `--add-dir` is unobserved. The runner's timeout, signal and failure
   paths are covered only by the 33 stub-based cases in
   `tests/test_worker_runner.py`.
-- A release cut by an Orca bot is unobserved. The
+- A release by an Orca bot through the Release workflow is unobserved. The
   [Orca bot page](../plugin/adapters/hosts/orca-bot.md), the README, the user
-  guide and the test accounting still say that a bot merge is unobserved,
-  although the bot merges above were observed.
+  guide and the test accounting still say that a merge or a release by a bot
+  is unobserved, although the merges and the `gh` release above were observed.
+  Those pages are left for a follow-up, because a test reads the Orca bot page
+  sentence.
+- The README, the [developer guide](DEVELOPER-GUIDE.md) and the user guide's
+  Appendix A still call every update from 0.5.3 to 0.5.16 unobserved.
+  host-agy.md records the `agy` updates to 0.5.15 and 0.5.16, and this page
+  records the 0.5.16 updates. That wording was on `main` before this release
+  and is left for the same follow-up.
 - The Engineer Team statechart is a design model. No live Orca team run has
   been checked against it. The model allows one fix round and one item, with
   no retry and no slot queue.
@@ -223,4 +248,8 @@ since 0.5.16 and were not rerun.
 - The install from the `v0.5.17` tree is unobserved until the tag exists.
 - The update from 0.5.16 to 0.5.17 is unobserved on every host.
 - The gaps listed in the [0.5.16 notes](RELEASE-0.5.16.md#known-gaps) carry over
-  unless this page says otherwise.
+  unless this page says otherwise. The install from the `v0.5.16` tree and the
+  update from 0.5.15 to 0.5.16 are no longer gaps. Both were observed on the
+  maintainer's Mac on 2026-12-12, as the Observed lines above and
+  [host-agy.md](../plugin/adapters/host-agy.md#update-hstack-in-agy-after-a-release)
+  record. The update in Cursor stays unobserved.
