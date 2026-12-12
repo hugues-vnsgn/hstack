@@ -140,8 +140,12 @@ agy plugin install "/absolute/path/to/hstack/plugin"
 
 `validate` reports no error. It warns that Antigravity skips `agents/*.md` for
 the copies in `antigravity-agents/`, and that it never reads `hooks/hooks.json`.
-Both are by design, because those files serve Claude Code and Cursor. Reinstall
-from the checkout to update.
+Both are by design, because those files serve Claude Code and Cursor.
+
+To update, first run `agy plugin uninstall hstack`. Then install again from the
+checkout. [Update hStack in agy after a release](plugin/adapters/host-agy.md#update-hstack-in-agy-after-a-release)
+gives the same steps for a release from GitHub and says how to check the
+installed version.
 
 If `agy plugin list` shows `hstack` with `Source: claude-code`, that copy came
 from `agy plugin import claude`. It runs no hStack hook, and it gives

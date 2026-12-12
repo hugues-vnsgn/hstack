@@ -73,6 +73,14 @@ Source checks verify all 169 archived upstream files against the Git snapshot, t
 
 To release, merge the version bump and `docs/RELEASE-<version>.md` to `main`, then run the [Release workflow](../.github/workflows/release.yml) from the Actions tab with that version. It checks that all five manifests carry the version and the notes file exists, then creates the annotated `v<version>` tag on `main` and publishes the GitHub release from the notes file. It refuses a tag that already exists.
 
+After the release is published, update each host's copy of hStack on the maintainer's machine:
+
+- In Claude Code, run `claude plugin marketplace update hstack`, then `claude plugin update hstack@hstack`, then restart Claude Code.
+- In Codex, run `codex plugin marketplace upgrade hstack`, then `codex plugin add hstack@hstack`.
+- In Antigravity, run `agy plugin list`. If it shows `hstack`, run `agy plugin uninstall hstack`. Then run `agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v<version>/plugin` and `agy plugin list` again. The list must show `hstack` at the new version with `Source: antigravity`. The Antigravity copy follows no marketplace, so it stays on the old version until you reinstall it. [Update hStack in agy after a release](../plugin/adapters/host-agy.md#update-hstack-in-agy-after-a-release) says why you uninstall first.
+
+Write these updates for users under `## Upgrade` in `docs/RELEASE-<version>.md`, the Antigravity one included.
+
 See [restoration scope](CORE-RESTORATION.md) and [historical support](support.md). All upstream responsibilities stay in the ledger, including all 54 registered top-level skills, both native agent definitions and the separate Benny service source. Registration of automate-me or make-bot-ui grants no authority for personal transcript processing or bot/webhook execution. TypeScript guidance remains available alongside mobile adapters.
 
 The canonical Comment Sicko agent retains its complete source rules for no-comments. KMP/CMP extensions compose the selected core action procedure and require implementation arena within step 3 when Feature has multiple valid shapes; design-only arena cannot satisfy that gate. Both wiring failures have phase-local mutation regressions.

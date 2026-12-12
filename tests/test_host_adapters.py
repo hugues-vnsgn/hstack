@@ -1737,6 +1737,17 @@ class HostAdapterShape(unittest.TestCase):
         with self.subTest('no other permission flag without the owner'):
             self.assertIn('Pass no other permission flag', flat)
             self.assertIn('`--dangerously-skip-permissions` only when the task states the owner approved it', flat)
+        with self.subTest('the page and the release checklist update the agy copy the same way'):
+            update = flat.split('## Update hStack in agy after a release', 1)[1].split(' ## ', 1)[0]
+            guide = ' '.join((ROOT / 'docs/MAINTAINER-GUIDE.md').read_text().split())
+            install = '`agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v<version>/plugin`'
+            for name, text in (('host-agy.md', update), ('MAINTAINER-GUIDE.md', guide)):
+                for step in ('`agy plugin list`', '`agy plugin uninstall hstack`', install, '`Source: antigravity`'):
+                    self.assertIn(step, text, name)
+                self.assertLess(text.index('`agy plugin uninstall hstack`'), text.index(install), name)
+            self.assertIn('whether an install from the GitHub tree replaces an installed copy is unobserved', update)
+            for step in ('`claude plugin update hstack@hstack`', '`codex plugin add hstack@hstack`'):
+                self.assertIn(step, guide)
 
     def test_gemini_4_carbon_runs_like_neon_through_agy_and_has_no_xhigh(self):
         reference = (ROOT / 'plugin/adapters/host-agy.md').read_text()
@@ -1749,7 +1760,8 @@ class HostAdapterShape(unittest.TestCase):
             self.assertEqual(reference.splitlines()[0], '# Gemini 4 Neon through agy')
             self.assertEqual(re.findall(r'^## (.+)$', reference, re.M),
                              ['Check that agy can run it', 'Start a worker', 'Read the result',
-                              'When hStack runs inside agy', 'What was observed'])
+                              'When hStack runs inside agy', 'Update hStack in agy after a release',
+                              'What was observed'])
             self.assertIn("hStack runs Gemini 4 Neon, Gemini 4 Carbon and Gemini 4 Hydrogen only through Google's "
                           "Antigravity CLI, `agy`, never through a host's own agent tool or another route", flat)
             self.assertIn('A role alternative `gemini-4-neon <effort>`, `gemini-4-carbon <effort>` or '
