@@ -48,7 +48,6 @@ def facts(root):
         ('README.md', r'the skill count is (\d+)\.', str(skills)),
         ('README.md', r"of hStack's (\d+)\b", str(skills)),
         ('plugin/README.md', r'^- (\d+) skills\.', str(skills)),
-        ('docs/TEST-COVERAGE.md', r'compare all (\d+) public names', str(skills)),
         ('docs/upstream/README.md', r'retain all (\d+) top-level skills', str(upstream_skills)),
         ('plugin/adapters/host-special-skills.md', r'All (\d+) top-level skills are registered', str(skills)),
         ('docs/upstream/README.md', r'^All (\d+) pstack \S+ source files', files),

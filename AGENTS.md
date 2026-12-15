@@ -34,21 +34,3 @@ private planning. They exist only in the primary checkout and stay on this machi
 Pushing, opening a PR, merging and releasing each need the owner's go-ahead for the
 current task. An operator's autopilot grant is that go-ahead for the run's PRs, within
 the playbook's gates.
-
-## Where an edit goes
-
-- `plugin/skills/<name>/SKILL.md` is the one authored body of a skill. Its name and path
-  are public surfaces.
-- `plugin/adapters/` holds host mechanics and mobile applicability. Put host, ADE and
-  worker work there: a file that `docs/upstream/consolidation.json` maps to upstream
-  becomes a hand merge at the next upstream sync, so edit one only when nothing else will
-  do, and say so in the PR ([ADR 0006](docs/adr/0006-follow-upstream-and-record-what-hstack-adds.md)).
-- `provenance/upstream/` is upstream's own bytes and is never edited.
-
-Terms are in the [glossary](docs/GLOSSARY.md) and decisions in `docs/adr/`
-([how to use them](docs/agents/domain.md)).
-
-## Issues
-
-Issues live in GitHub Issues on hugues-vnsgn/hstack, through the `gh` CLI
-([conventions](docs/agents/issue-tracker.md), [triage labels](docs/agents/triage-labels.md)).

@@ -11,7 +11,7 @@ for publication, final-check and independent-review receipts. Target remains
 
 Layer 1 contains 35 skills: `hugues-mode`, `interrogate`,
 `create-verification-skill`, eight approved retained tools and 24 verbatim pstack
-principles. [Retained integration](retained-integration.md) records their
+principles. Retained integration records their
 playbook handoffs and separately reviewed package heads. The router includes
 fourteen playbooks; `hugues-agent` supplies the fresh-worker guidance. Package
 and upstream-check scripts, workflow documentation and the responsibility ledger
@@ -27,8 +27,8 @@ other explicit deferred responsibilities remain outside this candidate.
 
 ## Evidence at this checkpoint
 
-The [evidence index](evidence-index.md) preserves exact historical bindings and
-packet hashes. The [support matrix](support.md) distinguishes observed behavior
+The evidence index preserves exact historical bindings and
+packet hashes. The support matrix distinguishes observed behavior
 from authored guidance and gaps.
 
 | Evidence | Scope and limit |
@@ -91,10 +91,10 @@ independent Astra High review. Combined PR #13 is now merged. The final 0.1.0
 metadata/docs change requires its own checks and independent Astra High review
 of the exact final candidate. The owner authorized completion, push, merge and
 release on 6 October.
-[Delivery status](retained-integration.md#delivery-path) records the merged path
+Delivery status records the merged path
 and deferred draft. GitHub Releases is the place to verify the published tag,
 revision and release-asset receipts. Use the
-[host-loading methods](host-loading.md) and run:
+host-loading methods and run:
 
 ```sh
 ./scripts/check-plugin.sh

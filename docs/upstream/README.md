@@ -6,14 +6,14 @@ both upstream agents, 22 generic playbooks and four mobile routes. The runtime
 core mirror and generated body loaders are retired. The current ledger and
 [consolidation map](consolidation.json) distinguish adapted runtime files from
 provenance-only assets. Historical releases and source snapshots remain unchanged.
-See [migration contracts](../NATIVE-CONSOLIDATION.md). The ledger target `0.2` means release `0.2.0`; this consolidation ships as `0.3.0` without moving any ledger target. A pin upgrade is separate.
+See migration contracts. The ledger target `0.2` means release `0.2.0`; this consolidation ships as `0.3.0` without moving any ledger target. A pin upgrade is separate.
 
 A later native restoration made 46 of the 50 skills model-invocable, so every
 description entered the host's per-turn skill list. The skill-list-budget work
 reverses that: it returns to pstack's own router design, where only
 `poteto-mode` (here `hugues-mode`) was model-invocable and read every other
 skill as a file. At the 0.15.25 pin `poteto-mode` is manual-only too, so
-`hugues-mode` is user-only ([ADR 0003](../adr/0003-hugues-mode-is-user-only.md)). Only `setup-hstack` stays
+`hugues-mode` is user-only (ADR 0003). Only `setup-hstack` stays
 model-invocable now; the other 66 bundled skills are user-only (59 from pstack, three from Cursor's
 `cursor-team-kit`, and the four hStack-authored Swift, Kotlin, Rust and SQL baselines), which is the host invocation table's `user_only` list in [consolidation.json](consolidation.json).
 The invocation-exposure change moves no upstream responsibility or destination.
@@ -48,7 +48,7 @@ equalled the 0.15.48 upstream bytes took the new bytes, and the 88 new Lean 4
 files ship verbatim. `statechart` took upstream's change by a clean three-way
 merge. Guide chapters 6 and 9, `hugues-help`, its recipes and the Eval playbook
 each had one conflict, resolved by taking upstream's text and putting hStack's
-names, links and model ID back. [ADR 0006](../adr/0006-follow-upstream-and-record-what-hstack-adds.md)
+names, links and model ID back. ADR 0006
 decided each adaptation again.
 
 - `no-prose` is new and user-only. It audits agent-facing prose, moves
@@ -80,7 +80,7 @@ The pin moves from 0.15.43 to 0.15.48 at upstream `main` (`9e278fe4`), the secon
 added 3 and removed none. Five statechart files whose hStack bytes still equalled
 the 0.15.43 upstream bytes took the new bytes, and the two new scripts ship
 verbatim. Guide chapter 2, `hugues-help` and the `statechart` skill took upstream's
-change by a clean three-way merge. [ADR 0006](../adr/0006-follow-upstream-and-record-what-hstack-adds.md)
+change by a clean three-way merge. ADR 0006
 decided each adaptation again, and none of the three kinds had text to attach to
 in the Gemini hunks.
 
@@ -113,7 +113,7 @@ The pin moves from 0.15.36 to 0.15.43 at upstream `main` (`2f87c854`), the
 still equalled the 0.15.36 upstream bytes took the new bytes: the 14 principles,
 eight statechart files, three playbooks and the helper package manifest. The rest took upstream's intent by a
 three-way merge, and every hStack adaptation that still had text to attach to
-stayed. [ADR 0006](../adr/0006-follow-upstream-and-record-what-hstack-adds.md)
+stayed. ADR 0006
 now says what hStack keeps beyond upstream: a host or ADE adapter, a stack
 adapter, or a fix for friction cited from the owner's runs.
 
@@ -257,7 +257,7 @@ The owner approved eight retained families on 6 October 2026. All eight are now
 authored and static-tested: `how`, `why`, `architect`, `arena`, `tdd`,
 `blast-radius`, `maintain-verification-skill` and `correct`. Their source and
 destination fingerprints remain in the research, design and verification receipts
-linked from [retained integration](../retained-integration.md). The current ledger
+linked from retained integration. The current ledger
 marked their 25 files present. At that release, `swarm`, `show-me-your-work` and
 `setup-hstack` (then `setup-huguesstack`) remained deferred to 0.2. The subsequent approved core
 restoration registers those definitions too. The pin, historical snapshots and
@@ -344,7 +344,7 @@ in a separately reviewed change. The current `check` command validates the
 maintained baseline-to-current report and rejects pending active rows. Export
 CSV to a new output path with the validated command below, then include it in
 the reviewed update. Existing human edits are never overwritten. Until triage and
-checks finish, list the candidate delta as pending in [support](../support.md).
+checks finish, list the candidate delta as pending in support.
 ```sh
 python3 scripts/upstream-diff.py csv \
   --ledger /tmp/pstack-ledger-proposal.json \

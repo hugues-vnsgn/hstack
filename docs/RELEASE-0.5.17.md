@@ -59,7 +59,7 @@ number. The hooks and the native build and test helpers are unchanged.
   row names the files the hook prints in each case. The README's update line
   says to uninstall first. This closes #194.
 - **The Engineer Team statechart (#207).**
-  [engineer-team-statechart.md](engineer-team-statechart.md) shows how an
+  engineer-team-statechart.md shows how an
   Engineer Team moves a task from the owner's request to a merge. A TLA+ model
   in `docs/diagrams/engineer-team-statechart/` drew the chart. TLC 1.7.4
   checked six rules on 123 distinct states and 170 steps and found no
@@ -223,7 +223,7 @@ since 0.5.16 and were not rerun.
   is unobserved, although the merges and the `gh` release above were observed.
   Those pages are left for a follow-up, because a test reads the Orca bot page
   sentence.
-- The README, the [developer guide](DEVELOPER-GUIDE.md) and the user guide's
+- The README, the developer guide and the user guide's
   Appendix A still call every update from 0.5.3 to 0.5.16 unobserved.
   host-agy.md records the `agy` updates to 0.5.15 and 0.5.16, and this page
   records the 0.5.16 updates. That wording was on `main` before this release

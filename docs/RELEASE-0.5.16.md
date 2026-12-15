@@ -44,7 +44,7 @@ unchanged.
   before anything else, then the hugues-mode `SKILL.md` in full. It prints
   nothing for any other agent, and nothing without `CLAUDE_PLUGIN_ROOT` or
   `python3`. The written kickoff rule in hugues-mode stays.
-  [ADR 0009](adr/0009-a-subagent-start-hook-hands-hugues-agent-the-operator-rules.md)
+  ADR 0009
   records the decision. Google Antigravity reads the root `hooks.json`, which
   has no such entry, so an Antigravity `hugues-agent` still depends on the
   kickoff rule.

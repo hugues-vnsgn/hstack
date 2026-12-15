@@ -2,7 +2,7 @@
 
 The 0.2.0 pinned-core restoration remains a historical release. Version 0.3.0
 consolidates its full skill bodies into native entries; see
-[native consolidation](NATIVE-CONSOLIDATION.md) for layout, migration and limits.
+native consolidation for layout, migration and limits.
 
 The upstream archive retains 643 files from upstream 0.15.51 at
 `aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb`. Git-object snapshots verify its

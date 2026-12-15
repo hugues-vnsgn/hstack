@@ -4,7 +4,7 @@ status: accepted
 
 # A UI craft adapter from emilkowalski/skills
 
-hStack adds a UI stack adapter: guidance for building, reviewing, removing and tuning UI motion and gestures on the web, SwiftUI and Compose. It is the second kind in [ADR 0006](0006-follow-upstream-and-record-what-hstack-adds.md), a stack adapter. It adapts rules from [emilkowalski/skills](https://github.com/emilkowalski/skills), pinned at `f2a50de`, under MIT. The owner approved it on 2026-12-03. Upstream has no UI guidance, so the adapter's own files have no ledger row, and their reason lives here.
+hStack adds a UI stack adapter: guidance for building, reviewing, removing and tuning UI motion and gestures on the web, SwiftUI and Compose. It is the second kind in ADR 0006, a stack adapter. It adapts rules from [emilkowalski/skills](https://github.com/emilkowalski/skills), pinned at `f2a50de`, under MIT. The owner approved it on 2026-12-03. Upstream has no UI guidance, so the adapter's own files have no ledger row, and their reason lives here.
 
 ## What it adds
 
@@ -22,7 +22,7 @@ hStack adds a UI stack adapter: guidance for building, reviewing, removing and t
 
 - It adds no gate, phase, verdict or authority. A playbook keeps its steps, and the adapter is read inside them.
 - The evidence contract stays prove-it-works. A feel check is recorded as an observed recording or trace, or as a named gap, and is never asserted from code.
-- It adds no skill. A reference costs nothing until it is read, and a skill would add inventory, checks and a routing line for the same reach ([ADR 0003](0003-hugues-mode-is-user-only.md)).
+- It adds no skill. A reference costs nothing until it is read, and a skill would add inventory, checks and a routing line for the same reach (ADR 0003).
 - No playbook changes.
 
 ## Web

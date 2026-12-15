@@ -6,7 +6,7 @@ status: accepted
 
 Inside an Orca bot chat, hStack uses Orca's supervised workers, their `worker_done` mail and Orca items to start work, to be woken when it ends and to ask the owner a blocking question. hStack still plans the work, writes the brief, runs the independent check and gives the verdict. An Orca pane stays terminal-only, as [ADR 0004](0004-adapters-for-ades-and-agents.md) says. Using a bot is still Layer 1, and Layer 2 stays deferred.
 
-This is an ADE adapter, the first kind in [ADR 0006](0006-follow-upstream-and-record-what-hstack-adds.md), and a fix for friction seen in a canary bot's transcripts. It has no upstream file, so its reason lives here.
+This is an ADE adapter, the first kind in ADR 0006, and a fix for friction seen in a canary bot's transcripts. It has no upstream file, so its reason lives here.
 
 A bot chat has no terminal and cannot wait on one across turns. Orca wakes a bot only by a message, and a supervised worker's report is the one message that says work has ended. The terminal-only rule never reached a bot in any case: a bot chat sets none of `ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY` or `ORCA_TAB_ID`, so the door did not fire and the bot read no page. A canary bot's transcripts on disk, on Orca 1.4.271, show every repo worker run through `orca orchestration worker-start` for that reason, and 91 `worker_done` messages received.
 
