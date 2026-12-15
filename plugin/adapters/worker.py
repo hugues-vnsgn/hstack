@@ -516,7 +516,7 @@ def lock_state(path: Path) -> str:
             pass
 
 
-def check_wait_job(raw: object) -> float:
+def check_wait_job(raw: object) -> None:
     if not isinstance(raw, dict):
         raise ValueError("job is not a JSON object")
     missing = [key for key in ("id", "out_dir") if key not in raw]
@@ -528,7 +528,6 @@ def check_wait_job(raw: object) -> float:
     timeout_s = raw.get("timeout_s", 600)
     if isinstance(timeout_s, bool) or not isinstance(timeout_s, (int, float)) or timeout_s <= 0:
         raise ValueError("timeout_s must be a positive number")
-    return float(timeout_s)
 
 
 def fresh_status(path: Path, job_mtime: float) -> Optional[Result]:
@@ -542,14 +541,13 @@ def fresh_status(path: Path, job_mtime: float) -> Optional[Result]:
 
 def wait_job(raw: object, job_mtime: float = 0.0, start_s: Optional[float] = None,
              poll_s: Optional[float] = None) -> Result:
-    timeout_s = check_wait_job(raw)
+    check_wait_job(raw)
     wait_start = WAIT_START_S if start_s is None else start_s
     wait_poll = WAIT_POLL_S if poll_s is None else poll_s
     out_dir = Path(raw["out_dir"])
     status_path = out_dir / f"{raw['id']}.status.json"
     lock_path = out_dir / f"{raw['id']}.lock"
     started = time.monotonic()
-    deadline = started + timeout_s + GRACE_S + wait_start
     seen_running = False
     while True:
         status = fresh_status(status_path, job_mtime)
@@ -570,12 +568,9 @@ def wait_job(raw: object, job_mtime: float = 0.0, start_s: Optional[float] = Non
                 raise RuntimeError(f"lost runner for {raw['id']}: exited without writing {status_path.name}")
         elif seen_running:
             raise RuntimeError(f"lost runner for {raw['id']}: exited without writing {status_path.name}")
-        now = time.monotonic()
-        if not seen_running and now - started >= wait_start:
+        if not seen_running and time.monotonic() - started >= wait_start:
             raise RuntimeError(f"lost runner for {raw['id']}: did not start within {wait_start} s")
-        if now >= deadline:
-            raise RuntimeError(f"lost runner for {raw['id']}: no status file within {round(deadline - started, 2)} s")
-        time.sleep(min(wait_poll, max(0.01, deadline - now)))
+        time.sleep(wait_poll)
 
 
 def clean_detail(value: str) -> str:
