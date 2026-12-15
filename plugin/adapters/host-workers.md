@@ -63,6 +63,14 @@ the tool has none, the worker runs at the host's effort and the report says so.
 setup-hstack's ` or ` rule picks first: the first alternative the native tool accepts or
 `agy` runs, else `inherit-parent` at the first alternative's effort. A skill's own fallback to its
 default applies only if the tool then rejects the value that rule picked.
+
+In Antigravity, a single-model role tries its `gemini-4-*` alternatives first, in line order, then
+its other alternatives in line order. The single-model roles are `feature, refactoring`, `bug-fix`,
+`perf-issue`, `hillclimb`, `judgment and prose` and `swarm workers`. Panel seats (`arena runners`,
+`interrogate reviewers`) and `arena cross-judge pool` keep their order. `.hstack/models.md` keeps
+its order too. Only the Antigravity coordinator reads a single-model line Gemini first. A `claude-*`
+alternative starts there only as the Antigravity column of the [Models table](#models) says.
+Unobserved: a coordinator in Antigravity that follows this rule.
 Report deliberate effort lowering too, with its reason.
 
 Enumerate models actually exposed by the native tool, using only confirmed capabilities.
@@ -115,10 +123,10 @@ In Cursor, read [hosts/cursor.md](hosts/cursor.md) for the field meanings.
 
 ### Models
 
-| Cursor | Claude Code | Codex |
-|---|---|---|
-| `claude-<family>-<version>-<effort>[-fast]`, such as `claude-opus-5-5-xhigh` | `model: "opus"` while the Agent tool takes only aliases, and `effort: "xhigh"` to start, which "Match the model to the job" may lower with a reported reason. So does a role value `claude-opus-5-5 xhigh`. Drop `-fast`. | When Codex's agent tool rejects a Claude ID, the ` or ` rule takes the role's next alternative, the Gemini one in every setup-hstack default. Unobserved. |
-| A `gemini-*` or other non-Claude slug | `gemini-4-neon`, `gemini-4-carbon` and `gemini-4-hydrogen` run through `agy`, per [Gemini 4 Neon through agy](host-agy.md). Another is not accepted: the ` or ` rule above applies, and the Workers line names the model that ran. | The same three run through `agy` from Codex's shell, per [Gemini 4 Neon through agy](host-agy.md). Unobserved in Codex. |
+| Cursor | Claude Code | Codex | Antigravity |
+|---|---|---|---|
+| `claude-<family>-<version>-<effort>[-fast]`, such as `claude-opus-5-5-xhigh` | `model: "opus"` while the Agent tool takes only aliases, and `effort: "xhigh"` to start, which "Match the model to the job" may lower with a reported reason. So does a role value `claude-opus-5-5 xhigh`. Drop `-fast`. | When Codex's agent tool rejects a Claude ID, the ` or ` rule takes the role's next alternative, the Gemini one in every setup-hstack default. Unobserved. | Never `invoke_subagent` or `agy -p --model` with a Claude ID, because `agy` runs it on Antigravity's Claude and GPT models quota. Start it only through the Claude Code CLI: `python3 <root>/adapters/worker.py <job.json>` with `harness: claude`, run from `run_command`, as the Start row of the Antigravity host page says. When `claude` is not on `PATH`, the ` or ` rule takes the next alternative. Unobserved. |
+| A `gemini-*` or other non-Claude slug | `gemini-4-neon`, `gemini-4-carbon` and `gemini-4-hydrogen` run through `agy`, per [Gemini 4 Neon through agy](host-agy.md). Another is not accepted: the ` or ` rule above applies, and the Workers line names the model that ran. | The same three run through `agy` from Codex's shell, per [Gemini 4 Neon through agy](host-agy.md). Unobserved in Codex. | The same three run on `invoke_subagent` when its schema lists the id, else through `agy`, per [Gemini 4 Neon through agy](host-agy.md#when-hstack-runs-inside-agy). Unobserved: `invoke_subagent`'s schema. |
 
 ## Model defaults and role labels
 

@@ -42,6 +42,8 @@ The command prints one JSON object with `status`, `response`, `usage` and `conve
 
 `agy`'s own agent tool, `invoke_subagent`, is then the native one. Pass it the alternative's Neon, Carbon or Hydrogen id when its schema lists one. Otherwise run the command above. hStack has not observed `invoke_subagent`'s arguments.
 
+A single-model role tries its `gemini-4-*` alternatives first, and panels keep their order, per [Workers and models](host-workers.md#native-workers-and-role-models). Never pass a `claude-*` id to `invoke_subagent` or to `agy -p --model`. `agy` runs it on the Claude and GPT models quota, which hStack does not use. A `claude-*` alternative starts only through the Claude Code CLI, as a [`worker.py`](worker.py) job with `harness: claude`, as the Start row of the Antigravity host page says. The runner ends a `harness: antigravity` job whose model starts with `claude-` as `blocked` before `agy` starts. Its reason names the Claude Code CLI route, the way an empty quota bucket's reason names the bucket. Whether `invoke_subagent` lists Claude models is unobserved.
+
 ## Update hStack in agy after a release
 
 `agy plugin install` copies hStack into `~/.gemini/config/plugins/hstack/`, and that copy follows no marketplace. After an hStack release, that copy stays on the old version until you reinstall it. A worker that runs with `--agent hugues-agent` on a stale copy follows the old rules.
