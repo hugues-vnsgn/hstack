@@ -1,8 +1,18 @@
 from __future__ import annotations
 
+import codecs
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 import json
+try:
+    import msvcrt
+except ImportError:
+    msvcrt = None
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import subprocess
@@ -10,7 +20,7 @@ import sys
 import tempfile
 import threading
 import time
-from typing import NamedTuple, Optional, TypedDict
+from typing import Callable, NamedTuple, Optional, TypedDict
 
 STATES = ("done", "blocked", "denied", "failed", "timeout")
 EFFORTS = ("low", "medium", "high", "xhigh")
@@ -19,12 +29,23 @@ FLAGS = ("trim_claude", "skip_quota_check")
 GRACE_S = 30
 DRAIN_S = 2
 POLL_S = 1
+WAIT_START_S = 10.0
+WAIT_POLL_S = 0.1
 EMPTY_MCP = '{"mcpServers":{}}'
 AGY_BRIEF_LIMIT = 128_000 if os.name == "posix" else 24_000
 EDIT_ACCESS = ("edit", "owner-approved")
 NEW_PROCESS_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200)
 FORWARDED = tuple(getattr(signal, name) for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name))
 QUOTA_GROUPS = (("gemini-", "Gemini Models"), ("claude-", "Claude and GPT models"), ("gpt-", "Claude and GPT models"))
+ORCA_PANE_VARS = ("ORCA_TERMINAL_HANDLE", "ORCA_PANE_KEY", "ORCA_TAB_ID")
+TOOL_PATH_KEYS = ("Path", "path", "file_path", "TargetFile", "DirectoryPath", "SearchPath")
+TOOL_TEXT_KEYS = ("toolSummary", "Query", "query", "Pattern", "pattern", "Role", "TypeName", "Action")
+SECRET_PATTERN = re.compile(
+    r"(?i)(?:bearer\s+\S+|basic\s+\S+|gh[pousr]_\w+|github_pat_\w+|sk-[A-Za-z0-9_-]{8,}"
+    r"|AIza[0-9A-Za-z_-]{10,}|AKIA[0-9A-Z]{8,}|xox[baprs]-\S+|eyJ[A-Za-z0-9_-]{10,}\."
+    r"|private\s+key|(?:token|secret|password|passwd|api[_-]?key|authorization)\s*[:=]"
+    r"|--(?:token|secret|password|api-key)\b|://[^/\s:@]+:[^/\s@]+@)"
+)
 
 
 class Job(TypedDict, total=False):
@@ -128,7 +149,7 @@ def claude_on_agy(model: str) -> str:
 
 def agy_command(job: Job, prompt: str, schema_text: str) -> tuple:
     cmd = [shutil.which("agy") or "agy", "-p", prompt, "--model", agy_model(job),
-           "--output-format", "json", "--json-schema", job["schema_path"],
+           "--output-format", "stream-json", "--json-schema", job["schema_path"],
            "--print-timeout", f"{job['timeout_s']}s", *AGY_ACCESS[job["access"]]]
     if job["allow"]:
         cmd += ["--settings", json.dumps({"permissions": {"allow": job["allow"]}})]
@@ -159,6 +180,15 @@ def claude_parse(d: dict, stderr: str) -> Parsed:
 
 
 def agy_parse(d: dict, stderr: str) -> Parsed:
+    if "event" in d and "status" not in d:
+        return Parsed(
+            harness_error="agy stream ended without a result event",
+            structured=None,
+            text=None,
+            denials=["stderr: auto-denied"] if "auto-denied" in stderr else [],
+            usage={"input": None, "output": None, "cache_read": None, "cache_create": None,
+                   "cost_usd": None, "turns": None},
+            session=d.get("conversation_id"))
     u = d.get("usage") or {}
     denials = [x.get("action", str(x)) if isinstance(x, dict) else str(x)
                for x in d.get("denied_actions") or []]
@@ -190,6 +220,14 @@ def trims_claude(job: Job) -> bool:
     return job["harness"] == "claude" and job.get("trim_claude", True)
 
 
+def unwrap_result(value: dict) -> Optional[dict]:
+    if value.get("type") == "result":
+        return value
+    if value.get("event") == "result" and isinstance(value.get("result"), dict):
+        return value["result"]
+    return None
+
+
 def last_result(stdout: str) -> dict:
     decoder = json.JSONDecoder()
     found = []
@@ -206,9 +244,17 @@ def last_result(stdout: str) -> dict:
             continue
         found.extend(value if isinstance(value, list) else [value])
     objects = [value for value in found if isinstance(value, dict)]
-    results = [value for value in objects if value.get("type") == "result"]
-    if results or objects:
-        return (results or objects)[-1]
+    results = [unwrapped for value in objects for unwrapped in (unwrap_result(value),) if unwrapped is not None]
+    if results:
+        return results[-1]
+    if objects:
+        last = objects[-1]
+        if "event" in last and "conversation_id" not in last:
+            session = next((o["conversation_id"] for o in reversed(objects)
+                            if isinstance(o.get("conversation_id"), str)), None)
+            if session is not None:
+                return {**last, "conversation_id": session}
+        return last
     raise ValueError("stdout holds no JSON object")
 
 
@@ -282,8 +328,12 @@ def check_job(job: object) -> Job:
     return job
 
 
+def has_output_target(raw: object) -> bool:
+    return isinstance(raw, dict) and all(isinstance(raw.get(key), str) and raw[key] for key in ("id", "out_dir"))
+
+
 def write_failure(raw: object, error: Exception, started: float) -> Optional[Result]:
-    if not isinstance(raw, dict) or not all(isinstance(raw.get(key), str) and raw[key] for key in ("id", "out_dir")):
+    if not has_output_target(raw):
         return None
     result: Result = {key: raw[key] for key in ("id", "harness", "model", "effort", "access")
                       if isinstance(raw.get(key), str)}
@@ -372,10 +422,318 @@ def forward_signals(process: subprocess.Popen) -> dict:
     return {signum: signal.signal(signum, handler) for signum in FORWARDED}
 
 
-def decoded(output: object) -> str:
-    if isinstance(output, bytes):
-        return output.decode("utf-8", errors="replace")
-    return output or ""
+class RunnerLock:
+    def __init__(self, fd: int, path: Path):
+        self.fd = fd
+        self.path = path
+
+    def release(self, unlink: bool = True) -> None:
+        if self.fd < 0:
+            return
+        fd, self.fd = self.fd, -1
+        if fcntl is not None:
+            if unlink:
+                try:
+                    os.unlink(self.path)
+                except OSError:
+                    pass
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            return
+        if msvcrt is not None:
+            try:
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+            except OSError:
+                pass
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        if unlink:
+            try:
+                os.unlink(self.path)
+            except OSError:
+                pass
+
+
+def acquire_lock(out_dir: Path, job_id: str) -> RunnerLock:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f"{job_id}.lock"
+    fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o644)
+    try:
+        if fcntl is not None:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        elif msvcrt is not None:
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        os.ftruncate(fd, 0)
+        os.lseek(fd, 0, os.SEEK_SET)
+        os.write(fd, f"{os.getpid():<16}\n".encode("ascii"))
+    except BaseException:
+        os.close(fd)
+        raise
+    (out_dir / f"{job_id}.status.json").unlink(missing_ok=True)
+    return RunnerLock(fd, path)
+
+
+def lock_state(path: Path) -> str:
+    try:
+        fd = os.open(path, os.O_RDWR)
+    except FileNotFoundError:
+        return "absent"
+    except OSError:
+        return "running"
+    try:
+        if fcntl is not None:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                return "running"
+            try:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            except OSError:
+                pass
+            return "dead"
+        if msvcrt is not None:
+            try:
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            except OSError:
+                return "running"
+            try:
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+            except OSError:
+                pass
+            return "dead"
+        return "dead"
+    finally:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+
+
+def check_wait_job(raw: object) -> float:
+    if not isinstance(raw, dict):
+        raise ValueError("job is not a JSON object")
+    missing = [key for key in ("id", "out_dir") if key not in raw]
+    if missing:
+        raise ValueError("job is missing " + ", ".join(missing))
+    blank = [key for key in ("id", "out_dir") if not isinstance(raw[key], str) or not raw[key]]
+    if blank:
+        raise ValueError("job needs a non-empty string in " + ", ".join(blank))
+    timeout_s = raw.get("timeout_s", 600)
+    if isinstance(timeout_s, bool) or not isinstance(timeout_s, (int, float)) or timeout_s <= 0:
+        raise ValueError("timeout_s must be a positive number")
+    return float(timeout_s)
+
+
+def wait_job(raw: object, job_mtime: float = 0.0, start_s: Optional[float] = None,
+             poll_s: Optional[float] = None) -> Result:
+    timeout_s = check_wait_job(raw)
+    wait_start = WAIT_START_S if start_s is None else start_s
+    wait_poll = WAIT_POLL_S if poll_s is None else poll_s
+    out_dir = Path(raw["out_dir"])
+    status_path = out_dir / f"{raw['id']}.status.json"
+    lock_path = out_dir / f"{raw['id']}.lock"
+    started = time.monotonic()
+    deadline = started + timeout_s + GRACE_S + wait_start
+    seen_running = False
+    while True:
+        if status_path.is_file():
+            return json.loads(status_path.read_text(encoding="utf-8"))
+        state = lock_state(lock_path)
+        if status_path.is_file():
+            return json.loads(status_path.read_text(encoding="utf-8"))
+        if state == "running":
+            seen_running = True
+        elif state == "dead":
+            try:
+                stale = bool(job_mtime) and lock_path.stat().st_mtime + 0.001 < job_mtime
+            except OSError:
+                stale = False
+            if seen_running or not stale:
+                raise RuntimeError(f"lost runner for {raw['id']}: exited without writing {status_path.name}")
+        elif seen_running:
+            raise RuntimeError(f"lost runner for {raw['id']}: exited without writing {status_path.name}")
+        now = time.monotonic()
+        if not seen_running and now - started >= wait_start:
+            raise RuntimeError(f"lost runner for {raw['id']}: did not start within {wait_start} s")
+        if now >= deadline:
+            raise RuntimeError(f"lost runner for {raw['id']}: no status file within {round(deadline - started, 2)} s")
+        time.sleep(min(wait_poll, max(0.01, deadline - now)))
+
+
+def clean_detail(value: str) -> str:
+    compact = " ".join(value.split())
+    if not compact or SECRET_PATTERN.search(compact):
+        return ""
+    return compact[:97] + "..." if len(compact) > 100 else compact
+
+
+def display_path(raw_path: str, cwd: str) -> str:
+    compact = " ".join(raw_path.split())
+    if not compact or SECRET_PATTERN.search(compact):
+        return ""
+    try:
+        root = Path(cwd).resolve()
+        resolved = (root / compact).resolve() if not Path(compact).is_absolute() else Path(compact).resolve()
+        if resolved == root:
+            return "."
+        if root in resolved.parents:
+            return resolved.relative_to(root).as_posix()
+    except OSError:
+        pass
+    return "..." + compact[-197:] if len(compact) > 200 else compact
+
+
+def line_span(params: dict) -> str:
+    start = params.get("StartLine")
+    end = params.get("EndLine")
+    has_start = isinstance(start, int) and not isinstance(start, bool)
+    has_end = isinstance(end, int) and not isinstance(end, bool)
+    if has_start and has_end:
+        return f":{start}-{end}"
+    if has_start:
+        return f":{start}"
+    if has_end:
+        return f":1-{end}"
+    return ""
+
+
+def format_tool_step(step: dict, cwd: str) -> Optional[str]:
+    info = step.get("tool_info") if isinstance(step.get("tool_info"), dict) else {}
+    name = step.get("tool_name") or info.get("name") or "tool"
+    if not isinstance(name, str) or not name or name == "finish":
+        return None
+    params = info.get("parameters") if isinstance(info.get("parameters"), dict) else {}
+    path_key = next((k for k in TOOL_PATH_KEYS if isinstance(params.get(k), str) and params[k]), None)
+    base_path = display_path(params[path_key], cwd) if path_key else ""
+    shown_path = base_path + line_span(params) if base_path else ""
+    query_key = next((k for k in ("Query", "query", "Pattern", "pattern")
+                      if isinstance(params.get(k), str) and params[k]), None)
+    if path_key in ("SearchPath", "DirectoryPath") and query_key:
+        query = clean_detail(params[query_key])
+        detail = f"{query} in {shown_path}" if query and shown_path else (shown_path or query)
+    elif shown_path:
+        detail = shown_path
+    else:
+        text_key = next((k for k in TOOL_TEXT_KEYS if isinstance(params.get(k), str) and params[k]), None)
+        detail = clean_detail(params[text_key]) if text_key else ""
+    return f"[tool] {name} {detail}" if detail else f"[tool] {name}"
+
+
+class Progress:
+    def __init__(self, out: object, cwd: str):
+        self.out = out
+        self.cwd = cwd
+        self.pending = ""
+        self.at_line_start = True
+        self.seen_tools: set = set()
+        self.unindexed_tool_active = False
+
+    def emit(self, text: str) -> None:
+        if not text:
+            return
+        try:
+            self.out.write(text)
+            self.out.flush()
+        except OSError:
+            return
+        self.at_line_start = text.endswith("\n")
+
+    def emit_line(self, line: str) -> None:
+        prefix = "" if self.at_line_start else "\n"
+        self.emit(f"{prefix}{line}\n")
+
+    def feed(self, chunk: str) -> None:
+        self.pending += chunk
+        while "\n" in self.pending:
+            line, self.pending = self.pending.split("\n", 1)
+            self.handle_line(line)
+
+    def finish(self) -> None:
+        if self.pending:
+            self.handle_line(self.pending)
+            self.pending = ""
+        if not self.at_line_start:
+            self.emit("\n")
+
+    def handle_line(self, raw_line: str) -> None:
+        stripped = raw_line.strip()
+        if not stripped.startswith("{"):
+            return
+        try:
+            payload = json.loads(stripped)
+        except ValueError:
+            return
+        if not isinstance(payload, dict) or payload.get("event") != "step_update":
+            return
+        step = payload.get("step_update")
+        if not isinstance(step, dict):
+            return
+        step_type = step.get("step_type")
+        if step_type == "tool":
+            index = step.get("step_index")
+            state = step.get("state")
+            if index is not None:
+                if index in self.seen_tools:
+                    return
+                self.seen_tools.add(index)
+            elif state == "DONE" and self.unindexed_tool_active:
+                self.unindexed_tool_active = False
+                return
+            else:
+                self.unindexed_tool_active = state == "ACTIVE"
+            formatted = format_tool_step(step, self.cwd)
+            if formatted:
+                self.emit_line(formatted)
+        elif step_type == "agent_response":
+            delta = step.get("text_delta")
+            if isinstance(delta, str) and delta:
+                self.emit(delta)
+
+
+def is_tty(stream: object) -> bool:
+    try:
+        if getattr(stream, "isatty", lambda: False)() is not True:
+            return False
+        fd = stream.fileno()
+        return type(fd) is int and os.isatty(fd)
+    except (AttributeError, OSError, TypeError, ValueError):
+        return False
+
+
+def in_orca_pane() -> bool:
+    return any(os.environ.get(name) for name in ORCA_PANE_VARS) and is_tty(sys.stdout)
+
+
+def hold_pane() -> None:
+    previous = {}
+    if threading.current_thread() is threading.main_thread():
+        def stop_hold(signum: int, frame: object) -> None:
+            raise SystemExit(0)
+        previous = {signum: signal.signal(signum, stop_hold) for signum in FORWARDED}
+    try:
+        if is_tty(sys.stdin):
+            try:
+                sys.stdin.readline()
+            except (EOFError, KeyboardInterrupt, OSError):
+                pass
+            return
+        try:
+            threading.Event().wait()
+        except KeyboardInterrupt:
+            pass
+    except SystemExit:
+        return
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, signal.SIG_DFL if handler is None else handler)
 
 
 def feed(process: subprocess.Popen, text: str) -> None:
@@ -383,55 +741,107 @@ def feed(process: subprocess.Popen, text: str) -> None:
 
     def write() -> None:
         try:
+            data = memoryview(text.encode("utf-8"))
+            written = 0
             with stream:
-                stream.write(text)
+                while written < len(data):
+                    count = stream.write(data[written:])
+                    if not count:
+                        break
+                    written += count
         except OSError:
             pass
     threading.Thread(target=write, daemon=True).start()
 
 
-def wait(process: subprocess.Popen, timeout_s: float, stdin_text: Optional[str]) -> tuple:
+def pump(stream: object, chunks: list, lock: threading.Lock,
+         on_chunk: Optional[Callable[[str], None]] = None) -> threading.Thread:
+    decoder = codecs.getincrementaldecoder("utf-8")("replace")
+
+    def read() -> None:
+        try:
+            while True:
+                data = stream.read(4096)
+                if not data:
+                    break
+                text = decoder.decode(data)
+                if text:
+                    with lock:
+                        chunks.append(text)
+                    if on_chunk is not None:
+                        on_chunk(text)
+            tail = decoder.decode(b"", final=True)
+            if tail:
+                with lock:
+                    chunks.append(tail)
+                if on_chunk is not None:
+                    on_chunk(tail)
+        except (OSError, ValueError):
+            pass
+        finally:
+            try:
+                stream.close()
+            except OSError:
+                pass
+
+    thread = threading.Thread(target=read, daemon=True)
+    thread.start()
+    return thread
+
+
+def wait(process: subprocess.Popen, timeout_s: float, stdin_text: Optional[str],
+         on_stdout: Optional[Callable[[str], None]] = None) -> tuple:
     previous = forward_signals(process)
     deadline = time.monotonic() + timeout_s
+    lock = threading.Lock()
+    out_chunks: list = []
+    err_chunks: list = []
+    out_thread = pump(process.stdout, out_chunks, lock, on_stdout)
+    err_thread = pump(process.stderr, err_chunks, lock)
+    exited = False
     try:
         if stdin_text is not None:
             feed(process, stdin_text)
         while True:
             try:
-                stdout, stderr = process.communicate(timeout=max(0, min(POLL_S, deadline - time.monotonic())))
-                return process.returncode, stdout, stderr, False
-            except subprocess.TimeoutExpired:
-                pass
-            exited = process.poll() is not None
-            if exited or time.monotonic() >= deadline:
+                process.wait(timeout=max(0, min(POLL_S, deadline - time.monotonic())))
+                exited = True
                 break
+            except subprocess.TimeoutExpired:
+                if time.monotonic() >= deadline:
+                    break
         if not exited:
             stop(process)
-        try:
-            stdout, stderr = process.communicate(timeout=DRAIN_S)
-        except subprocess.TimeoutExpired as held:
-            process.stdout.close()
-            process.stderr.close()
-            process.wait()
-            stdout, stderr = decoded(held.output), decoded(held.stderr)
+            try:
+                process.wait(timeout=DRAIN_S)
+            except subprocess.TimeoutExpired:
+                pass
+        drain_deadline = time.monotonic() + DRAIN_S
+        for thread in (out_thread, err_thread):
+            thread.join(timeout=max(0, drain_deadline - time.monotonic()))
+        with lock:
+            stdout, stderr = "".join(out_chunks), "".join(err_chunks)
         return (process.returncode if exited else None), stdout, stderr, not exited
     finally:
         for signum, handler in previous.items():
             signal.signal(signum, signal.SIG_DFL if handler is None else handler)
 
 
-def execute(job: Job, cmd: list, stdin_text: Optional[str], out_dir: Path) -> dict:
+def execute(job: Job, cmd: list, stdin_text: Optional[str], out_dir: Path,
+            progress: Optional[Progress] = None) -> dict:
     limit = job["timeout_s"] + GRACE_S
     stdin = subprocess.DEVNULL if stdin_text is None else subprocess.PIPE
     group = {"start_new_session": True} if os.name == "posix" else {"creationflags": NEW_PROCESS_GROUP}
     try:
         process = subprocess.Popen(cmd, cwd=job["cwd"], stdin=stdin, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, encoding="utf-8", errors="replace",
-                                   env=child_env(), **group)
+                                   stderr=subprocess.PIPE, bufsize=0, env=child_env(), **group)
     except OSError as error:
         code, stdout, stderr, timed_out = None, "", str(error), False
     else:
-        code, stdout, stderr, timed_out = wait(process, limit, stdin_text)
+        code, stdout, stderr, timed_out = wait(process, limit, stdin_text,
+                                               progress.feed if progress is not None else None)
+        if progress is not None:
+            progress.finish()
     (out_dir / f"{job['id']}.raw.json").write_text(stdout, encoding="utf-8")
     (out_dir / f"{job['id']}.stderr.txt").write_text(stderr, encoding="utf-8")
     if timed_out:
@@ -448,32 +858,44 @@ def execute(job: Job, cmd: list, stdin_text: Optional[str], out_dir: Path) -> di
             **{key: value for key, value in parsed._asdict().items() if key != "harness_error"}}
 
 
-def run_job(job: Job) -> Result:
+def run_job(job: Job, out: Optional[object] = None, lock: Optional[RunnerLock] = None) -> Result:
     out_dir = Path(job["out_dir"])
-    out_dir.mkdir(parents=True, exist_ok=True)
-    prompt = Path(job["brief"]).read_text(encoding="utf-8")
-    schema_text = Path(job["schema_path"]).read_text(encoding="utf-8")
-    cmd, stdin_text = build_command(job, prompt, schema_text)
-    result: Result = {key: job[key] for key in ("id", "harness", "model", "effort", "access")}
-    result["argv_flags"] = [arg for arg in cmd[1:] if arg.startswith("--") and arg != prompt]
-    started = time.monotonic()
-    quota = None
-    agy = job["harness"] == "antigravity"
-    blocked = claude_on_agy(job["model"]) if agy else ""
-    refused = agy_brief_problem(prompt) if agy and not blocked else ""
-    if agy and not (blocked or refused):
-        quota = {"check": "skipped", "available": True} if job.get("skip_quota_check") else check_quota(agy_model(job))
-        result["quota_check"] = quota["check"]
-    if blocked:
-        result.update(exit=None, state="blocked", reason=blocked)
-    elif refused:
-        result.update(exit=None, state="failed", reason=refused)
-    elif quota and not quota["available"]:
-        result.update(exit=None, state="blocked", reason="agy quota: " + quota["reason"])
+    own_lock = acquire_lock(out_dir, job["id"]) if lock is None else None
+    try:
+        prompt = Path(job["brief"]).read_text(encoding="utf-8")
+        schema_text = Path(job["schema_path"]).read_text(encoding="utf-8")
+        cmd, stdin_text = build_command(job, prompt, schema_text)
+        result: Result = {key: job[key] for key in ("id", "harness", "model", "effort", "access")}
+        result["argv_flags"] = [arg for arg in cmd[1:] if arg.startswith("--") and arg != prompt]
+        started = time.monotonic()
+        quota = None
+        agy = job["harness"] == "antigravity"
+        blocked = claude_on_agy(job["model"]) if agy else ""
+        refused = agy_brief_problem(prompt) if agy and not blocked else ""
+        progress = Progress(out, job["cwd"]) if out is not None and agy else None
+        if agy and not (blocked or refused):
+            if progress is not None:
+                progress.emit_line(f"[{job['id']}] {agy_model(job)} ({job['access']})")
+            quota = ({"check": "skipped", "available": True}
+                     if job.get("skip_quota_check") else check_quota(agy_model(job)))
+            result["quota_check"] = quota["check"]
+        if blocked:
+            result.update(exit=None, state="blocked", reason=blocked)
+        elif refused:
+            result.update(exit=None, state="failed", reason=refused)
+        elif quota and not quota["available"]:
+            result.update(exit=None, state="blocked", reason="agy quota: " + quota["reason"])
+        else:
+            result.update(execute(job, cmd, stdin_text, out_dir, progress=progress))
+        result["duration_s"] = round(time.monotonic() - started, 2)
+        write_atomic(out_dir / f"{job['id']}.status.json", json.dumps(result, indent=2) + "\n")
+    except Exception:
+        if own_lock is not None:
+            own_lock.release(unlink=True)
+        raise
     else:
-        result.update(execute(job, cmd, stdin_text, out_dir))
-    result["duration_s"] = round(time.monotonic() - started, 2)
-    write_atomic(out_dir / f"{job['id']}.status.json", json.dumps(result, indent=2) + "\n")
+        if own_lock is not None:
+            own_lock.release(unlink=True)
     return result
 
 
@@ -482,24 +904,53 @@ def main(argv: Optional[list] = None) -> int:
     if len(args) == 2 and args[0] == "--check-quota":
         print(json.dumps(check_quota(args[1]), indent=2))
         return 0
+    if len(args) == 2 and args[0] == "--wait":
+        try:
+            job_path = Path(args[1])
+            raw = json.loads(job_path.read_text(encoding="utf-8"))
+            job_mtime = job_path.stat().st_mtime
+            check_wait_job(raw)
+        except (OSError, ValueError) as error:
+            print("worker.py: " + str(error), file=sys.stderr, flush=True)
+            return 2
+        try:
+            result = wait_job(raw, job_mtime=job_mtime)
+        except (OSError, ValueError, RuntimeError) as error:
+            print("worker.py: " + str(error), file=sys.stderr, flush=True)
+            return 1
+        print(result["id"], result["state"], f"{result['duration_s']} s", result.get("reason", "")[:120], flush=True)
+        return 0
     if len(args) != 1:
-        print("usage: worker.py <job.json> | worker.py --check-quota <agy model id>", file=sys.stderr)
+        print("usage: worker.py <job.json> | worker.py --wait <job.json> | worker.py --check-quota <agy model id>",
+              file=sys.stderr)
         return 2
     started = time.monotonic()
     raw = None
+    lock = None
     try:
         raw = json.loads(Path(args[0]).read_text(encoding="utf-8"))
-        result = run_job(check_job(raw))
+        if has_output_target(raw):
+            lock = acquire_lock(Path(raw["out_dir"]), raw["id"])
+        result = run_job(check_job(raw), out=sys.stdout, lock=lock)
     except Exception as error:
-        print("worker.py: " + str(error), file=sys.stderr)
+        print("worker.py: " + str(error), file=sys.stderr, flush=True)
+        if lock is None:
+            return 2
         try:
             result = write_failure(raw, error, started)
         except OSError as unwritable:
-            print("worker.py: " + str(unwritable), file=sys.stderr)
+            lock.release(unlink=True)
+            print("worker.py: " + str(unwritable), file=sys.stderr, flush=True)
             return 2
+        lock.release(unlink=True)
         if result is None:
             return 2
-    print(result["id"], result["state"], f"{result['duration_s']} s", result.get("reason", "")[:120])
+    else:
+        if lock is not None:
+            lock.release(unlink=True)
+    print(result["id"], result["state"], f"{result['duration_s']} s", result.get("reason", "")[:120], flush=True)
+    if result["state"] != "done" and in_orca_pane():
+        hold_pane()
     return 0
 
 
