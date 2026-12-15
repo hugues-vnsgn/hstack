@@ -66,6 +66,8 @@ def reference_errors(root):
     for pattern in INSTRUCTIONS:
         for path in sorted(root.glob(pattern)):
             name = path.relative_to(root).as_posix()
+            if tracked is not None and name not in tracked:
+                continue
             text = path.read_text()
             for target in REPO_PATH.findall(text):
                 target = target.rstrip('.,;:)').split('#')[0].split(':')[0]
