@@ -195,7 +195,7 @@
       "source_mode": 420,
       "destination": "docs/guide/05-build-and-clean.md",
       "disposition": "canonical",
-      "destination_sha256": "6a13b12ab00eabb992dbd33846db63b0665bb3d8989dddf5afdddaf875068bca"
+      "destination_sha256": "b6247cf53e0deffcfa7cdafe58033cb21a933c718109452ed5778fb82cb5324a"
     },
     {
       "source": "pstack/docs/guide/06-verify-and-ship.md",
@@ -499,7 +499,7 @@
       "source_mode": 420,
       "destination": "plugin/skills/hugues-help/SKILL.md",
       "disposition": "canonical",
-      "destination_sha256": "24f3ae6ae61a1790cf4cae44025173fe319522c03d0e78f6c316414a9c2d1b26"
+      "destination_sha256": "ca887c945ae37f9fdd03da35f43797499343ce1b19e70139adcff5beeb5f47f2"
     },
     {
       "source": "pstack/skills/poteto-help/references/prompting.md",
@@ -5208,6 +5208,7 @@
     "setup-hstack",
     "sharpen",
     "show-me-your-work",
+    "sql-best-practices",
     "statechart",
     "swarm",
     "swift-best-practices",
@@ -5276,6 +5277,7 @@
       "rust-best-practices",
       "sharpen",
       "show-me-your-work",
+      "sql-best-practices",
       "statechart",
       "swarm",
       "swift-best-practices",
@@ -5401,7 +5403,7 @@
       "mode": 420
     },
     "README.md": {
-      "sha256": "653358b94d11fe8393149a9d3ea21ec0982401f1a3030c326c9c542e3707e8d0",
+      "sha256": "44a3efeb947e182610a0bb296dc2555bae893906a0ff308aeb76c9aed707135d",
       "mode": 420
     },
     "UPSTREAM-LICENSE": {
@@ -5432,6 +5434,10 @@
       "sha256": "58bac8b1e3638f19c42441af7679d8e28589daba5681a77bf22901e42df8d320",
       "mode": 420
     },
+    "adapters/host-sql.md": {
+      "sha256": "031403dcedde6e551d7fd8f4a50f4a6ed46e95ad8be5180e179541db213b31c3",
+      "mode": 420
+    },
     "adapters/host-tools.md": {
       "sha256": "eccaad407ebc9207f53267f3a85a35cfd68bbe4248c6ec805ecacbee139a7dcf",
       "mode": 420
@@ -5449,11 +5455,11 @@
       "mode": 420
     },
     "adapters/host.md": {
-      "sha256": "6f6be71c5eb4b1fb9a9c7621f1f8b776cd70f48f4de3b02b6ab7dd3b32888c80",
+      "sha256": "8d11168b9e5c3c71f34357d39eb405d640f88c91b4bf92c0d9c54e35b916dc9c",
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "73dd3dd16296d875f6a8b783f5812038965f7873520de7bbb6433cc45bb9037b",
+      "sha256": "293e8799c9c9ac487391a2b2c2e620f9d95ebeb1eb9261cecc70005f289599b5",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -5505,11 +5511,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "4b74113b57f0d556bbfec17d0796dfec7403f5aad9090e0bdd7703aa2871c61e",
+      "sha256": "ad6d0d95b0e80c33f55129b4a70bd53fa1a1401038de45261e066cae7b0c291a",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "3bfa29a60ca0c01b9238641ca7c0bd987ccf75a0e67a3720e9818530bd65d671",
+      "sha256": "57e2b45a4a3b977148c8b560f7049a56e2758b776b6a79c01e81a1ba284b54f8",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
@@ -5705,7 +5711,7 @@
       "mode": 420
     },
     "skills/hugues-help/SKILL.md": {
-      "sha256": "24f3ae6ae61a1790cf4cae44025173fe319522c03d0e78f6c316414a9c2d1b26",
+      "sha256": "ca887c945ae37f9fdd03da35f43797499343ce1b19e70139adcff5beeb5f47f2",
       "mode": 420
     },
     "skills/hugues-help/agents/openai.yaml": {
@@ -6339,6 +6345,38 @@
     "skills/show-me-your-work/scripts/log.sh": {
       "sha256": "a65a4bc5fb7cdeadbdb7b7ff1ca4682f4d9c42420942b2977cd17b46c4ac338e",
       "mode": 493
+    },
+    "skills/sql-best-practices/SKILL.md": {
+      "sha256": "05628a3b21e461aff3f2c03ad4863613679e597c3525485b30bfa3ee273f8142",
+      "mode": 420
+    },
+    "skills/sql-best-practices/agents/openai.yaml": {
+      "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "mode": 420
+    },
+    "skills/sql-best-practices/references/mysql.md": {
+      "sha256": "48eb38dbb7b449a981bc8c5f722d6176be5f70a412dfb04f11f5bb0f44965b7e",
+      "mode": 420
+    },
+    "skills/sql-best-practices/references/orms.md": {
+      "sha256": "899fc35d63e09e3d14dfb4315d044ef4820f4ab3478f133ef76f26b0e348cc21",
+      "mode": 420
+    },
+    "skills/sql-best-practices/references/patterns.md": {
+      "sha256": "e0eab02d9d877959c89ffe59817627f97ce63436b94f388a96f108468a897cdc",
+      "mode": 420
+    },
+    "skills/sql-best-practices/references/postgres.md": {
+      "sha256": "b1b67c25c58c7a3c903ab017f2020dc302b3600a10908c5afd415066f05456ea",
+      "mode": 420
+    },
+    "skills/sql-best-practices/references/sqlite.md": {
+      "sha256": "6be92357cfbf87b25eba381a42ec96a9c0fe348a0bc82c87093f467e22522368",
+      "mode": 420
+    },
+    "skills/sql-best-practices/references/sqlserver.md": {
+      "sha256": "c874fdb83c2025c0e637d2f166e890ac5372771dbc4f25d68111869f3d2f0c9e",
+      "mode": 420
     },
     "skills/statechart/SKILL.md": {
       "sha256": "10518499a2c059badd44b525a9e359f3e8d835f4afb7781224eb5f55e726f45e",
@@ -8426,6 +8464,9 @@
     },
     "rust-best-practices": {
       "paths": "[\"**/*.rs\", \"**/Cargo.toml\"]"
+    },
+    "sql-best-practices": {
+      "paths": "[\"**/*.sql\", \"**/migrations/**\", \"**/schema.prisma\"]"
     }
   }
 }
