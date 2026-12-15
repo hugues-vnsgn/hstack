@@ -531,6 +531,15 @@ def check_wait_job(raw: object) -> float:
     return float(timeout_s)
 
 
+def fresh_status(path: Path, job_mtime: float) -> Optional[Result]:
+    try:
+        if path.stat().st_mtime + 0.001 < job_mtime:
+            return None
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+
+
 def wait_job(raw: object, job_mtime: float = 0.0, start_s: Optional[float] = None,
              poll_s: Optional[float] = None) -> Result:
     timeout_s = check_wait_job(raw)
@@ -543,11 +552,13 @@ def wait_job(raw: object, job_mtime: float = 0.0, start_s: Optional[float] = Non
     deadline = started + timeout_s + GRACE_S + wait_start
     seen_running = False
     while True:
-        if status_path.is_file():
-            return json.loads(status_path.read_text(encoding="utf-8"))
+        status = fresh_status(status_path, job_mtime)
+        if status is not None:
+            return status
         state = lock_state(lock_path)
-        if status_path.is_file():
-            return json.loads(status_path.read_text(encoding="utf-8"))
+        status = fresh_status(status_path, job_mtime)
+        if status is not None:
+            return status
         if state == "running":
             seen_running = True
         elif state == "dead":
