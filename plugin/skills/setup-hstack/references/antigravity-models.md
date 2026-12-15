@@ -55,7 +55,7 @@ Name each one in step 6.
 
 ## What was observed
 
-Only the script's stub cases have run. Unobserved:
+Only `detect.py` runs with a stub `claude` on `PATH` have exercised these rules. Unobserved:
 
 - `invoke_subagent`'s schema, whether it takes a model, and whether it lists Claude models.
 - Whether `run_command` inherits a `PATH` that holds `claude`, with its login.
