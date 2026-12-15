@@ -37,7 +37,6 @@ EDIT_ACCESS = ("edit", "owner-approved")
 NEW_PROCESS_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200)
 FORWARDED = tuple(getattr(signal, name) for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name))
 QUOTA_GROUPS = (("gemini-", "Gemini Models"), ("claude-", "Claude and GPT models"), ("gpt-", "Claude and GPT models"))
-ORCA_PANE_VARS = ("ORCA_TERMINAL_HANDLE", "ORCA_PANE_KEY", "ORCA_TAB_ID")
 TOOL_PATH_KEYS = ("Path", "path", "file_path", "TargetFile", "DirectoryPath", "SearchPath")
 TOOL_TEXT_KEYS = ("toolSummary", "Query", "query", "Pattern", "pattern", "Role", "TypeName", "Action")
 SECRET_PATTERN = re.compile(
@@ -708,10 +707,6 @@ def is_tty(stream: object) -> bool:
         return False
 
 
-def in_orca_pane() -> bool:
-    return any(os.environ.get(name) for name in ORCA_PANE_VARS) and is_tty(sys.stdout)
-
-
 def hold_pane() -> None:
     previous = {}
     if threading.current_thread() is threading.main_thread():
@@ -899,6 +894,35 @@ def run_job(job: Job, out: Optional[object] = None, lock: Optional[RunnerLock] =
     return result
 
 
+def run_file(path: str, out: Optional[object]) -> Optional[Result]:
+    started = time.monotonic()
+    raw = None
+    lock = None
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        if has_output_target(raw):
+            lock = acquire_lock(Path(raw["out_dir"]), raw["id"])
+        result = run_job(check_job(raw), out=out, lock=lock)
+    except Exception as error:
+        print("worker.py: " + str(error), file=sys.stderr, flush=True)
+        if lock is None:
+            return None
+        try:
+            result = write_failure(raw, error, started)
+        except OSError as unwritable:
+            lock.release(unlink=True)
+            print("worker.py: " + str(unwritable), file=sys.stderr, flush=True)
+            return None
+        lock.release(unlink=True)
+        if result is None:
+            return None
+    else:
+        if lock is not None:
+            lock.release(unlink=True)
+    print(result["id"], result["state"], f"{result['duration_s']} s", result.get("reason", "")[:120], flush=True)
+    return result
+
+
 def main(argv: Optional[list] = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if len(args) == 2 and args[0] == "--check-quota":
@@ -920,38 +944,18 @@ def main(argv: Optional[list] = None) -> int:
             return 1
         print(result["id"], result["state"], f"{result['duration_s']} s", result.get("reason", "")[:120], flush=True)
         return 0
-    if len(args) != 1:
-        print("usage: worker.py <job.json> | worker.py --wait <job.json> | worker.py --check-quota <agy model id>",
-              file=sys.stderr)
-        return 2
-    started = time.monotonic()
-    raw = None
-    lock = None
-    try:
-        raw = json.loads(Path(args[0]).read_text(encoding="utf-8"))
-        if has_output_target(raw):
-            lock = acquire_lock(Path(raw["out_dir"]), raw["id"])
-        result = run_job(check_job(raw), out=sys.stdout, lock=lock)
-    except Exception as error:
-        print("worker.py: " + str(error), file=sys.stderr, flush=True)
-        if lock is None:
-            return 2
-        try:
-            result = write_failure(raw, error, started)
-        except OSError as unwritable:
-            lock.release(unlink=True)
-            print("worker.py: " + str(unwritable), file=sys.stderr, flush=True)
-            return 2
-        lock.release(unlink=True)
-        if result is None:
-            return 2
+    pane = args[:1] == ["--pane"]
+    if pane:
+        args = args[1:]
+    if len(args) == 1:
+        result = run_file(args[0], sys.stdout if pane else None)
     else:
-        if lock is not None:
-            lock.release(unlink=True)
-    print(result["id"], result["state"], f"{result['duration_s']} s", result.get("reason", "")[:120], flush=True)
-    if result["state"] != "done" and in_orca_pane():
+        print("usage: worker.py [--pane] <job.json> | worker.py --wait <job.json> | "
+              "worker.py --check-quota <agy model id>", file=sys.stderr)
+        result = None
+    if pane and (result is None or result["state"] != "done"):
         hold_pane()
-    return 0
+    return 2 if result is None else 0
 
 
 if __name__ == "__main__":
