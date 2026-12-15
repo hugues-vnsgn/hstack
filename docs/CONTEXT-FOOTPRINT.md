@@ -2,7 +2,7 @@
 
 The canonical mode still loads in full. Its native invocation, authority and
 routing rules remain mandatory. The shared adapter now requires its worker,
-helper, history/integration, TypeScript, Rust and publication references only
+helper, history/integration, TypeScript, Rust, SQL and publication references only
 before their named actions. A small mobile applicability file requires the complete
 mobile adapter before any explicit mobile task; non-mobile work stops at the
 applicability decision. This uses ordinary file reads, not a new native loader.
@@ -106,7 +106,7 @@ the actual commit this restoration branched from and the exact revision the
 Issue's Problem Statement cites (46 model-invocable skills, 9,844 description
 characters, close to but not forced to equal the owner's earlier informally
 recorded 9,869, since that number was recorded rather than recomputed from
-pinned bytes). The other 64 skills are user-only: the owner types one by
+pinned bytes). The other 66 skills are user-only: the owner types one by
 name, and the mode reads it in full as its router reference. The agent never
 invokes one natively; the owner still can. [Host validation](skill-list-host-validation.md) observed, at
 code commit `ae51493`, that Claude Code's attached skill list grows by exactly
