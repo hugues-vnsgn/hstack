@@ -31,6 +31,7 @@ DRAIN_S = 2
 POLL_S = 1
 WAIT_START_S = 10.0
 WAIT_POLL_S = 0.1
+LOCK_TRIES = 6
 EMPTY_MCP = '{"mcpServers":{}}'
 AGY_BRIEF_LIMIT = 128_000 if os.name == "posix" else 24_000
 EDIT_ACCESS = ("edit", "owner-approved")
@@ -463,11 +464,18 @@ def acquire_lock(out_dir: Path, job_id: str) -> RunnerLock:
     path = out_dir / f"{job_id}.lock"
     fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o644)
     try:
-        if fcntl is not None:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        elif msvcrt is not None:
-            os.lseek(fd, 0, os.SEEK_SET)
-            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        for attempt in range(LOCK_TRIES):
+            try:
+                if fcntl is not None:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                elif msvcrt is not None:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                break
+            except OSError:
+                if attempt == LOCK_TRIES - 1:
+                    raise
+                time.sleep(0.01)
         os.ftruncate(fd, 0)
         os.lseek(fd, 0, os.SEEK_SET)
         os.write(fd, f"{os.getpid():<16}\n".encode("ascii"))
@@ -491,23 +499,25 @@ def lock_state(path: Path) -> str:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError:
                 return "running"
+            empty = os.fstat(fd).st_size == 0
             try:
                 fcntl.flock(fd, fcntl.LOCK_UN)
             except OSError:
                 pass
-            return "dead"
+            return "absent" if empty else "dead"
         if msvcrt is not None:
             try:
                 os.lseek(fd, 0, os.SEEK_SET)
                 msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
             except OSError:
                 return "running"
+            empty = os.fstat(fd).st_size == 0
             try:
                 os.lseek(fd, 0, os.SEEK_SET)
                 msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
             except OSError:
                 pass
-            return "dead"
+            return "absent" if empty else "dead"
         return "dead"
     finally:
         try:
