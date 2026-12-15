@@ -596,7 +596,7 @@ def display_path(raw_path: str, cwd: str) -> str:
             return "."
         if root in resolved.parents:
             return resolved.relative_to(root).as_posix()
-    except OSError:
+    except (OSError, ValueError):
         pass
     return "..." + compact[-197:] if len(compact) > 200 else compact
 
@@ -656,7 +656,7 @@ class Progress:
         try:
             self.out.write(text)
             self.out.flush()
-        except OSError:
+        except (OSError, ValueError):
             return
         self.at_line_start = text.endswith("\n")
 
@@ -773,6 +773,19 @@ def feed(process: subprocess.Popen, text: str) -> None:
 def pump(stream: object, chunks: list, lock: threading.Lock,
          on_chunk: Optional[Callable[[str], None]] = None) -> threading.Thread:
     decoder = codecs.getincrementaldecoder("utf-8")("replace")
+    show = on_chunk
+
+    def keep(text: str) -> None:
+        nonlocal show
+        if not text:
+            return
+        with lock:
+            chunks.append(text)
+        if show is not None:
+            try:
+                show(text)
+            except Exception:
+                show = None
 
     def read() -> None:
         try:
@@ -780,18 +793,8 @@ def pump(stream: object, chunks: list, lock: threading.Lock,
                 data = stream.read(4096)
                 if not data:
                     break
-                text = decoder.decode(data)
-                if text:
-                    with lock:
-                        chunks.append(text)
-                    if on_chunk is not None:
-                        on_chunk(text)
-            tail = decoder.decode(b"", final=True)
-            if tail:
-                with lock:
-                    chunks.append(tail)
-                if on_chunk is not None:
-                    on_chunk(tail)
+                keep(decoder.decode(data))
+            keep(decoder.decode(b"", final=True))
         except (OSError, ValueError):
             pass
         finally:
@@ -857,7 +860,10 @@ def execute(job: Job, cmd: list, stdin_text: Optional[str], out_dir: Path,
         code, stdout, stderr, timed_out = wait(process, limit, stdin_text,
                                                progress.feed if progress is not None else None)
         if progress is not None:
-            progress.finish()
+            try:
+                progress.finish()
+            except Exception:
+                pass
     (out_dir / f"{job['id']}.raw.json").write_text(stdout, encoding="utf-8")
     (out_dir / f"{job['id']}.stderr.txt").write_text(stderr, encoding="utf-8")
     if timed_out:
