@@ -20,6 +20,9 @@ GRACE_S = 30
 DRAIN_S = 2
 POLL_S = 1
 EMPTY_MCP = '{"mcpServers":{}}'
+AGY_BRIEF_LIMIT = 128_000 if os.name == "posix" else 24_000
+EDIT_ACCESS = ("edit", "owner-approved")
+NEW_PROCESS_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200)
 FORWARDED = tuple(getattr(signal, name) for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name))
 QUOTA_GROUPS = (("gemini-", "Gemini Models"), ("claude-", "Claude and GPT models"), ("gpt-", "Claude and GPT models"))
 
@@ -107,6 +110,14 @@ def model_effort(model: str) -> Optional[str]:
 def agy_model(job: Job) -> str:
     model = job["model"]
     return model if model_effort(model) else f"{model}-{job['effort']}"
+
+
+def agy_brief_problem(prompt: str) -> str:
+    size = len(prompt.encode("utf-8"))
+    if size <= AGY_BRIEF_LIMIT:
+        return ""
+    return (f"brief is {size} bytes, over the {AGY_BRIEF_LIMIT}-byte limit for the agy -p argument "
+            "on this OS, and agy reads no plain-text brief from stdin")
 
 
 def agy_command(job: Job, prompt: str, schema_text: str) -> tuple:
@@ -199,6 +210,26 @@ def parse_output(harness: str, stdout: str, stderr: str) -> Parsed:
     return HARNESS[harness][1](last_result(stdout), stderr)
 
 
+def exists_under(root: Path, entry: object) -> bool:
+    if not isinstance(entry, str) or not entry:
+        return False
+    path = (root / entry).resolve()
+    return (path == root or root in path.parents) and path.exists()
+
+
+def check_files(job: Job, state: str, reason: str, structured: object) -> tuple:
+    if state != "done" or job["access"] not in EDIT_ACCESS:
+        return state, reason
+    listed = structured.get("files_changed") or []
+    if not isinstance(listed, list):
+        return "failed", "files_changed is not a list"
+    root = Path(job["cwd"]).resolve()
+    missing = [str(entry) for entry in listed if not exists_under(root, entry)]
+    if missing:
+        return "failed", "files_changed lists paths missing under cwd: " + ", ".join(missing)
+    return state, reason
+
+
 def classify(p: Parsed, code: int) -> tuple:
     if p.denials:
         return "denied", "permission denials: " + ", ".join(p.denials)
@@ -245,18 +276,32 @@ def check_job(job: object) -> Job:
     return job
 
 
-def load_job(path: str) -> Job:
-    return check_job(json.loads(Path(path).read_text(encoding="utf-8")))
+def write_failure(raw: object, error: Exception, started: float) -> Optional[Result]:
+    if not isinstance(raw, dict) or not all(isinstance(raw.get(key), str) and raw[key] for key in ("id", "out_dir")):
+        return None
+    result: Result = {key: raw[key] for key in ("id", "harness", "model", "effort", "access")
+                      if isinstance(raw.get(key), str)}
+    result.update(state="failed", reason=f"{type(error).__name__}: {error}", exit=None,
+                  duration_s=round(time.monotonic() - started, 2))
+    out_dir = Path(raw["out_dir"])
+    out_dir.mkdir(parents=True, exist_ok=True)
+    write_atomic(out_dir / f"{raw['id']}.status.json", json.dumps(result, indent=2) + "\n")
+    return result
 
 
 def quota_group(model: str) -> Optional[str]:
     return next((group for prefix, group in QUOTA_GROUPS if model.startswith(prefix)), None)
 
 
+def child_env() -> dict:
+    return {**os.environ, "HINDSIGHT_DISABLE_HOOKS": "1"}
+
+
 def read_usage() -> dict:
     agy = shutil.which("agy") or "agy"
     done = subprocess.run([agy, "usage", "--output-format", "json"], stdin=subprocess.DEVNULL,
-                          capture_output=True, encoding="utf-8", errors="replace", timeout=GRACE_S)
+                          capture_output=True, encoding="utf-8", errors="replace", timeout=GRACE_S,
+                          env=child_env())
     return last_result(done.stdout)
 
 
@@ -297,7 +342,13 @@ def write_atomic(path: Path, text: str) -> None:
 
 def stop(process: subprocess.Popen) -> None:
     if os.name != "posix":
-        process.kill()
+        try:
+            killed = subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], stdin=subprocess.DEVNULL,
+                                    capture_output=True, timeout=GRACE_S).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            killed = False
+        if not killed:
+            process.kill()
         return
     try:
         os.killpg(process.pid, signal.SIGKILL)
@@ -366,10 +417,11 @@ def wait(process: subprocess.Popen, timeout_s: float, stdin_text: Optional[str])
 def execute(job: Job, cmd: list, stdin_text: Optional[str], out_dir: Path) -> dict:
     limit = job["timeout_s"] + GRACE_S
     stdin = subprocess.DEVNULL if stdin_text is None else subprocess.PIPE
+    group = {"start_new_session": True} if os.name == "posix" else {"creationflags": NEW_PROCESS_GROUP}
     try:
         process = subprocess.Popen(cmd, cwd=job["cwd"], stdin=stdin, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, encoding="utf-8", errors="replace",
-                                   start_new_session=True)
+                                   env=child_env(), **group)
     except OSError as error:
         code, stdout, stderr, timed_out = None, "", str(error), False
     else:
@@ -385,7 +437,7 @@ def execute(job: Job, cmd: list, stdin_text: Optional[str], out_dir: Path) -> di
     except ValueError:
         return {"exit": code, "state": "failed",
                 "reason": "stdout is not JSON: " + (stdout[:200] + stderr[:200]).strip()}
-    state, reason = classify(parsed, code)
+    state, reason = check_files(job, *classify(parsed, code), parsed.structured)
     return {"exit": code, "state": state, "reason": reason,
             **{key: value for key, value in parsed._asdict().items() if key != "harness_error"}}
 
@@ -400,10 +452,13 @@ def run_job(job: Job) -> Result:
     result["argv_flags"] = [arg for arg in cmd[1:] if arg.startswith("--") and arg != prompt]
     started = time.monotonic()
     quota = None
-    if job["harness"] == "antigravity":
+    refused = agy_brief_problem(prompt) if job["harness"] == "antigravity" else ""
+    if job["harness"] == "antigravity" and not refused:
         quota = {"check": "skipped", "available": True} if job.get("skip_quota_check") else check_quota(agy_model(job))
         result["quota_check"] = quota["check"]
-    if quota and not quota["available"]:
+    if refused:
+        result.update(exit=None, state="failed", reason=refused)
+    elif quota and not quota["available"]:
         result.update(exit=None, state="blocked", reason="agy quota: " + quota["reason"])
     else:
         result.update(execute(job, cmd, stdin_text, out_dir))
@@ -420,11 +475,20 @@ def main(argv: Optional[list] = None) -> int:
     if len(args) != 1:
         print("usage: worker.py <job.json> | worker.py --check-quota <agy model id>", file=sys.stderr)
         return 2
+    started = time.monotonic()
+    raw = None
     try:
-        result = run_job(load_job(args[0]))
-    except (OSError, ValueError) as error:
+        raw = json.loads(Path(args[0]).read_text(encoding="utf-8"))
+        result = run_job(check_job(raw))
+    except Exception as error:
         print("worker.py: " + str(error), file=sys.stderr)
-        return 2
+        try:
+            result = write_failure(raw, error, started)
+        except OSError as unwritable:
+            print("worker.py: " + str(unwritable), file=sys.stderr)
+            return 2
+        if result is None:
+            return 2
     print(result["id"], result["state"], f"{result['duration_s']} s", result.get("reason", "")[:120])
     return 0
 

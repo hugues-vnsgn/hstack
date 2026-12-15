@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,10 +27,12 @@ STUB = '''import json, os, subprocess, sys, tempfile, time
 from pathlib import Path
 if sys.argv[1:2] == ['usage']:
     Path(os.environ['STUB_ARGV'] + '.usage').write_text(json.dumps(sys.argv[1:]))
+    Path(os.environ['STUB_ARGV'] + '.usage.env').write_text(json.dumps(dict(os.environ)))
     sys.stdout.write(Path(os.environ['STUB_USAGE']).read_text() if os.environ.get('STUB_USAGE') else '')
     sys.exit(0 if os.environ.get('STUB_USAGE') else 1)
 Path(os.environ['STUB_ARGV'] + '.pid').write_text(str(os.getpid()))
 Path(os.environ['STUB_ARGV']).write_text(json.dumps(sys.argv[1:]))
+Path(os.environ['STUB_ARGV'] + '.env').write_text(json.dumps(dict(os.environ)))
 time.sleep(float(os.environ.get('STUB_READ_DELAY', '0')))
 Path(os.environ['STUB_ARGV'] + '.stdin').write_text(sys.stdin.read())
 Path(os.environ['STUB_ARGV'] + '.tmp').write_text(json.dumps(sorted(os.listdir(tempfile.gettempdir()))))
@@ -374,13 +377,21 @@ class RunJob(Fixture):
         self.assertEqual(result['state'], 'failed')
         self.assertIn('could not start claude', result['reason'])
 
-    def test_main_rejects_a_bad_job_without_a_status_file(self):
-        bad = self.raw_job(access='auto')
+    def run_main(self, job):
         path = self.area / 'job.json'
+        path.write_text(job if isinstance(job, str) else json.dumps(job))
+        with patch.dict(os.environ, self.env), patch('sys.stderr') as stderr, patch('sys.stdout'):
+            code = worker.main([str(path)])
+        return code, ''.join(call.args[0] for call in stderr.write.call_args_list)
+
+    def test_a_bad_job_with_an_id_and_out_dir_ends_failed_with_the_reason(self):
+        bad = self.raw_job(access='auto')
         for label, job, message in [
                 ('unknown access', bad, 'unknown access auto'),
                 ('missing field', {k: v for k, v in bad.items() if k != 'cwd'}, 'job is missing cwd'),
                 ('unknown harness', self.raw_job(harness='codex'), 'unknown harness codex'),
+                ('missing brief', self.raw_job(brief=str(self.area / 'gone.md')), 'gone.md'),
+                ('missing schema', self.raw_job(schema_path=str(self.area / 'gone.json')), 'gone.json'),
                 ('a null field', self.raw_job(cwd=None), 'non-empty string in cwd'),
                 ('an empty field', self.raw_job(model=''), 'non-empty string in model'),
                 ('unknown effort', self.raw_job(effort='max'), 'unknown effort max'),
@@ -397,18 +408,52 @@ class RunJob(Fixture):
                 ('a string flag', self.raw_job(trim_claude='false'), 'true or false in trim_claude'),
                 ('a null flag', self.raw_job(skip_quota_check=None), 'true or false in skip_quota_check')]:
             with self.subTest(label):
-                path.write_text(json.dumps(job))
-                with patch('sys.stderr') as stderr:
-                    self.assertEqual(worker.main([str(path)]), 2)
-                self.assertIn(message, ''.join(call.args[0] for call in stderr.write.call_args_list))
+                status_path = self.area / 'out/job-1.status.json'
+                status_path.unlink(missing_ok=True)
+                code, stderr = self.run_main(job)
+                self.assertEqual(code, 0)
+                self.assertIn(message, stderr)
+                status = json.loads(status_path.read_text())
+                self.assertEqual((status['id'], status['state'], status['exit']), ('job-1', 'failed', None))
+                self.assertIn(message, status['reason'])
+                self.assertLessEqual(set(status), set(worker.Result.__annotations__))
+                self.assertFalse((self.area / 'argv.json').exists())
+
+    def test_a_job_without_an_id_or_out_dir_exits_2_without_a_status_file(self):
+        for label, job, message in [
+                ('not JSON', '{"id": ', 'Expecting value'),
+                ('not an object', '[]', 'job is not a JSON object'),
+                ('no id', {k: v for k, v in self.raw_job().items() if k != 'id'}, 'job is missing id'),
+                ('no out_dir', {k: v for k, v in self.raw_job().items() if k != 'out_dir'}, 'job is missing out_dir'),
+                ('a numeric id', self.raw_job(id=7), 'non-empty string in id')]:
+            with self.subTest(label):
+                code, stderr = self.run_main(job)
+                self.assertEqual(code, 2)
+                self.assertIn(message, stderr)
                 self.assertFalse((self.area / 'out').exists())
+        with patch('sys.stderr') as stderr:
+            self.assertEqual(worker.main([str(self.area / 'no-such-job.json')]), 2)
+        self.assertIn('no-such-job.json', ''.join(call.args[0] for call in stderr.write.call_args_list))
+
+    def test_an_unexpected_parser_error_ends_failed_and_keeps_the_raw_output(self):
+        Path(self.env['STUB_OUT']).write_text(json.dumps(claude_result(usage=5)))
+        code, stderr = self.run_main(self.raw_job())
+        self.assertEqual(code, 0)
+        status = json.loads((self.area / 'out/job-1.status.json').read_text())
+        self.assertEqual((status['state'], status['harness'], status['exit']), ('failed', 'claude', None))
+        self.assertTrue(status['reason'].startswith('AttributeError: '))
+        self.assertIn('"usage": 5', (self.area / 'out/job-1.raw.json').read_text())
+
+    def test_an_unwritable_out_dir_exits_2(self):
+        (self.area / 'out').write_text('a file, not a folder')
+        code, stderr = self.run_main(self.raw_job())
+        self.assertEqual(code, 2)
+        self.assertIn('out', stderr)
 
     def test_a_job_file_gets_defaults_and_treats_null_allow_as_no_rules(self):
-        path = self.area / 'job.json'
         job = self.raw_job(allow=None)
         del job['timeout_s']
-        path.write_text(json.dumps(job))
-        loaded = worker.load_job(str(path))
+        loaded = worker.check_job(job)
         self.assertEqual((loaded['allow'], loaded['timeout_s'], loaded['max_turns']), ([], 600, 12))
         self.assertEqual(flag(self.command(loaded), '--allowedTools'), 'Read,Glob,Grep')
 
@@ -420,6 +465,98 @@ class RunJob(Fixture):
             self.assertEqual(worker.main([str(path)]), 0)
         status = json.loads((self.area / 'out/job-1.status.json').read_text())
         self.assertEqual((status['state'], status['denials']), ('denied', ['Bash']))
+
+
+class ChildProcesses(Fixture):
+    def test_every_child_inherits_the_environment_with_hindsight_hooks_off(self):
+        usage = self.area / 'usage.json'
+        usage.write_text(json.dumps(USAGE))
+        for harness, stdout in [('claude', claude_result()), ('antigravity', agy_result())]:
+            with self.subTest(harness=harness):
+                self.run_stub(self.job(harness), stdout, STUB_USAGE=str(usage), STUB_MARK='inherited')
+                envs = [self.area / 'argv.json.env'] + ([self.area / 'argv.json.usage.env'] if harness == 'antigravity' else [])
+                for path in envs:
+                    env = json.loads(path.read_text())
+                    self.assertEqual((env['HINDSIGHT_DISABLE_HOOKS'], env['STUB_MARK']), ('1', 'inherited'))
+        self.assertNotIn('HINDSIGHT_DISABLE_HOOKS', os.environ)
+
+    def test_an_antigravity_brief_over_the_argument_limit_fails_before_any_cli_runs(self):
+        usage = self.area / 'usage.json'
+        usage.write_text(json.dumps(USAGE))
+        (self.area / 'brief.md').write_text('-' * 41)
+        with patch.object(worker, 'AGY_BRIEF_LIMIT', 40):
+            result = self.run_stub(self.job('antigravity'), agy_result(), STUB_USAGE=str(usage))
+            self.assertEqual((result['state'], result['exit']), ('failed', None))
+            self.assertIn('brief is 41 bytes, over the 40-byte limit', result['reason'])
+            self.assertNotIn('quota_check', result)
+            self.assertFalse((self.area / 'argv.json').exists())
+            self.assertFalse((self.area / 'argv.json.usage').exists())
+            claude = self.run_stub(self.job(), claude_result())
+            self.assertEqual(claude['state'], 'done')
+            (self.area / 'brief.md').write_text('-' * 40)
+            self.assertEqual(self.run_stub(self.job('antigravity'), agy_result(), STUB_USAGE=str(usage))['state'], 'done')
+        self.assertEqual(flag(json.loads((self.area / 'argv.json').read_text()), '-p'), '-' * 40)
+
+
+class Windows(Fixture):
+    class NT:
+        name = 'nt'
+
+        def __getattr__(self, attribute):
+            return getattr(os, attribute)
+
+    def test_a_windows_cli_starts_in_its_own_process_group(self):
+        with patch.object(worker, 'os', self.NT()), \
+                patch.object(worker.subprocess, 'Popen', side_effect=OSError('stopped by the test')) as popen:
+            result = worker.execute(self.job(), ['claude', '-p'], 'the brief', self.area)
+        self.assertEqual(result['state'], 'failed')
+        kwargs = popen.call_args.kwargs
+        self.assertEqual(kwargs['creationflags'], worker.NEW_PROCESS_GROUP)
+        self.assertNotIn('start_new_session', kwargs)
+        self.assertEqual(kwargs['env']['HINDSIGHT_DISABLE_HOOKS'], '1')
+
+    def test_a_windows_stop_kills_the_tree_with_taskkill_and_falls_back_to_kill(self):
+        for label, outcome, falls_back in [('taskkill succeeds', {'return_value': subprocess.CompletedProcess([], 0)}, False),
+                                           ('taskkill finds no process', {'return_value': subprocess.CompletedProcess([], 128)}, True),
+                                           ('taskkill is missing', {'side_effect': FileNotFoundError('taskkill')}, True),
+                                           ('taskkill hangs', {'side_effect': subprocess.TimeoutExpired('taskkill', 30)}, True)]:
+            with self.subTest(label):
+                process = unittest.mock.Mock(pid=4321)
+                with patch.object(worker, 'os', self.NT()), patch.object(worker.subprocess, 'run', **outcome) as run:
+                    worker.stop(process)
+                self.assertEqual(run.call_args.args[0], ['taskkill', '/T', '/F', '/PID', '4321'])
+                self.assertEqual(process.kill.called, falls_back)
+
+
+class EditCheck(Fixture):
+    def test_an_edit_job_that_lists_a_missing_file_fails(self):
+        (self.area / 'ws/kept.py').write_text('')
+        (self.area / 'outside.py').write_text('')
+        listed = ['kept.py', str(self.area / 'ws/kept.py'), 'gone.py', '../outside.py']
+        for access in ('edit', 'owner-approved'):
+            with self.subTest(access=access):
+                result = self.run_stub(self.job(access=access), claude_result(
+                    structured_output={'status': 'done', 'summary': 'edited', 'files_changed': listed}))
+                self.assertEqual((result['state'], result['exit']), ('failed', 0))
+                self.assertEqual(result['reason'], 'files_changed lists paths missing under cwd: gone.py, ../outside.py')
+        result = self.run_stub(self.job(access='edit'), claude_result(
+            structured_output={'status': 'done', 'summary': 'edited', 'files_changed': 'kept.py'}))
+        self.assertEqual((result['state'], result['reason']), ('failed', 'files_changed is not a list'))
+
+    def test_an_edit_job_whose_files_exist_or_a_read_job_stays_done(self):
+        (self.area / 'ws/kept.py').write_text('')
+        for access, listed in [('edit', ['kept.py']), ('edit', None), ('read', ['gone.py'])]:
+            with self.subTest(access=access, listed=listed):
+                structured = {'status': 'done', 'summary': 'edited'}
+                if listed is not None:
+                    structured['files_changed'] = listed
+                result = self.run_stub(self.job(access=access), claude_result(structured_output=structured))
+                self.assertEqual((result['state'], result['reason']), ('done', 'edited'))
+
+    def test_a_blocked_edit_job_is_not_checked(self):
+        result = self.run_stub(self.job(access='edit'), claude_result(
+            structured_output={'status': 'blocked', 'summary': 'needs git', 'files_changed': ['gone.py']}))
+        self.assertEqual(result['state'], 'blocked')
 
 
 class StartupTrim(Fixture):
