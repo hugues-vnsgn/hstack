@@ -56,6 +56,11 @@ def load(path):
 # Reject links even inside ignored planning snapshots, before following any files.
 for directory, dirs, files in os.walk(root, followlinks=False):
     dirs[:] = [name for name in dirs if name not in {'.git', '__pycache__'}]
+    if '.git' in files and Path(directory) != root:
+        fail(f'{Path(directory).relative_to(root)}: a git worktree inside the repository. Every check walks the '
+             'whole root, so remove it and make worktrees beside the repository with scripts/worktree.sh')
+        dirs[:] = []
+        continue
     for name in dirs + files:
         path = Path(directory) / name
         if path.is_symlink():
@@ -485,10 +490,9 @@ for path in sorted(root.rglob('*.md')):
 # itself: the upstream records, dated history, the legacy path map with its readers, verbatim
 # upstream fixtures, and this repository's own scripts and tests. `upstack` is another word.
 UPSTREAM_NAME = re.compile(rb'(?<![A-Za-z])pstack', re.I)
-UPSTREAM_NAME_FOLDERS = ('docs/upstream/', 'provenance/', 'docs/adr/', 'docs/reviews/', 'docs/journals/',
+UPSTREAM_NAME_FOLDERS = ('docs/upstream/', 'provenance/', 'docs/adr/', 'docs/journals/',
                          'docs/planning/', 'plans/', 'scripts/', 'tests/')
-UPSTREAM_NAME_FILES = {'docs/PLAN.md', 'docs/wp2-validation.md', 'docs/wp3-validation.md',
-                       'plugin/adapters/runtime/payload.json', 'plugin/adapters/runtime/payload.py'}
+UPSTREAM_NAME_FILES = {'plugin/adapters/runtime/payload.json', 'plugin/adapters/runtime/payload.py'}
 def may_name_upstream(name):
     return (name.startswith(UPSTREAM_NAME_FOLDERS) or name in UPSTREAM_NAME_FILES
             or re.fullmatch(r'docs/RELEASE-[^/]+\.md', name) is not None

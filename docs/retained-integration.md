@@ -66,7 +66,7 @@ All fourteen routes plus `interrogate`, routing precedence and numbered checklis
 counts remain intact. Optional owner writing/unslop and mobile specialty skills
 retain explicit absence reporting. The 6 October approval defers only `swarm`,
 `show-me-your-work` and `setup-huguesstack` to 0.2; existing feature-map, CLI-first,
-Layer 2 and other deferred scope remains in the [plan](PLAN.md).
+Layer 2 and other deferred scope remains in the plan.
 
 ## Static checks and observed-proof boundary
 
@@ -79,14 +79,14 @@ plugin/marketplace, shell syntax and whitespace checks. Record their exact
 candidate head/tree, raw-log hashes and independent final-head review before
 publication; no future SHA or verdict is assumed.
 
-The [RC1 receipt](rc-validation.md) retains 54 fingerprints bound only to the
+The RC1 receipt retains 54 fingerprints bound only to the
 plugin bytes at `21a82942019292f7212ff1185e9ef187ac96e86d`. Its two-host
 16-case/87-step previews and bounded scratch delegation are historical. RC2's
 changed mode/playbooks and 79 plugin files subsequently received fresh native
-Claude loading and manual Codex previews at `e2ff899`. The [RC2 receipt](rc2-host-validation.md)
+Claude loading and manual Codex previews at `e2ff899`. The RC2 receipt
 records sixteen route cases/87 exact steps per host, the unsupported-language
 gap, bounded synthetic workflows and later six-case lane-evidence observations.
-Later [S1/K1 native proof](rc2-native-feature-proof.md) establishes bounded
+Later S1/K1 native proof establishes bounded
 Swift RED/GREEN/native assertion phases and Kotlin RED/GREEN/unit/build evidence,
 plus a later bounded K1 device/recipe/maintenance cycle with owned cleanup and
 reopened evidence. Full eight-workflow adherence, native todo behavior,
@@ -94,7 +94,7 @@ four-domain feature completeness, compaction/general persistence and the clean
 generated-recipe cycle remain incomplete. Historical failures, native results and target limits
 remain in [support](support.md) and the [evidence index](evidence-index.md).
 
-The later [repaired schema probes](rc2-host-validation.md#repaired-schema-probes)
+The later repaired schema probes
 passed six unique cases and 36 copied steps per host, with actual scoped source
 reads. They used corrected uncommitted plugin bytes and a revised prompt schema;
 all 79 plugin fingerprints remained unchanged during the probes. This establishes

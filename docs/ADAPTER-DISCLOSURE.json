@@ -123,7 +123,7 @@
       "sha256": "2b022e09b00727d9ace0a7c6be32d67d6b2c6782c25c1094300c4c118df0ffa5",
       "disposition": "replaced",
       "reason": "The pstack 0.15.25 merge registers four more user-only skills (hugues-help, in-your-own-words, ketchup, sharpen), so the registered top-level count moves from 50 to 54. hStack also bundles deslop, a copy of Cursor's cursor-team-kit skill that is not part of pstack, so the registered count moves from 54 to 55. Bundling control-cli and control-ui from the same Cursor pin brings the current count to 57. Issue #105 adds two hStack-authored mobile language baselines, bringing the candidate to 59.",
-      "replacement": "All 59 top-level skills are registered, including automate-me, make-bot-ui and\ntypescript-best-practices."
+      "replacement": "All 67 top-level skills are registered, including automate-me, make-bot-ui and\ntypescript-best-practices."
     },
     {
       "paragraph": 7,

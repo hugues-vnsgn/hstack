@@ -14,8 +14,8 @@ reverses that: it returns to pstack's own router design, where only
 `poteto-mode` (here `hugues-mode`) was model-invocable and read every other
 skill as a file. At the 0.15.25 pin `poteto-mode` is manual-only too, so
 `hugues-mode` is user-only ([ADR 0003](../adr/0003-hugues-mode-is-user-only.md)). Only `setup-hstack` stays
-model-invocable now; the other 64 bundled skills are user-only (59 from pstack, three from Cursor's
-`cursor-team-kit`, and the two hStack-authored Swift and Kotlin baselines), which is the host invocation table's `user_only` list in [consolidation.json](consolidation.json).
+model-invocable now; the other 66 bundled skills are user-only (59 from pstack, three from Cursor's
+`cursor-team-kit`, and the four hStack-authored Swift, Kotlin, Rust and SQL baselines), which is the host invocation table's `user_only` list in [consolidation.json](consolidation.json).
 The invocation-exposure change moves no upstream responsibility or destination.
 Issue #105 adds hStack-authored mobile baselines in the separate authored inventory.
 Its conditional native-forensics pointer changes that playbook's disposition to
@@ -238,7 +238,7 @@ Their 551-file, 573-file, 200-file, 169-file, 161-file and 158-file pins and led
 The 554 responsibilities at 0.15.48 remain in
 [baseline-dispositions.json](baseline-dispositions.json); the current ledger
 retains their `earlier_proposal` fields and the previous decisions for the
-13 changed files. Current decisions follow [the revised plan](../PLAN.md).
+13 changed files. Current decisions follow the revised plan.
 The inaccessible prototype ZIP contributes no rows or implementation claims.
 
 Each row distinguishes its decision (`port verbatim`, `port with adaptation`,

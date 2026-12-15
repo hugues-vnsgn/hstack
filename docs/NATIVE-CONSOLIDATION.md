@@ -49,7 +49,7 @@ with `poteto-mode` the one exception. At 0.15.25, 53 of 54 are manual-only and
 only upstream's setup skill is model-invocable; at 0.15.32, 0.15.36 and 0.15.43 that holds for 57 of 58, at 0.15.48 for 58 of 59, and at 0.15.51 for 59 of 60. hStack restores that design instead of the earlier native
 table that made 46 skills model-invocable: only `setup-hstack` is
 model-invocable now, so only its description enters startup context on Claude
-Code. The other 64 bundled skills, including `hugues-mode` ([ADR 0003](adr/0003-hugues-mode-is-user-only.md)), `deslop`, `control-cli` and `control-ui`, are user-only; the
+Code. The other 66 bundled skills, including `hugues-mode` ([ADR 0003](adr/0003-hugues-mode-is-user-only.md)), `deslop`, `control-cli` and `control-ui`, are user-only; the
 owner can still type any of them by name, and the mode reaches each one as its
 router's reference: the agent reads its SKILL.md in full with the host's own
 file-read tool instead of invoking it natively. The installed helper takes no
@@ -71,7 +71,7 @@ The shared contract now loads specialized adapter references only before their
 named phases. Mobile applicability is a small separate entry; explicit mobile
 work must load the complete mobile rules before routing or execution. The partition
 receipt accounts for every prior adapter requirement as kept, replaced or removed,
-with a recorded reason for each change. See [progressive disclosure](CONTEXT-FOOTPRINT.md)
+with a recorded reason for each change. See progressive disclosure
 for the partition and comparable required-read inventories.
 
 The installed `read-workflow` helper refuses every `SKILL.md`, bundled or not,
@@ -138,7 +138,7 @@ setup description named the native model-role file. Workflow bodies
 excluding frontmatter changed only where nine skills replaced Cursor
 model-role wiring. These were source budgets, not actual startup exposure,
 full execution cost or runtime savings, and they predate PR 1's restoration
-of upstream's user-only tiering; see [context footprint](CONTEXT-FOOTPRINT.md)
+of upstream's user-only tiering; see context footprint
 and [the budget record](CONTEXT-BUDGET.json) for current figures.
 
 Live Codex invocation, disabled-skill and planning behavior remain UNVERIFIED

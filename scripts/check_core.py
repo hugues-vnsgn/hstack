@@ -494,7 +494,7 @@ def adapter_errors(texts):
                      'Supply absolute paths',
                      '`Comment Sicko` to `hugues-comment-sicko`',
                      'Do not substitute a generic worker without those rules',
-                     'All 59 top-level skills are registered',
+                     f'All {len(USER_ONLY) + 1} top-level skills are registered',
                      'also for `generalPurpose` without `readonly`', 'Do not replace these workers with `hugues-agent`',
                      'Registration grants no permission to process personal transcripts',
                      'TypeScript paths remain `**/*.ts` and `**/*.tsx`',
@@ -687,20 +687,6 @@ def principle_entry_names(index):
     return names
 
 
-def current_document_errors(texts):
-    errors = []
-    plan = texts['docs/PLAN.md']
-    guide = texts['docs/upstream/README.md'].split('# Upstream sync', 1)[0]
-    for name, text, count in [('docs/PLAN.md', plan, 50), ('docs/upstream/README.md', guide, 54)]:
-        if not all(marker in text for marker in [f'all {count} top-level skills', 'both upstream agents']):
-            errors.append(name + ': incomplete current inventory')
-        if re.search(r'(?:47|three excluded|families inactive)', text, re.I):
-            errors.append(name + ': stale current exclusions')
-    if '9 October, GMT+7' not in plan:
-        errors.append('docs/PLAN.md: changed original deadline')
-    return errors
-
-
 def mobile_route_errors(texts):
     errors = []
     for name, text in texts.items():
@@ -788,7 +774,8 @@ def check(root=ROOT):
             require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(root),
                     'missing/unsafe canonical destination')
             require(hashlib.sha256(path.read_bytes()).hexdigest() == row['destination_sha256'],
-                    'canonical destination bytes differ: ' + row['destination'])
+                    'canonical destination bytes differ: ' + row['destination']
+                    + '; review the edit, then run python3 scripts/seal_payload.py --accept ' + row['destination'])
             require(stat.S_IMODE(path.stat().st_mode) == row['source_mode'], 'canonical source mode differs')
     names = {ALIASES.get(Path(name).parts[2], Path(name).parts[2]) for name in expected
              if len(Path(name).parts) == 4 and name.endswith('/SKILL.md')}
@@ -877,7 +864,8 @@ def check(root=ROOT):
         if path.is_file():
             installed[relative] = {'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
                                    'mode': stat.S_IMODE(path.stat().st_mode)}
-    require(installed == receipt['installed_files'], 'installed inventory/bytes/mode differs')
+    require(installed == receipt['installed_files'], 'installed inventory/bytes/mode differs; after an intentional edit under plugin/, '
+            'run python3 scripts/seal_payload.py')
     # Both hook scripts run from a command hook, so they must stay executable.
     # The manifest is data, so it must not be.
     require(installed['hooks/host-detect.sh']['mode'] == 0o755,

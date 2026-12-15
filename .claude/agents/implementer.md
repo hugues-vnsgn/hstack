@@ -3,7 +3,6 @@ name: implementer
 description: Builds exactly one Issue test-first inside a worktree it is handed, on any stack, commits there, and returns a fixed-format report. Requires a brief carrying an absolute worktree path, and is dispatched by /implement-delegate; do not choose it for work that arrives without such a brief.
 model: inherit
 skills:
-  - tdd
   - implementing-an-issue
 hooks:
   PreToolUse:

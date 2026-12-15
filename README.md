@@ -288,7 +288,6 @@ required native runtime proof.
 
 ## Reference and maintenance
 
-- [Daily workflow](docs/WORKFLOW.md)
 - [Maintainer reference](docs/MAINTAINER-GUIDE.md)
 - [Native consolidation and migration](docs/NATIVE-CONSOLIDATION.md)
 - [Source and workflow contracts](docs/CORE-RESTORATION.md)
@@ -297,17 +296,8 @@ required native runtime proof.
 - [Orca coordinator page](plugin/adapters/hosts/orca.md)
 - [Orca bot page](plugin/adapters/hosts/orca-bot.md) and its [bot kit](docs/orca-bots.md)
 
-To check a source checkout, run these commands from the hstack folder:
-
-```sh
-python3 -m unittest discover -s tests -v
-./scripts/check-plugin.sh
-python3 scripts/check_core.py
-python3 scripts/upstream-diff.py check
-python3 scripts/check_whitespace.py
-```
-
-[Source maintenance CI](.github/workflows/maintenance.yml) runs these commands on
+To check a source checkout, run `./scripts/check-all.sh` from the hstack folder.
+[Source maintenance CI](.github/workflows/maintenance.yml) runs the same script on
 pull requests and pushes to main. Native host and device proofs run separately.
 
 The 0.1.0 release and its evidence remain available. Its frozen tests are historical coverage, separate from the current adapter tests. Forked under MIT. See the [upstream notice](UPSTREAM-LICENSE), the Cursor notices shipped with [deslop](plugin/skills/deslop/LICENSE), [control-cli](plugin/skills/control-cli/LICENSE) and [control-ui](plugin/skills/control-ui/LICENSE), and the [upstream pin and ledger](docs/upstream/README.md). The UI adapter's references adapt emilkowalski/skills under MIT, and their [notice](plugin/adapters/ui-LICENSE) ships with the adapter.

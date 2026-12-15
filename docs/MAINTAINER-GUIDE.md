@@ -62,14 +62,10 @@ For planning and cleanup, use the [installed host commands](../plugin/adapters/h
 Edit canonical skills or owned adapters, then run `python3 scripts/seal_payload.py`, naming each changed canonical file with `--accept <repository path>`, and update retained-source receipts for affected files. Review these changes and run all checks; sealing is not behavioral approval. The upstream archive is immutable provenance. `render_core.py` is retired. Mobile redesign remains separate from this consolidation.
 
 ```sh
-python3 -m unittest discover -s tests -v
-./scripts/check-plugin.sh
-python3 scripts/check_core.py
-python3 scripts/upstream-diff.py check
-python3 scripts/check_whitespace.py
+./scripts/check-all.sh
 ```
 
-Source checks verify all 169 archived upstream files against the Git snapshot, then check canonical mappings, installed inventory, modes, hashes and workflow boundaries. Development tests cover source, phases/cardinality/fallback, active wiring, bounded overrides and helpers. Installed adapter tests use external disposable consumer directories and synthetic native transcripts. Frozen release tests cover historical contracts only; [test accounting](TEST-COVERAGE.md) separates these roots. Passing static checks cannot attest to unrun host/mobile journeys.
+Source checks verify all 643 archived upstream files against the Git snapshot, then check canonical mappings, installed inventory, modes, hashes and workflow boundaries. Development tests cover source, phases/cardinality/fallback, active wiring, bounded overrides and helpers. Installed adapter tests use external disposable consumer directories and synthetic native transcripts. Frozen release tests cover historical contracts only; [test accounting](TEST-COVERAGE.md) separates these roots. Passing static checks cannot attest to unrun host/mobile journeys.
 
 To release, merge the version bump and `docs/RELEASE-<version>.md` to `main`, then run the [Release workflow](../.github/workflows/release.yml) from the Actions tab with that version. It checks that all five manifests carry the version and the notes file exists, then creates the annotated `v<version>` tag on `main` and publishes the GitHub release from the notes file. It refuses a tag that already exists.
 

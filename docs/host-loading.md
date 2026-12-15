@@ -34,7 +34,7 @@ Invoking the probe through the Skill tool was rejected because the skill uses
 Record the host version, plugin Git SHA,
 argv, exit code, and full reply in an evidence folder outside this repository.
 The WP1 probe reply contained the two fixed lines documented in
-[WP1 validation](wp1-validation.md). WP2 replaces that probe with the router. A model that merely repeats
+WP1 validation. WP2 replaces that probe with the router. A model that merely repeats
 a token from the user prompt has not proved skill discovery: invoke the skill
 by name without supplying the token or its body.
 
@@ -63,7 +63,7 @@ Grep tools, no persistence, strict empty MCP configuration, and per-invocation
 normal hook and execution policy for implementation or command-running sessions;
 these probes supply no authority to disable those controls. Record argv, settings
 sources, tool availability and actual invocation response separately from the
-candidate's content. See [verification continuation](verification-continuation.md)
+candidate's content. See verification continuation
 for that historical full-cycle gap and the [current evidence index](evidence-index.md)
 for the later applied cycle and its remaining limits.
 
@@ -170,10 +170,10 @@ The owner subsequently authorized Claude Code review. Claude Code 2.1.286 with
 `claude-opus-5-5` completed a static code review of that head in plan permission
 mode using only Read, Glob and Grep. This review did not load the plugin, invoke
 its router or execute a worker. Record code review separately from routing and
-runtime checks; see the [review audit](reviews/wp2-claude-review.md).
+runtime checks; see the review audit.
 
-See [WP1 validation](wp1-validation.md) for historical evidence and incomplete
-initial probe attempts, and [WP2 validation](wp2-validation.md) for current
+See WP1 validation for historical evidence and incomplete
+initial probe attempts, and WP2 validation for current
 acceptance boundaries.
 
 ## Historical RC1 probes
@@ -230,8 +230,8 @@ cycle and persistence remain unrun.
 All 54 plugin file fingerprints and both user-settings hashes matched before
 and after on exact RC1 plugin bytes at `21a82942019292f7212ff1185e9ef187ac96e86d`.
 The RC2 package has 79 plugin files and changed mode/playbook bodies. These
-RC1 probes cover only their original revision. The [RC validation receipt](rc-validation.md)
-binds that historical packet; later [RC2 host observations](rc2-host-validation.md)
+RC1 probes cover only their original revision. The RC validation receipt
+binds that historical packet; later RC2 host observations
 record native Claude loading, manual Codex previews, bounded synthetic work and
 fresh lane-evidence probes. Full eight-workflow adherence and mobile execution
 remain unrun. Record final-head checks and independent review separately in the
@@ -252,14 +252,14 @@ separates platform, language, framework/shared ownership and affected target.
 Six fresh cases on baseline and candidate bytes used the same structured prompt,
 with scoped fixture-source reads where permitted. Each host copied all 36
 `build-doctor` steps exactly. Candidate language/lane observations and strict
-comparison mismatches are recorded separately in the [RC2 receipt](rc2-host-validation.md#lane-evidence-probes).
+comparison mismatches are recorded separately in the RC2 receipt.
 A formatted response and static contract checks do not establish general model
 compliance or authorize consumer execution.
 
 Fresh repaired schema probes on corrected, uncommitted plugin bytes each passed
 six unique cases and 36 copied steps. The prompt added a target-component/evidence
 schema and canonical lane format; fixture expectations and declaration metadata
-were withheld. The [repaired receipt](rc2-host-validation.md#repaired-schema-probes)
+were withheld. The repaired receipt
 binds all 79 plugin fingerprints and actual fixture reads. These planning-only
 results used a different protocol from the initial probes. Full workflow
 adherence, native mobile execution and general host reliability remain unproven.
