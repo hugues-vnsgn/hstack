@@ -35,7 +35,17 @@ class WorktreeScript(unittest.TestCase):
         return subprocess.run(['sh', str(ROOT / 'scripts/worktree.sh'), *args], cwd=cwd or self.repo, text=True,
                               capture_output=True)
 
-    def test_a_new_branch_lands_beside_the_repository_on_origin_main_with_no_upstream(self):
+    def push_from_elsewhere(self, branch, body):
+        other = self.repo.parent / 'other'
+        if not other.exists():
+            git(self.repo.parent, 'clone', '-q', str(self.origin), str(other))
+        git(other, 'checkout', '-q', '-B', branch, 'origin/main')
+        (other / 'file').write_text(body)
+        git(other, 'commit', '-q', '-am', body.strip())
+        git(other, 'push', '-q', 'origin', branch)
+
+    def test_a_new_branch_lands_beside_the_repository_on_fetched_origin_main_with_no_upstream(self):
+        self.push_from_elsewhere('main', 'pushed by someone else\n')
         (self.repo / 'file').write_text('local only\n')
         git(self.repo, 'commit', '-q', '-am', 'unpushed')
         result = self.run_script('feat/first-task')
@@ -43,7 +53,7 @@ class WorktreeScript(unittest.TestCase):
         path = Path(result.stdout.strip())
         self.assertEqual(path, Path(str(self.repo) + '.worktrees') / 'feat/first-task')
         self.assertEqual(git(path, 'branch', '--show-current').stdout.strip(), 'feat/first-task')
-        self.assertEqual((path / 'file').read_text(), 'one\n')
+        self.assertEqual((path / 'file').read_text(), 'pushed by someone else\n')
         self.assertNotEqual(git(path, 'rev-parse', '--abbrev-ref', 'feat/first-task@{upstream}').returncode, 0)
 
     def test_a_held_branch_prints_its_worktree_from_any_checkout(self):
@@ -51,11 +61,32 @@ class WorktreeScript(unittest.TestCase):
         again = self.run_script('fix/held', cwd=first)
         self.assertEqual((again.returncode, again.stdout.strip()), (0, first))
 
-    def test_an_existing_branch_without_a_worktree_is_attached(self):
+    def test_an_existing_branch_without_a_worktree_is_attached_where_it_stands(self):
+        (self.repo / 'file').write_text('waiting work\n')
+        git(self.repo, 'commit', '-q', '-am', 'waiting')
         git(self.repo, 'branch', 'feat/waiting')
+        git(self.repo, 'reset', '-q', '--hard', 'origin/main')
         result = self.run_script('feat/waiting')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(git(result.stdout.strip(), 'branch', '--show-current').stdout.strip(), 'feat/waiting')
+        path = Path(result.stdout.strip())
+        self.assertEqual(path, Path(str(self.repo) + '.worktrees') / 'feat/waiting')
+        self.assertEqual((path / 'file').read_text(), 'waiting work\n')
+
+    def test_a_branch_that_exists_only_on_origin_keeps_its_pushed_work(self):
+        self.push_from_elsewhere('fix/pushed', 'pushed fix\n')
+        result = self.run_script('fix/pushed')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        path = Path(result.stdout.strip())
+        self.assertEqual((path / 'file').read_text(), 'pushed fix\n')
+        self.assertEqual(git(path, 'rev-parse', '--abbrev-ref', 'fix/pushed@{upstream}').stdout.strip(),
+                         'origin/fix/pushed')
+
+    def test_a_worktree_deleted_by_hand_is_made_again(self):
+        first = Path(self.run_script('feat/gone').stdout.strip())
+        shutil.rmtree(first)
+        again = self.run_script('feat/gone')
+        self.assertEqual((again.returncode, again.stdout.strip()), (0, str(first)), again.stderr)
+        self.assertTrue((first / 'file').is_file())
 
     def test_a_parallel_writer_branches_from_the_named_base(self):
         owner = Path(self.run_script('feat/owner').stdout.strip())
@@ -66,7 +97,7 @@ class WorktreeScript(unittest.TestCase):
         self.assertEqual((Path(result.stdout.strip()) / 'file').read_text(), 'two\n')
 
     def test_other_branch_names_are_refused_before_anything_is_created(self):
-        for name in ('main', 'agent/1-x', 'feat/Upper', 'feat/', 'docs/x', 'feat/a_b', 'feat/a/b'):
+        for name in ('main', 'agent/1-x', 'feat/Upper', 'feat/', 'docs/x', 'feat/a_b', 'feat/a/b', 'feat/a\nfix/b'):
             with self.subTest(name=name):
                 result = self.run_script(name)
                 self.assertEqual(result.returncode, 2)
@@ -107,12 +138,14 @@ class DocsCheck(unittest.TestCase):
     def test_a_quoted_fact_that_drifts_from_its_source_is_rejected(self):
         self.write('docs/upstream/pin.json', json.dumps({'version': '0.15.51', 'file_count': 643, 'revision': 'abc'}))
         self.write('plugin/.claude-plugin/plugin.json', json.dumps({'version': '1.2.3'}))
+        self.write('docs/upstream/consolidation.json', json.dumps(
+            {'public_skills': ['one', 'two'], 'external_skills': {}, 'authored_skills': ['two']}))
         self.write('plugin/skills/one/SKILL.md', '---\nname: one\n---\n')
         self.write('plugin/skills/two/SKILL.md', '---\nname: two\ndisable-model-invocation: true\n---\n')
-        self.write('README.md', 'The pin is upstream 0.15.51 and the skill count is 2.\n')
+        self.write('README.md', "The pin is upstream 0.15.51 and the skill count is 2. Both of hStack's 2 names.\n")
         self.write('docs/DEVELOPER-GUIDE.md', '# Use hStack 1.2.3\n\nThis guide is for version 1.2.3.\n')
         self.assertEqual(check_docs.fact_errors(self.root), [])
-        self.write('README.md', 'The pin is upstream 0.15.48 and the skill count is 3.\n')
+        self.write('README.md', "The pin is upstream 0.15.48 and the skill count is 3. Both of hStack's 2 names.\n")
         self.write('docs/DEVELOPER-GUIDE.md', '# Use hStack 1.2.3\n')
         errors = check_docs.fact_errors(self.root)
         self.assertEqual(len(errors), 3, errors)
@@ -143,6 +176,19 @@ class DocsCheck(unittest.TestCase):
         self.assertEqual(check_docs.accounting(self.root, per)[0], [])
         per['test_new'] = 2
         self.assertIn('no accounting row names test_new', check_docs.accounting(self.root, per)[0][0])
+
+    def test_a_table_that_counts_a_module_twice_is_reported_and_left_alone(self):
+        table = ('**9 top-level unittest cases**\n\n| Group | Collected cases | Evidence |\n|---|---:|---|\n'
+                 '| Current first | 1 | test_a; shares fixtures with nothing |\n'
+                 '| Current second | 1 | test_b (1), test_a (1) |\n| Current stale | 1 | test_gone; removed |\n'
+                 '| Total collected | 9 | All |\n\n9 Python cases.\n')
+        self.write(check_docs.COVERAGE, table)
+        self.write(check_docs.CORE, 'The current candidate collects 9 tests.\n')
+        errors, coverage, core = check_docs.accounting(self.root, collections.Counter(test_a=2, test_b=3, test_ab=1))
+        self.assertEqual(errors, [f'{check_docs.COVERAGE}: test_a is counted in 2 rows',
+                                  f'{check_docs.COVERAGE}: names test_gone, which collects no tests',
+                                  f'{check_docs.COVERAGE}: no accounting row names test_ab; add one row per new test module'])
+        self.assertEqual((coverage, core), (table, 'The current candidate collects 9 tests.\n'))
 
     def test_an_instruction_that_names_a_missing_path_or_skill_is_rejected(self):
         self.write('scripts/real.sh', '')

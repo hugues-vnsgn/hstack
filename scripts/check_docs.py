@@ -33,17 +33,23 @@ REPO_PATH = re.compile(r'`((?:scripts|docs|plugin|tests|provenance|\.claude|\.gi
 
 
 def facts(root):
-    """Each (file, pattern, expected value) names one sentence that quotes a fact held elsewhere."""
+    """Each (file, pattern, expected value) names one sentence that quotes a fact held elsewhere.
+    The list is the coverage: a sentence that is not listed here is not checked."""
     pin = json.loads((root / 'docs/upstream/pin.json').read_text())
     version = json.loads((root / 'plugin/.claude-plugin/plugin.json').read_text())['version']
     skills = len(list((root / 'plugin/skills').glob('*/SKILL.md')))
     invocable = sum(1 for path in (root / 'plugin/skills').glob('*/SKILL.md')
                     if not re.search(r'^disable-model-invocation:\s*true\s*$', path.read_text().split('---', 2)[1], re.M))
+    receipt = json.loads((root / 'docs/upstream/consolidation.json').read_text())
+    upstream_skills = len(receipt['public_skills']) - len(receipt['external_skills']) - len(receipt['authored_skills'])
     files, pinned = str(pin['file_count']), pin['version']
     return [
         ('README.md', r'The pin is upstream (\S+) and', pinned),
         ('README.md', r'the skill count is (\d+)\.', str(skills)),
+        ('README.md', r"of hStack's (\d+)\b", str(skills)),
         ('plugin/README.md', r'^- (\d+) skills\.', str(skills)),
+        ('docs/TEST-COVERAGE.md', r'compare all (\d+) public names', str(skills)),
+        ('docs/upstream/README.md', r'retain all (\d+) top-level skills', str(upstream_skills)),
         ('plugin/adapters/host-special-skills.md', r'All (\d+) top-level skills are registered', str(skills)),
         ('docs/upstream/README.md', r'^All (\d+) pstack \S+ source files', files),
         ('docs/upstream/README.md', r'^All \d+ pstack (\S+) source files', pinned),
@@ -89,32 +95,42 @@ def collected(root):
     return per
 
 
+def row_modules(rows, current):
+    """Map each accounting row to the test modules it counts, from its own Evidence cell only."""
+    assigned = {}
+    for group, _, evidence in rows:
+        counted = [module for module, _ in MODULE_COUNT.findall(evidence)]
+        lead = re.match(r'(test_\w+)(?: and (test_\w+))?;', evidence)
+        assigned[group] = counted or ROW_MODULES.get(group) or [m for m in (lead.groups() if lead else ()) if m]
+    if REMAINDER_ROW in assigned:
+        taken = {module for group, modules in assigned.items() if group != REMAINDER_ROW for module in modules}
+        assigned[REMAINDER_ROW] = sorted({module for module, _ in MODULE_COUNT.findall(current)} - taken)
+    return assigned
+
+
 def accounting(root, per):
-    """Return (errors, corrected coverage text, corrected core text)."""
+    """Return (errors, corrected coverage text, corrected core text). A table whose rows do not
+    split the collected modules one to one is reported and left as it is."""
     coverage, core = (root / COVERAGE).read_text(), (root / CORE).read_text()
     current, marker, history = coverage.partition(HISTORY_STARTS)
-    total, errors = sum(per.values()), []
-    fixed = MODULE_COUNT.sub(lambda m: f'{m[1]} ({per[m[1]]})' if m[1] in per else m[0], current)
-    rows = [row for row in ROW.findall(fixed) if row[0] != 'Total collected']
-    named = set(MODULE_COUNT.findall(fixed) and [m for m, _ in MODULE_COUNT.findall(fixed)])
-    elsewhere = ''.join(evidence for group, _, evidence in rows if group != REMAINDER_ROW)
-    for group, count, evidence in rows:
-        lead = re.match(r'(test_\w+)(?: and (test_\w+))?;', evidence)
-        modules = ROW_MODULES.get(group) or [m for m in (lead.groups() if lead else ()) if m]
-        modules = [m for m in sorted(named) if m in evidence] or modules
-        if group == REMAINDER_ROW:
-            modules = [m for m in sorted(named) if m not in elsewhere]
-        named.update(modules)
-        if not modules:
-            errors.append(f'{COVERAGE}: row "{group}" names no test module')
-            continue
-        actual = sum(per[m] for m in modules)
-        fixed = fixed.replace(f'| {group} | {count} |', f'| {group} | {actual} |')
-        fixed = re.sub(r'The \d+ historical modules are', f'The {actual} historical modules are', fixed) \
-            if group == REMAINDER_ROW else fixed
-    missing = sorted(set(per) - named)
+    rows = [row for row in ROW.findall(current) if row[0] != 'Total collected']
+    assigned = row_modules(rows, current)
+    owners = collections.Counter(module for modules in assigned.values() for module in modules)
+    errors = [f'{COVERAGE}: row "{group}" names no test module' for group, modules in assigned.items() if not modules]
+    errors += [f'{COVERAGE}: {module} is counted in {count} rows' for module, count in sorted(owners.items()) if count > 1]
+    errors += [f'{COVERAGE}: names {module}, which collects no tests' for module in sorted(set(owners) - set(per))]
+    missing = sorted(set(per) - set(owners))
     if missing:
         errors.append(f'{COVERAGE}: no accounting row names {", ".join(missing)}; add one row per new test module')
+    if errors:
+        return errors, coverage, core
+    total = sum(per.values())
+    fixed = MODULE_COUNT.sub(lambda m: f'{m[1]} ({per[m[1]]})', current)
+    for group, modules in assigned.items():
+        actual = sum(per[module] for module in modules)
+        fixed = re.sub(r'^(\| ' + re.escape(group) + r' \| )\d+( \|)', lambda m: f'{m[1]}{actual}{m[2]}', fixed, count=1, flags=re.M)
+        if group == REMAINDER_ROW:
+            fixed = re.sub(r'The \d+ historical modules are', f'The {actual} historical modules are', fixed)
     texts = {COVERAGE: fixed + marker + history, CORE: core}
     for name, pattern in TOTALS:
         texts[name], hits = re.subn(pattern, lambda m: f'{m[1]}{total}{m[3]}', texts[name], count=1)
@@ -127,6 +143,16 @@ def accounting(root, per):
 
 
 def reference_errors(root):
+    listing = subprocess.run(['git', 'ls-files', '-z'], cwd=root, capture_output=True, text=True)
+    # Judge by what git tracks: an untracked local copy must not hide a path a clone will lack.
+    tracked = set(listing.stdout.split('\0')) if listing.returncode == 0 and listing.stdout else None
+
+    def present(target):
+        if tracked is None:
+            return (root / target).exists()
+        target = target.rstrip('/')
+        return target in tracked or any(name.startswith(target + '/') for name in tracked)
+
     errors = []
     for pattern in INSTRUCTIONS:
         for path in sorted(root.glob(pattern)):
@@ -135,13 +161,13 @@ def reference_errors(root):
             for target in REPO_PATH.findall(text):
                 target = target.rstrip('.,;:)').split('#')[0].split(':')[0]
                 ignored = subprocess.run(['git', 'check-ignore', '-q', target], cwd=root, capture_output=True)
-                if not (root / target).exists() and ignored.returncode != 0:
+                if not present(target) and ignored.returncode != 0:
                     errors.append(f'{name}: names `{target}`, which does not exist')
             if name.startswith('.claude/agents/'):
                 front = text.split('---', 2)[1] if text.startswith('---') else ''
                 block = re.search(r'^skills:\n((?:\s+- .+\n)+)', front, re.M)
                 for skill in re.findall(r'- (\S+)', block[1] if block else ''):
-                    if not (root / '.claude/skills' / skill / 'SKILL.md').is_file():
+                    if not present(f'.claude/skills/{skill}/SKILL.md'):
                         errors.append(f'{name}: preloads the skill `{skill}`, which this repository does not track')
     return errors
 

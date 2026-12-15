@@ -19,7 +19,7 @@ domain and target. Write anything unobserved as a gap.
 
 Every task that edits files runs in its own worktree on its own branch, and the primary
 checkout stays on `main`. Enter one with `cd "$(scripts/worktree.sh feat/<slug>)"`, or
-`fix/<slug>` for a defect fix. If your host already put you in a linked worktree, keep
+`fix/<slug>` for a defect fix; it lands beside the repository, never inside it. If your host already put you in a linked worktree, keep
 it and name its branch the same way. A parallel writer gets
 `scripts/worktree.sh <your-branch>-<n> <your-branch>`. Read-only tasks stay where they are.
 
