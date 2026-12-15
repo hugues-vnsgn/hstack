@@ -2,8 +2,8 @@
 
 The canonical mode still loads in full. Its native invocation, authority and
 routing rules remain mandatory. The shared adapter now requires its worker,
-helper, history/integration, TypeScript and publication references only before
-their named actions. A small mobile applicability file requires the complete
+helper, history/integration, TypeScript, Rust and publication references only
+before their named actions. A small mobile applicability file requires the complete
 mobile adapter before any explicit mobile task; non-mobile work stops at the
 applicability decision. This uses ordinary file reads, not a new native loader.
 
