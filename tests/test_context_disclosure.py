@@ -164,7 +164,7 @@ class ContextDisclosure(unittest.TestCase):
         # is the other half of the move, and the review that asked for it
         # required that restoration verbatim. The budget is a project-set
         # context budget, not a host limit, and it has moved before.
-        self.assertLess(len(host.encode()) + len(mobile.encode()) - native_growth - translated_guidance, 6100)
+        self.assertLess(len(host.encode()) + len(mobile.encode()) - native_growth - translated_guidance, 6300)
         # The native-only set is named once, in host.md itself: hugues-mode and
         # setup-hstack are reached only by native invocation, with denials respected, and
         # a file read is no substitute. The user-only read is stated once too, beside the tier.

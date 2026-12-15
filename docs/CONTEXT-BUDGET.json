@@ -32,13 +32,13 @@
       "estimated_tokens_characters_divided_by_4": 6485.0
     },
     "candidate": {
-      "bytes": 19298,
-      "characters": 19260,
-      "estimated_tokens_characters_divided_by_4": 4815.0
+      "bytes": 19479,
+      "characters": 19441,
+      "estimated_tokens_characters_divided_by_4": 4860.25
     }
   },
   "native_frontmatter": {
-    "scope": "All 65 declared frontmatter blocks, an upper bound; actual native startup exposure is unknown. baseline and native_before cover the 50 skills declared at 0.2.0; candidate adds the 15 listed in added_after_release, which have no historical counterpart.",
+    "scope": "All 67 declared frontmatter blocks, an upper bound; actual native startup exposure is unknown. baseline and native_before cover the 50 skills declared at 0.2.0; candidate adds the 17 listed in added_after_release, which have no historical counterpart.",
     "baseline": {
       "bytes": 15764,
       "characters": 15761,
@@ -50,9 +50,9 @@
       "estimated_tokens_characters_divided_by_4": 3700.0
     },
     "candidate": {
-      "bytes": 17432,
-      "characters": 17431,
-      "estimated_tokens_characters_divided_by_4": 4357.75
+      "bytes": 17968,
+      "characters": 17967,
+      "estimated_tokens_characters_divided_by_4": 4491.75
     },
     "candidate_original_skills": {
       "bytes": 13535,
@@ -72,7 +72,9 @@
       "plugin/skills/maintain-formal-verification-skill/SKILL.md",
       "plugin/skills/no-prose/SKILL.md",
       "plugin/skills/reframe/SKILL.md",
+      "plugin/skills/rust-best-practices/SKILL.md",
       "plugin/skills/sharpen/SKILL.md",
+      "plugin/skills/sql-best-practices/SKILL.md",
       "plugin/skills/statechart/SKILL.md",
       "plugin/skills/swift-best-practices/SKILL.md"
     ],
@@ -130,9 +132,11 @@
       "plugin/skills/recall/SKILL.md",
       "plugin/skills/reflect/SKILL.md",
       "plugin/skills/reframe/SKILL.md",
+      "plugin/skills/rust-best-practices/SKILL.md",
       "plugin/skills/setup-hstack/SKILL.md",
       "plugin/skills/sharpen/SKILL.md",
       "plugin/skills/show-me-your-work/SKILL.md",
+      "plugin/skills/sql-best-practices/SKILL.md",
       "plugin/skills/statechart/SKILL.md",
       "plugin/skills/swarm/SKILL.md",
       "plugin/skills/swift-best-practices/SKILL.md",
@@ -461,9 +465,11 @@
         "plugin/skills/recall/agents/openai.yaml",
         "plugin/skills/reflect/agents/openai.yaml",
         "plugin/skills/reframe/agents/openai.yaml",
+        "plugin/skills/rust-best-practices/agents/openai.yaml",
         "plugin/skills/setup-hstack/agents/openai.yaml",
         "plugin/skills/sharpen/agents/openai.yaml",
         "plugin/skills/show-me-your-work/agents/openai.yaml",
+        "plugin/skills/sql-best-practices/agents/openai.yaml",
         "plugin/skills/statechart/agents/openai.yaml",
         "plugin/skills/swarm/agents/openai.yaml",
         "plugin/skills/swift-best-practices/agents/openai.yaml",
@@ -474,10 +480,10 @@
         "plugin/skills/unslop/agents/openai.yaml",
         "plugin/skills/why/agents/openai.yaml"
       ],
-      "unique_files": 65,
-      "bytes": 2794,
-      "characters": 2794,
-      "estimated_tokens_characters_divided_by_4": 698.5,
+      "unique_files": 67,
+      "bytes": 2880,
+      "characters": 2880,
+      "estimated_tokens_characters_divided_by_4": 720.0,
       "inputs": {
         "plugin/skills/architect/agents/openai.yaml": {
           "bytes": 43,
@@ -691,6 +697,10 @@
           "bytes": 43,
           "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
         },
+        "plugin/skills/rust-best-practices/agents/openai.yaml": {
+          "bytes": 43,
+          "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+        },
         "plugin/skills/setup-hstack/agents/openai.yaml": {
           "bytes": 42,
           "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935"
@@ -700,6 +710,10 @@
           "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
         },
         "plugin/skills/show-me-your-work/agents/openai.yaml": {
+          "bytes": 43,
+          "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+        },
+        "plugin/skills/sql-best-practices/agents/openai.yaml": {
           "bytes": 43,
           "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
         },
@@ -1134,9 +1148,11 @@
         "plugin/skills/recall/SKILL.md",
         "plugin/skills/reflect/SKILL.md",
         "plugin/skills/reframe/SKILL.md",
+        "plugin/skills/rust-best-practices/SKILL.md",
         "plugin/skills/setup-hstack/SKILL.md",
         "plugin/skills/sharpen/SKILL.md",
         "plugin/skills/show-me-your-work/SKILL.md",
+        "plugin/skills/sql-best-practices/SKILL.md",
         "plugin/skills/statechart/SKILL.md",
         "plugin/skills/swarm/SKILL.md",
         "plugin/skills/swift-best-practices/SKILL.md",
@@ -1147,10 +1163,10 @@
         "plugin/skills/unslop/SKILL.md",
         "plugin/skills/why/SKILL.md"
       ],
-      "unique_files": 65,
-      "bytes": 228657,
-      "characters": 228568,
-      "estimated_tokens_characters_divided_by_4": 57142.0,
+      "unique_files": 67,
+      "bytes": 237141,
+      "characters": 237052,
+      "estimated_tokens_characters_divided_by_4": 59263.0,
       "inputs": {
         "plugin/skills/architect/SKILL.md": {
           "bytes": 972,
@@ -1209,8 +1225,8 @@
           "sha256": "593ba1a5d99571745d7159a54e5e0a9f5367b82eecccfc66253bf33a8ef737b4"
         },
         "plugin/skills/hugues-help/SKILL.md": {
-          "bytes": 20548,
-          "sha256": "370a07b75ed07908bee5bef3429ab50c393457f31323b32bec2f4f60c47ea691"
+          "bytes": 20788,
+          "sha256": "ca887c945ae37f9fdd03da35f43797499343ce1b19e70139adcff5beeb5f47f2"
         },
         "plugin/skills/hugues-mode/SKILL.md": {
           "bytes": 11845,
@@ -1364,6 +1380,10 @@
           "bytes": 1580,
           "sha256": "be846487eaabb624763916b6ee16d565477e0479d59aabfcce1fff8bf05ca936"
         },
+        "plugin/skills/rust-best-practices/SKILL.md": {
+          "bytes": 4180,
+          "sha256": "9aa0482792095c8afe25b705feb4b9c22ab0f7cbe050fb45ac3bd0f74f929852"
+        },
         "plugin/skills/setup-hstack/SKILL.md": {
           "bytes": 16074,
           "sha256": "523e639b53596bbd20d061af1c15eca67f31cc1d050927851f227461d4f05bb6"
@@ -1375,6 +1395,10 @@
         "plugin/skills/show-me-your-work/SKILL.md": {
           "bytes": 6805,
           "sha256": "a597cea755d3877a8d9c718fa0f9ac80f3a892a367107fb6920f25f20f4baab7"
+        },
+        "plugin/skills/sql-best-practices/SKILL.md": {
+          "bytes": 4064,
+          "sha256": "d01304ae4b0b2648b1a9508bfc66cc82030d3a087fed3ee88dbae185be2d8eba"
         },
         "plugin/skills/statechart/SKILL.md": {
           "bytes": 13547,
@@ -1420,9 +1444,9 @@
       "estimated_tokens_characters_divided_by_4": 43821.5
     },
     "workflow_body_only_candidate": {
-      "bytes": 210835,
-      "characters": 210747,
-      "estimated_tokens_characters_divided_by_4": 52686.75
+      "bytes": 218771,
+      "characters": 218683,
+      "estimated_tokens_characters_divided_by_4": 54670.75
     },
     "mode_full_file": {
       "paths": [
@@ -1538,13 +1562,13 @@
           "plugin/skills/unslop/SKILL.md"
         ],
         "unique_files": 5,
-        "bytes": 25846,
-        "characters": 25808,
-        "estimated_tokens_characters_divided_by_4": 6452.0,
+        "bytes": 26027,
+        "characters": 25989,
+        "estimated_tokens_characters_divided_by_4": 6497.25,
         "inputs": {
           "plugin/adapters/host.md": {
-            "bytes": 6909,
-            "sha256": "05f36f6fc28c4a19f9fc81c70067058315807b9cc7e1ef531398b6c3357d12ea"
+            "bytes": 7090,
+            "sha256": "8d11168b9e5c3c71f34357d39eb405d640f88c91b4bf92c0d9c54e35b916dc9c"
           },
           "plugin/adapters/mobile.md": {
             "bytes": 544,
@@ -1651,17 +1675,17 @@
             "plugin/skills/hugues-mode/SKILL.md"
           ],
           "unique_files": 5,
-          "bytes": 33979,
-          "characters": 33941,
-          "estimated_tokens_characters_divided_by_4": 8485.25,
+          "bytes": 34160,
+          "characters": 34122,
+          "estimated_tokens_characters_divided_by_4": 8530.5,
           "inputs": {
             "plugin/adapters/host-workers.md": {
               "bytes": 12204,
               "sha256": "81bb0856008bd14ed3244563729d0cd37d82dd8d4b5b41abd0ea5331e5340eb3"
             },
             "plugin/adapters/host.md": {
-              "bytes": 6909,
-              "sha256": "05f36f6fc28c4a19f9fc81c70067058315807b9cc7e1ef531398b6c3357d12ea"
+              "bytes": 7090,
+              "sha256": "8d11168b9e5c3c71f34357d39eb405d640f88c91b4bf92c0d9c54e35b916dc9c"
             },
             "plugin/adapters/mobile.md": {
               "bytes": 544,
@@ -2040,9 +2064,9 @@
           "plugin/skills/why/SKILL.md"
         ],
         "unique_files": 29,
-        "bytes": 78576,
-        "characters": 78535,
-        "estimated_tokens_characters_divided_by_4": 19633.75,
+        "bytes": 78757,
+        "characters": 78716,
+        "estimated_tokens_characters_divided_by_4": 19679.0,
         "inputs": {
           "plugin/adapters/host-publication.md": {
             "bytes": 1286,
@@ -2057,8 +2081,8 @@
             "sha256": "45c364c31b735934acfdb7a1f340ff4ad816f937df2c49a28a3e151dcec879fd"
           },
           "plugin/adapters/host.md": {
-            "bytes": 6909,
-            "sha256": "05f36f6fc28c4a19f9fc81c70067058315807b9cc7e1ef531398b6c3357d12ea"
+            "bytes": 7090,
+            "sha256": "8d11168b9e5c3c71f34357d39eb405d640f88c91b4bf92c0d9c54e35b916dc9c"
           },
           "plugin/adapters/mobile.md": {
             "bytes": 544,
@@ -2260,17 +2284,17 @@
             "plugin/skills/hugues-mode/SKILL.md"
           ],
           "unique_files": 5,
-          "bytes": 33979,
-          "characters": 33941,
-          "estimated_tokens_characters_divided_by_4": 8485.25,
+          "bytes": 34160,
+          "characters": 34122,
+          "estimated_tokens_characters_divided_by_4": 8530.5,
           "inputs": {
             "plugin/adapters/host-workers.md": {
               "bytes": 12204,
               "sha256": "81bb0856008bd14ed3244563729d0cd37d82dd8d4b5b41abd0ea5331e5340eb3"
             },
             "plugin/adapters/host.md": {
-              "bytes": 6909,
-              "sha256": "05f36f6fc28c4a19f9fc81c70067058315807b9cc7e1ef531398b6c3357d12ea"
+              "bytes": 7090,
+              "sha256": "8d11168b9e5c3c71f34357d39eb405d640f88c91b4bf92c0d9c54e35b916dc9c"
             },
             "plugin/adapters/mobile.md": {
               "bytes": 544,
@@ -2286,8 +2310,8 @@
             }
           },
           "mode_workers": 1,
-          "repeated_bytes_floor": 33979,
-          "repeated_estimated_tokens_floor": 8485.25
+          "repeated_bytes_floor": 34160,
+          "repeated_estimated_tokens_floor": 8530.5
         }
       },
       "complete_execution_tokens": null,
@@ -2770,9 +2794,9 @@
           "plugin/skills/unslop/SKILL.md"
         ],
         "unique_files": 40,
-        "bytes": 101399,
-        "characters": 101358,
-        "estimated_tokens_characters_divided_by_4": 25339.5,
+        "bytes": 101580,
+        "characters": 101539,
+        "estimated_tokens_characters_divided_by_4": 25384.75,
         "inputs": {
           "plugin/adapters/host-publication.md": {
             "bytes": 1286,
@@ -2791,8 +2815,8 @@
             "sha256": "45c364c31b735934acfdb7a1f340ff4ad816f937df2c49a28a3e151dcec879fd"
           },
           "plugin/adapters/host.md": {
-            "bytes": 6909,
-            "sha256": "05f36f6fc28c4a19f9fc81c70067058315807b9cc7e1ef531398b6c3357d12ea"
+            "bytes": 7090,
+            "sha256": "8d11168b9e5c3c71f34357d39eb405d640f88c91b4bf92c0d9c54e35b916dc9c"
           },
           "plugin/adapters/mobile.md": {
             "bytes": 544,
@@ -3044,17 +3068,17 @@
             "plugin/skills/hugues-mode/SKILL.md"
           ],
           "unique_files": 5,
-          "bytes": 33979,
-          "characters": 33941,
-          "estimated_tokens_characters_divided_by_4": 8485.25,
+          "bytes": 34160,
+          "characters": 34122,
+          "estimated_tokens_characters_divided_by_4": 8530.5,
           "inputs": {
             "plugin/adapters/host-workers.md": {
               "bytes": 12204,
               "sha256": "81bb0856008bd14ed3244563729d0cd37d82dd8d4b5b41abd0ea5331e5340eb3"
             },
             "plugin/adapters/host.md": {
-              "bytes": 6909,
-              "sha256": "05f36f6fc28c4a19f9fc81c70067058315807b9cc7e1ef531398b6c3357d12ea"
+              "bytes": 7090,
+              "sha256": "8d11168b9e5c3c71f34357d39eb405d640f88c91b4bf92c0d9c54e35b916dc9c"
             },
             "plugin/adapters/mobile.md": {
               "bytes": 544,
@@ -3070,8 +3094,8 @@
             }
           },
           "mode_workers": 8,
-          "repeated_bytes_floor": 271832,
-          "repeated_estimated_tokens_floor": 67882.0
+          "repeated_bytes_floor": 273280,
+          "repeated_estimated_tokens_floor": 68244.0
         }
       },
       "complete_execution_tokens": null,
@@ -3158,7 +3182,7 @@
       }
     }
   },
-  "public_skills": 65,
+  "public_skills": 67,
   "limits": [
     "No runtime host, tokenizer, prompt framing, cache or native invocation observation.",
     "Required transitive bundled reads are included for the stated scenarios even if invocation would hold.",
