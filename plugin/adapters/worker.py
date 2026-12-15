@@ -609,6 +609,8 @@ def format_tool_step(step: dict, cwd: str) -> Optional[str]:
     name = step.get("tool_name") or info.get("name") or "tool"
     if not isinstance(name, str) or not name or name == "finish":
         return None
+    if step.get("state") == "ERROR":
+        return f"[tool] {name} failed"
     params = info.get("parameters") if isinstance(info.get("parameters"), dict) else {}
     path_key = next((k for k in TOOL_PATH_KEYS if isinstance(params.get(k), str) and params[k]), None)
     base_path = display_path(params[path_key], cwd) if path_key else ""
@@ -680,7 +682,7 @@ class Progress:
             index = step.get("step_index")
             state = step.get("state")
             if index is not None:
-                if index in self.seen_tools:
+                if index in self.seen_tools and state != "ERROR":
                     return
                 self.seen_tools.add(index)
             elif state == "DONE" and self.unindexed_tool_active:
