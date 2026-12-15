@@ -535,6 +535,9 @@ def check_wait_job(raw: object) -> None:
     blank = [key for key in ("id", "out_dir") if not isinstance(raw[key], str) or not raw[key]]
     if blank:
         raise ValueError("job needs a non-empty string in " + ", ".join(blank))
+    if not Path(raw["out_dir"]).is_absolute():
+        raise ValueError(f"--wait needs an absolute out_dir, got {raw['out_dir']!r}: "
+                         "the runner and the waiter resolve a relative one against their own cwd")
     timeout_s = raw.get("timeout_s", 600)
     if isinstance(timeout_s, bool) or not isinstance(timeout_s, (int, float)) or timeout_s <= 0:
         raise ValueError("timeout_s must be a positive number")
