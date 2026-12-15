@@ -715,6 +715,7 @@ def hold_pane() -> None:
         previous = {signum: signal.signal(signum, stop_hold) for signum in FORWARDED}
     try:
         if is_tty(sys.stdin):
+            print("This pane stays open so you can read the run. Press Enter to close it.", flush=True)
             try:
                 sys.stdin.readline()
             except (EOFError, KeyboardInterrupt, OSError):
