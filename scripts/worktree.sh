@@ -24,16 +24,25 @@ held=$(git worktree list --porcelain | awk -v ref="branch refs/heads/$branch" '
   /^worktree / { tree = substr($0, 10) }
   $0 == ref { print tree }')
 if [ -n "$held" ]; then
+  if [ ! -d "$held" ]; then
+    echo "worktree.sh: $branch is registered at $held, which is gone and was not pruned; if it is locked, run git worktree unlock \"$held\" and retry" >&2
+    exit 1
+  fi
   echo "$held"
   exit 0
 fi
 if git show-ref --verify --quiet "refs/heads/$branch"; then
+  if [ "$#" -eq 2 ] && ! git merge-base --is-ancestor "$2" "$branch"; then
+    echo "worktree.sh: $branch already exists and does not contain $2; delete it or pick another name" >&2
+    exit 1
+  fi
   git worktree add "$path" "$branch" >&2
 elif [ "$#" -eq 2 ]; then
   git worktree add --no-track -b "$branch" "$path" "$2" >&2
 else
   git fetch origin >&2
-  if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+  # Ask origin itself: a remote-tracking ref can outlive a branch that was merged and deleted.
+  if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null 2>&1; then
     git worktree add --track -b "$branch" "$path" "origin/$branch" >&2
   else
     git worktree add --no-track -b "$branch" "$path" origin/main >&2
