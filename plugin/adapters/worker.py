@@ -775,7 +775,7 @@ def feed(process: subprocess.Popen, text: str) -> None:
     threading.Thread(target=write, daemon=True).start()
 
 
-def pump(stream: object, chunks: list, lock: threading.Lock,
+def pump(stream: object, chunks: list, lock: threading.Lock, stopped: threading.Event,
          on_chunk: Optional[Callable[[str], None]] = None) -> threading.Thread:
     decoder = codecs.getincrementaldecoder("utf-8")("replace")
     show = on_chunk
@@ -785,6 +785,8 @@ def pump(stream: object, chunks: list, lock: threading.Lock,
         if not text:
             return
         with lock:
+            if stopped.is_set():
+                return
             chunks.append(text)
         if show is not None:
             try:
@@ -814,14 +816,15 @@ def pump(stream: object, chunks: list, lock: threading.Lock,
 
 
 def wait(process: subprocess.Popen, timeout_s: float, stdin_text: Optional[str],
-         on_stdout: Optional[Callable[[str], None]] = None) -> tuple:
+         progress: Optional[Progress] = None) -> tuple:
     previous = forward_signals(process)
     deadline = time.monotonic() + timeout_s
     lock = threading.Lock()
+    stopped = threading.Event()
     out_chunks: list = []
     err_chunks: list = []
-    out_thread = pump(process.stdout, out_chunks, lock, on_stdout)
-    err_thread = pump(process.stderr, err_chunks, lock)
+    out_thread = pump(process.stdout, out_chunks, lock, stopped, progress.feed if progress is not None else None)
+    err_thread = pump(process.stderr, err_chunks, lock, stopped)
     exited = False
     try:
         if stdin_text is not None:
@@ -843,6 +846,12 @@ def wait(process: subprocess.Popen, timeout_s: float, stdin_text: Optional[str],
         drain_deadline = time.monotonic() + DRAIN_S
         for thread in (out_thread, err_thread):
             thread.join(timeout=max(0, drain_deadline - time.monotonic()))
+        stopped.set()
+        if progress is not None:
+            try:
+                progress.finish()
+            except Exception:
+                pass
         with lock:
             stdout, stderr = "".join(out_chunks), "".join(err_chunks)
         return (process.returncode if exited else None), stdout, stderr, not exited
@@ -862,13 +871,7 @@ def execute(job: Job, cmd: list, stdin_text: Optional[str], out_dir: Path,
     except OSError as error:
         code, stdout, stderr, timed_out = None, "", str(error), False
     else:
-        code, stdout, stderr, timed_out = wait(process, limit, stdin_text,
-                                               progress.feed if progress is not None else None)
-        if progress is not None:
-            try:
-                progress.finish()
-            except Exception:
-                pass
+        code, stdout, stderr, timed_out = wait(process, limit, stdin_text, progress)
     (out_dir / f"{job['id']}.raw.json").write_text(stdout, encoding="utf-8")
     (out_dir / f"{job['id']}.stderr.txt").write_text(stderr, encoding="utf-8")
     if timed_out:
