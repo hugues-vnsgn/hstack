@@ -50,7 +50,7 @@ claude --plugin-dir "/absolute/path/to/hstack/plugin"
 Confirm native discovery, then invoke `/hstack:hugues-mode` with a small
 read-only request. Session-only package loading is documented host behavior, and
 one interactive session of this layout loaded the plugin that way and fired the
-router. The [interactive check](docs/router-interactive-check.md) records that session.
+router. The interactive check records that session.
 The [0.5.0 validation](docs/RELEASE-0.5.0.md#validation) adds a bounded headless
 bug-fix run with hooks off and bypassPermissions. Interactive workflow completion
 under normal permissions remains unobserved.
@@ -128,7 +128,7 @@ hold 0.5.3 copies that match its tag. Updating from 0.5.3 to 0.5.4, from 0.5.4
 to 0.5.5, from 0.5.5 to 0.5.6, from 0.5.6 to 0.5.7, from 0.5.7 to 0.5.8, from 0.5.8 to 0.5.9, from 0.5.9 to 0.5.10, from 0.5.10 to 0.5.11, from 0.5.11 to 0.5.12, from 0.5.12 to 0.5.13, from 0.5.13 to 0.5.14, from 0.5.14 to 0.5.15, from 0.5.15 to 0.5.16 and from 0.5.16 to 0.5.17
 remains unobserved. See the [upgrade instructions](docs/RELEASE-0.5.17.md#upgrade). If
 `hugues-mode` is unavailable or disabled, stop; direct-reading its body is
-not an invocation fallback. The [developer guide](docs/DEVELOPER-GUIDE.md#use-codex)
+not an invocation fallback. The developer guide
 explains the boundary and a first-task workflow.
 
 ## Start with Google Antigravity
@@ -197,9 +197,7 @@ Orca holds the sessions and their worktrees.
   passed that exact head SHA. A run started by a handoff, a schedule, an event or
   a webhook never pushes, opens a PR, merges or releases. A merge or a release by
   a bot is unobserved. The [Orca bot page](plugin/adapters/hosts/orca-bot.md)
-  gives the mechanics and
-  [ADR 0007](docs/adr/0007-an-orca-bot-uses-supervised-workers-as-transport.md)
-  the reason.
+  gives the mechanics.
 
   Status: released in 0.5.11; see the
   [0.5.11 validation](docs/RELEASE-0.5.11.md#validation). Version 0.5.16 adds
@@ -288,26 +286,12 @@ required native runtime proof.
 
 ## Reference and maintenance
 
-- [Daily workflow](docs/WORKFLOW.md)
-- [Maintainer reference](docs/MAINTAINER-GUIDE.md)
-- [Native consolidation and migration](docs/NATIVE-CONSOLIDATION.md)
-- [Source and workflow contracts](docs/CORE-RESTORATION.md)
-- [Test accounting](docs/TEST-COVERAGE.md)
 - [Installed planning and read-only worktree audit](plugin/adapters/host-tools.md)
 - [Orca coordinator page](plugin/adapters/hosts/orca.md)
 - [Orca bot page](plugin/adapters/hosts/orca-bot.md) and its [bot kit](docs/orca-bots.md)
 
-To check a source checkout, run these commands from the hstack folder:
-
-```sh
-python3 -m unittest discover -s tests -v
-./scripts/check-plugin.sh
-python3 scripts/check_core.py
-python3 scripts/upstream-diff.py check
-python3 scripts/check_whitespace.py
-```
-
-[Source maintenance CI](.github/workflows/maintenance.yml) runs these commands on
+To check a source checkout, run `./scripts/check-all.sh` from the hstack folder.
+[Source maintenance CI](.github/workflows/maintenance.yml) runs the same script on
 pull requests and pushes to main. Native host and device proofs run separately.
 
-The 0.1.0 release and its evidence remain available. Its frozen tests are historical coverage, separate from the current adapter tests. Forked under MIT. See the [upstream notice](UPSTREAM-LICENSE), the Cursor notices shipped with [deslop](plugin/skills/deslop/LICENSE), [control-cli](plugin/skills/control-cli/LICENSE) and [control-ui](plugin/skills/control-ui/LICENSE), and the [upstream pin and ledger](docs/upstream/README.md). The UI adapter's references adapt emilkowalski/skills under MIT, and their [notice](plugin/adapters/ui-LICENSE) ships with the adapter.
+Forked under MIT. See the [upstream notice](UPSTREAM-LICENSE), the Cursor notices shipped with [deslop](plugin/skills/deslop/LICENSE), [control-cli](plugin/skills/control-cli/LICENSE) and [control-ui](plugin/skills/control-ui/LICENSE), and the [upstream pin and ledger](docs/upstream/README.md). The UI adapter's references adapt emilkowalski/skills under MIT, and their [notice](plugin/adapters/ui-LICENSE) ships with the adapter.

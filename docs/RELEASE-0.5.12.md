@@ -12,7 +12,7 @@ in number. The router gains one routing line.
 - **UI adapter.** A new page, [`plugin/adapters/ui.md`](../plugin/adapters/ui.md),
   that the router reaches for UI motion, gestures, variants or worst-case states
   on the web, SwiftUI or Compose. It adds guidance only: no playbook, phase or
-  gate. [ADR 0008](adr/0008-ui-craft-adapter-from-emilkowalski-skills.md) records
+  gate. ADR 0008 records
   it as a stack adapter. Its references load only when a task needs them:
   - `ui-motion.md`: whether to animate, easing and duration, interruption,
     choreography, gestures and release velocity, reduced motion, removing

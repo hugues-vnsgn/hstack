@@ -11,7 +11,7 @@ for publication, final-check and independent-review receipts. Target remains
 
 Layer 1 contains 35 skills: `hugues-mode`, `interrogate`,
 `create-verification-skill`, eight approved retained tools and 24 verbatim pstack
-principles. [Retained integration](retained-integration.md) records their
+principles. Retained integration records their
 playbook handoffs and separately reviewed package heads. The router includes
 fourteen playbooks; `hugues-agent` supplies the fresh-worker guidance. Package
 and upstream-check scripts, workflow documentation and the responsibility ledger
@@ -27,8 +27,8 @@ other explicit deferred responsibilities remain outside this candidate.
 
 ## Evidence at this checkpoint
 
-The [evidence index](evidence-index.md) preserves exact historical bindings and
-packet hashes. The [support matrix](support.md) distinguishes observed behavior
+The evidence index preserves exact historical bindings and
+packet hashes. The support matrix distinguishes observed behavior
 from authored guidance and gaps.
 
 | Evidence | Scope and limit |
@@ -48,7 +48,7 @@ from authored guidance and gaps.
 | Merged combined PR #13 | Historical 202 framework tests/seven checks PASS and independent Astra High final-head review on the merged package; these do not validate the final 0.1.0 metadata/docs change |
 
 Historical native slices exercise existing tests. The later
-[RC2 feature receipt](rc2-native-feature-proof.md) records the separate S1/K1
+RC2 feature receipt records the separate S1/K1
 RED/GREEN work and its bounded surfaces. Local shared UI
 journeys and the single historical Android Jev label judgment have bounded
 scope; iOS Jev remains blocked by the consumer's tool policy. No new external
@@ -78,23 +78,23 @@ gaps, but correctness of reporting remains required.
 
 ## Validation and publication
 
-The [RC validation receipt](rc-validation.md) records historical RC1 host observations,
+The RC validation receipt records historical RC1 host observations,
 plugin fingerprint binding and historical RC1 initial-candidate static checks/review. Historical
 119/120 framework counts and native results remain distinct. Host probes began
 with an uncommitted RC manifest; their 54-file fingerprints identify the tested
 RC1 plugin bytes at `21a82942019292f7212ff1185e9ef187ac96e86d`, rather
 than the recorded base SHA alone. RC2 has 79 plugin files and changed mode and
-playbooks. The [RC2 host receipt](rc2-host-validation.md) records fresh bounded
+playbooks. The RC2 host receipt records fresh bounded
 loading, planning and synthetic observations plus repaired-probe byte binding
 to `68cb710`. That routing head passed 194 framework tests/seven checks and
 independent Astra High review. Combined PR #13 is now merged. The final 0.1.0
 metadata/docs change requires its own checks and independent Astra High review
 of the exact final candidate. The owner authorized completion, push, merge and
 release on 6 October.
-[Delivery status](retained-integration.md#delivery-path) records the merged path
+Delivery status records the merged path
 and deferred draft. GitHub Releases is the place to verify the published tag,
 revision and release-asset receipts. Use the
-[host-loading methods](host-loading.md) and run:
+host-loading methods and run:
 
 ```sh
 ./scripts/check-plugin.sh

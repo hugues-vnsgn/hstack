@@ -106,7 +106,7 @@ release head in Docker, in the `python:3.14` image on Linux.
 PR #199 adds 17 source cases. Eleven join `test_check_plugin` and give each new
 checker rule its own negative case. Six join `test_host_adapters` and run the
 hook script with the `antigravity` argument. The
-[test accounting](TEST-COVERAGE.md) lists them.
+test accounting lists them.
 
 The Antigravity observations ran on Windows on 2026-12-10, with `agy` 1.5.27
 unless the line names 1.5.28.

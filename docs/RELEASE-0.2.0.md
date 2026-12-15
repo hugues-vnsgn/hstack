@@ -10,7 +10,7 @@ Version 0.2.0 restores the complete pinned pstack 0.15.9 source and connects it 
 - Make read-only worktree audits hold when activity is empty, malformed, unsupported or incomplete, or candidate PR/merge state is unknown. Recognize supported punctuation, encoded paths and filesystem case identity. Detect duplicate JSON keys, excessive nesting, added core files and changed permissions.
 - Keep the two-Astra-reviewer PR policy scoped to development of huguesStack itself. Installing it does not impose that policy on another project.
 
-Start with the [developer guide](DEVELOPER-GUIDE.md). Existing users should install the new tag or use a separate 0.2.0 checkout, then open a fresh host session. A live program bound to older plugin files must be paused and reconciled before changing its installation.
+Start with the developer guide. Existing users should install the new tag or use a separate 0.2.0 checkout, then open a fresh host session. A live program bound to older plugin files must be paused and reconciled before changing its installation.
 
 ## Validation and limits
 
@@ -30,4 +30,4 @@ The release includes a source archive, this developer guide as a standalone Mark
 shasum -a 256 -c SHA256SUMS
 ```
 
-Run that command from the folder containing all listed release assets. The hashes detect download changes; they are not a separate signing or trust service. See the [test accounting](TEST-COVERAGE.md) and [restoration contract](CORE-RESTORATION.md) for detailed boundaries.
+Run that command from the folder containing all listed release assets. The hashes detect download changes; they are not a separate signing or trust service. See the test accounting and restoration contract for detailed boundaries.

@@ -48,7 +48,7 @@ number. The hooks and the native build and test helpers are unchanged.
   the `agy` 1.5.29 shape, which listed only `Gemini Models` with
   `gemini-weekly` at 0.
 - **The Antigravity update in the release checklist (#209).** The
-  [maintainer guide](MAINTAINER-GUIDE.md) lists each host's update after a
+  maintainer guide lists each host's update after a
   release. For Antigravity, run `agy plugin list`, then
   `agy plugin uninstall hstack` when the list shows `hstack`. Then install from
   the `v<version>` tree and run `agy plugin list` again. A new host-agy.md
@@ -59,7 +59,7 @@ number. The hooks and the native build and test helpers are unchanged.
   row names the files the hook prints in each case. The README's update line
   says to uninstall first. This closes #194.
 - **The Engineer Team statechart (#207).**
-  [engineer-team-statechart.md](engineer-team-statechart.md) shows how an
+  engineer-team-statechart.md shows how an
   Engineer Team moves a task from the owner's request to a merge. A TLA+ model
   in `docs/diagrams/engineer-team-statechart/` drew the chart. TLC 1.7.4
   checked six rules on 123 distinct states and 170 steps and found no
@@ -144,7 +144,7 @@ Since 0.5.16, 24 top-level cases join, so 745 collect. PR #208 adds one case to
 `test_worker_runner` and PR #210 adds two, so 33 sit there. PR #211 adds the 22
 cases of `test_setup_detect` and removes one `test_setup_proof` case that
 re-implemented the same-vendor rule. PRs #206, #207 and #209 add none. The
-[test accounting](TEST-COVERAGE.md) lists them.
+test accounting lists them.
 
 These runs were observed on macOS on 2026-12-12.
 
@@ -223,7 +223,7 @@ since 0.5.16 and were not rerun.
   is unobserved, although the merges and the `gh` release above were observed.
   Those pages are left for a follow-up, because a test reads the Orca bot page
   sentence.
-- The README, the [developer guide](DEVELOPER-GUIDE.md) and the user guide's
+- The README, the developer guide and the user guide's
   Appendix A still call every update from 0.5.3 to 0.5.16 unobserved.
   host-agy.md records the `agy` updates to 0.5.15 and 0.5.16, and this page
   records the 0.5.16 updates. That wording was on `main` before this release

@@ -494,7 +494,7 @@ def adapter_errors(texts):
                      'Supply absolute paths',
                      '`Comment Sicko` to `hugues-comment-sicko`',
                      'Do not substitute a generic worker without those rules',
-                     'All 59 top-level skills are registered',
+                     f'All {len(USER_ONLY) + 1} top-level skills are registered',
                      'also for `generalPurpose` without `readonly`', 'Do not replace these workers with `hugues-agent`',
                      'Registration grants no permission to process personal transcripts',
                      'TypeScript paths remain `**/*.ts` and `**/*.tsx`',
@@ -529,7 +529,7 @@ def adapter_errors(texts):
 #   * a reach word aimed at skills with no class named at all ("native invocation for
 #     skills"), where a "consumer" elsewhere in the clause qualifies something else;
 #   * a read told to cover any bundled skill, which includes the two native-only ones.
-# Known limit, pinned in tests/native_reach_corpus.py: a prohibition that names no skill and
+# Known limit: a prohibition that names no skill and
 # no class ("never substitute direct body reads") is not caught, because the same words are
 # correct in host.md's "for those skills" form and in a consumer project-skill template.
 NATIVE_REACH_TRIGGER = re.compile(
@@ -619,8 +619,7 @@ def native_reach_violations(text, own=None):
     """Return the clauses of `text` that tell an agent to reach a user-only skill natively.
     `own` is the skill whose files hold the text: a skill may name itself. The unit is one
     clause, so a reach word and a skill (or class word) split across clauses are not tied
-    together; that is why host.md states the rule once and the corpus in
-    tests/native_reach_corpus.py pins every spelling reviewers have found so far."""
+    together; that is why host.md states the rule once."""
     names = sorted((n for n in USER_ONLY if n != own), key=len, reverse=True)
     found = []
     for clause in markdown_clauses(text):
@@ -685,20 +684,6 @@ def principle_entry_names(index):
                                    index, re.M):
         names.add(given or 'principle-' + re.sub(r'[^a-z0-9 -]', '', title.lower()).replace(' ', '-'))
     return names
-
-
-def current_document_errors(texts):
-    errors = []
-    plan = texts['docs/PLAN.md']
-    guide = texts['docs/upstream/README.md'].split('# Upstream sync', 1)[0]
-    for name, text, count in [('docs/PLAN.md', plan, 50), ('docs/upstream/README.md', guide, 54)]:
-        if not all(marker in text for marker in [f'all {count} top-level skills', 'both upstream agents']):
-            errors.append(name + ': incomplete current inventory')
-        if re.search(r'(?:47|three excluded|families inactive)', text, re.I):
-            errors.append(name + ': stale current exclusions')
-    if '9 October, GMT+7' not in plan:
-        errors.append('docs/PLAN.md: changed original deadline')
-    return errors
 
 
 def mobile_route_errors(texts):
@@ -788,7 +773,8 @@ def check(root=ROOT):
             require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(root),
                     'missing/unsafe canonical destination')
             require(hashlib.sha256(path.read_bytes()).hexdigest() == row['destination_sha256'],
-                    'canonical destination bytes differ: ' + row['destination'])
+                    'canonical destination bytes differ: ' + row['destination']
+                    + '; review the edit, then run python3 scripts/seal_payload.py --accept ' + row['destination'])
             require(stat.S_IMODE(path.stat().st_mode) == row['source_mode'], 'canonical source mode differs')
     names = {ALIASES.get(Path(name).parts[2], Path(name).parts[2]) for name in expected
              if len(Path(name).parts) == 4 and name.endswith('/SKILL.md')}
@@ -877,7 +863,8 @@ def check(root=ROOT):
         if path.is_file():
             installed[relative] = {'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
                                    'mode': stat.S_IMODE(path.stat().st_mode)}
-    require(installed == receipt['installed_files'], 'installed inventory/bytes/mode differs')
+    require(installed == receipt['installed_files'], 'installed inventory/bytes/mode differs; after an intentional edit under plugin/, '
+            'run python3 scripts/seal_payload.py')
     # Both hook scripts run from a command hook, so they must stay executable.
     # The manifest is data, so it must not be.
     require(installed['hooks/host-detect.sh']['mode'] == 0o755,

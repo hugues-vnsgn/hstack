@@ -6,7 +6,7 @@ Unobserved: omp matches at dispatch, not its first tool call, so an omp agent th
 
 ## Shared ADE rule
 
-A page maps terminal and worktree mechanics only: which session and worktree a worker runs in, so the coordinator can send, read and wait on it. hStack's playbooks keep dispatch, completion, verification and every record. A page never creates or reads the ADE's own runs, tasks, dispatches, inboxes or settlement receipts. The Orca bot page is the one exception (ADR 0007). New work gets a fresh worker.
+A page maps terminal and worktree mechanics only: which session and worktree a worker runs in, so the coordinator can send, read and wait on it. hStack's playbooks keep dispatch, completion, verification and every record. A page never creates or reads the ADE's own runs, tasks, dispatches, inboxes or settlement receipts. The Orca bot page is the one exception. New work gets a fresh worker.
 
 ## Page shape
 
