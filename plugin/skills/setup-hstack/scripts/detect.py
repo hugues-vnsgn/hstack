@@ -132,6 +132,13 @@ def orca() -> tuple:
     return {"agents": agents, "error": ""}, sources
 
 
+def host_filter(source: dict, host: str) -> None:
+    family = dict(HOST_ROUTES[host])[source["route"]]
+    for model in [model for model in source["models"] if not model.startswith(family)]:
+        del source["models"][model]
+        source["notes"].append(f"{model} is not counted for {source['route']}: in {host.capitalize()} it starts only {family}* ids")
+
+
 def claude_cli() -> dict:
     path = shutil.which("claude")
     error = "" if path else "claude is not on PATH"
@@ -147,6 +154,8 @@ def detect(models: list, efforts: Optional[list], env=None, host: Optional[str] 
     where = context(env)
     sources = [agent_tool(models, efforts, env), agy()]
     if host:
+        if where != "bot":
+            host_filter(sources[0], host)
         sources.append(claude_cli())
     orca_agents = None
     if where != "plain":
@@ -368,8 +377,8 @@ def render(full: dict) -> str:
         state = "runs here" if source["runs_here"] else "listed only, no start here"
         models = "; ".join(f"{model} at {', '.join(efforts)}" for model, efforts in source["models"].items())
         if source["route"] == CLAUDE_CLI and not source["error"]:
-            models = (f"claude at {source['path']}. Any claude-* id starts through worker.py with harness claude, "
-                      "unverified unless Orca's claude agent lists it")
+            models = f"claude at {source['path']}" + (". Any claude-* id starts through worker.py with harness claude, "
+                                                     "unverified unless Orca's claude agent lists it" if source["runs_here"] else "")
         out.append(f"- {source['route']} ({state}): {models or 'no models'}"
                    + (f". {source['error']}" if source["error"] else ""))
         out += [f"  - {note}" for note in source["notes"]]

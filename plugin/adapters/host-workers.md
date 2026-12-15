@@ -63,6 +63,7 @@ the tool has none, the worker runs at the host's effort and the report says so.
 setup-hstack's ` or ` rule picks first: the first alternative the native tool accepts or
 `agy` runs, else `inherit-parent` at the first alternative's effort. A skill's own fallback to its
 default applies only if the tool then rejects the value that rule picked.
+Report deliberate effort lowering too, with its reason.
 
 In Antigravity, a single-model role tries its `gemini-4-*` alternatives first, in line order, then
 its other alternatives in line order. The single-model roles are `feature, refactoring`, `bug-fix`,
@@ -71,7 +72,6 @@ its other alternatives in line order. The single-model roles are `feature, refac
 its order too. Only the Antigravity coordinator reads a single-model line Gemini first. A `claude-*`
 alternative starts there only as the Antigravity column of the [Models table](#models) says.
 Unobserved: a coordinator in Antigravity that follows this rule.
-Report deliberate effort lowering too, with its reason.
 
 Enumerate models actually exposed by the native tool, using only confirmed capabilities.
 The Workers line records the requested and actual family/model/effort. A seat needs a
