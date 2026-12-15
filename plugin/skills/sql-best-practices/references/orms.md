@@ -24,7 +24,7 @@ applying it. Edit it when the engine reference names a safer form.
 - SQL: `drizzle({ logger: true })`, or `.toSQL()` on one query.
 - N+1: one relational query with `with`, or one join.
 - Migrations: `drizzle-kit generate` writes SQL, `drizzle-kit migrate` applies it.
-  `drizzle-kit push` syncs without migration files. Use it only on a local
+  `drizzle-kit push` syncs without migration files. Use it only on a disposable local
   database.
 - Types: `timestamp({ withTimezone: true })`, `numeric({ precision, scale })`.
 

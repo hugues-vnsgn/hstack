@@ -65,8 +65,9 @@ blocked, use the next. Report a gate as not run only when every way failed.
 
 1. Migrations go up, down and up again in a throwaway database of the same
    engine and major version: the disposable dev database, Docker,
-   testcontainers, or a temporary `initdb` cluster. SQLite never stands in for
-   another engine.
+   testcontainers, or a temporary `initdb` cluster. First insert a
+   representative row in each table the migration touches: some failures only
+   show on a table with rows. SQLite never stands in for another engine.
 2. An index or query change gets `EXPLAIN (ANALYZE, BUFFERS)`, or the engine's
    equivalent, before and after, on enough rows that the planner would choose
    the plan production gets.
@@ -74,4 +75,4 @@ blocked, use the next. Report a gate as not run only when every way failed.
    PostgreSQL migrations, `uvx sqlfluff lint --dialect <engine> <file>`.
    Follow the project's own config first.
 
-Bad and good pairs: [patterns](references/patterns.md).
+Writing a query, a migration or a write path: read [patterns](references/patterns.md).

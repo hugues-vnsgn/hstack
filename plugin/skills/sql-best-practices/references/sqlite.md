@@ -42,5 +42,7 @@ no usable index. Run `ANALYZE` after bulk loads so the planner has statistics.
 
 ## Tools
 
-A throwaway database is a temp file: `sqlite3 "$(mktemp)"`. `sqlfluff lint
---dialect sqlite`.
+A throwaway database is a temp file: `sqlite3 "$(mktemp)"`. Run
+`PRAGMA legacy_alter_table = OFF` first. macOS's `/usr/bin/sqlite3` defaults it
+to on, and then drops and renames that break a view or trigger succeed and leave
+it broken. `sqlfluff lint --dialect sqlite`.

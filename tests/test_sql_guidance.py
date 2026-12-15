@@ -54,7 +54,9 @@ class SqlGuidanceSource(unittest.TestCase):
         for gate in ['Migrations go up, down and up again in a throwaway database of the same engine',
                      '`EXPLAIN (ANALYZE, BUFFERS)`', 'SQLite never stands in for another engine.',
                      '`uvx --from squawk-cli squawk <file>`', '`uvx sqlfluff lint --dialect <engine> <file>`',
-                     'Write a Mermaid `erDiagram`.', 'expand, migrate, contract']:
+                     'Write a Mermaid `erDiagram`.', 'expand, migrate, contract',
+                     'First insert a representative row in each table the migration touches',
+                     'Writing a query, a migration or a write path: read [patterns](references/patterns.md).']:
             self.assertIn(gate, text)
 
     def test_every_reference_is_linked_from_the_body_and_resolves(self):
@@ -72,6 +74,8 @@ class SqlGuidanceSource(unittest.TestCase):
             text = (SKILL / 'references' / name).read_text()
             self.assertIn(plan, text, name)
             self.assertIn('Throwaway database' if name != 'sqlite.md' else 'throwaway database', text, name)
+        sqlite = ' '.join((SKILL / 'references/sqlite.md').read_text().split())
+        self.assertIn('Run `PRAGMA legacy_alter_table = OFF` first.', sqlite)
 
 
 if __name__ == '__main__':
