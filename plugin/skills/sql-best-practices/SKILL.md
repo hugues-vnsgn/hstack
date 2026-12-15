@@ -15,7 +15,8 @@ The host contract governs how this skill reaches any sibling dependency.
 
 **Safety line.** Never run schema or data changes against a shared, staging or
 production database. Explore one only through a read-only role. Every change
-runs first in a throwaway database you started.
+runs first in a throwaway database: one you started, or a local dev database
+the project marks as disposable.
 
 Name the engine, its major version and the migration tool before writing SQL.
 Read them from config: the ORM's provider or dialect, the connection URL,
@@ -59,11 +60,13 @@ unique key and an upsert. Keep network calls out of an open transaction.
 
 ## Gates
 
-Run each one and keep its output as evidence.
+Run each one and quote its output. If one way to get a throwaway database is
+blocked, use the next. Report a gate as not run only when every way failed.
 
 1. Migrations go up, down and up again in a throwaway database of the same
-   engine and major version: Docker, testcontainers, or a temporary `initdb`
-   cluster. SQLite never stands in for another engine.
+   engine and major version: the disposable dev database, Docker,
+   testcontainers, or a temporary `initdb` cluster. SQLite never stands in for
+   another engine.
 2. An index or query change gets `EXPLAIN (ANALYZE, BUFFERS)`, or the engine's
    equivalent, before and after, on enough rows that the planner would choose
    the plan production gets.
