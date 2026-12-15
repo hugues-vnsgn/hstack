@@ -639,7 +639,7 @@
     },
     {
       "path": "adapters/host-agy.md",
-      "sha256": "4c34bcb0ff2e24f990ad74356bd40b23c7d3bc1863014765ea5dfabbe9bb4cdf",
+      "sha256": "78f2ca44c4d54281f03599e3e358b6d65c8ca4c4f84ab8b7782c5413cfb178c0",
       "mode": "100644"
     },
     {
@@ -709,7 +709,7 @@
     },
     {
       "path": "adapters/hosts/orca.md",
-      "sha256": "144606881b1b61b34b06536549db1ed3218690e10676b281aa6e0f8f90cb4e59",
+      "sha256": "d24219b5d129cb864bc7832d60c37515af97520a19545276cff23bf711600a60",
       "mode": "100644"
     },
     {
