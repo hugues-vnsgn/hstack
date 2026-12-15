@@ -42,7 +42,7 @@ and test helpers and the agents are unchanged.
   the code. The bot reads repos and edits none, puts a blocking question on the
   task's Orca item, and pushes or opens a PR only when the owner typed the
   go-ahead in the bot's own chat for that job. It never merges and never
-  releases. [ADR 0007](adr/0007-an-orca-bot-uses-supervised-workers-as-transport.md)
+  releases. ADR 0007
   records why a bot uses Orca's supervised workers as transport while a pane
   stays terminal-only. The glossary gains **Bot** and **Bot chat**.
 - **The bot kit.** [`docs/orca-bots.md`](orca-bots.md) holds the steps you do by

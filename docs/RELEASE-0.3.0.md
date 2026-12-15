@@ -17,7 +17,7 @@ Start with the developer guide. Existing users should use the new tag or a separ
 
 ## Validation and limits
 
-The package validation baseline is 385 Python tests: 131 frozen 0.1.0 contracts, 27 current-checker cases with historical fixtures, one driver that runs the 50 frozen 0.2.0 restoration cases from a hash-bound archive, 44 source and provenance cases, 97 installed adapter and regression cases, 48 native-layout cases, 13 progressive-disclosure cases and 24 installed-tolerance cases. The release adds no test. The package, core, upstream and whitespace checks pass, and so do strict Claude validation of both manifests. See the [test accounting](TEST-COVERAGE.md) for the roots and what each one proves.
+The package validation baseline is 385 Python tests: 131 frozen 0.1.0 contracts, 27 current-checker cases with historical fixtures, one driver that runs the 50 frozen 0.2.0 restoration cases from a hash-bound archive, 44 source and provenance cases, 97 installed adapter and regression cases, 48 native-layout cases, 13 progressive-disclosure cases and 24 installed-tolerance cases. The release adds no test. The package, core, upstream and whitespace checks pass, and so do strict Claude validation of both manifests. See the test accounting for the roots and what each one proves.
 
 Three receipts record host behavior:
 
@@ -37,4 +37,4 @@ The release includes a source archive, the developer guide as a standalone Markd
 shasum -a 256 -c SHA256SUMS
 ```
 
-Run that command from the folder containing all listed release assets. The hashes detect download changes; they are not a separate signing or trust service. See the [test accounting](TEST-COVERAGE.md) and native consolidation for detailed boundaries.
+Run that command from the folder containing all listed release assets. The hashes detect download changes; they are not a separate signing or trust service. See the test accounting and native consolidation for detailed boundaries.

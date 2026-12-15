@@ -197,9 +197,7 @@ Orca holds the sessions and their worktrees.
   passed that exact head SHA. A run started by a handoff, a schedule, an event or
   a webhook never pushes, opens a PR, merges or releases. A merge or a release by
   a bot is unobserved. The [Orca bot page](plugin/adapters/hosts/orca-bot.md)
-  gives the mechanics and
-  [ADR 0007](docs/adr/0007-an-orca-bot-uses-supervised-workers-as-transport.md)
-  the reason.
+  gives the mechanics.
 
   Status: released in 0.5.11; see the
   [0.5.11 validation](docs/RELEASE-0.5.11.md#validation). Version 0.5.16 adds
@@ -288,10 +286,6 @@ required native runtime proof.
 
 ## Reference and maintenance
 
-- [Maintainer reference](docs/MAINTAINER-GUIDE.md)
-- Native consolidation and migration
-- [Source and workflow contracts](docs/CORE-RESTORATION.md)
-- [Test accounting](docs/TEST-COVERAGE.md)
 - [Installed planning and read-only worktree audit](plugin/adapters/host-tools.md)
 - [Orca coordinator page](plugin/adapters/hosts/orca.md)
 - [Orca bot page](plugin/adapters/hosts/orca-bot.md) and its [bot kit](docs/orca-bots.md)
@@ -300,4 +294,4 @@ To check a source checkout, run `./scripts/check-all.sh` from the hstack folder.
 [Source maintenance CI](.github/workflows/maintenance.yml) runs the same script on
 pull requests and pushes to main. Native host and device proofs run separately.
 
-The 0.1.0 release and its evidence remain available. Its frozen tests are historical coverage, separate from the current adapter tests. Forked under MIT. See the [upstream notice](UPSTREAM-LICENSE), the Cursor notices shipped with [deslop](plugin/skills/deslop/LICENSE), [control-cli](plugin/skills/control-cli/LICENSE) and [control-ui](plugin/skills/control-ui/LICENSE), and the [upstream pin and ledger](docs/upstream/README.md). The UI adapter's references adapt emilkowalski/skills under MIT, and their [notice](plugin/adapters/ui-LICENSE) ships with the adapter.
+Forked under MIT. See the [upstream notice](UPSTREAM-LICENSE), the Cursor notices shipped with [deslop](plugin/skills/deslop/LICENSE), [control-cli](plugin/skills/control-cli/LICENSE) and [control-ui](plugin/skills/control-ui/LICENSE), and the [upstream pin and ledger](docs/upstream/README.md). The UI adapter's references adapt emilkowalski/skills under MIT, and their [notice](plugin/adapters/ui-LICENSE) ships with the adapter.

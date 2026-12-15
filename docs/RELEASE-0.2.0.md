@@ -30,4 +30,4 @@ The release includes a source archive, this developer guide as a standalone Mark
 shasum -a 256 -c SHA256SUMS
 ```
 
-Run that command from the folder containing all listed release assets. The hashes detect download changes; they are not a separate signing or trust service. See the [test accounting](TEST-COVERAGE.md) and [restoration contract](CORE-RESTORATION.md) for detailed boundaries.
+Run that command from the folder containing all listed release assets. The hashes detect download changes; they are not a separate signing or trust service. See the test accounting and restoration contract for detailed boundaries.

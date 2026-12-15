@@ -529,7 +529,7 @@ def adapter_errors(texts):
 #   * a reach word aimed at skills with no class named at all ("native invocation for
 #     skills"), where a "consumer" elsewhere in the clause qualifies something else;
 #   * a read told to cover any bundled skill, which includes the two native-only ones.
-# Known limit, pinned in tests/native_reach_corpus.py: a prohibition that names no skill and
+# Known limit: a prohibition that names no skill and
 # no class ("never substitute direct body reads") is not caught, because the same words are
 # correct in host.md's "for those skills" form and in a consumer project-skill template.
 NATIVE_REACH_TRIGGER = re.compile(
@@ -619,8 +619,7 @@ def native_reach_violations(text, own=None):
     """Return the clauses of `text` that tell an agent to reach a user-only skill natively.
     `own` is the skill whose files hold the text: a skill may name itself. The unit is one
     clause, so a reach word and a skill (or class word) split across clauses are not tied
-    together; that is why host.md states the rule once and the corpus in
-    tests/native_reach_corpus.py pins every spelling reviewers have found so far."""
+    together; that is why host.md states the rule once."""
     names = sorted((n for n in USER_ONLY if n != own), key=len, reverse=True)
     found = []
     for clause in markdown_clauses(text):

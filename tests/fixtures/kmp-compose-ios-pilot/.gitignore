@@ -1,6 +1,0 @@
-.gradle/
-build/
-**/build/
-.kotlin/
-local.properties
-iosApp/**/xcuserdata/

@@ -48,7 +48,7 @@ number. The hooks and the native build and test helpers are unchanged.
   the `agy` 1.5.29 shape, which listed only `Gemini Models` with
   `gemini-weekly` at 0.
 - **The Antigravity update in the release checklist (#209).** The
-  [maintainer guide](MAINTAINER-GUIDE.md) lists each host's update after a
+  maintainer guide lists each host's update after a
   release. For Antigravity, run `agy plugin list`, then
   `agy plugin uninstall hstack` when the list shows `hstack`. Then install from
   the `v<version>` tree and run `agy plugin list` again. A new host-agy.md
@@ -144,7 +144,7 @@ Since 0.5.16, 24 top-level cases join, so 745 collect. PR #208 adds one case to
 `test_worker_runner` and PR #210 adds two, so 33 sit there. PR #211 adds the 22
 cases of `test_setup_detect` and removes one `test_setup_proof` case that
 re-implemented the same-vendor rule. PRs #206, #207 and #209 add none. The
-[test accounting](TEST-COVERAGE.md) lists them.
+test accounting lists them.
 
 These runs were observed on macOS on 2026-12-12.
 

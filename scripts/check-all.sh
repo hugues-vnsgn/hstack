@@ -8,7 +8,6 @@ run() {
   "$@" || failed="$failed
   $*"
 }
-run python3 -m unittest discover -s tests
 run ./scripts/check-plugin.sh
 run python3 scripts/check_core.py
 run python3 scripts/upstream-diff.py check

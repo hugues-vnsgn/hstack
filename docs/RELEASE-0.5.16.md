@@ -55,7 +55,7 @@ unchanged.
   page in an Orca bot chat. In a bot chat it tells the session to read the
   hugues-mode skill in full before any code task. The Claude Code message still
   names the hosts index.
-  [ADR 0004](adr/0004-adapters-for-ades-and-agents.md) records the change.
+  ADR 0004 records the change.
 - **A lead Orca bot may merge and release (#202).** A lead bot pushes, opens a
   PR, merges a PR or cuts a release only when the owner typed the go-ahead in
   the bot's own chat for that job. It merges or releases only after the
@@ -65,7 +65,7 @@ unchanged.
   Release-prep edits run in a worker's own worktree, because the bot edits no
   repo file. The [Orca bot page](../plugin/adapters/hosts/orca-bot.md), the
   [bot kit](orca-bots.md), the README and
-  [ADR 0007](adr/0007-an-orca-bot-uses-supervised-workers-as-transport.md) carry
+  ADR 0007 carry
   the rule.
 - **Upstream 0.15.51 (#203).** The new user-only `no-prose` skill audits
   agent-facing prose. It moves each rule that a check can enforce into code and
@@ -158,7 +158,7 @@ PR #201 adds 36 source cases. Thirty join `test_worker_runner` and drive the
 runner through stub `claude` and `agy` executables. Six join
 `test_host_adapters.SubagentStartHook` and run the hook script on a
 `SubagentStart` event. PR #202 and PR #203 add none, so 721 top-level cases
-collect. The [test accounting](TEST-COVERAGE.md) lists them.
+collect. The test accounting lists them.
 
 These runs were observed on macOS on 2026-12-11.
 
