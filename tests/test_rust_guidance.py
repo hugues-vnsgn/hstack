@@ -37,8 +37,8 @@ class InstalledRustGuidance(InstalledFixture, unittest.TestCase):
         self.assertEqual([re.search(r'`([^`]+)`', step).group(1) for step in steps], [
             'cargo fmt --all --check',
             'cargo clippy --all-targets --all-features -j 2 -- -D warnings',
-            'cargo clippy --lib --bins -j 2 -- -D clippy::unwrap_used -D clippy::undocumented_unsafe_blocks',
-            'cargo nextest run',
+            'cargo clippy -j 2 -- -D clippy::unwrap_used -D clippy::undocumented_unsafe_blocks',
+            'cargo nextest run --build-jobs 2',
             'cargo deny check',
             'unsafe',
             'proptest',

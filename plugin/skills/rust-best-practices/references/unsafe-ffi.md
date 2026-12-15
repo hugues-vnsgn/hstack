@@ -30,7 +30,7 @@ A `// SAFETY:` comment states the invariant that makes the block sound. It is th
 ```rust
 // Edition 2024 requires `unsafe extern`. Mark the items that are safe to call.
 unsafe extern "C" {
-    pub safe fn abs(x: i32) -> i32;
+    pub safe fn sqrt(x: f64) -> f64;
     pub unsafe fn strlen(p: *const core::ffi::c_char) -> usize;
 }
 

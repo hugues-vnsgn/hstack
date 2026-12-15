@@ -4,7 +4,7 @@ Read the crate root for `#![no_std]`, the `alloc` and `std` features, and the ta
 
 - Import from `core` and, with an allocator, from `alloc`. Code that names `std` breaks the build for the target.
 - Put `std`-only code behind a `std` feature that is off by default for an embedded crate, and turn on `#![no_std]` with `#![cfg_attr(not(feature = "std"), no_std)]`.
-- Errors implement `core::fmt::Display` and `core::error::Error`.
+- Errors implement `core::fmt::Display` and `core::error::Error`, which needs Rust 1.81 or later. Under an older `rust-version`, implement `std::error::Error` behind the `std` feature.
 - No heap in an interrupt handler or a hot loop. Use fixed-capacity types such as `heapless::Vec` when the crate has them.
 - Share state between an interrupt and the main loop with `critical-section` or the HAL's mutex, never with `static mut`.
 - A binary crate defines one `#[panic_handler]`, usually from a crate such as `panic-halt` or `panic-probe`.

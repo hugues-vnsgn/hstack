@@ -31,8 +31,8 @@ Pass every gate before you say done. Report each command and its exit code. A to
 
 1. `cargo fmt --all --check`
 2. `cargo clippy --all-targets --all-features -j 2 -- -D warnings`
-3. `cargo clippy --lib --bins -j 2 -- -D clippy::unwrap_used -D clippy::undocumented_unsafe_blocks`. Fix every hit in code you wrote. List older hits as pre-existing.
-4. `cargo nextest run` when `cargo-nextest` is installed, else `cargo test -j 2`. Each behavior you changed has a test, including the error paths.
+3. `cargo clippy -j 2 -- -D clippy::unwrap_used -D clippy::undocumented_unsafe_blocks`. Fix every hit in code you wrote. List older hits as pre-existing.
+4. `cargo nextest run --build-jobs 2` when `cargo-nextest` is installed, else `cargo test -j 2`. Each behavior you changed has a test, including the error paths.
 5. `cargo deny check` when `deny.toml` exists. `cargo audit` when the repository already runs it.
 6. A crate with `unsafe` code: `cargo +nightly miri test`. Without a nightly Miri, report the gap.
 7. An invariant such as a round trip or an ordering: a `proptest` test when `proptest` is a dev-dependency, else a table of edge cases.
