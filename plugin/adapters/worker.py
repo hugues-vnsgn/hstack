@@ -781,21 +781,20 @@ def feed(process: subprocess.Popen, text: str) -> None:
 def pump(stream: object, chunks: list, lock: threading.Lock, stopped: threading.Event,
          on_chunk: Optional[Callable[[str], None]] = None) -> threading.Thread:
     decoder = codecs.getincrementaldecoder("utf-8")("replace")
-    show = on_chunk
 
     def keep(text: str) -> None:
-        nonlocal show
+        nonlocal on_chunk
         if not text:
             return
         with lock:
             if stopped.is_set():
                 return
             chunks.append(text)
-        if show is not None:
+        if on_chunk is not None:
             try:
-                show(text)
+                on_chunk(text)
             except Exception:
-                show = None
+                on_chunk = None
 
     def read() -> None:
         try:
