@@ -636,6 +636,8 @@ class Progress:
         self.at_line_start = True
         self.seen_tools: set = set()
         self.unindexed_tool_active = False
+        self.lock = threading.Lock()
+        self.closed = False
 
     def emit(self, text: str) -> None:
         if not text:
@@ -652,17 +654,22 @@ class Progress:
         self.emit(f"{prefix}{line}\n")
 
     def feed(self, chunk: str) -> None:
-        self.pending += chunk
-        while "\n" in self.pending:
-            line, self.pending = self.pending.split("\n", 1)
-            self.handle_line(line)
+        with self.lock:
+            if self.closed:
+                return
+            self.pending += chunk
+            while "\n" in self.pending:
+                line, self.pending = self.pending.split("\n", 1)
+                self.handle_line(line)
 
     def finish(self) -> None:
-        if self.pending:
-            self.handle_line(self.pending)
-            self.pending = ""
-        if not self.at_line_start:
-            self.emit("\n")
+        with self.lock:
+            self.closed = True
+            if self.pending:
+                self.handle_line(self.pending)
+                self.pending = ""
+            if not self.at_line_start:
+                self.emit("\n")
 
     def handle_line(self, raw_line: str) -> None:
         stripped = raw_line.strip()
