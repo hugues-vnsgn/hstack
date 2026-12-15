@@ -180,7 +180,7 @@ class NativeIntegrity(unittest.TestCase):
 
     def test_current_package_and_public_inventory(self):
         result = check_core.check(self.root)
-        self.assertEqual(result['active_skills'], 65)
+        self.assertEqual(result['active_skills'], 66)
         self.assertEqual(result['upstream_archive_files'], 643)
         self.assertEqual(result['core_playbooks'], 22)
         self.assertEqual(result['worker_roles'], 6)
@@ -469,7 +469,7 @@ class NativeIntegrity(unittest.TestCase):
         import measure_context
         measured = measure_context.measure(self.root)
         self.assertEqual(json.loads((self.root / 'docs/CONTEXT-BUDGET.json').read_text()), measured)
-        self.assertEqual(measured['public_skills'], 65)
+        self.assertEqual(measured['public_skills'], 66)
         self.assertLessEqual(measured['mode_initial_read_set']['candidate']['bytes'], 38000)
         # An upper bound over every declared frontmatter block, user-only skills included. The
         # pstack 0.15.32 merge added four user-only skills, so the bound moved from 16000; the
@@ -488,6 +488,7 @@ class NativeIntegrity(unittest.TestCase):
                           'plugin/skills/maintain-formal-verification-skill/SKILL.md',
                           'plugin/skills/no-prose/SKILL.md',
                           'plugin/skills/reframe/SKILL.md',
+                          'plugin/skills/rust-best-practices/SKILL.md',
                           'plugin/skills/sharpen/SKILL.md', 'plugin/skills/statechart/SKILL.md',
                           'plugin/skills/swift-best-practices/SKILL.md'])
         unlisted = self.root / 'plugin/skills/unlisted/SKILL.md'

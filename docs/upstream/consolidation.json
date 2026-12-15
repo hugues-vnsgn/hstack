@@ -195,7 +195,7 @@
       "source_mode": 420,
       "destination": "docs/guide/05-build-and-clean.md",
       "disposition": "canonical",
-      "destination_sha256": "c638017f2b0d87ae9d7b9d80d09fd6deb15e0343b2276d685c85733496cdf724"
+      "destination_sha256": "6a13b12ab00eabb992dbd33846db63b0665bb3d8989dddf5afdddaf875068bca"
     },
     {
       "source": "pstack/docs/guide/06-verify-and-ship.md",
@@ -499,7 +499,7 @@
       "source_mode": 420,
       "destination": "plugin/skills/hugues-help/SKILL.md",
       "disposition": "canonical",
-      "destination_sha256": "370a07b75ed07908bee5bef3429ab50c393457f31323b32bec2f4f60c47ea691"
+      "destination_sha256": "24f3ae6ae61a1790cf4cae44025173fe319522c03d0e78f6c316414a9c2d1b26"
     },
     {
       "source": "pstack/skills/poteto-help/references/prompting.md",
@@ -5204,6 +5204,7 @@
     "recall",
     "reflect",
     "reframe",
+    "rust-best-practices",
     "setup-hstack",
     "sharpen",
     "show-me-your-work",
@@ -5272,6 +5273,7 @@
       "recall",
       "reflect",
       "reframe",
+      "rust-best-practices",
       "sharpen",
       "show-me-your-work",
       "statechart",
@@ -5399,7 +5401,7 @@
       "mode": 420
     },
     "README.md": {
-      "sha256": "4f40b06880b2b51b09845296a262e5f5975094b7f1f385d88db65a1c63589b58",
+      "sha256": "653358b94d11fe8393149a9d3ea21ec0982401f1a3030c326c9c542e3707e8d0",
       "mode": 420
     },
     "UPSTREAM-LICENSE": {
@@ -5420,6 +5422,10 @@
     },
     "adapters/host-publication.md": {
       "sha256": "9b4105a68132271af537817421ec8ed0cbc2879ec53cbce178226dbae7963359",
+      "mode": 420
+    },
+    "adapters/host-rust.md": {
+      "sha256": "8e084d98b0b8e80dab103c4bebf4adb0464988b93601e50f157375fa047a1349",
       "mode": 420
     },
     "adapters/host-special-skills.md": {
@@ -5443,11 +5449,11 @@
       "mode": 420
     },
     "adapters/host.md": {
-      "sha256": "05f36f6fc28c4a19f9fc81c70067058315807b9cc7e1ef531398b6c3357d12ea",
+      "sha256": "6f6be71c5eb4b1fb9a9c7621f1f8b776cd70f48f4de3b02b6ab7dd3b32888c80",
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "db633be4ae98cb11280dd7807fc95f0a9b916f74166ba2624647f9fec1673ef3",
+      "sha256": "73dd3dd16296d875f6a8b783f5812038965f7873520de7bbb6433cc45bb9037b",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -5499,11 +5505,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "5f5a310d31ff84c2e040cd8840751dcf68a1c6427238fc5e4a34eec621b3265a",
+      "sha256": "4b74113b57f0d556bbfec17d0796dfec7403f5aad9090e0bdd7703aa2871c61e",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "19fb67caafdafa0543331f50b1b2ba290b0442c354616a3d4300926978be2da6",
+      "sha256": "3bfa29a60ca0c01b9238641ca7c0bd987ccf75a0e67a3720e9818530bd65d671",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
@@ -5699,7 +5705,7 @@
       "mode": 420
     },
     "skills/hugues-help/SKILL.md": {
-      "sha256": "370a07b75ed07908bee5bef3429ab50c393457f31323b32bec2f4f60c47ea691",
+      "sha256": "24f3ae6ae61a1790cf4cae44025173fe319522c03d0e78f6c316414a9c2d1b26",
       "mode": 420
     },
     "skills/hugues-help/agents/openai.yaml": {
@@ -6252,6 +6258,42 @@
     },
     "skills/reframe/agents/openai.yaml": {
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "mode": 420
+    },
+    "skills/rust-best-practices/SKILL.md": {
+      "sha256": "c104894191ed77dcf7522af90207f9c8c7979a3dd97d8253c36b19d2ce69a99f",
+      "mode": 420
+    },
+    "skills/rust-best-practices/agents/openai.yaml": {
+      "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "mode": 420
+    },
+    "skills/rust-best-practices/references/async-tokio.md": {
+      "sha256": "c6c827ff9cfb772d4a5e2535102925cd7ee61f1a172f0b58b985ad6efcf4eb2f",
+      "mode": 420
+    },
+    "skills/rust-best-practices/references/cli.md": {
+      "sha256": "1710200b5a99a3bebf5b4a5a20686e31d3f91ac78f1b2d79332df878352424cc",
+      "mode": 420
+    },
+    "skills/rust-best-practices/references/no-std.md": {
+      "sha256": "375aa787d0944a924ef277e1c5cc80a1581197c7dacf71aed62cd84e032c5171",
+      "mode": 420
+    },
+    "skills/rust-best-practices/references/patterns.md": {
+      "sha256": "c886517678e229a42005feb12e976a19caf6fe79ebeaa7d3c99343c013784006",
+      "mode": 420
+    },
+    "skills/rust-best-practices/references/unsafe-ffi.md": {
+      "sha256": "f342597c63edf447194cc3cda0109bab32787c9436e6334f78018b9157da0aca",
+      "mode": 420
+    },
+    "skills/rust-best-practices/references/wasm.md": {
+      "sha256": "c9c44e4c40f80e2473a4ca527750e059a2b561466be80ddc860825f089e1bd2f",
+      "mode": 420
+    },
+    "skills/rust-best-practices/references/web-services.md": {
+      "sha256": "4c5256baa6effc49e4d4146a1a0cea297579af0dabaa2e02722a1ea037d4eeea",
       "mode": 420
     },
     "skills/setup-hstack/SKILL.md": {
@@ -8381,6 +8423,9 @@
     },
     "kotlin-best-practices": {
       "paths": "[\"**/*.kt\", \"**/*.kts\"]"
+    },
+    "rust-best-practices": {
+      "paths": "[\"**/*.rs\", \"**/Cargo.toml\"]"
     }
   }
 }

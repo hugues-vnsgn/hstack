@@ -629,7 +629,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "4f40b06880b2b51b09845296a262e5f5975094b7f1f385d88db65a1c63589b58",
+      "sha256": "653358b94d11fe8393149a9d3ea21ec0982401f1a3030c326c9c542e3707e8d0",
       "mode": "100644"
     },
     {
@@ -655,6 +655,11 @@
     {
       "path": "adapters/host-publication.md",
       "sha256": "9b4105a68132271af537817421ec8ed0cbc2879ec53cbce178226dbae7963359",
+      "mode": "100644"
+    },
+    {
+      "path": "adapters/host-rust.md",
+      "sha256": "8e084d98b0b8e80dab103c4bebf4adb0464988b93601e50f157375fa047a1349",
       "mode": "100644"
     },
     {
@@ -684,7 +689,7 @@
     },
     {
       "path": "adapters/host.md",
-      "sha256": "05f36f6fc28c4a19f9fc81c70067058315807b9cc7e1ef531398b6c3357d12ea",
+      "sha256": "6f6be71c5eb4b1fb9a9c7621f1f8b776cd70f48f4de3b02b6ab7dd3b32888c80",
       "mode": "100644"
     },
     {
@@ -989,7 +994,7 @@
     },
     {
       "path": "skills/hugues-help/SKILL.md",
-      "sha256": "370a07b75ed07908bee5bef3429ab50c393457f31323b32bec2f4f60c47ea691",
+      "sha256": "24f3ae6ae61a1790cf4cae44025173fe319522c03d0e78f6c316414a9c2d1b26",
       "mode": "100644"
     },
     {
@@ -1680,6 +1685,51 @@
     {
       "path": "skills/reframe/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/rust-best-practices/SKILL.md",
+      "sha256": "c104894191ed77dcf7522af90207f9c8c7979a3dd97d8253c36b19d2ce69a99f",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/rust-best-practices/agents/openai.yaml",
+      "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/rust-best-practices/references/async-tokio.md",
+      "sha256": "c6c827ff9cfb772d4a5e2535102925cd7ee61f1a172f0b58b985ad6efcf4eb2f",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/rust-best-practices/references/cli.md",
+      "sha256": "1710200b5a99a3bebf5b4a5a20686e31d3f91ac78f1b2d79332df878352424cc",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/rust-best-practices/references/no-std.md",
+      "sha256": "375aa787d0944a924ef277e1c5cc80a1581197c7dacf71aed62cd84e032c5171",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/rust-best-practices/references/patterns.md",
+      "sha256": "c886517678e229a42005feb12e976a19caf6fe79ebeaa7d3c99343c013784006",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/rust-best-practices/references/unsafe-ffi.md",
+      "sha256": "f342597c63edf447194cc3cda0109bab32787c9436e6334f78018b9157da0aca",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/rust-best-practices/references/wasm.md",
+      "sha256": "c9c44e4c40f80e2473a4ca527750e059a2b561466be80ddc860825f089e1bd2f",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/rust-best-practices/references/web-services.md",
+      "sha256": "4c5256baa6effc49e4d4146a1a0cea297579af0dabaa2e02722a1ea037d4eeea",
       "mode": "100644"
     },
     {

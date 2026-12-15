@@ -25,6 +25,7 @@ ADDED_AFTER_RELEASE = (
     'plugin/skills/maintain-formal-verification-skill/SKILL.md',
     'plugin/skills/no-prose/SKILL.md',
     'plugin/skills/reframe/SKILL.md',
+    'plugin/skills/rust-best-practices/SKILL.md',
     'plugin/skills/sharpen/SKILL.md',
     'plugin/skills/statechart/SKILL.md',
     'plugin/skills/swift-best-practices/SKILL.md',

@@ -54,6 +54,10 @@ In context, that's enough. [`/tdd`](../../plugin/skills/tdd/SKILL.md) writes the
 
 [`typescript-best-practices`](../../plugin/skills/typescript-best-practices/SKILL.md) turns the type-system principles into concrete rules: discriminated unions, `unknown` at boundaries, exhaustive variants, schema-derived types. It is user-only, so the host never loads it on its own. When `/hugues-mode` runs a task, the agent reads it in full before it reads or edits a `.ts` or `.tsx` file, per the [TypeScript scope](../../plugin/adapters/host-typescript.md). Outside that, type `/typescript-best-practices` when a task touches those files.
 
+## Load the Rust rules by name
+
+[`rust-best-practices`](../../plugin/skills/rust-best-practices/SKILL.md) gives Rust work a short rules table and seven gates: `cargo fmt`, two `cargo clippy` passes, the tests, and `cargo deny`, Miri and `proptest` when they apply. The agent reports a gate whose tool is missing as not run. The skill is user-only. When `/hugues-mode` runs a task, the agent reads it in full before it reads or edits a `.rs` file or a `Cargo.toml`, per the [Rust scope](../../plugin/adapters/host-rust.md). Outside that, type `/rust-best-practices` when a task touches those files.
+
 ## Clean before you commit
 
 The [Opening a PR playbook](../../plugin/skills/hugues-mode/playbooks/opening-a-pr.md) runs [`/deslop`](../../plugin/skills/deslop/SKILL.md) on the diff before each commit, and `/hugues-mode` applies [`/unslop`](../../plugin/skills/unslop/SKILL.md) to the PR description and commit bodies. `/deslop` is not an upstream skill. hStack bundles a copy of the `deslop` skill from Cursor's `cursor-team-kit` plugin, under its MIT license.

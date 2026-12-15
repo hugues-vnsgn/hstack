@@ -43,7 +43,7 @@ USER_ONLY = {
     'principle-test-behavior-not-implementation', 'principle-type-system-discipline',
     'recall', 'reflect', 'reframe', 'sharpen', 'show-me-your-work', 'statechart', 'swarm', 'tdd', 'teach',
     'technical-writing',
-    'swift-best-practices', 'kotlin-best-practices',
+    'swift-best-practices', 'kotlin-best-practices', 'rust-best-practices',
     'typescript-best-practices', 'unslop', 'why',
 }
 # Skills hStack bundles from a source other than pstack. The pstack archive and the upstream
@@ -104,6 +104,7 @@ EXTERNAL_SKILLS = {
 AUTHORED_SKILLS = {
     'swift-best-practices': {'paths': '["**/*.swift"]'},
     'kotlin-best-practices': {'paths': '["**/*.kt", "**/*.kts"]'},
+    'rust-best-practices': {'paths': '["**/*.rs", "**/Cargo.toml"]'},
 }
 # Cursor fields that neither Claude Code nor Codex reads from a skill's frontmatter.
 # The router carried them until the router rewrite; no skill may bring them back.
@@ -152,6 +153,7 @@ PHASE_GUIDANCE = {
     'host-special-skills.md': 'Transcript-dependent skills, optional integrations or consumer skill placement',
     'host-mobile-languages.md': 'Reading or editing Swift or Kotlin files',
     'host-typescript.md': 'Reading or editing TypeScript files',
+    'host-rust.md': 'Reading or editing Rust files or `Cargo.toml`',
     'host-publication.md': 'Skill authoring, commits, review, Bugbot triage or its plan box, PR preparation/publication or missing control/writing capability reports',
 }
 DOOR = ('Before your first dispatch, run `printenv ORCA_TERMINAL_HANDLE ORCA_PANE_KEY ORCA_TAB_ID`; '
