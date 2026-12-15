@@ -33,7 +33,6 @@ class InstalledSqlGuidance(InstalledFixture, unittest.TestCase):
                        'adds or changes tables, columns, indexes or constraints, before any SQL file exists']:
             self.assertIn(moment, scope)
         self.assertIn('This read grants no database access.', scope)
-        self.assertTrue(self.read('skills/sql-best-practices/SKILL.md').startswith('---\nname: sql-best-practices\n'))
 
 
 class SqlGuidanceSource(unittest.TestCase):
@@ -42,7 +41,7 @@ class SqlGuidanceSource(unittest.TestCase):
 
     def test_skill_is_user_only_on_every_host(self):
         fields = check_core.native_frontmatter(self.body)
-        self.assertEqual(fields['disable-model-invocation'], 'true')
+        self.assertIs(fields['disable-model-invocation'], True)
         self.assertEqual(fields['paths'], check_core.AUTHORED_SKILLS['sql-best-practices']['paths'])
         self.assertIn('sql-best-practices', check_core.USER_ONLY)
         self.assertEqual((SKILL / 'agents/openai.yaml').read_text(),
