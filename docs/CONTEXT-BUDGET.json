@@ -1164,9 +1164,9 @@
         "plugin/skills/why/SKILL.md"
       ],
       "unique_files": 67,
-      "bytes": 236988,
-      "characters": 236899,
-      "estimated_tokens_characters_divided_by_4": 59224.75,
+      "bytes": 237141,
+      "characters": 237052,
+      "estimated_tokens_characters_divided_by_4": 59263.0,
       "inputs": {
         "plugin/skills/architect/SKILL.md": {
           "bytes": 972,
@@ -1381,8 +1381,8 @@
           "sha256": "be846487eaabb624763916b6ee16d565477e0479d59aabfcce1fff8bf05ca936"
         },
         "plugin/skills/rust-best-practices/SKILL.md": {
-          "bytes": 4178,
-          "sha256": "c104894191ed77dcf7522af90207f9c8c7979a3dd97d8253c36b19d2ce69a99f"
+          "bytes": 4180,
+          "sha256": "9aa0482792095c8afe25b705feb4b9c22ab0f7cbe050fb45ac3bd0f74f929852"
         },
         "plugin/skills/setup-hstack/SKILL.md": {
           "bytes": 16074,
@@ -1397,8 +1397,8 @@
           "sha256": "a597cea755d3877a8d9c718fa0f9ac80f3a892a367107fb6920f25f20f4baab7"
         },
         "plugin/skills/sql-best-practices/SKILL.md": {
-          "bytes": 3913,
-          "sha256": "05628a3b21e461aff3f2c03ad4863613679e597c3525485b30bfa3ee273f8142"
+          "bytes": 4064,
+          "sha256": "d01304ae4b0b2648b1a9508bfc66cc82030d3a087fed3ee88dbae185be2d8eba"
         },
         "plugin/skills/statechart/SKILL.md": {
           "bytes": 13547,
@@ -1444,9 +1444,9 @@
       "estimated_tokens_characters_divided_by_4": 43821.5
     },
     "workflow_body_only_candidate": {
-      "bytes": 218618,
-      "characters": 218530,
-      "estimated_tokens_characters_divided_by_4": 54632.5
+      "bytes": 218771,
+      "characters": 218683,
+      "estimated_tokens_characters_divided_by_4": 54670.75
     },
     "mode_full_file": {
       "paths": [
