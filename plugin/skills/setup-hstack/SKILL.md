@@ -72,6 +72,8 @@ Every real slug written for the current host must be in the detected set and at 
 
 In Cursor, read [Cursor model roles](references/cursor-models.md) first and follow it: detect the Cursor model ids from the agent tool's own schema in the session, and put the detected id first in each role's alternatives.
 
+In Antigravity, read [Antigravity model roles](references/antigravity-models.md) before step 1 and follow it: pass `--host antigravity` to every script run, so single-model roles run Gemini first and each `claude-*` alternative routes to the `claude` CLI.
+
 ### 5. Write the file
 
 Write `.hstack/models.md` with the `# defaults: 4` line, a `# budget` line naming the chosen label and the effort that label names, and one line per role, using the role labels in [workers and models](../../adapters/host-workers.md#model-defaults-and-role-labels). Overwrite the whole file so re-runs stay idempotent. Setup writes only `.hstack/`; it never writes or deletes `.huguesstack/`. Shape:
