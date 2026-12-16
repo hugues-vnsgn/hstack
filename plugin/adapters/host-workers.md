@@ -31,7 +31,7 @@ For routed research/review calls, preserve the workflow's
 own prompt, readonly/agent-mode requirement, model, cardinality and handoff order.
 Do not replace these workers with `hugues-agent`.
 Codex uses a fresh native worker with the workflow's prompt.
-On every host, a `gemini-4-*` alternative starts through `agy`, per [Gemini 4 Neon through agy](host-agy.md).
+On every host, a `gemini-4-*` alternative starts through `agy`, per [Gemini 4 Neon through agy](host-agy.md). In an Orca pane, it starts through the headless lane in the Start row of the Orca pane page, which the Orca door above leads to. The direct shell call is for sessions outside Orca.
 Each owning skill names its complete worker prompts alongside its workflow.
 Read the selected role's ordinary prompt reference, fill its named placeholders,
 and preserve the owning workflow's order, cardinality and context isolation.

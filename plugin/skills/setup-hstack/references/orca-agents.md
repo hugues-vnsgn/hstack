@@ -48,11 +48,11 @@ go on with step 1's sets.
 | Family | Vendor | Route in a pane | Route in a bot |
 |---|---|---|---|
 | `claude-*` | Anthropic | The host's agent tool, when step 1 detected the id there | `worker-start --agent claude`, per the Orca bot page |
-| `gemini-4-*` | Google | `agy`, per [Gemini 4 Neon through agy](../../../adapters/host-agy.md) | `worker-start --agent antigravity`, per the Orca bot page |
+| `gemini-4-*` | Google | `agy` through the headless lane in the Start row of the Orca pane page, per [Gemini 4 Neon through agy](../../../adapters/host-agy.md) | `worker-start --agent antigravity`, per the Orca bot page |
 
 A route runs here when something detected it and this session can start it. A
-pane starts `claude-*` on its agent tool and `gemini-4-*` through `agy`. The Orca
-pane page maps no antigravity start, so in a pane a `gemini-4-*` alternative that
+pane starts `claude-*` on its agent tool and `gemini-4-*` through `agy` in the
+headless lane. That lane runs `agy`, so in a pane a `gemini-4-*` alternative that
 only Orca lists is unverified. A bot starts every worker through `worker-start`.
 There only an Orca route runs, and an alternative that only `agy` lists does not.
 In a bot, a `gemini-4-*` alternative has the route `orca --agent antigravity`

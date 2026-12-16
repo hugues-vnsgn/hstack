@@ -10,7 +10,7 @@ Run `command -v agy`, then `agy models`. `agy models` lists model ids and sends 
 
 ## Start a worker
 
-Write the brief to a file. From the worker's checkout, run this command through the host's shell, in the background where the host allows it:
+Write the brief to a file. In an Orca pane, start the worker through the headless lane in the Start row of the Orca pane page, with `harness` `antigravity`, so it runs in a pane the owner can see. Outside Orca, run this command from the worker's checkout through the host's shell, in the background where the host allows it:
 
 `agy -p "$(cat <brief>)" --model gemini-4-neon-<effort> --mode <mode> --output-format json`
 

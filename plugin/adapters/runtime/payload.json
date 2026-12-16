@@ -639,7 +639,7 @@
     },
     {
       "path": "adapters/host-agy.md",
-      "sha256": "7ede6d8733f57541c59aaf16be118e985b16080b9419006ed993b909d6757187",
+      "sha256": "75ffe6c2fb4c2986faa918ce0740d2869932ecaaeab00d02d858d3098679accb",
       "mode": "100644"
     },
     {
@@ -684,7 +684,7 @@
     },
     {
       "path": "adapters/host-workers.md",
-      "sha256": "a7da593add42153669ef8d0c67fc7cfbfcc6e7faebdb5b1ff766341d1409b6e6",
+      "sha256": "c88cabb0216be19a9dcb841079d91505c7bd0fa87f0ccaff9fed5cab2a26fe45",
       "mode": "100644"
     },
     {
@@ -719,7 +719,7 @@
     },
     {
       "path": "adapters/hosts/orca.md",
-      "sha256": "d24219b5d129cb864bc7832d60c37515af97520a19545276cff23bf711600a60",
+      "sha256": "3e70731b62d3232ae7f214048e3be8b72ff9cbaa4ec39d46540d314e73f3ddb6",
       "mode": "100644"
     },
     {
@@ -1759,7 +1759,7 @@
     },
     {
       "path": "skills/setup-hstack/references/orca-agents.md",
-      "sha256": "4aa3a4f5fe3af1002a79821a3bfb96ecd7eb67fec548c7cb35946a8167a2353e",
+      "sha256": "e80f9e203a64993009cc5af7edf28963b084295b49106d6525d4736bf91d828f",
       "mode": "100644"
     },
     {
