@@ -120,6 +120,12 @@ def agy_brief_problem(prompt: str) -> str:
             "on this OS, and agy reads no plain-text brief from stdin")
 
 
+def claude_on_agy(model: str) -> str:
+    if not model.startswith("claude-"):
+        return ""
+    return f"agy runs no claude-* model for hStack: start {model} through the Claude Code CLI, with harness claude"
+
+
 def agy_command(job: Job, prompt: str, schema_text: str) -> tuple:
     cmd = [shutil.which("agy") or "agy", "-p", prompt, "--model", agy_model(job),
            "--output-format", "json", "--json-schema", job["schema_path"],
@@ -452,11 +458,15 @@ def run_job(job: Job) -> Result:
     result["argv_flags"] = [arg for arg in cmd[1:] if arg.startswith("--") and arg != prompt]
     started = time.monotonic()
     quota = None
-    refused = agy_brief_problem(prompt) if job["harness"] == "antigravity" else ""
-    if job["harness"] == "antigravity" and not refused:
+    agy = job["harness"] == "antigravity"
+    blocked = claude_on_agy(job["model"]) if agy else ""
+    refused = agy_brief_problem(prompt) if agy and not blocked else ""
+    if agy and not (blocked or refused):
         quota = {"check": "skipped", "available": True} if job.get("skip_quota_check") else check_quota(agy_model(job))
         result["quota_check"] = quota["check"]
-    if refused:
+    if blocked:
+        result.update(exit=None, state="blocked", reason=blocked)
+    elif refused:
         result.update(exit=None, state="failed", reason=refused)
     elif quota and not quota["available"]:
         result.update(exit=None, state="blocked", reason="agy quota: " + quota["reason"])

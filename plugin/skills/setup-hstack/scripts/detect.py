@@ -27,6 +27,7 @@ PANELS = ("arena runners", "arena cross-judge pool", "interrogate reviewers")
 BUILDERS = ("feature, refactoring", "bug-fix", "perf-issue", "hillclimb")
 REVIEWS = ("interrogate reviewers", "arena cross-judge pool")
 AGENT_TOOL, AGY, ORCA_CLAUDE, ORCA_AGY = "the agent tool", "agy", "orca --agent claude", "orca --agent antigravity"
+CLAUDE_CLI = "claude CLI"
 PARENT = "the parent model"
 ORCA_AGENTS = {"claude": (ORCA_CLAUDE, "claude-"), "antigravity": (ORCA_AGY, "gemini-4-")}
 ROUTES = {
@@ -34,7 +35,13 @@ ROUTES = {
     "pane": ((AGENT_TOOL, ""), (AGY, "gemini-4-")),
     "bot": ((ORCA_CLAUDE, "claude-"), (ORCA_AGY, "gemini-4-")),
 }
+HOST_ROUTES = {"antigravity": ((AGENT_TOOL, "gemini-4-"), (AGY, "gemini-4-"), (CLAUDE_CLI, "claude-"))}
 TIMEOUT_S = 60
+
+
+def routes(found: dict) -> tuple:
+    host = found.get("host")
+    return HOST_ROUTES[host] if host and found["context"] != "bot" else ROUTES[found["context"]]
 
 
 def context(env) -> str:
@@ -125,24 +132,42 @@ def orca() -> tuple:
     return {"agents": agents, "error": ""}, sources
 
 
+def host_filter(source: dict, host: str) -> None:
+    family = dict(HOST_ROUTES[host])[source["route"]]
+    for model in [model for model in source["models"] if not model.startswith(family)]:
+        del source["models"][model]
+        source["notes"].append(f"{model} is not counted for {source['route']}: in {host.capitalize()} it starts only {family}* ids")
+
+
+def claude_cli() -> dict:
+    path = shutil.which("claude")
+    error = "" if path else "claude is not on PATH"
+    return {"route": CLAUDE_CLI, "models": {}, "error": error, "notes": [], "path": path}
+
+
 def other_clis() -> list:
     return [{"name": name, "path": shutil.which(name)} for name in OTHER_CLIS if shutil.which(name)]
 
 
-def detect(models: list, efforts: Optional[list], env=None) -> dict:
+def detect(models: list, efforts: Optional[list], env=None, host: Optional[str] = None) -> dict:
     env = os.environ if env is None else env
     where = context(env)
     sources = [agent_tool(models, efforts, env), agy()]
+    if host:
+        if where != "bot":
+            host_filter(sources[0], host)
+        sources.append(claude_cli())
     orca_agents = None
     if where != "plain":
         orca_agents, orca_sources = orca()
         sources += orca_sources
-    running = {route for route, _ in ROUTES[where]}
+    found = {"context": where, **({"host": host} if host else {})}
+    running = {route for route, _ in routes(found)}
     for source in sources:
         source["runs_here"] = source["route"] in running
     if where == "bot":
         check_orca_against_agy(sources)
-    return {"context": where, "sources": sources, "orca": orca_agents, "other_clis": other_clis()}
+    return {**found, "sources": sources, "orca": orca_agents, "other_clis": other_clis()}
 
 
 def source_for(sources: list, route: str) -> Optional[dict]:
@@ -180,8 +205,14 @@ def default_roles() -> str:
 
 
 def route_for(model: str, effort: str, found: dict) -> tuple:
-    for route, family in ROUTES[found["context"]]:
+    for route, family in routes(found):
         source = source_for(found["sources"], route)
+        if route == CLAUDE_CLI and model.startswith(family):
+            if source["error"]:
+                return None, f"{source['error']}, and only the claude CLI starts a claude-* model here"
+            listed = source_for(found["sources"], ORCA_CLAUDE)
+            verified = listed and effort in listed["models"].get(model, ())
+            return route, "" if verified else "unverified: the claude CLI lists no models"
         if not (source and model.startswith(family) and effort in source["models"].get(model, ())):
             continue
         if route != ORCA_AGY:
@@ -214,8 +245,17 @@ def show_seat(alternatives: list, found: dict) -> dict:
 
 def vendors_here(found: dict) -> list:
     running = [s for s in found["sources"] if s["runs_here"]]
-    return sorted({vendor(model) for s in running for model, efforts in s["models"].items()
-                   if any(route_for(model, effort, found)[0] for effort in efforts)} - {None})
+    listed = {vendor(model) for s in running for model, efforts in s["models"].items()
+              if any(route_for(model, effort, found)[0] for effort in efforts)}
+    if any(s["route"] == CLAUDE_CLI and not s["error"] for s in running):
+        listed.add("Anthropic")
+    return sorted(listed - {None})
+
+
+def run_order(role: str, alternatives: list, host: Optional[str]) -> list:
+    if host != "antigravity" or role in PANELS:
+        return alternatives
+    return sorted(alternatives, key=lambda alternative: not alternative[0].startswith("gemini-4-"))
 
 
 def seat_vendor(seat: dict) -> Optional[str]:
@@ -299,7 +339,8 @@ def listed_seats(shown: dict, parent: Optional[str], cache: dict) -> list:
 
 def report(found: dict, roles_text: str, parent: Optional[str]) -> dict:
     table = parse_roles(roles_text)
-    shown = {role: [show_seat(seat, found) for seat in role_seats] for role, role_seats in table.items()}
+    shown = {role: [show_seat(run_order(role, seat, found.get("host")), found) for seat in role_seats]
+             for role, role_seats in table.items()}
     cache: dict = {}
     return {**found, "parent": parent, "vendors_here": vendors_here(found), "roles": shown,
             "flags": same_vendor_flags(shown, found, parent, cache), "seats": listed_seats(shown, parent, cache)}
@@ -330,9 +371,14 @@ def quota_text(quota: dict) -> str:
 def render(full: dict) -> str:
     names = {"plain": "no Orca variable", "pane": "an Orca pane", "bot": "an Orca bot"}
     out = ["## CLIs found", f"- context: {names[full['context']]}"]
+    if full.get("host"):
+        out.append(f"- host: {full['host'].capitalize()}")
     for source in full["sources"]:
         state = "runs here" if source["runs_here"] else "listed only, no start here"
         models = "; ".join(f"{model} at {', '.join(efforts)}" for model, efforts in source["models"].items())
+        if source["route"] == CLAUDE_CLI and not source["error"]:
+            models = f"claude at {source['path']}" + (". Any claude-* id starts through worker.py with harness claude, "
+                                                     "unverified unless Orca's claude agent lists it" if source["runs_here"] else "")
         out.append(f"- {source['route']} ({state}): {models or 'no models'}"
                    + (f". {source['error']}" if source["error"] else ""))
         out += [f"  - {note}" for note in source["notes"]]
@@ -399,9 +445,10 @@ def main(argv: Optional[list] = None) -> int:
     parser.add_argument("--efforts", default="", help="comma-separated efforts the agent tool lists; empty means any")
     parser.add_argument("--parent", help="the parent chat's model ID")
     parser.add_argument("--roles", help="a models file to show; - reads stdin")
+    parser.add_argument("--host", choices=sorted(HOST_ROUTES), help="the host setup runs in, when its rules differ")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-    found = detect(listed(args.agent_tool), listed(args.efforts) or None)
+    found = detect(listed(args.agent_tool), listed(args.efforts) or None, host=args.host)
     if args.roles == "-":
         roles = sys.stdin.read()
     elif args.roles:

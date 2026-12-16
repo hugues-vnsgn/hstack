@@ -1067,7 +1067,7 @@
       "source_mode": 420,
       "destination": "plugin/skills/setup-hstack/SKILL.md",
       "disposition": "canonical",
-      "destination_sha256": "523e639b53596bbd20d061af1c15eca67f31cc1d050927851f227461d4f05bb6"
+      "destination_sha256": "986997aaad3b862695dbc85330480c8e53b2bca72d7b246ab1782eb5b9c2d937"
     },
     {
       "source": "pstack/skills/sharpen/SKILL.md",
@@ -5411,7 +5411,7 @@
       "mode": 420
     },
     "adapters/host-agy.md": {
-      "sha256": "78f2ca44c4d54281f03599e3e358b6d65c8ca4c4f84ab8b7782c5413cfb178c0",
+      "sha256": "7ede6d8733f57541c59aaf16be118e985b16080b9419006ed993b909d6757187",
       "mode": 420
     },
     "adapters/host-helper-setup.md": {
@@ -5447,7 +5447,7 @@
       "mode": 420
     },
     "adapters/host-workers.md": {
-      "sha256": "81bb0856008bd14ed3244563729d0cd37d82dd8d4b5b41abd0ea5331e5340eb3",
+      "sha256": "a7da593add42153669ef8d0c67fc7cfbfcc6e7faebdb5b1ff766341d1409b6e6",
       "mode": 420
     },
     "adapters/host-workflow-tools.md": {
@@ -5459,7 +5459,7 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "4698338088a8ee32b7d5dcd1f9ae07afa9fabf4c7adf2e13b86420e59561e308",
+      "sha256": "7e72a123e9d2eef5861bf744d705db37423e2eb3f3888ee46e6048a314f102e6",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -5467,7 +5467,7 @@
       "mode": 420
     },
     "adapters/hosts/antigravity.md": {
-      "sha256": "af04c1574fe8a50903068bae913e84d86e7de3797bd8dc713a57c9d490f454c1",
+      "sha256": "542acef4cc7715d04c658df263ae0d1ccf57180fd03405e9ebe89f97b33b1de9",
       "mode": 420
     },
     "adapters/hosts/cursor.md": {
@@ -5511,11 +5511,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "fd657dcc732e9dfc890b38b1e0352ed00c3a45203707e8e6b8cf987d5cd86fc9",
+      "sha256": "7dc31ef32d30907585c4ff18fd43ea34911d26cbbce70dd27ee5c838e964b988",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "8ae66441b118650482ee136e66be5c5807ef300b83c3b40c55c73793c055692d",
+      "sha256": "f175c8b1e4711ceeac92327d9dfe1d2e2cf23c9831ad34fabf04cd98985609af",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
@@ -5527,7 +5527,7 @@
       "mode": 420
     },
     "adapters/worker.py": {
-      "sha256": "acc76ec34c91d3d8a678feceb34ca9d5e9cb2f65ff04990f39a86203d02c2a97",
+      "sha256": "17794180a184699312ec706b1d9773ac20d6c41444744869906e1a08816d473e",
       "mode": 420
     },
     "agents/hugues-agent.md": {
@@ -6303,11 +6303,15 @@
       "mode": 420
     },
     "skills/setup-hstack/SKILL.md": {
-      "sha256": "523e639b53596bbd20d061af1c15eca67f31cc1d050927851f227461d4f05bb6",
+      "sha256": "986997aaad3b862695dbc85330480c8e53b2bca72d7b246ab1782eb5b9c2d937",
       "mode": 420
     },
     "skills/setup-hstack/agents/openai.yaml": {
       "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935",
+      "mode": 420
+    },
+    "skills/setup-hstack/references/antigravity-models.md": {
+      "sha256": "f2712cd1f0e3c23c65b5754df3b44b6e7b091b1c493be8a0ae98102bd1ef7036",
       "mode": 420
     },
     "skills/setup-hstack/references/cursor-models.md": {
@@ -6319,7 +6323,7 @@
       "mode": 420
     },
     "skills/setup-hstack/scripts/detect.py": {
-      "sha256": "71218f8ea217e9cf0c968b5371efee272ad9693a35cd22552efd9c9315dff490",
+      "sha256": "ef9448d6b94aec04e6a22821e588d74a82968f9ed1932bd8f7993c62f147f2d8",
       "mode": 420
     },
     "skills/sharpen/SKILL.md": {
