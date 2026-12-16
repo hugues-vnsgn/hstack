@@ -32,6 +32,7 @@ POLL_S = 1
 WAIT_START_S = 10.0
 WAIT_POLL_S = 0.1
 LOCK_TRIES = 6
+CHILD_START_SLACK_S = 2
 EMPTY_MCP = '{"mcpServers":{}}'
 AGY_BRIEF_LIMIT = 128_000 if os.name == "posix" else 24_000
 EDIT_ACCESS = ("edit", "owner-approved")
@@ -538,6 +539,44 @@ def lock_state(path: Path) -> str:
             pass
 
 
+def elapsed_s(text: str) -> int:
+    days, _, clock = text.rpartition("-")
+    seconds = 0
+    for part in clock.split(":"):
+        seconds = seconds * 60 + int(part)
+    return seconds + int(days or 0) * 86400
+
+
+def runs_cli(pid: int, cli: str, started: float) -> bool:
+    try:
+        done = subprocess.run(["ps", "-o", "etime=", "-o", "comm=", "-p", str(pid)], stdin=subprocess.DEVNULL,
+                              capture_output=True, encoding="utf-8", errors="replace", timeout=GRACE_S)
+        fields = done.stdout.strip().split(None, 1)
+        if len(fields) != 2 or Path(fields[1]).name != cli:
+            return False
+        return abs(time.time() - elapsed_s(fields[0]) - started) <= CHILD_START_SLACK_S
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return False
+
+
+def stop_leftover(record: Path) -> str:
+    if os.name != "posix":
+        return ""
+    try:
+        child = json.loads(record.read_text(encoding="utf-8"))
+        pid, cli, started = int(child["pid"]), str(child["cli"]), float(child["started"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+    record.unlink(missing_ok=True)
+    if not runs_cli(pid, cli, started):
+        return f"; its {cli} (pid {pid}) no longer runs"
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except OSError as error:
+        return f"; could not stop its leftover {cli} (pid {pid}): {error.strerror}"
+    return f"; stopped its leftover {cli} (pid {pid}) and its process group"
+
+
 def check_wait_job(raw: object) -> None:
     if not isinstance(raw, dict):
         raise ValueError("job is not a JSON object")
@@ -572,6 +611,7 @@ def wait_job(raw: object, job_mtime: float = 0.0, start_s: Optional[float] = Non
     out_dir = Path(raw["out_dir"])
     status_path = out_dir / f"{raw['id']}.status.json"
     lock_path = out_dir / f"{raw['id']}.lock"
+    lost = f"lost runner for {raw['id']}: exited without writing {status_path.name}"
     started = time.monotonic()
     seen_running = False
     while True:
@@ -590,9 +630,9 @@ def wait_job(raw: object, job_mtime: float = 0.0, start_s: Optional[float] = Non
             except OSError:
                 stale = False
             if seen_running or not stale:
-                raise RuntimeError(f"lost runner for {raw['id']}: exited without writing {status_path.name}")
+                raise RuntimeError(lost + stop_leftover(out_dir / f"{raw['id']}.child"))
         elif seen_running:
-            raise RuntimeError(f"lost runner for {raw['id']}: exited without writing {status_path.name}")
+            raise RuntimeError(lost + stop_leftover(out_dir / f"{raw['id']}.child"))
         if not seen_running and time.monotonic() - started >= wait_start:
             raise RuntimeError(f"lost runner for {raw['id']}: did not start within {wait_start} s")
         time.sleep(wait_poll)
@@ -865,11 +905,17 @@ def execute(job: Job, cmd: list, stdin_text: Optional[str], out_dir: Path,
     except OSError as error:
         code, stdout, stderr, timed_out = None, "", str(error), False
     else:
+        record = out_dir / f"{job['id']}.child"
         try:
+            if os.name == "posix":
+                write_atomic(record, json.dumps({"pid": process.pid, "cli": Path(cmd[0]).name,
+                                                 "started": time.time()}) + "\n")
             code, stdout, stderr, timed_out = wait(process, limit, stdin_text, progress)
         except Stopped:
             stop_and_reap(process)
             raise
+        finally:
+            record.unlink(missing_ok=True)
     (out_dir / f"{job['id']}.raw.json").write_text(stdout, encoding="utf-8")
     (out_dir / f"{job['id']}.stderr.txt").write_text(stderr, encoding="utf-8")
     if timed_out:
