@@ -699,30 +699,31 @@ def format_tool_step(step: dict, cwd: str) -> Optional[str]:
     return f"[tool] {name} {detail}" if detail else f"[tool] {name}"
 
 
+def shown_answer(text: str) -> str:
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return text
+    return value["summary"] if isinstance(value, dict) and isinstance(value.get("summary"), str) else text
+
+
 class Progress:
     def __init__(self, out: object, cwd: str):
         self.out = out
         self.cwd = cwd
         self.pending = ""
-        self.at_line_start = True
+        self.answer = ""
         self.seen_tools: set = set()
         self.unindexed_tool_active = False
         self.lock = threading.Lock()
         self.closed = False
 
-    def emit(self, text: str) -> None:
-        if not text:
-            return
+    def emit_line(self, line: str) -> None:
         try:
-            self.out.write(text)
+            self.out.write(line + "\n")
             self.out.flush()
         except (OSError, ValueError):
-            return
-        self.at_line_start = text.endswith("\n")
-
-    def emit_line(self, line: str) -> None:
-        prefix = "" if self.at_line_start else "\n"
-        self.emit(f"{prefix}{line}\n")
+            pass
 
     def feed(self, chunk: str) -> None:
         with self.lock:
@@ -739,8 +740,8 @@ class Progress:
             if self.pending:
                 self.handle_line(self.pending)
                 self.pending = ""
-            if not self.at_line_start:
-                self.emit("\n")
+            if self.answer:
+                self.emit_line(shown_answer(self.answer).rstrip("\n"))
 
     def handle_line(self, raw_line: str) -> None:
         stripped = raw_line.strip()
@@ -773,8 +774,8 @@ class Progress:
                 self.emit_line(formatted)
         elif step_type == "agent_response":
             delta = step.get("text_delta")
-            if isinstance(delta, str) and delta:
-                self.emit(delta)
+            if isinstance(delta, str):
+                self.answer += delta
 
 
 def is_tty(stream: object) -> bool:
