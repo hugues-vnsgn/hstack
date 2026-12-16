@@ -684,7 +684,7 @@
     },
     {
       "path": "adapters/host-workers.md",
-      "sha256": "c88cabb0216be19a9dcb841079d91505c7bd0fa87f0ccaff9fed5cab2a26fe45",
+      "sha256": "4ded315c3e09f6bd184ebe46eeba5f062001f6f587cfa45d908bafcda5d92891",
       "mode": "100644"
     },
     {
@@ -714,12 +714,12 @@
     },
     {
       "path": "adapters/hosts/orca-bot.md",
-      "sha256": "889a5731a39734e73d9bf558c90a0ccdd7a1c082620f80ed0b831bee4f86ed04",
+      "sha256": "b02395a4e05d8afffcb3f2efd71524d7b41daac97540588ff46ebf2b472fcb32",
       "mode": "100644"
     },
     {
       "path": "adapters/hosts/orca.md",
-      "sha256": "3e70731b62d3232ae7f214048e3be8b72ff9cbaa4ec39d46540d314e73f3ddb6",
+      "sha256": "b8fc6755e473b877ed1bd5abdae100e5935f951835a7458bf331e21518a6d468",
       "mode": "100644"
     },
     {
