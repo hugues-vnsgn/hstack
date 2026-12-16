@@ -379,12 +379,15 @@ def render(full: dict) -> str:
         if source["route"] == CLAUDE_CLI and not source["error"]:
             models = f"claude at {source['path']}" + (". Any claude-* id starts through worker.py with harness claude, "
                                                      "unverified unless Orca's claude agent lists it" if source["runs_here"] else "")
-        out.append(f"- {source['route']} ({state}): {models or 'no models'}"
-                   + (f". {source['error']}" if source["error"] else ""))
+        if source["error"] and not models:
+            out.append(f"- {source['route']}: {source['error']}")
+        else:
+            out.append(f"- {source['route']} ({state}): {models or 'no models'}"
+                       + (f". {source['error']}" if source["error"] else ""))
         out += [f"  - {note}" for note in source["notes"]]
     if full["orca"] is not None:
         agents = ", ".join(a["id"] + (" (default)" if a["default"] else "") for a in full["orca"]["agents"])
-        out.append(f"- orca agents: {agents or 'none'}" + (f". {full['orca']['error']}" if full["orca"]["error"] else ""))
+        out.append(f"- orca agents: {full['orca']['error'] or agents or 'none'}")
     for cli in full["other_clis"]:
         out.append(f"- {cli['name']} at {cli['path']}: no route. No role value names a model for it, so its models are not read")
     out.append(f"- vendors that run here: {', '.join(full['vendors_here']) or 'none'}")

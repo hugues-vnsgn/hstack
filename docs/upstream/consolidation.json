@@ -5459,7 +5459,7 @@
       "mode": 420
     },
     "adapters/host_tools.py": {
-      "sha256": "3f181e5d0ff10d0578e874f9a90c6cc6bfdc756d59ca46b60a24ca9d9e5b8a8b",
+      "sha256": "4f08330499e937e6cf8223eab857afe4d0b0c3a8ad34c07704e19e48a0bc25b2",
       "mode": 420
     },
     "adapters/hosts/README.md": {
@@ -5479,7 +5479,7 @@
       "mode": 420
     },
     "adapters/hosts/orca.md": {
-      "sha256": "b8fc6755e473b877ed1bd5abdae100e5935f951835a7458bf331e21518a6d468",
+      "sha256": "d6f78a69dbe83009f27049dfc88345b0c9290ed5f54c951df9f992858c9e18a9",
       "mode": 420
     },
     "adapters/mobile-workflows.md": {
@@ -5511,11 +5511,11 @@
       "mode": 420
     },
     "adapters/runtime/payload.json": {
-      "sha256": "346bd378698cf4d57b398106037380f01bc1a28ddddfcf0902063c29fd85d695",
+      "sha256": "2a170c6de519061bdbc7f26839b88e2ea4b4d35dfc4ec443cffac4edaf8e34c5",
       "mode": 420
     },
     "adapters/runtime/payload.py": {
-      "sha256": "7fe4e3df7282a89da4d589501012620f21643cf89ca1814ec7e1b9e68d37f4a4",
+      "sha256": "a3bf7e52a7ec45454b51b85a31d8fb73b9c700606600ea7704d7211fc9623a83",
       "mode": 420
     },
     "adapters/ui-LICENSE": {
@@ -5527,7 +5527,7 @@
       "mode": 420
     },
     "adapters/worker.py": {
-      "sha256": "e62fa728c33cb30eb06963d8c5694e518e1e0190303d4f360f905c6b6a809fe0",
+      "sha256": "b363dc00ccf93418cbda2f148ab723e20e96e88015c8b88b8339674156d6215e",
       "mode": 420
     },
     "agents/hugues-agent.md": {
@@ -6323,7 +6323,7 @@
       "mode": 420
     },
     "skills/setup-hstack/scripts/detect.py": {
-      "sha256": "ef9448d6b94aec04e6a22821e588d74a82968f9ed1932bd8f7993c62f147f2d8",
+      "sha256": "24289ed34079e85af22c200d432dcebc8fa4feb11f91e460ec08d3e141940a7f",
       "mode": 420
     },
     "skills/sharpen/SKILL.md": {

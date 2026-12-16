@@ -32,11 +32,12 @@ POLL_S = 1
 WAIT_START_S = 10.0
 WAIT_POLL_S = 0.1
 LOCK_TRIES = 6
+CHILD_START_SLACK_S = 2
 EMPTY_MCP = '{"mcpServers":{}}'
 AGY_BRIEF_LIMIT = 128_000 if os.name == "posix" else 24_000
 EDIT_ACCESS = ("edit", "owner-approved")
 NEW_PROCESS_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200)
-FORWARDED = tuple(getattr(signal, name) for name in ("SIGTERM", "SIGHUP", "SIGINT") if hasattr(signal, name))
+STOP_SIGNALS = tuple(getattr(signal, name) for name in ("SIGTERM", "SIGHUP", "SIGINT") if hasattr(signal, name))
 QUOTA_GROUPS = (("gemini-", "Gemini Models"), ("claude-", "Claude and GPT models"), ("gpt-", "Claude and GPT models"))
 TOOL_PATH_KEYS = ("Path", "path", "file_path", "TargetFile", "DirectoryPath", "SearchPath")
 TOOL_TEXT_KEYS = ("toolSummary", "Query", "query", "Pattern", "pattern", "Role", "TypeName", "Action")
@@ -83,6 +84,19 @@ class Result(TypedDict, total=False):
     exit: Optional[int]
     duration_s: float
     quota_check: str
+    signal: str
+
+
+class Stopped(BaseException):
+    def __init__(self, signum: int):
+        super().__init__(signum)
+        self.signum = signum
+        self.name = signal.Signals(signum).name
+        self.reason = "stopped by Ctrl-C (SIGINT)" if self.name == "SIGINT" else f"stopped by {self.name}"
+
+
+def raise_stopped(signum: int, frame: object) -> None:
+    raise Stopped(signum)
 
 
 class Parsed(NamedTuple):
@@ -332,13 +346,14 @@ def has_output_target(raw: object) -> bool:
     return isinstance(raw, dict) and all(isinstance(raw.get(key), str) and raw[key] for key in ("id", "out_dir"))
 
 
-def write_failure(raw: object, error: Exception, started: float) -> Optional[Result]:
+def write_failure(raw: object, error: BaseException, started: float) -> Optional[Result]:
     if not has_output_target(raw):
         return None
     result: Result = {key: raw[key] for key in ("id", "harness", "model", "effort", "access")
                       if isinstance(raw.get(key), str)}
-    result.update(state="failed", reason=f"{type(error).__name__}: {error}", exit=None,
-                  duration_s=round(time.monotonic() - started, 2))
+    detail = ({"reason": error.reason, "signal": error.name} if isinstance(error, Stopped)
+              else {"reason": f"{type(error).__name__}: {error}"})
+    result.update(state="failed", exit=None, duration_s=round(time.monotonic() - started, 2), **detail)
     out_dir = Path(raw["out_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
     write_atomic(out_dir / f"{raw['id']}.status.json", json.dumps(result, indent=2) + "\n")
@@ -412,14 +427,12 @@ def stop(process: subprocess.Popen) -> None:
         pass
 
 
-def forward_signals(process: subprocess.Popen) -> dict:
-    if threading.current_thread() is not threading.main_thread():
-        return {}
-
-    def handler(signum: int, frame: object) -> None:
-        stop(process)
-        raise SystemExit(128 + signum)
-    return {signum: signal.signal(signum, handler) for signum in FORWARDED}
+def stop_and_reap(process: subprocess.Popen) -> None:
+    stop(process)
+    try:
+        process.wait(timeout=DRAIN_S)
+    except subprocess.TimeoutExpired:
+        pass
 
 
 class RunnerLock:
@@ -526,6 +539,44 @@ def lock_state(path: Path) -> str:
             pass
 
 
+def elapsed_s(text: str) -> int:
+    days, _, clock = text.rpartition("-")
+    seconds = 0
+    for part in clock.split(":"):
+        seconds = seconds * 60 + int(part)
+    return seconds + int(days or 0) * 86400
+
+
+def runs_cli(pid: int, cli: str, started: float) -> bool:
+    try:
+        done = subprocess.run(["ps", "-o", "etime=", "-o", "comm=", "-p", str(pid)], stdin=subprocess.DEVNULL,
+                              capture_output=True, encoding="utf-8", errors="replace", timeout=GRACE_S)
+        fields = done.stdout.strip().split(None, 1)
+        if len(fields) != 2 or Path(fields[1]).name != cli:
+            return False
+        return abs(time.time() - elapsed_s(fields[0]) - started) <= CHILD_START_SLACK_S
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return False
+
+
+def stop_leftover(record: Path) -> str:
+    if os.name != "posix":
+        return ""
+    try:
+        child = json.loads(record.read_text(encoding="utf-8"))
+        pid, cli, started = int(child["pid"]), str(child["cli"]), float(child["started"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+    record.unlink(missing_ok=True)
+    if not runs_cli(pid, cli, started):
+        return f"; its {cli} (pid {pid}) no longer runs"
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except OSError as error:
+        return f"; could not stop its leftover {cli} (pid {pid}): {error.strerror}"
+    return f"; stopped its leftover {cli} (pid {pid}) and its process group"
+
+
 def check_wait_job(raw: object) -> None:
     if not isinstance(raw, dict):
         raise ValueError("job is not a JSON object")
@@ -560,6 +611,7 @@ def wait_job(raw: object, job_mtime: float = 0.0, start_s: Optional[float] = Non
     out_dir = Path(raw["out_dir"])
     status_path = out_dir / f"{raw['id']}.status.json"
     lock_path = out_dir / f"{raw['id']}.lock"
+    lost = f"lost runner for {raw['id']}: exited without writing {status_path.name}"
     started = time.monotonic()
     seen_running = False
     while True:
@@ -578,9 +630,9 @@ def wait_job(raw: object, job_mtime: float = 0.0, start_s: Optional[float] = Non
             except OSError:
                 stale = False
             if seen_running or not stale:
-                raise RuntimeError(f"lost runner for {raw['id']}: exited without writing {status_path.name}")
+                raise RuntimeError(lost + stop_leftover(out_dir / f"{raw['id']}.child"))
         elif seen_running:
-            raise RuntimeError(f"lost runner for {raw['id']}: exited without writing {status_path.name}")
+            raise RuntimeError(lost + stop_leftover(out_dir / f"{raw['id']}.child"))
         if not seen_running and time.monotonic() - started >= wait_start:
             raise RuntimeError(f"lost runner for {raw['id']}: did not start within {wait_start} s")
         time.sleep(wait_poll)
@@ -647,30 +699,31 @@ def format_tool_step(step: dict, cwd: str) -> Optional[str]:
     return f"[tool] {name} {detail}" if detail else f"[tool] {name}"
 
 
+def shown_answer(text: str) -> str:
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return text
+    return value["summary"] if isinstance(value, dict) and isinstance(value.get("summary"), str) else text
+
+
 class Progress:
     def __init__(self, out: object, cwd: str):
         self.out = out
         self.cwd = cwd
         self.pending = ""
-        self.at_line_start = True
+        self.answer = ""
         self.seen_tools: set = set()
         self.unindexed_tool_active = False
         self.lock = threading.Lock()
         self.closed = False
 
-    def emit(self, text: str) -> None:
-        if not text:
-            return
+    def emit_line(self, line: str) -> None:
         try:
-            self.out.write(text)
+            self.out.write(line + "\n")
             self.out.flush()
         except (OSError, ValueError):
-            return
-        self.at_line_start = text.endswith("\n")
-
-    def emit_line(self, line: str) -> None:
-        prefix = "" if self.at_line_start else "\n"
-        self.emit(f"{prefix}{line}\n")
+            pass
 
     def feed(self, chunk: str) -> None:
         with self.lock:
@@ -687,8 +740,8 @@ class Progress:
             if self.pending:
                 self.handle_line(self.pending)
                 self.pending = ""
-            if not self.at_line_start:
-                self.emit("\n")
+            if self.answer:
+                self.emit_line(shown_answer(self.answer).rstrip("\n"))
 
     def handle_line(self, raw_line: str) -> None:
         stripped = raw_line.strip()
@@ -721,8 +774,8 @@ class Progress:
                 self.emit_line(formatted)
         elif step_type == "agent_response":
             delta = step.get("text_delta")
-            if isinstance(delta, str) and delta:
-                self.emit(delta)
+            if isinstance(delta, str):
+                self.answer += delta
 
 
 def is_tty(stream: object) -> bool:
@@ -736,28 +789,17 @@ def is_tty(stream: object) -> bool:
 
 
 def hold_pane() -> None:
-    previous = {}
-    if threading.current_thread() is threading.main_thread():
-        def stop_hold(signum: int, frame: object) -> None:
-            raise SystemExit(0)
-        previous = {signum: signal.signal(signum, stop_hold) for signum in FORWARDED}
     try:
         if is_tty(sys.stdin):
             print("This pane stays open so you can read the run. Press Enter to close it.", flush=True)
             try:
                 sys.stdin.readline()
-            except (EOFError, KeyboardInterrupt, OSError):
+            except (EOFError, OSError):
                 pass
             return
-        try:
-            threading.Event().wait()
-        except KeyboardInterrupt:
-            pass
-    except SystemExit:
-        return
-    finally:
-        for signum, handler in previous.items():
-            signal.signal(signum, signal.SIG_DFL if handler is None else handler)
+        threading.Event().wait()
+    except Stopped:
+        pass
 
 
 def feed(process: subprocess.Popen, text: str) -> None:
@@ -819,7 +861,6 @@ def pump(stream: object, chunks: list, lock: threading.Lock, stopped: threading.
 
 def wait(process: subprocess.Popen, timeout_s: float, stdin_text: Optional[str],
          progress: Optional[Progress] = None) -> tuple:
-    previous = forward_signals(process)
     deadline = time.monotonic() + timeout_s
     lock = threading.Lock()
     stopped = threading.Event()
@@ -828,41 +869,33 @@ def wait(process: subprocess.Popen, timeout_s: float, stdin_text: Optional[str],
     out_thread = pump(process.stdout, out_chunks, lock, stopped, progress.feed if progress is not None else None)
     err_thread = pump(process.stderr, err_chunks, lock, stopped)
     exited = False
-    try:
-        if stdin_text is not None:
-            feed(process, stdin_text)
-        while True:
-            try:
-                process.wait(timeout=max(0, min(POLL_S, deadline - time.monotonic())))
-                exited = True
+    if stdin_text is not None:
+        feed(process, stdin_text)
+    while True:
+        try:
+            process.wait(timeout=max(0, min(POLL_S, deadline - time.monotonic())))
+            exited = True
+            break
+        except subprocess.TimeoutExpired:
+            if time.monotonic() >= deadline:
                 break
-            except subprocess.TimeoutExpired:
-                if time.monotonic() >= deadline:
-                    break
-        if not exited:
-            stop(process)
-            try:
-                process.wait(timeout=DRAIN_S)
-            except subprocess.TimeoutExpired:
-                pass
-        drain_deadline = time.monotonic() + DRAIN_S
-        for thread in (out_thread, err_thread):
-            thread.join(timeout=max(0, drain_deadline - time.monotonic()))
-        stopped.set()
-        if progress is not None:
-            try:
-                progress.finish()
-            except Exception:
-                pass
-        with lock:
-            stdout, stderr = "".join(out_chunks), "".join(err_chunks)
-        return (process.returncode if exited else None), stdout, stderr, not exited
-    finally:
-        for signum, handler in previous.items():
-            signal.signal(signum, signal.SIG_DFL if handler is None else handler)
+    if not exited:
+        stop_and_reap(process)
+    drain_deadline = time.monotonic() + DRAIN_S
+    for thread in (out_thread, err_thread):
+        thread.join(timeout=max(0, drain_deadline - time.monotonic()))
+    stopped.set()
+    if progress is not None:
+        try:
+            progress.finish()
+        except Exception:
+            pass
+    with lock:
+        stdout, stderr = "".join(out_chunks), "".join(err_chunks)
+    return (process.returncode if exited else None), stdout, stderr, not exited
 
 
-def execute(job: Job, cmd: list, stdin_text: Optional[str], out_dir: Path,
+def execute(job: Job, cmd: list, flags: list, stdin_text: Optional[str], out_dir: Path,
             progress: Optional[Progress] = None) -> dict:
     limit = job["timeout_s"] + GRACE_S
     stdin = subprocess.DEVNULL if stdin_text is None else subprocess.PIPE
@@ -871,63 +904,61 @@ def execute(job: Job, cmd: list, stdin_text: Optional[str], out_dir: Path,
         process = subprocess.Popen(cmd, cwd=job["cwd"], stdin=stdin, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, bufsize=0, env=child_env(), **group)
     except OSError as error:
-        code, stdout, stderr, timed_out = None, "", str(error), False
-    else:
+        return {"exit": None, "state": "failed", "reason": f"could not start {cmd[0]}: {error}"}
+    record = out_dir / f"{job['id']}.child"
+    try:
+        if os.name == "posix":
+            write_atomic(record, json.dumps({"pid": process.pid, "cli": Path(cmd[0]).name,
+                                             "started": time.time()}) + "\n")
         code, stdout, stderr, timed_out = wait(process, limit, stdin_text, progress)
+    except Stopped:
+        stop_and_reap(process)
+        raise
+    finally:
+        record.unlink(missing_ok=True)
     (out_dir / f"{job['id']}.raw.json").write_text(stdout, encoding="utf-8")
     (out_dir / f"{job['id']}.stderr.txt").write_text(stderr, encoding="utf-8")
     if timed_out:
-        return {"exit": None, "state": "timeout", "reason": f"no exit within {limit} s"}
-    if code is None:
-        return {"exit": None, "state": "failed", "reason": f"could not start {cmd[0]}: {stderr}"}
+        return {"argv_flags": flags, "exit": None, "state": "timeout", "reason": f"no exit within {limit} s"}
     try:
         parsed = parse_output(job["harness"], stdout, stderr)
     except ValueError:
-        return {"exit": code, "state": "failed",
+        return {"argv_flags": flags, "exit": code, "state": "failed",
                 "reason": "stdout is not JSON: " + (stdout[:200] + stderr[:200]).strip()}
     state, reason = check_files(job, *classify(parsed, code), parsed.structured)
-    return {"exit": code, "state": state, "reason": reason,
+    return {"argv_flags": flags, "exit": code, "state": state, "reason": reason,
             **{key: value for key, value in parsed._asdict().items() if key != "harness_error"}}
 
 
-def run_job(job: Job, out: Optional[object] = None, lock: Optional[RunnerLock] = None) -> Result:
+def run_job(job: Job, out: Optional[object] = None) -> Result:
     out_dir = Path(job["out_dir"])
-    own_lock = acquire_lock(out_dir, job["id"]) if lock is None else None
-    try:
-        prompt = Path(job["brief"]).read_text(encoding="utf-8")
-        schema_text = Path(job["schema_path"]).read_text(encoding="utf-8")
-        cmd, stdin_text = build_command(job, prompt, schema_text)
-        result: Result = {key: job[key] for key in ("id", "harness", "model", "effort", "access")}
-        result["argv_flags"] = [arg for arg in cmd[1:] if arg.startswith("--") and arg != prompt]
-        started = time.monotonic()
-        quota = None
-        agy = job["harness"] == "antigravity"
-        blocked = claude_on_agy(job["model"]) if agy else ""
-        refused = agy_brief_problem(prompt) if agy and not blocked else ""
-        progress = Progress(out, job["cwd"]) if out is not None and agy else None
-        if agy and not (blocked or refused):
-            if progress is not None:
-                progress.emit_line(f"[{job['id']}] {agy_model(job)} ({job['access']})")
-            quota = ({"check": "skipped", "available": True}
-                     if job.get("skip_quota_check") else check_quota(agy_model(job)))
-            result["quota_check"] = quota["check"]
-        if blocked:
-            result.update(exit=None, state="blocked", reason=blocked)
-        elif refused:
-            result.update(exit=None, state="failed", reason=refused)
-        elif quota and not quota["available"]:
-            result.update(exit=None, state="blocked", reason="agy quota: " + quota["reason"])
-        else:
-            result.update(execute(job, cmd, stdin_text, out_dir, progress=progress))
-        result["duration_s"] = round(time.monotonic() - started, 2)
-        write_atomic(out_dir / f"{job['id']}.status.json", json.dumps(result, indent=2) + "\n")
-    except Exception:
-        if own_lock is not None:
-            own_lock.release(unlink=True)
-        raise
+    prompt = Path(job["brief"]).read_text(encoding="utf-8")
+    schema_text = Path(job["schema_path"]).read_text(encoding="utf-8")
+    cmd, stdin_text = build_command(job, prompt, schema_text)
+    result: Result = {key: job[key] for key in ("id", "harness", "model", "effort", "access")}
+    flags = [arg for arg in cmd[1:] if arg.startswith("--") and arg != prompt]
+    started = time.monotonic()
+    quota = None
+    agy = job["harness"] == "antigravity"
+    blocked = claude_on_agy(job["model"]) if agy else ""
+    refused = agy_brief_problem(prompt) if agy and not blocked else ""
+    progress = Progress(out, job["cwd"]) if out is not None and agy else None
+    if agy and not (blocked or refused):
+        if progress is not None:
+            progress.emit_line(f"[{job['id']}] {agy_model(job)} ({job['access']})")
+        quota = ({"check": "skipped", "available": True}
+                 if job.get("skip_quota_check") else check_quota(agy_model(job)))
+        result["quota_check"] = quota["check"]
+    if blocked:
+        result.update(exit=None, state="blocked", reason=blocked)
+    elif refused:
+        result.update(exit=None, state="failed", reason=refused)
+    elif quota and not quota["available"]:
+        result.update(exit=None, state="blocked", reason="agy quota: " + quota["reason"])
     else:
-        if own_lock is not None:
-            own_lock.release(unlink=True)
+        result.update(execute(job, cmd, flags, stdin_text, out_dir, progress=progress))
+    result["duration_s"] = round(time.monotonic() - started, 2)
+    write_atomic(out_dir / f"{job['id']}.status.json", json.dumps(result, indent=2) + "\n")
     return result
 
 
@@ -935,28 +966,30 @@ def run_file(path: str, out: Optional[object]) -> Optional[Result]:
     started = time.monotonic()
     raw = None
     lock = None
+    stopped = None
     try:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
         if has_output_target(raw):
             lock = acquire_lock(Path(raw["out_dir"]), raw["id"])
-        result = run_job(check_job(raw), out=out, lock=lock)
-    except Exception as error:
-        print("worker.py: " + str(error), file=sys.stderr, flush=True)
-        if lock is None:
-            return None
-        try:
-            result = write_failure(raw, error, started)
-        except OSError as unwritable:
-            lock.release(unlink=True)
-            print("worker.py: " + str(unwritable), file=sys.stderr, flush=True)
-            return None
-        lock.release(unlink=True)
-        if result is None:
-            return None
-    else:
+        result = run_job(check_job(raw), out=out)
+    except (Exception, Stopped) as error:
+        if isinstance(error, Stopped):
+            stopped = error
+        else:
+            print("worker.py: " + str(error), file=sys.stderr, flush=True)
+        result = None
+        if lock is not None:
+            try:
+                result = write_failure(raw, error, started)
+            except OSError as unwritable:
+                print("worker.py: " + str(unwritable), file=sys.stderr, flush=True)
+    finally:
         if lock is not None:
             lock.release(unlink=True)
-    print(result["id"], result["state"], f"{result['duration_s']} s", result.get("reason", "")[:120], flush=True)
+    if result is not None:
+        print(result["id"], result["state"], f"{result['duration_s']} s", result.get("reason", "")[:120], flush=True)
+    if stopped is not None:
+        raise stopped
     return result
 
 
@@ -984,12 +1017,19 @@ def main(argv: Optional[list] = None) -> int:
     pane = args[:1] == ["--pane"]
     if pane:
         args = args[1:]
-    if len(args) == 1:
-        result = run_file(args[0], sys.stdout if pane else None)
-    else:
-        print("usage: worker.py [--pane] <job.json> | worker.py --wait <job.json> | "
-              "worker.py --check-quota <agy model id>", file=sys.stderr)
-        result = None
+    for signum in STOP_SIGNALS:
+        signal.signal(signum, raise_stopped)
+    try:
+        if len(args) == 1:
+            result = run_file(args[0], sys.stdout if pane else None)
+        else:
+            print("usage: worker.py [--pane] <job.json> | worker.py --wait <job.json> | "
+                  "worker.py --check-quota <agy model id>", file=sys.stderr)
+            result = None
+    except Stopped as stopped:
+        if pane and stopped.name == "SIGINT":
+            hold_pane()
+        return 128 + stopped.signum
     if pane and (result is None or result["state"] != "done"):
         hold_pane()
     return 2 if result is None else 0
