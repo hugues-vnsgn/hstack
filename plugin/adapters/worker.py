@@ -895,7 +895,7 @@ def wait(process: subprocess.Popen, timeout_s: float, stdin_text: Optional[str],
     return (process.returncode if exited else None), stdout, stderr, not exited
 
 
-def execute(job: Job, cmd: list, stdin_text: Optional[str], out_dir: Path,
+def execute(job: Job, cmd: list, flags: list, stdin_text: Optional[str], out_dir: Path,
             progress: Optional[Progress] = None) -> dict:
     limit = job["timeout_s"] + GRACE_S
     stdin = subprocess.DEVNULL if stdin_text is None else subprocess.PIPE
@@ -904,32 +904,29 @@ def execute(job: Job, cmd: list, stdin_text: Optional[str], out_dir: Path,
         process = subprocess.Popen(cmd, cwd=job["cwd"], stdin=stdin, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, bufsize=0, env=child_env(), **group)
     except OSError as error:
-        code, stdout, stderr, timed_out = None, "", str(error), False
-    else:
-        record = out_dir / f"{job['id']}.child"
-        try:
-            if os.name == "posix":
-                write_atomic(record, json.dumps({"pid": process.pid, "cli": Path(cmd[0]).name,
-                                                 "started": time.time()}) + "\n")
-            code, stdout, stderr, timed_out = wait(process, limit, stdin_text, progress)
-        except Stopped:
-            stop_and_reap(process)
-            raise
-        finally:
-            record.unlink(missing_ok=True)
+        return {"exit": None, "state": "failed", "reason": f"could not start {cmd[0]}: {error}"}
+    record = out_dir / f"{job['id']}.child"
+    try:
+        if os.name == "posix":
+            write_atomic(record, json.dumps({"pid": process.pid, "cli": Path(cmd[0]).name,
+                                             "started": time.time()}) + "\n")
+        code, stdout, stderr, timed_out = wait(process, limit, stdin_text, progress)
+    except Stopped:
+        stop_and_reap(process)
+        raise
+    finally:
+        record.unlink(missing_ok=True)
     (out_dir / f"{job['id']}.raw.json").write_text(stdout, encoding="utf-8")
     (out_dir / f"{job['id']}.stderr.txt").write_text(stderr, encoding="utf-8")
     if timed_out:
-        return {"exit": None, "state": "timeout", "reason": f"no exit within {limit} s"}
-    if code is None:
-        return {"exit": None, "state": "failed", "reason": f"could not start {cmd[0]}: {stderr}"}
+        return {"argv_flags": flags, "exit": None, "state": "timeout", "reason": f"no exit within {limit} s"}
     try:
         parsed = parse_output(job["harness"], stdout, stderr)
     except ValueError:
-        return {"exit": code, "state": "failed",
+        return {"argv_flags": flags, "exit": code, "state": "failed",
                 "reason": "stdout is not JSON: " + (stdout[:200] + stderr[:200]).strip()}
     state, reason = check_files(job, *classify(parsed, code), parsed.structured)
-    return {"exit": code, "state": state, "reason": reason,
+    return {"argv_flags": flags, "exit": code, "state": state, "reason": reason,
             **{key: value for key, value in parsed._asdict().items() if key != "harness_error"}}
 
 
@@ -939,7 +936,7 @@ def run_job(job: Job, out: Optional[object] = None) -> Result:
     schema_text = Path(job["schema_path"]).read_text(encoding="utf-8")
     cmd, stdin_text = build_command(job, prompt, schema_text)
     result: Result = {key: job[key] for key in ("id", "harness", "model", "effort", "access")}
-    result["argv_flags"] = [arg for arg in cmd[1:] if arg.startswith("--") and arg != prompt]
+    flags = [arg for arg in cmd[1:] if arg.startswith("--") and arg != prompt]
     started = time.monotonic()
     quota = None
     agy = job["harness"] == "antigravity"
@@ -959,7 +956,7 @@ def run_job(job: Job, out: Optional[object] = None) -> Result:
     elif quota and not quota["available"]:
         result.update(exit=None, state="blocked", reason="agy quota: " + quota["reason"])
     else:
-        result.update(execute(job, cmd, stdin_text, out_dir, progress=progress))
+        result.update(execute(job, cmd, flags, stdin_text, out_dir, progress=progress))
     result["duration_s"] = round(time.monotonic() - started, 2)
     write_atomic(out_dir / f"{job['id']}.status.json", json.dumps(result, indent=2) + "\n")
     return result
