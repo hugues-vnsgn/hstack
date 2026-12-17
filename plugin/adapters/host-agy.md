@@ -57,7 +57,7 @@ Update to release `<version>` with these steps:
 3. Run `agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v<version>/plugin`.
 4. Run `agy plugin list` again. The `hstack` entry must show `<version>` and `Source: antigravity`.
 
-Keep step 2, because whether an install from the GitHub tree replaces an installed copy is unobserved. On macOS on 2026-12-09, `agy` installed the 0.5.14 folder from the Claude Code cache over an installed 0.5.13 copy with source `claude-code`. It printed `replaced existing installation`, and the list then showed 0.5.14. Steps 2 and 3 updated the copy to 0.5.15 on 2026-12-10 and to 0.5.16 on 2026-12-12. On 2026-12-12, `agy` 1.5.29 listed it as `hstack (enabled, 0.5.16)` with `Source: antigravity`, 65 skills, two agents and one hook.
+Keep step 2, because whether an install from the GitHub tree replaces an installed copy is unobserved. On macOS on 2026-12-09, `agy` installed the 0.5.14 folder from the Claude Code cache over an installed 0.5.13 copy with source `claude-code`. It printed `replaced existing installation`, and the list then showed 0.5.14. Steps 2 and 3 updated the copy to 0.5.15 on 2026-12-10, and to 0.5.16 and then 0.5.17 on 2026-12-12. On 2026-12-12, `agy` 1.5.29 listed it as `hstack (enabled, 0.5.16)` with `Source: antigravity`, 65 skills, two agents and one hook.
 
 ## What was observed
 

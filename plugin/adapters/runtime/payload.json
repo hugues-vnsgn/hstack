@@ -614,17 +614,17 @@
   "files": [
     {
       "path": ".antigravity-plugin/plugin.json",
-      "sha256": "79548d2d0c3eb722baf29f387a697d8550ba4fd66f5a22aff1a41ece00c5ea78",
+      "sha256": "2bf9c7f0a99ed63e57b88414b0193a91554996b6651407a6919274c4348df799",
       "mode": "100644"
     },
     {
       "path": ".claude-plugin/plugin.json",
-      "sha256": "f7edaff4a184ca9ab8dc6a282f99256b28d1a7955ef5134fc89a7c4a4fd450e7",
+      "sha256": "6f30e09da31e8c1155e6c7e7335a8bb2a974b6022d783b96a960ca9dfc9a01e9",
       "mode": "100644"
     },
     {
       "path": ".cursor-plugin/plugin.json",
-      "sha256": "bb189bc908105c6b32028529aa1b31d4dac6085c4c9e07c1f532e1ba507ac23a",
+      "sha256": "5aedb5fb06a09b233ed8be0e58d4748b9403ae034ff649cb8fa5bd799263ee50",
       "mode": "100644"
     },
     {
@@ -639,7 +639,7 @@
     },
     {
       "path": "adapters/host-agy.md",
-      "sha256": "75ffe6c2fb4c2986faa918ce0740d2869932ecaaeab00d02d858d3098679accb",
+      "sha256": "ac8270706b00bf193651e864442e1ac3af27f09bcb874efc6606377dbb0f4319",
       "mode": "100644"
     },
     {
