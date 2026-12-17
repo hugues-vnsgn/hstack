@@ -27,8 +27,8 @@ agents. The hooks and the native build and test helpers are unchanged.
   coordinator in an Orca pane starts a Gemini worker with
   `orca terminal split ... worker.py --pane job.json`, not with `agy -p` from
   its own shell. The pane shows the model, each tool step and the answer's
-  summary. It closes on `done` and holds on any other result until you press
-  Enter. The coordinator waits with `worker.py --wait job.json`, which prints
+  summary. It closes on `done`. On any other result, or after Ctrl-C, it holds
+  until you press Enter. A SIGTERM or SIGHUP stop closes it. The coordinator waits with `worker.py --wait job.json`, which prints
   the summary line, or `lost runner` with exit 1 when the runner died. An
   Antigravity job's `<id>.raw.json` now holds stream-json lines. The
   [Orca page](../plugin/adapters/hosts/orca.md) gives the split command, the
@@ -197,8 +197,8 @@ These runs were observed on macOS.
   CLI, and "No such process" for one that does not lead its process group.
 - `--wait` stops the leftover CLI's process group. A process that the CLI moved
   into another group keeps running, as before.
-- The quota check before a bot's Gemini `worker-start`, a held pane after
-  `blocked`, `failed` or `timeout`, and `--wait` exit 2 are unobserved live.
+- The quota check before a bot's Gemini `worker-start` and a held pane after
+  `timeout` are unobserved live.
 - No Codex or Antigravity session has read `rust-best-practices` or
   `sql-best-practices`, and no `/hugues-mode` run on a real Rust repository has
   reached the Rust skill. The nextest, deny, audit and Miri gates were not

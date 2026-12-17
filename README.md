@@ -129,7 +129,8 @@ were later observed on both hosts, and both hosts on the maintainer machine
 hold 0.5.3 copies that match its tag. Updating from 0.5.3 to 0.5.4, from 0.5.4
 to 0.5.5, from 0.5.5 to 0.5.6, from 0.5.6 to 0.5.7, from 0.5.7 to 0.5.8, from 0.5.8 to 0.5.9, from 0.5.9 to 0.5.10, from 0.5.10 to 0.5.11, from 0.5.11 to 0.5.12, from 0.5.12 to 0.5.13, from 0.5.13 to 0.5.14, from 0.5.14 to 0.5.15 and from 0.5.17 to 0.5.18
 remains unobserved. The updates from 0.5.15 to 0.5.16 and from 0.5.16 to 0.5.17
-were observed on the maintainer's Mac, as the
+were observed in Claude Code, Codex and Antigravity on the maintainer's Mac, and
+stay unobserved in Cursor, as the
 [0.5.17](docs/RELEASE-0.5.17.md#validation) and
 [0.5.18](docs/RELEASE-0.5.18.md#validation) notes record. See the
 [upgrade instructions](docs/RELEASE-0.5.18.md#upgrade). If
