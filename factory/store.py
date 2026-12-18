@@ -6,6 +6,7 @@ import math
 import os
 import re
 import sqlite3
+import stat
 import tempfile
 import types
 import typing
@@ -15,7 +16,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from functools import cache
 from pathlib import Path
-from typing import Any, Literal, Protocol, get_args, get_origin, get_type_hints
+from typing import Any, Literal, Protocol, Self, get_args, get_origin, get_type_hints
 
 from factory.config import SLUG
 from factory.types import (
@@ -287,16 +288,18 @@ class _StoreBase(abc.ABC):
         return self._mutate(run_id, change)
 
     def start_attempt(self, attempt: AttemptRecord) -> AttemptRecord:
-        return self.record_attempt(
-            replace(
-                attempt,
-                status="running",
-                verdict=None,
-                cost_usd=None,
-                duration_s=None,
-                finished_at=None,
-            )
+        outcome = (
+            attempt.status,
+            attempt.verdict,
+            attempt.cost_usd,
+            attempt.duration_s,
+            attempt.finished_at,
         )
+        if outcome != ("running", None, None, None, None):
+            raise StoreError(
+                f"run {attempt.run_id}: a started attempt must be running with no outcome yet"
+            )
+        return self.record_attempt(attempt)
 
     def finish_attempt(
         self,
@@ -497,11 +500,13 @@ class JsonRunStore(_StoreBase):
         try:
             if not self.runs_dir.is_dir():
                 return ()
-            names = [
-                entry.name
-                for entry in self.runs_dir.iterdir()
-                if RUN_ID.fullmatch(entry.name) and (entry / STATUS_FILE).is_file()
-            ]
+            names = []
+            for entry in self.runs_dir.iterdir():
+                if RUN_ID.fullmatch(entry.name):
+                    _refuse_symlink(entry)
+                    _refuse_symlink(entry / STATUS_FILE)
+                    if (entry / STATUS_FILE).is_file():
+                        names.append(entry.name)
         except OSError as exc:
             raise StoreError(f"cannot list runs in {self.runs_dir}: {exc}") from exc
         return tuple(self._load(name) for name in names)
@@ -535,8 +540,12 @@ def _sql_in(values: Iterable[str]) -> str:
     return ", ".join(f"'{value}'" for value in values)
 
 
+def _no_nul(column: str) -> str:
+    return f"instr({column}, char(0)) = 0"
+
+
 def _filled(column: str) -> str:
-    return f"trim({column}, char(9, 10, 11, 12, 13, 32)) != ''"
+    return f"(trim({column}, char(9, 10, 11, 12, 13, 32)) != '' AND {_no_nul(column)})"
 
 
 def _vendor_trigger(name: str, event: str) -> str:
@@ -559,6 +568,7 @@ _SCHEMA = (
         length(run_id) <= 64
         AND run_id GLOB '[A-Za-z0-9]*'
         AND run_id NOT GLOB '*[^A-Za-z0-9_-]*'
+        AND {_no_nul("run_id")}
     ),
     work_item_id TEXT NOT NULL CHECK ({_filled("work_item_id")}),
     repo_id TEXT NOT NULL CHECK ({_filled("repo_id")}),
@@ -574,12 +584,12 @@ _SCHEMA = (
         verifier_vendor IN ({_VENDORS}) AND verifier_vendor != builder_vendor
     ),
     state TEXT NOT NULL CHECK (state IN ({_STATES})),
-    block_reason TEXT,
+    block_reason TEXT CHECK (block_reason IS NULL OR {_no_nul("block_reason")}),
     pending_action TEXT CHECK (pending_action IN ({_sql_in(get_args(PendingAction))})),
     fix_rounds_used INTEGER NOT NULL DEFAULT 0 CHECK (fix_rounds_used >= 0),
     override_sha TEXT CHECK (override_sha IS NULL OR {_filled("override_sha")}),
     pr_number INTEGER CHECK (pr_number IS NULL OR pr_number >= 1),
-    pr_url TEXT,
+    pr_url TEXT CHECK (pr_url IS NULL OR {_no_nul("pr_url")}),
     created_at TEXT NOT NULL CHECK ({_filled("created_at")}),
     updated_at TEXT NOT NULL CHECK ({_filled("updated_at")})
 ) STRICT""",
@@ -598,8 +608,8 @@ _SCHEMA = (
         OR (role = 'verifier' AND status = 'done'
             AND verdict IN ({_sql_in(get_args(VerdictValue))}) AND head_sha IS NOT NULL)
     ),
-    cost_usd REAL CHECK (cost_usd IS NULL OR cost_usd >= 0.0),
-    duration_s REAL CHECK (duration_s IS NULL OR duration_s >= 0.0),
+    cost_usd REAL CHECK (cost_usd IS NULL OR (cost_usd >= 0.0 AND cost_usd < 9e999)),
+    duration_s REAL CHECK (duration_s IS NULL OR (duration_s >= 0.0 AND duration_s < 9e999)),
     artifact_dir TEXT NOT NULL CHECK ({_filled("artifact_dir")}),
     started_at TEXT NOT NULL CHECK ({_filled("started_at")}),
     finished_at TEXT CHECK (finished_at IS NULL OR {_filled("finished_at")}),
@@ -614,7 +624,7 @@ _SCHEMA = (
     from_state TEXT CHECK (from_state IN ({_STATES})),
     to_state TEXT CHECK (to_state IN ({_STATES})),
     detail_json TEXT NOT NULL CHECK (
-        json_valid(detail_json) AND json_type(detail_json) = 'object'
+        json_valid(detail_json) AND json_type(detail_json) = 'object' AND {_no_nul("detail_json")}
     ),
     created_at TEXT NOT NULL CHECK ({_filled("created_at")})
 ) STRICT""",
@@ -684,16 +694,18 @@ class SqliteRunStore(_StoreBase):
     def create_run(self, run: RunRecord) -> None:
         check_run_id(run.run_id)
         checked = _checked_run(run)
+        self._ensure_ledger()
         with self._write() as db:
             if db.execute(_INSERT_RUN, _row(checked)).rowcount == 0:
                 raise StoreError(f"run {run.run_id} already exists")
 
     def get_run(self, run_id: str) -> RunRecord:
-        check_run_id(run_id)
-        with self._connect() as db:
-            return self._load_run(db, run_id)
+        with self._open_run(run_id) as (_, run):
+            return run
 
     def list_runs(self) -> tuple[RunRecord, ...]:
+        if not self._ledger_exists():
+            return ()
         with self._connect() as db:
             rows = db.execute(f"{_SELECT_RUNS} ORDER BY created_at DESC, run_id DESC").fetchall()
         return _newest_first(
@@ -702,34 +714,26 @@ class SqliteRunStore(_StoreBase):
         )
 
     def record_attempt(self, attempt: AttemptRecord) -> AttemptRecord:
-        check_run_id(attempt.run_id)
-        with self._write() as db:
-            run = self._load_run(db, attempt.run_id)
+        with self._open_run(attempt.run_id, write=True) as (db, run):
             (last,) = db.execute(_LAST_ATTEMPT, (attempt.run_id,)).fetchone()
             numbered = _checked_attempt(replace(attempt, attempt_id=last + 1), run)
             db.execute(_INSERT_ATTEMPT, _row(numbered))
         return numbered
 
     def get_attempts(self, run_id: str) -> tuple[AttemptRecord, ...]:
-        check_run_id(run_id)
-        with self._connect() as db:
-            run = self._load_run(db, run_id)
+        with self._open_run(run_id) as (db, run):
             rows = db.execute(
                 f"{_SELECT_ATTEMPTS} WHERE run_id = ? ORDER BY attempt_id", (run_id,)
             ).fetchall()
         return tuple(self._attempt_row(row, run) for row in rows)
 
     def has_passing_verdict(self, run_id: str, head_sha: str) -> bool:
-        check_run_id(run_id)
-        with self._connect() as db:
-            self._load_run(db, run_id)
+        with self._open_run(run_id) as (db, _):
             (found,) = db.execute(_PASSING_VERDICT, (run_id, head_sha)).fetchone()
         return bool(found)
 
     def get_events(self, run_id: str) -> tuple[dict[str, object], ...]:
-        check_run_id(run_id)
-        with self._connect() as db:
-            self._load_run(db, run_id)
+        with self._open_run(run_id) as (db, _):
             rows = db.execute(
                 f"{_SELECT_EVENTS} WHERE run_id = ? ORDER BY event_id", (run_id,)
             ).fetchall()
@@ -742,9 +746,7 @@ class SqliteRunStore(_StoreBase):
         return tuple(events)
 
     def _mutate(self, run_id: str, change: _Change) -> RunRecord:
-        check_run_id(run_id)
-        with self._write() as db:
-            before = self._load_run(db, run_id)
+        with self._open_run(run_id, write=True) as (db, before):
             now = utc_now()
             after, drafts = change(before, now)
             if after != before:
@@ -759,9 +761,7 @@ class SqliteRunStore(_StoreBase):
     def _mutate_attempt(
         self, run_id: str, attempt_id: int, change: Callable[[AttemptRecord], AttemptRecord]
     ) -> AttemptRecord:
-        check_run_id(run_id)
-        with self._write() as db:
-            run = self._load_run(db, run_id)
+        with self._open_run(run_id, write=True) as (db, run):
             row = db.execute(
                 f"{_SELECT_ATTEMPTS} WHERE run_id = ? AND attempt_id = ?", (run_id, attempt_id)
             ).fetchone()
@@ -773,6 +773,7 @@ class SqliteRunStore(_StoreBase):
 
     def _import(self, docs: Iterable[_Doc]) -> int:
         imported = 0
+        self._ensure_ledger()
         with self._write() as db:
             for doc in docs:
                 if db.execute(_INSERT_RUN, _row(doc.run)).rowcount == 0:
@@ -782,31 +783,68 @@ class SqliteRunStore(_StoreBase):
                 imported += 1
         return imported
 
-    def _load_run(self, db: sqlite3.Connection, run_id: str) -> RunRecord:
-        row = db.execute(f"{_SELECT_RUNS} WHERE run_id = ?", (run_id,)).fetchone()
-        if row is None:
+    @contextlib.contextmanager
+    def _open_run(
+        self, run_id: str, *, write: bool = False
+    ) -> Iterator[tuple[sqlite3.Connection, RunRecord]]:
+        check_run_id(run_id)
+        if not self._ledger_exists():
             raise StoreError(f"no run {run_id} in {self.path}")
-        return _run(dict(zip(_RUN_FIELDS, row, strict=True)), f"{self.path}: run {run_id}")
+        with self._write() if write else self._connect() as db:
+            row = db.execute(f"{_SELECT_RUNS} WHERE run_id = ?", (run_id,)).fetchone()
+            if row is None:
+                raise StoreError(f"no run {run_id} in {self.path}")
+            yield db, _run(dict(zip(_RUN_FIELDS, row, strict=True)), f"{self.path}: run {run_id}")
 
     def _attempt_row(self, row: tuple[object, ...], run: RunRecord) -> AttemptRecord:
         where = f"{self.path}: attempt {row[0]} of run {run.run_id}"
         return _attempt(dict(zip(_ATTEMPT_FIELDS, row, strict=True)), run, where)
 
+    def _ledger_exists(self) -> bool:
+        exists = _present(self.path)
+        for sidecar in _sidecars(self.path):
+            _present(sidecar)
+        return exists
+
+    def _ensure_ledger(self) -> None:
+        if self._ledger_exists():
+            return
+        try:
+            self.home.mkdir(parents=True, exist_ok=True)
+            fd, name = tempfile.mkstemp(dir=self.home, prefix=f".{LEDGER_FILE}.", suffix=".tmp")
+            os.close(fd)
+        except OSError as exc:
+            raise StoreError(f"cannot create ledger {self.path}: {exc}") from exc
+        temporary = Path(name)
+        try:
+            with contextlib.closing(sqlite3.connect(temporary, isolation_level=None)) as db:
+                db.execute("PRAGMA journal_mode = DELETE")
+                with _immediate(db):
+                    for statement in _SCHEMA:
+                        db.execute(statement)
+                    db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                db.execute("PRAGMA journal_mode = WAL")
+            with contextlib.suppress(FileExistsError):
+                os.link(temporary, self.path)
+        except (OSError, sqlite3.Error) as exc:
+            raise StoreError(f"cannot create ledger {self.path}: {exc}") from exc
+        finally:
+            for path in (temporary, *_sidecars(temporary)):
+                with contextlib.suppress(FileNotFoundError):
+                    path.unlink()
+
     @contextlib.contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        for path in (self.path, *_sidecars(self.path)):
-            _refuse_symlink(path)
         try:
-            fresh = not self.path.exists()
-            self.home.mkdir(parents=True, exist_ok=True)
             db = sqlite3.connect(
-                self.path, timeout=BUSY_TIMEOUT_MS / 1000, isolation_level=None
+                f"{self.path.absolute().as_uri()}?mode=rw",
+                timeout=BUSY_TIMEOUT_MS / 1000,
+                isolation_level=None,
+                uri=True,
             )
-        except (OSError, sqlite3.Error) as exc:
+        except sqlite3.Error as exc:
             raise StoreError(f"cannot open ledger {self.path}: {exc}") from exc
         try:
-            if fresh:
-                os.chmod(self.path, 0o600)
             _prepare(db, self.path)
             yield db
         except (OSError, sqlite3.Error) as exc:
@@ -824,65 +862,96 @@ def import_json_runs(hstack_home: Path, store: SqliteRunStore) -> int:
     return store._import(JsonRunStore(hstack_home)._docs())
 
 
+class RepoLock:
+    def __init__(self, hstack_home: Path, repo_id: str) -> None:
+        if not SLUG.fullmatch(repo_id):
+            raise StoreError(f"repo id {repo_id!r} must be a lowercase slug")
+        self.repo_id = repo_id
+        self.path = hstack_home.expanduser() / LOCKS_DIR / f"{repo_id}.lock"
+        self._fd: int | None = None
+
+    @property
+    def is_held(self) -> bool:
+        return self._fd is not None
+
+    def acquire(self) -> Self:
+        if self._fd is not None:
+            raise StoreError(f"repo lock {self.path} is already held")
+        locks = self.path.parent
+        _refuse_symlink(locks)
+        try:
+            locks.mkdir(mode=0o700, parents=True, exist_ok=True)
+            _refuse_symlink(self.path)
+            fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        except OSError as exc:
+            raise StoreError(f"cannot open repo lock {self.path}: {exc}") from exc
+        try:
+            os.fchmod(fd, 0o600)
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            os.close(fd)
+            if isinstance(exc, BlockingIOError):
+                raise RepoLockedError(
+                    f"repo {self.repo_id} is locked by another run: {self.path}"
+                ) from None
+            raise StoreError(f"cannot lock {self.path}: {exc}") from exc
+        self._fd = fd
+        return self
+
+    def release(self) -> None:
+        fd, self._fd = self._fd, None
+        if fd is not None:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            finally:
+                os.close(fd)
+
+    def __enter__(self) -> Self:
+        return self.acquire()
+
+    def __exit__(self, *exc: object) -> None:
+        self.release()
+
+
 @contextlib.contextmanager
-def acquire_repo_lock(hstack_home: Path, repo_id: str) -> Iterator[None]:
-    if not SLUG.fullmatch(repo_id):
-        raise StoreError(f"repo id {repo_id!r} must be a lowercase slug")
-    locks = hstack_home.expanduser() / LOCKS_DIR
-    path = locks / f"{repo_id}.lock"
-    _refuse_symlink(locks)
-    try:
-        locks.mkdir(mode=0o700, parents=True, exist_ok=True)
-        _refuse_symlink(path)
-        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
-    except OSError as exc:
-        raise StoreError(f"cannot open repo lock {path}: {exc}") from exc
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError as exc:
-        os.close(fd)
-        if isinstance(exc, BlockingIOError):
-            raise RepoLockedError(f"repo {repo_id} is locked by another run: {path}") from None
-        raise StoreError(f"cannot lock {path}: {exc}") from exc
-    try:
-        yield
-    finally:
-        fcntl.flock(fd, fcntl.LOCK_UN)
-        os.close(fd)
+def acquire_repo_lock(hstack_home: Path, repo_id: str) -> Iterator[RepoLock]:
+    with RepoLock(hstack_home, repo_id) as lock:
+        yield lock
 
 
 def _sidecars(path: Path) -> tuple[Path, ...]:
     return tuple(path.with_name(path.name + suffix) for suffix in ("-wal", "-shm", "-journal"))
 
 
+def _present(path: Path) -> bool:
+    try:
+        mode = path.lstat().st_mode
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        raise StoreError(f"cannot open ledger {path}: {exc}") from exc
+    if stat.S_ISLNK(mode):
+        raise StoreError(f"{path} is a symlink; refusing to follow it")
+    if not stat.S_ISREG(mode):
+        raise StoreError(f"{path} is not a regular file")
+    return True
+
+
 def _prepare(db: sqlite3.Connection, path: Path) -> None:
     db.execute("PRAGMA foreign_keys = ON")
     db.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
-    (mode,) = db.execute("PRAGMA journal_mode = WAL").fetchone()
-    if mode != "wal":
-        raise StoreError(f"ledger {path} cannot use WAL journaling, got {mode!r}")
-    db.execute("PRAGMA synchronous = FULL")
-    if _user_version(db) != SCHEMA_VERSION:
-        with _immediate(db):
-            _migrate(db, path)
-    if _schema(db) != _expected_schema():
-        raise StoreError(f"ledger {path} does not hold the version {SCHEMA_VERSION} schema")
-
-
-def _migrate(db: sqlite3.Connection, path: Path) -> None:
-    version = _user_version(db)
-    if version == SCHEMA_VERSION:
-        return
-    if version != 0:
+    (version,) = db.execute("PRAGMA user_version").fetchone()
+    if version != SCHEMA_VERSION:
         raise StoreError(
             f"ledger {path} has schema version {version}; this hStack reads version "
             f"{SCHEMA_VERSION} only"
         )
-    if _schema(db):
-        raise StoreError(f"ledger {path} holds tables but no schema version")
-    for statement in _SCHEMA:
-        db.execute(statement)
-    db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+    if _schema(db) != _expected_schema():
+        raise StoreError(f"ledger {path} does not hold the version {SCHEMA_VERSION} schema")
+    (mode,) = db.execute("PRAGMA journal_mode = WAL").fetchone()
+    if mode != "wal":
+        raise StoreError(f"ledger {path} cannot use WAL journaling, got {mode!r}")
+    db.execute("PRAGMA synchronous = FULL")
 
 
 @contextlib.contextmanager
@@ -895,11 +964,6 @@ def _immediate(db: sqlite3.Connection) -> Iterator[None]:
             db.execute("ROLLBACK")
         raise
     db.execute("COMMIT")
-
-
-def _user_version(db: sqlite3.Connection) -> int:
-    (version,) = db.execute("PRAGMA user_version").fetchone()
-    return int(version)
 
 
 def _schema(db: sqlite3.Connection) -> frozenset[tuple[object, ...]]:

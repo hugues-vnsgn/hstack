@@ -17,6 +17,7 @@ import pytest
 
 from factory.store import (
     JsonRunStore,
+    RepoLock,
     RepoLockedError,
     SqliteRunStore,
     StoreError,
@@ -81,6 +82,12 @@ def make_attempt(run_id: str = "run0001", role: str = "builder") -> AttemptRecor
         artifact_dir=f"/runs/{run_id}/attempts/{role}-1",
         started_at="2026-12-18T10:01:00.000000+00:00",
         finished_at="2026-12-18T10:02:00.000000+00:00",
+    )
+
+
+def running(attempt: AttemptRecord) -> AttemptRecord:
+    return replace(
+        attempt, status="running", verdict=None, cost_usd=None, duration_s=None, finished_at=None
     )
 
 
@@ -391,7 +398,7 @@ for number in range(int(sys.argv[3])):
 
 def test_concurrent_processes_lose_no_update(store: Store) -> None:
     store.create_run(make_run())
-    store.record_attempt(make_attempt())
+    store.record_attempt(running(make_attempt()))
     writers = [
         python(WRITE_EVENTS, type(store).__name__, str(home_of(store)), "15", str(writer))
         for writer in range(4)
@@ -405,6 +412,20 @@ def test_concurrent_processes_lose_no_update(store: Store) -> None:
     for name in map(str, range(4)):
         assert [d["n"] for d in details if d["writer"] == name] == list(range(15))
     assert [a.attempt_id for a in store.get_attempts("run0001")] == list(range(1, 62))
+
+
+def test_reading_or_writing_a_missing_run_creates_nothing(store: Store) -> None:
+    assert store.list_runs() == ()
+    for read in (store.get_run, store.get_attempts, store.get_events):
+        with pytest.raises(StoreError, match="no run run0001"):
+            read("run0001")
+    with pytest.raises(StoreError, match="no run run0001"):
+        store.has_passing_verdict("run0001", SHA_B)
+    with pytest.raises(StoreError, match="no run run0001"):
+        store.record_attempt(make_attempt())
+    with pytest.raises(StoreError, match="no run run0001"):
+        store.transition_run("run0001", S.BASELINE_CHECKING)
+    assert not home_of(store).exists()
 
 
 @pytest.mark.parametrize("sha", ["", " ", "\n"])
@@ -576,7 +597,7 @@ os.kill(os.getpid(), signal.SIGKILL)
 
 def test_a_started_attempt_survives_a_crash_and_finishes_once(store: Store) -> None:
     store.create_run(replace(make_run(), state=S.TIER3_REVIEWING, head_sha=SHA_B))
-    attempt = make_attempt(role="verifier")
+    attempt = running(make_attempt(role="verifier"))
     child = python(
         START_AND_DIE, type(store).__name__, str(home_of(store)), json.dumps(asdict(attempt))
     )
@@ -585,16 +606,8 @@ def test_a_started_attempt_survives_a_crash_and_finishes_once(store: Store) -> N
     assert out.strip() == "1"
 
     fresh = type(store)(home_of(store))
-    running = replace(
-        attempt,
-        attempt_id=1,
-        status="running",
-        verdict=None,
-        cost_usd=None,
-        duration_s=None,
-        finished_at=None,
-    )
-    assert fresh.get_attempts("run0001") == (running,)
+    started = replace(attempt, attempt_id=1)
+    assert fresh.get_attempts("run0001") == (started,)
     assert not fresh.has_passing_verdict("run0001", SHA_B)
     finish: dict[str, Any] = {
         "head_sha": SHA_B,
@@ -605,7 +618,7 @@ def test_a_started_attempt_survives_a_crash_and_finishes_once(store: Store) -> N
         "finished_at": T1,
     }
     done = fresh.finish_attempt("run0001", 1, **finish)
-    assert done == replace(running, status="done", verdict="PASS", duration_s=30.0, finished_at=T1)
+    assert done == replace(started, status="done", verdict="PASS", duration_s=30.0, finished_at=T1)
     assert fresh.has_passing_verdict("run0001", SHA_B)
     with pytest.raises(StoreError, match="already finished"):
         fresh.finish_attempt("run0001", 1, **{**finish, "verdict": "FAIL"})
@@ -615,17 +628,28 @@ def test_a_started_attempt_survives_a_crash_and_finishes_once(store: Store) -> N
 def test_start_attempt_records_a_running_attempt_with_no_outcome(store: Store) -> None:
     store.create_run(make_run())
     store.record_attempt(make_attempt())
-    started = store.start_attempt(make_attempt(role="verifier"))
-    assert started == replace(
-        make_attempt(role="verifier"),
-        attempt_id=2,
-        status="running",
-        verdict=None,
-        cost_usd=None,
-        duration_s=None,
-        finished_at=None,
-    )
+    started = store.start_attempt(running(make_attempt(role="verifier")))
+    assert started == replace(running(make_attempt(role="verifier")), attempt_id=2)
     assert store.get_attempts("run0001")[1] == started
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        {"status": "done"},
+        {"verdict": "PASS"},
+        {"cost_usd": 0.0},
+        {"duration_s": 0.0},
+        {"finished_at": T1},
+    ],
+)
+def test_start_attempt_refuses_an_attempt_that_already_has_an_outcome(
+    store: Store, outcome: dict[str, Any]
+) -> None:
+    store.create_run(make_run())
+    with pytest.raises(StoreError, match="must be running with no outcome"):
+        store.start_attempt(replace(running(make_attempt(role="verifier")), **outcome))
+    assert store.get_attempts("run0001") == ()
 
 
 @pytest.mark.parametrize(
@@ -642,7 +666,7 @@ def test_start_attempt_records_a_running_attempt_with_no_outcome(store: Store) -
 def test_a_refused_finish_leaves_the_attempt_running(store: Store, changes: dict[str, Any]) -> None:
     store.create_run(make_run())
     store.record_attempt(make_attempt(role="verifier"))
-    running = store.start_attempt(make_attempt(role="verifier"))
+    started = store.start_attempt(running(make_attempt(role="verifier")))
     finish: dict[str, Any] = {
         "head_sha": SHA_B,
         "status": "done",
@@ -653,14 +677,14 @@ def test_a_refused_finish_leaves_the_attempt_running(store: Store, changes: dict
     }
     with pytest.raises(StoreError):
         store.finish_attempt("run0001", 2, **(finish | changes))
-    assert store.get_attempts("run0001")[1] == running
+    assert store.get_attempts("run0001")[1] == started
     assert store.finish_attempt("run0001", 2, **finish).status == "done"
 
 
 @pytest.mark.parametrize("attempt_id", [0, 2, -1])
 def test_finish_attempt_needs_a_known_attempt(store: Store, attempt_id: int) -> None:
     store.create_run(make_run())
-    store.start_attempt(make_attempt())
+    store.start_attempt(running(make_attempt()))
     with pytest.raises(StoreError, match="no attempt"):
         store.finish_attempt(
             "run0001",
@@ -678,7 +702,7 @@ def test_has_passing_verdict_needs_a_done_pass_on_that_head(store: Store) -> Non
     store.create_run(make_run())
     assert not store.has_passing_verdict("run0001", SHA_B)
     store.record_attempt(replace(make_attempt(role="verifier"), verdict="FAIL"))
-    store.start_attempt(replace(make_attempt(role="verifier"), head_sha=SHA_A))
+    store.start_attempt(running(replace(make_attempt(role="verifier"), head_sha=SHA_A)))
     store.record_attempt(make_attempt())
     assert not store.has_passing_verdict("run0001", SHA_B)
     assert not store.has_passing_verdict("run0001", SHA_A)
@@ -1113,7 +1137,7 @@ def test_every_ledger_connection_sets_its_pragmas_and_writes_begin_immediate(
     connections = trace(monkeypatch)
     ledger.get_run("run0001")
     ledger.transition_run("run0001", S.BASELINE_CHECKING)
-    ledger.start_attempt(make_attempt())
+    ledger.start_attempt(running(make_attempt()))
     ledger.finish_attempt(
         "run0001",
         1,
@@ -1129,13 +1153,14 @@ def test_every_ledger_connection_sets_its_pragmas_and_writes_begin_immediate(
     ledger.create_run(make_run("run0002"))
     assert len(connections) == 7
     for statements in connections:
-        pragmas = set(itertools.takewhile(lambda sql: sql.startswith("PRAGMA"), statements))
-        assert {
+        setup = list(itertools.takewhile(_setup_statement, statements))
+        assert [sql for sql in setup if sql.startswith("PRAGMA")] == [
             "PRAGMA foreign_keys = ON",
             "PRAGMA busy_timeout = 5000",
+            "PRAGMA user_version",
             "PRAGMA journal_mode = WAL",
             "PRAGMA synchronous = FULL",
-        } <= pragmas
+        ]
         writes = [i for i, sql in enumerate(statements) if sql.startswith(("INSERT", "UPDATE"))]
         if writes:
             assert "BEGIN IMMEDIATE" in statements[: writes[0]]
@@ -1144,15 +1169,20 @@ def test_every_ledger_connection_sets_its_pragmas_and_writes_begin_immediate(
     assert sum(1 for statements in connections if "BEGIN IMMEDIATE" in statements) == 5
 
 
+def _setup_statement(sql: str) -> bool:
+    return sql.startswith("PRAGMA") or "FROM sqlite_schema" in sql
+
+
 def test_ledger_queries_search_by_index(
     ledger: SqliteRunStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for number in range(1, 4):
+    for number in range(1, 41):
         run_id = f"run{number:04}"
-        ledger.create_run(make_run(run_id))
+        ledger.create_run(make_run(run_id, f"2026-12-18T10:{number:02}:00.000000+00:00"))
         ledger.record_attempt(make_attempt(run_id))
         ledger.record_attempt(make_attempt(run_id, "verifier"))
         ledger.record_event(run_id, "transition")
+        ledger.record_event(run_id, "gate_result", head_sha=SHA_B)
     connections = trace(monkeypatch)
     ledger.get_attempts("run0002")
     ledger.get_events("run0002")
@@ -1161,6 +1191,8 @@ def test_ledger_queries_search_by_index(
     ledger.record_event("run0002", "gate_result")
     ledger.list_runs()
     db = raw(ledger)
+    db.execute("ANALYZE")
+    assert db.execute("SELECT count(*) FROM sqlite_stat1").fetchone()[0] >= 4
     plans = {}
     for sql in itertools.chain.from_iterable(connections):
         if sql.startswith("SELECT") and "sqlite_schema" not in sql:
@@ -1173,8 +1205,15 @@ def test_ledger_queries_search_by_index(
         assert "SEARCH" in plan, plan
         assert "SCAN attempts" not in plan, plan
         assert "SCAN events" not in plan, plan
+    for plan in plans.values():
+        assert "TEMP B-TREE" not in plan, plan
     joined = " ".join(plans.values())
-    for index in ("idx_attempts_run_id", "idx_events_run_id", "idx_one_verdict_per_sha"):
+    for index in (
+        "idx_attempts_run_id",
+        "idx_events_run_id",
+        "idx_one_verdict_per_sha",
+        "idx_runs_created_at",
+    ):
         assert index in joined
     (listing,) = (plan for sql, plan in plans.items() if "ORDER BY created_at DESC" in sql)
     assert listing == "SCAN runs USING INDEX idx_runs_created_at"
@@ -1196,6 +1235,51 @@ def test_ledger_files_are_private(ledger: SqliteRunStore) -> None:
     finally:
         os.umask(mask)
     assert modes == {"ledger.db": 0o600, "ledger.db-wal": 0o600, "ledger.db-shm": 0o600}
+
+
+COLD_START = """
+import json, sqlite3, sys
+from pathlib import Path
+from factory.store import SqliteRunStore
+from factory.types import RunRecord, RunState
+fields = json.loads(sys.argv[2])
+store = SqliteRunStore(Path(sys.argv[1]))
+sys.stdin.readline()
+store.create_run(RunRecord(**{**fields, "state": RunState(fields["state"])}))
+reader = sqlite3.connect(store.path)
+reader.execute("BEGIN")
+reader.execute("SELECT run_id FROM runs").fetchall()
+print("created", flush=True)
+sys.stdin.read()
+"""
+
+
+def test_cold_start_writers_share_one_private_ledger(ledger: SqliteRunStore) -> None:
+    run_ids = [f"run{number:04}" for number in range(1, 7)]
+    mask = os.umask(0)
+    try:
+        writers = [
+            python(COLD_START, str(ledger.home), json.dumps(asdict(make_run(run_id))))
+            for run_id in run_ids
+        ]
+    finally:
+        os.umask(mask)
+    try:
+        for writer in writers:
+            assert writer.stdin is not None
+            writer.stdin.write("go\n")
+            writer.stdin.flush()
+        for writer in writers:
+            assert writer.stdout is not None
+            assert writer.stdout.readline() == "created\n"
+        modes = {
+            path.name: stat.S_IMODE(path.lstat().st_mode) for path in ledger.home.iterdir()
+        }
+    finally:
+        errors = [writer.communicate(timeout=60)[1] for writer in writers]
+    assert [writer.returncode for writer in writers] == [0] * 6, errors
+    assert modes == {"ledger.db": 0o600, "ledger.db-wal": 0o600, "ledger.db-shm": 0o600}
+    assert sorted(run.run_id for run in ledger.list_runs()) == run_ids
 
 
 def _insert(db: sqlite3.Connection, table: str, row: dict[str, object]) -> None:
@@ -1243,6 +1327,8 @@ BAD_ROWS: list[tuple[str, dict[str, object]]] = [
     ("runs", {"run_id": "-flag"}),
     ("runs", {"run_id": "x" * 65}),
     ("runs", {"created_at": ""}),
+    ("runs", {"block_reason": "stuck\0"}),
+    ("runs", {"pr_url": "https://example.test/pull/1\0"}),
     ("attempts", {"role": "judge"}),
     ("attempts", {"driver": "claude", "vendor": "google"}),
     ("attempts", {"effort": "max"}),
@@ -1251,6 +1337,8 @@ BAD_ROWS: list[tuple[str, dict[str, object]]] = [
     ("attempts", {"cost_usd": -0.01}),
     ("attempts", {"cost_usd": "free"}),
     ("attempts", {"duration_s": -1.0}),
+    ("attempts", {"cost_usd": 9e999}),
+    ("attempts", {"duration_s": 9e999}),
     ("attempts", {"artifact_dir": ""}),
     ("attempts", {"verdict": "PASS"}),
     ("attempts", {**VERIFIER, "head_sha": SHA_A, "verdict": "MAYBE"}),
@@ -1286,6 +1374,39 @@ def test_sqlite_itself_refuses_a_bad_row(
     _insert(db, table, good[table])
     with pytest.raises(sqlite3.IntegrityError):
         _insert(db, table, bad[table] | change)
+
+
+CLEAN_TEXT: dict[str, dict[str, object]] = {
+    "runs": {
+        "head_sha": SHA_A,
+        "block_reason": "waiting on ci",
+        "pending_action": "push",
+        "override_sha": SHA_A,
+        "pr_url": "https://example.test/pull/1",
+    },
+    "attempts": {**VERIFIER, "head_sha": "f" * 40, "verdict": "PASS"},
+    "events": {"head_sha": SHA_A, "from_state": "INTAKE", "to_state": "EXECUTING"},
+}
+
+
+@pytest.mark.parametrize("table", CLEAN_TEXT)
+def test_sqlite_refuses_a_nul_byte_in_every_text_column(ledger: SqliteRunStore, table: str) -> None:
+    db = seeded(ledger)
+    rows = {"runs": _sql_run("run0003"), "attempts": _sql_attempt(10), "events": _sql_event(10)}
+    row = rows[table] | CLEAN_TEXT[table]
+    info = db.execute(f"PRAGMA table_xinfo({table})").fetchall()
+    columns = [name for _, name, kind, *_ in info if kind == "TEXT"]
+    accepted: list[str] = []
+    for change in [{}, *({column: f"{row[column]}\0"} for column in columns)]:
+        db.execute("SAVEPOINT probe")
+        try:
+            _insert(db, table, row | change)
+            accepted.append(next(iter(change), "clean row"))
+        except sqlite3.IntegrityError:
+            pass
+        db.execute("ROLLBACK TO probe")
+    assert sorted(columns) == sorted(name for name, value in row.items() if isinstance(value, str))
+    assert accepted == ["clean row"]
 
 
 @pytest.mark.parametrize(
@@ -1325,10 +1446,12 @@ def test_a_ledger_with_another_schema_fails_closed(ledger: SqliteRunStore, tampe
     schema = db.execute("SELECT name, sql FROM sqlite_schema ORDER BY name").fetchall()
     version = db.execute("PRAGMA user_version").fetchone()
     db.close()
+    before = ledger.path.read_bytes()
     with pytest.raises(StoreError, match="schema"):
         ledger.get_run("run0001")
     with pytest.raises(StoreError, match="schema"):
         ledger.create_run(make_run("run0002"))
+    assert ledger.path.read_bytes() == before
     db = raw(ledger)
     assert db.execute("SELECT name, sql FROM sqlite_schema ORDER BY name").fetchall() == schema
     assert db.execute("PRAGMA user_version").fetchone() == version
@@ -1341,8 +1464,12 @@ def test_a_foreign_database_is_left_alone(ledger: SqliteRunStore) -> None:
     db.execute("INSERT INTO notes VALUES ('mine')")
     db.commit()
     db.close()
-    with pytest.raises(StoreError, match="no schema version"):
+    before = ledger.path.read_bytes()
+    with pytest.raises(StoreError, match="has schema version 0"):
         ledger.list_runs()
+    with pytest.raises(StoreError, match="has schema version 0"):
+        ledger.create_run(make_run())
+    assert ledger.path.read_bytes() == before
     db = sqlite3.connect(ledger.path)
     assert db.execute("SELECT name FROM sqlite_schema").fetchall() == [("notes",)]
     assert db.execute("PRAGMA user_version").fetchone() == (0,)
@@ -1351,8 +1478,13 @@ def test_a_foreign_database_is_left_alone(ledger: SqliteRunStore) -> None:
 def test_a_file_that_is_not_a_database_fails_closed(ledger: SqliteRunStore, tmp_path: Path) -> None:
     ledger.home.mkdir(parents=True)
     ledger.path.write_text("not sqlite at all, just text that is long enough to have a header\n")
+    before = ledger.path.read_bytes()
     with pytest.raises(StoreError, match="file is not a database"):
         ledger.list_runs()
+    with pytest.raises(StoreError, match="file is not a database"):
+        ledger.create_run(make_run())
+    assert ledger.path.read_bytes() == before
+    assert sorted(path.name for path in ledger.home.iterdir()) == ["ledger.db"]
     blocked = SqliteRunStore(tmp_path / "file-not-dir")
     (tmp_path / "file-not-dir").write_text("x")
     with pytest.raises(StoreError, match="cannot open ledger"):
@@ -1370,6 +1502,38 @@ def test_ledger_symlinks_fail_closed(ledger: SqliteRunStore, tmp_path: Path, suf
     with pytest.raises(StoreError, match="is a symlink"):
         ledger.list_runs()
     assert list(outside.iterdir()) == []
+
+
+@pytest.mark.parametrize("suffix", ["", "-wal", "-shm", "-journal"])
+def test_ledger_paths_that_are_not_files_fail_closed(ledger: SqliteRunStore, suffix: str) -> None:
+    (ledger.home / f"ledger.db{suffix}").mkdir(parents=True)
+    with pytest.raises(StoreError, match="is not a regular file"):
+        ledger.create_run(make_run())
+    with pytest.raises(StoreError, match="is not a regular file"):
+        ledger.list_runs()
+
+
+def test_a_writer_that_loses_the_creation_race_keeps_the_winners_runs(
+    ledger: SqliteRunStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledger.create_run(make_run())
+    checks = iter([False])
+    monkeypatch.setattr(SqliteRunStore, "_ledger_exists", lambda _: next(checks, True))
+    ledger.create_run(make_run("run0002"))
+    assert sorted(run.run_id for run in ledger.list_runs()) == ["run0001", "run0002"]
+    assert sorted(path.name for path in ledger.home.iterdir()) == ["ledger.db"]
+
+
+def test_a_ledger_that_vanishes_before_the_open_is_not_recreated(
+    ledger: SqliteRunStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(SqliteRunStore, "_ledger_exists", lambda _: True)
+    ledger.home.mkdir()
+    with pytest.raises(StoreError, match="cannot open ledger"):
+        ledger.get_run("run0001")
+    with pytest.raises(StoreError, match="cannot open ledger"):
+        ledger.list_runs()
+    assert list(ledger.home.iterdir()) == []
 
 
 @pytest.mark.parametrize("name", ["runs", "run_dir", "pr-draft.json"])
@@ -1457,6 +1621,36 @@ def test_a_repo_lock_is_exclusive_in_one_process_and_freed_on_error(tmp_path: Pa
     assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
 
 
+def test_a_repo_lock_object_tracks_its_hold_and_makes_its_file_private(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    path = home / "locks" / "widgets.lock"
+    path.parent.mkdir(parents=True)
+    path.touch()
+    path.chmod(0o644)
+    lock = RepoLock(home, "widgets")
+
+    def state() -> tuple[bool, str]:
+        return lock.is_held, _try_lock(home)
+
+    assert lock.path == path
+    assert state() == (False, "acquired")
+    assert lock.acquire() is lock
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert state() == (True, "locked")
+    with pytest.raises(StoreError, match="already held"):
+        lock.acquire()
+    lock.release()
+    lock.release()
+    assert state() == (False, "acquired")
+    with lock as entered:
+        assert entered is lock
+        assert state() == (True, "locked")
+    assert state() == (False, "acquired")
+    with acquire_repo_lock(home, "widgets") as lock:
+        assert state() == (True, "locked")
+    assert state() == (False, "acquired")
+
+
 @pytest.mark.parametrize("repo_id", ["", "..", "../escape", "a/b", ".hidden", "Widgets", "a b"])
 def test_a_repo_lock_refuses_unsafe_repo_ids(tmp_path: Path, repo_id: str) -> None:
     with pytest.raises(StoreError, match="repo id"), acquire_repo_lock(tmp_path / "home", repo_id):
@@ -1477,6 +1671,20 @@ def test_a_repo_lock_refuses_symlinks(tmp_path: Path, name: str) -> None:
     with pytest.raises(StoreError, match="is a symlink"), acquire_repo_lock(home, "widgets"):
         pass
     assert list(outside.iterdir()) == []
+
+
+@pytest.mark.parametrize("link", ["runs/run9999", "runs/run9999/status.json"])
+def test_a_dangling_run_symlink_fails_closed(tmp_path: Path, link: str) -> None:
+    home = tmp_path / "home"
+    path = home / link
+    path.parent.mkdir(parents=True)
+    path.symlink_to(tmp_path / "nonexistent")
+    with pytest.raises(StoreError, match="is a symlink"):
+        JsonRunStore(home).list_runs()
+    with pytest.raises(StoreError, match="is a symlink"):
+        import_json_runs(home, SqliteRunStore(home))
+    assert sorted(entry.name for entry in home.iterdir()) == ["runs"]
+    assert not (tmp_path / "nonexistent").exists()
 
 
 def _m1_home(tmp_path: Path) -> tuple[Path, JsonRunStore]:
