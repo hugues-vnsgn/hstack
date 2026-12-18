@@ -962,6 +962,14 @@ def test_redact_secrets_masks_quoted_values_exactly(text: str, expected: str) ->
         ({"result": 'Set "token=abc123" in env'}, {"result": 'Set "token=[REDACTED]" in env'}),
         ({"token": "abc\\", "ok": True}, {"token": "[REDACTED]", "ok": True}),
         ({"token": None, "secret": False, "ok": 1}, {"token": None, "secret": False, "ok": 1}),
+        (
+            {"msg": 'got token={"a": "sec1"} ok', "keep": 1},
+            {"msg": "got token=[REDACTED] ok", "keep": 1},
+        ),
+        (
+            {"msg": "token=" + "[" * 20 + '"s"' + "]" * 20 + " ok", "keep": 1},
+            {"msg": "token=[REDACTED] ok", "keep": 1},
+        ),
     ],
 )
 def test_redact_secrets_keeps_json_documents_valid(
@@ -1033,6 +1041,14 @@ def test_redact_secrets_stays_linear_after_a_secret_key(text: str) -> None:
             {"result": json.dumps({"token": {"a": "x}y", "b": ["q"]}, "n": 1})},
             {"result": json.dumps({"token": "[REDACTED]", "n": 1})},
         ),
+        (
+            {"token": json.loads("[" * 20 + '"s"' + "]" * 20), "ok": 1},
+            {"token": "[REDACTED]", "ok": 1},
+        ),
+        (
+            {"token": json.loads('{"a": ' * 20 + '"s"' + "}" * 20), "ok": 1},
+            {"token": "[REDACTED]", "ok": 1},
+        ),
     ],
 )
 @pytest.mark.parametrize("indent", [None, 2])
@@ -1051,14 +1067,41 @@ def test_redact_secrets_masks_nested_values_under_secret_keys(
         ("token={a: [1, 2]} next", "token=[REDACTED] next"),
         ("run --api-key [k1 k2] --verbose", "run --api-key [REDACTED] --verbose"),
         ('{"token": {"access": "abc", "refresh": "xyz"', '{"token": "[REDACTED]"'),
-        ("password: [ abc\nxyz", "password: [REDACTED]"),
-        ('{"token": ' + "[" * 20 + '"abc"' + "]" * 20 + ', "n": 1}', '{"token": "[REDACTED]"'),
+        ("password: [ abc\nxyz", "password: [REDACTED]\nxyz"),
+        ('token={{["sec1"]}} ok=1', "token=[REDACTED] ok=1"),
+        ('--token {"a": "sec1"} --verbose', "--token [REDACTED] --verbose"),
+        ('--api-key ["k1", "k2"] --verbose', "--api-key [REDACTED] --verbose"),
+        ("{'token': {'a': 'sec1', 'b': '}fake'}, 'ok': 1}", "{'token': '[REDACTED]', 'ok': 1}"),
+        ('{"token": [{"a": "sec1"}, {["sec2"]}], "ok": 1}', '{"token": "[REDACTED]", "ok": 1}'),
+        ('{"token": [{"a": "sec1"}, [{{1}}]], "ok": 1}', '{"token": "[REDACTED]", "ok": 1}'),
+        ('token={"a": "sec1"] ok=1\nnext', "token=[REDACTED]\nnext"),
+        ("token=" + "{" * 20 + "]" * 20 + " ok=1\nnext", "token=[REDACTED]\nnext"),
+        (
+            "token=" + "[" * 17 + '[1], {"a": "s1"], "y"' + "]" * 17 + " ok\nnext",
+            "token=[REDACTED]\nnext",
+        ),
+        ("token=[[[\rnext", "token=[REDACTED]\rnext"),
+        (
+            "a token=" + "[" * 18 + "]" * 18 + " b token={} c",
+            "a token=[REDACTED] b token=[REDACTED] c",
+        ),
+        (
+            "token=[[\nx token=" + "[" * 18 + "]" * 18 + " y",
+            "token=[REDACTED]\nx token=[REDACTED]",
+        ),
+        ("token=" + "[" * 70 + "]" * 70 + " tail\nnext line", "token=[REDACTED]"),
     ],
 )
 def test_redact_secrets_masks_nested_values_and_fails_closed_when_unbalanced(
     text: str, expected: str
 ) -> None:
     assert redact_secrets(text) == expected
+
+
+def test_redact_secrets_masks_a_truncated_value_only_to_the_end_of_its_line() -> None:
+    lines = "\nINFO: build ok\nERROR: real bug in foo.py"
+    log = '{"token": {"a": "MY_SECRET_VAL' + lines
+    assert redact_secrets(log) == '{"token": "[REDACTED]"' + lines
 
 
 @pytest.mark.parametrize(
@@ -1076,6 +1119,25 @@ def test_redact_secrets_masks_nested_values_and_fails_closed_when_unbalanced(
         '{"token": [\\"' + "a" * 200_000,
         '{"token": ["' + "a" * 200_000,
         "{'token': [" + "'\\'" * 66_000,
+        "token=" + "{[" * 100_000,
+        "token=" + "{[" * 50_000 + "]}" * 50_000,
+        "token=" + "[}" * 100_000,
+        "token=" + "[a" * 100_000,
+        "token=[" + "{]" * 100_000,
+        ("token=[" + "a" * 3) * 20_000,
+        ("token=" + "[" * 17 + "\n") * 8_400,
+        ("token=" + "[" * 17 + "]" * 16 + "\n") * 5_000,
+        ("token=" + "[" * 17 + '"' + "\n") * 8_000,
+        ("token=" + "[" * 18 + '"a\n') * 8_000,
+        'token={"\n' * 22_000,
+        "token={\n" * 25_000,
+        "token={] " * 22_000,
+        "token=[ " * 25_000,
+        '{"token": {' + '"a": {"b": [1]}, ' * 12_000,
+        "token=" + "[" * 17 + '{"a": [1]}, ' * 16_500,
+        "token=[" + ("[" * 15 + "]" * 15) * 6_600 + "]",
+        ('"token": ' + "[" * 16 + "]" * 16 + ", ") * 4_700,
+        '"token": {"a": 1}, ' * 10_500,
     ],
 )
 def test_redact_secrets_masks_nested_values_in_linear_time(text: str) -> None:
@@ -1087,6 +1149,35 @@ def test_redact_secrets_masks_nested_values_in_linear_time(text: str) -> None:
         best = min(best, time.perf_counter() - started)
     assert "[REDACTED]" in redacted
     assert best <= 0.02
+
+
+@pytest.mark.parametrize(
+    ("unit", "count"),
+    [
+        ('"token": ' + "[" * 17 + '"s"' + "]" * 17 + ", ", 4_400),
+        ("token=" + "[a" * 17 + "a]" * 17 + " ", 2_700),
+        ("token=" + "[a" * 63 + "a]" * 63 + "\n", 790),
+        ("token=[] ", 22_000),
+        ("token={} ", 22_000),
+        ("--token [x] ", 16_500),
+        ("token=abc ", 20_000),
+    ],
+    ids=["deep-json", "deep-cycles", "deeper-cycles", "arrays", "objects", "cli", "scalars"],
+)
+def test_redact_secrets_masks_many_secret_values_in_linear_time(unit: str, count: int) -> None:
+    def best(text: str) -> float:
+        fastest = math.inf
+        for _ in range(5):
+            started = time.perf_counter()
+            redact_secrets(text)
+            fastest = min(fastest, time.perf_counter() - started)
+        return fastest
+
+    assert len(unit * count) >= 198_000
+    assert redact_secrets(unit * count) == redact_secrets(unit) * count
+    assert "[REDACTED]" in redact_secrets(unit)
+    assert best(unit * count) < 8 * best(unit * (count // 4))
+    assert best(unit * count) <= 0.05
 
 
 def test_redact_secrets_masks_every_family_in_one_log() -> None:

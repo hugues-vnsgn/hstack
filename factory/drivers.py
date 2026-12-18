@@ -96,17 +96,90 @@ def _nested(depth: int) -> str:
 
 _SECRET_VALUE = (
     rf"({_nested(_NESTED_DEPTH)}"
-    r"|[{\[][\s\S]*+"
+    r"|[{\[]"
     r'|"(?:\\.|[^"\\\r\n])*"'
     r"|'(?:\\.|[^'\\\r\n])*'"
     rf"|{_ESCAPED_STRING}"
     r"""|(?!(?:null|true|false)\b)(?:[^\s"'&,;\\]|\\[^"'\s])+)"""
 )
+_MAX_DEPTH = 64
+_INSIDE = re.compile(rf"(?:{_NESTED_ATOM}|{_nested(_NESTED_DEPTH)})*+")
+_NOT_BRACKET = re.compile(rf"(?:{_NESTED_ATOM})++")
+_OPENERS = re.compile(rf"[{{\[](?:(?:{_NESTED_ATOM})*+[{{\[]){{0,{_MAX_DEPTH}}}+")
+_CLOSERS = re.compile(rf"[}}\]](?:(?:{_NESTED_ATOM})*+[}}\]]){{0,{_MAX_DEPTH}}}+")
+_CLOSER_STEP = re.compile(rf"(?:{_NESTED_ATOM})*+[}}\]]")
+_LINE = re.compile(r"[^\r\n]*+")
+_TO_CLOSER = str.maketrans("{[", "}]")
 
 
-def _mask_value(match: re.Match[str]) -> str:
-    prefix, value = match.groups()
-    if value.startswith(("{", "[")):
+def _pairs(depth: int) -> str:
+    inner = "" if depth == 1 else f"(?:{_pairs(depth - 1)})*+"
+    return rf"\{{{inner}\}}|\[{inner}\]"
+
+
+_PAIRS = re.compile(_pairs(6))
+
+
+def _paired(chunk: str) -> bool:
+    if not ("{" in chunk or "}" in chunk) or not ("[" in chunk or "]" in chunk):
+        return True
+    brackets = _NOT_BRACKET.sub("", chunk)
+    if not brackets.strip("{}") or not brackets.strip("[]"):
+        return True
+    while (shorter := _PAIRS.sub("", brackets)) != brackets:
+        brackets = shorter
+    return not brackets
+
+
+def _end(pattern: re.Pattern[str], text: str, pos: int) -> int:
+    match = pattern.match(text, pos)
+    return pos if match is None else match.end()
+
+
+class _Values:
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.broken_until = 0
+
+    def end(self, start: int) -> int:
+        if start >= self.broken_until:
+            closed = self._scan(start)
+            if closed is not None:
+                return closed
+        return _end(_LINE, self.text, start)
+
+    def _scan(self, start: int) -> int | None:
+        text, stack, pos = self.text, "", start
+        while (char := text[pos : pos + 1]) and char in "{[}]":
+            if char in "{[":
+                end = _end(_OPENERS, text, pos)
+                stack += _NOT_BRACKET.sub("", text[pos:end])
+                if len(stack) > _MAX_DEPTH:
+                    return len(text)
+            else:
+                end = _end(_CLOSERS, text, pos)
+                closers = _NOT_BRACKET.sub("", text[pos:end])
+                expected = stack[::-1].translate(_TO_CLOSER)
+                if len(closers) >= len(stack):
+                    if not closers.startswith(expected):
+                        break
+                    if len(closers) == len(stack):
+                        return end
+                    for _ in stack:
+                        pos = _end(_CLOSER_STEP, text, pos)
+                    return pos
+                if not expected.startswith(closers):
+                    break
+                stack = stack[: -len(closers)]
+            pos = _end(_INSIDE, text, end)
+            if pos == len(text) or not _paired(text[end:pos]):
+                break
+        self.broken_until = pos
+        return None
+
+
+def _masked(prefix: str, value: str) -> str:
+    if value[0] in "{[":
         key = prefix.rstrip().rstrip(":=").rstrip()
         quote = next((q for q in _QUOTES if key.endswith(q)), "")
     else:
@@ -114,7 +187,23 @@ def _mask_value(match: re.Match[str]) -> str:
     return f"{prefix}{quote}{_MASK}{quote}"
 
 
-_SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ...] = (
+def _mask_values(pattern: re.Pattern[str], text: str) -> str:
+    values = _Values(text)
+    parts: list[str] = []
+    pos = 0
+    matches = pattern.finditer(text)
+    while (match := next(matches, None)) is not None:
+        prefix, value = match.groups()
+        parts += (text[pos : match.start()], _masked(prefix, value))
+        pos = match.end()
+        if value in ("{", "[") or (value[0] in "{[" and not _paired(value)):
+            pos = values.end(match.start(2))
+            matches = pattern.finditer(text, pos)
+    return "".join(parts) + text[pos:]
+
+
+_Replacement = str | Callable[[re.Pattern[str], str], str]
+_SECRET_PATTERNS: tuple[tuple[re.Pattern[str], _Replacement], ...] = (
     (
         re.compile(
             r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)",
@@ -130,14 +219,14 @@ _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], s
             r"|access[_-]?key|client[_-]?secret|authorization)\b(?:\\\"|[\"'])?\s*[:=]\s*)"
             rf"{_UNMASKED}{_SECRET_VALUE}"
         ),
-        _mask_value,
+        _mask_values,
     ),
     (
         re.compile(
             r"(?i)(--(?:[a-z0-9]+-)*(?:token|secret|password|passwd|api-key)\b(?:=|\s+))"
             rf"{_UNMASKED}{_SECRET_VALUE}"
         ),
-        _mask_value,
+        _mask_values,
     ),
     (
         re.compile(
@@ -243,7 +332,10 @@ def build_worker_env(
 
 def redact_secrets(text: str) -> str:
     for pattern, replacement in _SECRET_PATTERNS:
-        text = pattern.sub(replacement, text)
+        if isinstance(replacement, str):
+            text = pattern.sub(replacement, text)
+        else:
+            text = replacement(pattern, text)
     return text
 
 

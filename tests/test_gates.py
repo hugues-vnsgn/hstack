@@ -955,6 +955,19 @@ def test_run_tier1_redacts_secrets_before_cutting_the_tail(
     assert "[REDACTED]" in result.summary
 
 
+def test_run_tier1_redacts_cut_secret_on_failed_flake_rerun(
+    fake_sandbox: Path, tier1: Path, toolbin: Path
+) -> None:
+    token = "ghp_FlakeRerunSecretToken0123456789abcd"
+    padding = "y" * (2000 - 12)
+    _fake_tsx(tier1, f"printf '%s %s' '{token}' '{padding}' >&2; exit 1")
+    result = run_tier1(tier1, _verification(FAIL_ONCE), toolbin, 30)
+    assert not result.passed
+    assert "flake rerun failed" in result.summary
+    assert token[-12:] not in result.summary
+    assert "[REDACTED]" in result.summary
+
+
 def test_run_tier1_redacts_secrets_in_the_command_line(fake_sandbox: Path, tier1: Path) -> None:
     command = ("sh", "-c", "exit 1", "--token=" + "Zq9" * 200)
     result = run_tier1(tier1, _verification(command), Path("/x"), 30)
