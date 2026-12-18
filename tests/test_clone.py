@@ -1,5 +1,6 @@
 import hashlib
 import os
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, replace
@@ -142,6 +143,12 @@ while [ $# -gt 0 ]; do
   case "$1" in --prefix) prefix="$2"; shift 2 ;; *) shift ;; esac
 done
 echo "ci $prefix" >> "{counter}"
+if [ -e "{counter}.winner" ]; then
+  w=$(cat "{counter}.winner"); rm "{counter}.winner"
+  mkdir -p "$w/node_modules" "$w/stack/node_modules"
+  echo winner > "$w/node_modules/winner.txt"
+  echo '{{}}' > "$w/.ready"
+fi
 env > "{counter}.env.$(echo "$prefix" | tr / _)"
 nm="$prefix/node_modules"
 mkdir -p "$nm/pkg/lib" "$nm/.bin"
@@ -446,7 +453,7 @@ def test_deps_cache_installs_once_per_lockfile_hash(
     assert not (cache_dir / "src").exists()
     assert not (cache_dir / "VERSION").exists()
     leftovers = [p.name for p in setup.deps_cache_dir.iterdir() if p.name.startswith(".")]
-    assert leftovers == []
+    assert leftovers == [clone.PROMOTE_LOCK]
 
     env_log = Path(f"{world.counter}.env..").read_text()
     env = dict(line.split("=", 1) for line in env_log.splitlines() if "=" in line)
@@ -479,7 +486,9 @@ def test_deps_cache_installs_once_per_lockfile_hash(
 def test_deps_cache_without_ready_marker_is_rebuilt(world: World) -> None:
     setup = world.cfg.setup
     mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
-    key = lockfile_cache_key(mirror, base_sha, LOCKFILES, install_commands=INSTALLS)
+    key = lockfile_cache_key(
+        mirror, base_sha, LOCKFILES, install_commands=INSTALLS, toolchain_path=world.toolchain
+    )
     partial = setup.deps_cache_dir / key
     write(partial, "node_modules/half-installed/index.js", "partial\n")
 
@@ -560,7 +569,7 @@ def test_tier1_checkout_without_deps_and_refusals(world: World) -> None:
     lacking = world.tmp / "lacking-cache"
     (lacking / "node_modules").mkdir(parents=True)
     (lacking / READY_MARKER).write_text("{}\n")
-    with pytest.raises(CloneError, match=r"stack/package-lock\.json"):
+    with pytest.raises(CloneError, match=r"stack/node_modules"):
         create_tier1_checkout(mirror, base_sha, world.tmp / "t1-lacking", lacking, LOCKFILES)
 
 
@@ -593,3 +602,162 @@ def test_copy_tree_cow_preserves_symlinks(
     assert os.readlink(dst / ".bin" / "dangling") == "/nonexistent/absolute/target"
     with pytest.raises(CloneError, match="already exists"):
         copy_tree_cow(src, dst)
+
+
+def test_commit_worker_changes_round_two_revert_makes_no_commit(world: World) -> None:
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    clone_path = world.home / "work" / "run-revert"
+    create_worker_clone(mirror, base_sha, clone_path, BRANCH)
+    original = (clone_path / "src" / "app.ts").read_text()
+    write(clone_path, "src/app.ts", "export const a = 'round one';\n")
+    round_one = commit_worker_changes(clone_path, mirror, base_sha, BRANCH, "feat: round one")
+    assert round_one is not None
+
+    write(clone_path, "src/app.ts", original)
+    assert commit_worker_changes(clone_path, mirror, base_sha, BRANCH, "fix: revert") is None
+
+    assert git(clone_path, "rev-parse", "HEAD") == round_one
+    assert git(mirror, "rev-parse", f"refs/heads/{BRANCH}") == round_one
+    assert git(clone_path, "diff", "--cached", "--name-only") == ""
+
+
+def test_deps_cache_key_follows_the_toolchain(world: World) -> None:
+    setup = world.cfg.setup
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    other = world.tmp / "toolchain-node26"
+    shutil.copytree(world.toolchain, other)
+    keys = {
+        lockfile_cache_key(mirror, base_sha, LOCKFILES, toolchain_path=path)
+        for path in (world.toolchain, other)
+    }
+    assert len(keys) == 2
+
+    first = ensure_base_deps_cache(mirror, base_sha, setup, world.toolchain)
+    second = ensure_base_deps_cache(mirror, base_sha, setup, other)
+    assert first is not None and second is not None
+    assert first != second
+    assert len(world.installs()) == 4
+    assert ensure_base_deps_cache(mirror, base_sha, setup, other) == second
+    assert len(world.installs()) == 4
+
+
+def test_deps_cache_rejects_install_commands_without_lockfiles(world: World) -> None:
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    no_lockfiles = replace(world.cfg.setup, lockfiles=())
+    with pytest.raises(CloneError, match="requires at least one lockfile"):
+        ensure_base_deps_cache(mirror, base_sha, no_lockfiles, world.toolchain)
+    assert world.installs() == []
+    assert not no_lockfiles.deps_cache_dir.exists()
+
+
+def test_deps_cache_keeps_a_ready_cache_another_run_promoted(world: World) -> None:
+    setup = world.cfg.setup
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    key = lockfile_cache_key(
+        mirror, base_sha, LOCKFILES, install_commands=INSTALLS, toolchain_path=world.toolchain
+    )
+    winner = setup.deps_cache_dir / key
+    Path(f"{world.counter}.winner").write_text(str(winner))
+
+    cache_dir = ensure_base_deps_cache(mirror, base_sha, setup, world.toolchain)
+
+    assert cache_dir == winner
+    assert (winner / "node_modules" / "winner.txt").read_text() == "winner\n"
+    assert not (winner / "node_modules" / "pkg").exists()
+    names = {p.name for p in setup.deps_cache_dir.iterdir()}
+    assert names == {key, "_npm-cache", clone.PROMOTE_LOCK}
+
+
+def test_failed_worker_clone_leaves_nothing_behind(world: World) -> None:
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    clone_path = world.home / "work" / "run-retry"
+    with pytest.raises(CloneError):
+        create_worker_clone(mirror, "0" * 40, clone_path, BRANCH)
+    assert not clone_path.exists()
+    assert create_worker_clone(mirror, base_sha, clone_path, BRANCH) == clone_path
+
+
+def test_failed_tier1_checkout_leaves_nothing_behind(world: World) -> None:
+    setup = world.cfg.setup
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    dest = world.tmp / "t1-retry"
+    unready = world.tmp / "unready-cache"
+    for rel in ("node_modules", "stack/node_modules"):
+        (unready / rel).mkdir(parents=True)
+    with pytest.raises(CloneError, match="marker"):
+        create_tier1_checkout(mirror, base_sha, dest, unready, LOCKFILES)
+    assert not dest.exists()
+
+    lacking = world.tmp / "lacking-cache"
+    (lacking / "node_modules").mkdir(parents=True)
+    (lacking / READY_MARKER).write_text("{}\n")
+    with pytest.raises(CloneError, match=r"stack/node_modules"):
+        create_tier1_checkout(mirror, base_sha, dest, lacking, LOCKFILES)
+    assert not dest.exists()
+
+    with pytest.raises(CloneError):
+        create_tier1_checkout(mirror, "0" * 40, dest, None, LOCKFILES)
+    assert not dest.exists()
+
+    cache_dir = ensure_base_deps_cache(mirror, base_sha, setup, world.toolchain)
+    assert create_tier1_checkout(mirror, base_sha, dest, cache_dir, LOCKFILES) == dest
+    assert (dest / "stack" / "node_modules" / "pkg" / "version.txt").is_file()
+
+
+def test_lockfiles_sharing_a_directory_share_one_node_modules(world: World) -> None:
+    world.push_upstream("stack/npm-shrinkwrap.json", '{"lockfileVersion": 3}\n', "shrinkwrap")
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    lockfiles = (*LOCKFILES, "stack/npm-shrinkwrap.json")
+    setup = replace(world.cfg.setup, lockfiles=lockfiles)
+
+    cache_dir = ensure_base_deps_cache(mirror, base_sha, setup, world.toolchain)
+    dest = create_tier1_checkout(mirror, base_sha, world.tmp / "t1-shared", cache_dir, lockfiles)
+
+    assert (dest / "stack" / "node_modules" / "pkg" / "version.txt").read_text() == "v1\n"
+
+
+def _credential_fill(token: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", *clone._TOKEN_HELPER, "credential", "fill"],
+        input="protocol=https\nhost=github.com\n\n",
+        env={**_env(), "GH_TOKEN": token},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+
+@pytest.mark.parametrize("token", [r"ghp_a\nb", "-n", r"ghp_\c tail", "%s%d", "-e x", "ghp_plain"])
+def test_token_helper_returns_the_token_verbatim(token: str) -> None:
+    proc = _credential_fill(token)
+    assert proc.stdout == (
+        f"protocol=https\nhost=github.com\nusername=x-access-token\npassword={token}\n"
+    )
+
+
+@pytest.mark.parametrize("token", ["ghp_a\nb", "ghp_a\rb", "ghp_a\x00b"])
+def test_fetch_base_sha_rejects_control_characters_in_forge_token(world: World, token: str) -> None:
+    with pytest.raises(CloneError, match="forge_token"):
+        fetch_base_sha(world.cfg, "main", hstack_home=world.home, forge_token=token)
+    assert not cp_mirror_path("demo-repo", world.home).exists()
+
+
+@pytest.mark.parametrize("mode", ["native", "non-darwin"])
+def test_copy_tree_cow_failure_leaves_no_partial_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    if os.geteuid() == 0:
+        pytest.skip("root reads mode-000 files")
+    src = _sample_tree(tmp_path)
+    unreadable = src / "pkg" / "zz-unreadable.js"
+    unreadable.write_text("secret\n")
+    unreadable.chmod(0)
+    if mode == "non-darwin":
+        monkeypatch.setattr(sys, "platform", "linux")
+    dst = tmp_path / "out" / "node_modules"
+    try:
+        with pytest.raises(CloneError):
+            copy_tree_cow(src, dst)
+    finally:
+        unreadable.chmod(0o644)
+    assert not dst.exists()

@@ -283,7 +283,7 @@ def build_tier1_env(toolchain_path: Path, tmp_dir: Path) -> dict[str, str]:
 
 
 @dataclass(frozen=True, slots=True)
-class _Completed:
+class ProcessResult:
     exit_code: int | None
     stdout: bytes
     stderr: bytes
@@ -291,13 +291,13 @@ class _Completed:
     timed_out: bool
 
 
-def _run_group(
+def run_process_group(
     argv: Sequence[str],
     cwd: Path,
     env: Mapping[str, str],
     timeout_s: float,
     stdin: int | IO[bytes] = subprocess.DEVNULL,
-) -> _Completed:
+) -> ProcessResult:
     start = time.monotonic()
     with subprocess.Popen(
         list(argv),
@@ -320,8 +320,8 @@ def _run_group(
                 out, err = proc.communicate(timeout=_REAP_TIMEOUT_S)
             except subprocess.TimeoutExpired:
                 out, err = b"", b""
-            return _Completed(None, out, err, time.monotonic() - start, True)
-        return _Completed(proc.returncode, out, err, time.monotonic() - start, False)
+            return ProcessResult(None, out, err, time.monotonic() - start, True)
+        return ProcessResult(proc.returncode, out, err, time.monotonic() - start, False)
 
 
 def _sandbox_argv(profile_path: Path, command: Sequence[str]) -> list[str]:
@@ -335,7 +335,7 @@ def run_sandboxed_command(
     env: Mapping[str, str],
     timeout_s: int,
 ) -> CommandResult:
-    done = _run_group(_sandbox_argv(profile_path, command), cwd, env, timeout_s)
+    done = run_process_group(_sandbox_argv(profile_path, command), cwd, env, timeout_s)
     return CommandResult(
         command=command,
         exit_code=done.exit_code,
@@ -554,7 +554,7 @@ class _Prober:
     def run(
         self, argv: Sequence[str], stdin: int | IO[bytes] = subprocess.DEVNULL
     ) -> _ProbeOutcome:
-        done = _run_group(
+        done = run_process_group(
             _sandbox_argv(self.profile, argv), self.cwd, self.env, _PROBE_TIMEOUT_S, stdin
         )
         eperm = _EPERM in done.stderr
@@ -672,7 +672,9 @@ def verify_sandbox_hard_gate(
 
 def _control_check(prober: _Prober) -> SandboxCheckResult:
     argv = ["/bin/sh", "-c", "echo ok > control.txt && /bin/cat control.txt"]
-    done = _run_group(_sandbox_argv(prober.profile, argv), prober.cwd, prober.env, _PROBE_TIMEOUT_S)
+    done = run_process_group(
+        _sandbox_argv(prober.profile, argv), prober.cwd, prober.env, _PROBE_TIMEOUT_S
+    )
     passed = done.exit_code == 0 and done.stdout == b"ok\n"
     return SandboxCheckResult(
         "sandbox_control", passed, f"profile applies, tier1 writable: exit={done.exit_code}"

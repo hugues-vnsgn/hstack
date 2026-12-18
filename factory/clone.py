@@ -1,5 +1,6 @@
 import contextlib
 import errno
+import fcntl
 import hashlib
 import json
 import os
@@ -13,12 +14,13 @@ from pathlib import Path, PurePosixPath
 from typing import Literal, overload
 
 from factory.config import SLUG, default_hstack_home
-from factory.gates import _run_group
+from factory.gates import run_process_group
 from factory.types import RepoConfig, SetupConfig
 
 CP_AUTHOR_NAME = "hStack Control Plane"
 CP_AUTHOR_EMAIL = "hstack-control-plane@local"
 READY_MARKER = ".ready"
+PROMOTE_LOCK = ".promote.lock"
 NPM_CACHE_DIRNAME = "_npm-cache"
 
 _SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
@@ -41,8 +43,9 @@ _TOKEN_HELPER = (
     "credential.helper=",
     "-c",
     'credential.helper=!f() { test "$1" = get || exit 0; '
-    'echo username=x-access-token; echo "password=$GH_TOKEN"; }; f',
+    "printf 'username=x-access-token\\npassword=%s\\n' \"$GH_TOKEN\"; }; f",
 )
+_TOKEN_FORBIDDEN = ("\n", "\r", "\x00")
 _TAIL_CHARS = 2000
 
 
@@ -304,6 +307,8 @@ def fetch_base_sha(
     forge_token: str | None = None,
     toolchain_path: Path | None = None,
 ) -> tuple[Path, str]:
+    if forge_token and any(ch in forge_token for ch in _TOKEN_FORBIDDEN):
+        raise CloneError("forge_token must not contain a newline, carriage return or NUL byte")
     toolchain = toolchain_path or repo_cfg.toolchain_path
     _require_branch(base_branch, toolchain)
     mirror = ensure_cp_mirror(repo_cfg, hstack_home=hstack_home, toolchain_path=toolchain)
@@ -316,7 +321,6 @@ def fetch_base_sha(
             _git_dir(mirror),
             "fetch",
             "-q",
-            "--prune",
             "--no-tags",
             "origin",
             f"+refs/heads/{base_branch}:{remote_ref}",
@@ -364,22 +368,24 @@ def create_worker_clone(
     _refuse_existing(clone_path, "worker clone")
     clone_path.parent.mkdir(parents=True, exist_ok=True)
     tc = toolchain_path
-    _git(["init", "-q", "--", str(clone_path)], toolchain_path=tc)
-    _git(
-        [*_work_tree(clone_path), "fetch", "-q", "--no-tags", "--", str(cp_mirror), base_sha],
-        toolchain_path=tc,
-        timeout_s=600,
-    )
-    _git(
-        [*_work_tree(clone_path), "checkout", "-q", "-b", branch_name, "FETCH_HEAD"],
-        toolchain_path=tc,
-    )
-    _assert_independent(clone_path)
-    if _head(clone_path, tc) != base_sha:
-        raise CloneError(f"worker clone {clone_path} HEAD is not {base_sha}")
-    remotes = _git([*_work_tree(clone_path), "remote"], toolchain_path=tc).stdout.strip()
-    if remotes:
-        raise CloneError(f"worker clone {clone_path} must have no remotes, found {remotes!r}")
+    wt = _work_tree(clone_path)
+    try:
+        _git(["init", "-q", "--", str(clone_path)], toolchain_path=tc)
+        _git(
+            [*wt, "fetch", "-q", "--no-tags", "--", str(cp_mirror), base_sha],
+            toolchain_path=tc,
+            timeout_s=600,
+        )
+        _git([*wt, "checkout", "-q", "-b", branch_name, "FETCH_HEAD"], toolchain_path=tc)
+        _assert_independent(clone_path)
+        if _head(clone_path, tc) != base_sha:
+            raise CloneError(f"worker clone {clone_path} HEAD is not {base_sha}")
+        remotes = _git([*wt, "remote"], toolchain_path=tc).stdout.strip()
+        if remotes:
+            raise CloneError(f"worker clone {clone_path} must have no remotes, found {remotes!r}")
+    except BaseException:
+        shutil.rmtree(clone_path, ignore_errors=True)
+        raise
     return clone_path
 
 
@@ -420,6 +426,14 @@ def commit_worker_changes(
     )
     if staged.returncode == 0:
         return None
+    same_as_base = _git(
+        [*wt, "diff", "--cached", "--quiet", base_sha, "--"], toolchain_path=tc, check=False
+    )
+    if same_as_base.returncode == 0:
+        _git([*wt, "reset", "-q"], toolchain_path=tc)
+        return None
+    if same_as_base.returncode != 1:
+        raise CloneError(f"git diff --cached {base_sha} failed: {same_as_base.stderr.strip()}")
     _git(
         [
             "-c",
@@ -439,11 +453,6 @@ def commit_worker_changes(
         ],
         toolchain_path=tc,
     )
-    differs = _git([*wt, "diff", "--quiet", base_sha, "HEAD", "--"], toolchain_path=tc, check=False)
-    if differs.returncode == 0:
-        return None
-    if differs.returncode != 1:
-        raise CloneError(f"git diff {base_sha} HEAD failed: {differs.stderr.strip()}")
     head_sha = _require_sha(_head(clone_path, tc))
     _git(
         [
@@ -483,6 +492,10 @@ def lockfile_cache_key(
 ) -> str:
     _require_sha(base_sha)
     digest = hashlib.sha256()
+
+    def section(tag: bytes, payload: bytes) -> None:
+        digest.update(tag + b"\0" + len(payload).to_bytes(8, "big") + payload)
+
     for lockfile in sorted(lockfiles):
         proc = _git_bytes(
             [_git_dir(cp_mirror), "cat-file", "blob", f"{base_sha}:{lockfile}"],
@@ -491,11 +504,11 @@ def lockfile_cache_key(
         )
         if proc.returncode != 0:
             raise CloneError(f"lockfile {lockfile!r} is missing at {base_sha}")
-        path = lockfile.encode()
-        digest.update(len(path).to_bytes(8, "big") + path)
-        digest.update(len(proc.stdout).to_bytes(8, "big") + proc.stdout)
-    if install_commands:
-        digest.update(json.dumps([list(command) for command in install_commands]).encode())
+        section(b"lockfile_path", lockfile.encode())
+        section(b"lockfile_blob", proc.stdout)
+    section(b"install_commands", json.dumps([list(cmd) for cmd in install_commands]).encode())
+    if toolchain_path is not None:
+        section(b"toolchain_path", str(toolchain_path.resolve()).encode())
     return digest.hexdigest()
 
 
@@ -513,14 +526,22 @@ def copy_tree_cow(src: Path, dst: Path) -> None:
         )
         if proc.returncode == 0:
             return
-        if dst.is_symlink() or dst.is_file():
-            dst.unlink()
-        shutil.rmtree(dst, ignore_errors=True)
-    shutil.copytree(src, dst, symlinks=True)
+        _remove(dst)
+    try:
+        shutil.copytree(src, dst, symlinks=True)
+    except OSError as exc:
+        _remove(dst)
+        raise CloneError(f"cannot copy {src} to {dst}: {exc}") from exc
 
 
-def _node_modules(root: Path, lockfile: str) -> Path:
-    return root.joinpath(*PurePosixPath(lockfile).parent.parts, "node_modules")
+def _remove(path: Path) -> None:
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    shutil.rmtree(path, ignore_errors=True)
+
+
+def _node_modules_dirs(lockfiles: tuple[str, ...]) -> tuple[PurePosixPath, ...]:
+    return tuple(dict.fromkeys(PurePosixPath(lf).parent / "node_modules" for lf in lockfiles))
 
 
 def _shallow_checkout(cp_mirror: Path, sha: str, dest: Path, toolchain: Path | None) -> None:
@@ -577,14 +598,15 @@ def _discard(path: Path, root: Path) -> None:
 
 
 def _promote(staging: Path, cache_dir: Path) -> None:
-    if _is_ready(cache_dir):
-        return
-    if cache_dir.exists() or cache_dir.is_symlink():
-        _discard(cache_dir, cache_dir.parent)
-    try:
-        staging.rename(cache_dir)
-    except OSError as exc:
-        if not _is_ready(cache_dir):
+    with (cache_dir.parent / PROMOTE_LOCK).open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if _is_ready(cache_dir):
+            return
+        if cache_dir.exists() or cache_dir.is_symlink():
+            _discard(cache_dir, cache_dir.parent)
+        try:
+            staging.rename(cache_dir)
+        except OSError as exc:
             raise CloneError(f"cannot promote deps cache {cache_dir}: {exc}") from exc
 
 
@@ -597,6 +619,8 @@ def ensure_base_deps_cache(
 ) -> Path | None:
     if not setup.install_commands:
         return None
+    if not setup.lockfiles:
+        raise CloneError("setup.install_commands requires at least one lockfile")
     key = lockfile_cache_key(
         cp_mirror,
         base_sha,
@@ -609,16 +633,15 @@ def ensure_base_deps_cache(
     if _is_ready(cache_dir):
         return cache_dir
     root.mkdir(parents=True, exist_ok=True)
-    tag = f"{key}-{os.getpid()}"
-    work = root / f".work-{tag}-{uuid.uuid4().hex}"
+    tag = f"{key}-{os.getpid()}-{uuid.uuid4().hex}"
+    work = root / f".work-{tag}"
     staging = root / f".staging-{tag}"
-    shutil.rmtree(staging, ignore_errors=True)
     try:
         checkout = work / "src"
         _shallow_checkout(cp_mirror, base_sha, checkout, toolchain_path)
         env = _setup_env(toolchain_path, work, root / NPM_CACHE_DIRNAME)
         for command in setup.install_commands:
-            done = _run_group(command, checkout, env, timeout_s)
+            done = run_process_group(command, checkout, env, timeout_s)
             if done.exit_code != 0:
                 state = "timed out" if done.timed_out else f"exit {done.exit_code}"
                 tail = (done.stdout + done.stderr).decode("utf-8", errors="replace")
@@ -627,11 +650,11 @@ def ensure_base_deps_cache(
                     f"{tail.strip()[-_TAIL_CHARS:]}"
                 )
         staging.mkdir()
-        for lockfile in setup.lockfiles:
-            src = _node_modules(checkout, lockfile)
+        for rel in _node_modules_dirs(setup.lockfiles):
+            src = checkout / rel
             if not src.is_dir():
-                raise CloneError(f"install_commands produced no node_modules for {lockfile!r}")
-            copy_tree_cow(src, _node_modules(staging, lockfile))
+                raise CloneError(f"install_commands produced no {rel}")
+            copy_tree_cow(src, staging / rel)
         (staging / READY_MARKER).write_text(
             json.dumps({"key": key, "base_sha": base_sha}) + "\n", encoding="utf-8"
         )
@@ -654,23 +677,29 @@ def create_tier1_checkout(
     _require_sha(sha)
     _absolute(dest_dir, "dest_dir")
     _refuse_existing(dest_dir, "Tier-1 checkout")
+    copies: list[tuple[Path, PurePosixPath]] = []
+    if cached_deps_dir is not None:
+        if not _is_ready(cached_deps_dir):
+            raise CloneError(f"deps cache {cached_deps_dir} has no {READY_MARKER} marker")
+        for rel in _node_modules_dirs(lockfiles):
+            src = cached_deps_dir / rel
+            if not src.is_dir() or src.is_symlink():
+                raise CloneError(f"deps cache {cached_deps_dir} has no {rel}")
+            copies.append((src, rel))
     dest_dir.parent.mkdir(parents=True, exist_ok=True)
-    _shallow_checkout(cp_mirror, sha, dest_dir, toolchain_path)
-    if cached_deps_dir is None:
-        return dest_dir
-    if not _is_ready(cached_deps_dir):
-        raise CloneError(f"deps cache {cached_deps_dir} has no {READY_MARKER} marker")
-    for lockfile in lockfiles:
-        src = _node_modules(cached_deps_dir, lockfile)
-        if not src.is_dir() or src.is_symlink():
-            raise CloneError(f"deps cache {cached_deps_dir} has no node_modules for {lockfile!r}")
-        dst = _node_modules(dest_dir, lockfile)
-        if dst.is_symlink() or dst.is_file():
-            raise CloneError(f"{dst} exists in the checkout and is not a directory")
-        if dst.is_dir():
-            with contextlib.suppress(OSError):
-                dst.rmdir()
-            if dst.exists():
-                raise CloneError(f"{dst} already exists in the checkout and is not empty")
-        copy_tree_cow(src, dst)
+    try:
+        _shallow_checkout(cp_mirror, sha, dest_dir, toolchain_path)
+        for src, rel in copies:
+            dst = dest_dir / rel
+            if dst.is_symlink() or dst.is_file():
+                raise CloneError(f"{dst} exists in the checkout and is not a directory")
+            if dst.is_dir():
+                with contextlib.suppress(OSError):
+                    dst.rmdir()
+                if dst.exists():
+                    raise CloneError(f"{dst} already exists in the checkout and is not empty")
+            copy_tree_cow(src, dst)
+    except BaseException:
+        shutil.rmtree(dest_dir, ignore_errors=True)
+        raise
     return dest_dir
