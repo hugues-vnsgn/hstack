@@ -199,7 +199,7 @@ def _require_sha(sha: str) -> str:
     return sha
 
 
-def _require_branch(branch: str, toolchain_path: Path | None = None) -> str:
+def require_branch(branch: str, toolchain_path: Path | None = None) -> str:
     if branch.startswith("-") or not branch.strip():
         raise CloneError(f"invalid branch name {branch!r}")
     proc = _git(
@@ -310,7 +310,7 @@ def fetch_base_sha(
     if forge_token and any(ch in forge_token for ch in _TOKEN_FORBIDDEN):
         raise CloneError("forge_token must not contain a newline, carriage return or NUL byte")
     toolchain = toolchain_path or repo_cfg.toolchain_path
-    _require_branch(base_branch, toolchain)
+    require_branch(base_branch, toolchain)
     mirror = ensure_cp_mirror(repo_cfg, hstack_home=hstack_home, toolchain_path=toolchain)
     remote_ref = f"refs/remotes/origin/{base_branch}"
     auth = _TOKEN_HELPER if forge_token else ()
@@ -334,6 +334,76 @@ def fetch_base_sha(
         toolchain_path=toolchain,
     )
     return mirror, _require_sha(proc.stdout.strip())
+
+
+def branch_sha(cp_mirror: Path, branch_name: str, *, toolchain_path: Path | None = None) -> str:
+    require_branch(branch_name, toolchain_path)
+    proc = _git(
+        [
+            _git_dir(cp_mirror),
+            "rev-parse",
+            "--verify",
+            "--end-of-options",
+            f"refs/heads/{branch_name}^{{commit}}",
+        ],
+        toolchain_path=toolchain_path,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise CloneError(f"{cp_mirror} has no branch {branch_name!r}")
+    return _require_sha(proc.stdout.strip())
+
+
+def diff_commits(
+    cp_mirror: Path, base_sha: str, head_sha: str, *, toolchain_path: Path | None = None
+) -> str:
+    _require_sha(base_sha)
+    _require_sha(head_sha)
+    return _git(
+        [
+            _git_dir(cp_mirror),
+            "diff",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "-M",
+            f"{base_sha}..{head_sha}",
+            "--",
+        ],
+        toolchain_path=toolchain_path,
+    ).stdout
+
+
+def push_branch(
+    cp_mirror: Path,
+    sha: str,
+    branch_name: str,
+    remote_url: str,
+    forge_token: str,
+    *,
+    toolchain_path: Path | None = None,
+) -> None:
+    _require_sha(sha)
+    require_branch(branch_name, toolchain_path)
+    if not forge_token or any(ch in forge_token for ch in _TOKEN_FORBIDDEN):
+        raise CloneError("forge_token must be non-empty with no newline, carriage return or NUL")
+    if remote_url.startswith("-"):
+        raise CloneError(f"remote url {remote_url!r} must not start with '-'")
+    _git(
+        [
+            *_TOKEN_HELPER,
+            _git_dir(cp_mirror),
+            "push",
+            "--porcelain",
+            "--no-verify",
+            "--",
+            remote_url,
+            f"{sha}:refs/heads/{branch_name}",
+        ],
+        env={"GH_TOKEN": forge_token},
+        toolchain_path=toolchain_path,
+        timeout_s=600,
+    )
 
 
 def _refuse_existing(path: Path, what: str) -> None:
@@ -363,7 +433,7 @@ def create_worker_clone(
     toolchain_path: Path | None = None,
 ) -> Path:
     _require_sha(base_sha)
-    _require_branch(branch_name, toolchain_path)
+    require_branch(branch_name, toolchain_path)
     _absolute(clone_path, "clone_path")
     _refuse_existing(clone_path, "worker clone")
     clone_path.parent.mkdir(parents=True, exist_ok=True)
@@ -410,7 +480,7 @@ def commit_worker_changes(
 ) -> str | None:
     tc = toolchain_path
     _require_sha(base_sha)
-    _require_branch(branch_name, tc)
+    require_branch(branch_name, tc)
     message = _check_message(commit_message)
     _assert_independent(clone_path)
     wt = _work_tree(clone_path)
