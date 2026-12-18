@@ -7,6 +7,7 @@ from factory.types import (
     VALID_SANDBOX_ALLOW,
     VALID_TRANSITIONS,
     BudgetsConfig,
+    DriverName,
     DriversConfig,
     RunState,
     can_transition,
@@ -43,14 +44,14 @@ RFC_EDGES = {
 
 
 def drivers(
-    builder: tuple[str, str] = ("claude", "claude-opus-5-5"),
-    verifier: tuple[str, str] = ("agy", "gemini-4-neon"),
+    builder: tuple[DriverName, str] = ("claude", "claude-opus-5-5"),
+    verifier: tuple[DriverName, str] = ("agy", "gemini-4-neon"),
 ) -> DriversConfig:
     return DriversConfig(
-        builder_driver=builder[0],  # type: ignore[arg-type]
+        builder_driver=builder[0],
         builder_model=builder[1],
         builder_effort="high",
-        verifier_driver=verifier[0],  # type: ignore[arg-type]
+        verifier_driver=verifier[0],
         verifier_model=verifier[1],
         verifier_effort="high",
     )
@@ -200,7 +201,7 @@ def test_drivers_config_accepts_reversed_cross_vendor_pair() -> None:
     ],
 )
 def test_drivers_config_rejects_same_vendor(
-    builder: tuple[str, str], verifier: tuple[str, str]
+    builder: tuple[DriverName, str], verifier: tuple[DriverName, str]
 ) -> None:
     with pytest.raises(ValueError, match="cross-vendor"):
         drivers(builder=builder, verifier=verifier)
@@ -216,16 +217,17 @@ def test_drivers_config_rejects_same_vendor(
     ],
 )
 def test_drivers_config_rejects_driver_model_mismatch(
-    builder: tuple[str, str], verifier: tuple[str, str]
+    builder: tuple[DriverName, str], verifier: tuple[DriverName, str]
 ) -> None:
     with pytest.raises(ValueError):
         drivers(builder=builder, verifier=verifier)
 
 
-def test_drivers_config_is_frozen() -> None:
+@pytest.mark.parametrize("field", ["builder_model", "verifier_model"])
+def test_drivers_config_is_frozen(field: str) -> None:
     config = drivers()
     with pytest.raises(FrozenInstanceError):
-        config.builder_model = "claude-haiku-5-5"  # type: ignore[misc]
+        setattr(config, field, "claude-haiku-5-5")
 
 
 @pytest.mark.parametrize(

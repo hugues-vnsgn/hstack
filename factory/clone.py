@@ -247,27 +247,30 @@ def read_origin_url(repo_path: Path, *, toolchain_path: Path | None = None) -> s
     return str((repo_path / url).resolve()) if _is_local_relative(url) else url
 
 
+def _seed_mirror_objects(staging: Path, seed_from: Path, toolchain: Path | None) -> None:
+    _git(
+        [
+            _git_dir(staging),
+            "fetch",
+            "-q",
+            "--no-tags",
+            "--",
+            str(seed_from),
+            "+refs/heads/*:refs/hstack-seed/heads/*",
+        ],
+        toolchain_path=toolchain,
+        timeout_s=600,
+        check=False,
+    )
+
+
 def _init_mirror(mirror: Path, url: str, seed_from: Path, toolchain: Path | None) -> None:
     mirror.parent.mkdir(parents=True, exist_ok=True)
     staging = mirror.parent / f".init-{mirror.name}-{os.getpid()}-{uuid.uuid4().hex}"
     try:
         _git(["init", "-q", "--bare", "--", str(staging)], toolchain_path=toolchain)
         _configure_mirror(staging, url, toolchain)
-        # Objects only, to save transfer: seed refs live outside refs/remotes and are never read.
-        _git(
-            [
-                _git_dir(staging),
-                "fetch",
-                "-q",
-                "--no-tags",
-                "--",
-                str(seed_from),
-                "+refs/heads/*:refs/hstack-seed/heads/*",
-            ],
-            toolchain_path=toolchain,
-            timeout_s=600,
-            check=False,
-        )
+        _seed_mirror_objects(staging, seed_from, toolchain)
         try:
             staging.rename(mirror)
         except OSError as exc:
