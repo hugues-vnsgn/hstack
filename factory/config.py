@@ -393,6 +393,18 @@ def _frontmatter(lines: list[str], where: str) -> tuple[dict[str, str], dict[str
 
 
 def load_work_item_spec(path: Path, default_base_branch: str | None = None) -> WorkItemSpec:
+    return _build_spec(path, *_read_spec(path), default_base_branch)
+
+
+def load_spec_and_repo(
+    spec_path: Path, hstack_home: Path | None = None
+) -> tuple[WorkItemSpec, RepoConfig]:
+    raw, scalars, lists, body = _read_spec(spec_path)
+    repo = resolve_repo_config(_slug(scalars["repo"], f"{spec_path}: repo"), hstack_home)
+    return _build_spec(spec_path, raw, scalars, lists, body, repo.default_base_branch), repo
+
+
+def _read_spec(path: Path) -> tuple[bytes, dict[str, str], dict[str, list[str]], str]:
     try:
         raw = path.read_bytes()
     except OSError as exc:
@@ -417,6 +429,17 @@ def load_work_item_spec(path: Path, default_base_branch: str | None = None) -> W
     body = "".join(lines[closing + 1 :])
     if not body.strip():
         raise ConfigError(f"{path}: spec body is empty")
+    return raw, scalars, lists, body
+
+
+def _build_spec(
+    path: Path,
+    raw: bytes,
+    scalars: dict[str, str],
+    lists: dict[str, list[str]],
+    body: str,
+    default_base_branch: str | None,
+) -> WorkItemSpec:
     base_branch = scalars.get("base_branch", default_base_branch)
     if base_branch is None:
         raise ConfigError(f"{path}: base_branch is missing and no default was given")

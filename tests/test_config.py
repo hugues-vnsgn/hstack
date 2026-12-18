@@ -8,6 +8,7 @@ from factory.config import (
     ConfigError,
     default_hstack_home,
     load_repo_config,
+    load_spec_and_repo,
     load_work_item_spec,
     resolve_repo_config,
 )
@@ -617,3 +618,34 @@ def test_rejects_non_utf8_spec(tmp_path: Path) -> None:
     path.write_bytes(b"---\nid: wi-1\nrepo: r\ntitle: \xff\n---\nbody\n")
     with pytest.raises(ConfigError, match="UTF-8"):
         load_work_item_spec(path)
+
+
+def _home_with_rfc_repo(tmp_path: Path, default_base: str) -> Path:
+    home = tmp_path / "home"
+    (home / "repos").mkdir(parents=True)
+    text = replace_line(
+        RFC_REPO_TOML, "default_base_branch", f'default_base_branch = "{default_base}"'
+    )
+    write(home / "repos", text)
+    return home
+
+
+def test_load_spec_and_repo_falls_back_to_the_repo_default_base(tmp_path: Path) -> None:
+    home = _home_with_rfc_repo(tmp_path, "release/2.0")
+    spec_path = write(tmp_path, RFC_SPEC.replace("base_branch: main\n", ""), name="spec.md")
+    spec, repo = load_spec_and_repo(spec_path, home)
+    assert repo.repo_id == spec.repo_id == "jev-ios-bridge"
+    assert spec.base_branch == "release/2.0"
+    assert spec == load_work_item_spec(spec_path, default_base_branch="release/2.0")
+
+
+def test_load_spec_and_repo_keeps_an_explicit_base(tmp_path: Path) -> None:
+    home = _home_with_rfc_repo(tmp_path, "release/2.0")
+    spec, _ = load_spec_and_repo(write(tmp_path, RFC_SPEC, name="spec.md"), home)
+    assert spec.base_branch == "main"
+
+
+def test_load_spec_and_repo_needs_the_repo_config(tmp_path: Path) -> None:
+    spec_path = write(tmp_path, RFC_SPEC, name="spec.md")
+    with pytest.raises(ConfigError, match="cannot read repo config"):
+        load_spec_and_repo(spec_path, tmp_path / "empty-home")
