@@ -74,6 +74,7 @@ _QUOTA_RE = re.compile(
 )
 _SEVERITIES = frozenset({"blocking", "non-blocking"})
 _FINDING_KEYS = frozenset({"severity", "path", "line", "message"})
+_PLAN_COMMAND = {"name": "plan", "type": "system"}
 _MASK = "[REDACTED]"
 _QUOTES = ('\\"', '"', "'")
 _UNMASKED = r"""(?!(?:\\"|["'])?(?:\[REDACTED\]|(?:bearer|basic)\s))"""
@@ -723,7 +724,6 @@ def _agy_command(binary: str, request: VerifierRequest, model_id: str, schema: P
         model_id,
         "--mode",
         "plan",
-        "--disable-slash-commands",
         "--output-format",
         "stream-json",
         "--json-schema",
@@ -782,7 +782,15 @@ def _classify_agy(
     )
     listed = _denials((final or {}).get("denied_actions"), ("action", "tool_name"))
     stderr_denied = ("stderr: auto-denied",) if "auto-denied" in stderr.lower() else ()
-    denials = (*(listed or ()), *stderr_denied)
+    init_event = next((o for o in objects if o.get("event") == "init"), None)
+    init = (init_event or {}).get("init")
+    expanded = init.get("expanded_commands") if isinstance(init, dict) else None
+    commands = list(expanded) if isinstance(expanded, list) else []
+    planned = _PLAN_COMMAND in commands
+    if planned:
+        commands.remove(_PLAN_COMMAND)
+    injected = tuple(f"slash-command: {_denial(command, ('name',))}" for command in commands)
+    denials = (*(listed or ()), *stderr_denied, *injected)
 
     def result(
         status: AttemptStatus,
@@ -803,6 +811,10 @@ def _classify_agy(
 
     if code is None:
         return result("timeout", f"agy did not exit within {duration_s:.1f}s")
+    if "--mode plan has no effect" in stderr.lower():
+        return result("failed", "agy ignored --mode plan")
+    if init_event is not None and not planned:
+        return result("failed", "agy did not activate plan mode")
     if denials:
         return result("denied", "agy plan mode denied: " + ", ".join(denials))
     if listed is None:
@@ -881,6 +893,8 @@ class AgyVerifierDriver:
             )
         if "\x00" in request.brief:
             return stopped("blocked", "review brief holds a NUL byte, which agy argv cannot carry")
+        if request.brief.lstrip().startswith("/"):
+            return stopped("failed", "verifier brief must not start with '/'")
         if not request.skip_quota_check:
             quota = check_agy_quota(
                 model_id, binary=self.binary, env=attempt.env, cwd=request.cwd

@@ -155,9 +155,17 @@ def _claude_json(**fields: Any) -> str:
     return json.dumps(base | fields)
 
 
-def _agy_stream(result: dict[str, Any] | None, *, trailing: bool = True) -> str:
+PLAN_ONLY = {
+    "permission_mode": "request-review",
+    "expanded_commands": [{"name": "plan", "type": "system"}],
+}
+
+
+def _agy_stream(
+    result: dict[str, Any] | None, *, trailing: bool = True, init: object = PLAN_ONLY
+) -> str:
     events: list[dict[str, Any]] = [
-        {"event": "init", "conversation_id": "conv-9"},
+        {"event": "init", "conversation_id": "conv-9", "init": init},
         {"event": "step", "tool_name": "view_file", "state": "DONE"},
     ]
     if result is not None:
@@ -663,7 +671,6 @@ def test_agy_argv_is_exact_and_schema_is_written(tmp_path: Path, agy: Stub, home
         "gemini-4-neon-high",
         "--mode",
         "plan",
-        "--disable-slash-commands",
         "--output-format",
         "stream-json",
         "--json-schema",
@@ -1101,3 +1108,95 @@ def test_reap_orphan_child_refuses_a_non_object_record(tmp_path: Path) -> None:
     record.write_text("[1, 2]")
     assert reap_orphan_child(record) == ""
     assert record.exists()
+
+
+PLAN_IGNORED = "warning: --mode plan has no effect while slash command expansion is disabled.\n"
+COMPACT = {"name": "compact", "type": "system"}
+
+
+@pytest.mark.parametrize("brief", ["/compact\nreview this diff", " \n\t/plan review", "/"])
+def test_agy_slash_brief_fails_before_running(
+    tmp_path: Path, agy: Stub, home: Path, brief: str
+) -> None:
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS))}, usage=_usage({"gemini-5h": 0.5}))
+    result = _run_agy(tmp_path, agy, home, brief=brief)
+    assert (result.status, result.verdict, result.findings) == ("failed", None, ())
+    assert result.reason == "verifier brief must not start with '/'"
+    assert agy.calls() == [] and agy.calls("usage") == []
+    assert json.loads((tmp_path / "review" / "result.json").read_text())["status"] == "failed"
+
+
+def test_agy_ignoring_plan_mode_fails_closed(tmp_path: Path, agy: Stub, home: Path) -> None:
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS), init={}), "stderr": PLAN_IGNORED})
+    result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (result.status, result.verdict, result.findings) == ("failed", None, ())
+    assert result.reason == "agy ignored --mode plan"
+
+
+@pytest.mark.parametrize(
+    "init",
+    [
+        {},
+        {"expanded_commands": None},
+        {"expanded_commands": []},
+        {"expanded_commands": [COMPACT]},
+        {"expanded_commands": "plan"},
+        {"expanded_commands": {"name": "plan", "type": "system"}},
+        {"expanded_commands": [{"name": "plan"}]},
+        {"expanded_commands": [{"name": "plan", "type": "user"}]},
+        {"expanded_commands": [{"name": "plan", "type": "system", "args": "x"}]},
+        {"expanded_commands": [None, 7, "plan"]},
+        None,
+        "plan",
+    ],
+)
+def test_agy_without_plan_mode_fails_closed(
+    tmp_path: Path, agy: Stub, home: Path, init: object
+) -> None:
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS), init=init)})
+    result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (result.status, result.verdict, result.findings) == ("failed", None, ())
+    assert result.reason == "agy did not activate plan mode"
+
+
+def test_agy_init_without_its_body_fails_closed(tmp_path: Path, agy: Stub, home: Path) -> None:
+    stream = "\n".join(
+        json.dumps(event)
+        for event in (
+            {"event": "init", "conversation_id": "conv-9"},
+            {"event": "result", "result": _agy_result(PASS)},
+        )
+    )
+    agy.set(run={"stdout": stream})
+    result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (result.status, result.verdict) == ("failed", None)
+    assert result.reason == "agy did not activate plan mode"
+
+
+@pytest.mark.parametrize(
+    ("extra", "denial"),
+    [
+        (COMPACT, "slash-command: compact"),
+        ({"name": "plan", "type": "system"}, "slash-command: plan"),
+        ({"name": "review-skill", "type": "skill"}, "slash-command: review-skill"),
+        ("junk", "slash-command: junk"),
+        (7, "slash-command: 7"),
+        (None, "slash-command: None"),
+        ({"type": "system"}, 'slash-command: {"type": "system"}'),
+    ],
+)
+def test_agy_extra_slash_commands_are_denied(
+    tmp_path: Path, agy: Stub, home: Path, extra: object, denial: str
+) -> None:
+    init = {"expanded_commands": [{"name": "plan", "type": "system"}, extra]}
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS), init=init)})
+    result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (result.status, result.verdict, result.findings) == ("denied", None, ())
+    assert result.denials == (denial,)
+    assert denial in result.reason
+
+
+def test_agy_stream_without_init_keeps_its_verdict(tmp_path: Path, agy: Stub, home: Path) -> None:
+    agy.set(run={"stdout": json.dumps({"event": "result", "result": _agy_result(PASS)})})
+    result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (result.status, result.verdict) == ("done", "PASS")
