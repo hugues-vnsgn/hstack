@@ -1,0 +1,919 @@
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from factory.drivers import (
+    AGY_BRIEF_LIMIT,
+    DRAIN_S,
+    VERDICT_SCHEMA,
+    WORKER_ENV_KEYS,
+    AgyVerifierDriver,
+    BuilderRequest,
+    ClaudeBuilderDriver,
+    DriverError,
+    VerifierRequest,
+    build_worker_env,
+    make_builder_driver,
+    make_verifier_driver,
+    reap_orphan_child,
+    redact_secrets,
+)
+from factory.types import VerifierFinding
+
+STUB = """\
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+scenario = json.loads(Path({scenario!r}).read_text())
+key = "usage" if sys.argv[1:2] == ["usage"] else "run"
+spec = scenario.get(key, {{}})
+call = {{"argv": sys.argv[1:], "stdin": sys.stdin.read(), "env": dict(os.environ)}}
+call["pid"] = os.getpid()
+if spec.get("probe"):
+    probe = Path(spec["probe"])
+    deadline = time.monotonic() + 5
+    while not probe.exists() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    call["probe"] = probe.read_text() if probe.exists() else None
+with open({calls!r}, "a") as stream:
+    stream.write(json.dumps(call) + "\\n")
+if spec.get("grandchild"):
+    child = subprocess.Popen(["sleep", "30"])
+    Path({grandchild!r}).write_text(str(child.pid))
+sys.stdout.write(spec.get("stdout", ""))
+sys.stderr.write(spec.get("stderr", ""))
+sys.stdout.flush()
+sys.stderr.flush()
+time.sleep(spec.get("sleep", 0))
+sys.exit(spec.get("exit", 0))
+"""
+
+
+@dataclass
+class Stub:
+    binary: Path
+    scenario: Path
+    calls_path: Path
+    grandchild: Path
+
+    def set(self, run: dict[str, Any] | None = None, usage: dict[str, Any] | None = None) -> None:
+        self.scenario.write_text(json.dumps({"run": run or {}, "usage": usage or {}}))
+
+    def calls(self, kind: str = "run") -> list[dict[str, Any]]:
+        if not self.calls_path.exists():
+            return []
+        lines = self.calls_path.read_text().splitlines()
+        records = [json.loads(line) for line in lines]
+        return [r for r in records if (r["argv"][:1] == ["usage"]) == (kind == "usage")]
+
+
+def _stub(tmp_path: Path, name: str) -> Stub:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    stub = Stub(
+        binary=bin_dir / name,
+        scenario=tmp_path / f"{name}.scenario.json",
+        calls_path=tmp_path / f"{name}.calls.jsonl",
+        grandchild=tmp_path / f"{name}.grandchild.pid",
+    )
+    body = STUB.format(
+        scenario=str(stub.scenario), calls=str(stub.calls_path), grandchild=str(stub.grandchild)
+    )
+    stub.binary.write_text(f"#!{sys.executable}\n{body}")
+    stub.binary.chmod(0o755)
+    stub.set()
+    return stub
+
+
+@pytest.fixture
+def claude(tmp_path: Path) -> Stub:
+    return _stub(tmp_path, "claude")
+
+
+@pytest.fixture
+def agy(tmp_path: Path) -> Stub:
+    return _stub(tmp_path, "agy")
+
+
+@pytest.fixture
+def home(tmp_path: Path) -> Path:
+    path = tmp_path / "home"
+    path.mkdir()
+    return path
+
+
+def _claude_request(tmp_path: Path, **overrides: Any) -> BuilderRequest:
+    fields: dict[str, Any] = {
+        "brief": "---\nname: unit\n---\nfix the bug\n",
+        "cwd": tmp_path,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "max_turns": 12,
+        "max_budget_usd": 1.5,
+        "timeout_s": 20,
+        "artifact_dir": tmp_path / "attempt",
+    }
+    return BuilderRequest(**(fields | overrides))
+
+
+def _agy_request(tmp_path: Path, **overrides: Any) -> VerifierRequest:
+    fields: dict[str, Any] = {
+        "brief": "review this diff",
+        "cwd": tmp_path,
+        "model": "gemini-4-neon",
+        "effort": "high",
+        "timeout_s": 20,
+        "artifact_dir": tmp_path / "review",
+    }
+    return VerifierRequest(**(fields | overrides))
+
+
+def _claude_json(**fields: Any) -> str:
+    base: dict[str, Any] = {
+        "type": "result",
+        "subtype": "success",
+        "is_error": False,
+        "result": "done",
+        "total_cost_usd": 0.42,
+        "num_turns": 7,
+        "session_id": "sess-1",
+        "permission_denials": [],
+    }
+    return json.dumps(base | fields)
+
+
+def _agy_stream(result: dict[str, Any] | None, *, trailing: bool = True) -> str:
+    events: list[dict[str, Any]] = [
+        {"event": "init", "conversation_id": "conv-9"},
+        {"event": "step", "tool_name": "view_file", "state": "DONE"},
+    ]
+    if result is not None:
+        events.append({"event": "result", "result": result})
+    text = "\n".join(json.dumps(event) for event in events)
+    return text + "\n" if trailing else text
+
+
+def _agy_result(structured: object, **fields: Any) -> dict[str, Any]:
+    return {
+        "status": "SUCCESS",
+        "conversation_id": "conv-9",
+        "structured_output": structured,
+        "denied_actions": [],
+        "num_turns": 3,
+    } | fields
+
+
+def _usage(fractions: dict[str, float]) -> dict[str, Any]:
+    buckets = [
+        {"id": bucket, "remaining_fraction": value, "reset_time": "2026-12-19T00:00:00Z"}
+        for bucket, value in fractions.items()
+    ]
+    groups = [
+        {"name": "Claude and GPT models", "buckets": [{"id": "x", "remaining_fraction": 0.0}]},
+        {"name": "Gemini Models", "buckets": buckets},
+    ]
+    return {"stdout": json.dumps({"command": {"data": {"groups": groups}}})}
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    stat = subprocess.run(
+        ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, check=False
+    ).stdout.strip()
+    return bool(stat) and not stat.startswith("Z")
+
+
+def _wait_dead(pid: int, within_s: float = 3.0) -> bool:
+    deadline = time.monotonic() + within_s
+    while time.monotonic() < deadline:
+        if not _alive(pid):
+            return True
+        time.sleep(0.05)
+    return False
+
+
+MACOS_CHILD_ADDED = frozenset({"__CF_USER_TEXT_ENCODING"})
+SECRETS = {
+    "GH_TOKEN": "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+    "GITHUB_TOKEN": "ghs_abcdefghijklmnopqrstuvwxyz0123456789",
+    "ANTHROPIC_API_KEY": "sk-ant-api03-abcdefghijklmnop",
+    "OPENAI_API_KEY": "sk-proj-abcdefghijklmnop",
+    "TYPESAFE_API_KEY": "typesafe-secret-value",
+    "CUSTOM_SECRET": "custom-secret-value",
+}
+
+
+def test_worker_env_holds_exactly_the_allowlist(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, home: Path
+) -> None:
+    for key, value in SECRETS.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setenv("USER", "builder")
+    env = build_worker_env(tmp_path, home_dir=home)
+    assert set(env) == WORKER_ENV_KEYS
+    assert env == {
+        "PATH": f"{home.resolve()}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+        ":/usr/sbin:/sbin",
+        "HOME": str(home.resolve()),
+        "USER": "builder",
+        "TMPDIR": str(tmp_path.resolve()),
+        "LANG": "en_US.UTF-8",
+        "LC_ALL": "en_US.UTF-8",
+        "TERM": "dumb",
+        "HINDSIGHT_DISABLE_HOOKS": "1",
+    }
+
+
+def test_worker_env_falls_back_to_passwd_user(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, home: Path
+) -> None:
+    monkeypatch.delenv("USER", raising=False)
+    import pwd
+
+    assert build_worker_env(tmp_path, home_dir=home)["USER"] == pwd.getpwuid(os.getuid()).pw_name
+
+
+def test_worker_env_path_is_deduplicated_and_ordered(tmp_path: Path, home: Path) -> None:
+    env = build_worker_env(
+        tmp_path,
+        binary_dirs=(Path("/opt/tools/bin"), Path("/usr/bin"), Path("/opt/tools/bin")),
+        toolchain_path=Path("/opt/node/bin"),
+        home_dir=home,
+    )
+    assert env["PATH"].split(":") == [
+        "/opt/tools/bin",
+        "/usr/bin",
+        "/opt/node/bin",
+        f"{home.resolve()}/.local/bin",
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        "/bin",
+        "/usr/sbin",
+        "/sbin",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("binary_dirs", "toolchain"),
+    [
+        ((Path("/opt/a:/opt/b"),), None),
+        ((), Path("/opt/node:/evil")),
+        ((Path("relative/bin"),), None),
+    ],
+)
+def test_worker_env_rejects_unsafe_path_entries(
+    tmp_path: Path, home: Path, binary_dirs: tuple[Path, ...], toolchain: Path | None
+) -> None:
+    with pytest.raises(DriverError):
+        build_worker_env(tmp_path, binary_dirs=binary_dirs, toolchain_path=toolchain, home_dir=home)
+
+
+def test_claude_child_sees_no_inherited_secrets(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, claude: Stub, home: Path
+) -> None:
+    for key, value in SECRETS.items():
+        monkeypatch.setenv(key, value)
+    claude.set(run={"stdout": _claude_json()})
+    driver = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home)
+    assert driver.run_builder(_claude_request(tmp_path)).status == "done"
+    child_env = claude.calls()[0]["env"]
+    assert set(child_env) - MACOS_CHILD_ADDED == WORKER_ENV_KEYS
+    assert child_env["HINDSIGHT_DISABLE_HOOKS"] == "1"
+    assert not set(SECRETS.values()) & set(child_env.values())
+
+
+def test_agy_children_see_no_inherited_secrets(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    for key, value in SECRETS.items():
+        monkeypatch.setenv(key, value)
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS))}, usage=_usage({"gemini-5h": 0.5}))
+    assert _run_agy(tmp_path, agy, home).status == "done"
+    calls = [*agy.calls("usage"), *agy.calls()]
+    assert [call["argv"][0] for call in calls] == ["usage", "-p"]
+    for call in calls:
+        assert set(call["env"]) - MACOS_CHILD_ADDED == WORKER_ENV_KEYS
+        assert not set(SECRETS.values()) & set(call["env"].values())
+
+
+def test_factories_enforce_phase_one_roles() -> None:
+    with pytest.raises(DriverError):
+        make_builder_driver("agy")
+    with pytest.raises(DriverError):
+        make_verifier_driver("claude")
+    with pytest.raises(DriverError):
+        make_builder_driver("codex")
+    builder = make_builder_driver("claude")
+    verifier = make_verifier_driver("agy")
+    assert (builder.driver_name, builder.vendor) == ("claude", "anthropic")
+    assert (verifier.driver_name, verifier.vendor) == ("agy", "google")
+    assert builder.vendor != verifier.vendor
+
+
+def test_drivers_reject_cross_vendor_models(tmp_path: Path, claude: Stub, agy: Stub) -> None:
+    with pytest.raises(DriverError):
+        ClaudeBuilderDriver(binary=str(claude.binary)).run_builder(
+            _claude_request(tmp_path, model="gemini-4-neon")
+        )
+    with pytest.raises(DriverError):
+        AgyVerifierDriver(binary=str(agy.binary)).run_verifier(
+            _agy_request(tmp_path, model="claude-sonnet-5")
+        )
+    assert claude.calls() == [] and agy.calls() == [] and agy.calls("usage") == []
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"effort": "max"},
+        {"timeout_s": 0},
+        {"max_turns": 0},
+        {"max_turns": True},
+        {"max_budget_usd": 0.0},
+        {"max_budget_usd": 0.004},
+        {"max_budget_usd": float("inf")},
+    ],
+)
+def test_builder_request_rejects_bad_limits(tmp_path: Path, overrides: dict[str, Any]) -> None:
+    with pytest.raises(DriverError):
+        _claude_request(tmp_path, **overrides)
+
+
+def test_claude_argv_is_exact_and_brief_goes_on_stdin(
+    tmp_path: Path, claude: Stub, home: Path
+) -> None:
+    request = _claude_request(tmp_path)
+    claude.set(run={"stdout": _claude_json()})
+    ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(request)
+    call = claude.calls()[0]
+    assert call["argv"] == [
+        "-p",
+        "--model",
+        "claude-opus-5-5",
+        "--effort",
+        "high",
+        "--output-format",
+        "json",
+        "--no-session-persistence",
+        "--max-turns",
+        "12",
+        "--max-budget-usd",
+        "1.50",
+        "--tools",
+        "Read,Edit,Write,Glob,Grep",
+        "--permission-mode",
+        "acceptEdits",
+        "--setting-sources",
+        "project",
+        "--strict-mcp-config",
+        "--mcp-config",
+        '{"mcpServers":{}}',
+    ]
+    assert call["stdin"] == request.brief
+    assert all(request.brief.strip() not in arg for arg in call["argv"])
+
+
+def test_claude_brief_larger_than_a_pipe_buffer_arrives_whole(
+    tmp_path: Path, claude: Stub, home: Path
+) -> None:
+    request = _claude_request(tmp_path, brief="-" * 150_000 + "\nend\n")
+    claude.set(run={"stdout": _claude_json()})
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(request)
+    assert result.status == "done"
+    assert claude.calls()[0]["stdin"] == request.brief
+
+
+def test_claude_non_finite_cost_is_dropped(tmp_path: Path, claude: Stub, home: Path) -> None:
+    claude.set(run={"stdout": _claude_json(total_cost_usd=float("nan"))})
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert (result.status, result.cost_usd) == ("done", None)
+
+
+def test_claude_success_is_done_and_persists_artifacts(
+    tmp_path: Path, claude: Stub, home: Path
+) -> None:
+    request = _claude_request(tmp_path)
+    claude.set(run={"stdout": _claude_json(), "stderr": "warming up\n"})
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(request)
+    assert result.status == "done"
+    assert (result.cost_usd, result.turns, result.session_id) == (0.42, 7, "sess-1")
+    assert (result.budget_exceeded, result.quota_exhausted, result.denials) == (False, False, ())
+    artifacts = request.artifact_dir
+    assert (artifacts / "brief.md").read_text() == request.brief
+    assert json.loads((artifacts / "raw.json").read_text())["session_id"] == "sess-1"
+    assert (artifacts / "stderr.txt").read_text() == "warming up\n"
+    saved = json.loads((artifacts / "result.json").read_text())
+    assert saved["status"] == "done" and saved["artifact_dir"] == str(artifacts)
+    assert not (artifacts / "claude.child").exists()
+
+
+def test_claude_denials_on_clean_exit_still_return_done(
+    tmp_path: Path, claude: Stub, home: Path
+) -> None:
+    denials = [
+        {"tool_name": "Write", "tool_input": {"file_path": ".git/config"}},
+        {"tool_name": "Bash", "tool_input": {"command": "git push"}},
+    ]
+    claude.set(run={"stdout": _claude_json(permission_denials=denials)})
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert result.status == "done"
+    assert result.denials == ("Write .git/config", "Bash")
+
+
+@pytest.mark.parametrize(
+    ("run", "status", "budget", "quota"),
+    [
+        (
+            {"stdout": _claude_json(subtype="error_max_budget_usd", is_error=True), "exit": 1},
+            "failed",
+            True,
+            False,
+        ),
+        ({"stdout": _claude_json(subtype="error_max_turns", is_error=True)}, "failed", True, False),
+        (
+            {
+                "stdout": _claude_json(
+                    subtype="success", is_error=True, api_error_status=429, result="API Error"
+                ),
+                "exit": 1,
+            },
+            "blocked",
+            False,
+            True,
+        ),
+        (
+            {"stdout": _claude_json(is_error=True, result="Claude usage limit reached")},
+            "blocked",
+            False,
+            True,
+        ),
+        ({"stdout": _claude_json(api_error_status=429)}, "blocked", False, True),
+        ({"stderr": "Error: rate limit exceeded\n", "exit": 1}, "blocked", False, True),
+        ({"stdout": "{}"}, "failed", False, False),
+        ({"stdout": json.dumps({"subtype": "success", "is_error": False})}, "failed", False, False),
+        ({"stderr": "Segmentation fault\n", "exit": 139}, "failed", False, False),
+        ({"stdout": "{not json", "exit": 0}, "failed", False, False),
+        ({"stdout": _claude_json(), "exit": 2}, "failed", False, False),
+        ({"stdout": _claude_json(is_error=True, result="boom")}, "failed", False, False),
+        ({"stdout": _claude_json(subtype="error_during_execution")}, "failed", False, False),
+        ({"stdout": _claude_json() + " trailing"}, "failed", False, False),
+        ({"stdout": "warming up\n" + _claude_json()}, "failed", False, False),
+        ({"stdout": _claude_json(permission_denials="Bash")}, "failed", False, False),
+        (
+            {"stdout": _claude_json(is_error=True, result="SyntaxError at line 429"), "exit": 1},
+            "failed",
+            False,
+            False,
+        ),
+        (
+            {"stdout": _claude_json(is_error=True, result="max budget reached; rate limit")},
+            "failed",
+            True,
+            False,
+        ),
+    ],
+)
+def test_claude_failures_are_classified(
+    tmp_path: Path,
+    claude: Stub,
+    home: Path,
+    run: dict[str, Any],
+    status: str,
+    budget: bool,
+    quota: bool,
+) -> None:
+    claude.set(run=run)
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert (result.status, result.budget_exceeded, result.quota_exhausted) == (
+        status,
+        budget,
+        quota,
+    )
+    saved = json.loads((tmp_path / "attempt" / "result.json").read_text())
+    assert saved["status"] == status
+
+
+def test_claude_records_child_while_running(tmp_path: Path, claude: Stub, home: Path) -> None:
+    record = tmp_path / "attempt" / "claude.child"
+    claude.set(run={"stdout": _claude_json(), "probe": str(record)})
+    ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    call = claude.calls()[0]
+    child = json.loads(call["probe"])
+    assert set(child) == {"pid", "cli", "started"} and child["cli"] == "claude"
+    assert child["pid"] == call["pid"]
+    assert not record.exists()
+
+
+def test_claude_timeout_kills_the_process_group(tmp_path: Path, claude: Stub, home: Path) -> None:
+    claude.set(run={"grandchild": True, "sleep": 30})
+    started = time.monotonic()
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path, timeout_s=1)
+    )
+    assert time.monotonic() - started < 1 + 2 * DRAIN_S
+    assert (result.status, result.budget_exceeded, result.quota_exhausted) == (
+        "timeout",
+        False,
+        False,
+    )
+    assert _wait_dead(int(claude.grandchild.read_text()))
+    assert not (tmp_path / "attempt" / "claude.child").exists()
+
+
+def test_claude_exit_does_not_wait_on_a_lingering_grandchild(
+    tmp_path: Path, claude: Stub, home: Path
+) -> None:
+    claude.set(run={"stdout": _claude_json(), "grandchild": True})
+    started = time.monotonic()
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert time.monotonic() - started < DRAIN_S + 2
+    assert result.status == "done"
+    assert _wait_dead(int(claude.grandchild.read_text()))
+
+
+def test_claude_missing_binary_fails(tmp_path: Path, home: Path) -> None:
+    result = ClaudeBuilderDriver(binary=str(tmp_path / "nope"), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert result.status == "failed"
+    assert json.loads((tmp_path / "attempt" / "result.json").read_text())["status"] == "failed"
+
+
+def test_claude_persisted_logs_are_redacted(tmp_path: Path, claude: Stub, home: Path) -> None:
+    token = SECRETS["GH_TOKEN"]
+    claude.set(run={"stdout": _claude_json(result=f"used {token}"), "stderr": f"GH {token}\n"})
+    ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    for name in ("raw.json", "stderr.txt", "result.json"):
+        assert token not in (tmp_path / "attempt" / name).read_text()
+    assert json.loads((tmp_path / "attempt" / "raw.json").read_text())["session_id"] == "sess-1"
+
+
+def test_claude_reason_never_holds_a_cut_secret(tmp_path: Path, claude: Stub, home: Path) -> None:
+    token = SECRETS["GH_TOKEN"]
+    claude.set(run={"stdout": f"{token} {'y' * 280}", "exit": 1})
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert result.status == "failed"
+    assert token[-12:] not in result.reason
+
+
+def _run_agy(tmp_path: Path, agy: Stub, home: Path, **overrides: Any) -> Any:
+    request = _agy_request(tmp_path, **overrides)
+    return AgyVerifierDriver(binary=str(agy.binary), home_dir=home).run_verifier(request)
+
+
+PASS = {"verdict": "PASS", "findings": []}
+FAIL = {
+    "verdict": "FAIL",
+    "findings": [{"severity": "blocking", "path": "src/a.ts", "line": 12, "message": "bug"}],
+}
+
+
+def test_agy_argv_is_exact_and_schema_is_written(tmp_path: Path, agy: Stub, home: Path) -> None:
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS))}, usage=_usage({"gemini-5h": 0.5}))
+    _run_agy(tmp_path, agy, home)
+    schema = tmp_path / "review" / "verdict.schema.json"
+    assert agy.calls()[0]["argv"] == [
+        "-p",
+        "review this diff",
+        "--model",
+        "gemini-4-neon-high",
+        "--mode",
+        "plan",
+        "--output-format",
+        "stream-json",
+        "--json-schema",
+        str(schema),
+        "--print-timeout",
+        "20s",
+    ]
+    assert agy.calls("usage")[0]["argv"] == ["usage", "--output-format", "json"]
+    assert json.loads(schema.read_text()) == VERDICT_SCHEMA
+
+
+def test_agy_keeps_a_matching_effort_suffix_and_rejects_another(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS))})
+    _run_agy(tmp_path, agy, home, model="gemini-4-neon-high", skip_quota_check=True)
+    assert agy.calls()[0]["argv"][3] == "gemini-4-neon-high"
+    with pytest.raises(DriverError):
+        _run_agy(tmp_path, agy, home, model="gemini-4-neon-low", skip_quota_check=True)
+    with pytest.raises(DriverError):
+        _run_agy(tmp_path, agy, home, model="gemini-high", skip_quota_check=True)
+
+
+@pytest.mark.parametrize(
+    ("structured", "verdict", "findings"),
+    [
+        (PASS, "PASS", ()),
+        (FAIL, "FAIL", (VerifierFinding("blocking", "src/a.ts", "bug", 12),)),
+        (
+            {"verdict": "PASS", "findings": [{"severity": "non-blocking", "path": "b.py",
+                                              "message": "nit", "line": None}]},
+            "PASS",
+            (VerifierFinding("non-blocking", "b.py", "nit", None),),
+        ),
+    ],
+)
+def test_agy_stream_verdicts_are_done(
+    tmp_path: Path,
+    agy: Stub,
+    home: Path,
+    structured: dict[str, Any],
+    verdict: str,
+    findings: tuple[VerifierFinding, ...],
+) -> None:
+    agy.set(
+        run={"stdout": _agy_stream(_agy_result(structured), trailing=False)},
+        usage=_usage({"gemini-5h": 0.4, "gemini-weekly": 0.9}),
+    )
+    result = _run_agy(tmp_path, agy, home)
+    assert (result.status, result.verdict, result.findings) == ("done", verdict, findings)
+    assert result.session_id == "conv-9"
+    saved = json.loads((tmp_path / "review" / "result.json").read_text())
+    assert saved["verdict"] == verdict
+    assert json.loads((tmp_path / "review" / "quota.json").read_text())["check"] == "ok"
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        {"stdout": _agy_stream(_agy_result(PASS, denied_actions=[{"action": "run_command"}]))},
+        {"stdout": _agy_stream(_agy_result(PASS)), "stderr": "tool call auto-denied: write\n"},
+        {"stdout": _agy_stream(None), "stderr": "run_command was auto-denied\n", "exit": 1},
+    ],
+)
+def test_agy_denials_fail_closed(
+    tmp_path: Path, agy: Stub, home: Path, run: dict[str, Any]
+) -> None:
+    agy.set(run=run)
+    result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (result.status, result.verdict, result.findings) == ("denied", None, ())
+    assert result.denials
+
+
+def test_agy_oversize_brief_blocks_before_running(tmp_path: Path, agy: Stub, home: Path) -> None:
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS))}, usage=_usage({"gemini-5h": 1.0}))
+    brief = "é" * (AGY_BRIEF_LIMIT // 2 + 1)
+    assert len(brief) < AGY_BRIEF_LIMIT
+    result = _run_agy(tmp_path, agy, home, brief=brief)
+    assert (result.status, result.verdict) == ("blocked", None)
+    assert str(AGY_BRIEF_LIMIT) in result.reason
+    assert agy.calls() == [] and agy.calls("usage") == []
+    assert json.loads((tmp_path / "review" / "result.json").read_text())["status"] == "blocked"
+
+
+def test_agy_brief_at_the_cap_still_runs(tmp_path: Path, agy: Stub, home: Path) -> None:
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS))})
+    brief = "é" * (AGY_BRIEF_LIMIT // 2)
+    result = _run_agy(tmp_path, agy, home, brief=brief, skip_quota_check=True)
+    assert (result.status, result.verdict) == ("done", "PASS")
+    assert agy.calls()[0]["argv"][1] == brief
+
+
+@pytest.mark.parametrize("bucket", ["gemini-5h", "gemini-weekly"])
+def test_agy_exhausted_quota_blocks_before_running(
+    tmp_path: Path, agy: Stub, home: Path, bucket: str
+) -> None:
+    fractions = {"gemini-5h": 0.5, "gemini-weekly": 0.5} | {bucket: 0.0}
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS))}, usage=_usage(fractions))
+    result = _run_agy(tmp_path, agy, home)
+    assert (result.status, result.verdict) == ("blocked", None)
+    assert bucket in result.reason
+    assert agy.calls() == []
+
+
+@pytest.mark.parametrize(
+    "usage",
+    [
+        {"exit": 1, "stderr": "not logged in"},
+        {"stdout": "garbage"},
+        {"stdout": json.dumps({"command": {"data": {"groups": []}}})},
+        {"stdout": json.dumps({"command": {"data": {"groups": [
+            {"name": "Gemini Models", "buckets": [{"id": "g", "remaining_fraction": False}]}
+        ]}}})},
+    ],
+)
+def test_agy_unreadable_quota_proceeds(
+    tmp_path: Path, agy: Stub, home: Path, usage: dict[str, Any]
+) -> None:
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS))}, usage=usage)
+    result = _run_agy(tmp_path, agy, home)
+    assert (result.status, result.verdict) == ("done", "PASS")
+    assert json.loads((tmp_path / "review" / "quota.json").read_text())["check"] == "unreadable"
+
+
+def test_agy_skip_quota_check_never_calls_usage(tmp_path: Path, agy: Stub, home: Path) -> None:
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS))}, usage=_usage({"gemini-5h": 0.0}))
+    assert _run_agy(tmp_path, agy, home, skip_quota_check=True).status == "done"
+    assert agy.calls("usage") == []
+
+
+def _failing(**fields: Any) -> dict[str, Any]:
+    finding = {"severity": "blocking", "path": "a.py", "message": "m", "line": 1} | fields
+    return {"verdict": "FAIL", "findings": [finding]}
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        {"stdout": _agy_stream(_agy_result(None))},
+        {"stdout": _agy_stream(_agy_result("PASS"))},
+        {"stdout": _agy_stream(_agy_result({"verdict": "MAYBE", "findings": []}))},
+        {"stdout": _agy_stream(_agy_result({"verdict": "PASS"}))},
+        {"stdout": _agy_stream(_agy_result({"verdict": "PASS", "findings": {}}))},
+        {"stdout": _agy_stream(_agy_result(_failing(line=True)))},
+        {"stdout": _agy_stream(_agy_result(_failing(line="3")))},
+        {"stdout": _agy_stream(_agy_result(_failing(path=3)))},
+        {"stdout": _agy_stream(_agy_result(_failing(severity="major")))},
+        {"stdout": _agy_stream(_agy_result(_failing(extra="x")))},
+        {"stdout": _agy_stream(
+            _agy_result({"verdict": "FAIL", "findings": [{"severity": "blocking", "path": "a"}]})
+        )},
+        {"stdout": _agy_stream(
+            _agy_result({"verdict": "PASS", "findings": [], "status": "done"})
+        )},
+        {"stdout": _agy_stream(None)},
+        {"stdout": _agy_stream(_agy_result(PASS)), "exit": 1},
+        {"stdout": _agy_stream(_agy_result(PASS, status="ERROR"))},
+        {"stdout": _agy_stream(
+            _agy_result(PASS, status="ERROR", response="the rate limit handler looks fine")
+        )},
+        {"stdout": "agy crashed before any output", "exit": 0},
+        {"stdout": _agy_stream(_agy_result(PASS, denied_actions="run_command"))},
+        {"stdout": _agy_stream(_agy_result(PASS)) + json.dumps({"event": "result"}) + "\n"},
+        {"stdout": _agy_stream(_agy_result(PASS)) + '{"event": "result", "result": null}\n'},
+        {"stdout": "", "stderr": "panic\n", "exit": 2},
+    ],
+)
+def test_agy_bad_output_fails_closed(
+    tmp_path: Path, agy: Stub, home: Path, run: dict[str, Any]
+) -> None:
+    agy.set(run=run)
+    result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (result.status, result.verdict, result.findings) == ("failed", None, ())
+
+
+def test_agy_quota_error_during_run_blocks(tmp_path: Path, agy: Stub, home: Path) -> None:
+    agy.set(run={"stderr": "RESOURCE_EXHAUSTED: quota exceeded\n", "exit": 1})
+    result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (result.status, result.verdict) == ("blocked", None)
+
+
+def test_agy_timeout_kills_the_process_group(tmp_path: Path, agy: Stub, home: Path) -> None:
+    agy.set(run={"grandchild": True, "sleep": 30})
+    started = time.monotonic()
+    result = _run_agy(tmp_path, agy, home, timeout_s=1, skip_quota_check=True)
+    assert time.monotonic() - started < 1 + 2 * DRAIN_S
+    assert (result.status, result.verdict) == ("timeout", None)
+    assert _wait_dead(int(agy.grandchild.read_text()))
+    assert not (tmp_path / "review" / "agy.child").exists()
+
+
+@pytest.mark.parametrize(
+    ("text", "secret"),
+    [
+        ("token ghp_abcdefghijklmnopqrstuvwxyz0123", "ghp_abcdefghijklmnopqrstuvwxyz0123"),
+        ("pat github_pat_11ABCDEFG0123456789_xyz", "github_pat_11ABCDEFG0123456789_xyz"),
+        ("key sk-ant-api03-abcdefghijk", "sk-ant-api03-abcdefghijk"),
+        ("google AIzaSyA1234567890abcdef", "AIzaSyA1234567890abcdef"),
+        ("aws AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE"),
+        ("Authorization: Bearer abc.def.ghijklmnop", "abc.def.ghijklmnop"),
+        ("curl https://x?token=s3cr3tvalue&b=1", "s3cr3tvalue"),
+        ("api_key = hunter2hunter2", "hunter2hunter2"),
+        ('password="two words"', "words"),
+        ("token='s3cr3tvalue'", "s3cr3tvalue"),
+        ("GH_TOKEN=hunter2secret", "hunter2secret"),
+        ('{"ANTHROPIC_API_KEY": "short-key"}', "short-key"),
+        ("gh auth --with-token s3cr3tflag", "s3cr3tflag"),
+        ("run --api-key=flagSecret789", "flagSecret789"),
+        ("clone https://oauth2:p4ssw0rd@github.com/o/r.git", "p4ssw0rd"),
+        ("-----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY-----", "MIIabc"),
+    ],
+)
+def test_redact_secrets_masks_known_patterns(text: str, secret: str) -> None:
+    redacted = redact_secrets(text)
+    assert secret not in redacted
+    assert "[REDACTED]" in redacted
+
+
+def test_redact_secrets_keeps_plain_text_and_json() -> None:
+    plain = (
+        "input_tokens: 120, max_tokens=100, commit=4ae13bbf, risk-assessment done,"
+        " see https://github.com/o/r"
+    )
+    assert redact_secrets(plain) == plain
+    redacted = redact_secrets(json.dumps({"token": "abcdef123456", "n": 1}))
+    assert json.loads(redacted) == {"token": "[REDACTED]", "n": 1}
+
+
+@pytest.mark.parametrize(
+    "text", ["-" * 200_000, "--a" * 70_000, "_" * 200_000, "://" + "a:" * 100_000]
+)
+def test_redact_secrets_stays_linear_on_long_runs(text: str) -> None:
+    started = time.monotonic()
+    assert redact_secrets(text) == text
+    assert time.monotonic() - started < 5
+
+
+def test_redact_secrets_masks_every_family_in_one_log() -> None:
+    jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV"
+    leaked = (
+        "ghp_SuperSecretToken987",
+        "my-bearer-secret-999",
+        "github_pat_11ABCDEF0_xyz987654321",
+        "sk-ant-api03-secretKeyValue1234",
+        "AIzaSyD1234567890abcdef",
+        "AKIAIOSFODNN7EXAMPLE",
+        "xoxb-111-222-secret",
+        "inlineSecret123",
+        "quotedSecret456",
+        "flagSecret789",
+        "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV",
+    )
+    log = (
+        f"clone https://oauth2:{leaked[0]}@github.com/org/repo.git failed with"
+        f" Authorization: Bearer {leaked[1]} {leaked[2]} {leaked[3]} {leaked[4]} {leaked[5]}"
+        f' {leaked[6]} token={leaked[7]} api_key="{leaked[8]}" --api-key {leaked[9]} {jwt}'
+    )
+    cleaned = redact_secrets(log)
+    assert [secret for secret in leaked if secret in cleaned] == []
+    assert "https://[REDACTED]@github.com/org/repo.git" in cleaned
+
+
+@pytest.fixture
+def sleeper() -> Iterator[subprocess.Popen[bytes]]:
+    proc = subprocess.Popen(["sleep", "30"], start_new_session=True)
+    yield proc
+    if proc.poll() is None:
+        os.killpg(proc.pid, signal.SIGKILL)
+    proc.wait()
+
+
+def _record(path: Path, pid: int, cli: str, started: float) -> Path:
+    path.write_text(json.dumps({"pid": pid, "cli": cli, "started": started}))
+    return path
+
+
+def test_reap_orphan_child_kills_a_matching_group(
+    tmp_path: Path, sleeper: subprocess.Popen[bytes]
+) -> None:
+    record = _record(tmp_path / "claude.child", sleeper.pid, "sleep", time.time())
+    assert "stopped" in reap_orphan_child(record)
+    assert sleeper.wait(timeout=3) == -signal.SIGKILL
+    assert not record.exists()
+
+
+@pytest.mark.parametrize(("cli", "age_s"), [("sleep", 600.0), ("claude", 0.0)])
+def test_reap_orphan_child_ignores_a_mismatched_pid(
+    tmp_path: Path, sleeper: subprocess.Popen[bytes], cli: str, age_s: float
+) -> None:
+    record = _record(tmp_path / "claude.child", sleeper.pid, cli, time.time() - age_s)
+    assert "no longer runs" in reap_orphan_child(record)
+    time.sleep(0.1)
+    assert sleeper.poll() is None
+    assert not record.exists()
+
+
+def test_reap_orphan_child_ignores_an_unreadable_record(tmp_path: Path) -> None:
+    record = tmp_path / "agy.child"
+    record.write_text("{broken")
+    assert reap_orphan_child(record) == ""
+    assert reap_orphan_child(tmp_path / "missing.child") == ""
+
+
+@pytest.mark.parametrize("pid", [0, -1, True])
+def test_reap_orphan_child_refuses_a_non_positive_pid(tmp_path: Path, pid: int) -> None:
+    record = _record(tmp_path / "claude.child", pid, "python3", time.time())
+    assert reap_orphan_child(record) == ""
+    assert record.exists()

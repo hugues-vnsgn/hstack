@@ -1,0 +1,926 @@
+import contextlib
+import json
+import math
+import os
+import pwd
+import re
+import shutil
+import signal
+import subprocess
+import tempfile
+import threading
+import time
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import IO, Literal, Protocol
+
+from factory.types import (
+    DRIVER_VENDOR,
+    VALID_EFFORTS,
+    AttemptStatus,
+    BuilderResult,
+    DriverName,
+    EffortLevel,
+    Vendor,
+    VerdictValue,
+    VerifierFinding,
+    VerifierResult,
+)
+from factory.types import vendor as model_vendor
+
+WORKER_ENV_KEYS: frozenset[str] = frozenset(
+    {"PATH", "HOME", "USER", "TMPDIR", "LANG", "LC_ALL", "TERM", "HINDSIGHT_DISABLE_HOOKS"}
+)
+DRAIN_S = 2.0
+CHILD_START_SLACK_S = 2.0
+QUOTA_TIMEOUT_S = 30.0
+AGY_BRIEF_LIMIT = 128_000
+CLAUDE_TOOLS = "Read,Edit,Write,Glob,Grep"
+EMPTY_MCP_CONFIG = '{"mcpServers":{}}'
+VERDICT_SCHEMA: Mapping[str, object] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["verdict", "findings"],
+    "properties": {
+        "verdict": {"type": "string", "enum": ["PASS", "FAIL"]},
+        "findings": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["severity", "path", "message"],
+                "properties": {
+                    "severity": {"type": "string", "enum": ["blocking", "non-blocking"]},
+                    "path": {"type": "string"},
+                    "line": {"type": ["integer", "null"]},
+                    "message": {"type": "string"},
+                },
+            },
+        },
+    },
+}
+
+_PS_TIMEOUT_S = 10.0
+_AGY_QUOTA_GROUP = "Gemini Models"
+_SYSTEM_PATH = ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
+_BUDGET_SUBTYPES = frozenset({"error_max_budget_usd", "error_max_turns"})
+_BUDGET_RE = re.compile(r"(?i)max[_ -]?budget|budget (?:limit )?(?:exceeded|reached)")
+_PS_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"}
+_QUOTA_RE = re.compile(
+    r"(?i)rate[ _-]?limit|quota|usage limit|too many requests|resource[_ ]exhausted"
+)
+_SEVERITIES = frozenset({"blocking", "non-blocking"})
+_FINDING_KEYS = frozenset({"severity", "path", "line", "message"})
+_MASK = "[REDACTED]"
+
+
+def _mask_value(match: re.Match[str]) -> str:
+    key, separator, value = match.group(1, 2, 3)
+    quote = value[0] if value[0] in "\"'" else ""
+    return f"{key}{separator}{quote}{_MASK}{quote}"
+
+
+_SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ...] = (
+    (
+        re.compile(
+            r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)",
+            re.DOTALL,
+        ),
+        _MASK,
+    ),
+    (re.compile(r"(://)[^/\s:@]+:[^/\s@]+@"), rf"\1{_MASK}@"),
+    (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"), rf"\1 {_MASK}"),
+    (
+        re.compile(
+            r"(?i)(\b(?:[a-z0-9_]*[_-])?(?:token|secret|password|passwd|api[_-]?key"
+            r"|access[_-]?key|client[_-]?secret|authorization)\b)([\"']?\s*[:=]\s*)"
+            r"(?![\"']?(?:\[REDACTED\]|(?:bearer|basic)\s))"
+            r"(\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\s\"'&,;]+)"
+        ),
+        _mask_value,
+    ),
+    (
+        re.compile(
+            r"(?i)(--(?:[a-z0-9]+-)*(?:token|secret|password|passwd|api-key)\b(?:=|\s+))"
+            r"(?!\[REDACTED\])[^\s\"'&,;]+"
+        ),
+        rf"\1{_MASK}",
+    ),
+    (
+        re.compile(
+            r"\b(?:gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|sk-[A-Za-z0-9_-]{8,}"
+            r"|AIza[0-9A-Za-z_-]{10,}|AKIA[0-9A-Z]{8,}|xox[baprs]-[A-Za-z0-9-]{8,}"
+            r"|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+)?)"
+        ),
+        _MASK,
+    ),
+)
+
+
+class DriverError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class BuilderRequest:
+    brief: str
+    cwd: Path
+    model: str
+    effort: EffortLevel
+    max_turns: int
+    max_budget_usd: float
+    timeout_s: int
+    artifact_dir: Path
+
+    def __post_init__(self) -> None:
+        _check_common(self.effort, self.timeout_s)
+        if isinstance(self.max_turns, bool) or self.max_turns <= 0:
+            raise DriverError("max_turns must be an integer > 0")
+        if isinstance(self.max_budget_usd, bool) or not (
+            math.isfinite(self.max_budget_usd) and round(self.max_budget_usd, 2) > 0
+        ):
+            raise DriverError("max_budget_usd must be a finite number >= 0.01")
+
+
+@dataclass(frozen=True, slots=True)
+class VerifierRequest:
+    brief: str
+    cwd: Path
+    model: str
+    effort: EffortLevel
+    timeout_s: int
+    artifact_dir: Path
+    skip_quota_check: bool = False
+
+    def __post_init__(self) -> None:
+        _check_common(self.effort, self.timeout_s)
+
+
+def _check_common(effort: str, timeout_s: int) -> None:
+    if effort not in VALID_EFFORTS:
+        raise DriverError(f"unknown effort {effort!r}")
+    if isinstance(timeout_s, bool) or timeout_s <= 0:
+        raise DriverError("timeout_s must be an integer > 0")
+
+
+class WorkerDriver(Protocol):
+    @property
+    def driver_name(self) -> DriverName: ...
+
+    @property
+    def vendor(self) -> Vendor: ...
+
+
+class BuilderDriver(WorkerDriver, Protocol):
+    def run_builder(self, request: BuilderRequest) -> BuilderResult: ...
+
+
+class VerifierDriver(WorkerDriver, Protocol):
+    def run_verifier(self, request: VerifierRequest) -> VerifierResult: ...
+
+
+def build_worker_env(
+    tmp_dir: Path,
+    *,
+    binary_dirs: Sequence[Path] = (),
+    toolchain_path: Path | None = None,
+    home_dir: Path | None = None,
+) -> dict[str, str]:
+    home = (home_dir or Path.home()).resolve()
+    added = [*binary_dirs, *(() if toolchain_path is None else (toolchain_path,))]
+    added.append(home / ".local/bin")
+    for entry in added:
+        if ":" in str(entry):
+            raise DriverError(f"PATH entry {str(entry)!r} must not contain ':'")
+        if not entry.is_absolute():
+            raise DriverError(f"PATH entry {str(entry)!r} must be absolute")
+    return {
+        "PATH": ":".join(dict.fromkeys([*map(str, added), *_SYSTEM_PATH])),
+        "HOME": str(home),
+        "USER": os.environ.get("USER") or pwd.getpwuid(os.getuid()).pw_name,
+        "TMPDIR": str(tmp_dir.resolve()),
+        "LANG": "en_US.UTF-8",
+        "LC_ALL": "en_US.UTF-8",
+        "TERM": "dumb",
+        "HINDSIGHT_DISABLE_HOOKS": "1",
+    }
+
+
+def redact_secrets(text: str) -> str:
+    for pattern, replacement in _SECRET_PATTERNS:
+        text = pattern.sub(replacement, text)
+    return text
+
+
+def _write_atomic(path: Path, text: str) -> None:
+    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        os.replace(temporary, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(temporary)
+        raise
+
+
+@dataclass(frozen=True, slots=True)
+class _Exit:
+    code: int | None
+    stdout: str
+    stderr: str
+    duration_s: float
+
+
+def _kill_group(proc: subprocess.Popen[bytes]) -> None:
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        with contextlib.suppress(ProcessLookupError):
+            proc.kill()
+
+
+def _pump(stream: IO[bytes], chunks: list[bytes]) -> threading.Thread:
+    def read() -> None:
+        with contextlib.suppress(OSError, ValueError), stream:
+            while chunk := stream.read(65536):
+                chunks.append(chunk)
+
+    thread = threading.Thread(target=read, daemon=True)
+    thread.start()
+    return thread
+
+
+def _feed(stream: IO[bytes], data: bytes) -> None:
+    def write() -> None:
+        with contextlib.suppress(OSError, ValueError), stream:
+            view = memoryview(data)
+            while view:
+                count = stream.write(view)
+                if not count:
+                    break
+                view = view[count:]
+
+    threading.Thread(target=write, daemon=True).start()
+
+
+def _run_process(
+    argv: Sequence[str],
+    *,
+    cwd: Path,
+    env: Mapping[str, str],
+    timeout_s: float,
+    stdin_data: bytes | None = None,
+    record: Path | None = None,
+) -> _Exit:
+    started = time.monotonic()
+    proc = subprocess.Popen(
+        list(argv),
+        cwd=cwd,
+        env=dict(env),
+        stdin=subprocess.DEVNULL if stdin_data is None else subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        bufsize=0,
+        start_new_session=True,
+    )
+    assert proc.stdout is not None and proc.stderr is not None
+    out: list[bytes] = []
+    err: list[bytes] = []
+    pumps: list[threading.Thread] = []
+    code: int | None = None
+    try:
+        pumps += [_pump(proc.stdout, out), _pump(proc.stderr, err)]
+        if record is not None:
+            child = {"pid": proc.pid, "cli": Path(argv[0]).name, "started": time.time()}
+            _write_atomic(record, json.dumps(child) + "\n")
+        if stdin_data is not None:
+            assert proc.stdin is not None
+            _feed(proc.stdin, stdin_data)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            code = proc.wait(timeout=timeout_s)
+    finally:
+        _kill_group(proc)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            proc.wait(timeout=DRAIN_S)
+        if record is not None:
+            record.unlink(missing_ok=True)
+    drain_deadline = time.monotonic() + DRAIN_S
+    for pump in pumps:
+        pump.join(timeout=max(0.0, drain_deadline - time.monotonic()))
+    return _Exit(
+        code=code,
+        stdout=b"".join(out).decode("utf-8", errors="replace"),
+        stderr=b"".join(err).decode("utf-8", errors="replace"),
+        duration_s=time.monotonic() - started,
+    )
+
+
+def _elapsed_s(etime: str) -> int:
+    days, _, clock = etime.rpartition("-")
+    seconds = 0
+    for part in clock.split(":"):
+        seconds = seconds * 60 + int(part)
+    return seconds + int(days or 0) * 86400
+
+
+def _runs_cli(pid: int, cli: str, started: float) -> bool:
+    try:
+        done = subprocess.run(
+            ["ps", "-o", "etime=", "-o", "comm=", "-p", str(pid)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=_PS_TIMEOUT_S,
+            env=_PS_ENV,
+        )
+        fields = done.stdout.strip().split(None, 1)
+        if len(fields) != 2 or Path(fields[1]).name != cli:
+            return False
+        return abs(time.time() - _elapsed_s(fields[0]) - started) <= CHILD_START_SLACK_S
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return False
+
+
+def reap_orphan_child(record: Path) -> str:
+    try:
+        child = json.loads(record.read_text(encoding="utf-8"))
+        pid, cli, started = int(child["pid"]), str(child["cli"]), float(child["started"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+    if isinstance(child["pid"], bool) or pid <= 0:
+        return ""
+    record.unlink(missing_ok=True)
+    if not _runs_cli(pid, cli, started):
+        return f"its {cli} (pid {pid}) no longer runs"
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except OSError as exc:
+        return f"could not stop its leftover {cli} (pid {pid}): {exc.strerror}"
+    return f"stopped its leftover {cli} (pid {pid}) and its process group"
+
+
+def _json_objects(text: str) -> list[dict[str, object]]:
+    decoder = json.JSONDecoder()
+    found: list[dict[str, object]] = []
+    index = 0
+    while index < len(text):
+        if text[index].isspace():
+            index += 1
+            continue
+        try:
+            value, index = decoder.raw_decode(text, index)
+        except ValueError:
+            newline = text.find("\n", index)
+            index = len(text) if newline < 0 else newline + 1
+            continue
+        if isinstance(value, dict):
+            found.append(value)
+    return found
+
+
+def _int(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _float(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+        return None
+    return float(value)
+
+
+def _str(value: object) -> str | None:
+    return value if isinstance(value, str) else None
+
+
+def _denial(item: object, keys: Sequence[str]) -> str:
+    if not isinstance(item, dict):
+        return redact_secrets(str(item))
+    name = next((item[key] for key in keys if isinstance(item.get(key), str)), None)
+    if name is None:
+        return redact_secrets(json.dumps(item, sort_keys=True))
+    tool_input = item.get("tool_input")
+    target = tool_input.get("file_path") if isinstance(tool_input, dict) else None
+    return redact_secrets(f"{name} {target}" if isinstance(target, str) else name)
+
+
+def _denials(items: object, keys: Sequence[str]) -> tuple[str, ...] | None:
+    if items is None:
+        return ()
+    if not isinstance(items, list):
+        return None
+    return tuple(_denial(item, keys) for item in items)
+
+
+def _require_vendor(model: str, expected: Vendor, driver: DriverName) -> None:
+    try:
+        actual = model_vendor(model)
+    except ValueError as exc:
+        raise DriverError(str(exc)) from exc
+    if actual != expected:
+        raise DriverError(f"{driver} driver runs only {expected} models, got {model!r}")
+
+
+def _tail(text: str, limit: int = 300) -> str:
+    return redact_secrets(" ".join(text.split()))[-limit:]
+
+
+def _save(artifact_dir: Path, result: BuilderResult | VerifierResult) -> None:
+    _write_atomic(
+        artifact_dir / "result.json",
+        json.dumps(asdict(result), indent=2, default=str) + "\n",
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _Attempt:
+    artifact_dir: Path
+    env: dict[str, str]
+
+
+def _open_attempt(
+    artifact_dir: Path,
+    brief: str,
+    *,
+    binary_dirs: Sequence[Path],
+    toolchain_path: Path | None,
+    home_dir: Path | None,
+) -> _Attempt:
+    tmp_dir = artifact_dir / "tmp"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    _write_atomic(artifact_dir / "brief.md", redact_secrets(brief))
+    env = build_worker_env(
+        tmp_dir, binary_dirs=binary_dirs, toolchain_path=toolchain_path, home_dir=home_dir
+    )
+    return _Attempt(artifact_dir, env)
+
+
+def _resolve(binary: str, env: Mapping[str, str]) -> str:
+    found = shutil.which(binary, path=env["PATH"])
+    if found is None:
+        raise FileNotFoundError(f"{binary} not found on PATH {env['PATH']}")
+    return found
+
+
+def _execute(
+    attempt: _Attempt,
+    argv: Sequence[str],
+    *,
+    cwd: Path,
+    timeout_s: float,
+    cli: DriverName,
+    stdin_data: bytes | None = None,
+) -> _Exit:
+    run = _run_process(
+        argv,
+        cwd=cwd,
+        env=attempt.env,
+        timeout_s=timeout_s,
+        stdin_data=stdin_data,
+        record=attempt.artifact_dir / f"{cli}.child",
+    )
+    _write_atomic(attempt.artifact_dir / "raw.json", redact_secrets(run.stdout))
+    _write_atomic(attempt.artifact_dir / "stderr.txt", redact_secrets(run.stderr))
+    return run
+
+
+def _claude_command(binary: str, request: BuilderRequest) -> list[str]:
+    return [
+        binary,
+        "-p",
+        "--model",
+        request.model,
+        "--effort",
+        request.effort,
+        "--output-format",
+        "json",
+        "--no-session-persistence",
+        "--max-turns",
+        str(request.max_turns),
+        "--max-budget-usd",
+        f"{request.max_budget_usd:.2f}",
+        "--tools",
+        CLAUDE_TOOLS,
+        "--permission-mode",
+        "acceptEdits",
+        "--setting-sources",
+        "project",
+        "--strict-mcp-config",
+        "--mcp-config",
+        EMPTY_MCP_CONFIG,
+    ]
+
+
+def _claude_result(stdout: str) -> dict[str, object] | None:
+    try:
+        value = json.loads(stdout)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) and value.get("type") == "result" else None
+
+
+def _classify_claude(
+    code: int | None, stdout: str, stderr: str, duration_s: float, artifact_dir: Path
+) -> BuilderResult:
+    data = _claude_result(stdout) if code is not None else None
+    denials = _denials((data or {}).get("permission_denials"), ("tool_name",))
+
+    def result(
+        status: AttemptStatus,
+        reason: str,
+        *,
+        budget_exceeded: bool = False,
+        quota_exhausted: bool = False,
+    ) -> BuilderResult:
+        fields = data or {}
+        return BuilderResult(
+            status=status,
+            reason=redact_secrets(reason),
+            cost_usd=_float(fields.get("total_cost_usd")),
+            turns=_int(fields.get("num_turns")),
+            duration_s=duration_s,
+            denials=denials or (),
+            session_id=_str(fields.get("session_id")),
+            budget_exceeded=budget_exceeded,
+            quota_exhausted=quota_exhausted,
+            artifact_dir=artifact_dir,
+        )
+
+    if code is None:
+        return result("timeout", f"claude did not exit within {duration_s:.1f}s")
+    if data is None:
+        if code != 0 and _QUOTA_RE.search(stderr):
+            return result("blocked", f"claude quota: {_tail(stderr)}", quota_exhausted=True)
+        detail = _tail(stdout + stderr)
+        return result("failed", f"claude exited {code} without one result object: {detail}")
+    subtype = data.get("subtype")
+    text = str(data.get("result") or "")
+    if subtype in _BUDGET_SUBTYPES:
+        return result("failed", f"claude stopped: {subtype}", budget_exceeded=True)
+    detail = _tail(text or stderr)
+    if _int(data.get("api_error_status")) == 429:
+        return result("blocked", f"claude quota: {detail}", quota_exhausted=True)
+    errored = code != 0 or bool(data.get("is_error")) or subtype not in (None, "success")
+    if not errored and denials is None:
+        return result("failed", "claude permission_denials is not a list")
+    if not errored:
+        note = f" with {len(denials)} permission denials" if denials else ""
+        return result("done", f"claude finished{note}")
+    if _BUDGET_RE.search(text):
+        return result("failed", f"claude stopped: {detail}", budget_exceeded=True)
+    if _QUOTA_RE.search(f"{text}\n{stderr}"):
+        return result("blocked", f"claude quota: {detail}", quota_exhausted=True)
+    return result("failed", f"claude failed (exit {code}, subtype {subtype}): {detail}")
+
+
+@dataclass(frozen=True, slots=True)
+class ClaudeBuilderDriver:
+    binary: str = "claude"
+    binary_dirs: tuple[Path, ...] = ()
+    toolchain_path: Path | None = None
+    home_dir: Path | None = None
+
+    @property
+    def driver_name(self) -> DriverName:
+        return "claude"
+
+    @property
+    def vendor(self) -> Vendor:
+        return DRIVER_VENDOR["claude"]
+
+    def run_builder(self, request: BuilderRequest) -> BuilderResult:
+        _require_vendor(request.model, self.vendor, self.driver_name)
+        started = time.monotonic()
+        attempt = _open_attempt(
+            request.artifact_dir,
+            request.brief,
+            binary_dirs=self.binary_dirs,
+            toolchain_path=self.toolchain_path,
+            home_dir=self.home_dir,
+        )
+        try:
+            run = _execute(
+                attempt,
+                _claude_command(_resolve(self.binary, attempt.env), request),
+                cwd=request.cwd,
+                timeout_s=request.timeout_s,
+                cli=self.driver_name,
+                stdin_data=request.brief.encode("utf-8"),
+            )
+            result = _classify_claude(
+                run.code, run.stdout, run.stderr, run.duration_s, request.artifact_dir
+            )
+        except OSError as exc:
+            result = BuilderResult(
+                status="failed",
+                reason=redact_secrets(f"could not start {self.binary}: {exc}"),
+                cost_usd=None,
+                turns=None,
+                duration_s=time.monotonic() - started,
+                denials=(),
+                session_id=None,
+                budget_exceeded=False,
+                quota_exhausted=False,
+                artifact_dir=request.artifact_dir,
+            )
+        _save(request.artifact_dir, result)
+        return result
+
+
+@dataclass(frozen=True, slots=True)
+class AgyQuota:
+    check: Literal["ok", "exhausted", "unreadable"]
+    reason: str
+
+
+def _gemini_buckets(stdout: str) -> list[object] | None:
+    usage = _json_objects(stdout)[-1]
+    command = usage.get("command")
+    data = command.get("data") if isinstance(command, dict) else None
+    groups = data.get("groups") if isinstance(data, dict) else None
+    if not isinstance(groups, list):
+        raise TypeError("agy usage has no command.data.groups list")
+    group = next(
+        (g for g in groups if isinstance(g, dict) and g.get("name") == _AGY_QUOTA_GROUP), None
+    )
+    buckets = group.get("buckets") if group is not None else None
+    return buckets if isinstance(buckets, list) else None
+
+
+def check_agy_quota(
+    model_id: str,
+    *,
+    binary: str,
+    env: Mapping[str, str],
+    cwd: Path | None = None,
+    timeout_s: float = QUOTA_TIMEOUT_S,
+) -> AgyQuota:
+    if not model_id.startswith("gemini-"):
+        return AgyQuota("unreadable", f"no agy quota group for {model_id}")
+    try:
+        run = _run_process(
+            [binary, "usage", "--output-format", "json"],
+            cwd=cwd or Path(env["TMPDIR"]),
+            env=env,
+            timeout_s=timeout_s,
+        )
+        if run.code != 0:
+            return AgyQuota("unreadable", f"agy usage exited {run.code}")
+        buckets = _gemini_buckets(run.stdout)
+        if buckets is None:
+            return AgyQuota("unreadable", f"agy usage lists no {_AGY_QUOTA_GROUP} group")
+        empty: list[str] = []
+        for bucket in buckets:
+            if not isinstance(bucket, dict):
+                raise TypeError("agy usage bucket is not an object")
+            fraction = _float(bucket.get("remaining_fraction"))
+            if fraction is None:
+                raise TypeError("remaining_fraction is not a finite number")
+            if fraction <= 0:
+                empty.append(f"{bucket.get('id')} at 0%, resets {bucket.get('reset_time') or '?'}")
+    except (OSError, IndexError, KeyError, TypeError, AttributeError) as exc:
+        return AgyQuota("unreadable", f"agy usage unreadable: {type(exc).__name__}")
+    if empty:
+        return AgyQuota("exhausted", redact_secrets("; ".join(empty)))
+    return AgyQuota("ok", "")
+
+
+def agy_model_id(model: str, effort: EffortLevel) -> str:
+    if any(model == f"gemini-{level}" for level in VALID_EFFORTS):
+        raise DriverError(f"model {model!r} names an effort but no model family")
+    if model.endswith(f"-{effort}"):
+        return model
+    other = next((e for e in VALID_EFFORTS if model.endswith(f"-{e}")), None)
+    if other is not None:
+        raise DriverError(f"model {model!r} carries effort {other!r}, not {effort!r}")
+    return f"{model}-{effort}"
+
+
+def _agy_command(binary: str, request: VerifierRequest, model_id: str, schema: Path) -> list[str]:
+    return [
+        binary,
+        "-p",
+        request.brief,
+        "--model",
+        model_id,
+        "--mode",
+        "plan",
+        "--output-format",
+        "stream-json",
+        "--json-schema",
+        str(schema),
+        "--print-timeout",
+        f"{request.timeout_s}s",
+    ]
+
+
+def _parse_verdict(value: object) -> tuple[VerdictValue, tuple[VerifierFinding, ...]]:
+    if not isinstance(value, dict):
+        raise ValueError("structured_output is not an object")
+    if set(value) != {"verdict", "findings"}:
+        raise ValueError(f"structured_output keys are {sorted(value)}, not verdict and findings")
+    verdict = value["verdict"]
+    if verdict not in ("PASS", "FAIL"):
+        raise ValueError(f"verdict {verdict!r} is not PASS or FAIL")
+    raw_findings = value["findings"]
+    if not isinstance(raw_findings, list):
+        raise ValueError("findings is not a list")
+    findings: list[VerifierFinding] = []
+    for index, item in enumerate(raw_findings):
+        if not isinstance(item, dict) or not {"severity", "path", "message"} <= set(item):
+            raise ValueError(f"finding {index} lacks severity, path or message")
+        unknown = sorted(set(item) - _FINDING_KEYS)
+        if unknown:
+            raise ValueError(f"finding {index} has unknown keys {unknown}")
+        severity, path, message = item["severity"], item["path"], item["message"]
+        line = item.get("line")
+        if severity not in _SEVERITIES:
+            raise ValueError(f"finding {index} severity {severity!r} is invalid")
+        if not isinstance(path, str) or not isinstance(message, str):
+            raise ValueError(f"finding {index} path and message must be strings")
+        if line is not None and _int(line) is None:
+            raise ValueError(f"finding {index} line {line!r} is not an integer")
+        findings.append(VerifierFinding(severity=severity, path=path, message=message, line=line))
+    return ("PASS" if verdict == "PASS" else "FAIL"), tuple(findings)
+
+
+def _classify_agy(
+    code: int | None, stdout: str, stderr: str, duration_s: float, artifact_dir: Path
+) -> VerifierResult:
+    objects = _json_objects(stdout)
+    envelope = next((o for o in reversed(objects) if o.get("event") == "result"), None)
+    inner = (envelope or {}).get("result")
+    final = inner if isinstance(inner, dict) else None
+    session = next(
+        (
+            s
+            for o in reversed([*objects, *([final] if final else [])])
+            if (s := _str(o.get("conversation_id") or o.get("session_id"))) is not None
+        ),
+        None,
+    )
+    listed = _denials((final or {}).get("denied_actions"), ("action", "tool_name"))
+    stderr_denied = ("stderr: auto-denied",) if "auto-denied" in stderr else ()
+    denials = (*(listed or ()), *stderr_denied)
+
+    def result(
+        status: AttemptStatus,
+        reason: str,
+        verdict: VerdictValue | None = None,
+        findings: tuple[VerifierFinding, ...] = (),
+    ) -> VerifierResult:
+        return VerifierResult(
+            status=status,
+            verdict=verdict,
+            findings=findings,
+            reason=redact_secrets(reason),
+            duration_s=duration_s,
+            denials=denials,
+            session_id=session,
+            artifact_dir=artifact_dir,
+        )
+
+    if code is None:
+        return result("timeout", f"agy did not exit within {duration_s:.1f}s")
+    if denials:
+        return result("denied", "agy plan mode denied: " + ", ".join(denials))
+    if listed is None:
+        return result("failed", "agy denied_actions is not a list")
+    status = (final or {}).get("status")
+    if code != 0 or final is None or status != "SUCCESS":
+        error_text = f"{stderr}\n{status or ''}\n{(final or {}).get('error') or ''}"
+        if not objects:
+            error_text += f"\n{stdout}"
+        if _QUOTA_RE.search(error_text):
+            return result("blocked", f"agy quota: {_tail(error_text)}")
+        if not objects:
+            return result("failed", f"agy exited {code} without JSON: {_tail(stdout + stderr)}")
+        if code != 0:
+            return result("failed", f"agy exited {code}: {_tail(stderr)}")
+        if envelope is None:
+            return result("failed", "agy stream ended without a result event")
+        if final is None:
+            return result("failed", "agy result event holds no result object")
+        return result("failed", f"agy reported status {status!r}")
+    try:
+        verdict, findings = _parse_verdict(final.get("structured_output"))
+    except ValueError as exc:
+        return result("failed", f"malformed verdict: {exc}")
+    return result("done", f"agy verdict {verdict}", verdict, findings)
+
+
+@dataclass(frozen=True, slots=True)
+class AgyVerifierDriver:
+    binary: str = "agy"
+    binary_dirs: tuple[Path, ...] = ()
+    toolchain_path: Path | None = None
+    home_dir: Path | None = None
+
+    @property
+    def driver_name(self) -> DriverName:
+        return "agy"
+
+    @property
+    def vendor(self) -> Vendor:
+        return DRIVER_VENDOR["agy"]
+
+    def run_verifier(self, request: VerifierRequest) -> VerifierResult:
+        _require_vendor(request.model, self.vendor, self.driver_name)
+        model_id = agy_model_id(request.model, request.effort)
+        started = time.monotonic()
+        artifact_dir = request.artifact_dir
+        attempt = _open_attempt(
+            artifact_dir,
+            request.brief,
+            binary_dirs=self.binary_dirs,
+            toolchain_path=self.toolchain_path,
+            home_dir=self.home_dir,
+        )
+
+        def stopped(status: AttemptStatus, reason: str) -> VerifierResult:
+            return VerifierResult(
+                status=status,
+                verdict=None,
+                findings=(),
+                reason=redact_secrets(reason),
+                duration_s=time.monotonic() - started,
+                denials=(),
+                session_id=None,
+                artifact_dir=artifact_dir,
+            )
+
+        size = len(request.brief.encode("utf-8"))
+        if size > AGY_BRIEF_LIMIT:
+            result = stopped(
+                "blocked",
+                f"review brief is {size} bytes, over the {AGY_BRIEF_LIMIT}-byte agy argv cap",
+            )
+            _save(artifact_dir, result)
+            return result
+        if not request.skip_quota_check:
+            quota = check_agy_quota(
+                model_id, binary=self.binary, env=attempt.env, cwd=request.cwd
+            )
+            _write_atomic(artifact_dir / "quota.json", json.dumps(asdict(quota)) + "\n")
+            if quota.check == "exhausted":
+                result = stopped("blocked", f"agy quota exhausted: {quota.reason}")
+                _save(artifact_dir, result)
+                return result
+        schema_path = artifact_dir / "verdict.schema.json"
+        _write_atomic(schema_path, json.dumps(VERDICT_SCHEMA, indent=2) + "\n")
+        try:
+            run = _execute(
+                attempt,
+                _agy_command(_resolve(self.binary, attempt.env), request, model_id, schema_path),
+                cwd=request.cwd,
+                timeout_s=request.timeout_s,
+                cli=self.driver_name,
+            )
+            result = _classify_agy(run.code, run.stdout, run.stderr, run.duration_s, artifact_dir)
+        except OSError as exc:
+            result = stopped("failed", f"could not start {self.binary}: {exc}")
+        _save(artifact_dir, result)
+        return result
+
+
+def make_builder_driver(
+    driver_name: str,
+    *,
+    binary: str | None = None,
+    binary_dirs: Sequence[Path] = (),
+    toolchain_path: Path | None = None,
+    home_dir: Path | None = None,
+) -> BuilderDriver:
+    if driver_name != "claude":
+        raise DriverError(
+            f"Phase 1 builds only with the claude driver, not {driver_name!r}; "
+            "agy is restricted to read-only Tier-3 review"
+        )
+    return ClaudeBuilderDriver(
+        binary=binary or "claude",
+        binary_dirs=tuple(binary_dirs),
+        toolchain_path=toolchain_path,
+        home_dir=home_dir,
+    )
+
+
+def make_verifier_driver(
+    driver_name: str,
+    *,
+    binary: str | None = None,
+    binary_dirs: Sequence[Path] = (),
+    toolchain_path: Path | None = None,
+    home_dir: Path | None = None,
+) -> VerifierDriver:
+    if driver_name != "agy":
+        raise DriverError(
+            f"Phase 1 verifies only with the cross-vendor agy driver, not {driver_name!r}"
+        )
+    return AgyVerifierDriver(
+        binary=binary or "agy",
+        binary_dirs=tuple(binary_dirs),
+        toolchain_path=toolchain_path,
+        home_dir=home_dir,
+    )
