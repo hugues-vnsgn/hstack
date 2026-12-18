@@ -31,7 +31,7 @@ from factory.engine import (
     run_work_item,
 )
 from factory.safe_output import SafeOutputError
-from factory.store import StoreError
+from factory.store import JsonRunStore, SqliteRunStore, StoreError, TransitionError
 from factory.types import (
     AttemptStatus,
     BuilderResult,
@@ -341,6 +341,68 @@ def test_red_tier1_gets_a_fix_round_with_feedback(rig: Rig) -> None:
     assert rig.setup_shas() == [record.base_sha]
     _, body = rig.store.load_pr_draft(record.run_id)
     assert "after 1 fix round." in body
+
+
+@pytest.mark.parametrize("kind", [JsonRunStore, SqliteRunStore])
+def test_a_fix_round_run_verifies_and_publishes_on_either_store(
+    rig: Rig, kind: type[JsonRunStore | SqliteRunStore]
+) -> None:
+    store = kind(rig.home)
+    record = run_work_item(
+        rig.spec(base_branch="main", title="Greet the whole world"),
+        hstack_home=rig.home,
+        store=store,
+        builder_driver=StubBuilder([edit(BAD), edit(GOOD)]),
+        verifier_driver=StubVerifier([review("PASS")]),
+    )
+    assert (record.state, record.fix_rounds_used) == (S.VERIFIED, 1)
+    assert store.get_run(record.run_id) == record
+    states = [*TO_REVIEW[:5], S.EXECUTING, S.DIFF_GATE, S.TIER1_CHECKING, S.TIER3_REVIEWING]
+    moves = [(e["from_state"], e["to_state"]) for e in store.get_events(record.run_id)]
+    assert [move for move in moves if move != (None, None)] == list(
+        itertools.pairwise([*states, S.VERIFIED])
+    )
+    assert store.has_passing_verdict(record.run_id, str(record.head_sha))
+    assert (rig.home / "ledger.db").exists() is (kind is SqliteRunStore)
+    assert any(rig.home.glob("runs/*/status.json")) is (kind is JsonRunStore)
+
+    result = publish_verified_run(
+        record.run_id, str(record.head_sha), hstack_home=rig.home, store=store
+    )
+    opened = store.get_run(record.run_id)
+    assert (opened.state, opened.pr_number, opened.pr_url) == (S.PR_OPENED, 42, PR_URL)
+    assert result.head_sha == opened.head_sha == record.head_sha
+    last = store.get_events(record.run_id)[-1]
+    assert (last["kind"], last["from_state"], last["to_state"]) == (
+        "transition",
+        "VERIFIED",
+        "PR_OPENED",
+    )
+
+
+@pytest.mark.parametrize("kind", [JsonRunStore, SqliteRunStore])
+def test_a_run_another_writer_moved_mid_review_is_not_overwritten(
+    rig: Rig, kind: type[JsonRunStore | SqliteRunStore]
+) -> None:
+    store = kind(rig.home)
+
+    def stop_then_pass(request: VerifierRequest) -> VerifierResult:
+        (running,) = store.list_runs()
+        store.transition_run(
+            running.run_id, S.BLOCKED_VERIFIER_UNAVAILABLE, block_reason="owner stop"
+        )
+        return review("PASS")(request)
+
+    with pytest.raises(TransitionError, match="not TIER3_REVIEWING"):
+        run_work_item(
+            rig.spec(base_branch="main", title="Greet the whole world"),
+            hstack_home=rig.home,
+            store=store,
+            builder_driver=StubBuilder([edit(GOOD)]),
+            verifier_driver=StubVerifier([stop_then_pass]),
+        )
+    (stopped,) = store.list_runs()
+    assert (stopped.state, stopped.block_reason) == (S.BLOCKED_VERIFIER_UNAVAILABLE, "owner stop")
 
 
 def test_red_tier1_through_every_fix_round_trips_the_breaker(rig: Rig) -> None:

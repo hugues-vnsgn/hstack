@@ -44,7 +44,6 @@ from factory.types import (
     VerifierFinding,
     VerifierResult,
     WorkItemSpec,
-    can_transition,
 )
 
 _WHY_MAX_LINES = 8
@@ -266,22 +265,17 @@ def _transition(
     reason: str | None = None,
     detail: Mapping[str, object] | None = None,
 ) -> RunRecord:
-    if not can_transition(run.state, to_state):
-        raise EngineError(f"run {run.run_id}: illegal transition {run.state} -> {to_state}")
-    moved = replace(run, state=to_state, block_reason=reason, updated_at=utc_now())
-    store.update_run(moved)
-    event_detail = dict(detail or {})
-    if reason:
-        event_detail["reason"] = reason
-    store.record_event(
+    return store.transition_run(
         run.run_id,
-        "transition",
-        head_sha=moved.head_sha,
-        from_state=run.state,
-        to_state=to_state,
-        detail=event_detail,
+        to_state,
+        expected_state=run.state,
+        head_sha=run.head_sha,
+        block_reason=reason,
+        fix_rounds_used=run.fix_rounds_used,
+        pr_number=run.pr_number,
+        pr_url=run.pr_url,
+        detail=detail,
     )
-    return moved
 
 
 def _drivers(
