@@ -348,11 +348,19 @@ def test_drivers_reject_cross_vendor_models(tmp_path: Path, claude: Stub, agy: S
         {"max_budget_usd": 0.0},
         {"max_budget_usd": 0.004},
         {"max_budget_usd": float("inf")},
+        {"brief": ""},
+        {"brief": " \n\t"},
     ],
 )
 def test_builder_request_rejects_bad_limits(tmp_path: Path, overrides: dict[str, Any]) -> None:
     with pytest.raises(DriverError):
         _claude_request(tmp_path, **overrides)
+
+
+@pytest.mark.parametrize("brief", ["", " \n\t"])
+def test_verifier_request_rejects_an_empty_brief(tmp_path: Path, brief: str) -> None:
+    with pytest.raises(DriverError):
+        _agy_request(tmp_path, brief=brief)
 
 
 def test_claude_argv_is_exact_and_brief_goes_on_stdin(
@@ -399,12 +407,27 @@ def test_claude_brief_larger_than_a_pipe_buffer_arrives_whole(
     assert claude.calls()[0]["stdin"] == request.brief
 
 
-def test_claude_non_finite_cost_is_dropped(tmp_path: Path, claude: Stub, home: Path) -> None:
-    claude.set(run={"stdout": _claude_json(total_cost_usd=float("nan"))})
+@pytest.mark.parametrize(
+    ("fields", "cost", "turns"),
+    [
+        ({"total_cost_usd": float("nan")}, None, 7),
+        ({"total_cost_usd": -0.5, "num_turns": -2}, None, None),
+        ({"total_cost_usd": 0, "num_turns": 0}, 0.0, 0),
+    ],
+)
+def test_claude_invalid_cost_and_turns_are_dropped(
+    tmp_path: Path,
+    claude: Stub,
+    home: Path,
+    fields: dict[str, Any],
+    cost: float | None,
+    turns: int | None,
+) -> None:
+    claude.set(run={"stdout": _claude_json(**fields)})
     result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
         _claude_request(tmp_path)
     )
-    assert (result.status, result.cost_usd) == ("done", None)
+    assert (result.status, result.cost_usd, result.turns) == ("done", cost, turns)
 
 
 def test_claude_success_is_done_and_persists_artifacts(
@@ -469,6 +492,16 @@ def test_claude_denials_on_clean_exit_still_return_done(
         ),
         ({"stdout": _claude_json(api_error_status=429)}, "blocked", False, True),
         ({"stderr": "Error: rate limit exceeded\n", "exit": 1}, "blocked", False, True),
+        ({"stdout": "Claude AI usage limit reached\n", "exit": 1}, "blocked", False, True),
+        ({"stderr": "Error: insufficient quota\n", "exit": 1}, "blocked", False, True),
+        ({"stderr": "Error: cannot load src/quota.ts\n", "exit": 1}, "failed", False, False),
+        ({"stderr": "TypeError in src/rate_limit.ts:4\n", "exit": 1}, "failed", False, False),
+        (
+            {"stdout": _claude_json(is_error=True, result="quota.ts threw"), "exit": 1},
+            "failed",
+            False,
+            False,
+        ),
         ({"stdout": "{}"}, "failed", False, False),
         ({"stdout": json.dumps({"subtype": "success", "is_error": False})}, "failed", False, False),
         ({"stderr": "Segmentation fault\n", "exit": 139}, "failed", False, False),
@@ -565,6 +598,15 @@ def test_claude_missing_binary_fails(tmp_path: Path, home: Path) -> None:
     assert json.loads((tmp_path / "attempt" / "result.json").read_text())["status"] == "failed"
 
 
+def test_claude_unlaunchable_cwd_fails_closed(tmp_path: Path, claude: Stub, home: Path) -> None:
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path, cwd=tmp_path / "bad\x00dir")
+    )
+    assert result.status == "failed"
+    assert json.loads((tmp_path / "attempt" / "result.json").read_text())["status"] == "failed"
+    assert claude.calls() == []
+
+
 def test_claude_persisted_logs_are_redacted(tmp_path: Path, claude: Stub, home: Path) -> None:
     token = SECRETS["GH_TOKEN"]
     claude.set(run={"stdout": _claude_json(result=f"used {token}"), "stderr": f"GH {token}\n"})
@@ -574,6 +616,18 @@ def test_claude_persisted_logs_are_redacted(tmp_path: Path, claude: Stub, home: 
     for name in ("raw.json", "stderr.txt", "result.json"):
         assert token not in (tmp_path / "attempt" / name).read_text()
     assert json.loads((tmp_path / "attempt" / "raw.json").read_text())["session_id"] == "sess-1"
+
+
+def test_claude_raw_json_masks_a_json_escaped_secret(
+    tmp_path: Path, claude: Stub, home: Path
+) -> None:
+    claude.set(run={"stdout": _claude_json(result=json.dumps({"api_key": "my_secret_123"}))})
+    ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    raw = (tmp_path / "attempt" / "raw.json").read_text()
+    assert "my_secret_123" not in raw
+    assert json.loads(json.loads(raw)["result"]) == {"api_key": "[REDACTED]"}
 
 
 def test_claude_reason_never_holds_a_cut_secret(tmp_path: Path, claude: Stub, home: Path) -> None:
@@ -609,6 +663,7 @@ def test_agy_argv_is_exact_and_schema_is_written(tmp_path: Path, agy: Stub, home
         "gemini-4-neon-high",
         "--mode",
         "plan",
+        "--disable-slash-commands",
         "--output-format",
         "stream-json",
         "--json-schema",
@@ -670,6 +725,7 @@ def test_agy_stream_verdicts_are_done(
     [
         {"stdout": _agy_stream(_agy_result(PASS, denied_actions=[{"action": "run_command"}]))},
         {"stdout": _agy_stream(_agy_result(PASS)), "stderr": "tool call auto-denied: write\n"},
+        {"stdout": _agy_stream(_agy_result(PASS)), "stderr": "Auto-denied: run_command\n"},
         {"stdout": _agy_stream(None), "stderr": "run_command was auto-denied\n", "exit": 1},
     ],
 )
@@ -691,6 +747,22 @@ def test_agy_oversize_brief_blocks_before_running(tmp_path: Path, agy: Stub, hom
     assert str(AGY_BRIEF_LIMIT) in result.reason
     assert agy.calls() == [] and agy.calls("usage") == []
     assert json.loads((tmp_path / "review" / "result.json").read_text())["status"] == "blocked"
+
+
+def test_agy_nul_brief_blocks_before_running(tmp_path: Path, agy: Stub, home: Path) -> None:
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS))}, usage=_usage({"gemini-5h": 1.0}))
+    result = _run_agy(tmp_path, agy, home, brief="diff\x00binary")
+    assert (result.status, result.verdict, result.findings) == ("blocked", None, ())
+    assert agy.calls() == [] and agy.calls("usage") == []
+    assert json.loads((tmp_path / "review" / "result.json").read_text())["status"] == "blocked"
+
+
+def test_agy_unlaunchable_cwd_fails_closed(tmp_path: Path, agy: Stub, home: Path) -> None:
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS))}, usage=_usage({"gemini-5h": 1.0}))
+    result = _run_agy(tmp_path, agy, home, cwd=tmp_path / "bad\x00dir")
+    assert (result.status, result.verdict) == ("failed", None)
+    assert agy.calls() == [] and agy.calls("usage") == []
+    assert json.loads((tmp_path / "review" / "result.json").read_text())["status"] == "failed"
 
 
 def test_agy_brief_at_the_cap_still_runs(tmp_path: Path, agy: Stub, home: Path) -> None:
@@ -763,6 +835,7 @@ def _failing(**fields: Any) -> dict[str, Any]:
         {"stdout": _agy_stream(
             _agy_result({"verdict": "PASS", "findings": [], "status": "done"})
         )},
+        {"stdout": _agy_stream(_agy_result({"verdict": "PASS", "findings": FAIL["findings"]}))},
         {"stdout": _agy_stream(None)},
         {"stdout": _agy_stream(_agy_result(PASS)), "exit": 1},
         {"stdout": _agy_stream(_agy_result(PASS, status="ERROR"))},
@@ -788,6 +861,16 @@ def test_agy_quota_error_during_run_blocks(tmp_path: Path, agy: Stub, home: Path
     agy.set(run={"stderr": "RESOURCE_EXHAUSTED: quota exceeded\n", "exit": 1})
     result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
     assert (result.status, result.verdict) == ("blocked", None)
+
+
+def test_agy_failure_without_stderr_reports_the_result_error(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    errored = _agy_result(None, status="ERROR", error="model overloaded")
+    agy.set(run={"stdout": _agy_stream(errored), "exit": 1})
+    result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (result.status, result.verdict) == ("failed", None)
+    assert "model overloaded" in result.reason
 
 
 def test_agy_timeout_kills_the_process_group(tmp_path: Path, agy: Stub, home: Path) -> None:
@@ -817,6 +900,10 @@ def test_agy_timeout_kills_the_process_group(tmp_path: Path, agy: Stub, home: Pa
         ('{"ANTHROPIC_API_KEY": "short-key"}', "short-key"),
         ("gh auth --with-token s3cr3tflag", "s3cr3tflag"),
         ("run --api-key=flagSecret789", "flagSecret789"),
+        ('cmd --api-key "super_secret_999"', "super_secret_999"),
+        ("cmd --password 'quoted flag secret'", "flag secret"),
+        ('password="abc\\"secret_tail"', "secret_tail"),
+        ("token = 'it\\'s_secret'", "s_secret"),
         ("clone https://oauth2:p4ssw0rd@github.com/o/r.git", "p4ssw0rd"),
         ("-----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY-----", "MIIabc"),
     ],
@@ -838,11 +925,83 @@ def test_redact_secrets_keeps_plain_text_and_json() -> None:
 
 
 @pytest.mark.parametrize(
-    "text", ["-" * 200_000, "--a" * 70_000, "_" * 200_000, "://" + "a:" * 100_000]
+    ("text", "expected"),
+    [
+        ('cmd --api-key "super_secret_999"', 'cmd --api-key "[REDACTED]"'),
+        (
+            r'{"type":"result","result":"{\"api_key\":\"my_secret_123\"}"}',
+            r'{"type":"result","result":"{\"api_key\":\"[REDACTED]\"}"}',
+        ),
+        (r'{"token": "abc\"secret_tail"}', '{"token": "[REDACTED]"}'),
+        ('{"token": null, "ok": 1}', '{"token": null, "ok": 1}'),
+    ],
+)
+def test_redact_secrets_masks_quoted_values_exactly(text: str, expected: str) -> None:
+    assert redact_secrets(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("document", "expected"),
+    [
+        (
+            {"result": json.dumps({"api_key": "my_secret_123"})},
+            {"result": json.dumps({"api_key": "[REDACTED]"})},
+        ),
+        (
+            {"result": json.dumps({"api_key": 'a"tail_secret', "n": 1})},
+            {"result": json.dumps({"api_key": "[REDACTED]", "n": 1})},
+        ),
+        ({"result": 'Set "token=abc123" in env'}, {"result": 'Set "token=[REDACTED]" in env'}),
+        ({"token": "abc\\", "ok": True}, {"token": "[REDACTED]", "ok": True}),
+        ({"token": None, "secret": False, "ok": 1}, {"token": None, "secret": False, "ok": 1}),
+    ],
+)
+def test_redact_secrets_keeps_json_documents_valid(
+    document: dict[str, Any], expected: dict[str, Any]
+) -> None:
+    redacted = redact_secrets(json.dumps(document))
+    assert json.loads(redacted) == expected
+    assert redact_secrets(redacted) == redacted
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "-" * 200_000,
+        "--a" * 70_000,
+        "_" * 200_000,
+        "://" + "a:" * 100_000,
+        '\\"' * 100_000,
+        "\\" * 200_000,
+        '"' * 200_000,
+        "'" * 200_000,
+        '"\'\\' * 70_000,
+    ],
 )
 def test_redact_secrets_stays_linear_on_long_runs(text: str) -> None:
     started = time.monotonic()
     assert redact_secrets(text) == text
+    assert time.monotonic() - started < 5
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'token="' + '\\"' * 100_000,
+        'token=\\"' + '\\\\' * 100_000,
+        'token=\\"' + '\\\\\\"' * 50_000,
+        "token='" + "\\'" * 100_000,
+        '"token": "' + "a" * 200_000,
+        'token="' * 30_000,
+        'token=\\"' * 25_000,
+        "--token " * 25_000,
+        '--api-key "' + '\\"' * 100_000,
+        "--token" + " " * 200_000,
+    ],
+)
+def test_redact_secrets_stays_linear_after_a_secret_key(text: str) -> None:
+    started = time.monotonic()
+    redact_secrets(text)
     assert time.monotonic() - started < 5
 
 
@@ -912,8 +1071,33 @@ def test_reap_orphan_child_ignores_an_unreadable_record(tmp_path: Path) -> None:
     assert reap_orphan_child(tmp_path / "missing.child") == ""
 
 
-@pytest.mark.parametrize("pid", [0, -1, True])
-def test_reap_orphan_child_refuses_a_non_positive_pid(tmp_path: Path, pid: int) -> None:
-    record = _record(tmp_path / "claude.child", pid, "python3", time.time())
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"pid": 0},
+        {"pid": -1},
+        {"pid": True},
+        {"pid": 1.5},
+        {"pid": "1"},
+        {"cli": ""},
+        {"cli": 3},
+        {"started": True},
+        {"started": "now"},
+        {"started": float("nan")},
+    ],
+)
+def test_reap_orphan_child_refuses_a_malformed_record(
+    tmp_path: Path, fields: dict[str, Any]
+) -> None:
+    record = tmp_path / "claude.child"
+    child = {"pid": 1, "cli": "nonexistent_cli_xyz", "started": time.time()} | fields
+    record.write_text(json.dumps(child))
+    assert reap_orphan_child(record) == ""
+    assert record.exists()
+
+
+def test_reap_orphan_child_refuses_a_non_object_record(tmp_path: Path) -> None:
+    record = tmp_path / "claude.child"
+    record.write_text("[1, 2]")
     assert reap_orphan_child(record) == ""
     assert record.exists()

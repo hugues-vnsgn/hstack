@@ -68,17 +68,27 @@ _BUDGET_SUBTYPES = frozenset({"error_max_budget_usd", "error_max_turns"})
 _BUDGET_RE = re.compile(r"(?i)max[_ -]?budget|budget (?:limit )?(?:exceeded|reached)")
 _PS_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"}
 _QUOTA_RE = re.compile(
-    r"(?i)rate[ _-]?limit|quota|usage limit|too many requests|resource[_ ]exhausted"
+    r"(?i)(?<![\w/.-])(?:rate[ _-]?limit|usage limit|too many requests|resource[_ ]exhausted"
+    r"|quota (?:exceeded|exhausted|reached)"
+    r"|(?:out of|insufficient|exceeded your(?: current)?) quota)(?![\w-]*\.\w)"
 )
 _SEVERITIES = frozenset({"blocking", "non-blocking"})
 _FINDING_KEYS = frozenset({"severity", "path", "line", "message"})
 _MASK = "[REDACTED]"
+_QUOTES = ('\\"', '"', "'")
+_UNMASKED = r"""(?!(?:\\"|["'])?(?:\[REDACTED\]|(?:bearer|basic)\s))"""
+_SECRET_VALUE = (
+    r'("(?:\\.|[^"\\\r\n])*"'
+    r"|'(?:\\.|[^'\\\r\n])*'"
+    r'|\\"(?:\\\\(?:\\.|[^"\\\r\n])|\\[^"\\\r\n]|[^"\\\r\n])*\\"'
+    r"""|(?!(?:null|true|false)\b)(?:[^\s"'&,;\\]|\\[^"'\s])+)"""
+)
 
 
 def _mask_value(match: re.Match[str]) -> str:
-    key, separator, value = match.group(1, 2, 3)
-    quote = value[0] if value[0] in "\"'" else ""
-    return f"{key}{separator}{quote}{_MASK}{quote}"
+    prefix, value = match.groups()
+    quote = next((q for q in _QUOTES if value.startswith(q)), "")
+    return f"{prefix}{quote}{_MASK}{quote}"
 
 
 _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ...] = (
@@ -94,18 +104,17 @@ _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], s
     (
         re.compile(
             r"(?i)(\b(?:[a-z0-9_]*[_-])?(?:token|secret|password|passwd|api[_-]?key"
-            r"|access[_-]?key|client[_-]?secret|authorization)\b)([\"']?\s*[:=]\s*)"
-            r"(?![\"']?(?:\[REDACTED\]|(?:bearer|basic)\s))"
-            r"(\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\s\"'&,;]+)"
+            r"|access[_-]?key|client[_-]?secret|authorization)\b(?:\\\"|[\"'])?\s*[:=]\s*)"
+            rf"{_UNMASKED}{_SECRET_VALUE}"
         ),
         _mask_value,
     ),
     (
         re.compile(
             r"(?i)(--(?:[a-z0-9]+-)*(?:token|secret|password|passwd|api-key)\b(?:=|\s+))"
-            r"(?!\[REDACTED\])[^\s\"'&,;]+"
+            rf"{_UNMASKED}{_SECRET_VALUE}"
         ),
-        rf"\1{_MASK}",
+        _mask_value,
     ),
     (
         re.compile(
@@ -134,7 +143,7 @@ class BuilderRequest:
     artifact_dir: Path
 
     def __post_init__(self) -> None:
-        _check_common(self.effort, self.timeout_s)
+        _check_common(self.brief, self.effort, self.timeout_s)
         if isinstance(self.max_turns, bool) or self.max_turns <= 0:
             raise DriverError("max_turns must be an integer > 0")
         if isinstance(self.max_budget_usd, bool) or not (
@@ -154,10 +163,12 @@ class VerifierRequest:
     skip_quota_check: bool = False
 
     def __post_init__(self) -> None:
-        _check_common(self.effort, self.timeout_s)
+        _check_common(self.brief, self.effort, self.timeout_s)
 
 
-def _check_common(effort: str, timeout_s: int) -> None:
+def _check_common(brief: str, effort: str, timeout_s: int) -> None:
+    if not brief.strip():
+        raise DriverError("brief must not be empty")
     if effort not in VALID_EFFORTS:
         raise DriverError(f"unknown effort {effort!r}")
     if isinstance(timeout_s, bool) or timeout_s <= 0:
@@ -292,12 +303,12 @@ def _run_process(
     code: int | None = None
     try:
         pumps += [_pump(proc.stdout, out), _pump(proc.stderr, err)]
-        if record is not None:
-            child = {"pid": proc.pid, "cli": Path(argv[0]).name, "started": time.time()}
-            _write_atomic(record, json.dumps(child) + "\n")
         if stdin_data is not None:
             assert proc.stdin is not None
             _feed(proc.stdin, stdin_data)
+        if record is not None:
+            child = {"pid": proc.pid, "cli": Path(argv[0]).name, "started": time.time()}
+            _write_atomic(record, json.dumps(child) + "\n")
         with contextlib.suppress(subprocess.TimeoutExpired):
             code = proc.wait(timeout=timeout_s)
     finally:
@@ -347,10 +358,12 @@ def _runs_cli(pid: int, cli: str, started: float) -> bool:
 def reap_orphan_child(record: Path) -> str:
     try:
         child = json.loads(record.read_text(encoding="utf-8"))
-        pid, cli, started = int(child["pid"]), str(child["cli"]), float(child["started"])
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError):
         return ""
-    if isinstance(child["pid"], bool) or pid <= 0:
+    if not isinstance(child, dict):
+        return ""
+    pid, cli, started = child.get("pid"), child.get("cli"), _float(child.get("started"))
+    if type(pid) is not int or pid <= 0 or not isinstance(cli, str) or not cli or started is None:
         return ""
     record.unlink(missing_ok=True)
     if not _runs_cli(pid, cli, started):
@@ -535,11 +548,12 @@ def _classify_claude(
         quota_exhausted: bool = False,
     ) -> BuilderResult:
         fields = data or {}
+        cost, turns = _float(fields.get("total_cost_usd")), _int(fields.get("num_turns"))
         return BuilderResult(
             status=status,
             reason=redact_secrets(reason),
-            cost_usd=_float(fields.get("total_cost_usd")),
-            turns=_int(fields.get("num_turns")),
+            cost_usd=None if cost is None or cost < 0 else cost,
+            turns=None if turns is None or turns < 0 else turns,
             duration_s=duration_s,
             denials=denials or (),
             session_id=_str(fields.get("session_id")),
@@ -551,9 +565,10 @@ def _classify_claude(
     if code is None:
         return result("timeout", f"claude did not exit within {duration_s:.1f}s")
     if data is None:
-        if code != 0 and _QUOTA_RE.search(stderr):
-            return result("blocked", f"claude quota: {_tail(stderr)}", quota_exhausted=True)
-        detail = _tail(stdout + stderr)
+        output = f"{stdout}\n{stderr}"
+        if code != 0 and _QUOTA_RE.search(output):
+            return result("blocked", f"claude quota: {_tail(output)}", quota_exhausted=True)
+        detail = _tail(output)
         return result("failed", f"claude exited {code} without one result object: {detail}")
     subtype = data.get("subtype")
     text = str(data.get("result") or "")
@@ -609,10 +624,7 @@ class ClaudeBuilderDriver:
                 cli=self.driver_name,
                 stdin_data=request.brief.encode("utf-8"),
             )
-            result = _classify_claude(
-                run.code, run.stdout, run.stderr, run.duration_s, request.artifact_dir
-            )
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             result = BuilderResult(
                 status="failed",
                 reason=redact_secrets(f"could not start {self.binary}: {exc}"),
@@ -624,6 +636,10 @@ class ClaudeBuilderDriver:
                 budget_exceeded=False,
                 quota_exhausted=False,
                 artifact_dir=request.artifact_dir,
+            )
+        else:
+            result = _classify_claude(
+                run.code, run.stdout, run.stderr, run.duration_s, request.artifact_dir
             )
         _save(request.artifact_dir, result)
         return result
@@ -680,7 +696,7 @@ def check_agy_quota(
                 raise TypeError("remaining_fraction is not a finite number")
             if fraction <= 0:
                 empty.append(f"{bucket.get('id')} at 0%, resets {bucket.get('reset_time') or '?'}")
-    except (OSError, IndexError, KeyError, TypeError, AttributeError) as exc:
+    except (OSError, ValueError, IndexError, KeyError, TypeError, AttributeError) as exc:
         return AgyQuota("unreadable", f"agy usage unreadable: {type(exc).__name__}")
     if empty:
         return AgyQuota("exhausted", redact_secrets("; ".join(empty)))
@@ -707,6 +723,7 @@ def _agy_command(binary: str, request: VerifierRequest, model_id: str, schema: P
         model_id,
         "--mode",
         "plan",
+        "--disable-slash-commands",
         "--output-format",
         "stream-json",
         "--json-schema",
@@ -743,6 +760,8 @@ def _parse_verdict(value: object) -> tuple[VerdictValue, tuple[VerifierFinding, 
         if line is not None and _int(line) is None:
             raise ValueError(f"finding {index} line {line!r} is not an integer")
         findings.append(VerifierFinding(severity=severity, path=path, message=message, line=line))
+    if verdict == "PASS" and any(finding.severity == "blocking" for finding in findings):
+        raise ValueError("verdict PASS contradicts a blocking finding")
     return ("PASS" if verdict == "PASS" else "FAIL"), tuple(findings)
 
 
@@ -762,7 +781,7 @@ def _classify_agy(
         None,
     )
     listed = _denials((final or {}).get("denied_actions"), ("action", "tool_name"))
-    stderr_denied = ("stderr: auto-denied",) if "auto-denied" in stderr else ()
+    stderr_denied = ("stderr: auto-denied",) if "auto-denied" in stderr.lower() else ()
     denials = (*(listed or ()), *stderr_denied)
 
     def result(
@@ -790,7 +809,8 @@ def _classify_agy(
         return result("failed", "agy denied_actions is not a list")
     status = (final or {}).get("status")
     if code != 0 or final is None or status != "SUCCESS":
-        error_text = f"{stderr}\n{status or ''}\n{(final or {}).get('error') or ''}"
+        error = str((final or {}).get("error") or "")
+        error_text = f"{stderr}\n{status or ''}\n{error}"
         if not objects:
             error_text += f"\n{stdout}"
         if _QUOTA_RE.search(error_text):
@@ -798,7 +818,7 @@ def _classify_agy(
         if not objects:
             return result("failed", f"agy exited {code} without JSON: {_tail(stdout + stderr)}")
         if code != 0:
-            return result("failed", f"agy exited {code}: {_tail(stderr)}")
+            return result("failed", f"agy exited {code}: {_tail(stderr or error)}")
         if envelope is None:
             return result("failed", "agy stream ended without a result event")
         if final is None:
@@ -840,7 +860,7 @@ class AgyVerifierDriver:
         )
 
         def stopped(status: AttemptStatus, reason: str) -> VerifierResult:
-            return VerifierResult(
+            result = VerifierResult(
                 status=status,
                 verdict=None,
                 findings=(),
@@ -850,24 +870,24 @@ class AgyVerifierDriver:
                 session_id=None,
                 artifact_dir=artifact_dir,
             )
+            _save(artifact_dir, result)
+            return result
 
         size = len(request.brief.encode("utf-8"))
         if size > AGY_BRIEF_LIMIT:
-            result = stopped(
+            return stopped(
                 "blocked",
                 f"review brief is {size} bytes, over the {AGY_BRIEF_LIMIT}-byte agy argv cap",
             )
-            _save(artifact_dir, result)
-            return result
+        if "\x00" in request.brief:
+            return stopped("blocked", "review brief holds a NUL byte, which agy argv cannot carry")
         if not request.skip_quota_check:
             quota = check_agy_quota(
                 model_id, binary=self.binary, env=attempt.env, cwd=request.cwd
             )
             _write_atomic(artifact_dir / "quota.json", json.dumps(asdict(quota)) + "\n")
             if quota.check == "exhausted":
-                result = stopped("blocked", f"agy quota exhausted: {quota.reason}")
-                _save(artifact_dir, result)
-                return result
+                return stopped("blocked", f"agy quota exhausted: {quota.reason}")
         schema_path = artifact_dir / "verdict.schema.json"
         _write_atomic(schema_path, json.dumps(VERDICT_SCHEMA, indent=2) + "\n")
         try:
@@ -878,9 +898,9 @@ class AgyVerifierDriver:
                 timeout_s=request.timeout_s,
                 cli=self.driver_name,
             )
-            result = _classify_agy(run.code, run.stdout, run.stderr, run.duration_s, artifact_dir)
-        except OSError as exc:
-            result = stopped("failed", f"could not start {self.binary}: {exc}")
+        except (OSError, ValueError) as exc:
+            return stopped("failed", f"could not start {self.binary}: {exc}")
+        result = _classify_agy(run.code, run.stdout, run.stderr, run.duration_s, artifact_dir)
         _save(artifact_dir, result)
         return result
 
