@@ -296,6 +296,9 @@ def _set_run(key: str, value: object) -> Edit:
         _set_run("pr_number", 0),
         _set_run("pr_number", -3),
         _set_run("block_reason", "red\x00tier"),
+        _set_run("head_sha", ""),
+        _set_run("head_sha", " "),
+        _set_run("override_sha", ""),
         _set_run("work_item_id", "wi\x00-1"),
         *(
             _set_run(key, blank)
@@ -346,6 +349,8 @@ def test_corrupt_status_fails_closed(store: JsonRunStore, edit: str | Edit) -> N
         {"model": "claude\x00-opus"},
         {"artifact_dir": " "},
         {"started_at": ""},
+        {"head_sha": ""},
+        {"head_sha": " "},
     ],
 )
 def test_corrupt_attempts_fail_closed(store: JsonRunStore, change: dict[str, object]) -> None:
@@ -546,3 +551,34 @@ def test_filesystem_errors_become_store_errors(store: JsonRunStore, tmp_path: Pa
             store.list_runs()
     finally:
         store.runs_dir.chmod(0o755)
+
+
+@pytest.mark.parametrize("sha", ["", " ", "\n"])
+def test_blank_shas_are_refused_on_write_and_read(store: JsonRunStore, sha: str) -> None:
+    with pytest.raises(StoreError, match="head_sha"):
+        store.create_run(replace(make_run(), head_sha=sha))
+    with pytest.raises(StoreError, match="override_sha"):
+        store.create_run(replace(make_run(), override_sha=sha))
+    store.create_run(make_run())
+    with pytest.raises(StoreError, match="head_sha"):
+        store.update_run(replace(make_run(), head_sha=sha))
+    for role in ("builder", "verifier"):
+        with pytest.raises(StoreError, match="head_sha"):
+            store.record_attempt(replace(make_attempt(role=role), head_sha=sha))
+    assert store.get_run("run0001") == make_run()
+    assert store.get_attempts("run0001") == ()
+    store.record_attempt(make_attempt(role="verifier"))
+    _rewrite(store, lambda doc: doc["attempts"][0].update(head_sha=sha))
+    with pytest.raises(StoreError, match="head_sha"):
+        store.get_attempts("run0001")
+
+
+def test_a_pr_draft_needs_its_run_to_load(store: JsonRunStore) -> None:
+    store.create_run(make_run())
+    store.save_pr_draft("run0001", "title", "body")
+    _rewrite(store, "{not json")
+    with pytest.raises(StoreError, match="corrupt JSON"):
+        store.load_pr_draft("run0001")
+    status_path(store).unlink()
+    with pytest.raises(StoreError, match="no run"):
+        store.load_pr_draft("run0001")

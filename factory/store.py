@@ -46,6 +46,7 @@ _REQUIRED_TEXT = frozenset(
         "updated_at",
     }
 )
+_OPTIONAL_SHAS = frozenset({"head_sha", "override_sha"})
 _DRAFT_KEYS = frozenset({"title", "body"})
 
 
@@ -210,6 +211,7 @@ class JsonRunStore:
         return path
 
     def load_pr_draft(self, run_id: str) -> tuple[str, str]:
+        self._load(run_id)
         path = self._file(run_id, PR_DRAFT_FILE)
         raw = _object(_read_json(path, f"PR draft for run {run_id}"), f"{path}")
         if set(raw) != _DRAFT_KEYS:
@@ -399,8 +401,8 @@ def _fields(cls: type[RunRecord] | type[AttemptRecord], raw: object, where: str)
     values: dict[str, Any] = {
         name: _value(hints[name], data[name], f"{where}.{name}") for name in names
     }
-    for name in _REQUIRED_TEXT & values.keys():
-        if not values[name].strip():
+    for name in (_REQUIRED_TEXT | _OPTIONAL_SHAS) & values.keys():
+        if values[name] is not None and not values[name].strip():
             raise StoreError(f"{where}.{name} must not be empty")
     for name in _TIMESTAMPS & values.keys():
         if values[name] is not None:

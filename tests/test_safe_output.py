@@ -1,13 +1,15 @@
 import os
 import subprocess
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 import pytest
-from rig import GITHUB_URL, PR_URL, TOKEN, Forge, commit_all, git, make_forge, write
+from rig import GITHUB_URL, PR_URL, REAL_GIT, TOKEN, Forge, commit_all, git, make_forge, write
 
+from factory.clone import CloneError, push_branch
 from factory.safe_output import (
     SafeOutputError,
     parse_github_repo,
@@ -26,6 +28,9 @@ from factory.types import (
 )
 
 BRANCH = "hstack/wi-1-run00001"
+PATTERN_SECRET = "ghp_CutPushSecret0123456789abcdefghijklm"
+OPAQUE_TOKEN = "opaque_custom_secret_token_9876543210"
+KEPT = 20
 TITLE = "Greet the whole world"
 BODY = "## Why\n\nThe greeting is too short.\n"
 
@@ -398,3 +403,72 @@ def test_an_unstartable_gh_is_a_scrubbed_safe_output_error(
     with pytest.raises(SafeOutputError, match="cannot start gh pr create") as caught:
         publish(site)
     assert TOKEN not in str(caught.value)
+
+
+def fail_push(forge: Forge, stderr_head: int, secret: str | None, stderr_tail: int) -> None:
+    script = (
+        f"#!{sys.executable} -I\n"
+        "import os, sys\n"
+        "if 'push' in sys.argv[1:]:\n"
+        f"    secret = {secret!r} or os.environ['GH_TOKEN']\n"
+        f"    sys.stderr.write('x' * {stderr_head} + ' ' + secret + ' ' + 'y' * {stderr_tail})\n"
+        "    sys.exit(1)\n"
+        f"os.execv({REAL_GIT!r}, [{REAL_GIT!r}, *sys.argv[1:]])\n"
+    )
+    (forge.toolchain / "git").write_text(script, encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("auth_token", "printed"),
+    [(TOKEN, PATTERN_SECRET), (OPAQUE_TOKEN, None)],
+    ids=["ghp-pattern", "opaque-gh-token"],
+)
+def test_a_long_push_error_never_leaks_a_cut_secret(
+    site: Site, auth_token: str, printed: str | None
+) -> None:
+    secret = printed or auth_token
+    site.forge.plan(auth_token={"stdout": f"{auth_token}\n"})
+    fail_push(site.forge, 3000, printed, 2000 - KEPT - 1)
+    with pytest.raises(SafeOutputError, match="push of") as caught:
+        publish(site)
+    assert secret[-KEPT:] not in str(caught.value)
+    assert "[REDACTED]" in str(caught.value)
+
+
+@pytest.mark.parametrize("secret", [PATTERN_SECRET, None], ids=["ghp-pattern", "gh-token"])
+def test_push_branch_errors_never_carry_a_secret(site: Site, secret: str | None) -> None:
+    fail_push(site.forge, 10, secret, 10)
+    with pytest.raises(CloneError) as caught:
+        push_branch(
+            site.mirror,
+            site.head_sha,
+            BRANCH,
+            GITHUB_URL,
+            OPAQUE_TOKEN,
+            toolchain_path=site.forge.toolchain,
+        )
+    assert (secret or OPAQUE_TOKEN) not in str(caught.value)
+    assert "[REDACTED]" in str(caught.value)
+
+
+def test_a_long_pr_create_error_never_leaks_a_cut_token(site: Site) -> None:
+    site.forge.plan(
+        auth_token={"stdout": f"{OPAQUE_TOKEN}\n"},
+        pr_create={"stderr": "x" * 1000 + OPAQUE_TOKEN + "y" * (500 - KEPT), "exit": 1},
+    )
+    with pytest.raises(SafeOutputError, match="gh pr create failed") as caught:
+        publish(site)
+    assert OPAQUE_TOKEN[-KEPT:] not in str(caught.value)
+    assert "[REDACTED]" in str(caught.value)
+
+
+def test_a_toolchain_path_with_a_colon_is_refused_before_gh_runs(
+    site: Site, tmp_path: Path
+) -> None:
+    joined = Path(f"{site.forge.toolchain}:{tmp_path}")
+    with pytest.raises(SafeOutputError, match="must not contain ':'"):
+        read_forge_token("octo", toolchain_path=joined)
+    with pytest.raises(SafeOutputError, match="must not contain ':'"):
+        publish(site, cfg=replace(site.cfg, toolchain_path=joined))
+    assert site.forge.gh_calls() == []
+    assert origin_branch(site) is None

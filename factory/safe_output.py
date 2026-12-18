@@ -143,7 +143,7 @@ def publish_run(
     if proc.returncode != 0:
         raise SafeOutputError(
             f"gh pr create failed with exit {proc.returncode}: "
-            f"{_scrub(_tail(proc.stderr or proc.stdout), token)}"
+            f"{_tail(proc.stderr or proc.stdout, token)}"
         )
     number, url = _pr_url(proc.stdout.decode("utf-8", errors="replace"), owner_repo, token)
     return PublishResult(
@@ -161,6 +161,8 @@ def _pr_url(stdout: str, owner_repo: str, token: str) -> tuple[int, str]:
 
 
 def _gh_env(toolchain_path: Path | None, token: str | None) -> dict[str, str]:
+    if toolchain_path is not None and ":" in str(toolchain_path):
+        raise SafeOutputError(f"toolchain_path {toolchain_path} must not contain ':'")
     keys = _GH_PASSTHROUGH if token is not None else (*_GH_PASSTHROUGH, *_GH_AUTH_CONFIG)
     env = {key: os.environ[key] for key in keys if key in os.environ}
     dirs = [
@@ -203,8 +205,8 @@ def _run_gh(
         raise SafeOutputError(f"cannot start {what}: {_scrub(str(exc), token)}") from None
 
 
-def _tail(output: bytes) -> str:
-    return redact_secrets(output.decode("utf-8", errors="replace").strip())[-_TAIL_CHARS:]
+def _tail(output: bytes, token: str | None = None) -> str:
+    return _scrub(output.decode("utf-8", errors="replace"), token).strip()[-_TAIL_CHARS:]
 
 
 def _scrub(text: str, token: str | None) -> str:

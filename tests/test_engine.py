@@ -21,7 +21,7 @@ from rig import (
 
 from factory.clone import CloneError
 from factory.config import load_work_item_spec
-from factory.drivers import BuilderRequest
+from factory.drivers import BuilderRequest, VerifierRequest
 from factory.engine import (
     EngineError,
     build_builder_brief,
@@ -621,3 +621,70 @@ def test_an_empty_title_after_scrubbing_falls_back_to_the_work_item(rig: Rig) ->
     result = VerifierResult("done", "PASS", (), "ok", 1.0, (), None, Path("/x"))
     title, _ = build_pr_draft(spec, record, "Tier 1 PASS", result)
     assert title == "wi-1"
+
+
+LEAKED = "ghp_EngineLeak0123456789abcdefghijklmn"
+
+
+def test_pr_draft_drops_nul_bytes_so_it_always_saves(rig: Rig) -> None:
+    record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review()]))
+    spec = replace(
+        load_work_item_spec(rig.spec()), title="Greet\x00 the world", body="Fix the\x00 greeting.\n"
+    )
+    finding = VerifierFinding("non-blocking", "src/app\x00.txt", "nit\x00 here", 1)
+    result = VerifierResult("done", "PASS", (finding,), "ok", 1.0, (), None, Path("/x"))
+    title, body = build_pr_draft(spec, record, "Tier 1 PASS\x00", result)
+    assert "\x00" not in title + body
+    rig.store.save_pr_draft(record.run_id, title, body)
+    assert rig.store.load_pr_draft(record.run_id) == (title, body)
+
+
+def test_setup_failure_secrets_stay_out_of_the_status_file(rig: Rig) -> None:
+    noise = f"{'x' * 3000} {LEAKED} {'z' * (2000 - 20 - 1)}"
+    (rig.forge.toolchain / "sh").write_text(
+        f"#!/bin/sh\nprintf '%s' '{noise}'\nexit 7\n", encoding="utf-8"
+    )
+    (rig.forge.toolchain / "sh").chmod(0o755)
+    record = run(rig, StubBuilder([]))
+    assert record.state is S.BLOCKED_BASELINE
+    status = (rig.home / "runs" / record.run_id / "status.json").read_text()
+    assert LEAKED[-20:] not in status
+    assert record.block_reason is not None
+    assert LEAKED[-20:] not in record.block_reason
+
+
+def test_tier3_event_secrets_stay_out_of_the_status_file(rig: Rig) -> None:
+    def leaky(request: VerifierRequest) -> VerifierResult:
+        request.artifact_dir.mkdir(parents=True, exist_ok=True)
+        finding = VerifierFinding("non-blocking", f"src/{LEAKED}.txt", f"saw {LEAKED}", 1)
+        return VerifierResult(
+            "done", "PASS", (finding,), f"read {LEAKED}", 1.0, (), None, request.artifact_dir
+        )
+
+    record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([leaky]))
+    assert record.state is S.VERIFIED
+    status = (rig.home / "runs" / record.run_id / "status.json").read_text()
+    assert LEAKED not in status
+    (tier3,) = events_of(rig, record.run_id, "gate_result", "tier3")
+    assert tier3["detail"]["reason"] == "read [REDACTED]"
+    assert tier3["detail"]["findings"] == [
+        {
+            "severity": "non-blocking",
+            "path": "src/[REDACTED].txt",
+            "message": "saw [REDACTED]",
+            "line": 1,
+        }
+    ]
+
+
+def test_an_unavailable_verifier_reason_is_scrubbed(rig: Rig) -> None:
+    def leaky(request: VerifierRequest) -> VerifierResult:
+        request.artifact_dir.mkdir(parents=True, exist_ok=True)
+        return VerifierResult(
+            "failed", None, (), f"crashed reading {LEAKED}", 1.0, (), None, request.artifact_dir
+        )
+
+    record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([leaky]))
+    assert record.state is S.BLOCKED_VERIFIER_UNAVAILABLE
+    assert record.block_reason == "verifier failed: crashed reading [REDACTED]"
+    assert LEAKED not in (rig.home / "runs" / record.run_id / "status.json").read_text()

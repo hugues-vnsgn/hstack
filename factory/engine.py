@@ -326,9 +326,10 @@ def _check_baseline(ctx: _Run) -> RunRecord:
             timeout_s=repo.budgets.max_worker_timeout_s,
         )
     except (CloneError, OSError) as exc:
-        _gate_event(ctx, "baseline_setup", run.base_sha, False, str(exc))
+        failure = redact_secrets(str(exc))
+        _gate_event(ctx, "baseline_setup", run.base_sha, False, failure)
         return _transition(
-            ctx.store, run, RunState.BLOCKED_BASELINE, reason=f"[setup] failed on base: {exc}"
+            ctx.store, run, RunState.BLOCKED_BASELINE, reason=f"[setup] failed on base: {failure}"
         )
     tier1 = _tier1(ctx, run.base_sha)
     _gate_event(ctx, "baseline_tier1", run.base_sha, tier1.passed, tier1.summary)
@@ -468,6 +469,7 @@ def _review(ctx: _Run) -> RunRecord:
             reason="verifier returned PASS alongside a blocking finding",
         )
     verdict = result.verdict if result.status == "done" else None
+    reason = redact_secrets(result.reason)
     _record_attempt(ctx, "verifier", head, verdict, result, started)
     ctx.store.record_event(
         run.run_id,
@@ -478,9 +480,18 @@ def _review(ctx: _Run) -> RunRecord:
             "passed": verdict == "PASS",
             "status": result.status,
             "verdict": verdict,
-            "reason": result.reason,
+            "reason": reason,
             "denials": list(result.denials),
-            "findings": [asdict(finding) for finding in result.findings],
+            "findings": [
+                asdict(
+                    replace(
+                        finding,
+                        path=redact_secrets(finding.path),
+                        message=redact_secrets(finding.message),
+                    )
+                )
+                for finding in result.findings
+            ],
         },
     )
     if verdict is None:
@@ -488,7 +499,7 @@ def _review(ctx: _Run) -> RunRecord:
             ctx.store,
             run,
             RunState.BLOCKED_VERIFIER_UNAVAILABLE,
-            reason=f"verifier {result.status}: {result.reason}",
+            reason=f"verifier {result.status}: {reason}",
         )
     if verdict == "FAIL":
         listed = "\n".join(_finding_line(finding) for finding in result.findings)
@@ -617,7 +628,7 @@ def _finding_line(finding: VerifierFinding) -> str:
 
 
 def _clean(text: str) -> str:
-    lines = redact_secrets(text).splitlines()
+    lines = redact_secrets(text.replace("\x00", "")).splitlines()
     return "\n".join(line for line in lines if not _CO_AUTHORED.match(line))
 
 

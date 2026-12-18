@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 from typing import Literal, overload
 
 from factory.config import SLUG, default_hstack_home
+from factory.drivers import redact_secrets
 from factory.gates import run_process_group
 from factory.types import RepoConfig, SetupConfig
 
@@ -146,9 +147,15 @@ def _run_git(
         )
         raise CloneError(
             f"git {' '.join(args)} failed with exit {proc.returncode}: "
-            f"{stderr.strip()[-_TAIL_CHARS:]}"
+            f"{_tail(stderr, full_env.get('GH_TOKEN'))}"
         )
     return proc
+
+
+def _tail(output: str, token: str | None = None) -> str:
+    if token:
+        output = output.replace(token, "[REDACTED]")
+    return redact_secrets(output).strip()[-_TAIL_CHARS:]
 
 
 def _git(
@@ -714,10 +721,9 @@ def ensure_base_deps_cache(
             done = run_process_group(command, checkout, env, timeout_s)
             if done.exit_code != 0:
                 state = "timed out" if done.timed_out else f"exit {done.exit_code}"
-                tail = (done.stdout + done.stderr).decode("utf-8", errors="replace")
+                output = (done.stdout + done.stderr).decode("utf-8", errors="replace")
                 raise CloneError(
-                    f"setup command {' '.join(command)!r} {state} on {base_sha}: "
-                    f"{tail.strip()[-_TAIL_CHARS:]}"
+                    f"setup command {' '.join(command)!r} {state} on {base_sha}: {_tail(output)}"
                 )
         staging.mkdir()
         for rel in _node_modules_dirs(setup.lockfiles):
