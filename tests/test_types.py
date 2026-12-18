@@ -81,6 +81,10 @@ def test_vendor_derives_from_lowercase_prefix(model: str, expected: str) -> None
         "claude-",
         "gemini-",
         " claude-opus-5-5",
+        "claude-   ",
+        "claude-opus ",
+        "claude-opus\t5",
+        "gemini-\n",
         "",
         "anthropic/claude-opus",
     ],
@@ -222,6 +226,15 @@ def test_drivers_config_is_frozen() -> None:
     config = drivers()
     with pytest.raises(FrozenInstanceError):
         config.builder_model = "claude-haiku-5-5"  # type: ignore[misc]
+
+
+@pytest.mark.parametrize(
+    "budgets",
+    [(True, 30, 5.0, 600), (2, False, 5.0, 600), (2, 30, True, 600), (2, 30, 5.0, True)],
+)
+def test_budgets_config_rejects_bools(budgets: tuple[int, int, float, int]) -> None:
+    with pytest.raises(ValueError, match="bool"):
+        BudgetsConfig(*budgets)
 
 
 def test_budgets_config_accepts_zero_fix_rounds() -> None:

@@ -67,6 +67,9 @@ _SPEC_LIST_KEYS = frozenset({"allowed_protected_paths"})
 _FENCE = "---"
 _SPEC_KEY_LINE = re.compile(r"([a-z_]+):(?:[ \t]+(.*))?")
 _SPEC_ITEM_LINE = re.compile(r"[ \t]*-[ \t]+(.*)")
+_ESCAPES = {'"': '"', "\\": "\\", "n": "\n", "t": "\t"}
+_QUOTES = "'\""
+_LIST_STOPS = ",[]" + _QUOTES
 
 
 class ConfigError(ValueError):
@@ -74,8 +77,8 @@ class ConfigError(ValueError):
 
 
 def default_hstack_home() -> Path:
-    configured = os.environ.get("HSTACK_HOME", "")
-    return Path(configured) if configured else Path.home() / ".hstack"
+    configured = os.environ.get("HSTACK_HOME", "").strip()
+    return Path(configured).expanduser() if configured else Path.home() / ".hstack"
 
 
 def _table(data: Mapping[str, object], keys: frozenset[str], where: str) -> Mapping[str, object]:
@@ -98,7 +101,19 @@ def _sub_table(data: Mapping[str, object], key: str, keys: frozenset[str]) -> Ma
 def _string(value: object, where: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ConfigError(f"{where} must be a non-empty string")
+    if "\x00" in value:
+        raise ConfigError(f"{where} must not contain a NUL byte")
     return value
+
+
+def _token(value: object, where: str) -> str:
+    text = _string(value, where)
+    if text.startswith("-") or any(ch.isspace() or not ch.isprintable() for ch in text):
+        raise ConfigError(
+            f"{where} must not start with '-' or contain whitespace or control characters, "
+            f"got {text!r}"
+        )
+    return text
 
 
 def _slug(value: object, where: str) -> str:
@@ -125,7 +140,14 @@ def _absolute_path(value: object, where: str) -> Path:
 def _relative_path(value: object, where: str) -> str:
     text = _string(value, where)
     path = PurePosixPath(text)
-    if path.is_absolute() or ".." in path.parts or "\\" in text:
+    if (
+        path.is_absolute()
+        or not path.parts
+        or ".." in path.parts
+        or path.as_posix() != text
+        or text != text.strip()
+        or "\\" in text
+    ):
         raise ConfigError(f"{where} must be a repository-relative path, got {text!r}")
     return text
 
@@ -243,8 +265,8 @@ def load_repo_config(path: Path) -> RepoConfig:
         return RepoConfig(
             repo_id=_slug(data["repo_id"], "repo_id"),
             repo_path=_absolute_path(data["repo_path"], "repo_path"),
-            default_base_branch=_string(data["default_base_branch"], "default_base_branch"),
-            forge_account=_string(data["forge_account"], "forge_account"),
+            default_base_branch=_token(data["default_base_branch"], "default_base_branch"),
+            forge_account=_token(data["forge_account"], "forge_account"),
             toolchain_path=_absolute_path(data["toolchain_path"], "toolchain_path"),
             drivers=_drivers(data),
             budgets=_budgets(data),
@@ -265,22 +287,72 @@ def resolve_repo_config(repo_id: str, hstack_home: Path | None = None) -> RepoCo
     return config
 
 
-def _unquote(text: str, where: str) -> str:
-    quoted = text[:1] in ("'", '"')
-    if quoted and (len(text) < 2 or text[-1] != text[0]):
+def _scan(text: str, pos: int, stops: str, where: str) -> tuple[str, int]:
+    quote = text[pos : pos + 1]
+    if quote and quote in _QUOTES:
+        chars: list[str] = []
+        pos += 1
+        while pos < len(text):
+            char = text[pos]
+            if char == quote and quote == "'" and text[pos + 1 : pos + 2] == "'":
+                chars.append("'")
+                pos += 2
+            elif char == quote:
+                return "".join(chars), pos + 1
+            elif char == "\\" and quote == '"':
+                escaped = _ESCAPES.get(text[pos + 1 : pos + 2])
+                if escaped is None:
+                    raise ConfigError(f"{where}: unsupported escape {text[pos : pos + 2]!r}")
+                chars.append(escaped)
+                pos += 2
+            else:
+                chars.append(char)
+                pos += 1
         raise ConfigError(f"{where}: unbalanced quotes")
-    if quoted:
-        text = text[1:-1]
-    if not text.strip():
+    end = pos
+    while end < len(text) and text[end] not in stops:
+        end += 1
+    value = text[pos:end].strip()
+    if value and value[-1] in _QUOTES:
+        raise ConfigError(f"{where}: unbalanced quotes")
+    return value, end
+
+
+def _skip_spaces(text: str, pos: int) -> int:
+    while pos < len(text) and text[pos] in " \t":
+        pos += 1
+    return pos
+
+
+def _value(text: str, stops: str, where: str) -> str:
+    value, end = _scan(text, 0, stops, where)
+    if _skip_spaces(text, end) != len(text):
+        raise ConfigError(f"{where}: unexpected text after the closing quote or list item")
+    if not value.strip():
         raise ConfigError(f"{where} must not be empty")
-    return text
+    return value
 
 
 def _inline_list(text: str, where: str) -> list[str]:
-    inner = text[1:-1].strip()
-    if not inner:
-        return []
-    return [_unquote(item.strip(), where) for item in inner.split(",")]
+    items: list[str] = []
+    pos = _skip_spaces(text, 1)
+    closed = text[pos : pos + 1] == "]"
+    if closed:
+        pos += 1
+    while not closed:
+        item, pos = _scan(text, pos, _LIST_STOPS, where)
+        if not item.strip():
+            raise ConfigError(f"{where}: empty list item")
+        items.append(item)
+        pos = _skip_spaces(text, pos)
+        separator = text[pos : pos + 1]
+        if separator not in (",", "]"):
+            raise ConfigError(f"{where}: malformed list near {text[pos:]!r}")
+        closed = separator == "]"
+        pos = _skip_spaces(text, pos + 1)
+    if pos != len(text):
+        raise ConfigError(f"{where}: unexpected text after the closing ']'")
+    return items
 
 
 def _frontmatter(lines: list[str], where: str) -> tuple[dict[str, str], dict[str, list[str]]]:
@@ -289,9 +361,11 @@ def _frontmatter(lines: list[str], where: str) -> tuple[dict[str, str], dict[str
     block: list[str] | None = None
     for number, line in enumerate(lines, 2):
         at = f"{where}:{number}"
+        if "\x00" in line:
+            raise ConfigError(f"{at}: NUL byte in frontmatter")
         item = _SPEC_ITEM_LINE.fullmatch(line)
         if item and block is not None:
-            block.append(_unquote(item.group(1).strip(), at))
+            block.append(_value(item.group(1), _LIST_STOPS, at))
             continue
         if not line.strip():
             continue
@@ -307,14 +381,14 @@ def _frontmatter(lines: list[str], where: str) -> tuple[dict[str, str], dict[str
         if key in _SPEC_LIST_KEYS:
             if not value:
                 block = lists[key] = []
-            elif value.startswith("[") and value.endswith("]"):
+            elif value.startswith("["):
                 lists[key] = _inline_list(value, at)
             else:
                 raise ConfigError(f"{at}: {key} must be a list")
         elif not value:
             raise ConfigError(f"{at}: {key} must not be empty")
         else:
-            scalars[key] = _unquote(value, at)
+            scalars[key] = _value(value, "", at)
     return scalars, lists
 
 
@@ -343,14 +417,14 @@ def load_work_item_spec(path: Path, default_base_branch: str | None = None) -> W
     body = "".join(lines[closing + 1 :])
     if not body.strip():
         raise ConfigError(f"{path}: spec body is empty")
-    base_branch = scalars.get("base_branch") or default_base_branch
-    if not base_branch:
+    base_branch = scalars.get("base_branch", default_base_branch)
+    if base_branch is None:
         raise ConfigError(f"{path}: base_branch is missing and no default was given")
     return WorkItemSpec(
         work_item_id=_slug(scalars["id"], f"{path}: id"),
         repo_id=_slug(scalars["repo"], f"{path}: repo"),
         title=scalars["title"],
-        base_branch=base_branch,
+        base_branch=_token(base_branch, f"{path}: base_branch"),
         allowed_protected_paths=tuple(
             _relative_path(item, f"{path}: allowed_protected_paths")
             for item in lists.get("allowed_protected_paths", [])

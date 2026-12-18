@@ -96,7 +96,7 @@ def _assignment(key: str) -> str:
 
 
 def replace_line(text: str, key: str, line: str) -> str:
-    updated, count = re.subn(_assignment(key), line, text, count=1, flags=re.M)
+    updated, count = re.subn(_assignment(key), lambda _: line, text, count=1, flags=re.M)
     assert count == 1, key
     return updated
 
@@ -176,22 +176,27 @@ def test_expands_home_in_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 
 
 @pytest.mark.parametrize(
-    ("anchor", "extra"),
+    ("table", "extra"),
     [
-        ("[drivers]", "auto_merge = true\n\n"),
-        ("[drivers]", "anti_ouroboros = true\n\n"),
-        ("[drivers]", "skills = []\n\n"),
-        ("[budgets]", "verifier_fallback = \"claude\"\n"),
-        ("[setup]", "max_parallel = 2\n"),
-        ("[verification]", "tier2_commands = []\n"),
+        (None, "auto_merge = true"),
+        (None, "anti_ouroboros = true"),
+        (None, "skills = []"),
+        ("drivers", "auto_merge = true"),
+        ("drivers", 'fallback_verifier_driver = "claude"'),
+        ("budgets", "max_verifier_turns = 5"),
+        ("setup", "max_parallel = 2"),
+        ("verification", "tier2_commands = []"),
     ],
 )
-def test_rejects_unknown_keys(tmp_path: Path, anchor: str, extra: str) -> None:
-    if anchor == "[drivers]":
-        text = RFC_REPO_TOML.replace("[drivers]", extra + "[drivers]", 1)
+def test_rejects_unknown_keys(tmp_path: Path, table: str | None, extra: str) -> None:
+    if table is None:
+        text = f"{extra}\n{RFC_REPO_TOML}"
+        where = "repo config"
     else:
-        text = RFC_REPO_TOML.replace(anchor + "\n", anchor + "\n" + extra, 1)
-    with pytest.raises(ConfigError, match="unknown key"):
+        text = RFC_REPO_TOML.replace(f"[{table}]\n", f"[{table}]\n{extra}\n", 1)
+        where = f"[{table}]"
+    assert text != RFC_REPO_TOML
+    with pytest.raises(ConfigError, match=re.escape(where) + ": unknown key"):
         load_repo_config(write(tmp_path, text))
 
 
@@ -233,10 +238,22 @@ def test_rejects_missing_key(tmp_path: Path, key: str) -> None:
         load_repo_config(write(tmp_path, drop_line(RFC_REPO_TOML, key)))
 
 
+def without_table(table: str) -> str:
+    text, count = re.subn(rf"^\[{table}\]\n(?:.+\n)*", "", RFC_REPO_TOML, count=1, flags=re.M)
+    assert count == 1, table
+    return text
+
+
 @pytest.mark.parametrize("table", ["drivers", "budgets", "setup", "verification"])
 def test_rejects_missing_table(tmp_path: Path, table: str) -> None:
-    text = RFC_REPO_TOML.replace(f"[{table}]", "[unused_placeholder]", 1)
-    with pytest.raises(ConfigError):
+    with pytest.raises(ConfigError, match=f"missing key.*{table}"):
+        load_repo_config(write(tmp_path, without_table(table)))
+
+
+@pytest.mark.parametrize("table", ["drivers", "budgets", "setup", "verification"])
+def test_rejects_non_table_section(tmp_path: Path, table: str) -> None:
+    text = f'{table} = "claude"\n{without_table(table)}'
+    with pytest.raises(ConfigError, match=rf"\[{table}\] must be a table"):
         load_repo_config(write(tmp_path, text))
 
 
@@ -272,6 +289,27 @@ def test_rejects_bad_budget_values(tmp_path: Path, key: str, line: str) -> None:
         ("tier1_commands", 'tier1_commands = [["npm", ""]]'),
         ("tier1_commands", 'tier1_commands = ["npm test"]'),
         ("protected_paths", 'protected_paths = ["../outside"]'),
+        ("protected_paths", 'protected_paths = ["."]'),
+        ("protected_paths", 'protected_paths = ["./"]'),
+        ("protected_paths", 'protected_paths = ["./scripts/**"]'),
+        ("protected_paths", 'protected_paths = ["scripts//x"]'),
+        ("protected_paths", 'protected_paths = ["scripts/"]'),
+        ("protected_paths", 'protected_paths = ["package-lock.json "]'),
+        ("lockfiles", 'lockfiles = [" package-lock.json"]'),
+        ("lockfiles", 'lockfiles = ["package-lock.json\\u0000"]'),
+        ("lockfiles", 'lockfiles = ["./package-lock.json"]'),
+        ("protected_existing_paths", 'protected_existing_paths = ["tests/./a"]'),
+        ("repo_path", 'repo_path = "/Users/x\\u0000/repo"'),
+        ("forge_account", 'forge_account = "-hugues"'),
+        ("forge_account", 'forge_account = "--hostname=evil"'),
+        ("forge_account", 'forge_account = "hugues vnsgn"'),
+        ("forge_account", 'forge_account = "hugues\\n"'),
+        ("default_base_branch", 'default_base_branch = "-main"'),
+        ("default_base_branch", 'default_base_branch = "--upload-pack=x"'),
+        ("default_base_branch", 'default_base_branch = "main dev"'),
+        ("default_base_branch", 'default_base_branch = "main\\t"'),
+        ("builder_model", 'builder_model = "claude-   "'),
+        ("verifier_model", 'verifier_model = "gemini-4-neon "'),
         ("protected_paths", 'protected_paths = ["/etc/passwd"]'),
         ("protected_package_json_keys", 'protected_package_json_keys = [""]'),
         ("lockfiles", 'lockfiles = "package-lock.json"'),
@@ -339,11 +377,14 @@ def test_rejects_missing_file(tmp_path: Path) -> None:
 
 
 def test_default_hstack_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("HSTACK_HOME", str(tmp_path / "custom"))
     assert default_hstack_home() == tmp_path / "custom"
-    monkeypatch.setenv("HSTACK_HOME", "")
-    monkeypatch.setenv("HOME", str(tmp_path))
-    assert default_hstack_home() == tmp_path / ".hstack"
+    monkeypatch.setenv("HSTACK_HOME", "~/custom-hstack")
+    assert default_hstack_home() == tmp_path / "custom-hstack"
+    for unset in ("", "   ", "\t\n"):
+        monkeypatch.setenv("HSTACK_HOME", unset)
+        assert default_hstack_home() == tmp_path / ".hstack"
     monkeypatch.delenv("HSTACK_HOME")
     assert default_hstack_home() == tmp_path / ".hstack"
 
@@ -377,6 +418,10 @@ def test_resolve_repo_config_rejects_mismatched_repo_id(tmp_path: Path) -> None:
 def test_resolve_repo_config_rejects_unsafe_repo_id(tmp_path: Path, repo_id: str) -> None:
     with pytest.raises(ConfigError, match="slug"):
         resolve_repo_config(repo_id, tmp_path)
+
+
+TITLE = "title: Fix edge case in CLI argument parser"
+PATHS = "allowed_protected_paths: []"
 
 
 def spec(tmp_path: Path, text: str) -> Path:
@@ -413,6 +458,9 @@ def test_spec_sha256_changes_with_any_byte(tmp_path: Path) -> None:
         ("allowed_protected_paths: [tsconfig.json, scripts/**]", ("tsconfig.json", "scripts/**")),
         ("allowed_protected_paths: ['tsconfig.json']", ("tsconfig.json",)),
         ("allowed_protected_paths: [ ]", ()),
+        ('allowed_protected_paths: ["a,b.json"]', ("a,b.json",)),
+        ("allowed_protected_paths: [ 'x y/**' , \"z\" ]", ("x y/**", "z")),
+        ("allowed_protected_paths:\n  - 'a,b.json'", ("a,b.json",)),
         (
             "allowed_protected_paths:\n  - tsconfig.json\n  - \"scripts/**\"\n- .github/**",
             ("tsconfig.json", "scripts/**", ".github/**"),
@@ -456,6 +504,30 @@ def test_quoted_scalars_are_unquoted(tmp_path: Path) -> None:
         "title: Fix edge case in CLI argument parser", 'title: "Fix: parser edge case"', 1
     )
     assert load_work_item_spec(spec(tmp_path, text)).title == "Fix: parser edge case"
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        (r'title: "Fix \"--sha\" flag"', 'Fix "--sha" flag'),
+        ("title: 'Don''t skip'", "Don't skip"),
+        (r'title: "tab\tand \\ slash"', "tab\tand \\ slash"),
+        ("title: Fix: colon in title", "Fix: colon in title"),
+        ("title: Don't skip", "Don't skip"),
+        ("title: Fix [bug] in parser", "Fix [bug] in parser"),
+        ('title: "  padded  "', "  padded  "),
+    ],
+)
+def test_parses_title_scalars(tmp_path: Path, line: str, expected: str) -> None:
+    text = RFC_SPEC.replace(TITLE, line, 1)
+    assert load_work_item_spec(spec(tmp_path, text)).title == expected
+
+
+@pytest.mark.parametrize("default", ["   ", "-main", "main dev", "main\n"])
+def test_rejects_bad_default_base_branch(tmp_path: Path, default: str) -> None:
+    text = RFC_SPEC.replace("base_branch: main\n", "", 1)
+    with pytest.raises(ConfigError, match="base_branch"):
+        load_work_item_spec(spec(tmp_path, text), default_base_branch=default)
 
 
 def test_crlf_spec_parses(tmp_path: Path) -> None:
@@ -504,7 +576,28 @@ def test_crlf_spec_parses(tmp_path: Path) -> None:
         (RFC_SPEC.replace("repo: jev-ios-bridge", "  repo: jev-ios-bridge", 1), "unsupported"),
         (RFC_SPEC.replace("repo: jev-ios-bridge", "- jev-ios-bridge", 1), "unsupported"),
         (RFC_SPEC.replace("repo: jev-ios-bridge", 'repo: "jev-ios-bridge', 1), "quotes"),
-        (RFC_SPEC.replace("repo: jev-ios-bridge", "repo: jev-ios-bridge'", 1), "slug"),
+        (RFC_SPEC.replace("repo: jev-ios-bridge", "repo: jev-ios-bridge'", 1), "quotes"),
+        (RFC_SPEC.replace(TITLE, 'title: "npm test" fails on "phase4"', 1), "after the closing"),
+        (RFC_SPEC.replace(TITLE, "title: 'it's broken'", 1), "after the closing"),
+        (RFC_SPEC.replace(TITLE, 'title: "bad \\q escape"', 1), "escape"),
+        (RFC_SPEC.replace(TITLE, 'title: "unterminated \\"', 1), "quotes"),
+        (RFC_SPEC.replace(TITLE, "title: nul\x00byte", 1), "NUL"),
+        (RFC_SPEC.replace(TITLE, 'title: ends with quote"', 1), "quotes"),
+        (RFC_SPEC.replace("base_branch: main", "base_branch: -main", 1), "base_branch"),
+        (RFC_SPEC.replace("base_branch: main", "base_branch: main dev", 1), "base_branch"),
+        (RFC_SPEC.replace(PATHS, "allowed_protected_paths: [[a]]", 1), "list"),
+        (RFC_SPEC.replace(PATHS, "allowed_protected_paths: [a] [b]", 1), "after"),
+        (RFC_SPEC.replace(PATHS, 'allowed_protected_paths: ["a", ]', 1), "empty"),
+        (RFC_SPEC.replace(PATHS, "allowed_protected_paths: [a, b", 1), "list"),
+        (RFC_SPEC.replace(PATHS, "allowed_protected_paths: [a]]", 1), "after"),
+        (RFC_SPEC.replace(PATHS, "allowed_protected_paths: [a[b]]", 1), "list"),
+        (RFC_SPEC.replace(PATHS, 'allowed_protected_paths: [a"b]', 1), "list"),
+        (RFC_SPEC.replace(PATHS, "allowed_protected_paths: ['a]", 1), "quotes"),
+        (RFC_SPEC.replace(PATHS, 'allowed_protected_paths: ["a" "b"]', 1), "list"),
+        (RFC_SPEC.replace(PATHS, "allowed_protected_paths: ['.']", 1), "repository-relative"),
+        (RFC_SPEC.replace(PATHS, "allowed_protected_paths: [./x]", 1), "repository-relative"),
+        (RFC_SPEC.replace(PATHS, 'allowed_protected_paths: [" x"]', 1), "repository-relative"),
+        (RFC_SPEC.replace(PATHS, "allowed_protected_paths:\n  - [a]", 1), "list"),
         (RFC_SPEC.replace("repo: jev-ios-bridge", 'repo: "', 1), "quotes"),
     ],
 )

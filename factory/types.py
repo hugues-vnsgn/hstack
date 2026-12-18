@@ -31,6 +31,8 @@ VALID_SANDBOX_ALLOW: frozenset[str] = frozenset(get_args(SandboxAllow))
 
 
 def vendor(model: str) -> Vendor:
+    if any(ch.isspace() for ch in model):
+        raise ValueError(f"model {model!r} must not contain whitespace")
     if model.startswith("claude-") and len(model) > len("claude-"):
         return "anthropic"
     if model.startswith("gemini-") and len(model) > len("gemini-"):
@@ -144,6 +146,14 @@ class BudgetsConfig:
     max_worker_timeout_s: int
 
     def __post_init__(self) -> None:
+        values = (
+            self.max_fix_rounds,
+            self.max_builder_turns,
+            self.max_builder_budget_usd,
+            self.max_worker_timeout_s,
+        )
+        if any(isinstance(value, bool) for value in values):
+            raise ValueError("budgets must be numbers, not bool")
         if self.max_fix_rounds < 0:
             raise ValueError("max_fix_rounds must be >= 0")
         if self.max_builder_turns <= 0:
