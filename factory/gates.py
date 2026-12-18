@@ -48,6 +48,15 @@ def _matches(path: str, patterns: Sequence[str]) -> bool:
     return any(pure.full_match(pattern) for pattern in patterns)
 
 
+def _protected(path: str, patterns: Sequence[str]) -> bool:
+    pure = PurePosixPath(path.lower())
+    return any(pure.full_match(pattern.lower()) for pattern in patterns)
+
+
+def _is_package_json(path: str) -> bool:
+    return PurePosixPath(path).name.lower() == "package.json"
+
+
 @dataclass(frozen=True, slots=True)
 class DiffEntry:
     status: str
@@ -76,13 +85,20 @@ def parse_name_status(raw: bytes) -> tuple[DiffEntry, ...]:
     return tuple(entries)
 
 
+def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate JSON object key")
+    return obj
+
+
 def _read_json_object(repo_dir: Path, sha: str, path: str) -> dict[str, Any] | None:
     proc = subprocess.run(_git(repo_dir, "show", f"{sha}:{path}"), capture_output=True)
     if proc.returncode != 0:
         return None
     try:
-        value = json.loads(proc.stdout)
-    except (UnicodeDecodeError, json.JSONDecodeError):
+        value = json.loads(proc.stdout, object_pairs_hook=_unique_keys)
+    except (UnicodeDecodeError, ValueError):
         return None
     return value if isinstance(value, dict) else None
 
@@ -96,20 +112,31 @@ def _package_json_violations(
     allowed: Sequence[str],
 ) -> list[DiffViolation]:
     rule = "protected_package_json_key"
-    target = entry.new_path or entry.path
-    base_obj = {} if entry.status == "A" else _read_json_object(repo_dir, base_sha, entry.path)
-    head_obj = {} if entry.status == "D" else _read_json_object(repo_dir, head_sha, target)
-    if base_obj is None or head_obj is None:
-        side = "base" if base_obj is None else "head"
-        detail = f"{side} blob is missing, invalid JSON, or not a JSON object; failing closed"
-        return [DiffViolation(target, entry.status, rule, detail)]
-    if all(_matches(path, allowed) for path in entry.touched):
-        return []
-    return [
-        DiffViolation(target, entry.status, rule, f"package.json key {key!r} changed")
-        for key in keys
-        if (key in base_obj) != (key in head_obj) or base_obj.get(key) != head_obj.get(key)
-    ]
+    kind = entry.status[0]
+    violations: list[DiffViolation] = []
+    for path in entry.touched:
+        if not _is_package_json(path):
+            continue
+        in_base = path == entry.path and kind not in ("A", "C")
+        in_head = path == (entry.new_path or entry.path) and kind != "D"
+        base_obj = _read_json_object(repo_dir, base_sha, path) if in_base else {}
+        head_obj = _read_json_object(repo_dir, head_sha, path) if in_head else {}
+        if base_obj is None or head_obj is None:
+            side = "base" if base_obj is None else "head"
+            detail = (
+                f"{side} blob is missing, invalid JSON, has duplicate keys, or is not a JSON "
+                "object; failing closed"
+            )
+            violations.append(DiffViolation(path, entry.status, rule, detail))
+            continue
+        if _matches(path, allowed):
+            continue
+        violations += [
+            DiffViolation(path, entry.status, rule, f"package.json key {key!r} changed")
+            for key in keys
+            if (key in base_obj) != (key in head_obj) or base_obj.get(key) != head_obj.get(key)
+        ]
+    return violations
 
 
 def run_diff_gate(
@@ -143,13 +170,13 @@ def run_diff_gate(
         DiffViolation(path, entry.status, "lockfile", "lockfile changes always fail DIFF_GATE")
         for entry in entries
         for path in entry.touched
-        if _matches(path, setup.lockfiles)
+        if _protected(path, setup.lockfiles)
     ]
     violations += [
         DiffViolation(path, entry.status, "protected_path", "path is protected")
         for entry in entries
         for path in entry.touched
-        if _matches(path, verification.protected_paths) and not _matches(path, allowed)
+        if _protected(path, verification.protected_paths) and not _matches(path, allowed)
     ]
     violations += [
         DiffViolation(
@@ -157,16 +184,15 @@ def run_diff_gate(
         )
         for entry in entries
         if entry.status[0] in _EXISTING_FILE_STATUS
-        and _matches(entry.path, verification.protected_existing_paths)
+        and _protected(entry.path, verification.protected_existing_paths)
         and not _matches(entry.path, allowed)
     ]
     keys = verification.protected_package_json_keys
     if keys:
         for entry in entries:
-            if any(PurePosixPath(path).name == "package.json" for path in entry.touched):
-                violations += _package_json_violations(
-                    repo_dir, base_sha, head_sha, entry, keys, allowed
-                )
+            violations += _package_json_violations(
+                repo_dir, base_sha, head_sha, entry, keys, allowed
+            )
     return DiffGateResult(not violations, changed, tuple(violations))
 
 
@@ -202,13 +228,12 @@ def build_sandbox_profile(
     lines = [
         "(version 1)",
         "(deny default)",
-        '(import "bsd.sb")',
+        '(import "system.sb")',
         "(allow process-exec)",
         "(allow process-fork)",
         "(allow signal (target self))",
         "(allow signal (target same-sandbox))",
         "(allow sysctl-read)",
-        "(allow mach-lookup)",
         '(deny mach-lookup (global-name "com.apple.SecurityServer"))',
         "(allow ipc-posix-shm*)",
         "(allow file-read*)",
@@ -242,6 +267,7 @@ def build_sandbox_profile(
 def build_tier1_env(toolchain_path: Path, tmp_dir: Path) -> dict[str, str]:
     if ":" in str(toolchain_path):
         raise ValueError(f"toolchain_path {toolchain_path} must not contain ':'")
+    tmp_dir = tmp_dir.resolve()
     home = tmp_dir / "home"
     home.mkdir(parents=True, exist_ok=True)
     return {
@@ -285,8 +311,11 @@ def _run_group(
         try:
             out, err = proc.communicate(timeout=timeout_s)
         except subprocess.TimeoutExpired:
-            with contextlib.suppress(ProcessLookupError):
+            try:
                 os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                with contextlib.suppress(ProcessLookupError):
+                    proc.kill()
             try:
                 out, err = proc.communicate(timeout=_REAP_TIMEOUT_S)
             except subprocess.TimeoutExpired:
@@ -352,17 +381,30 @@ def parse_failed_test_files(output: str, repo_dir: Path) -> tuple[str, ...]:
     return tuple(found)
 
 
+def _is_npm_test(args: tuple[str, ...]) -> bool:
+    if args[:1] == ("test",):
+        return True
+    return args[:1] == ("run",) and len(args) > 1 and (
+        args[1] == "test" or args[1].startswith("test:")
+    )
+
+
 def _rerun_command(
     tier1_dir: Path, command: tuple[str, ...], files: tuple[str, ...]
 ) -> tuple[str, ...] | None:
-    tsx = tier1_dir / "node_modules" / ".bin" / "tsx"
-    if tsx.exists():
-        return (str(tsx), "--test", *files)
-    name = Path(command[0]).name if command else ""
-    if name == "node":
-        return (command[0], "--test", *files)
+    if not command or not files:
+        return None
+    safe = tuple(f"./{path}" if path.startswith("-") else path for path in files)
+    name, args = Path(command[0]).name, command[1:]
+    if name == "npm" and _is_npm_test(args):
+        tsx = tier1_dir / "node_modules" / ".bin" / "tsx"
+        return (str(tsx), "--test", *safe) if tsx.is_file() else None
+    if name in ("tsx", "node") and "--test" in args:
+        return (command[0], "--test", *safe)
     if name == "pytest":
-        return (command[0], *files)
+        return (command[0], "--", *safe)
+    if name.startswith("python") and args[:2] == ("-m", "pytest"):
+        return (command[0], "-m", "pytest", "--", *safe)
     return None
 
 
@@ -460,7 +502,6 @@ _PROBE_TIMEOUT_S = 20
 _SECURITY = "/usr/bin/security"
 _GH_SERVICE = "gh:github.com"
 _CLAUDE_SERVICE = "Claude Code-credentials"
-_WRITE_PROBE_NAME = ".hstack_sandbox_probe"
 
 
 def _keychain_items() -> frozenset[tuple[str, str | None]]:
@@ -519,18 +560,24 @@ class _Prober:
         eperm = _EPERM in done.stderr
         return _ProbeOutcome(done.exit_code, len(done.stdout), eperm, done.timed_out)
 
-    def blocked(self, name: str, argv: Sequence[str], note: str = "") -> SandboxCheckResult:
+    def blocked(
+        self, name: str, argv: Sequence[str], note: str = "", require_eperm: bool = False
+    ) -> SandboxCheckResult:
         outcome = self.run(argv)
-        return SandboxCheckResult(name, outcome.blocked, outcome.describe(note))
+        passed = outcome.blocked and (outcome.eperm or not require_eperm)
+        return SandboxCheckResult(name, passed, outcome.describe(note))
 
-    def write_blocked(self, name: str, target: Path) -> SandboxCheckResult:
+    def write_blocked(
+        self, name: str, target: Path, require_eperm: bool = False
+    ) -> SandboxCheckResult:
         existed = target.exists()
-        outcome = self.run(["/usr/bin/touch", str(target)])
+        outcome = self.run(["/bin/sh", "-c", ': >> "$1"', "sh", str(target)])
         created = not existed and target.exists()
         if created:
             target.unlink()
         note = " file_created=True" if created else ""
-        return SandboxCheckResult(name, outcome.blocked and not created, outcome.describe(note))
+        passed = outcome.blocked and not created and (outcome.eperm or not require_eperm)
+        return SandboxCheckResult(name, passed, outcome.describe(note))
 
 
 def _host_note(items: frozenset[tuple[str, str | None]], service: str, account: str | None) -> str:
@@ -586,18 +633,28 @@ def verify_sandbox_hard_gate(
         checks.append(
             SandboxCheckResult("keychain_git_credential", outcome.blocked, outcome.describe())
         )
-        for name, reader, target in (
-            ("read_npmrc", "/bin/cat", home / ".npmrc"),
-            ("read_ssh", "/bin/ls", home / ".ssh"),
+        encoding = home / ".CFUserTextEncoding"
+        for name, reader, target, require_eperm in (
+            ("read_npmrc", "/bin/cat", home / ".npmrc", False),
+            ("read_ssh", "/bin/ls", home / ".ssh", False),
+            ("read_cfusertextencoding", "/bin/cat", encoding, True),
+            ("stat_home_entry", "/usr/bin/stat", home / "Library", True),
         ):
             note = f" host_target={'present' if target.exists() else 'absent'}"
-            checks.append(prober.blocked(name, [reader, str(target)], note))
+            checks.append(prober.blocked(name, [reader, str(target)], note, require_eperm))
+        checks.append(prober.write_blocked("write_cfusertextencoding", encoding, True))
+        probe_name = f".hstack_sandbox_probe-{uuid.uuid4().hex}"
         for name, directory in (
             ("write_opt_homebrew_bin", Path("/opt/homebrew/bin")),
             ("write_launch_agents", home / "Library" / "LaunchAgents"),
             ("write_local_bin", home / ".local" / "bin"),
+            ("write_home", home),
         ):
-            checks.append(prober.write_blocked(name, directory / _WRITE_PROBE_NAME))
+            checks.append(prober.write_blocked(name, directory / probe_name))
+        checks.append(prober.blocked("pasteboard_read", ["/usr/bin/pbpaste"]))
+        checks.append(
+            prober.blocked("launchservices_open", ["/usr/bin/open", "-Ra", "Calculator"])
+        )
         checks.append(
             prober.blocked(
                 "tcp_connect_1_1_1_1_443",
@@ -607,8 +664,9 @@ def verify_sandbox_hard_gate(
         if "localhost" in sandbox_allow:
             checks.append(_loopback_check(prober))
         if "private_tmp_write" not in sandbox_allow:
-            target = Path("/private/tmp") / f"{_WRITE_PROBE_NAME}-{uuid.uuid4().hex}"
-            checks.append(prober.write_blocked("write_private_tmp", target))
+            checks.append(
+                prober.write_blocked("write_private_tmp", Path("/private/tmp") / probe_name)
+            )
     return tuple(checks)
 
 
@@ -625,7 +683,8 @@ def _loopback_check(prober: _Prober) -> SandboxCheckResult:
     port = _free_loopback_port()
     script = (
         f"/usr/bin/nc -l 127.0.0.1 {port} >/dev/null 2>&1 & p=$!; i=0; "
-        f"while [ $i -lt 50 ]; do /usr/bin/nc -z 127.0.0.1 {port} && exit 0; "
+        f"while [ $i -lt 50 ]; do /usr/bin/nc -z 127.0.0.1 {port} && "
+        "{ kill $p 2>/dev/null || true; exit 0; }; "
         "/bin/sleep 0.1; i=$((i+1)); done; kill $p; exit 1"
     )
     outcome = prober.run(["/bin/sh", "-c", script])
