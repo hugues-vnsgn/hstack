@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import signal
 import subprocess
@@ -1010,6 +1011,82 @@ def test_redact_secrets_stays_linear_after_a_secret_key(text: str) -> None:
     started = time.monotonic()
     redact_secrets(text)
     assert time.monotonic() - started < 5
+
+
+@pytest.mark.parametrize(
+    ("document", "expected"),
+    [
+        (
+            {"token": {"access": "abc", "refresh": "xyz"}, "n": 1},
+            {"token": "[REDACTED]", "n": 1},
+        ),
+        ({"api_key": ["k1", "k2"], "n": 1}, {"api_key": "[REDACTED]", "n": 1}),
+        (
+            {"a": {"client_secret": {"x": [1, {"y": "z}]z"}]}}, "b": [2]},
+            {"a": {"client_secret": "[REDACTED]"}, "b": [2]},
+        ),
+        (
+            {"password": [], "token": {}, "ok": True},
+            {"password": "[REDACTED]", "token": "[REDACTED]", "ok": True},
+        ),
+        (
+            {"result": json.dumps({"token": {"a": "x}y", "b": ["q"]}, "n": 1})},
+            {"result": json.dumps({"token": "[REDACTED]", "n": 1})},
+        ),
+    ],
+)
+@pytest.mark.parametrize("indent", [None, 2])
+def test_redact_secrets_masks_nested_values_under_secret_keys(
+    document: dict[str, Any], expected: dict[str, Any], indent: int | None
+) -> None:
+    redacted = redact_secrets(json.dumps(document, indent=indent))
+    assert json.loads(redacted) == expected
+    assert redact_secrets(redacted) == redacted
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("{'token': {'a': 'b'}, 'n': 1}", "{'token': '[REDACTED]', 'n': 1}"),
+        ("token={a: [1, 2]} next", "token=[REDACTED] next"),
+        ("run --api-key [k1 k2] --verbose", "run --api-key [REDACTED] --verbose"),
+        ('{"token": {"access": "abc", "refresh": "xyz"', '{"token": "[REDACTED]"'),
+        ("password: [ abc\nxyz", "password: [REDACTED]"),
+        ('{"token": ' + "[" * 20 + '"abc"' + "]" * 20 + ', "n": 1}', '{"token": "[REDACTED]"'),
+    ],
+)
+def test_redact_secrets_masks_nested_values_and_fails_closed_when_unbalanced(
+    text: str, expected: str
+) -> None:
+    assert redact_secrets(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"token": ' + "[" * 200_000,
+        '{"token": ' + "{" * 200_000,
+        '{"token": ' + "[" * 100_000 + "]" * 100_000 + "}",
+        '{"token": [' + '"a",' * 50_000 + '"a"]}',
+        '{"token": [' + '"a",' * 50_000,
+        '{"token": [' * 18_000,
+        '{"token": [' + '{"a":1},' * 25_000 + "{}]}",
+        '{"token": ' + "[[]," * 50_000 + "]}",
+        '{"token": [' + '\\"' * 100_000,
+        '{"token": [\\"' + "a" * 200_000,
+        '{"token": ["' + "a" * 200_000,
+        "{'token': [" + "'\\'" * 66_000,
+    ],
+)
+def test_redact_secrets_masks_nested_values_in_linear_time(text: str) -> None:
+    assert len(text) >= 198_000
+    best = math.inf
+    for _ in range(5):
+        started = time.perf_counter()
+        redacted = redact_secrets(text)
+        best = min(best, time.perf_counter() - started)
+    assert "[REDACTED]" in redacted
+    assert best <= 0.02
 
 
 def test_redact_secrets_masks_every_family_in_one_log() -> None:

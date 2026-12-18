@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 from typing import IO, Any
 from urllib.parse import unquote
 
+from factory.drivers import redact_secrets
 from factory.types import (
     VALID_SANDBOX_ALLOW,
     CommandResult,
@@ -414,7 +415,7 @@ def _describe(result: CommandResult) -> str:
 
 
 def _tail(result: CommandResult) -> str:
-    combined = (result.stdout + result.stderr).strip()
+    combined = redact_secrets(result.stdout + result.stderr).strip()
     return combined[-_SUMMARY_TAIL_CHARS:]
 
 
@@ -469,7 +470,7 @@ def _tier1_result(
     if passed and reruns:
         head += f" ({len(reruns)} file(s) passed only on 1x flake rerun)"
     summary = "\n".join([head, *(f"- {line}" for line in lines)])
-    return Tier1Result(passed, tuple(results), tuple(reruns), summary)
+    return Tier1Result(passed, tuple(results), tuple(reruns), redact_secrets(summary))
 
 
 @dataclass(frozen=True, slots=True)

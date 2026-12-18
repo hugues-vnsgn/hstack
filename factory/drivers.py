@@ -78,17 +78,39 @@ _PLAN_COMMAND = {"name": "plan", "type": "system"}
 _MASK = "[REDACTED]"
 _QUOTES = ('\\"', '"', "'")
 _UNMASKED = r"""(?!(?:\\"|["'])?(?:\[REDACTED\]|(?:bearer|basic)\s))"""
+_ESCAPED_STRING = r'\\"(?:\\\\(?:\\.|[^"\\\r\n])|\\[^"\\\r\n]|[^"\\\r\n])*+\\"'
+_NESTED_ATOM = (
+    r"""[^{}\[\]"'\\]++"""
+    r'|"(?:[^"\\]|\\[\s\S])*+"'
+    r"|'(?:[^'\\]|\\[\s\S])*+'"
+    rf"|{_ESCAPED_STRING}"
+    r"|\\[\s\S]"
+)
+_NESTED_DEPTH = 16
+
+
+def _nested(depth: int) -> str:
+    inner = _NESTED_ATOM if depth == 1 else f"{_NESTED_ATOM}|{_nested(depth - 1)}"
+    return rf"[{{\[](?:{inner})*+[}}\]]"
+
+
 _SECRET_VALUE = (
-    r'("(?:\\.|[^"\\\r\n])*"'
+    rf"({_nested(_NESTED_DEPTH)}"
+    r"|[{\[][\s\S]*+"
+    r'|"(?:\\.|[^"\\\r\n])*"'
     r"|'(?:\\.|[^'\\\r\n])*'"
-    r'|\\"(?:\\\\(?:\\.|[^"\\\r\n])|\\[^"\\\r\n]|[^"\\\r\n])*\\"'
+    rf"|{_ESCAPED_STRING}"
     r"""|(?!(?:null|true|false)\b)(?:[^\s"'&,;\\]|\\[^"'\s])+)"""
 )
 
 
 def _mask_value(match: re.Match[str]) -> str:
     prefix, value = match.groups()
-    quote = next((q for q in _QUOTES if value.startswith(q)), "")
+    if value.startswith(("{", "[")):
+        key = prefix.rstrip().rstrip(":=").rstrip()
+        quote = next((q for q in _QUOTES if key.endswith(q)), "")
+    else:
+        quote = next((q for q in _QUOTES if value.startswith(q)), "")
     return f"{prefix}{quote}{_MASK}{quote}"
 
 
