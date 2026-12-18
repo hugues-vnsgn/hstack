@@ -5,3 +5,8 @@ docs/planning/
 skills-lock.json
 .claude/
 .agents/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/

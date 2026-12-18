@@ -13,6 +13,10 @@ run python3 scripts/check_core.py
 run python3 scripts/upstream-diff.py check
 run python3 scripts/check_whitespace.py
 run python3 scripts/check_docs.py
+export UV_PROJECT_ENVIRONMENT="${UV_PROJECT_ENVIRONMENT:-${XDG_CACHE_HOME:-$HOME/.cache}/hstack-factory-venv}"
+run uv run --group dev ruff check factory tests
+run uv run --group dev mypy --strict factory tests
+run uv run --group dev pytest tests
 if [ -n "$failed" ]; then
   echo "FAILED:$failed" >&2
   exit 1

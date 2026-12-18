@@ -1,0 +1,247 @@
+from dataclasses import FrozenInstanceError
+
+import pytest
+
+from factory.types import (
+    DRIVER_VENDOR,
+    VALID_SANDBOX_ALLOW,
+    VALID_TRANSITIONS,
+    BudgetsConfig,
+    DriversConfig,
+    RunState,
+    can_transition,
+    vendor,
+)
+
+S = RunState
+
+RFC_EDGES = {
+    (S.INTAKE, S.BASELINE_CHECKING),
+    (S.BASELINE_CHECKING, S.EXECUTING),
+    (S.BASELINE_CHECKING, S.BLOCKED_BASELINE),
+    (S.EXECUTING, S.DIFF_GATE),
+    (S.EXECUTING, S.BLOCKED_BUILDER_QUOTA),
+    (S.EXECUTING, S.BLOCKED_CIRCUIT_BREAKER),
+    (S.EXECUTING, S.FAILED_WORKER),
+    (S.BLOCKED_BUILDER_QUOTA, S.EXECUTING),
+    (S.DIFF_GATE, S.TIER1_CHECKING),
+    (S.DIFF_GATE, S.BLOCKED_DIFF_GATE),
+    (S.TIER1_CHECKING, S.TIER3_REVIEWING),
+    (S.TIER1_CHECKING, S.EXECUTING),
+    (S.TIER1_CHECKING, S.BLOCKED_CIRCUIT_BREAKER),
+    (S.TIER3_REVIEWING, S.VERIFIED),
+    (S.TIER3_REVIEWING, S.EXECUTING),
+    (S.TIER3_REVIEWING, S.BLOCKED_CIRCUIT_BREAKER),
+    (S.TIER3_REVIEWING, S.BLOCKED_VERIFIER_UNAVAILABLE),
+    (S.BLOCKED_VERIFIER_UNAVAILABLE, S.TIER3_REVIEWING),
+    (S.BLOCKED_VERIFIER_UNAVAILABLE, S.VERIFIED),
+    (S.VERIFIED, S.PR_OPENED),
+    (S.PR_OPENED, S.BLOCKED_PR_DRIFTED),
+    (S.PR_OPENED, S.MERGED),
+    (S.PR_OPENED, S.ABORTED),
+}
+
+
+def drivers(
+    builder: tuple[str, str] = ("claude", "claude-opus-5-5"),
+    verifier: tuple[str, str] = ("agy", "gemini-4-neon"),
+) -> DriversConfig:
+    return DriversConfig(
+        builder_driver=builder[0],  # type: ignore[arg-type]
+        builder_model=builder[1],
+        builder_effort="high",
+        verifier_driver=verifier[0],  # type: ignore[arg-type]
+        verifier_model=verifier[1],
+        verifier_effort="high",
+    )
+
+
+@pytest.mark.parametrize(
+    ("model", "expected"),
+    [
+        ("claude-opus-5-5", "anthropic"),
+        ("claude-haiku-5-5", "anthropic"),
+        ("gemini-4-neon", "google"),
+        ("gemini-4-neon-high", "google"),
+    ],
+)
+def test_vendor_derives_from_lowercase_prefix(model: str, expected: str) -> None:
+    assert vendor(model) == expected
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        "Claude-opus-5-5",
+        "CLAUDE-opus",
+        "Gemini-4-neon",
+        "gpt-6",
+        "opus",
+        "claude",
+        "claude-",
+        "gemini-",
+        " claude-opus-5-5",
+        "",
+        "anthropic/claude-opus",
+    ],
+)
+def test_vendor_rejects_anything_else(model: str) -> None:
+    with pytest.raises(ValueError):
+        vendor(model)
+
+
+def test_driver_vendor_mapping() -> None:
+    assert dict(DRIVER_VENDOR) == {"claude": "anthropic", "agy": "google"}
+
+
+def test_sandbox_allow_inventory() -> None:
+    assert {
+        "localhost",
+        "tmpdir_unix_sockets",
+        "private_tmp_write",
+        "bin_ps_no_sandbox",
+    } == VALID_SANDBOX_ALLOW
+
+
+def test_run_state_has_exactly_the_seventeen_rfc_states() -> None:
+    assert [state.value for state in RunState] == [
+        "INTAKE",
+        "BASELINE_CHECKING",
+        "EXECUTING",
+        "DIFF_GATE",
+        "TIER1_CHECKING",
+        "TIER3_REVIEWING",
+        "VERIFIED",
+        "PR_OPENED",
+        "MERGED",
+        "BLOCKED_BASELINE",
+        "BLOCKED_BUILDER_QUOTA",
+        "BLOCKED_DIFF_GATE",
+        "BLOCKED_CIRCUIT_BREAKER",
+        "BLOCKED_VERIFIER_UNAVAILABLE",
+        "BLOCKED_PR_DRIFTED",
+        "FAILED_WORKER",
+        "ABORTED",
+    ]
+    assert RunState("VERIFIED") is RunState.VERIFIED
+    assert RunState.MERGED == "MERGED"
+
+
+def test_transition_table_covers_every_state() -> None:
+    assert set(VALID_TRANSITIONS) == set(RunState)
+
+
+def test_transition_table_is_exactly_the_rfc_graph() -> None:
+    edges = {(src, dst) for src, targets in VALID_TRANSITIONS.items() for dst in targets}
+    assert edges == RFC_EDGES
+
+
+def test_can_transition_matches_graph_for_every_pair() -> None:
+    for src in RunState:
+        for dst in RunState:
+            assert can_transition(src, dst) == ((src, dst) in RFC_EDGES)
+
+
+@pytest.mark.parametrize(
+    ("src", "dst"),
+    [
+        (S.EXECUTING, S.VERIFIED),
+        (S.INTAKE, S.MERGED),
+        (S.INTAKE, S.EXECUTING),
+        (S.DIFF_GATE, S.TIER3_REVIEWING),
+        (S.TIER1_CHECKING, S.VERIFIED),
+        (S.VERIFIED, S.MERGED),
+        (S.BLOCKED_DIFF_GATE, S.TIER1_CHECKING),
+        (S.MERGED, S.PR_OPENED),
+        (S.ABORTED, S.INTAKE),
+        (S.VERIFIED, S.VERIFIED),
+    ],
+)
+def test_illegal_transitions_are_rejected(src: RunState, dst: RunState) -> None:
+    assert not can_transition(src, dst)
+
+
+@pytest.mark.parametrize(
+    "terminal",
+    [
+        S.MERGED,
+        S.ABORTED,
+        S.FAILED_WORKER,
+        S.BLOCKED_BASELINE,
+        S.BLOCKED_DIFF_GATE,
+        S.BLOCKED_CIRCUIT_BREAKER,
+        S.BLOCKED_PR_DRIFTED,
+    ],
+)
+def test_terminal_states_have_no_exit(terminal: RunState) -> None:
+    assert VALID_TRANSITIONS[terminal] == frozenset()
+
+
+def test_drivers_config_accepts_cross_vendor_pair() -> None:
+    config = drivers()
+    assert config.builder_vendor == "anthropic"
+    assert config.verifier_vendor == "google"
+
+
+def test_drivers_config_accepts_reversed_cross_vendor_pair() -> None:
+    config = drivers(builder=("agy", "gemini-4-neon"), verifier=("claude", "claude-opus-5-5"))
+    assert (config.builder_vendor, config.verifier_vendor) == ("google", "anthropic")
+
+
+@pytest.mark.parametrize(
+    ("builder", "verifier"),
+    [
+        (("claude", "claude-opus-5-5"), ("claude", "claude-sonnet-5-5")),
+        (("agy", "gemini-4-neon"), ("agy", "gemini-4-carbon")),
+    ],
+)
+def test_drivers_config_rejects_same_vendor(
+    builder: tuple[str, str], verifier: tuple[str, str]
+) -> None:
+    with pytest.raises(ValueError, match="cross-vendor"):
+        drivers(builder=builder, verifier=verifier)
+
+
+@pytest.mark.parametrize(
+    ("builder", "verifier"),
+    [
+        (("claude", "gemini-4-neon"), ("agy", "gemini-4-carbon")),
+        (("claude", "claude-opus-5-5"), ("agy", "claude-sonnet-5-5")),
+        (("agy", "claude-opus-5-5"), ("claude", "claude-sonnet-5-5")),
+        (("claude", "Claude-opus-5-5"), ("agy", "gemini-4-neon")),
+    ],
+)
+def test_drivers_config_rejects_driver_model_mismatch(
+    builder: tuple[str, str], verifier: tuple[str, str]
+) -> None:
+    with pytest.raises(ValueError):
+        drivers(builder=builder, verifier=verifier)
+
+
+def test_drivers_config_is_frozen() -> None:
+    config = drivers()
+    with pytest.raises(FrozenInstanceError):
+        config.builder_model = "claude-haiku-5-5"  # type: ignore[misc]
+
+
+def test_budgets_config_accepts_zero_fix_rounds() -> None:
+    assert BudgetsConfig(0, 1, 0.5, 1).max_fix_rounds == 0
+
+
+@pytest.mark.parametrize(
+    ("rounds", "turns", "budget", "timeout"),
+    [
+        (-1, 30, 5.0, 600),
+        (2, 0, 5.0, 600),
+        (2, 30, 0.0, 600),
+        (2, 30, -1.0, 600),
+        (2, 30, float("inf"), 600),
+        (2, 30, float("nan"), 600),
+        (2, 30, 5.0, 0),
+    ],
+)
+def test_budgets_config_rejects_out_of_range(
+    rounds: int, turns: int, budget: float, timeout: int
+) -> None:
+    with pytest.raises(ValueError):
+        BudgetsConfig(rounds, turns, budget, timeout)

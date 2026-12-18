@@ -1,0 +1,361 @@
+import hashlib
+import math
+import os
+import re
+import tomllib
+from collections.abc import Callable, Mapping
+from pathlib import Path, PurePosixPath
+from typing import cast
+
+from factory.types import (
+    VALID_DRIVERS,
+    VALID_EFFORTS,
+    VALID_SANDBOX_ALLOW,
+    BudgetsConfig,
+    DriverName,
+    DriversConfig,
+    EffortLevel,
+    RepoConfig,
+    SandboxAllow,
+    SetupConfig,
+    VerificationConfig,
+    WorkItemSpec,
+)
+
+SLUG = re.compile(r"[a-z0-9]+(?:[-_][a-z0-9]+)*")
+
+_TOP_KEYS = frozenset(
+    {
+        "repo_id",
+        "repo_path",
+        "default_base_branch",
+        "forge_account",
+        "toolchain_path",
+        "drivers",
+        "budgets",
+        "setup",
+        "verification",
+    }
+)
+_DRIVERS_KEYS = frozenset(
+    {
+        "builder_driver",
+        "builder_model",
+        "builder_effort",
+        "verifier_driver",
+        "verifier_model",
+        "verifier_effort",
+    }
+)
+_BUDGETS_KEYS = frozenset(
+    {"max_fix_rounds", "max_builder_turns", "max_builder_budget_usd", "max_worker_timeout_s"}
+)
+_SETUP_KEYS = frozenset({"deps_cache_dir", "lockfiles", "install_commands"})
+_VERIFICATION_KEYS = frozenset(
+    {
+        "tier1_commands",
+        "protected_paths",
+        "protected_existing_paths",
+        "protected_package_json_keys",
+        "sandbox_allow",
+    }
+)
+
+_SPEC_REQUIRED = frozenset({"id", "repo", "title"})
+_SPEC_KEYS = _SPEC_REQUIRED | {"base_branch", "allowed_protected_paths"}
+_SPEC_LIST_KEYS = frozenset({"allowed_protected_paths"})
+_FENCE = "---"
+_SPEC_KEY_LINE = re.compile(r"([a-z_]+):(?:[ \t]+(.*))?")
+_SPEC_ITEM_LINE = re.compile(r"[ \t]*-[ \t]+(.*)")
+
+
+class ConfigError(ValueError):
+    pass
+
+
+def default_hstack_home() -> Path:
+    configured = os.environ.get("HSTACK_HOME", "")
+    return Path(configured) if configured else Path.home() / ".hstack"
+
+
+def _table(data: Mapping[str, object], keys: frozenset[str], where: str) -> Mapping[str, object]:
+    missing = keys - data.keys()
+    unknown = data.keys() - keys
+    if missing:
+        raise ConfigError(f"{where}: missing key(s) {', '.join(sorted(missing))}")
+    if unknown:
+        raise ConfigError(f"{where}: unknown key(s) {', '.join(sorted(unknown))}")
+    return data
+
+
+def _sub_table(data: Mapping[str, object], key: str, keys: frozenset[str]) -> Mapping[str, object]:
+    value = data[key]
+    if not isinstance(value, dict):
+        raise ConfigError(f"[{key}] must be a table")
+    return _table(cast(dict[str, object], value), keys, f"[{key}]")
+
+
+def _string(value: object, where: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ConfigError(f"{where} must be a non-empty string")
+    return value
+
+
+def _slug(value: object, where: str) -> str:
+    text = _string(value, where)
+    if not SLUG.fullmatch(text):
+        raise ConfigError(f"{where} must be a lowercase slug, got {text!r}")
+    return text
+
+
+def _choice(value: object, allowed: frozenset[str], where: str) -> str:
+    text = _string(value, where)
+    if text not in allowed:
+        raise ConfigError(f"{where} must be one of {', '.join(sorted(allowed))}, got {text!r}")
+    return text
+
+
+def _absolute_path(value: object, where: str) -> Path:
+    path = Path(_string(value, where)).expanduser()
+    if not path.is_absolute():
+        raise ConfigError(f"{where} must be an absolute path, got {str(path)!r}")
+    return path
+
+
+def _relative_path(value: object, where: str) -> str:
+    text = _string(value, where)
+    path = PurePosixPath(text)
+    if path.is_absolute() or ".." in path.parts or "\\" in text:
+        raise ConfigError(f"{where} must be a repository-relative path, got {text!r}")
+    return text
+
+
+def _int(value: object, where: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ConfigError(f"{where} must be an integer")
+    return value
+
+
+def _number(value: object, where: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ConfigError(f"{where} must be a number")
+    if not math.isfinite(value):
+        raise ConfigError(f"{where} must be finite")
+    return float(value)
+
+
+def _list[T](value: object, where: str, item: Callable[[object, str], T]) -> tuple[T, ...]:
+    if not isinstance(value, list):
+        raise ConfigError(f"{where} must be a list")
+    return tuple(item(element, f"{where}[{index}]") for index, element in enumerate(value))
+
+
+def _command(value: object, where: str) -> tuple[str, ...]:
+    command = _list(value, where, _string)
+    if not command:
+        raise ConfigError(f"{where} must be a non-empty command")
+    return command
+
+
+def _sandbox_allow(value: object, where: str) -> SandboxAllow:
+    return cast(SandboxAllow, _choice(value, VALID_SANDBOX_ALLOW, where))
+
+
+def _drivers(data: Mapping[str, object]) -> DriversConfig:
+    table = _sub_table(data, "drivers", _DRIVERS_KEYS)
+    try:
+        return DriversConfig(
+            builder_driver=cast(
+                DriverName, _choice(table["builder_driver"], VALID_DRIVERS, "builder_driver")
+            ),
+            builder_model=_string(table["builder_model"], "builder_model"),
+            builder_effort=cast(
+                EffortLevel, _choice(table["builder_effort"], VALID_EFFORTS, "builder_effort")
+            ),
+            verifier_driver=cast(
+                DriverName, _choice(table["verifier_driver"], VALID_DRIVERS, "verifier_driver")
+            ),
+            verifier_model=_string(table["verifier_model"], "verifier_model"),
+            verifier_effort=cast(
+                EffortLevel, _choice(table["verifier_effort"], VALID_EFFORTS, "verifier_effort")
+            ),
+        )
+    except ConfigError:
+        raise
+    except ValueError as exc:
+        raise ConfigError(f"[drivers]: {exc}") from exc
+
+
+def _budgets(data: Mapping[str, object]) -> BudgetsConfig:
+    table = _sub_table(data, "budgets", _BUDGETS_KEYS)
+    try:
+        return BudgetsConfig(
+            max_fix_rounds=_int(table["max_fix_rounds"], "max_fix_rounds"),
+            max_builder_turns=_int(table["max_builder_turns"], "max_builder_turns"),
+            max_builder_budget_usd=_number(
+                table["max_builder_budget_usd"], "max_builder_budget_usd"
+            ),
+            max_worker_timeout_s=_int(table["max_worker_timeout_s"], "max_worker_timeout_s"),
+        )
+    except ConfigError:
+        raise
+    except ValueError as exc:
+        raise ConfigError(f"[budgets]: {exc}") from exc
+
+
+def _setup(data: Mapping[str, object]) -> SetupConfig:
+    table = _sub_table(data, "setup", _SETUP_KEYS)
+    return SetupConfig(
+        deps_cache_dir=_absolute_path(table["deps_cache_dir"], "deps_cache_dir"),
+        lockfiles=_list(table["lockfiles"], "lockfiles", _relative_path),
+        install_commands=_list(table["install_commands"], "install_commands", _command),
+    )
+
+
+def _verification(data: Mapping[str, object]) -> VerificationConfig:
+    table = _sub_table(data, "verification", _VERIFICATION_KEYS)
+    tier1_commands = _list(table["tier1_commands"], "tier1_commands", _command)
+    if not tier1_commands:
+        raise ConfigError("tier1_commands must list at least one command")
+    return VerificationConfig(
+        tier1_commands=tier1_commands,
+        protected_paths=_list(table["protected_paths"], "protected_paths", _relative_path),
+        protected_existing_paths=_list(
+            table["protected_existing_paths"], "protected_existing_paths", _relative_path
+        ),
+        protected_package_json_keys=_list(
+            table["protected_package_json_keys"], "protected_package_json_keys", _string
+        ),
+        sandbox_allow=_list(table["sandbox_allow"], "sandbox_allow", _sandbox_allow),
+    )
+
+
+def load_repo_config(path: Path) -> RepoConfig:
+    try:
+        with path.open("rb") as handle:
+            raw = tomllib.load(handle)
+    except OSError as exc:
+        raise ConfigError(f"{path}: cannot read repo config: {exc}") from exc
+    except tomllib.TOMLDecodeError as exc:
+        raise ConfigError(f"{path}: invalid TOML: {exc}") from exc
+    try:
+        data = _table(raw, _TOP_KEYS, "repo config")
+        return RepoConfig(
+            repo_id=_slug(data["repo_id"], "repo_id"),
+            repo_path=_absolute_path(data["repo_path"], "repo_path"),
+            default_base_branch=_string(data["default_base_branch"], "default_base_branch"),
+            forge_account=_string(data["forge_account"], "forge_account"),
+            toolchain_path=_absolute_path(data["toolchain_path"], "toolchain_path"),
+            drivers=_drivers(data),
+            budgets=_budgets(data),
+            setup=_setup(data),
+            verification=_verification(data),
+        )
+    except ConfigError as exc:
+        raise ConfigError(f"{path}: {exc}") from exc
+
+
+def resolve_repo_config(repo_id: str, hstack_home: Path | None = None) -> RepoConfig:
+    if not SLUG.fullmatch(repo_id):
+        raise ConfigError(f"repo id must be a lowercase slug, got {repo_id!r}")
+    path = (hstack_home or default_hstack_home()) / "repos" / f"{repo_id}.toml"
+    config = load_repo_config(path)
+    if config.repo_id != repo_id:
+        raise ConfigError(f"{path}: repo_id {config.repo_id!r} does not match file name")
+    return config
+
+
+def _unquote(text: str, where: str) -> str:
+    quoted = text[:1] in ("'", '"')
+    if quoted and (len(text) < 2 or text[-1] != text[0]):
+        raise ConfigError(f"{where}: unbalanced quotes")
+    if quoted:
+        text = text[1:-1]
+    if not text.strip():
+        raise ConfigError(f"{where} must not be empty")
+    return text
+
+
+def _inline_list(text: str, where: str) -> list[str]:
+    inner = text[1:-1].strip()
+    if not inner:
+        return []
+    return [_unquote(item.strip(), where) for item in inner.split(",")]
+
+
+def _frontmatter(lines: list[str], where: str) -> tuple[dict[str, str], dict[str, list[str]]]:
+    scalars: dict[str, str] = {}
+    lists: dict[str, list[str]] = {}
+    block: list[str] | None = None
+    for number, line in enumerate(lines, 2):
+        at = f"{where}:{number}"
+        item = _SPEC_ITEM_LINE.fullmatch(line)
+        if item and block is not None:
+            block.append(_unquote(item.group(1).strip(), at))
+            continue
+        if not line.strip():
+            continue
+        match = _SPEC_KEY_LINE.fullmatch(line)
+        if not match:
+            raise ConfigError(f"{at}: unsupported frontmatter line {line!r}")
+        key, value = match.group(1), (match.group(2) or "").strip()
+        if key not in _SPEC_KEYS:
+            raise ConfigError(f"{at}: unknown frontmatter key {key!r}")
+        if key in scalars or key in lists:
+            raise ConfigError(f"{at}: duplicate frontmatter key {key!r}")
+        block = None
+        if key in _SPEC_LIST_KEYS:
+            if not value:
+                block = lists[key] = []
+            elif value.startswith("[") and value.endswith("]"):
+                lists[key] = _inline_list(value, at)
+            else:
+                raise ConfigError(f"{at}: {key} must be a list")
+        elif not value:
+            raise ConfigError(f"{at}: {key} must not be empty")
+        else:
+            scalars[key] = _unquote(value, at)
+    return scalars, lists
+
+
+def load_work_item_spec(path: Path, default_base_branch: str | None = None) -> WorkItemSpec:
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        raise ConfigError(f"{path}: cannot read spec: {exc}") from exc
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ConfigError(f"{path}: spec is not UTF-8: {exc}") from exc
+    lines = text.splitlines(keepends=True)
+    if not lines or lines[0].rstrip("\r\n") != _FENCE:
+        raise ConfigError(f"{path}: spec must start with a '---' frontmatter line")
+    closing = next(
+        (index for index, line in enumerate(lines[1:], 1) if line.rstrip("\r\n") == _FENCE),
+        None,
+    )
+    if closing is None:
+        raise ConfigError(f"{path}: frontmatter is not closed with '---'")
+    scalars, lists = _frontmatter([line.rstrip("\r\n") for line in lines[1:closing]], str(path))
+    missing = _SPEC_REQUIRED - scalars.keys()
+    if missing:
+        raise ConfigError(f"{path}: missing frontmatter key(s) {', '.join(sorted(missing))}")
+    body = "".join(lines[closing + 1 :])
+    if not body.strip():
+        raise ConfigError(f"{path}: spec body is empty")
+    base_branch = scalars.get("base_branch") or default_base_branch
+    if not base_branch:
+        raise ConfigError(f"{path}: base_branch is missing and no default was given")
+    return WorkItemSpec(
+        work_item_id=_slug(scalars["id"], f"{path}: id"),
+        repo_id=_slug(scalars["repo"], f"{path}: repo"),
+        title=scalars["title"],
+        base_branch=base_branch,
+        allowed_protected_paths=tuple(
+            _relative_path(item, f"{path}: allowed_protected_paths")
+            for item in lists.get("allowed_protected_paths", [])
+        ),
+        body=body,
+        spec_path=path,
+        spec_sha256=hashlib.sha256(raw).hexdigest(),
+    )
