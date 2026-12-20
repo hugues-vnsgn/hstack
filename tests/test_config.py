@@ -368,6 +368,13 @@ def test_rejects_invalid_driver_pairing(
         load_repo_config(write(tmp_path, text))
 
 
+def test_accepts_cross_vendor_agy_builder_and_verifier_pairing(tmp_path: Path) -> None:
+    text = replace_line(RFC_REPO_TOML, "builder_driver", 'builder_driver = "agy"')
+    config = load_repo_config(write(tmp_path, text))
+    assert (config.drivers.builder_driver, config.drivers.builder_vendor) == ("agy", "anthropic")
+    assert (config.drivers.verifier_driver, config.drivers.verifier_vendor) == ("agy", "google")
+
+
 def test_rejects_invalid_toml(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="invalid TOML"):
         load_repo_config(write(tmp_path, "repo_id = \n"))

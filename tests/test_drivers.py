@@ -1760,3 +1760,17 @@ def test_agy_builder_rejects_wrong_vendor_and_model(tmp_path: Path, agy: Stub) -
             _claude_request(tmp_path, model="claude-opus-5-5")
         )
     assert agy.calls() == [] and agy.calls("usage") == []
+
+
+def test_agy_verifier_supports_anthropic_vendor_and_quota_group(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    agy.set(
+        run={"stdout": _agy_stream(_agy_result(PASS))},
+        usage=_usage({"gemini-5h": 0.0}, {"claude-5h": 0.6}),
+    )
+    result = AgyVerifierDriver(
+        binary=str(agy.binary), home_dir=home, vendor="anthropic"
+    ).run_verifier(_agy_request(tmp_path, model="claude-opus-5-5"))
+    assert (result.status, result.verdict) == ("done", "PASS")
+    assert agy.calls()[0]["argv"][3] == "claude-opus-5-5-high"

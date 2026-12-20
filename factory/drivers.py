@@ -1031,7 +1031,7 @@ class AgyBuilderDriver:
             return stopped("failed", "builder brief holds a NUL byte, which agy argv cannot carry")
         try:
             resolved = _resolve(self.binary, attempt.env)
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             return stopped("failed", f"could not start {self.binary}: {exc}")
         quota = check_agy_quota(model_id, binary=resolved, env=attempt.env, cwd=request.cwd)
         _write_atomic(artifact_dir / "quota.json", json.dumps(asdict(quota)) + "\n")

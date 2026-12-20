@@ -585,6 +585,7 @@ def run_doctor(
     home = (hstack_home or default_hstack_home()).expanduser().resolve()
     checks, configs = _check_repos(home, repo_id)
     toolchain_dirs = tuple(dict.fromkeys(cfg.toolchain_path for cfg in configs))
+    raw_agy_models: list[str] = []
     if configs:
         used_drivers = {
             driver
@@ -593,29 +594,38 @@ def run_doctor(
         }
         need_claude = "claude" in used_drivers
         need_agy = "agy" in used_drivers
-        agy_models = tuple(
-            dict.fromkeys(
-                agy_model_id(model, effort)
-                for cfg in configs
-                for driver, model, effort in (
-                    (
-                        cfg.drivers.builder_driver,
-                        cfg.drivers.builder_model,
-                        cfg.drivers.builder_effort,
-                    ),
-                    (
-                        cfg.drivers.verifier_driver,
-                        cfg.drivers.verifier_model,
-                        cfg.drivers.verifier_effort,
-                    ),
-                )
-                if driver == "agy"
-            )
-        )
+        for cfg in configs:
+            for role, driver, model, effort in (
+                (
+                    "builder",
+                    cfg.drivers.builder_driver,
+                    cfg.drivers.builder_model,
+                    cfg.drivers.builder_effort,
+                ),
+                (
+                    "verifier",
+                    cfg.drivers.verifier_driver,
+                    cfg.drivers.verifier_model,
+                    cfg.drivers.verifier_effort,
+                ),
+            ):
+                if driver != "agy":
+                    continue
+                try:
+                    raw_agy_models.append(agy_model_id(model, effort))
+                except DriverError as exc:
+                    checks.append(
+                        DoctorCheck(
+                            f"agy_model:{cfg.repo_id}:{role}",
+                            False,
+                            redact_secrets(str(exc)),
+                        )
+                    )
     else:
         need_claude = True
         need_agy = True
-        agy_models = (_DEFAULT_VERIFIER_MODEL,)
+        raw_agy_models.append(_DEFAULT_VERIFIER_MODEL)
+    agy_models = tuple(dict.fromkeys(raw_agy_models))
     with tempfile.TemporaryDirectory(prefix="hstack-doctor-") as scratch:
         scratch_dir = Path(scratch)
         env = build_worker_env(scratch_dir, binary_dirs=toolchain_dirs)

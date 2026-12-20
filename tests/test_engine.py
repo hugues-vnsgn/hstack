@@ -1845,3 +1845,44 @@ def test_record_attempt_vendor_mismatch_is_rejected_and_start_attempt_enforced(r
     )
     with pytest.raises(StoreError):
         rig.store.start_attempt(bad)
+
+
+def test_agy_reversed_cross_vendor_run_verifies(rig: Rig) -> None:
+    rig.write_repo_config(
+        builder_driver="agy",
+        builder_model="gemini-4-neon",
+        verifier_driver="agy",
+        verifier_model="claude-opus-5-5",
+    )
+    record = run(
+        rig,
+        StubBuilder([edit(GOOD)], driver_name="agy", vendor="google"),
+        StubVerifier([review("PASS")], driver_name="agy", vendor="anthropic"),
+    )
+    assert record.state is S.VERIFIED
+    assert (record.builder_vendor, record.verifier_vendor) == ("google", "anthropic")
+    attempts = rig.store.get_attempts(record.run_id)
+    assert [(a.role, a.driver, a.vendor) for a in attempts] == [
+        ("builder", "agy", "google"),
+        ("verifier", "agy", "anthropic"),
+    ]
+
+
+def test_run_doctor_reports_invalid_agy_model_without_crashing(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+    rig.write_repo_config(
+        builder_driver="agy",
+        builder_model="claude-high",
+        verifier_driver="agy",
+        verifier_model="gemini-4-neon",
+    )
+    _install_doctor_stubs(rig)
+    report = run_doctor("widgets", hstack_home=rig.home)
+    by_name = {c.name: c for c in report.checks}
+    assert report.passed is False
+    assert "agy_model:widgets:builder" in by_name
+    assert by_name["agy_model:widgets:builder"].passed is False
+    assert "model family" in by_name["agy_model:widgets:builder"].detail
+    assert by_name["agy_quota:gemini-4-neon-high"].passed is True
