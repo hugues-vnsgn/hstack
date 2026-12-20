@@ -1748,24 +1748,33 @@ def _holdout(ctx: _Run, head: str, name: str, pin: str) -> HoldoutOutcome:
             f"holdout set {name!r} changed since run {ctx.record.run_id} pinned it "
             f"(expected {pin}, got {holdout.sha256})"
         )
-    with tempfile.TemporaryDirectory(prefix="hstack-holdout-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="hstack-holdout-", dir=ctx.home) as scratch:
+        root = Path(scratch)
         checkout = create_tier1_checkout(
             ctx.cp_mirror,
             head,
-            Path(scratch) / "checkout",
+            root / "checkout",
             ctx.deps_dir,
             repo.setup.lockfiles,
             toolchain_path=repo.toolchain_path,
         )
         if not _overlay(checkout, holdout.files):
             return "shadowed"
-        result = run_tier1(
-            checkout,
-            replace(repo.verification, tier1_commands=holdout.commands),
-            repo.toolchain_path,
-            repo.budgets.max_worker_timeout_s,
+        tmp = root / "tmp"
+        tmp.mkdir()
+        profile = root / "profile.sb"
+        profile.write_text(
+            build_sandbox_profile(checkout, tmp, repo.verification.sandbox_allow),
+            encoding="utf-8",
         )
-    return "pass" if result.passed else "fail"
+        env = build_tier1_env(repo.toolchain_path, tmp)
+        for command in holdout.commands:
+            done = run_sandboxed_command(
+                command, checkout, profile, env, repo.budgets.max_worker_timeout_s
+            )
+            if done.exit_code != 0:
+                return "fail"
+    return "pass"
 
 
 def _overlay(checkout: Path, files: tuple[tuple[str, bytes], ...]) -> bool:

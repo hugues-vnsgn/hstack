@@ -158,6 +158,28 @@ def test_a_failing_holdout_set_gets_a_fix_round_that_carries_no_holdout_content(
     assert leaks(rig, builder, verifier) == []
 
 
+def test_each_holdout_run_gets_a_fresh_checkout_under_the_factory_home_and_deletes_it(
+    rig: Rig,
+) -> None:
+    root = make_set(rig)
+    where = rig.tmp / "where.log"
+    commands = [["sh", "-c", f"pwd -P >> {where}"], ["sh", HIDDEN]]
+    (root / "holdout.toml").write_text(
+        f"files = {json.dumps([HIDDEN])}\ncommands = {json.dumps(commands)}\n", encoding="utf-8"
+    )
+
+    record = start(rig, StubBuilder([edit(HALF), edit(GOOD)]), StubVerifier([review("PASS")]))
+
+    assert (record.state, record.fix_rounds_used) == (S.VERIFIED, 1)
+    checkouts = [Path(line) for line in where.read_text().splitlines()]
+    assert len(set(checkouts)) == 2
+    for checkout in checkouts:
+        assert checkout.name == "checkout"
+        assert checkout.parent.parent == rig.home.resolve()
+        assert checkout.parent.name.startswith("hstack-holdout-")
+        assert not checkout.parent.exists()
+
+
 def test_holdout_failures_count_toward_the_circuit_breaker(rig: Rig) -> None:
     make_set(rig)
     builder = StubBuilder(
