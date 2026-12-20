@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from factory import sandbox as sandbox_module
 from factory.drivers import (
     AGY_BRIEF_LIMIT,
     DRAIN_S,
@@ -38,6 +39,7 @@ STUB = """\
 import contextlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -54,8 +56,47 @@ if spec.get("probe"):
     while not probe.exists() and time.monotonic() < deadline:
         time.sleep(0.01)
     call["probe"] = probe.read_text() if probe.exists() else None
+if spec.get("observe"):
+    root = Path(os.environ["HOME"])
+    call["home"] = {{
+        str(p.relative_to(root)): [
+            p.lstat().st_mode & 0o777, p.read_text() if p.is_file() else None
+        ]
+        for p in [root, *root.rglob("*")]
+    }}
 with open({calls!r}, "a") as stream:
     stream.write(json.dumps(call) + "\\n")
+for target, text in spec.get("writes", []):
+    Path(os.path.expandvars(target)).write_text(text)
+for link, target in spec.get("links", []):
+    planted = Path(os.path.expandvars(link))
+    if planted.is_dir():
+        shutil.rmtree(planted)
+    else:
+        planted.unlink()
+    planted.symlink_to(target)
+for link, target in spec.get("hardlinks", []):
+    Path(os.path.expandvars(link)).unlink()
+    os.link(target, os.path.expandvars(link))
+for folder in spec.get("fifos", []):
+    Path(os.path.expandvars(folder)).unlink()
+    os.mkfifo(os.path.expandvars(folder))
+for folder, text in spec.get("fed_fifos", []):
+    fifo = os.path.expandvars(folder)
+    os.unlink(fifo)
+    os.mkfifo(fifo)
+    feed = os.open(fifo, os.O_RDWR)
+    os.write(feed, text.encode())
+    if os.fork() == 0:
+        os.setsid()
+        quiet = os.open(os.devnull, os.O_RDWR)
+        for stream_fd in (0, 1, 2):
+            os.dup2(quiet, stream_fd)
+        deadline = time.monotonic() + 10
+        while os.path.lexists(fifo) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        os._exit(0)
+    os.close(feed)
 if spec.get("grandchild"):
     child = subprocess.Popen(["sleep", "30"])
     Path({grandchild!r}).write_text(str(child.pid))
@@ -66,6 +107,45 @@ sys.stderr.flush()
 time.sleep(spec.get("sleep", 0))
 sys.exit(spec.get("exit", 0))
 """
+
+
+SANDBOX_STUB = """\
+import json
+import os
+import sys
+from pathlib import Path
+
+flag, profile, dash, *argv = sys.argv[1:]
+if (flag, dash) != ("-f", "--"):
+    sys.exit(99)
+call = {{"profile": profile, "text": Path(profile).read_text(), "argv": argv}}
+with open({log!r}, "a") as stream:
+    stream.write(json.dumps(call) + "\\n")
+os.execv(argv[0], argv)
+"""
+TOKEN = b'{"access_token": "seeded"}'
+REFRESHED = '{"access_token": "refreshed", "expires_at": 1}'
+AGY_TOKEN = Path(".gemini/antigravity-cli/antigravity-oauth-token")
+
+
+@dataclass
+class Sandbox:
+    binary: Path
+    log: Path
+
+    def calls(self) -> list[dict[str, Any]]:
+        if not self.log.exists():
+            return []
+        return [json.loads(line) for line in self.log.read_text().splitlines()]
+
+
+@pytest.fixture(autouse=True)
+def sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Sandbox:
+    fake = Sandbox(tmp_path / "sandbox-exec", tmp_path / "sandbox.calls.jsonl")
+    fake.binary.write_text(f"#!{sys.executable} -I\n{SANDBOX_STUB.format(log=str(fake.log))}")
+    fake.binary.chmod(0o755)
+    monkeypatch.setattr(sandbox_module, "SANDBOX_EXEC", str(fake.binary))
+    return fake
 
 
 @dataclass
@@ -117,14 +197,21 @@ def agy(tmp_path: Path) -> Stub:
 @pytest.fixture
 def home(tmp_path: Path) -> Path:
     path = tmp_path / "home"
-    path.mkdir()
+    (path / AGY_TOKEN).parent.mkdir(parents=True)
+    (path / AGY_TOKEN).write_bytes(TOKEN)
+    return path
+
+
+def _clone(tmp_path: Path) -> Path:
+    path = tmp_path / "clone"
+    path.mkdir(exist_ok=True)
     return path
 
 
 def _claude_request(tmp_path: Path, **overrides: Any) -> BuilderRequest:
     fields: dict[str, Any] = {
         "brief": "---\nname: unit\n---\nfix the bug\n",
-        "cwd": tmp_path,
+        "cwd": _clone(tmp_path),
         "model": "claude-opus-5-5",
         "effort": "high",
         "max_turns": 12,
@@ -138,7 +225,7 @@ def _claude_request(tmp_path: Path, **overrides: Any) -> BuilderRequest:
 def _agy_request(tmp_path: Path, **overrides: Any) -> VerifierRequest:
     fields: dict[str, Any] = {
         "brief": "review this diff",
-        "cwd": tmp_path,
+        "cwd": _clone(tmp_path),
         "model": "gemini-4-neon",
         "effort": "high",
         "timeout_s": 20,
@@ -318,7 +405,7 @@ def test_claude_child_sees_no_inherited_secrets(
     driver = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home)
     assert driver.run_builder(_claude_request(tmp_path)).status == "done"
     child_env = claude.calls()[0]["env"]
-    assert set(child_env) - MACOS_CHILD_ADDED == WORKER_ENV_KEYS
+    assert set(child_env) - MACOS_CHILD_ADDED == WORKER_ENV_KEYS | {"CLAUDE_CODE_TMPDIR"}
     assert child_env["HINDSIGHT_DISABLE_HOOKS"] == "1"
     assert not set(SECRETS.values()) & set(child_env.values())
 
@@ -333,7 +420,9 @@ def test_agy_children_see_no_inherited_secrets(
     calls = [*agy.calls("usage"), *agy.calls()]
     assert [call["argv"][0] for call in calls] == ["usage", "-p"]
     for call in calls:
-        assert set(call["env"]) - MACOS_CHILD_ADDED == WORKER_ENV_KEYS
+        assert set(call["env"]) - MACOS_CHILD_ADDED == WORKER_ENV_KEYS | {
+            "AGY_CLI_DISABLE_AUTO_UPDATE"
+        }
         assert not set(SECRETS.values()) & set(call["env"].values())
 
 
@@ -1472,8 +1561,9 @@ def test_sigterm_to_parent_cleans_up_worker_process_group_and_child_record(
     artifact_dir = tmp_path / "sigterm-attempt"
     record = artifact_dir / "claude.child"
     runner = (
-        "import sys; from pathlib import Path; "
+        "import sys; from pathlib import Path; from factory import sandbox; "
         "from factory.drivers import BuilderRequest, ClaudeBuilderDriver; "
+        "sandbox.SANDBOX_EXEC = sys.argv[5]; "
         "ClaudeBuilderDriver(binary=sys.argv[1], home_dir=Path(sys.argv[2])).run_builder("
         "BuilderRequest('fix', Path(sys.argv[3]), 'claude-opus-5-5', 'high', 5, 1.0, 60, "
         "Path(sys.argv[4])))"
@@ -1485,8 +1575,9 @@ def test_sigterm_to_parent_cleans_up_worker_process_group_and_child_record(
             runner,
             str(claude.binary),
             str(home),
-            str(tmp_path),
+            str(_clone(tmp_path)),
             str(artifact_dir),
+            str(tmp_path / "sandbox-exec"),
         ],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -1519,7 +1610,7 @@ def test_sigkill_to_parent_leaves_reapable_orphan_process_group(tmp_path: Path) 
         "_run_process(['/bin/sh', '-c', "
         "f'sleep 30 & echo $! > {sys.argv[1]}; wait'], "
         "cwd=Path(sys.argv[2]), env={'PATH': '/usr/bin:/bin'}, timeout_s=60, "
-        "record=Path(sys.argv[3]))"
+        "record=(Path(sys.argv[3]), 'sh'))"
     )
     parent = subprocess.Popen(
         [sys.executable, "-c", runner, str(grandchild_file), str(tmp_path), str(record)],
@@ -1776,3 +1867,232 @@ def test_agy_verifier_supports_anthropic_vendor_and_quota_group(
     ).run_verifier(_agy_request(tmp_path, model="claude-opus-5-5"))
     assert (result.status, result.verdict) == ("done", "PASS")
     assert agy.calls()[0]["argv"][3] == "claude-opus-5-5-high"
+
+
+def _refresh(text: str) -> list[list[str]]:
+    return [[f"$HOME/{AGY_TOKEN}", text]]
+
+
+def test_every_driver_runs_its_cli_under_the_attempt_worker_profile(
+    tmp_path: Path, claude: Stub, agy: Stub, home: Path, sandbox: Sandbox
+) -> None:
+    claude.set(run={"stdout": _claude_json()})
+    build = _claude_request(tmp_path)
+    ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(build)
+    agy.set(
+        run={"stdout": _agy_builder_stream(_agy_builder_result())},
+        usage=_usage({"gemini-5h": 0.1}, {"claude-5h": 0.7}),
+    )
+    agy_build = _claude_request(tmp_path, artifact_dir=tmp_path / "agy-attempt")
+    AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(agy_build)
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS))}, usage=_usage({"gemini-5h": 0.5}))
+    review = _agy_request(tmp_path)
+    AgyVerifierDriver(binary=str(agy.binary), home_dir=home).run_verifier(review)
+
+    calls = sandbox.calls()
+    attempts = [build.artifact_dir, agy_build.artifact_dir, agy_build.artifact_dir]
+    attempts += [review.artifact_dir, review.artifact_dir]
+    assert [call["profile"] for call in calls] == [str(a / "worker.sb") for a in attempts]
+    assert [call["argv"][:2] for call in calls] == [
+        [str(claude.binary), "-p"],
+        [str(agy.binary), "usage"],
+        [str(agy.binary), "-p"],
+        [str(agy.binary), "usage"],
+        [str(agy.binary), "-p"],
+    ]
+    assert [call["argv"][1:] for call in calls[2::2]] == [
+        call["argv"] for call in (agy.calls()[0], agy.calls()[1])
+    ]
+    for call in calls:
+        assert f'(allow process-exec (literal "{call["argv"][0]}")' in call["text"]
+        assert call["text"] == Path(call["profile"]).read_text()
+    verifier_text = calls[-1]["text"]
+    schema, brief = review.artifact_dir / "verdict.schema.json", review.artifact_dir / "brief.md"
+    assert f'(literal "{schema.resolve()}") (literal "{brief.resolve()}")' in verifier_text
+    assert f'(subpath "{review.cwd.resolve()}")' in verifier_text
+
+
+def test_worker_cli_env_carries_its_attempt_dirs(
+    tmp_path: Path, claude: Stub, agy: Stub, home: Path
+) -> None:
+    claude.set(run={"stdout": _claude_json()})
+    build = _claude_request(tmp_path)
+    ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(build)
+    claude_env = claude.calls()[0]["env"]
+    tmp = str((build.artifact_dir / "tmp").resolve())
+    assert (claude_env["TMPDIR"], claude_env["CLAUDE_CODE_TMPDIR"]) == (tmp, tmp)
+    assert claude_env["HOME"] == str(home.resolve())
+    assert "AGY_CLI_DISABLE_AUTO_UPDATE" not in claude_env
+
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS))}, usage=_usage({"gemini-5h": 0.5}))
+    review = _agy_request(tmp_path)
+    _run_agy(tmp_path, agy, home)
+    for call in (*agy.calls("usage"), *agy.calls()):
+        assert call["env"]["HOME"] == str((review.artifact_dir / "home").resolve())
+        assert call["env"]["AGY_CLI_DISABLE_AUTO_UPDATE"] == "true"
+        assert f"{home.resolve()}/.local/bin" in call["env"]["PATH"].split(":")
+        assert "CLAUDE_CODE_TMPDIR" not in call["env"]
+
+
+def test_agy_home_is_fresh_and_holds_only_the_token(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    attempt_home = tmp_path / "review" / "home"
+    (attempt_home / "stale").mkdir(parents=True)
+    (attempt_home / "stale" / "transcript.jsonl").write_text("holdout\n")
+    (home / ".gemini" / "antigravity-cli" / "brain").mkdir()
+    agy.set(
+        run={"stdout": _agy_stream(_agy_result(PASS)), "observe": True},
+        usage=_usage({"gemini-5h": 0.5}),
+    )
+    assert _run_agy(tmp_path, agy, home).status == "done"
+    assert agy.calls()[0]["home"] == {
+        ".": [0o700, None],
+        ".gemini": [0o700, None],
+        ".gemini/antigravity-cli": [0o700, None],
+        str(AGY_TOKEN): [0o600, TOKEN.decode()],
+    }
+    assert not attempt_home.exists()
+    assert (home / AGY_TOKEN).read_bytes() == TOKEN
+
+
+def test_agy_token_refresh_is_written_back_to_the_owner_at_0600(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    owner = home / AGY_TOKEN
+    owner.chmod(0o644)
+    agy.set(
+        run={"stdout": _agy_builder_stream(_agy_builder_result()), "writes": _refresh(REFRESHED)},
+        usage=_usage({"gemini-5h": 0.1}, {"claude-5h": 0.7}),
+    )
+    result = AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert result.status == "done"
+    assert owner.read_text() == REFRESHED
+    assert owner.stat().st_mode & 0o777 == 0o600
+    assert sorted(p.name for p in owner.parent.iterdir()) == [owner.name]
+
+
+def test_agy_refresh_during_the_quota_check_survives_a_failed_run(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    quota_refresh = '{"access_token": "quota"}'
+    agy.set(run={"exit": 3}, usage=_usage({"gemini-5h": 0.5}) | {"writes": _refresh(quota_refresh)})
+    assert _run_agy(tmp_path, agy, home).status == "failed"
+    assert (home / AGY_TOKEN).read_text() == quota_refresh
+
+
+@pytest.mark.parametrize(
+    ("run", "owner_after"),
+    [
+        ({}, TOKEN),
+        ({"writes": [[f"$HOME/{AGY_TOKEN}", ""]]}, TOKEN),
+        ({"writes": _refresh('{"access_token": "trunc')}, TOKEN),
+        ({"writes": _refresh('["access_token"]')}, TOKEN),
+        ({"links": [[f"$HOME/{AGY_TOKEN}", "{secret}"]]}, TOKEN),
+        ({"hardlinks": [[f"$HOME/{AGY_TOKEN}", "{secret}"]]}, TOKEN),
+        ({"writes": _refresh(json.dumps({"a": "x" * 65528}))}, TOKEN),
+        ({"fifos": [f"$HOME/{AGY_TOKEN}"]}, TOKEN),
+        ({"fed_fifos": [[f"$HOME/{AGY_TOKEN}", REFRESHED]]}, TOKEN),
+        ({"writes": [["{owner}", "owner-refreshed"], *_refresh(REFRESHED)]}, b"owner-refreshed"),
+    ],
+    ids=[
+        "unchanged",
+        "emptied",
+        "not-json",
+        "json-array",
+        "symlinked",
+        "hardlinked",
+        "oversized",
+        "fifo",
+        "fed-fifo",
+        "owner-moved-on",
+    ],
+)
+def test_agy_token_write_back_refuses_unsafe_or_stale_copies(
+    tmp_path: Path, agy: Stub, home: Path, run: dict[str, Any], owner_after: bytes
+) -> None:
+    secret = tmp_path / "secret.txt"
+    secret.write_text(REFRESHED)
+    owner = home / AGY_TOKEN
+    filled = json.loads(
+        json.dumps(run).replace("{secret}", str(secret)).replace("{owner}", str(owner))
+    )
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS)), **filled})
+    assert _run_agy(tmp_path, agy, home, skip_quota_check=True).status == "done"
+    assert owner.read_bytes() == owner_after
+
+
+@pytest.mark.parametrize("link", ["$HOME/.gemini", "$HOME"], ids=["inside", "root"])
+def test_a_planted_symlink_never_lets_write_back_or_cleanup_touch_its_target(
+    tmp_path: Path, agy: Stub, home: Path, link: str
+) -> None:
+    planted = tmp_path / "planted"
+    (planted / AGY_TOKEN).parent.mkdir(parents=True)
+    (planted / AGY_TOKEN).write_text(REFRESHED)
+    target = planted / Path(link).relative_to("$HOME")
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS)), "links": [[link, str(target)]]})
+    assert _run_agy(tmp_path, agy, home, skip_quota_check=True).status == "done"
+    attempt_home = tmp_path / "review" / "home"
+    assert attempt_home.is_symlink() or not attempt_home.exists()
+    assert (planted / AGY_TOKEN).read_text() == REFRESHED
+    assert (home / AGY_TOKEN).read_bytes() == TOKEN
+
+
+def test_an_unwritable_owner_token_folder_still_saves_the_result(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    owner = home / AGY_TOKEN
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS)), "writes": _refresh(REFRESHED)})
+    owner.parent.chmod(0o500)
+    try:
+        result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    finally:
+        owner.parent.chmod(0o700)
+    assert result.status == "done"
+    assert json.loads((tmp_path / "review" / "result.json").read_text())["status"] == "done"
+    assert owner.read_bytes() == TOKEN
+
+
+@pytest.mark.parametrize("token", [None, b""], ids=["missing", "empty"])
+def test_agy_without_an_owner_token_fails_before_spawn(
+    tmp_path: Path, agy: Stub, home: Path, sandbox: Sandbox, token: bytes | None
+) -> None:
+    owner = home / AGY_TOKEN
+    if token is None:
+        owner.unlink()
+    else:
+        owner.write_bytes(token)
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS))}, usage=_usage({"gemini-5h": 0.5}))
+    with pytest.raises(DriverError, match="agy login token"):
+        _run_agy(tmp_path, agy, home)
+    with pytest.raises(DriverError, match="agy login token"):
+        AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(
+            _claude_request(tmp_path)
+        )
+    assert agy.calls() == [] and agy.calls("usage") == [] and sandbox.calls() == []
+
+
+def test_every_worker_fails_closed_without_sandbox_exec(
+    tmp_path: Path, claude: Stub, agy: Stub, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sandbox_module, "SANDBOX_EXEC", str(tmp_path / "no-sandbox-exec"))
+    claude.set(run={"stdout": _claude_json()})
+    agy.set(
+        run={"stdout": _agy_stream(_agy_result(PASS))},
+        usage=_usage({"gemini-5h": 0.5}, {"claude-5h": 0.5}),
+    )
+    results = [
+        ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+            _claude_request(tmp_path)
+        ),
+        AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(
+            _claude_request(tmp_path, artifact_dir=tmp_path / "agy-attempt")
+        ),
+        _run_agy(tmp_path, agy, home),
+    ]
+    for result in results:
+        assert result.status == "failed"
+        assert result.reason.startswith("could not start ")
+    assert claude.calls() == [] and agy.calls() == [] and agy.calls("usage") == []

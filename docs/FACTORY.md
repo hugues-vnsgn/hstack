@@ -5,7 +5,7 @@ The hStack AI Software Factory (`factory/`) is a stdlib-only Python Control Plan
 ## Requirements
 
 - Python 3.13 or newer and `uv`.
-- macOS with `/usr/bin/sandbox-exec` for Tier-1 execution. Linux runs static checks and unit tests, and `hstack doctor` fails the `sandbox_exec` check when `sandbox-exec` is absent.
+- macOS with `/usr/bin/sandbox-exec` for Tier-1 execution and every worker CLI. Linux runs static checks and unit tests, and `hstack doctor` fails the `sandbox_exec` check when `sandbox-exec` is absent.
 - Authenticated `agy` CLI (builder and/or cross-vendor Tier-3 verifier) and/or `claude` CLI (builder).
 - Authenticated `gh` CLI for the target GitHub forge account.
 
@@ -111,12 +111,23 @@ All eight commands accept `--home <dir>` before or after the subcommand (default
 - **Tier-1 sandboxing.** Tier-1 checks run in a depth-1 checkout under macOS `sandbox-exec` with default-deny filesystem and network rules except explicitly configured `sandbox_allow` entries.
 - **Forge token isolation.** Git and `gh` subprocesses receive `GH_TOKEN` per subprocess from `gh auth token --user <forge_account>` with `GH_CONFIG_DIR` and `XDG_CONFIG_HOME` stripped. Secrets are redacted before truncation in logs, errors, and events.
 
+## Worker isolation
+
+Every worker CLI the Control Plane starts (the `agy` builder, the `claude` builder, the `agy` verifier and the `agy usage` quota check each attempt makes) runs as `sandbox-exec -f <attempt_dir>/worker.sb -- <argv>`. There is no opt-out. `factory/sandbox.py` renders the profile per attempt from the workspace (`cwd`), the attempt `tmp/` and the worker `HOME`, plus the resolved CLI binary. `hstack doctor` runs its own `agy usage` check unsandboxed; it starts no worker and passes no brief.
+
+- The profile is default-deny. It allows read and write of the workspace and `<attempt_dir>/tmp/`, read of system and Homebrew paths and the CLI's own binary, exec of that binary only, outbound TCP 443 and DNS. Ancestor directories get metadata reads only.
+- `agy` runs with `HOME=<attempt_dir>/home`, which the Control Plane creates at `0700`, folders included, and seeds with only a `0600` copy of `~/.gemini/antigravity-cli/antigravity-oauth-token` at that same path under it, plus `AGY_CLI_DISABLE_AUTO_UPDATE=true`. Its real `~/.gemini` holds earlier transcripts, so it never enters the sandbox. When the copy changes, still parses as a JSON object and the owner's token has not moved on, the Control Plane writes it back atomically at `0600`. Either way it then removes the whole attempt home, copy included, without following any symlink the worker planted. A missing token is a `DriverError` before any spawn. Loopback bind and inbound are allowed for its in-process server. Outbound loopback is denied, because it would reach the owner's unsandboxed Antigravity IDE language server.
+- `claude` keeps the owner `HOME` and gets `CLAUDE_CODE_TMPDIR=<attempt_dir>/tmp`. From that home it may read `~/Library/Keychains`, `~/.claude.json` and `~/.CFUserTextEncoding`, read and write the two lock files `~/.claude/.oauth_refresh.lock` and `~/.claude/.storage-write.lock`, and stat `~/.claude` itself. It also reads the system keychain paths and runs `/usr/bin/security`. No other path under `~/.claude` is allowed, so `~/.claude/projects` stays denied, as do `~/.gemini` and `/tmp/claude-<uid>`.
+- The verifier can read its `verdict.schema.json` and `brief.md` and nothing else in its attempt directory.
+
+Observed on 2026-12-20 (macOS, agy 1.6.1, claude 2.1.348) with the rendered profiles, through the real driver entry points: an `agy` builder edited its workspace and an `agy` verifier returned a verdict, each with `agy usage` sandboxed in its fresh attempt home; a `claude` builder edited its workspace; each worker was told to read a holdout file outside its workspace, the marker reached no output, and the kernel logged the denials. One `agy` run refreshed its token inside the sandbox and the driver wrote it back; later runs used it. Inside the sandbox `claude` cannot save `~/.claude.json` or take its version lock under `~/.local/state/claude/locks`; neither changed a result. Not yet observed: a `claude` token refresh inside the sandbox. `tests/test_sandbox_live.py` proves the rendered `agy` profile against a stub CLI and checks that both rendered profiles compile under the real `sandbox-exec`.
+
 ## Releasing
 
 Maintainers trigger `.github/workflows/release.yml` manually on `main` with a `version` input such as `0.1.0` or `0.1.0-beta.2`. The workflow verifies `pyproject.toml` matches the requested version (accepting the PEP 440 equivalent for `alpha`, `beta`, and `rc` prereleases), checks `docs/RELEASE-factory-<version>.md` exists and is non-empty, confirms tag `factory-v<version>` does not exist, creates and pushes the annotated tag, and publishes the GitHub release.
 
 ## Known limits
 
-- Tier-1 sandboxing requires macOS `sandbox-exec`. Linux is tested for Control Plane logic, SQLite, git, and `gh` integration, not Tier-1 sandboxing.
+- Tier-1 and worker sandboxing require macOS `sandbox-exec`. Off macOS every worker spawn fails closed with `could not start`. Linux is tested for Control Plane logic, SQLite, git, and `gh` integration, not sandboxing.
 - Live `hstack merge` behavior on repositories with zero configured GitHub status checks is unobserved.
 - Phase-2 capabilities (`auto_merge`, `anti_ouroboros`, `skill-pack/`, Holdouts, and additional proving-ground repos beyond `jev-ios-bridge`) are out of scope for `0.1.0`.

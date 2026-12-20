@@ -15,6 +15,7 @@ from typing import IO, Any
 from urllib.parse import unquote
 
 from factory.drivers import redact_secrets
+from factory.sandbox import safe_profile_path, sandbox_argv
 from factory.types import (
     VALID_SANDBOX_ALLOW,
     CommandResult,
@@ -26,14 +27,12 @@ from factory.types import (
     VerificationConfig,
 )
 
-SANDBOX_EXEC = "sandbox-exec"
 TIER1_ENV_KEYS: frozenset[str] = frozenset(
     {"PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TERM", "CI", "NO_COLOR"}
 )
 
 _SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 _SHA_RE = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
-_PROFILE_FORBIDDEN = ('"', "\\", "\n", "\r")
 _KNOWN_STATUS = frozenset("ACDMRT")
 _EXISTING_FILE_STATUS = frozenset("DMRT")
 _REAP_TIMEOUT_S = 5
@@ -197,13 +196,6 @@ def run_diff_gate(
     return DiffGateResult(not violations, changed, tuple(violations))
 
 
-def _profile_path(path: Path) -> str:
-    text = str(path)
-    if any(ch in text for ch in _PROFILE_FORBIDDEN):
-        raise ValueError(f"path {text!r} contains a character unsafe in a sandbox profile")
-    return text
-
-
 def build_sandbox_profile(
     tier1_dir: Path,
     tmp_dir: Path,
@@ -216,7 +208,7 @@ def build_sandbox_profile(
     tier1 = tier1_dir.resolve()
     tmp = tmp_dir.resolve()
     home = (home_dir or Path.home()).resolve()
-    tier1_s, tmp_s, home_s = (_profile_path(path) for path in (tier1, tmp, home))
+    tier1_s, tmp_s, home_s = (safe_profile_path(path) for path in (tier1, tmp, home))
     for path in (tier1, tmp):
         if home.is_relative_to(path):
             raise ValueError(f"sandbox root {path} would expose the home directory {home}")
@@ -225,7 +217,7 @@ def build_sandbox_profile(
         if target.is_relative_to(home):
             for parent in reversed(target.parents):
                 if parent.is_relative_to(home):
-                    ancestors[_profile_path(parent)] = None
+                    ancestors[safe_profile_path(parent)] = None
     lines = [
         "(version 1)",
         "(deny default)",
@@ -325,10 +317,6 @@ def run_process_group(
         return ProcessResult(proc.returncode, out, err, time.monotonic() - start, False)
 
 
-def _sandbox_argv(profile_path: Path, command: Sequence[str]) -> list[str]:
-    return [SANDBOX_EXEC, "-f", str(profile_path), "--", *command]
-
-
 def run_sandboxed_command(
     command: tuple[str, ...],
     cwd: Path,
@@ -336,7 +324,7 @@ def run_sandboxed_command(
     env: Mapping[str, str],
     timeout_s: int,
 ) -> CommandResult:
-    done = run_process_group(_sandbox_argv(profile_path, command), cwd, env, timeout_s)
+    done = run_process_group(sandbox_argv(profile_path, command), cwd, env, timeout_s)
     return CommandResult(
         command=command,
         exit_code=done.exit_code,
@@ -556,7 +544,7 @@ class _Prober:
         self, argv: Sequence[str], stdin: int | IO[bytes] = subprocess.DEVNULL
     ) -> _ProbeOutcome:
         done = run_process_group(
-            _sandbox_argv(self.profile, argv), self.cwd, self.env, _PROBE_TIMEOUT_S, stdin
+            sandbox_argv(self.profile, argv), self.cwd, self.env, _PROBE_TIMEOUT_S, stdin
         )
         eperm = _EPERM in done.stderr
         return _ProbeOutcome(done.exit_code, len(done.stdout), eperm, done.timed_out)
@@ -674,7 +662,7 @@ def verify_sandbox_hard_gate(
 def _control_check(prober: _Prober) -> SandboxCheckResult:
     argv = ["/bin/sh", "-c", "echo ok > control.txt && /bin/cat control.txt"]
     done = run_process_group(
-        _sandbox_argv(prober.profile, argv), prober.cwd, prober.env, _PROBE_TIMEOUT_S
+        sandbox_argv(prober.profile, argv), prober.cwd, prober.env, _PROBE_TIMEOUT_S
     )
     passed = done.exit_code == 0 and done.stdout == b"ok\n"
     return SandboxCheckResult(

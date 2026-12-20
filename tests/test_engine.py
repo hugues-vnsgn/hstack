@@ -26,7 +26,7 @@ from rig import (
     write,
 )
 
-from factory import gates
+from factory import sandbox
 from factory.clone import CloneError, push_branch
 from factory.config import load_work_item_spec
 from factory.drivers import BuilderRequest, VerifierRequest
@@ -1711,7 +1711,7 @@ def test_run_doctor_passes_when_healthy_and_reports_every_failure_mode(
     rig: Rig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _install_doctor_stubs(rig)
-    monkeypatch.setattr(gates, "SANDBOX_EXEC", "sandbox-exec")
+    monkeypatch.setattr(sandbox, "SANDBOX_EXEC", "sandbox-exec")
     report = run_doctor("widgets", hstack_home=rig.home)
     by_name = {check.name: check for check in report.checks}
     assert report.passed is True, report.checks
@@ -1797,7 +1797,7 @@ def test_run_doctor_fails_when_sandbox_does_not_enforce_deny_or_ledger_is_symlin
     assert by_name["sandbox_exec"].passed is False
     assert "did not block" in by_name["sandbox_exec"].detail
 
-    monkeypatch.setattr(gates, "SANDBOX_EXEC", "sandbox-exec")
+    monkeypatch.setattr(sandbox, "SANDBOX_EXEC", "sandbox-exec")
     target = rig.tmp / "real.db"
     target.write_bytes(b"")
     (rig.home / "ledger.db").symlink_to(target)

@@ -6,16 +6,18 @@ import pwd
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import IO, Literal, Protocol
 
+from factory.sandbox import build_worker_profile, sandbox_argv
 from factory.types import (
     VALID_EFFORTS,
     AttemptStatus,
@@ -70,6 +72,8 @@ _AGY_QUOTA_GROUPS: Mapping[Vendor, str] = MappingProxyType(
     }
 )
 _AGY_BUILDER_SETTINGS_JSON = '{"permissions":{"deny":["command(*)"]}}'
+_AGY_TOKEN = Path(".gemini/antigravity-cli/antigravity-oauth-token")
+_TOKEN_LIMIT = 65536
 _SYSTEM_PATH = ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
 _BUDGET_SUBTYPES = frozenset({"error_max_budget_usd", "error_max_turns"})
 _BUDGET_RE = re.compile(r"(?i)max[_ -]?budget|budget (?:limit )?(?:exceeded|reached)")
@@ -346,11 +350,11 @@ def redact_secrets(text: str) -> str:
     return text
 
 
-def _write_atomic(path: Path, text: str) -> None:
+def _write_atomic(path: Path, data: str | bytes) -> None:
     fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            stream.write(text)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data.encode("utf-8") if isinstance(data, str) else data)
         os.replace(temporary, path)
     except BaseException:
         with contextlib.suppress(OSError):
@@ -432,7 +436,7 @@ def _run_process(
     env: Mapping[str, str],
     timeout_s: float,
     stdin_data: bytes | None = None,
-    record: Path | None = None,
+    record: tuple[Path, str] | None = None,
 ) -> _Exit:
     started = time.monotonic()
     with _stop_signals():
@@ -457,8 +461,8 @@ def _run_process(
                 assert proc.stdin is not None
                 _feed(proc.stdin, stdin_data)
             if record is not None:
-                child = {"pid": proc.pid, "cli": Path(argv[0]).name, "started": time.time()}
-                _write_atomic(record, json.dumps(child) + "\n")
+                child = {"pid": proc.pid, "cli": record[1], "started": time.time()}
+                _write_atomic(record[0], json.dumps(child) + "\n")
             with contextlib.suppress(subprocess.TimeoutExpired):
                 code = proc.wait(timeout=timeout_s)
         finally:
@@ -466,7 +470,7 @@ def _run_process(
             with contextlib.suppress(subprocess.TimeoutExpired):
                 proc.wait(timeout=DRAIN_S)
             if record is not None:
-                record.unlink(missing_ok=True)
+                record[0].unlink(missing_ok=True)
     drain_deadline = time.monotonic() + DRAIN_S
     for pump in pumps:
         pump.join(timeout=max(0.0, drain_deadline - time.monotonic()))
@@ -599,11 +603,81 @@ def _save(artifact_dir: Path, result: BuilderResult | VerifierResult) -> None:
 
 @dataclass(frozen=True, slots=True)
 class _Attempt:
+    cli: DriverName
     artifact_dir: Path
     env: dict[str, str]
 
+    @property
+    def profile(self) -> Path:
+        return self.artifact_dir / "worker.sb"
+
+
+def _refreshed_token(home: Path) -> bytes | None:
+    flags = os.O_RDONLY | os.O_NOFOLLOW
+    fds: list[int] = []
+    try:
+        fds.append(os.open(home, flags | os.O_DIRECTORY))
+        for part in _AGY_TOKEN.parent.parts:
+            fds.append(os.open(part, flags | os.O_DIRECTORY, dir_fd=fds[-1]))
+        fds.append(os.open(_AGY_TOKEN.name, flags | os.O_NONBLOCK, dir_fd=fds[-1]))
+        info = os.fstat(fds[-1])
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            return None
+        data = os.read(fds[-1], _TOKEN_LIMIT + 1)
+        return data if 0 < len(data) <= _TOKEN_LIMIT else None
+    except OSError:
+        return None
+    finally:
+        for fd in fds:
+            os.close(fd)
+
+
+def _is_json_object(data: bytes) -> bool:
+    try:
+        return isinstance(json.loads(data.decode("utf-8")), dict)
+    except (UnicodeDecodeError, ValueError):
+        return False
+
+
+def _write_back(owner: Path, home: Path, seeded: bytes) -> None:
+    refreshed = _refreshed_token(home)
+    if refreshed is None or refreshed == seeded or not _is_json_object(refreshed):
+        return
+    try:
+        current = owner.read_bytes()
+    except OSError:
+        return
+    if current == seeded:
+        with contextlib.suppress(OSError):
+            _write_atomic(owner, refreshed)
+
+
+@contextlib.contextmanager
+def _agy_home(attempt: _Attempt) -> Iterator[_Attempt]:
+    owner = Path(attempt.env["HOME"]) / _AGY_TOKEN
+    try:
+        seeded = owner.read_bytes()
+    except OSError as exc:
+        raise DriverError(f"agy login token unreadable ({exc.strerror}) at {owner}") from exc
+    if not seeded:
+        raise DriverError(f"agy login token is empty at {owner}")
+    home = attempt.artifact_dir.resolve() / "home"
+    shutil.rmtree(home, ignore_errors=True)
+    for depth in range(len(_AGY_TOKEN.parts)):
+        home.joinpath(*_AGY_TOKEN.parts[:depth]).mkdir(mode=0o700)
+    _write_atomic(home / _AGY_TOKEN, seeded)
+    try:
+        yield replace(
+            attempt,
+            env=attempt.env | {"HOME": str(home), "AGY_CLI_DISABLE_AUTO_UPDATE": "true"},
+        )
+    finally:
+        _write_back(owner, home, seeded)
+        shutil.rmtree(home, ignore_errors=True)
+
 
 def _open_attempt(
+    cli: DriverName,
     artifact_dir: Path,
     brief: str,
     *,
@@ -617,7 +691,9 @@ def _open_attempt(
     env = build_worker_env(
         tmp_dir, binary_dirs=binary_dirs, toolchain_path=toolchain_path, home_dir=home_dir
     )
-    return _Attempt(artifact_dir, env)
+    if cli == "claude":
+        env["CLAUDE_CODE_TMPDIR"] = env["TMPDIR"]
+    return _Attempt(cli, artifact_dir, env)
 
 
 def _resolve(binary: str, env: Mapping[str, str]) -> str:
@@ -627,22 +703,37 @@ def _resolve(binary: str, env: Mapping[str, str]) -> str:
     return found
 
 
+def _confine(
+    attempt: _Attempt, binary: str, cwd: Path, read_files: Sequence[Path] = ()
+) -> str:
+    resolved = _resolve(binary, attempt.env)
+    profile = build_worker_profile(
+        attempt.cli,
+        workspace_dir=cwd,
+        tmp_dir=Path(attempt.env["TMPDIR"]),
+        home_dir=Path(attempt.env["HOME"]),
+        binaries=(Path(resolved),),
+        read_files=read_files,
+    )
+    _write_atomic(attempt.profile, profile)
+    return resolved
+
+
 def _execute(
     attempt: _Attempt,
     argv: Sequence[str],
     *,
     cwd: Path,
     timeout_s: float,
-    cli: DriverName,
     stdin_data: bytes | None = None,
 ) -> _Exit:
     run = _run_process(
-        argv,
+        sandbox_argv(attempt.profile, argv),
         cwd=cwd,
         env=attempt.env,
         timeout_s=timeout_s,
         stdin_data=stdin_data,
-        record=attempt.artifact_dir / f"{cli}.child",
+        record=(attempt.artifact_dir / f"{attempt.cli}.child", Path(argv[0]).name),
     )
     _write_atomic(attempt.artifact_dir / "raw.json", redact_secrets(run.stdout))
     _write_atomic(attempt.artifact_dir / "stderr.txt", redact_secrets(run.stderr))
@@ -759,6 +850,7 @@ class ClaudeBuilderDriver:
         _require_vendor(request.model, self.vendor, self.driver_name)
         started = time.monotonic()
         attempt = _open_attempt(
+            self.driver_name,
             request.artifact_dir,
             request.brief,
             binary_dirs=self.binary_dirs,
@@ -768,10 +860,9 @@ class ClaudeBuilderDriver:
         try:
             run = _execute(
                 attempt,
-                _claude_command(_resolve(self.binary, attempt.env), request),
+                _claude_command(_confine(attempt, self.binary, request.cwd), request),
                 cwd=request.cwd,
                 timeout_s=request.timeout_s,
-                cli=self.driver_name,
                 stdin_data=request.brief.encode("utf-8"),
             )
         except (OSError, ValueError) as exc:
@@ -822,6 +913,7 @@ def check_agy_quota(
     env: Mapping[str, str],
     cwd: Path | None = None,
     timeout_s: float = QUOTA_TIMEOUT_S,
+    profile: Path | None = None,
 ) -> AgyQuota:
     try:
         target_vendor = model_vendor(model_id)
@@ -831,8 +923,9 @@ def check_agy_quota(
     if group_name is None:
         return AgyQuota("unreadable", f"no agy quota group for {model_id}")
     try:
+        argv = [binary, "usage", "--output-format", "json"]
         run = _run_process(
-            [binary, "usage", "--output-format", "json"],
+            argv if profile is None else sandbox_argv(profile, argv),
             cwd=cwd or Path(env["TMPDIR"]),
             env=env,
             timeout_s=timeout_s,
@@ -998,7 +1091,8 @@ class AgyBuilderDriver:
         model_id = agy_model_id(request.model, request.effort)
         started = time.monotonic()
         artifact_dir = request.artifact_dir
-        attempt = _open_attempt(
+        opened = _open_attempt(
+            self.driver_name,
             artifact_dir,
             request.brief,
             binary_dirs=self.binary_dirs,
@@ -1032,24 +1126,32 @@ class AgyBuilderDriver:
             )
         if "\x00" in request.brief:
             return stopped("failed", "builder brief holds a NUL byte, which agy argv cannot carry")
-        try:
-            resolved = _resolve(self.binary, attempt.env)
-        except (OSError, ValueError) as exc:
-            return stopped("failed", f"could not start {self.binary}: {exc}")
-        quota = check_agy_quota(model_id, binary=resolved, env=attempt.env, cwd=request.cwd)
-        _write_atomic(artifact_dir / "quota.json", json.dumps(asdict(quota)) + "\n")
-        if quota.check == "exhausted":
-            return stopped("blocked", f"agy quota exhausted: {quota.reason}", quota_exhausted=True)
-        try:
-            run = _execute(
-                attempt,
-                _agy_builder_command(resolved, request, model_id),
+        with _agy_home(opened) as attempt:
+            try:
+                resolved = _confine(attempt, self.binary, request.cwd)
+            except (OSError, ValueError) as exc:
+                return stopped("failed", f"could not start {self.binary}: {exc}")
+            quota = check_agy_quota(
+                model_id,
+                binary=resolved,
+                env=attempt.env,
                 cwd=request.cwd,
-                timeout_s=request.timeout_s,
-                cli=self.driver_name,
+                profile=attempt.profile,
             )
-        except (OSError, ValueError) as exc:
-            return stopped("failed", f"could not start {self.binary}: {exc}")
+            _write_atomic(artifact_dir / "quota.json", json.dumps(asdict(quota)) + "\n")
+            if quota.check == "exhausted":
+                return stopped(
+                    "blocked", f"agy quota exhausted: {quota.reason}", quota_exhausted=True
+                )
+            try:
+                run = _execute(
+                    attempt,
+                    _agy_builder_command(resolved, request, model_id),
+                    cwd=request.cwd,
+                    timeout_s=request.timeout_s,
+                )
+            except (OSError, ValueError) as exc:
+                return stopped("failed", f"could not start {self.binary}: {exc}")
         result = _classify_agy_builder(
             run.code, run.stdout, run.stderr, run.duration_s, artifact_dir
         )
@@ -1190,7 +1292,8 @@ class AgyVerifierDriver:
         model_id = agy_model_id(request.model, request.effort)
         started = time.monotonic()
         artifact_dir = request.artifact_dir
-        attempt = _open_attempt(
+        opened = _open_attempt(
+            self.driver_name,
             artifact_dir,
             request.brief,
             binary_dirs=self.binary_dirs,
@@ -1222,25 +1325,34 @@ class AgyVerifierDriver:
             return stopped("blocked", "review brief holds a NUL byte, which agy argv cannot carry")
         if request.brief.lstrip().startswith("/"):
             return stopped("failed", "verifier brief must not start with '/'")
-        if not request.skip_quota_check:
-            quota = check_agy_quota(
-                model_id, binary=self.binary, env=attempt.env, cwd=request.cwd
-            )
-            _write_atomic(artifact_dir / "quota.json", json.dumps(asdict(quota)) + "\n")
-            if quota.check == "exhausted":
-                return stopped("blocked", f"agy quota exhausted: {quota.reason}")
         schema_path = artifact_dir / "verdict.schema.json"
-        _write_atomic(schema_path, json.dumps(VERDICT_SCHEMA, indent=2) + "\n")
-        try:
-            run = _execute(
-                attempt,
-                _agy_command(_resolve(self.binary, attempt.env), request, model_id, schema_path),
-                cwd=request.cwd,
-                timeout_s=request.timeout_s,
-                cli=self.driver_name,
-            )
-        except (OSError, ValueError) as exc:
-            return stopped("failed", f"could not start {self.binary}: {exc}")
+        with _agy_home(opened) as attempt:
+            readable = (schema_path, artifact_dir / "brief.md")
+            try:
+                resolved = _confine(attempt, self.binary, request.cwd, readable)
+            except (OSError, ValueError) as exc:
+                return stopped("failed", f"could not start {self.binary}: {exc}")
+            if not request.skip_quota_check:
+                quota = check_agy_quota(
+                    model_id,
+                    binary=resolved,
+                    env=attempt.env,
+                    cwd=request.cwd,
+                    profile=attempt.profile,
+                )
+                _write_atomic(artifact_dir / "quota.json", json.dumps(asdict(quota)) + "\n")
+                if quota.check == "exhausted":
+                    return stopped("blocked", f"agy quota exhausted: {quota.reason}")
+            _write_atomic(schema_path, json.dumps(VERDICT_SCHEMA, indent=2) + "\n")
+            try:
+                run = _execute(
+                    attempt,
+                    _agy_command(resolved, request, model_id, schema_path),
+                    cwd=request.cwd,
+                    timeout_s=request.timeout_s,
+                )
+            except (OSError, ValueError) as exc:
+                return stopped("failed", f"could not start {self.binary}: {exc}")
         result = _classify_agy(run.code, run.stdout, run.stderr, run.duration_s, artifact_dir)
         _save(artifact_dir, result)
         return result

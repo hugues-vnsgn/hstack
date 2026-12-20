@@ -1,4 +1,5 @@
 import shutil
+import subprocess
 import sys
 import uuid
 from pathlib import Path
@@ -11,7 +12,8 @@ from factory.gates import (
     run_sandboxed_command,
     verify_sandbox_hard_gate,
 )
-from factory.types import SandboxAllow
+from factory.sandbox import build_worker_profile, sandbox_argv
+from factory.types import DriverName, SandboxAllow
 
 pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="macOS sandbox-exec only")
 
@@ -53,6 +55,13 @@ UNIX_SOCKET_SCRIPT = (
     ' n.connect(p).on("data", (d) => { process.stdout.write(String(d)); s.close(); }));'
 )
 NODE_TEST = 'import test from "node:test";\ntest("ok", () => {});\n'
+STUB_CLI = """#!/bin/bash
+case "$1" in
+  read) IFS= read -r line < "$2" && printf '%s\\n' "$line" ;;
+  write) printf 'w\\n' > "$2" ;;
+  exec) /bin/cat "$2" ;;
+esac
+"""
 
 
 @pytest.mark.parametrize("allow", [JEV_IOS_BRIDGE_ALLOW, ()], ids=["jev-ios-bridge", "zero-allow"])
@@ -138,3 +147,84 @@ def test_toolchain_works_under_tightened_profile(tmp_path: Path) -> None:
                 assert result.stdout == expected
     finally:
         shutil.rmtree(root, ignore_errors=True)
+
+
+def test_worker_profile_confines_a_stub_cli_to_its_clone_and_attempt_dirs() -> None:
+    home = Path.home().resolve()
+    root = home / f".hstack-test-{uuid.uuid4().hex}"
+    try:
+        clone = root / ".hstack" / "work" / "run 1 (odd)"
+        attempt = root / ".hstack" / "runs" / "run 1" / "attempts" / "builder-1"
+        tmp, attempt_home = attempt / "tmp", attempt / "home"
+        for folder in (clone, tmp, attempt_home, root / "holdouts", root / "bin"):
+            folder.mkdir(parents=True)
+        (clone / "in.txt").write_text("inside\n", encoding="utf-8")
+        outside = {
+            "holdout": root / "holdouts" / "suite.txt",
+            "home_marker": root / "marker.txt",
+            "attempt_artifact": attempt / "raw.json",
+            "clone_sibling": clone.parent / "other.txt",
+        }
+        for path in outside.values():
+            path.write_text("secret\n", encoding="utf-8")
+        stub = root / "bin" / "agy"
+        stub.write_text(STUB_CLI, encoding="utf-8")
+        stub.chmod(0o755)
+        profile = attempt / "worker.sb"
+        profile.write_text(
+            build_worker_profile(
+                "agy",
+                workspace_dir=clone,
+                tmp_dir=tmp,
+                home_dir=attempt_home,
+                binaries=(stub, Path("/bin/bash")),
+            ),
+            encoding="utf-8",
+        )
+        env = {"PATH": "/usr/bin:/bin", "HOME": str(attempt_home), "TMPDIR": str(tmp)}
+
+        def run(*argv: str) -> tuple[int | None, str, str]:
+            done = run_sandboxed_command((str(stub), *argv), clone, profile, env, 30)
+            return done.exit_code, done.stdout, done.stderr
+
+        assert run("read", "in.txt") == (0, "inside\n", "")
+        for target in (clone / "out.txt", tmp / "t", attempt_home / "h"):
+            assert run("write", str(target))[0] == 0
+            assert target.read_text(encoding="utf-8") == "w\n"
+        for name, path in outside.items():
+            code, out, err = run("read", str(path))
+            assert (code, out) == (1, ""), name
+            assert EPERM in err, name
+        escape = root / "escape.txt"
+        code, _, err = run("write", str(escape))
+        assert code != 0 and EPERM in err and not escape.exists()
+        code, out, _ = run("exec", str(clone / "in.txt"))
+        assert code != 0 and out == ""
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+@pytest.mark.parametrize("kind", ["agy", "claude"])
+def test_worker_profiles_compile(tmp_path: Path, kind: DriverName) -> None:
+    clone, tmp, home = (tmp_path / name for name in ("clone", "tmp", "home"))
+    for path in (clone, tmp, home):
+        path.mkdir()
+    profile = tmp_path / "worker.sb"
+    profile.write_text(
+        build_worker_profile(
+            kind,
+            workspace_dir=clone,
+            tmp_dir=tmp,
+            home_dir=home,
+            binaries=(Path("/usr/bin/true"),),
+        ),
+        encoding="utf-8",
+    )
+    done = subprocess.run(
+        sandbox_argv(profile, ["/usr/bin/true"]),
+        cwd=clone,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert done.returncode == 0, done.stderr
