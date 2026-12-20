@@ -39,6 +39,7 @@ STUB = """\
 import contextlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -60,8 +61,12 @@ with open({calls!r}, "a") as stream:
 for target, text in spec.get("writes", []):
     Path(os.path.expandvars(target)).write_text(text)
 for link, target in spec.get("links", []):
-    Path(os.path.expandvars(link)).unlink()
-    Path(os.path.expandvars(link)).symlink_to(target)
+    planted = Path(os.path.expandvars(link))
+    if planted.is_dir():
+        shutil.rmtree(planted)
+    else:
+        planted.unlink()
+    planted.symlink_to(target)
 for link, target in spec.get("hardlinks", []):
     Path(os.path.expandvars(link)).unlink()
     os.link(target, os.path.expandvars(link))
@@ -95,6 +100,7 @@ with open({log!r}, "a") as stream:
 os.execv(argv[0], argv)
 """
 TOKEN = b'{"access_token": "seeded"}'
+REFRESHED = '{"access_token": "refreshed", "expires_at": 1}'
 AGY_TOKEN = Path(".gemini/antigravity-cli/antigravity-oauth-token")
 
 
@@ -1927,14 +1933,14 @@ def test_agy_token_refresh_is_written_back_to_the_owner_at_0600(
     owner = home / AGY_TOKEN
     owner.chmod(0o644)
     agy.set(
-        run={"stdout": _agy_builder_stream(_agy_builder_result()), "writes": _refresh("new")},
+        run={"stdout": _agy_builder_stream(_agy_builder_result()), "writes": _refresh(REFRESHED)},
         usage=_usage({"gemini-5h": 0.1}, {"claude-5h": 0.7}),
     )
     result = AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(
         _claude_request(tmp_path)
     )
     assert result.status == "done"
-    assert owner.read_text() == "new"
+    assert owner.read_text() == REFRESHED
     assert owner.stat().st_mode & 0o777 == 0o600
     assert sorted(p.name for p in owner.parent.iterdir()) == [owner.name]
 
@@ -1942,9 +1948,10 @@ def test_agy_token_refresh_is_written_back_to_the_owner_at_0600(
 def test_agy_refresh_during_the_quota_check_survives_a_failed_run(
     tmp_path: Path, agy: Stub, home: Path
 ) -> None:
-    agy.set(run={"exit": 3}, usage=_usage({"gemini-5h": 0.5}) | {"writes": _refresh("q")})
+    quota_refresh = '{"access_token": "quota"}'
+    agy.set(run={"exit": 3}, usage=_usage({"gemini-5h": 0.5}) | {"writes": _refresh(quota_refresh)})
     assert _run_agy(tmp_path, agy, home).status == "failed"
-    assert (home / AGY_TOKEN).read_text() == "q"
+    assert (home / AGY_TOKEN).read_text() == quota_refresh
 
 
 @pytest.mark.parametrize(
@@ -1952,12 +1959,23 @@ def test_agy_refresh_during_the_quota_check_survives_a_failed_run(
     [
         ({}, TOKEN),
         ({"writes": [[f"$HOME/{AGY_TOKEN}", ""]]}, TOKEN),
+        ({"writes": _refresh('{"access_token": "trunc')}, TOKEN),
+        ({"writes": _refresh('["access_token"]')}, TOKEN),
         ({"links": [[f"$HOME/{AGY_TOKEN}", "{secret}"]]}, TOKEN),
         ({"hardlinks": [[f"$HOME/{AGY_TOKEN}", "{secret}"]]}, TOKEN),
         ({"fifos": [f"$HOME/{AGY_TOKEN}"]}, TOKEN),
-        ({"writes": [["{owner}", "owner-refreshed"], *_refresh("worker")]}, b"owner-refreshed"),
+        ({"writes": [["{owner}", "owner-refreshed"], *_refresh(REFRESHED)]}, b"owner-refreshed"),
     ],
-    ids=["unchanged", "emptied", "symlinked", "hardlinked", "fifo", "owner-moved-on"],
+    ids=[
+        "unchanged",
+        "emptied",
+        "not-json",
+        "json-array",
+        "symlinked",
+        "hardlinked",
+        "fifo",
+        "owner-moved-on",
+    ],
 )
 def test_agy_token_write_back_refuses_unsafe_or_stale_copies(
     tmp_path: Path, agy: Stub, home: Path, run: dict[str, Any], owner_after: bytes
@@ -1971,6 +1989,23 @@ def test_agy_token_write_back_refuses_unsafe_or_stale_copies(
     agy.set(run={"stdout": _agy_stream(_agy_result(PASS)), **filled})
     assert _run_agy(tmp_path, agy, home, skip_quota_check=True).status == "done"
     assert owner.read_bytes() == owner_after
+
+
+def test_a_planted_symlink_never_lets_write_back_touch_the_owner_token(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    planted = tmp_path / "planted"
+    (planted / AGY_TOKEN).parent.mkdir(parents=True)
+    (planted / AGY_TOKEN).write_text(REFRESHED)
+    agy.set(
+        run={
+            "stdout": _agy_stream(_agy_result(PASS)),
+            "links": [["$HOME/.gemini", str(planted / ".gemini")]],
+        }
+    )
+    assert _run_agy(tmp_path, agy, home, skip_quota_check=True).status == "done"
+    assert (tmp_path / "review" / "home" / ".gemini").is_symlink()
+    assert (home / AGY_TOKEN).read_bytes() == TOKEN
 
 
 @pytest.mark.parametrize("token", [None, b""], ids=["missing", "empty"])

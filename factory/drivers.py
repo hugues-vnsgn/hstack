@@ -624,9 +624,16 @@ def _refreshed_token(copy: Path) -> bytes | None:
         return None
 
 
+def _is_json_object(data: bytes) -> bool:
+    try:
+        return isinstance(json.loads(data.decode("utf-8")), dict)
+    except (UnicodeDecodeError, ValueError):
+        return False
+
+
 def _write_back(owner: Path, copy: Path, seeded: bytes) -> None:
     refreshed = _refreshed_token(copy)
-    if refreshed is None or refreshed == seeded:
+    if refreshed is None or refreshed == seeded or not _is_json_object(refreshed):
         return
     try:
         current = owner.read_bytes()

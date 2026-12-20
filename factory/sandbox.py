@@ -6,7 +6,7 @@ from factory.types import DriverName
 
 SANDBOX_EXEC = "sandbox-exec"
 
-_PROFILE_FORBIDDEN = ('"', "\\", "\n", "\r")
+_PROFILE_FORBIDDEN = ('"', "\\", "\n", "\r", "\x00")
 _SYSTEM_READ = tuple(
     Path(p) for p in ("/System", "/usr", "/bin", "/sbin", "/private/etc", "/dev", "/opt/homebrew")
 )
@@ -27,6 +27,7 @@ _SYSTEM_METADATA = tuple(
 )
 _KEYCHAIN_READ = (Path("/Library/Keychains"), Path("/private/var/db/mds"))
 _SECURITY = Path("/usr/bin/security")
+_CLAUDE_LOCKS = (".oauth_refresh.lock", ".storage-write.lock")
 
 
 def safe_profile_path(path: Path) -> str:
@@ -53,6 +54,10 @@ def build_worker_profile(
     binaries: Sequence[Path],
     read_files: Sequence[Path] = (),
 ) -> str:
+    if not binaries:
+        raise ValueError("a worker profile needs at least one binary")
+    for path in (workspace_dir, tmp_dir, home_dir, *binaries, *read_files):
+        safe_profile_path(path)
     workspace, tmp, home = (path.resolve() for path in (workspace_dir, tmp_dir, home_dir))
     for root in (workspace, tmp):
         if home.is_relative_to(root):
@@ -61,14 +66,16 @@ def build_worker_profile(
     files = [path.resolve() for path in read_files]
     writable = [workspace, tmp]
     home_trees: list[Path] = []
+    locks: list[Path] = []
     if cli == "agy":
         writable.append(home)
     else:
         programs.append(_SECURITY)
-        files.append(home / ".claude.json")
+        files += [home / ".claude.json", home / ".CFUserTextEncoding"]
         home_trees.append(home / "Library" / "Keychains")
+        locks += [home / ".claude" / lock for lock in _CLAUDE_LOCKS]
     ancestors = [*_SYSTEM_METADATA]
-    for target in (*writable, *programs, *files, *home_trees):
+    for target in (*writable, *programs, *files, *home_trees, *locks):
         ancestors += reversed(target.parents)
     lines = [
         "(version 1)",
@@ -109,6 +116,7 @@ def build_worker_profile(
             f"(allow file-read* {_filters('subpath', [*_KEYCHAIN_READ, *home_trees])}"
             ' (literal "/private/var/run/systemkeychaincheck.done"))',
             '(allow file-read-metadata (literal "/Library/Application Support"))',
+            f"(allow file-read* file-write* {_filters('literal', locks)})",
             f'(allow file-write* (subpath "/private/var/db/mds/messages/{os.getuid()}"))',
             "(allow network-outbound (remote unix-socket"
             ' (path-literal "/private/var/run/systemkeychaincheck.socket")))',

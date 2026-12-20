@@ -10,6 +10,7 @@ from factory.types import DriverName
 
 FILTER = re.compile(r'\((literal|subpath) "([^"]*)"\)')
 FORBIDDEN = (".gemini", "/.claude/projects", "/tmp/claude-", "/.ssh", "/.config")
+CLAUDE_LOCKS = (".oauth_refresh.lock", ".storage-write.lock")
 
 
 @dataclass(frozen=True)
@@ -112,13 +113,15 @@ def test_agy_profile_grants_exactly_its_workspace_attempt_dirs_and_binary(
     assert "(allow process-exec)" not in profile
 
 
-def test_claude_profile_adds_only_keychain_and_config_reads_from_the_owner_home(
+def test_claude_profile_adds_only_keychain_config_and_lock_paths_from_the_owner_home(
     tmp_path: Path,
 ) -> None:
     layout = _layout(tmp_path)
     profile = _render(layout, "claude")
     lines = profile.splitlines()
     keychains, config = layout.owner / "Library" / "Keychains", layout.owner / ".claude.json"
+    encoding = layout.owner / ".CFUserTextEncoding"
+    locks = [layout.owner / ".claude" / name for name in CLAUDE_LOCKS]
     assert (
         f'(allow process-exec (literal "{layout.binary}") (literal "{layout.target}")'
         ' (literal "/usr/bin/security"))'
@@ -133,6 +136,7 @@ def test_claude_profile_adds_only_keychain_and_config_reads_from_the_owner_home(
         "(allow user-preference-read)",
         f'(allow file-read* (subpath "/Library/Keychains") (subpath "/private/var/db/mds")'
         f' (subpath "{keychains}") (literal "/private/var/run/systemkeychaincheck.done"))',
+        f'(allow file-read* file-write* (literal "{locks[0]}") (literal "{locks[1]}"))',
         f'(allow file-write* (subpath "/private/var/db/mds/messages/{os.getuid()}"))',
         f'(allow network-bind network-inbound (local unix-socket (subpath "{layout.tmp}")))',
         f'(allow network-outbound (remote unix-socket (subpath "{layout.tmp}")))',
@@ -144,12 +148,17 @@ def test_claude_profile_adds_only_keychain_and_config_reads_from_the_owner_home(
         ("allow file-read*", "literal", layout.binary),
         ("allow file-read*", "literal", layout.target),
         ("allow file-read*", "literal", config),
+        ("allow file-read*", "literal", encoding),
         ("allow file-read*", "subpath", keychains),
+        ("allow file-read* file-write*", "literal", locks[0]),
+        ("allow file-read* file-write*", "literal", locks[1]),
         ("allow file-read* file-write*", "subpath", layout.clone),
         ("allow file-read* file-write*", "subpath", layout.tmp),
         ("allow network-bind network-inbound", "subpath", layout.tmp),
         ("allow network-outbound", "subpath", layout.tmp),
     }
+    metadata = {path for head, _, path in _rules(profile) if head == "allow file-read-metadata"}
+    assert layout.owner / ".claude" in metadata
     assert "localhost" not in profile
     assert "deny mach-lookup" not in profile
 
@@ -164,6 +173,8 @@ def test_worker_profiles_never_name_cli_state_or_the_owner_home_tree(
         assert fragment not in profile
     allowed = {layout.clone, layout.tmp, layout.home, layout.binary, layout.target}
     allowed |= {layout.owner / "Library" / "Keychains", layout.owner / ".claude.json"}
+    allowed |= {layout.owner / ".CFUserTextEncoding"}
+    allowed |= {layout.owner / ".claude" / name for name in CLAUDE_LOCKS}
     for head, _, path in _rules(profile):
         if head == "allow file-read-metadata" and path.is_relative_to(layout.owner):
             assert any(path in target.parents for target in allowed), path
@@ -191,7 +202,9 @@ def test_odd_but_safe_paths_render_inside_quotes(tmp_path: Path) -> None:
     assert ("allow file-read* file-write*", "subpath", layout.clone) in _rules(profile)
 
 
-@pytest.mark.parametrize("bad", ['q"uote', "back\\slash", "new\nline", "carriage\rreturn"])
+@pytest.mark.parametrize(
+    "bad", ['q"uote', "back\\slash", "new\nline", "carriage\rreturn", "nul\x00byte"]
+)
 def test_paths_that_could_break_out_of_a_profile_string_are_refused(
     tmp_path: Path, bad: str
 ) -> None:
@@ -215,8 +228,40 @@ def test_a_writable_root_that_holds_the_worker_home_is_refused(
     for workspace, tmp in ((home.parent, layout.tmp), (layout.clone, home)):
         with pytest.raises(ValueError, match="would expose the home directory"):
             build_worker_profile(
-                cli, workspace_dir=workspace, tmp_dir=tmp, home_dir=home, binaries=()
+                cli,
+                workspace_dir=workspace,
+                tmp_dir=tmp,
+                home_dir=home,
+                binaries=(layout.binary,),
             )
+
+
+@pytest.mark.parametrize("cli", ["agy", "claude"])
+def test_a_profile_without_a_binary_is_refused(tmp_path: Path, cli: DriverName) -> None:
+    layout = _layout(tmp_path)
+    with pytest.raises(ValueError, match="at least one binary"):
+        build_worker_profile(
+            cli,
+            workspace_dir=layout.clone,
+            tmp_dir=layout.tmp,
+            home_dir=layout.home,
+            binaries=(),
+        )
+
+
+@pytest.mark.parametrize("in_binary", [True, False], ids=["binary", "read-file"])
+def test_a_nul_byte_in_a_binary_or_read_file_is_refused(tmp_path: Path, in_binary: bool) -> None:
+    layout = _layout(tmp_path)
+    bad = layout.clone / "a\x00b"
+    with pytest.raises(ValueError, match="unsafe in a sandbox profile"):
+        build_worker_profile(
+            "agy",
+            workspace_dir=layout.clone,
+            tmp_dir=layout.tmp,
+            home_dir=layout.home,
+            binaries=(bad,) if in_binary else (layout.binary,),
+            read_files=() if in_binary else (bad,),
+        )
 
 
 def test_sandbox_argv_wraps_the_command_after_a_double_dash() -> None:

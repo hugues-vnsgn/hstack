@@ -1,4 +1,5 @@
 import shutil
+import subprocess
 import sys
 import uuid
 from pathlib import Path
@@ -11,8 +12,8 @@ from factory.gates import (
     run_sandboxed_command,
     verify_sandbox_hard_gate,
 )
-from factory.sandbox import build_worker_profile
-from factory.types import SandboxAllow
+from factory.sandbox import build_worker_profile, sandbox_argv
+from factory.types import DriverName, SandboxAllow
 
 pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="macOS sandbox-exec only")
 
@@ -201,3 +202,29 @@ def test_worker_profile_confines_a_stub_cli_to_its_clone_and_attempt_dirs() -> N
         assert code != 0 and out == ""
     finally:
         shutil.rmtree(root, ignore_errors=True)
+
+
+@pytest.mark.parametrize("kind", ["agy", "claude"])
+def test_worker_profiles_compile(tmp_path: Path, kind: DriverName) -> None:
+    clone, tmp, home = (tmp_path / name for name in ("clone", "tmp", "home"))
+    for path in (clone, tmp, home):
+        path.mkdir()
+    profile = tmp_path / "worker.sb"
+    profile.write_text(
+        build_worker_profile(
+            kind,
+            workspace_dir=clone,
+            tmp_dir=tmp,
+            home_dir=home,
+            binaries=(Path("/usr/bin/true"),),
+        ),
+        encoding="utf-8",
+    )
+    done = subprocess.run(
+        sandbox_argv(profile, ["/usr/bin/true"]),
+        cwd=clone,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert done.returncode == 0, done.stderr
