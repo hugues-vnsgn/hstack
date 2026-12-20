@@ -1,11 +1,17 @@
+import contextlib
 import re
+import shutil
+import subprocess
+import sys
 import tempfile
+import time
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
 
+from factory import gates
 from factory.clone import (
     CloneError,
     commit_worker_changes,
@@ -14,27 +20,76 @@ from factory.clone import (
     create_worker_clone,
     diff_commits,
     ensure_base_deps_cache,
+    ensure_cp_mirror,
     fetch_base_sha,
+    read_origin_url,
+    remote_branch_sha,
+    reset_worker_clone,
+    sync_mirror_branch,
 )
-from factory.config import default_hstack_home, load_spec_and_repo, resolve_repo_config
+from factory.config import (
+    ConfigError,
+    default_hstack_home,
+    load_spec_and_repo,
+    load_work_item_spec,
+    resolve_repo_config,
+)
 from factory.drivers import (
     BuilderDriver,
     BuilderRequest,
     DriverError,
     VerifierDriver,
     VerifierRequest,
+    agy_model_id,
+    build_worker_env,
+    check_agy_quota,
     make_builder_driver,
     make_verifier_driver,
+    reap_orphan_child,
     redact_secrets,
 )
-from factory.gates import run_diff_gate, run_tier1
-from factory.safe_output import SafeOutputError, check_publishable, publish_run
-from factory.store import JsonRunStore, RunStore, check_run_id, utc_now
+from factory.gates import (
+    build_sandbox_profile,
+    build_tier1_env,
+    run_diff_gate,
+    run_sandboxed_command,
+    run_tier1,
+)
+from factory.safe_output import (
+    SHA,
+    PrDriftedError,
+    SafeOutputError,
+    SafeOutputUnknownError,
+    check_pr_checks,
+    check_publishable,
+    execute_pr_merge,
+    find_pr_for_branch,
+    inspect_pr,
+    open_verified_pr,
+    parse_github_repo,
+    push_verified_branch,
+    read_forge_token,
+    verify_merge_preconditions,
+    verify_publish_preconditions,
+)
+from factory.store import (
+    RunStore,
+    SqliteRunStore,
+    StoreError,
+    acquire_repo_lock,
+    check_run_id,
+    import_json_runs,
+    utc_now,
+)
 from factory.types import (
     DRIVER_VENDOR,
     AttemptRecord,
     AttemptRole,
     BuilderResult,
+    DoctorCheck,
+    DoctorReport,
+    MergeResult,
+    PrInfo,
     PublishResult,
     RepoConfig,
     RunRecord,
@@ -48,12 +103,32 @@ from factory.types import (
 
 _WHY_MAX_LINES = 8
 _FINDINGS_MAX = 8
+_DEFAULT_VERIFIER_MODEL = "gemini-4-neon-high"
 _BACKTICKS = re.compile(r"`+")
 _CO_AUTHORED = re.compile(r"\s*co-authored-by\s*:", re.IGNORECASE)
+_NON_RESUMABLE_STATES = frozenset(
+    {
+        RunState.ABORTED,
+        RunState.BLOCKED_BASELINE,
+        RunState.BLOCKED_DIFF_GATE,
+        RunState.BLOCKED_CIRCUIT_BREAKER,
+        RunState.BLOCKED_PR_DRIFTED,
+        RunState.FAILED_WORKER,
+    }
+)
 
 
 class EngineError(RuntimeError):
     pass
+
+
+def open_store(hstack_home: Path | None = None, store: RunStore | None = None) -> RunStore:
+    if store is not None:
+        return store
+    home = (hstack_home or default_hstack_home()).expanduser().resolve()
+    ledger = SqliteRunStore(home)
+    import_json_runs(home, ledger)
+    return ledger
 
 
 def build_builder_brief(spec: WorkItemSpec, *, feedback: str | None = None) -> str:
@@ -125,6 +200,32 @@ def build_pr_draft(
     findings = [_finding_line(finding) for finding in verifier_result.findings]
     if len(findings) > _FINDINGS_MAX:
         findings[_FINDINGS_MAX:] = [f"  - and {len(findings) - _FINDINGS_MAX} more"]
+    tier3_lines = [
+        f"- Tier 3 cross-vendor review ({run.verifier_vendor}): "
+        f"{verifier_result.verdict} at `{head}`, {len(verifier_result.findings)} findings.",
+        *findings,
+    ]
+    return _format_pr_draft(spec, run, head, tier1_summary, tier3_lines)
+
+
+def build_override_pr_draft(
+    spec: WorkItemSpec, run: RunRecord, tier1_summary: str, reason: str
+) -> tuple[str, str]:
+    head = _require_head(run)
+    note = _one_line(reason) or "human override recorded"
+    tier3_lines = [
+        f"- Tier 3 cross-vendor review bypassed by human override at `{head}`: {note}.",
+    ]
+    return _format_pr_draft(spec, run, head, tier1_summary, tier3_lines)
+
+
+def _format_pr_draft(
+    spec: WorkItemSpec,
+    run: RunRecord,
+    head: str,
+    tier1_summary: str,
+    tier3_lines: list[str],
+) -> tuple[str, str]:
     rounds = run.fix_rounds_used
     tier1_head = (_clean(tier1_summary).strip().splitlines() or ["Tier 1 not recorded"])[0]
     lines = [
@@ -144,9 +245,7 @@ def build_pr_draft(
         "## Verification",
         "",
         f"- {tier1_head}, run in a sandboxed depth-1 checkout of `{head}`.",
-        f"- Tier 3 cross-vendor review ({run.verifier_vendor}): "
-        f"{verifier_result.verdict} at `{head}`, {len(verifier_result.findings)} findings.",
-        *findings,
+        *tier3_lines,
     ]
     return _title(spec), "\n".join(lines) + "\n"
 
@@ -161,40 +260,41 @@ def run_work_item(
     run_id: str | None = None,
 ) -> RunRecord:
     home = (hstack_home or default_hstack_home()).expanduser().resolve()
-    runs = store or JsonRunStore(home)
     spec, repo = load_spec_and_repo(spec_path, home)
     builder, verifier = _drivers(repo, builder_driver, verifier_driver)
     new_id = check_run_id(run_id or uuid.uuid4().hex)
-    cp_mirror, base_sha = fetch_base_sha(repo, spec.base_branch, hstack_home=home)
-    now = utc_now()
-    record = RunRecord(
-        run_id=new_id,
-        work_item_id=spec.work_item_id,
-        repo_id=spec.repo_id,
-        spec_path=str(spec.spec_path.resolve()),
-        spec_sha256=spec.spec_sha256,
-        base_branch=spec.base_branch,
-        base_sha=base_sha,
-        branch_name=f"hstack/{spec.work_item_id}-{new_id[:8]}",
-        clone_path=str(home / "work" / new_id),
-        head_sha=None,
-        builder_vendor=repo.drivers.builder_vendor,
-        verifier_vendor=repo.drivers.verifier_vendor,
-        state=RunState.INTAKE,
-        block_reason=None,
-        pending_action=None,
-        fix_rounds_used=0,
-        override_sha=None,
-        pr_number=None,
-        pr_url=None,
-        created_at=now,
-        updated_at=now,
-    )
-    runs.create_run(record)
-    ctx = _Run(runs, spec, repo, home, cp_mirror, builder, verifier, record)
-    while (step := _STEPS.get(ctx.record.state)) is not None:
-        ctx.record = step(ctx)
-    return ctx.record
+    with acquire_repo_lock(home, repo.repo_id):
+        runs = open_store(home, store)
+        cp_mirror, base_sha = fetch_base_sha(repo, spec.base_branch, hstack_home=home)
+        now = utc_now()
+        record = RunRecord(
+            run_id=new_id,
+            work_item_id=spec.work_item_id,
+            repo_id=spec.repo_id,
+            spec_path=str(spec.spec_path.resolve()),
+            spec_sha256=spec.spec_sha256,
+            base_branch=spec.base_branch,
+            base_sha=base_sha,
+            branch_name=f"hstack/{spec.work_item_id}-{new_id[:8]}",
+            clone_path=str(home / "work" / new_id),
+            head_sha=None,
+            builder_vendor=repo.drivers.builder_vendor,
+            verifier_vendor=repo.drivers.verifier_vendor,
+            state=RunState.INTAKE,
+            block_reason=None,
+            pending_action=None,
+            fix_rounds_used=0,
+            override_sha=None,
+            pr_number=None,
+            pr_url=None,
+            created_at=now,
+            updated_at=now,
+        )
+        runs.create_run(record)
+        ctx = _Run(runs, spec, repo, home, cp_mirror, builder, verifier, record)
+        while (step := _STEPS.get(ctx.record.state)) is not None:
+            ctx.record = step(ctx)
+        return ctx.record
 
 
 def publish_verified_run(
@@ -205,41 +305,1026 @@ def publish_verified_run(
     store: RunStore | None = None,
     gh_bin: str = "gh",
 ) -> PublishResult:
+    check_run_id(run_id)
     home = (hstack_home or default_hstack_home()).expanduser().resolve()
-    runs = store or JsonRunStore(home)
-    run = runs.get_run(run_id)
-    check_publishable(run, expected_sha)
-    repo = resolve_repo_config(run.repo_id, home)
-    title, body = runs.load_pr_draft(run_id)
-    try:
-        result = publish_run(
-            run, repo, cp_mirror_path(run.repo_id, home), expected_sha, title, body, gh_bin=gh_bin
+    runs = open_store(home, store)
+    with _locked_run(home, runs, run_id) as run:
+        if run.pending_action is not None:
+            raise EngineError(
+                f"run {run_id} has pending action {run.pending_action}; "
+                f"run `hstack resume {run_id}`"
+            )
+        check_publishable(run, expected_sha)
+        repo = resolve_repo_config(run.repo_id, home)
+        title, body = runs.load_pr_draft(run_id)
+        mirror = cp_mirror_path(run.repo_id, home)
+        owner_repo = verify_publish_preconditions(run, repo, mirror, expected_sha, title, body)
+        token = read_forge_token(
+            repo.forge_account, gh_bin=gh_bin, toolchain_path=repo.toolchain_path
         )
-    except SafeOutputError as exc:
+        runs.set_pending_action(
+            run_id, "push", head_sha=expected_sha, detail={"branch": run.branch_name}
+        )
+        _write(
+            runs,
+            run_id,
+            "push",
+            expected_sha,
+            lambda: push_verified_branch(run, repo, mirror, expected_sha, owner_repo, token),
+        )
+        runs.clear_pending_action(
+            run_id,
+            event_kind="safe_output_done",
+            head_sha=expected_sha,
+            detail={"branch": run.branch_name},
+        )
+        return _create_pr_with_intent(
+            runs, run, repo, expected_sha, owner_repo, title, body, token, gh_bin=gh_bin
+        )
+
+
+def override_verifier(
+    run_id: str,
+    expected_sha: str,
+    reason: str,
+    *,
+    hstack_home: Path | None = None,
+    store: RunStore | None = None,
+) -> RunRecord:
+    check_run_id(run_id)
+    if not SHA.fullmatch(expected_sha):
+        raise EngineError(f"--sha {expected_sha!r} is not a full lowercase hex commit sha")
+    if not reason.strip():
+        raise EngineError("override reason must not be empty")
+    if any(ch in reason for ch in "\r\n\x00"):
+        raise EngineError("override reason must be one line with no NUL byte")
+    home = (hstack_home or default_hstack_home()).expanduser().resolve()
+    runs = open_store(home, store)
+    with _locked_run(home, runs, run_id) as run:
+        if run.pending_action is not None:
+            raise EngineError(
+                f"run {run_id} has pending action {run.pending_action}; "
+                f"run `hstack resume {run_id}`"
+            )
+        if run.state is not RunState.BLOCKED_VERIFIER_UNAVAILABLE:
+            raise EngineError(
+                f"run {run_id} is {run.state}, not BLOCKED_VERIFIER_UNAVAILABLE; "
+                "refusing to override verifier"
+            )
+        if run.head_sha is None or run.head_sha != expected_sha:
+            raise EngineError(
+                f"--sha {expected_sha} does not match run {run_id} head_sha {run.head_sha}"
+            )
+        spec = _reload_pinned_spec(run)
+        tier1_summary = _last_tier1_summary(runs, run_id, expected_sha)
+        redacted_reason = redact_secrets(reason.strip())
+        title, body = build_override_pr_draft(spec, run, tier1_summary, reason)
+        runs.save_pr_draft(run_id, title, body)
+        runs.record_event(
+            run_id,
+            "override",
+            head_sha=expected_sha,
+            detail={"reason": redacted_reason},
+        )
+        return runs.transition_run(
+            run_id,
+            RunState.VERIFIED,
+            expected_state=RunState.BLOCKED_VERIFIER_UNAVAILABLE,
+            head_sha=expected_sha,
+            block_reason=None,
+            override_sha=expected_sha,
+            detail={"override_sha": expected_sha, "reason": redacted_reason},
+        )
+
+
+def merge_verified_run(
+    run_id: str,
+    expected_sha: str,
+    *,
+    hstack_home: Path | None = None,
+    store: RunStore | None = None,
+    gh_bin: str = "gh",
+) -> MergeResult:
+    check_run_id(run_id)
+    if not SHA.fullmatch(expected_sha):
+        raise SafeOutputError(f"--sha {expected_sha!r} is not a full lowercase hex commit sha")
+    home = (hstack_home or default_hstack_home()).expanduser().resolve()
+    runs = open_store(home, store)
+    with _locked_run(home, runs, run_id) as run:
+        if run.pending_action is not None:
+            raise EngineError(
+                f"run {run_id} has pending action {run.pending_action}; "
+                f"run `hstack resume {run_id}`"
+            )
+        if run.state is not RunState.PR_OPENED:
+            raise EngineError(f"run {run_id} is {run.state}, not PR_OPENED; refusing to merge")
+        if run.head_sha is None or run.head_sha != expected_sha:
+            raise EngineError(
+                f"--sha {expected_sha} does not match run {run_id} head_sha {run.head_sha}"
+            )
+        if run.pr_number is None or run.pr_url is None:
+            raise EngineError(f"run {run_id} has no pull request recorded")
+        if not (runs.has_passing_verdict(run_id, expected_sha) or run.override_sha == expected_sha):
+            raise EngineError(
+                f"run {run_id} has no passing Tier-3 verdict or human override for {expected_sha}"
+            )
+        repo = resolve_repo_config(run.repo_id, home)
+        mirror = cp_mirror_path(run.repo_id, home)
+        owner_repo = verify_merge_preconditions(run, repo, mirror, expected_sha)
+        token = read_forge_token(
+            repo.forge_account, gh_bin=gh_bin, toolchain_path=repo.toolchain_path
+        )
+        info = inspect_pr(
+            owner_repo,
+            run.pr_number,
+            token,
+            gh_bin=gh_bin,
+            toolchain_path=repo.toolchain_path,
+        )
+        to_state, reason = _pr_outcome(info, expected_sha)
+        if to_state is RunState.BLOCKED_PR_DRIFTED:
+            runs.transition_run(
+                run_id,
+                to_state,
+                expected_state=RunState.PR_OPENED,
+                block_reason=reason,
+                detail={
+                    "expected_sha": expected_sha,
+                    "actual_sha": info.head_ref_oid,
+                    "pr_state": info.state,
+                },
+            )
+            raise PrDriftedError(expected_sha, info.head_ref_oid)
+        if to_state is RunState.MERGED:
+            runs.record_event(
+                run_id,
+                "safe_output_done",
+                head_sha=expected_sha,
+                detail={
+                    "action": "pr_merge",
+                    "pr_number": info.number,
+                    "pr_url": info.url,
+                    "already_merged": True,
+                },
+            )
+            runs.transition_run(
+                run_id,
+                to_state,
+                expected_state=RunState.PR_OPENED,
+                pr_number=info.number,
+                pr_url=info.url,
+                detail={"pr_number": info.number, "pr_url": info.url},
+            )
+            return MergeResult(
+                pr_number=info.number,
+                pr_url=info.url,
+                head_sha=expected_sha,
+                branch_name=run.branch_name,
+            )
+        if to_state is RunState.ABORTED:
+            runs.transition_run(
+                run_id,
+                to_state,
+                expected_state=RunState.PR_OPENED,
+                block_reason=reason,
+                detail={"pr_number": info.number, "pr_state": info.state},
+            )
+            raise SafeOutputError(reason)
+        try:
+            check_pr_checks(
+                owner_repo,
+                run.pr_number,
+                token,
+                gh_bin=gh_bin,
+                toolchain_path=repo.toolchain_path,
+            )
+        except SafeOutputError as exc:
+            runs.record_event(
+                run_id,
+                "safe_output_failed",
+                head_sha=expected_sha,
+                detail={"action": "pr_checks", "error": redact_secrets(str(exc))},
+            )
+            raise
+        runs.set_pending_action(
+            run_id,
+            "pr_merge",
+            head_sha=expected_sha,
+            detail={"pr_number": info.number, "pr_url": info.url},
+        )
+        result = _write(
+            runs,
+            run_id,
+            "pr_merge",
+            expected_sha,
+            lambda: execute_pr_merge(
+                owner_repo,
+                info.number,
+                expected_sha,
+                run.branch_name,
+                info.url,
+                token,
+                gh_bin=gh_bin,
+                toolchain_path=repo.toolchain_path,
+            ),
+        )
+        runs.clear_pending_action(
+            run_id,
+            event_kind="safe_output_done",
+            head_sha=result.head_sha,
+            to_state=RunState.MERGED,
+            pr_number=result.pr_number,
+            pr_url=result.pr_url,
+            detail={
+                "pr_number": result.pr_number,
+                "pr_url": result.pr_url,
+                "branch_name": result.branch_name,
+            },
+        )
+        return result
+
+
+def resume_run(
+    run_id: str,
+    *,
+    hstack_home: Path | None = None,
+    store: RunStore | None = None,
+    builder_driver: BuilderDriver | None = None,
+    verifier_driver: VerifierDriver | None = None,
+    gh_bin: str = "gh",
+) -> RunRecord:
+    check_run_id(run_id)
+    home = (hstack_home or default_hstack_home()).expanduser().resolve()
+    runs = open_store(home, store)
+    with _locked_run(home, runs, run_id) as run:
+        _reap_running_attempts(runs, run_id)
+        if run.pending_action is not None:
+            return _reconcile_pending_action(runs, run, home, gh_bin=gh_bin)
+        if run.state is RunState.PR_OPENED:
+            return _reconcile_open_pr(runs, run, home, gh_bin=gh_bin)
+        if run.state in (RunState.VERIFIED, RunState.MERGED):
+            return run
+        if run.state in _NON_RESUMABLE_STATES:
+            raise EngineError(f"run {run_id} is in non-resumable state {run.state}")
+        return _resume_pipeline(
+            runs,
+            run,
+            home,
+            builder_driver=builder_driver,
+            verifier_driver=verifier_driver,
+        )
+
+
+def run_doctor(
+    repo_id: str | None = None,
+    *,
+    hstack_home: Path | None = None,
+    gh_bin: str = "gh",
+    claude_bin: str = "claude",
+    agy_bin: str = "agy",
+) -> DoctorReport:
+    home = (hstack_home or default_hstack_home()).expanduser().resolve()
+    checks, configs = _check_repos(home, repo_id)
+    toolchain_dirs = tuple(dict.fromkeys(cfg.toolchain_path for cfg in configs))
+    with tempfile.TemporaryDirectory(prefix="hstack-doctor-") as scratch:
+        scratch_dir = Path(scratch)
+        env = build_worker_env(scratch_dir, binary_dirs=toolchain_dirs)
+        claude_check, _ = _check_cli_version("claude", claude_bin, env, scratch_dir)
+        checks.append(claude_check)
+        agy_check, agy_resolved = _check_cli_version("agy", agy_bin, env, scratch_dir)
+        checks.append(agy_check)
+        verifier_models = (
+            tuple(
+                dict.fromkeys(
+                    agy_model_id(cfg.drivers.verifier_model, cfg.drivers.verifier_effort)
+                    for cfg in configs
+                )
+            )
+            if configs
+            else (_DEFAULT_VERIFIER_MODEL,)
+        )
+        for model_id in verifier_models:
+            if agy_resolved is None:
+                checks.append(
+                    DoctorCheck(f"agy_quota:{model_id}", False, f"{agy_bin} not found on PATH")
+                )
+            else:
+                quota = check_agy_quota(
+                    model_id, binary=agy_resolved, env=env, cwd=scratch_dir
+                )
+                checks.append(
+                    DoctorCheck(
+                        f"agy_quota:{model_id}",
+                        quota.check == "ok",
+                        quota.reason or "ok",
+                    )
+                )
+    seen_accounts: dict[str, Path] = {}
+    for cfg in configs:
+        seen_accounts.setdefault(cfg.forge_account, cfg.toolchain_path)
+    for account, toolchain in seen_accounts.items():
+        try:
+            read_forge_token(account, gh_bin=gh_bin, toolchain_path=toolchain)
+        except SafeOutputError as exc:
+            checks.append(DoctorCheck(f"forge:{account}", False, redact_secrets(str(exc))))
+        else:
+            checks.append(DoctorCheck(f"forge:{account}", True, "token readable"))
+    checks.append(_check_sandbox())
+    checks.append(_check_ledger(home))
+    return DoctorReport(passed=all(check.passed for check in checks), checks=tuple(checks))
+
+
+@contextlib.contextmanager
+def _locked_run(home: Path, store: RunStore, run_id: str) -> Iterator[RunRecord]:
+    with acquire_repo_lock(home, store.get_run(run_id).repo_id):
+        yield store.get_run(run_id)
+
+
+def _write[T](
+    runs: RunStore,
+    run_id: str,
+    action: str,
+    head_sha: str,
+    write: Callable[[], T],
+) -> T:
+    try:
+        return write()
+    except SafeOutputUnknownError as exc:
         runs.record_event(
             run_id,
             "safe_output_failed",
-            head_sha=expected_sha,
-            detail={"error": redact_secrets(str(exc))},
+            head_sha=head_sha,
+            detail={"action": action, "error": redact_secrets(str(exc))},
         )
         raise
-    runs.record_event(
-        run_id,
-        "safe_output_done",
+    except SafeOutputError as exc:
+        runs.clear_pending_action(
+            run_id,
+            event_kind="safe_output_failed",
+            head_sha=head_sha,
+            detail={"action": action, "error": redact_secrets(str(exc))},
+        )
+        raise
+
+
+def _pr_outcome(info: PrInfo, expected_sha: str) -> tuple[RunState | None, str | None]:
+    if info.head_ref_oid != expected_sha:
+        return RunState.BLOCKED_PR_DRIFTED, str(PrDriftedError(expected_sha, info.head_ref_oid))
+    if info.state == "MERGED":
+        return RunState.MERGED, None
+    if info.state == "CLOSED":
+        return RunState.ABORTED, f"PR #{info.number} was closed without merging"
+    return None, None
+
+
+def _create_pr_with_intent(
+    runs: RunStore,
+    run: RunRecord,
+    repo: RepoConfig,
+    expected_sha: str,
+    owner_repo: str,
+    title: str,
+    body: str,
+    token: str,
+    *,
+    gh_bin: str,
+    set_intent: bool = True,
+) -> PublishResult:
+    if set_intent:
+        runs.set_pending_action(
+            run.run_id, "pr_create", head_sha=expected_sha, detail={"branch": run.branch_name}
+        )
+    result = _write(
+        runs,
+        run.run_id,
+        "pr_create",
+        expected_sha,
+        lambda: open_verified_pr(
+            run, repo, expected_sha, owner_repo, title, body, token, gh_bin=gh_bin
+        ),
+    )
+    runs.clear_pending_action(
+        run.run_id,
+        event_kind="safe_output_done",
         head_sha=result.head_sha,
+        to_state=RunState.PR_OPENED,
+        pr_number=result.pr_number,
+        pr_url=result.pr_url,
         detail={
             "pr_number": result.pr_number,
             "pr_url": result.pr_url,
             "branch_name": result.branch_name,
         },
     )
-    _transition(
-        runs,
-        replace(run, pr_number=result.pr_number, pr_url=result.pr_url),
-        RunState.PR_OPENED,
-        detail={"pr_number": result.pr_number, "pr_url": result.pr_url},
-    )
     return result
+
+
+def _reconcile_pr_opened(
+    runs: RunStore, run: RunRecord, info: PrInfo, expected_sha: str
+) -> RunRecord:
+    to_state, reason = _pr_outcome(info, expected_sha)
+    if to_state is None:
+        return run
+    if to_state is RunState.MERGED:
+        return runs.transition_run(
+            run.run_id,
+            to_state,
+            expected_state=RunState.PR_OPENED,
+            pr_number=info.number,
+            pr_url=info.url,
+            detail={"pr_number": info.number, "pr_url": info.url, "reconciled": True},
+        )
+    detail: dict[str, object] = (
+        {
+            "expected_sha": expected_sha,
+            "actual_sha": info.head_ref_oid,
+            "pr_state": info.state,
+        }
+        if to_state is RunState.BLOCKED_PR_DRIFTED
+        else {"pr_number": info.number, "pr_state": info.state}
+    )
+    return runs.transition_run(
+        run.run_id,
+        to_state,
+        expected_state=RunState.PR_OPENED,
+        block_reason=reason,
+        detail=detail,
+    )
+
+
+def _forge_context(
+    run: RunRecord, home: Path, *, gh_bin: str
+) -> tuple[RepoConfig, Path, str, str]:
+    repo = resolve_repo_config(run.repo_id, home)
+    mirror = cp_mirror_path(run.repo_id, home)
+    try:
+        origin_url = read_origin_url(mirror, toolchain_path=repo.toolchain_path)
+    except CloneError as exc:
+        raise SafeOutputError(f"cannot read origin for run {run.run_id}: {exc}") from exc
+    owner_repo = parse_github_repo(origin_url)
+    token = read_forge_token(repo.forge_account, gh_bin=gh_bin, toolchain_path=repo.toolchain_path)
+    return repo, mirror, owner_repo, token
+
+
+def _reconcile_open_pr(
+    runs: RunStore, run: RunRecord, home: Path, *, gh_bin: str
+) -> RunRecord:
+    head_sha = _require_head(run)
+    if run.pr_number is None:
+        raise EngineError(f"run {run.run_id} is PR_OPENED with no pr_number")
+    repo, _, owner_repo, token = _forge_context(run, home, gh_bin=gh_bin)
+    info = inspect_pr(
+        owner_repo, run.pr_number, token, gh_bin=gh_bin, toolchain_path=repo.toolchain_path
+    )
+    return _reconcile_pr_opened(runs, run, info, head_sha)
+
+
+def _reconcile_pending_action(
+    runs: RunStore, run: RunRecord, home: Path, *, gh_bin: str
+) -> RunRecord:
+    action = run.pending_action
+    assert action is not None
+    head_sha = _require_head(run)
+    repo, mirror, owner_repo, token = _forge_context(run, home, gh_bin=gh_bin)
+    if action == "push":
+        if run.state is not RunState.VERIFIED:
+            raise EngineError(
+                f"run {run.run_id} has pending_action='push' in invalid state {run.state}"
+            )
+        return _reconcile_pending_push(runs, run, repo, mirror, owner_repo, head_sha, token, gh_bin)
+    if action == "pr_create":
+        if run.state is not RunState.VERIFIED:
+            raise EngineError(
+                f"run {run.run_id} has pending_action='pr_create' in invalid state {run.state}"
+            )
+        return _reconcile_pending_pr_create(
+            runs, run, repo, mirror, owner_repo, head_sha, token, gh_bin
+        )
+    if run.state is not RunState.PR_OPENED or run.pr_number is None:
+        raise EngineError(
+            f"run {run.run_id} has pending_action='pr_merge' in invalid state {run.state}"
+        )
+    return _reconcile_pending_pr_merge(runs, run, repo, owner_repo, head_sha, token, gh_bin)
+
+
+def _reconcile_pending_push(
+    runs: RunStore,
+    run: RunRecord,
+    repo: RepoConfig,
+    mirror: Path,
+    owner_repo: str,
+    head_sha: str,
+    token: str,
+    gh_bin: str,
+) -> RunRecord:
+    remote_url = f"https://github.com/{owner_repo}.git"
+    try:
+        remote_sha = remote_branch_sha(
+            mirror, run.branch_name, remote_url, token, toolchain_path=repo.toolchain_path
+        )
+    except CloneError as exc:
+        scrubbed = redact_secrets(str(exc).replace(token, "[REDACTED]"))
+        raise SafeOutputError(f"ls-remote of {run.branch_name} failed: {scrubbed}") from None
+    if remote_sha is not None and remote_sha != head_sha:
+        runs.clear_pending_action(
+            run.run_id,
+            event_kind="safe_output_failed",
+            head_sha=head_sha,
+            detail={
+                "remote_sha": remote_sha,
+                "expected_sha": head_sha,
+                "error": "remote branch diverged",
+            },
+        )
+        raise SafeOutputError(
+            f"remote refs/heads/{run.branch_name} is {remote_sha}, expected {head_sha}"
+        )
+    if remote_sha == head_sha:
+        info = find_pr_for_branch(
+            owner_repo, run.branch_name, token, gh_bin=gh_bin, toolchain_path=repo.toolchain_path
+        )
+        if info is not None:
+            opened = runs.clear_pending_action(
+                run.run_id,
+                event_kind="safe_output_done",
+                head_sha=head_sha,
+                to_state=RunState.PR_OPENED,
+                pr_number=info.number,
+                pr_url=info.url,
+                detail={"pr_number": info.number, "pr_url": info.url, "reconciled": True},
+            )
+            return _reconcile_pr_opened(runs, opened, info, head_sha)
+        title, body = runs.load_pr_draft(run.run_id)
+        run = runs.clear_pending_action(
+            run.run_id,
+            event_kind="safe_output_done",
+            head_sha=head_sha,
+            detail={"branch": run.branch_name, "reconciled": True},
+        )
+        _create_pr_with_intent(
+            runs, run, repo, head_sha, owner_repo, title, body, token, gh_bin=gh_bin
+        )
+        return runs.get_run(run.run_id)
+    title, body = runs.load_pr_draft(run.run_id)
+    verify_publish_preconditions(run, repo, mirror, head_sha, title, body)
+    _write(
+        runs,
+        run.run_id,
+        "push",
+        head_sha,
+        lambda: push_verified_branch(run, repo, mirror, head_sha, owner_repo, token),
+    )
+    run = runs.clear_pending_action(
+        run.run_id,
+        event_kind="safe_output_done",
+        head_sha=head_sha,
+        detail={"branch": run.branch_name},
+    )
+    _create_pr_with_intent(
+        runs, run, repo, head_sha, owner_repo, title, body, token, gh_bin=gh_bin
+    )
+    return runs.get_run(run.run_id)
+
+
+def _reconcile_pending_pr_create(
+    runs: RunStore,
+    run: RunRecord,
+    repo: RepoConfig,
+    mirror: Path,
+    owner_repo: str,
+    head_sha: str,
+    token: str,
+    gh_bin: str,
+) -> RunRecord:
+    info = find_pr_for_branch(
+        owner_repo, run.branch_name, token, gh_bin=gh_bin, toolchain_path=repo.toolchain_path
+    )
+    if info is not None:
+        opened = runs.clear_pending_action(
+            run.run_id,
+            event_kind="safe_output_done",
+            head_sha=head_sha,
+            to_state=RunState.PR_OPENED,
+            pr_number=info.number,
+            pr_url=info.url,
+            detail={"pr_number": info.number, "pr_url": info.url, "reconciled": True},
+        )
+        return _reconcile_pr_opened(runs, opened, info, head_sha)
+    remote_url = f"https://github.com/{owner_repo}.git"
+    try:
+        remote_sha = remote_branch_sha(
+            mirror, run.branch_name, remote_url, token, toolchain_path=repo.toolchain_path
+        )
+    except CloneError as exc:
+        scrubbed = redact_secrets(str(exc).replace(token, "[REDACTED]"))
+        raise SafeOutputError(f"ls-remote of {run.branch_name} failed: {scrubbed}") from None
+    if remote_sha != head_sha:
+        runs.clear_pending_action(
+            run.run_id,
+            event_kind="safe_output_failed",
+            head_sha=head_sha,
+            detail={
+                "remote_sha": remote_sha,
+                "expected_sha": head_sha,
+                "error": "remote branch missing or diverged before PR creation",
+            },
+        )
+        raise SafeOutputError(
+            f"remote refs/heads/{run.branch_name} is {remote_sha}, expected {head_sha}"
+        )
+    title, body = runs.load_pr_draft(run.run_id)
+    _create_pr_with_intent(
+        runs,
+        run,
+        repo,
+        head_sha,
+        owner_repo,
+        title,
+        body,
+        token,
+        gh_bin=gh_bin,
+        set_intent=False,
+    )
+    return runs.get_run(run.run_id)
+
+
+def _reconcile_pending_pr_merge(
+    runs: RunStore,
+    run: RunRecord,
+    repo: RepoConfig,
+    owner_repo: str,
+    head_sha: str,
+    token: str,
+    gh_bin: str,
+) -> RunRecord:
+    assert run.pr_number is not None
+    info = inspect_pr(
+        owner_repo, run.pr_number, token, gh_bin=gh_bin, toolchain_path=repo.toolchain_path
+    )
+    to_state, reason = _pr_outcome(info, head_sha)
+    if to_state is RunState.BLOCKED_PR_DRIFTED:
+        return runs.clear_pending_action(
+            run.run_id,
+            event_kind="safe_output_failed",
+            head_sha=head_sha,
+            to_state=to_state,
+            block_reason=reason,
+            detail={
+                "expected_sha": head_sha,
+                "actual_sha": info.head_ref_oid,
+                "pr_state": info.state,
+            },
+        )
+    if to_state is RunState.MERGED:
+        return runs.clear_pending_action(
+            run.run_id,
+            event_kind="safe_output_done",
+            head_sha=head_sha,
+            to_state=to_state,
+            pr_number=info.number,
+            pr_url=info.url,
+            detail={"pr_number": info.number, "pr_url": info.url, "reconciled": True},
+        )
+    if to_state is RunState.ABORTED:
+        return runs.clear_pending_action(
+            run.run_id,
+            event_kind="safe_output_failed",
+            head_sha=head_sha,
+            to_state=to_state,
+            block_reason=reason,
+            detail={"pr_number": info.number, "pr_state": info.state},
+        )
+    return runs.clear_pending_action(
+        run.run_id,
+        event_kind="safe_output_failed",
+        head_sha=head_sha,
+        detail={
+            "pr_number": info.number,
+            "pr_state": info.state,
+            "reason": "PR is still open after interrupted merge",
+        },
+    )
+
+
+def _resume_pipeline(
+    runs: RunStore,
+    run: RunRecord,
+    home: Path,
+    *,
+    builder_driver: BuilderDriver | None,
+    verifier_driver: VerifierDriver | None,
+) -> RunRecord:
+    repo = resolve_repo_config(run.repo_id, home)
+    spec = _reload_pinned_spec(run)
+    builder, verifier = _drivers(repo, builder_driver, verifier_driver)
+    cp_mirror = ensure_cp_mirror(repo, hstack_home=home)
+    if run.state is RunState.BLOCKED_BUILDER_QUOTA:
+        target_sha = run.head_sha or run.base_sha
+        reset_worker_clone(
+            Path(run.clone_path),
+            cp_mirror,
+            target_sha,
+            run.branch_name,
+            toolchain_path=repo.toolchain_path,
+        )
+        sync_mirror_branch(
+            cp_mirror, run.branch_name, run.head_sha, toolchain_path=repo.toolchain_path
+        )
+        run = runs.transition_run(
+            run.run_id,
+            RunState.EXECUTING,
+            expected_state=RunState.BLOCKED_BUILDER_QUOTA,
+            block_reason=None,
+            detail={"resumed": True},
+        )
+    elif run.state is RunState.BLOCKED_VERIFIER_UNAVAILABLE:
+        run = runs.transition_run(
+            run.run_id,
+            RunState.TIER3_REVIEWING,
+            expected_state=RunState.BLOCKED_VERIFIER_UNAVAILABLE,
+            block_reason=None,
+            detail={"resumed": True},
+        )
+    elif run.state is RunState.EXECUTING:
+        target_sha = run.head_sha or run.base_sha
+        reset_worker_clone(
+            Path(run.clone_path),
+            cp_mirror,
+            target_sha,
+            run.branch_name,
+            toolchain_path=repo.toolchain_path,
+        )
+        sync_mirror_branch(
+            cp_mirror, run.branch_name, run.head_sha, toolchain_path=repo.toolchain_path
+        )
+    deps_dir: Path | None = None
+    if run.state in {
+        RunState.EXECUTING,
+        RunState.DIFF_GATE,
+        RunState.TIER1_CHECKING,
+        RunState.TIER3_REVIEWING,
+    }:
+        deps_dir = ensure_base_deps_cache(
+            cp_mirror,
+            run.base_sha,
+            repo.setup,
+            repo.toolchain_path,
+            timeout_s=repo.budgets.max_worker_timeout_s,
+        )
+    if (
+        run.state in {RunState.DIFF_GATE, RunState.TIER1_CHECKING, RunState.TIER3_REVIEWING}
+        and run.head_sha is not None
+    ):
+        reset_worker_clone(
+            Path(run.clone_path),
+            cp_mirror,
+            run.head_sha,
+            run.branch_name,
+            toolchain_path=repo.toolchain_path,
+        )
+    feedback = (
+        _last_failure_feedback(runs, run.run_id, run.head_sha)
+        if run.state is RunState.EXECUTING and run.fix_rounds_used > 0
+        else None
+    )
+    tier1_summary = (
+        _last_tier1_summary(runs, run.run_id, run.head_sha)
+        if run.state is RunState.TIER3_REVIEWING and run.head_sha is not None
+        else ""
+    )
+    ctx = _Run(
+        runs,
+        spec,
+        repo,
+        home,
+        cp_mirror,
+        builder,
+        verifier,
+        run,
+        deps_dir=deps_dir,
+        feedback=feedback,
+        tier1_summary=tier1_summary,
+        resuming=True,
+    )
+    while (step := _STEPS.get(ctx.record.state)) is not None:
+        ctx.record = step(ctx)
+    return ctx.record
+
+
+def _reload_pinned_spec(run: RunRecord) -> WorkItemSpec:
+    spec = load_work_item_spec(Path(run.spec_path), run.base_branch)
+    if spec.spec_sha256 != run.spec_sha256:
+        raise EngineError(
+            f"spec {run.spec_path} changed since run {run.run_id} started "
+            f"(expected {run.spec_sha256}, got {spec.spec_sha256})"
+        )
+    if spec.repo_id != run.repo_id or spec.work_item_id != run.work_item_id:
+        raise EngineError(
+            f"spec {run.spec_path} does not match run {run.run_id} "
+            f"({run.work_item_id} in {run.repo_id})"
+        )
+    return spec
+
+
+def _reap_running_attempts(store: RunStore, run_id: str) -> None:
+    for attempt in store.get_attempts(run_id):
+        if attempt.status != "running":
+            continue
+        reap_orphan_child(Path(attempt.artifact_dir) / f"{attempt.driver}.child")
+        store.finish_attempt(
+            run_id,
+            attempt.attempt_id,
+            head_sha=attempt.head_sha,
+            status="failed",
+            verdict=None,
+            cost_usd=None,
+            duration_s=None,
+            finished_at=utc_now(),
+        )
+
+
+def _last_tier1_summary(store: RunStore, run_id: str, head_sha: str) -> str:
+    for event in reversed(store.get_events(run_id)):
+        detail = event.get("detail")
+        if (
+            event.get("kind") == "gate_result"
+            and event.get("head_sha") == head_sha
+            and isinstance(detail, dict)
+            and detail.get("gate") == "head_tier1"
+            and detail.get("passed") is True
+        ):
+            summary = detail.get("summary")
+            if isinstance(summary, str):
+                return summary
+    return ""
+
+
+def _last_failure_feedback(store: RunStore, run_id: str, head_sha: str | None) -> str | None:
+    for event in reversed(store.get_events(run_id)):
+        detail = event.get("detail")
+        if event.get("kind") != "gate_result" or not isinstance(detail, dict):
+            continue
+        if head_sha is not None and event.get("head_sha") != head_sha:
+            continue
+        gate = detail.get("gate")
+        if gate == "head_tier1" and detail.get("passed") is False:
+            summary = str(detail.get("summary") or "")
+            return f"Tier 1 failed on `{head_sha}`.\n\n{_fenced(summary, 'text')}"
+        if gate == "tier3" and detail.get("verdict") == "FAIL":
+            findings = _findings_from_event(detail.get("findings"))
+            listed = "\n".join(_finding_line(finding) for finding in findings)
+            reason = str(detail.get("reason") or "")
+            return (
+                f"The cross-vendor review returned FAIL on `{head_sha}`.\n\n"
+                f"{listed or reason}"
+            )
+    return None
+
+
+def _findings_from_event(raw: object) -> tuple[VerifierFinding, ...]:
+    if not isinstance(raw, list):
+        return ()
+    findings: list[VerifierFinding] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        severity, path, message = item.get("severity"), item.get("path"), item.get("message")
+        line = item.get("line")
+        if (
+            isinstance(severity, str)
+            and isinstance(path, str)
+            and isinstance(message, str)
+            and (line is None or (isinstance(line, int) and not isinstance(line, bool)))
+        ):
+            findings.append(VerifierFinding(severity, path, message, line))
+    return tuple(findings)
+
+
+def _check_repos(home: Path, repo_id: str | None) -> tuple[list[DoctorCheck], list[RepoConfig]]:
+    checks: list[DoctorCheck] = []
+    configs: list[RepoConfig] = []
+    if repo_id is not None:
+        try:
+            cfg = resolve_repo_config(repo_id, home)
+        except ConfigError as exc:
+            checks.append(DoctorCheck(f"repo:{repo_id}", False, redact_secrets(str(exc))))
+        else:
+            if ":" in str(cfg.toolchain_path):
+                checks.append(
+                    DoctorCheck(
+                        f"repo:{cfg.repo_id}",
+                        False,
+                        f"toolchain_path {cfg.toolchain_path} must not contain ':'",
+                    )
+                )
+            else:
+                checks.append(DoctorCheck(f"repo:{cfg.repo_id}", True, str(cfg.repo_path)))
+                configs.append(cfg)
+        return checks, configs
+    repos_dir = home / "repos"
+    paths = sorted(repos_dir.glob("*.toml")) if repos_dir.is_dir() else []
+    if not paths:
+        checks.append(DoctorCheck("repos", False, f"no *.toml repo configs under {repos_dir}"))
+        return checks, configs
+    for path in paths:
+        try:
+            cfg = resolve_repo_config(path.stem, home)
+        except ConfigError as exc:
+            checks.append(DoctorCheck(f"repo:{path.stem}", False, redact_secrets(str(exc))))
+        else:
+            if ":" in str(cfg.toolchain_path):
+                checks.append(
+                    DoctorCheck(
+                        f"repo:{cfg.repo_id}",
+                        False,
+                        f"toolchain_path {cfg.toolchain_path} must not contain ':'",
+                    )
+                )
+            else:
+                checks.append(DoctorCheck(f"repo:{cfg.repo_id}", True, str(cfg.repo_path)))
+                configs.append(cfg)
+    return checks, configs
+
+
+def _check_cli_version(
+    name: str, binary: str, env: Mapping[str, str], cwd: Path
+) -> tuple[DoctorCheck, str | None]:
+    resolved = shutil.which(binary, path=env["PATH"])
+    if resolved is None:
+        return DoctorCheck(name, False, f"{binary} not found on PATH"), None
+    try:
+        proc = subprocess.run(
+            [resolved, "--version"],
+            cwd=cwd,
+            env=dict(env),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return DoctorCheck(name, False, redact_secrets(str(exc))), resolved
+    output = redact_secrets((proc.stdout or proc.stderr).strip())
+    first_line = output.splitlines()[0] if output else f"exit {proc.returncode}"
+    if proc.returncode != 0:
+        return DoctorCheck(name, False, f"exited {proc.returncode}: {first_line[:200]}"), resolved
+    return DoctorCheck(name, True, first_line[:200]), resolved
+
+
+def _check_sandbox() -> DoctorCheck:
+    if sys.platform != "darwin":
+        return DoctorCheck("sandbox_exec", True, f"non-macOS platform ({sys.platform}); skipped")
+    binary = shutil.which(gates.SANDBOX_EXEC)
+    if binary is None:
+        return DoctorCheck("sandbox_exec", False, f"{gates.SANDBOX_EXEC} not found on PATH")
+    try:
+        with tempfile.TemporaryDirectory(prefix="hstack-doctor-sb-") as root_s:
+            root = Path(root_s).resolve()
+            sandbox_home = root / "home"
+            ssh_dir = sandbox_home / ".ssh"
+            ssh_dir.mkdir(parents=True)
+            sentinel = ssh_dir / "probe"
+            sentinel.write_text("secret\n", encoding="utf-8")
+            tier1 = root / "tier1"
+            tmp = root / "tmp"
+            tier1.mkdir()
+            tmp.mkdir()
+            profile_path = root / "profile.sb"
+            profile_path.write_text(
+                build_sandbox_profile(tier1, tmp, (), home_dir=sandbox_home),
+                encoding="utf-8",
+            )
+            env = build_tier1_env(Path("/usr/bin"), tmp)
+            allow_ok = run_sandboxed_command(("/usr/bin/true",), tier1, profile_path, env, 15)
+            if allow_ok.timed_out or allow_ok.exit_code != 0:
+                return DoctorCheck(
+                    "sandbox_exec",
+                    False,
+                    f"sandbox-exec failed /usr/bin/true (exit={allow_ok.exit_code})",
+                )
+            deny_ssh = run_sandboxed_command(
+                ("/bin/cat", str(sentinel)), tier1, profile_path, env, 15
+            )
+            if deny_ssh.timed_out or deny_ssh.exit_code == 0 or deny_ssh.stdout:
+                return DoctorCheck(
+                    "sandbox_exec",
+                    False,
+                    "sandbox-exec did not block reading ~/.ssh sentinel",
+                )
+    except (OSError, ValueError) as exc:
+        return DoctorCheck("sandbox_exec", False, redact_secrets(str(exc)))
+    return DoctorCheck("sandbox_exec", True, f"{binary} enforces default-deny profile")
+
+
+def _check_ledger(home: Path) -> DoctorCheck:
+    try:
+        mode, fk = SqliteRunStore(home).check_health()
+    except (StoreError, OSError) as exc:
+        return DoctorCheck("sqlite_ledger", False, redact_secrets(str(exc)))
+    ok = mode == "wal" and fk == 1
+    return DoctorCheck("sqlite_ledger", ok, f"journal_mode={mode}, foreign_keys={fk}")
 
 
 @dataclass(slots=True)
@@ -255,6 +1340,7 @@ class _Run:
     deps_dir: Path | None = None
     feedback: str | None = None
     tier1_summary: str = ""
+    resuming: bool = False
 
 
 def _transition(
@@ -331,37 +1417,46 @@ def _check_baseline(ctx: _Run) -> RunRecord:
         return _transition(
             ctx.store, run, RunState.BLOCKED_BASELINE, reason=f"Tier 1 is red on {run.base_sha}"
         )
-    create_worker_clone(
-        ctx.cp_mirror,
-        run.base_sha,
-        Path(run.clone_path),
-        run.branch_name,
-        toolchain_path=repo.toolchain_path,
-    )
+    if ctx.resuming:
+        reset_worker_clone(
+            Path(run.clone_path),
+            ctx.cp_mirror,
+            run.base_sha,
+            run.branch_name,
+            toolchain_path=repo.toolchain_path,
+        )
+    else:
+        create_worker_clone(
+            ctx.cp_mirror,
+            run.base_sha,
+            Path(run.clone_path),
+            run.branch_name,
+            toolchain_path=repo.toolchain_path,
+        )
     return _transition(ctx.store, run, RunState.EXECUTING)
 
 
 def _build(ctx: _Run) -> RunRecord:
     run, repo, drivers = ctx.record, ctx.repo, ctx.repo.drivers
-    started = utc_now()
-    result = ctx.builder.run_builder(
-        BuilderRequest(
-            brief=build_builder_brief(ctx.spec, feedback=ctx.feedback),
-            cwd=Path(run.clone_path),
-            model=drivers.builder_model,
-            effort=drivers.builder_effort,
-            max_turns=repo.budgets.max_builder_turns,
-            max_budget_usd=repo.budgets.max_builder_budget_usd,
-            timeout_s=repo.budgets.max_worker_timeout_s,
-            artifact_dir=_artifact_dir(ctx, "builder"),
+    artifact_dir = _artifact_dir(ctx, "builder")
+    stop: RunState | None = None
+    with _attempt(ctx, "builder", None, artifact_dir) as outcome:
+        result = ctx.builder.run_builder(
+            BuilderRequest(
+                brief=build_builder_brief(ctx.spec, feedback=ctx.feedback),
+                cwd=Path(run.clone_path),
+                model=drivers.builder_model,
+                effort=drivers.builder_effort,
+                max_turns=repo.budgets.max_builder_turns,
+                max_budget_usd=repo.budgets.max_builder_budget_usd,
+                timeout_s=repo.budgets.max_worker_timeout_s,
+                artifact_dir=artifact_dir,
+            )
         )
-    )
-    detail = {"status": result.status, "denials": list(result.denials)}
-    stop = _builder_stop(result)
-    head_sha: str | None = None
-    try:
+        outcome.result = result
+        stop = _builder_stop(result)
         if stop is None:
-            head_sha = commit_worker_changes(
+            outcome.head_sha = commit_worker_changes(
                 Path(run.clone_path),
                 ctx.cp_mirror,
                 run.base_sha,
@@ -370,13 +1465,12 @@ def _build(ctx: _Run) -> RunRecord:
                 f"{ctx.spec.work_item_id}, round {run.fix_rounds_used + 1}.",
                 toolchain_path=repo.toolchain_path,
             )
-    finally:
-        _record_attempt(ctx, "builder", head_sha, None, result, started)
+    detail = {"status": result.status, "denials": list(result.denials)}
     if stop is not None:
         return _transition(
             ctx.store, run, stop, reason=f"builder {result.status}: {result.reason}", detail=detail
         )
-    if head_sha is None:
+    if outcome.head_sha is None:
         first = run.fix_rounds_used == 0
         return _transition(
             ctx.store,
@@ -386,7 +1480,7 @@ def _build(ctx: _Run) -> RunRecord:
             detail=detail,
         )
     return _transition(
-        ctx.store, replace(run, head_sha=head_sha), RunState.DIFF_GATE, detail=detail
+        ctx.store, replace(run, head_sha=outcome.head_sha), RunState.DIFF_GATE, detail=detail
     )
 
 
@@ -439,32 +1533,96 @@ def _check_head(ctx: _Run) -> RunRecord:
     )
 
 
+def _finish_existing_verdict(
+    ctx: _Run, run: RunRecord, head: str, existing: AttemptRecord
+) -> RunRecord:
+    findings: tuple[VerifierFinding, ...] = ()
+    reason = f"recovered verdict {existing.verdict}"
+    for event in reversed(ctx.store.get_events(run.run_id)):
+        detail = event.get("detail")
+        if (
+            event.get("kind") == "gate_result"
+            and event.get("head_sha") == head
+            and isinstance(detail, dict)
+            and detail.get("gate") == "tier3"
+        ):
+            findings = _findings_from_event(detail.get("findings"))
+            reason = str(detail.get("reason") or reason)
+            break
+    if existing.verdict == "FAIL":
+        listed = "\n".join(_finding_line(finding) for finding in findings)
+        return _fix_round(
+            ctx,
+            f"The cross-vendor review returned FAIL on `{head}`.\n\n{listed or reason}",
+            "Tier 3 review is FAIL",
+        )
+    recovered = VerifierResult(
+        status="done",
+        verdict="PASS",
+        findings=findings,
+        reason=reason,
+        duration_s=existing.duration_s or 0.0,
+        denials=(),
+        session_id=None,
+        artifact_dir=Path(existing.artifact_dir),
+    )
+    title, body = build_pr_draft(ctx.spec, run, ctx.tier1_summary, recovered)
+    ctx.store.save_pr_draft(run.run_id, title, body)
+    return _transition(
+        ctx.store, run, RunState.VERIFIED, detail={"verdict": "PASS", "reconciled": True}
+    )
+
+
 def _review(ctx: _Run) -> RunRecord:
     run, repo, drivers = ctx.record, ctx.repo, ctx.repo.drivers
     head = _require_head(run)
-    diff = diff_commits(ctx.cp_mirror, run.base_sha, head, toolchain_path=repo.toolchain_path)
-    started = utc_now()
-    result = ctx.verifier.run_verifier(
-        VerifierRequest(
-            brief=build_verifier_brief(ctx.spec, diff, ctx.tier1_summary, head),
-            cwd=Path(run.clone_path),
-            model=drivers.verifier_model,
-            effort=drivers.verifier_effort,
-            timeout_s=repo.budgets.max_worker_timeout_s,
-            artifact_dir=_artifact_dir(ctx, "verifier"),
-        )
+    existing = next(
+        (
+            attempt
+            for attempt in reversed(ctx.store.get_attempts(run.run_id))
+            if attempt.role == "verifier"
+            and attempt.head_sha == head
+            and attempt.verdict is not None
+        ),
+        None,
     )
-    blocking = any(finding.severity == "blocking" for finding in result.findings)
-    if result.status == "done" and result.verdict == "PASS" and blocking:
-        result = replace(
-            result,
-            status="failed",
-            verdict=None,
-            reason="verifier returned PASS alongside a blocking finding",
-        )
-    verdict = result.verdict if result.status == "done" else None
+    if existing is not None:
+        return _finish_existing_verdict(ctx, run, head, existing)
+    diff = diff_commits(ctx.cp_mirror, run.base_sha, head, toolchain_path=repo.toolchain_path)
+    artifact_dir = _artifact_dir(ctx, "verifier")
+    with _attempt(ctx, "verifier", head, artifact_dir) as outcome:
+        with tempfile.TemporaryDirectory(prefix="hstack-t3-") as review_cwd:
+            review_dir = Path(review_cwd)
+            result = ctx.verifier.run_verifier(
+                VerifierRequest(
+                    brief=build_verifier_brief(ctx.spec, diff, ctx.tier1_summary, head),
+                    cwd=review_dir,
+                    model=drivers.verifier_model,
+                    effort=drivers.verifier_effort,
+                    timeout_s=repo.budgets.max_worker_timeout_s,
+                    artifact_dir=artifact_dir,
+                )
+            )
+            created = sorted(entry.name for entry in review_dir.iterdir())
+        if created:
+            result = replace(
+                result,
+                status="failed",
+                verdict=None,
+                reason=f"unexpected verifier write in clean review cwd: {', '.join(created)}",
+            )
+        blocking = any(finding.severity == "blocking" for finding in result.findings)
+        if result.status == "done" and result.verdict == "PASS" and blocking:
+            result = replace(
+                result,
+                status="failed",
+                verdict=None,
+                reason="verifier returned PASS alongside a blocking finding",
+            )
+        outcome.result = result
+        outcome.verdict = result.verdict if result.status == "done" else None
+    verdict = outcome.verdict
     reason = redact_secrets(result.reason)
-    _record_attempt(ctx, "verifier", head, verdict, result, started)
     ctx.store.record_event(
         run.run_id,
         "gate_result",
@@ -567,18 +1725,25 @@ def _artifact_dir(ctx: _Run, role: AttemptRole) -> Path:
     return ctx.home / "runs" / ctx.record.run_id / "attempts" / f"{role}-{done + 1}"
 
 
-def _record_attempt(
+@dataclass(slots=True)
+class _Outcome:
+    head_sha: str | None
+    result: BuilderResult | VerifierResult | None = None
+    verdict: VerdictValue | None = None
+
+
+@contextlib.contextmanager
+def _attempt(
     ctx: _Run,
     role: AttemptRole,
     head_sha: str | None,
-    verdict: VerdictValue | None,
-    result: BuilderResult | VerifierResult,
-    started_at: str,
-) -> None:
+    artifact_dir: Path,
+) -> Iterator[_Outcome]:
     drivers = ctx.repo.drivers
     builder = role == "builder"
     driver = drivers.builder_driver if builder else drivers.verifier_driver
-    ctx.store.record_attempt(
+    started_mono = time.monotonic()
+    started = ctx.store.start_attempt(
         AttemptRecord(
             attempt_id=0,
             run_id=ctx.record.run_id,
@@ -588,15 +1753,42 @@ def _record_attempt(
             model=drivers.builder_model if builder else drivers.verifier_model,
             effort=drivers.builder_effort if builder else drivers.verifier_effort,
             head_sha=head_sha,
-            status=result.status,
-            verdict=verdict,
-            cost_usd=result.cost_usd if isinstance(result, BuilderResult) else None,
-            duration_s=result.duration_s,
-            artifact_dir=str(result.artifact_dir),
-            started_at=started_at,
-            finished_at=utc_now(),
+            status="running",
+            verdict=None,
+            cost_usd=None,
+            duration_s=None,
+            artifact_dir=str(artifact_dir),
+            started_at=utc_now(),
+            finished_at=None,
         )
     )
+    outcome = _Outcome(head_sha)
+    try:
+        yield outcome
+    finally:
+        result = outcome.result
+        if result is not None:
+            ctx.store.finish_attempt(
+                ctx.record.run_id,
+                started.attempt_id,
+                head_sha=outcome.head_sha,
+                status=result.status if result.status != "running" else "failed",
+                verdict=outcome.verdict,
+                cost_usd=result.cost_usd if isinstance(result, BuilderResult) else None,
+                duration_s=max(0.0, result.duration_s),
+                finished_at=utc_now(),
+            )
+        else:
+            ctx.store.finish_attempt(
+                ctx.record.run_id,
+                started.attempt_id,
+                head_sha=outcome.head_sha,
+                status="failed",
+                verdict=None,
+                cost_usd=None,
+                duration_s=max(0.0, time.monotonic() - started_mono),
+                finished_at=utc_now(),
+            )
 
 
 def _require_head(run: RunRecord) -> str:

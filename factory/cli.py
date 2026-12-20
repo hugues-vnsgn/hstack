@@ -4,11 +4,20 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from factory.clone import CloneError
-from factory.config import ConfigError, default_hstack_home
+from factory.config import SLUG, ConfigError, default_hstack_home
 from factory.drivers import DriverError, redact_secrets
-from factory.engine import EngineError, publish_verified_run, run_work_item
+from factory.engine import (
+    EngineError,
+    merge_verified_run,
+    open_store,
+    override_verifier,
+    publish_verified_run,
+    resume_run,
+    run_doctor,
+    run_work_item,
+)
 from factory.safe_output import SHA, SafeOutputError
-from factory.store import JsonRunStore, StoreError, check_run_id
+from factory.store import RunStore, StoreError, check_run_id
 from factory.types import RunRecord, RunState
 
 _ERRORS = (
@@ -22,6 +31,17 @@ _ERRORS = (
     OSError,
 )
 _HOME_HELP = "hStack home directory (default: $HSTACK_HOME or ~/.hstack)"
+_RESUMED_OK_STATES = frozenset({RunState.VERIFIED, RunState.PR_OPENED, RunState.MERGED})
+_IN_PROGRESS_STATES = frozenset(
+    {
+        RunState.INTAKE,
+        RunState.BASELINE_CHECKING,
+        RunState.EXECUTING,
+        RunState.DIFF_GATE,
+        RunState.TIER1_CHECKING,
+        RunState.TIER3_REVIEWING,
+    }
+)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -42,25 +62,64 @@ def main(argv: Sequence[str] | None = None) -> int:
 def _parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--home", type=Path, default=argparse.SUPPRESS, help=_HOME_HELP)
-    parser = argparse.ArgumentParser(
-        prog="hstack", description="hStack Control Plane, Milestone 1 commands."
-    )
+    parser = argparse.ArgumentParser(prog="hstack", description="hStack Control Plane.")
     parser.add_argument("--home", type=Path, default=None, help=_HOME_HELP)
     commands = parser.add_subparsers(required=True, metavar="command")
+
     run = commands.add_parser(
         "run", parents=[common], help="run a work item locally until VERIFIED or blocked"
     )
     run.add_argument("spec", type=Path, help="path to the work item spec (.md)")
     run.set_defaults(command=_run)
+
     status = commands.add_parser("status", parents=[common], help="show runs, or one run")
     status.add_argument("run_id", nargs="?", type=_run_id, help="run to show in detail")
     status.set_defaults(command=_status)
+
     publish = commands.add_parser(
         "publish", parents=[common], help="push a VERIFIED run and open its pull request"
     )
     publish.add_argument("run_id", type=_run_id)
     publish.add_argument("--sha", required=True, type=_sha, help="the run's verified head_sha")
     publish.set_defaults(command=_publish)
+
+    doctor = commands.add_parser(
+        "doctor",
+        parents=[common],
+        help="check CLIs, quotas, forge auth, sandbox and ledger",
+    )
+    doctor.add_argument("--repo", default=None, type=_repo_id, help="check only one repo config")
+    doctor.set_defaults(command=_doctor)
+
+    resume = commands.add_parser(
+        "resume",
+        parents=[common],
+        help="reconcile Safe Outputs or resume a blocked/crashed run",
+    )
+    resume.add_argument("run_id", type=_run_id)
+    resume.set_defaults(command=_resume)
+
+    override = commands.add_parser(
+        "override-verifier",
+        parents=[common],
+        help="override BLOCKED_VERIFIER_UNAVAILABLE with a human reason",
+    )
+    override.add_argument("run_id", type=_run_id)
+    override.add_argument("--sha", required=True, type=_sha, help="the run's current head_sha")
+    override.add_argument(
+        "--reason", required=True, type=_reason, help="single-line human override reason"
+    )
+    override.set_defaults(command=_override_verifier)
+
+    merge = commands.add_parser(
+        "merge",
+        parents=[common],
+        help="check CI and squash-merge a PR_OPENED run at head_sha",
+    )
+    merge.add_argument("run_id", type=_run_id)
+    merge.add_argument("--sha", required=True, type=_sha, help="the PR's verified head_sha")
+    merge.set_defaults(command=_merge)
+
     return parser
 
 
@@ -77,20 +136,34 @@ def _sha(value: str) -> str:
     return value
 
 
+def _repo_id(value: str) -> str:
+    if not SLUG.fullmatch(value):
+        raise argparse.ArgumentTypeError(f"repo id must be a lowercase slug, got {value!r}")
+    return value
+
+
+def _reason(value: str) -> str:
+    if not value.strip():
+        raise argparse.ArgumentTypeError("override reason must not be empty")
+    if any(ch in value for ch in "\r\n\x00"):
+        raise argparse.ArgumentTypeError("override reason must be one line with no NUL byte")
+    return value
+
+
 def _run(args: argparse.Namespace, home: Path) -> int:
     run = run_work_item(args.spec, hstack_home=home)
-    _show(JsonRunStore(home), run)
+    _show(open_store(home), run)
     return 0 if run.state is RunState.VERIFIED else 1
 
 
 def _status(args: argparse.Namespace, home: Path) -> int:
-    store = JsonRunStore(home)
+    store = open_store(home)
     if args.run_id is not None:
         _show(store, store.get_run(args.run_id))
         return 0
     runs = store.list_runs()
     if not runs:
-        print(f"no runs under {store.runs_dir}")
+        print(f"no runs under {home}")
         return 0
     print(f"{'RUN':<32}  {'STATE':<28}  {'WORK ITEM':<24}  CREATED")
     for run in runs:
@@ -104,7 +177,51 @@ def _publish(args: argparse.Namespace, home: Path) -> int:
     return 0
 
 
-def _show(store: JsonRunStore, run: RunRecord) -> None:
+def _doctor(args: argparse.Namespace, home: Path) -> int:
+    report = run_doctor(args.repo, hstack_home=home)
+    for check in report.checks:
+        status = "PASS" if check.passed else "FAIL"
+        print(f"{status}  {check.name:<28}  {redact_secrets(check.detail)}")
+    print(f"doctor: {'PASS' if report.passed else 'FAIL'}")
+    return 0 if report.passed else 1
+
+
+def _resume(args: argparse.Namespace, home: Path) -> int:
+    run = resume_run(args.run_id, hstack_home=home)
+    _show(open_store(home), run)
+    return 0 if run.state in _RESUMED_OK_STATES else 1
+
+
+def _override_verifier(args: argparse.Namespace, home: Path) -> int:
+    run = override_verifier(args.run_id, args.sha, args.reason, hstack_home=home)
+    _show(open_store(home), run)
+    return 0 if run.state is RunState.VERIFIED else 1
+
+
+def _merge(args: argparse.Namespace, home: Path) -> int:
+    result = merge_verified_run(args.run_id, args.sha, hstack_home=home)
+    print(f"merged PR #{result.pr_number} {result.pr_url} at {result.head_sha}")
+    return 0
+
+
+def _next_hint(run: RunRecord) -> str | None:
+    if run.pending_action is not None:
+        return f"hstack resume {run.run_id}"
+    if run.state is RunState.VERIFIED and run.head_sha:
+        return f"hstack publish {run.run_id} --sha {run.head_sha}"
+    if run.state is RunState.PR_OPENED and run.head_sha:
+        return f"hstack merge {run.run_id} --sha {run.head_sha}"
+    if run.state is RunState.BLOCKED_BUILDER_QUOTA or run.state in _IN_PROGRESS_STATES:
+        return f"hstack resume {run.run_id}"
+    if run.state is RunState.BLOCKED_VERIFIER_UNAVAILABLE and run.head_sha:
+        return (
+            f"hstack resume {run.run_id} "
+            f'(or hstack override-verifier {run.run_id} --sha {run.head_sha} --reason "<text>")'
+        )
+    return None
+
+
+def _show(store: RunStore, run: RunRecord) -> None:
     rows = [
         ("run", run.run_id),
         ("state", str(run.state)),
@@ -114,6 +231,10 @@ def _show(store: JsonRunStore, run: RunRecord) -> None:
         ("head_sha", run.head_sha or "-"),
         ("fix rounds", str(run.fix_rounds_used)),
     ]
+    if run.pending_action:
+        rows.append(("pending", run.pending_action))
+    if run.override_sha:
+        rows.append(("override", run.override_sha))
     if run.block_reason:
         rows.append(("blocker", run.block_reason))
     if run.pr_url:
@@ -135,4 +256,6 @@ def _show(store: JsonRunStore, run: RunRecord) -> None:
         except StoreError:
             title = "(missing)"
         print(f"{'pr draft':<11} {title}")
-        print(f"{'next':<11} hstack publish {run.run_id} --sha {run.head_sha}")
+    hint = _next_hint(run)
+    if hint:
+        print(f"{'next':<11} {hint}")
