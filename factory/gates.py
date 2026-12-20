@@ -199,10 +199,29 @@ def run_diff_gate(
     return DiffGateResult(not violations, changed, tuple(violations))
 
 
-_SQLITE_JDBC_RULE = (
-    '(allow file-write* (regex #"^/private/var/folders/[^/]+/[^/]+/T/'
-    'sqlite-[0-9.]+-[0-9a-f-]+-libsqlitejdbc\\.dylib(\\.lck)?$"))'
-)
+_SBPL_REGEX_META = frozenset(r"\.^$*+?()[]{}|")
+
+
+def _darwin_user_temp_dir() -> Path:
+    try:
+        proc = subprocess.run(
+            ["/usr/bin/getconf", "DARWIN_USER_TEMP_DIR"],
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError(f"cannot read DARWIN_USER_TEMP_DIR: {exc}") from exc
+    raw = proc.stdout.strip()
+    if proc.returncode != 0 or not raw.startswith("/"):
+        raise ValueError(f"cannot read DARWIN_USER_TEMP_DIR: {proc.stderr.strip()!r}")
+    return Path(raw).resolve()
+
+
+def _sbpl_regex_escape(text: str) -> str:
+    return "".join(f"\\{ch}" if ch in _SBPL_REGEX_META else ch for ch in text)
 
 
 def build_sandbox_profile(
@@ -210,6 +229,7 @@ def build_sandbox_profile(
     tmp_dir: Path,
     sandbox_allow: tuple[SandboxAllow, ...],
     home_dir: Path | None = None,
+    darwin_temp_dir: Path | None = None,
 ) -> str:
     unknown = set(sandbox_allow) - VALID_SANDBOX_ALLOW
     if unknown:
@@ -264,7 +284,14 @@ def build_sandbox_profile(
     if "bin_ps_no_sandbox" in sandbox_allow:
         lines.append('(allow process-exec (literal "/bin/ps") (with no-sandbox))')
     if "sqlite_jdbc_native_lib" in sandbox_allow:
-        lines.append(_SQLITE_JDBC_RULE)
+        user_tmp = (darwin_temp_dir or _darwin_user_temp_dir()).resolve()
+        if user_tmp.is_relative_to(home) or home.is_relative_to(user_tmp):
+            raise ValueError(f"darwin temp dir {user_tmp} would expose the home directory {home}")
+        escaped = _sbpl_regex_escape(safe_profile_path(user_tmp))
+        lines.append(
+            f'(allow file-write* (regex #"^{escaped}/sqlite-[0-9.]+-[0-9a-f-]+'
+            r'-libsqlitejdbc\.dylib(\.lck)?$"))'
+        )
     return "\n".join(lines) + "\n"
 
 

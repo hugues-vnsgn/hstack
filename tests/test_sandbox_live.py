@@ -64,7 +64,11 @@ esac
 """
 
 
-@pytest.mark.parametrize("allow", [JEV_IOS_BRIDGE_ALLOW, ()], ids=["jev-ios-bridge", "zero-allow"])
+@pytest.mark.parametrize(
+    "allow",
+    [JEV_IOS_BRIDGE_ALLOW, ("localhost", "sqlite_jdbc_native_lib"), ()],
+    ids=["jev-ios-bridge", "gradle-sqlite", "zero-allow"],
+)
 def test_sandbox_hard_exit_gate(allow: tuple[SandboxAllow, ...]) -> None:
     checks = verify_sandbox_hard_gate(allow)
     names = {check.name for check in checks}

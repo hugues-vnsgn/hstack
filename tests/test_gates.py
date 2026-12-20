@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import time
 from collections.abc import Callable, Iterator
@@ -54,10 +55,12 @@ VERIFICATION = VerificationConfig(
 )
 PRIVATE_TMP_RULE = '(allow file-write* (subpath "/private/tmp"))'
 BIN_PS_RULE = '(allow process-exec (literal "/bin/ps") (with no-sandbox))'
+USER_TMP = Path("/private/var/folders/ab/user1/T")
 SQLITE_RULE = (
-    '(allow file-write* (regex #"^/private/var/folders/[^/]+/[^/]+/T/'
+    f'(allow file-write* (regex #"^{USER_TMP}/'
     'sqlite-[0-9.]+-[0-9a-f-]+-libsqlitejdbc\\.dylib(\\.lck)?$"))'
 )
+SQLITE_LIB = "sqlite-3.53.4.0-0f8e2c1a-77aa-4b1e-9d1c-5e2f3a4b6c7d-libsqlitejdbc.dylib"
 ALL_ALLOW: tuple[SandboxAllow, ...] = (
     "localhost",
     "tmpdir_unix_sockets",
@@ -584,7 +587,8 @@ def _profile(home: Path, allow: tuple[SandboxAllow, ...] = ()) -> tuple[str, Pat
     tmp = home.parent / "private-tmp"
     tier1.mkdir(parents=True)
     tmp.mkdir()
-    return build_sandbox_profile(tier1, tmp, allow, home_dir=home), tier1, tmp
+    profile = build_sandbox_profile(tier1, tmp, allow, home_dir=home, darwin_temp_dir=USER_TMP)
+    return profile, tier1, tmp
 
 
 def test_profile_is_default_deny(home: Path) -> None:
@@ -691,6 +695,32 @@ def test_each_toggle_adds_only_its_rules(
     assert (PRIVATE_TMP_RULE in lines) == private_tmp
     assert (BIN_PS_RULE in lines) == bin_ps
     assert (SQLITE_RULE in lines) == ("sqlite_jdbc_native_lib" in allow)
+
+
+def test_sqlite_rule_admits_only_this_users_temp_dir(home: Path) -> None:
+    profile, _, _ = _profile(home, ("sqlite_jdbc_native_lib",))
+    (pattern,) = re.findall(r'^\(allow file-write\* \(regex #"(.*)"\)\)$', profile, re.M)
+    paths = [
+        f"{USER_TMP}/{SQLITE_LIB}",
+        f"{USER_TMP}/{SQLITE_LIB}.lck",
+        f"/private/var/folders/ab/user2/T/{SQLITE_LIB}",
+        f"/private/var/folders/zz/user1/T/{SQLITE_LIB}",
+        f"{USER_TMP}/nested/{SQLITE_LIB}",
+        f"{USER_TMP}/other.dylib",
+    ]
+    assert [path for path in paths if re.search(pattern, path)] == paths[:2]
+
+
+@pytest.mark.parametrize("where", ["inside", "above"])
+def test_sqlite_rule_refuses_a_temp_dir_that_overlaps_home(
+    tmp_path: Path, home: Path, where: str
+) -> None:
+    tier1, tmp = tmp_path / "t1", tmp_path / "t2"
+    user_tmp = home / "T" if where == "inside" else home.parent
+    with pytest.raises(ValueError, match="home directory"):
+        build_sandbox_profile(
+            tier1, tmp, ("sqlite_jdbc_native_lib",), home_dir=home, darwin_temp_dir=user_tmp
+        )
 
 
 @pytest.mark.parametrize("bad", ['quo"te', "new\nline", "carriage\rreturn", "back\\slash"])
