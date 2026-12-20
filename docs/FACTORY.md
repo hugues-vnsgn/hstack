@@ -88,7 +88,29 @@ Reject empty strings in the request parser and return a validation error before 
 
 If `base_branch` is omitted, the Control Plane uses `default_base_branch` from the repo config. If `source` is set, it must be a `https://github.com/<owner>/<repo>/issues/<n>` URL, and PR drafts add `Closes <owner>/<repo>#<n>.` at the end of the `## Why` section.
 
-If `allowed_failing_base_commands` is set, list shell-style command strings parsed with POSIX quoting (`shlex.split`). Each entry must match one `verification.tier1_commands` argv tuple in `<repo_id>.toml` exactly. If an entry matches no configured Tier 1 command, `hstack run` and `hstack resume` fail closed with `EngineError` before any worker starts and name the entry. On `base_sha`, listed commands may pass or fail without stopping the baseline, while every unlisted command must pass and all later commands still run. When a listed command fails on `base_sha`, the Control Plane records it in the `baseline_tier1` gate event and adds its name and redacted output tail to both briefs. The PR draft `## Verification` section names those red base commands and confirms that every Tier 1 command passed on the head. On `hstack resume`, post-baseline states reload recorded base failures from the `baseline_tier1` event instead of re-running baseline Tier 1. `allowed_failing_base_commands` applies only to `base_sha`. On every builder head, Tier 1 is unchanged and every configured command must pass. `hstack ingest gh` writes fixed frontmatter and never sets `allowed_failing_base_commands` or `allowed_protected_paths`.
+### Fix a red base
+
+A Tier 1 failure on the base stops a run at `BLOCKED_BASELINE`. To run a work item that turns a red Tier 1 command green, list that command in `allowed_failing_base_commands`:
+
+```markdown
+---
+id: wi-002
+repo: jev-ios-bridge
+title: Fix the red typecheck on main
+allowed_failing_base_commands: [npm run typecheck]
+---
+
+Fix the type errors that make `npm run typecheck` fail on `main`.
+```
+
+- Write each entry as a shell-style command string. The Control Plane splits it with POSIX quoting (`shlex.split`), and the result must equal one `verification.tier1_commands` argv list in `<repo_id>.toml` exactly. `npm run typecheck` matches `["npm", "run", "typecheck"]`.
+- If an entry matches no configured Tier 1 command, `hstack run` and `hstack resume` fail closed. They raise `EngineError` with the entry's name before any worker starts.
+- On `base_sha`, a listed command may pass or fail. A listed failure gets no flake rerun and does not stop the baseline, so every later command still runs. Every unlisted command must still pass.
+- When a listed command fails on `base_sha`, the `baseline_tier1` gate event records it under `allowed_failures` with its redacted output tail. The builder brief and the verifier brief name the command and show that tail under `## Red base checks`. The PR draft `## Verification` section names the red base commands and states that every Tier 1 command passed on the head.
+- With nothing listed, the briefs, the PR draft, and the `baseline_tier1` gate event are unchanged.
+- `hstack resume` and `hstack override-verifier` reload the recorded base failures from the `baseline_tier1` gate event for a run past the baseline. They never rerun baseline Tier 1.
+- The list applies only to `base_sha`. On every builder head, Tier 1 is unchanged. Every configured command must pass, flake reruns included. A head that is still red gets a fix round or stops at the circuit breaker.
+- `hstack ingest gh` writes fixed frontmatter, so an issue can never set `allowed_failing_base_commands` or `allowed_protected_paths`.
 
 ## Commands
 
