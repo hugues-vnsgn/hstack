@@ -112,6 +112,58 @@ Fix the type errors that make `npm run typecheck` fail on `main`.
 - The list applies only to `base_sha`. On every builder head, Tier 1 is unchanged. Every configured command must pass, flake reruns included. A head that is still red gets a fix round or stops at the circuit breaker.
 - `hstack ingest gh` writes fixed frontmatter, so an issue can never set `allowed_failing_base_commands` or `allowed_protected_paths`.
 
+### Gradle and Android repos
+
+Tier 1 runs offline, so a Gradle or Android repo needs its Gradle user home, its Maven-local cache and its Android SDK filled once by `[setup]` and copied into every Tier 1 run. Two optional `[setup]` keys do that, and one `sandbox_allow` entry covers sqlite-jdbc:
+
+```toml
+toolchain_path = "/opt/homebrew/opt/openjdk@21/bin"
+
+[setup]
+deps_cache_dir = "/path/to/.hstack/deps-cache/example-app"
+lockfiles = [
+  "settings.gradle.kts",
+  "build.gradle.kts",
+  "gradle.properties",
+  "gradle/libs.versions.toml",
+  "gradle/wrapper/gradle-wrapper.properties",
+  "app/build.gradle.kts",
+  "core/build.gradle.kts",
+]
+cache_dirs = [".gradle", ".m2", "android-sdk"]
+install_commands = [
+  ["/bin/sh", "-c", "mkdir -p \"$ANDROID_HOME/licenses\" && printf '\\n<sdk license hash>' > \"$ANDROID_HOME/licenses/android-sdk-license\""],
+  ["/bin/sh", "-c", "printf 'gradle.lifecycle.beforeProject { tasks.withType(Test).configureEach { ignoreFailures = true } }\\n' > \"$TMPDIR/ignore-test-failures.gradle\" && exec ./gradlew --no-daemon --console=plain --no-build-cache --init-script \"$TMPDIR/ignore-test-failures.gradle\" :core:testDebugUnitTest :app:assembleDebug"],
+]
+
+[setup.env]
+GRADLE_USER_HOME = "{home}/.gradle"
+ANDROID_HOME = "{home}/android-sdk"
+JAVA_TOOL_OPTIONS = "-Duser.home={home} -Djava.io.tmpdir={tmp} -XX:-UsePerfData"
+
+[verification]
+tier1_commands = [
+  ["./gradlew", "--offline", "--no-daemon", "--console=plain", "--no-build-cache", ":core:testDebugUnitTest"],
+  ["./gradlew", "--offline", "--no-daemon", "--console=plain", "--no-build-cache", ":app:assembleDebug"],
+]
+protected_paths = [".github/**", "gradle/**", "gradlew", "gradlew.bat", "**/*.gradle.kts"]
+protected_existing_paths = ["*/src/*Test/**"]
+protected_package_json_keys = []
+sandbox_allow = ["localhost", "sqlite_jdbc_native_lib"]
+```
+
+- `cache_dirs` names directories directly under `$HOME`. Each one is a single name, with no `/` or `..`. The `install_commands` must fill every listed directory, or setup fails and leaves no cache. The Control Plane stores them in the deps cache entry, and each Tier 1 run gets a copy-on-write copy in its own `$HOME`, so a run never changes the cache. On APFS the checkout plus a 2.5 GB copy took about 8 s.
+- `[setup.env]` sets extra variables for every `install_commands` entry and every Tier 1 command. A value may name a path only as `{home}` or `{tmp}`, optionally followed by relative segments such as `{home}/.gradle`. In setup they expand to the setup `$HOME` and `$TMPDIR`, and in Tier 1 to the run's `$HOME` and `$TMPDIR`. Any other `{...}`, a literal `/` outside those paths, `..`, `~`, `$`, a backtick, a backslash or a control character fails the config load. A name must match `[A-Za-z_][A-Za-z0-9_]*`. The factory's own Tier 1 variables (`PATH`, `HOME`, `TMPDIR`, `LANG`, `LC_ALL`, `TERM`, `CI`, `NO_COLOR`) are refused.
+- Java ignores `$HOME`, so `JAVA_TOOL_OPTIONS` must set `-Duser.home={home}`. Without it, setup reads and writes the owner's real `~/.gradle`, `~/.m2` and `~/.android`, and Tier 1 is denied them.
+- The deps cache key covers every file listed in `lockfiles`, plus `cache_dirs` and `[setup.env]`. It takes exact paths, not globs, so list each build file that declares dependencies. Every listed file is also locked by `DIFF_GATE`, so a work item can never edit a listed build script. Only JavaScript lockfiles (`package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `bun.lock`) bring a `node_modules` copy.
+- `[setup]` fails on a red command, and a flaky base test would then block every run. The init script in the example sets `ignoreFailures` on every `Test` task for setup only, so a red test still fills the caches while a resolution or compile error still fails setup. Tier 1 never sees that script.
+- `sqlite_jdbc_native_lib` lets a sandboxed process write only `sqlite-<version>-<uuid>-libsqlitejdbc.dylib` and its `.lck` file directly in the per-user macOS temp directory. sqlite-jdbc extracts its native library there. A Gradle worker daemon, such as the one SQLDelight starts, gets a fixed environment and fixed JVM arguments, so neither `JAVA_TOOL_OPTIONS` nor `-Dorg.sqlite.tmpdir` reaches it.
+- When a `gradlew` or `gradle` Tier 1 command fails, the flake rerun reads Gradle's failure report. It reruns only when every failure is a test task's `There were failing tests`, each failed task is named in the command, and the JUnit XML under `<project>/build/test-results/<task>/` names at least one failing class. The rerun is the same command with `--tests <class>` after each failed task, so tasks the first run never reached still run. A command with `--fail-fast` gets no rerun.
+
+Observed on 2026-12-21 on macOS with Gradle 9.8.1 and JDK 21, by calling `ensure_base_deps_cache`, `create_tier1_checkout`, `copy_cache_dirs` and `run_tier1` directly on a Kotlin Multiplatform and Android repo. Tier 1 passed offline under the default-deny profile with `localhost` and `sqlite_jdbc_native_lib`: 1702 JUnit tests with 0 failures, and `assembleDebug` built. No Java process was denied a path under `~/.gradle`, `~/.android` or `~/.m2`. A real flaky test failed once and passed its narrowed rerun. With a probe test red, the setup command passed with the init script and failed without it.
+
+Not yet observed: a full `hstack run` or `hstack resume` on a Gradle repo, a setup that downloads into an empty `$HOME` over the network (the observed setup was seeded from earlier caches and ran with `--offline`), and the SDK license step.
+
 ## Holdout suites
 
 A holdout set is a behavioral test suite the owner writes and no Execution Worker can read. It stops a builder from fitting its code to the tests it can see. A spec opts in with `holdouts: [<name>, ...]`, a list of lowercase slugs. Without the key, briefs, PR drafts and gate events are byte for byte what they were before holdouts existed. `hstack ingest gh` writes a fixed frontmatter and never sets the key.

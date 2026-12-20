@@ -238,6 +238,29 @@ def test_spec_without_base_branch_uses_the_repo_default(rig: Rig) -> None:
     assert record.state is S.VERIFIED
 
 
+def test_cache_dirs_and_env_reach_the_base_and_head_tier1(rig: Rig) -> None:
+    check = 'test "$(cat "$TOOL_HOME/marker")" = cached && echo x >"$TOOL_HOME/used" && sh check.sh'
+    rig.write_repo_config(tier1_commands=(("sh", "-c", check),))
+    path = rig.home / "repos" / "widgets.toml"
+    fill = '["sh", "-c", "mkdir -p \\"$TOOL_HOME\\" && echo cached > \\"$TOOL_HOME/marker\\""], '
+    text = path.read_text(encoding="utf-8")
+    text = text.replace("install_commands = [", f"install_commands = [{fill}", 1)
+    text = text.replace(
+        "\n[verification]\n",
+        'cache_dirs = [".toolhome"]\n\n[setup.env]\nTOOL_HOME = "{home}/.toolhome"\n\n'
+        "[verification]\n",
+        1,
+    )
+    path.write_text(text, encoding="utf-8")
+
+    record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review()]))
+
+    assert record.state is S.VERIFIED, record.block_reason
+    (cache,) = (rig.home / "deps-cache" / "widgets").glob("[0-9a-f]*")
+    assert (cache / "_home" / ".toolhome" / "marker").read_text() == "cached\n"
+    assert not (cache / "_home" / ".toolhome" / "used").exists()
+
+
 def test_red_baseline_blocks_before_the_builder_runs(rig: Rig) -> None:
     rig.push_upstream("src/app.txt", "BROKEN\n", "break main")
     builder = StubBuilder([])

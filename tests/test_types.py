@@ -120,6 +120,7 @@ def test_sandbox_allow_inventory() -> None:
         "tmpdir_unix_sockets",
         "private_tmp_write",
         "bin_ps_no_sandbox",
+        "sqlite_jdbc_native_lib",
     } == VALID_SANDBOX_ALLOW
 
 

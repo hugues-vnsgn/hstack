@@ -159,6 +159,90 @@ def test_loads_the_rfc_repo_config(tmp_path: Path) -> None:
         "bin_ps_no_sandbox",
     )
     assert config.trusted_authors == ("hugues-vnsgn",)
+    assert (config.setup.cache_dirs, config.setup.env) == ((), ())
+
+
+GRADLE_SETUP = """cache_dirs = [".gradle", ".m2"]
+
+[setup.env]
+GRADLE_USER_HOME = "{home}/.gradle"
+JAVA_TOOL_OPTIONS = "-Duser.home={home} -Djava.io.tmpdir={tmp} -XX:-UsePerfData"
+LIB_PATH = "{tmp}/lib:{home}/.m2/lib"
+"""
+
+
+def _with_setup(extra: str) -> str:
+    text = RFC_REPO_TOML.replace("\n[verification]\n", f"{extra}\n[verification]\n", 1)
+    assert text != RFC_REPO_TOML
+    return text
+
+
+def test_loads_setup_cache_dirs_and_env_templates(tmp_path: Path) -> None:
+    config = load_repo_config(write(tmp_path, _with_setup(GRADLE_SETUP)))
+    assert config.setup.cache_dirs == (".gradle", ".m2")
+    assert config.setup.env == (
+        ("GRADLE_USER_HOME", "{home}/.gradle"),
+        ("JAVA_TOOL_OPTIONS", "-Duser.home={home} -Djava.io.tmpdir={tmp} -XX:-UsePerfData"),
+        ("LIB_PATH", "{tmp}/lib:{home}/.m2/lib"),
+    )
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'PATH = "{tmp}/bin"',
+        'HOME = "{home}"',
+        'TMPDIR = "{tmp}"',
+        'CI = "0"',
+        '"BAD-NAME" = "x"',
+        '"1X" = "x"',
+        'X = "/Users/someone/.gradle"',
+        'X = "-Duser.home=/Users/someone"',
+        'X = "{tmp}:/etc"',
+        'X = "{home}/../.."',
+        'X = "{home}/a/../../b"',
+        'X = "{home}x"',
+        'X = "{tmp}/"',
+        'X = "{homes}/x"',
+        'X = "{HOME}"',
+        'X = "{cache}/x"',
+        'X = "{home"',
+        'X = "~/.gradle"',
+        'X = "$HOME/.gradle"',
+        'X = "`id`"',
+        'X = "-Dx=.."',
+        'X = "a\\nb"',
+        'X = "a\\\\b"',
+        'X = ""',
+        "X = 1",
+    ],
+)
+def test_rejects_unsafe_env_templates(tmp_path: Path, line: str) -> None:
+    with pytest.raises(ConfigError, match="env"):
+        load_repo_config(write(tmp_path, _with_setup(f"\n[setup.env]\n{line}\n")))
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'cache_dirs = ["../.gradle"]',
+        'cache_dirs = ["/abs"]',
+        'cache_dirs = [".gradle/caches"]',
+        'cache_dirs = ["."]',
+        'cache_dirs = [".gradle", ".gradle"]',
+        'cache_dirs = ".gradle"',
+        'env = "GRADLE_USER_HOME={home}"',
+    ],
+)
+def test_rejects_bad_cache_dirs_and_env_shapes(tmp_path: Path, line: str) -> None:
+    with pytest.raises(ConfigError):
+        load_repo_config(write(tmp_path, _with_setup(line)))
+
+
+def test_cache_dirs_need_install_commands(tmp_path: Path) -> None:
+    text = replace_line(_with_setup(GRADLE_SETUP), "install_commands", "install_commands = []")
+    with pytest.raises(ConfigError, match="cache_dirs requires install_commands"):
+        load_repo_config(write(tmp_path, text))
 
 
 def test_intake_table_overrides_trusted_authors_and_validates_entries(tmp_path: Path) -> None:

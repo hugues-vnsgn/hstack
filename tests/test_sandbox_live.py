@@ -259,3 +259,31 @@ def test_worker_profiles_compile(tmp_path: Path, kind: DriverName) -> None:
         timeout=30,
     )
     assert done.returncode == 0, done.stderr
+
+
+@pytest.mark.parametrize("allow", [("sqlite_jdbc_native_lib",), ()], ids=["sqlite", "none"])
+def test_sqlite_jdbc_rule_allows_only_its_native_library_names(
+    tmp_path: Path, allow: tuple[SandboxAllow, ...]
+) -> None:
+    getconf = ["/usr/bin/getconf", "DARWIN_USER_TEMP_DIR"]
+    user_tmp = Path(subprocess.run(getconf, capture_output=True, text=True).stdout.strip())
+    user_tmp = user_tmp.resolve()
+    assert user_tmp.parts[1:4] == ("private", "var", "folders") and len(user_tmp.parts) == 7
+    tier1, sandbox_tmp = tmp_path / "tier1", tmp_path / "tmp"
+    tier1.mkdir()
+    sandbox_tmp.mkdir()
+    profile = tmp_path / "profile.sb"
+    profile.write_text(build_sandbox_profile(tier1, sandbox_tmp, allow), encoding="utf-8")
+    env = build_tier1_env(Path("/usr/bin"), sandbox_tmp)
+    library = user_tmp / f"sqlite-3.53.4.0-{uuid.uuid4()}-libsqlitejdbc.dylib"
+    targets = {library: bool(allow), library.with_name(f"{library.name}.lck"): bool(allow)}
+    targets[user_tmp / f"other-{uuid.uuid4()}.dylib"] = False
+    try:
+        for target, allowed in targets.items():
+            command = ("/bin/sh", "-c", ': > "$1"', "sh", str(target))
+            result = run_sandboxed_command(command, tier1, profile, env, 30)
+            assert (result.exit_code == 0) == allowed, (target.name, result.stderr)
+            assert target.exists() == allowed
+    finally:
+        for target in targets:
+            target.unlink(missing_ok=True)

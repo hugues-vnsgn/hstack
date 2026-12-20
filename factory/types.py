@@ -15,7 +15,13 @@ VerdictValue = Literal["PASS", "FAIL"]
 HoldoutOutcome = Literal["pass", "fail", "shadowed"]
 PendingAction = Literal["push", "pr_create", "pr_merge"]
 PrState = Literal["OPEN", "CLOSED", "MERGED"]
-SandboxAllow = Literal["localhost", "tmpdir_unix_sockets", "private_tmp_write", "bin_ps_no_sandbox"]
+SandboxAllow = Literal[
+    "localhost",
+    "tmpdir_unix_sockets",
+    "private_tmp_write",
+    "bin_ps_no_sandbox",
+    "sqlite_jdbc_native_lib",
+]
 EventKind = Literal[
     "transition",
     "gate_result",
@@ -193,6 +199,8 @@ class SetupConfig:
     deps_cache_dir: Path
     lockfiles: tuple[str, ...]
     install_commands: tuple[tuple[str, ...], ...]
+    cache_dirs: tuple[str, ...] = ()
+    env: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
