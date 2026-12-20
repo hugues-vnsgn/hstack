@@ -6,7 +6,7 @@ import sys
 import tempfile
 import time
 import uuid
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
@@ -82,6 +82,7 @@ from factory.store import (
     utc_now,
 )
 from factory.types import (
+    AllowedBaseFailure,
     AttemptRecord,
     AttemptRole,
     BuilderResult,
@@ -98,6 +99,7 @@ from factory.types import (
     VerifierFinding,
     VerifierResult,
     WorkItemSpec,
+    format_command,
     github_issue_reference,
 )
 
@@ -131,7 +133,12 @@ def open_store(hstack_home: Path | None = None, store: RunStore | None = None) -
     return ledger
 
 
-def build_builder_brief(spec: WorkItemSpec, *, feedback: str | None = None) -> str:
+def build_builder_brief(
+    spec: WorkItemSpec,
+    *,
+    feedback: str | None = None,
+    base_failures: Sequence[AllowedBaseFailure] = (),
+) -> str:
     allowed = ", ".join(f"`{path}`" for path in spec.allowed_protected_paths) or "none"
     lines = [
         f"# {spec.title}",
@@ -141,6 +148,7 @@ def build_builder_brief(spec: WorkItemSpec, *, feedback: str | None = None) -> s
         "## Spec",
         "",
         spec.body.strip(),
+        *_base_failures_section(base_failures),
         "",
         "## Rules",
         "",
@@ -165,7 +173,12 @@ def build_builder_brief(spec: WorkItemSpec, *, feedback: str | None = None) -> s
 
 
 def build_verifier_brief(
-    spec: WorkItemSpec, diff_text: str, tier1_summary: str, head_sha: str
+    spec: WorkItemSpec,
+    diff_text: str,
+    tier1_summary: str,
+    head_sha: str,
+    *,
+    base_failures: Sequence[AllowedBaseFailure] = (),
 ) -> str:
     lines = [
         f"# Tier-3 review of commit {head_sha}",
@@ -182,6 +195,7 @@ def build_verifier_brief(
         f"## Spec: {spec.title}",
         "",
         spec.body.strip(),
+        *_base_failures_section(base_failures),
         "",
         "## Tier 1 summary",
         "",
@@ -195,7 +209,12 @@ def build_verifier_brief(
 
 
 def build_pr_draft(
-    spec: WorkItemSpec, run: RunRecord, tier1_summary: str, verifier_result: VerifierResult
+    spec: WorkItemSpec,
+    run: RunRecord,
+    tier1_summary: str,
+    verifier_result: VerifierResult,
+    *,
+    base_failures: Sequence[AllowedBaseFailure] = (),
 ) -> tuple[str, str]:
     head = _require_head(run)
     findings = [_finding_line(finding) for finding in verifier_result.findings]
@@ -206,18 +225,27 @@ def build_pr_draft(
         f"{verifier_result.verdict} at `{head}`, {len(verifier_result.findings)} findings.",
         *findings,
     ]
-    return _format_pr_draft(spec, run, head, tier1_summary, tier3_lines)
+    return _format_pr_draft(
+        spec, run, head, tier1_summary, tier3_lines, base_failures=base_failures
+    )
 
 
 def build_override_pr_draft(
-    spec: WorkItemSpec, run: RunRecord, tier1_summary: str, reason: str
+    spec: WorkItemSpec,
+    run: RunRecord,
+    tier1_summary: str,
+    reason: str,
+    *,
+    base_failures: Sequence[AllowedBaseFailure] = (),
 ) -> tuple[str, str]:
     head = _require_head(run)
     note = _one_line(reason) or "human override recorded"
     tier3_lines = [
         f"- Tier 3 cross-vendor review bypassed by human override at `{head}`: {note}.",
     ]
-    return _format_pr_draft(spec, run, head, tier1_summary, tier3_lines)
+    return _format_pr_draft(
+        spec, run, head, tier1_summary, tier3_lines, base_failures=base_failures
+    )
 
 
 def _format_pr_draft(
@@ -226,12 +254,24 @@ def _format_pr_draft(
     head: str,
     tier1_summary: str,
     tier3_lines: list[str],
+    *,
+    base_failures: Sequence[AllowedBaseFailure] = (),
 ) -> tuple[str, str]:
     rounds = run.fix_rounds_used
     tier1_head = (_clean(tier1_summary).strip().splitlines() or ["Tier 1 not recorded"])[0]
     why_lines = _why(_clean(spec.body))
     if spec.source is not None:
         why_lines.append(f"Closes {github_issue_reference(spec.source)}.")
+    base_lines: list[str] = []
+    if base_failures:
+        commands = ", ".join(
+            _inline_code(_one_line(failure.command)) for failure in base_failures
+        )
+        noun = "command" if len(base_failures) == 1 else "commands"
+        base_lines.append(
+            f"- Listed Tier 1 {noun} red on base `{run.base_sha}`: {commands}. "
+            f"Every Tier 1 command passed on head `{head}`."
+        )
     lines = [
         "## Why",
         "",
@@ -248,6 +288,7 @@ def _format_pr_draft(
         "",
         "## Verification",
         "",
+        *base_lines,
         f"- {tier1_head}, run in a sandboxed depth-1 checkout of `{head}`.",
         *tier3_lines,
     ]
@@ -265,6 +306,7 @@ def run_work_item(
 ) -> RunRecord:
     home = (hstack_home or default_hstack_home()).expanduser().resolve()
     spec, repo = load_spec_and_repo(spec_path, home)
+    _check_allowed_failing_base_commands(spec, repo)
     builder, verifier = _drivers(repo, builder_driver, verifier_driver)
     new_id = check_run_id(run_id or uuid.uuid4().hex)
     with acquire_repo_lock(home, repo.repo_id):
@@ -381,8 +423,11 @@ def override_verifier(
             )
         spec = _reload_pinned_spec(run)
         tier1_summary = _last_tier1_summary(runs, run_id, expected_sha)
+        base_failures = _load_baseline_failures(runs, run, spec)
         redacted_reason = redact_secrets(reason.strip())
-        title, body = build_override_pr_draft(spec, run, tier1_summary, reason)
+        title, body = build_override_pr_draft(
+            spec, run, tier1_summary, reason, base_failures=base_failures
+        )
         runs.save_pr_draft(run_id, title, body)
         runs.record_event(
             run_id,
@@ -1054,6 +1099,12 @@ def _resume_pipeline(
 ) -> RunRecord:
     repo = resolve_repo_config(run.repo_id, home)
     spec = _reload_pinned_spec(run)
+    _check_allowed_failing_base_commands(spec, repo)
+    base_failures = (
+        _load_baseline_failures(runs, run, spec)
+        if run.state not in {RunState.INTAKE, RunState.BASELINE_CHECKING}
+        else ()
+    )
     builder, verifier = _drivers(repo, builder_driver, verifier_driver)
     cp_mirror = ensure_cp_mirror(repo, hstack_home=home)
     if run.state is RunState.BLOCKED_BUILDER_QUOTA:
@@ -1142,6 +1193,7 @@ def _resume_pipeline(
         deps_dir=deps_dir,
         feedback=feedback,
         tier1_summary=tier1_summary,
+        base_failures=base_failures,
         resuming=True,
     )
     while (step := _STEPS.get(ctx.record.state)) is not None:
@@ -1179,6 +1231,57 @@ def _reap_running_attempts(store: RunStore, run_id: str) -> None:
             duration_s=None,
             finished_at=utc_now(),
         )
+
+
+def _check_allowed_failing_base_commands(spec: WorkItemSpec, repo: RepoConfig) -> None:
+    configured = frozenset(repo.verification.tier1_commands)
+    unknown = [
+        redact_secrets(format_command(command))
+        for command in spec.allowed_failing_base_commands
+        if command not in configured
+    ]
+    if unknown:
+        listed = ", ".join(repr(command) for command in unknown)
+        raise EngineError(
+            f"spec {spec.spec_path} lists allowed_failing_base_commands not in "
+            f"{repo.repo_id} tier1_commands: {listed}"
+        )
+
+
+def _load_baseline_failures(
+    store: RunStore, run: RunRecord, spec: WorkItemSpec
+) -> tuple[AllowedBaseFailure, ...]:
+    if not spec.allowed_failing_base_commands:
+        return ()
+    for event in reversed(store.get_events(run.run_id)):
+        detail = event.get("detail")
+        if (
+            event.get("kind") == "gate_result"
+            and event.get("head_sha") == run.base_sha
+            and isinstance(detail, dict)
+            and detail.get("gate") == "baseline_tier1"
+            and detail.get("passed") is True
+        ):
+            failures = _allowed_base_failures_from_event(detail.get("allowed_failures"))
+            if failures is not None:
+                return failures
+    raise EngineError(
+        f"run {run.run_id} has no recorded passing baseline_tier1 event for {run.base_sha}"
+    )
+
+
+def _allowed_base_failures_from_event(raw: object) -> tuple[AllowedBaseFailure, ...] | None:
+    if not isinstance(raw, list):
+        return None
+    failures: list[AllowedBaseFailure] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            return None
+        command, output_tail = item.get("command"), item.get("output_tail")
+        if not isinstance(command, str) or not isinstance(output_tail, str):
+            return None
+        failures.append(AllowedBaseFailure(command, output_tail))
+    return tuple(failures)
 
 
 def _last_tier1_summary(store: RunStore, run_id: str, head_sha: str) -> str:
@@ -1379,6 +1482,7 @@ class _Run:
     deps_dir: Path | None = None
     feedback: str | None = None
     tier1_summary: str = ""
+    base_failures: tuple[AllowedBaseFailure, ...] = ()
     resuming: bool = False
 
 
@@ -1454,12 +1558,20 @@ def _check_baseline(ctx: _Run) -> RunRecord:
         return _transition(
             ctx.store, run, RunState.BLOCKED_BASELINE, reason=f"[setup] failed on base: {failure}"
         )
-    tier1 = _tier1(ctx, run.base_sha)
-    _gate_event(ctx, "baseline_tier1", run.base_sha, tier1.passed, tier1.summary)
+    tier1 = _tier1(ctx, run.base_sha, allowed_failures=ctx.spec.allowed_failing_base_commands)
+    _gate_event(
+        ctx,
+        "baseline_tier1",
+        run.base_sha,
+        tier1.passed,
+        tier1.summary,
+        extra={"allowed_failures": [asdict(failure) for failure in tier1.allowed_failures]},
+    )
     if not tier1.passed:
         return _transition(
             ctx.store, run, RunState.BLOCKED_BASELINE, reason=f"Tier 1 is red on {run.base_sha}"
         )
+    ctx.base_failures = tier1.allowed_failures
     if ctx.resuming:
         reset_worker_clone(
             Path(run.clone_path),
@@ -1486,7 +1598,9 @@ def _build(ctx: _Run) -> RunRecord:
     with _attempt(ctx, "builder", None, artifact_dir) as outcome:
         result = ctx.builder.run_builder(
             BuilderRequest(
-                brief=build_builder_brief(ctx.spec, feedback=ctx.feedback),
+                brief=build_builder_brief(
+                    ctx.spec, feedback=ctx.feedback, base_failures=ctx.base_failures
+                ),
                 cwd=Path(run.clone_path),
                 model=drivers.builder_model,
                 effort=drivers.builder_effort,
@@ -1609,7 +1723,9 @@ def _finish_existing_verdict(
         session_id=None,
         artifact_dir=Path(existing.artifact_dir),
     )
-    title, body = build_pr_draft(ctx.spec, run, ctx.tier1_summary, recovered)
+    title, body = build_pr_draft(
+        ctx.spec, run, ctx.tier1_summary, recovered, base_failures=ctx.base_failures
+    )
     ctx.store.save_pr_draft(run.run_id, title, body)
     return _transition(
         ctx.store, run, RunState.VERIFIED, detail={"verdict": "PASS", "reconciled": True}
@@ -1638,7 +1754,13 @@ def _review(ctx: _Run) -> RunRecord:
             review_dir = Path(review_cwd)
             result = ctx.verifier.run_verifier(
                 VerifierRequest(
-                    brief=build_verifier_brief(ctx.spec, diff, ctx.tier1_summary, head),
+                    brief=build_verifier_brief(
+                        ctx.spec,
+                        diff,
+                        ctx.tier1_summary,
+                        head,
+                        base_failures=ctx.base_failures,
+                    ),
                     cwd=review_dir,
                     model=drivers.verifier_model,
                     effort=drivers.verifier_effort,
@@ -1702,7 +1824,9 @@ def _review(ctx: _Run) -> RunRecord:
             f"The cross-vendor review returned FAIL on `{head}`.\n\n{listed or result.reason}"
         )
         return _fix_round(ctx, feedback, "Tier 3 review is FAIL")
-    title, body = build_pr_draft(ctx.spec, run, ctx.tier1_summary, result)
+    title, body = build_pr_draft(
+        ctx.spec, run, ctx.tier1_summary, result, base_failures=ctx.base_failures
+    )
     ctx.store.save_pr_draft(run.run_id, title, body)
     return _transition(ctx.store, run, RunState.VERIFIED, detail={"verdict": verdict})
 
@@ -1738,7 +1862,12 @@ _STEPS: Mapping[RunState, Callable[[_Run], RunRecord]] = MappingProxyType(
 )
 
 
-def _tier1(ctx: _Run, sha: str) -> Tier1Result:
+def _tier1(
+    ctx: _Run,
+    sha: str,
+    *,
+    allowed_failures: Sequence[tuple[str, ...]] = (),
+) -> Tier1Result:
     repo = ctx.repo
     with tempfile.TemporaryDirectory(prefix="hstack-tier1-") as scratch:
         checkout = create_tier1_checkout(
@@ -1750,17 +1879,27 @@ def _tier1(ctx: _Run, sha: str) -> Tier1Result:
             toolchain_path=repo.toolchain_path,
         )
         return run_tier1(
-            checkout, repo.verification, repo.toolchain_path, repo.budgets.max_worker_timeout_s
+            checkout,
+            repo.verification,
+            repo.toolchain_path,
+            repo.budgets.max_worker_timeout_s,
+            allowed_failures=allowed_failures,
         )
 
 
-def _gate_event(ctx: _Run, gate: str, sha: str, passed: bool, summary: str) -> None:
-    ctx.store.record_event(
-        ctx.record.run_id,
-        "gate_result",
-        head_sha=sha,
-        detail={"gate": gate, "passed": passed, "summary": summary},
-    )
+def _gate_event(
+    ctx: _Run,
+    gate: str,
+    sha: str,
+    passed: bool,
+    summary: str,
+    *,
+    extra: Mapping[str, object] | None = None,
+) -> None:
+    detail: dict[str, object] = {"gate": gate, "passed": passed, "summary": summary}
+    if extra:
+        detail.update(extra)
+    ctx.store.record_event(ctx.record.run_id, "gate_result", head_sha=sha, detail=detail)
 
 
 def _artifact_dir(ctx: _Run, role: AttemptRole) -> Path:
@@ -1867,6 +2006,36 @@ def _one_line(text: str) -> str:
 
 def _title(spec: WorkItemSpec) -> str:
     return _one_line(spec.title) or spec.work_item_id
+
+
+def _base_failures_section(base_failures: Sequence[AllowedBaseFailure]) -> list[str]:
+    if not base_failures:
+        return []
+    noun = "command" if len(base_failures) == 1 else "commands"
+    lines = [
+        "",
+        "## Red base checks",
+        "",
+        f"The base failed the listed Tier 1 {noun} below. Every Tier 1 command must pass "
+        "on the head.",
+    ]
+    for failure in base_failures:
+        command = _inline_code(_one_line(failure.command))
+        tail = redact_secrets(failure.output_tail.replace("\x00", "")).strip() or "(no output)"
+        lines += [
+            "",
+            f"### {command}",
+            "",
+            _fenced(tail, "text"),
+        ]
+    return lines
+
+
+def _inline_code(text: str) -> str:
+    longest = max((len(run) for run in _BACKTICKS.findall(text)), default=0)
+    ticks = "`" * (longest + 1)
+    pad = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{ticks}{pad}{text}{pad}{ticks}"
 
 
 def _fenced(text: str, language: str) -> str:

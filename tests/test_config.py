@@ -477,6 +477,7 @@ def test_loads_the_rfc_spec(tmp_path: Path) -> None:
     assert item.spec_path == path
     assert item.spec_sha256 == hashlib.sha256(RFC_SPEC.encode("utf-8")).hexdigest()
     assert item.source is None
+    assert item.allowed_failing_base_commands == ()
 
 
 @pytest.mark.parametrize(
@@ -513,6 +514,66 @@ def test_parses_optional_source_frontmatter_url(tmp_path: Path, line: str) -> No
 def test_rejects_invalid_source_frontmatter_url(tmp_path: Path, line: str) -> None:
     text = RFC_SPEC.replace("base_branch: main\n", f"base_branch: main\n{line}\n", 1)
     with pytest.raises(ConfigError, match="source"):
+        load_work_item_spec(spec(tmp_path, text))
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ('allowed_failing_base_commands: ["yarn lint"]', (("yarn", "lint"),)),
+        (
+            "allowed_failing_base_commands: [yarn lint, npm test]",
+            (("yarn", "lint"), ("npm", "test")),
+        ),
+        ("allowed_failing_base_commands: []", ()),
+        ('allowed_failing_base_commands: ["yarn   lint", "yarn lint"]', (("yarn", "lint"),)),
+        (
+            'allowed_failing_base_commands: ["sh -c \'yarn lint --quiet\'"]',
+            (("sh", "-c", "yarn lint --quiet"),),
+        ),
+        (
+            'allowed_failing_base_commands: [\'sh -c "echo hi"\']',
+            (("sh", "-c", "echo hi"),),
+        ),
+        (
+            "allowed_failing_base_commands:\n"
+            "  - yarn lint\n"
+            '  - "./gradlew testDebugUnitTest"',
+            (("yarn", "lint"), ("./gradlew", "testDebugUnitTest")),
+        ),
+    ],
+)
+def test_parses_allowed_failing_base_commands(
+    tmp_path: Path, line: str, expected: tuple[tuple[str, ...], ...]
+) -> None:
+    text = RFC_SPEC.replace(PATHS, f"{PATHS}\n{line}", 1)
+    assert load_work_item_spec(spec(tmp_path, text)).allowed_failing_base_commands == expected
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "allowed_failing_base_commands: yarn lint",
+        'allowed_failing_base_commands: [""]',
+        "allowed_failing_base_commands: ['\"\"']",
+        'allowed_failing_base_commands: ["sh -c \'   \'"]',
+        'allowed_failing_base_commands: ["sh -c \'unterminated"]',
+        'allowed_failing_base_commands: ["yarn lint", ""]',
+    ],
+)
+def test_rejects_bad_allowed_failing_base_commands(tmp_path: Path, line: str) -> None:
+    text = RFC_SPEC.replace(PATHS, f"{PATHS}\n{line}", 1)
+    with pytest.raises(ConfigError):
+        load_work_item_spec(spec(tmp_path, text))
+
+
+def test_rejects_duplicate_allowed_failing_base_commands_key(tmp_path: Path) -> None:
+    text = RFC_SPEC.replace(
+        "allowed_protected_paths: []",
+        'allowed_failing_base_commands: ["yarn lint"]\nallowed_failing_base_commands: ["npm test"]',
+        1,
+    )
+    with pytest.raises(ConfigError, match="duplicate"):
         load_work_item_spec(spec(tmp_path, text))
 
 

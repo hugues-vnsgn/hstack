@@ -72,7 +72,7 @@ You can also use `builder_driver = "claude"` with an `anthropic` model (`claude-
 
 An optional `[intake]` table sets `trusted_authors = [...]` to the GitHub logins allowed for `hstack ingest gh`. When `[intake]` is absent, the trusted set defaults to `[forge_account]`.
 
-Write a work item spec Markdown file with YAML frontmatter. Required keys are `id`, `repo`, and `title`. Optional keys are `base_branch`, `allowed_protected_paths`, and `source`.
+Write a work item spec Markdown file with YAML frontmatter. Required keys are `id`, `repo`, and `title`. Optional keys are `base_branch`, `allowed_protected_paths`, `allowed_failing_base_commands`, and `source`.
 
 ```markdown
 ---
@@ -87,6 +87,8 @@ Reject empty strings in the request parser and return a validation error before 
 ```
 
 If `base_branch` is omitted, the Control Plane uses `default_base_branch` from the repo config. If `source` is set, it must be a `https://github.com/<owner>/<repo>/issues/<n>` URL, and PR drafts add `Closes <owner>/<repo>#<n>.` at the end of the `## Why` section.
+
+If `allowed_failing_base_commands` is set, list shell-style command strings parsed with POSIX quoting (`shlex.split`). Each entry must match one `verification.tier1_commands` argv tuple in `<repo_id>.toml` exactly. If an entry matches no configured Tier 1 command, `hstack run` and `hstack resume` fail closed with `EngineError` before any worker starts and name the entry. On `base_sha`, listed commands may pass or fail without stopping the baseline, while every unlisted command must pass and all later commands still run. When a listed command fails on `base_sha`, the Control Plane records it in the `baseline_tier1` gate event and adds its name and redacted output tail to both briefs. The PR draft `## Verification` section names those red base commands and confirms that every Tier 1 command passed on the head. On `hstack resume`, post-baseline states reload recorded base failures from the `baseline_tier1` event instead of re-running baseline Tier 1. `allowed_failing_base_commands` applies only to `base_sha`. On every builder head, Tier 1 is unchanged and every configured command must pass. `hstack ingest gh` writes fixed frontmatter and never sets `allowed_failing_base_commands` or `allowed_protected_paths`.
 
 ## Commands
 
