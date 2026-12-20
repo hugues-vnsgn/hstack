@@ -72,7 +72,7 @@ You can also use `builder_driver = "claude"` with an `anthropic` model (`claude-
 
 An optional `[intake]` table sets `trusted_authors = [...]` to the GitHub logins allowed for `hstack ingest gh`. When `[intake]` is absent, the trusted set defaults to `[forge_account]`.
 
-Write a work item spec Markdown file with YAML frontmatter. Required keys are `id`, `repo`, and `title`. Optional keys are `base_branch`, `allowed_protected_paths`, `allowed_failing_base_commands`, and `source`.
+Write a work item spec Markdown file with YAML frontmatter. Required keys are `id`, `repo`, and `title`. Optional keys are `base_branch`, `allowed_protected_paths`, `allowed_failing_base_commands`, `source`, and `holdouts`.
 
 ```markdown
 ---
@@ -111,6 +111,33 @@ Fix the type errors that make `npm run typecheck` fail on `main`.
 - `hstack resume` and `hstack override-verifier` reload the recorded base failures from the `baseline_tier1` gate event for a run past the baseline. They never rerun baseline Tier 1.
 - The list applies only to `base_sha`. On every builder head, Tier 1 is unchanged. Every configured command must pass, flake reruns included. A head that is still red gets a fix round or stops at the circuit breaker.
 - `hstack ingest gh` writes fixed frontmatter, so an issue can never set `allowed_failing_base_commands` or `allowed_protected_paths`.
+
+## Holdout suites
+
+A holdout set is a behavioral test suite the owner writes and no Execution Worker can read. It stops a builder from fitting its code to the tests it can see. A spec opts in with `holdouts: [<name>, ...]`, a list of lowercase slugs. Without the key, briefs, PR drafts and gate events are byte for byte what they were before holdouts existed. `hstack ingest gh` writes a fixed frontmatter and never sets the key.
+
+Each set lives at `<hstack_home>/holdouts/<repo_id>/<name>/` and holds exactly two entries:
+
+```text
+holdout.toml
+files/tests/hidden/test_empty_input.py
+```
+
+```toml
+files = ["tests/hidden/test_empty_input.py"]
+commands = [["python3", "-m", "pytest", "-q", "tests/hidden"]]
+```
+
+`files` names each overlay path relative to the repository root, and `files/` must hold exactly those regular files, with no symlinks, no `.git/` path and no two paths that collide when case is ignored. `commands` run from the checkout root. The set must sit under your home directory, which every Tier 1 sandbox denies, so Tier 1 commands that run builder code cannot read it. A set that is missing or malformed fails `hstack run` before any run is recorded or any worker starts, and the error names the set.
+
+- **Pinning.** At intake the Control Plane hashes each set (SHA-256 over the manifest bytes and every file path and its bytes, each length-prefixed) and records the hashes in the run's first transition event (`INTAKE -> BASELINE_CHECKING`, detail `holdouts`). Each holdout run reads the set into memory, re-hashes it and runs those same bytes. If the hash differs from the pin, the command stops with an error that names the set and both hashes, and the run stays in `TIER1_CHECKING`. Restore the set and run `hstack resume`; resume uses the recorded pin and never re-pins.
+- **Execution.** After every `tier1_commands` entry passes on a head, each set runs in its own fresh depth-1 checkout of that head with the `base_sha` deps cache. The Control Plane writes the files there, never in the worker clone. Then it runs the set's commands under the same default-deny Tier 1 sandbox profile, environment and 1x flake rerun as `tier1_commands`. The checkout is deleted afterwards. A failed set is a Tier 1 failure: it costs a fix round and counts toward the circuit breaker.
+- **Shadow files.** If the head already has anything at an overlay path, or a symlink or file where an overlay path needs a folder, the run goes to `BLOCKED_CIRCUIT_BREAKER` with a reason that names the set but not the path. It does not get a fix round, so a builder cannot probe for hidden paths.
+- **Baseline.** Holdouts never run on the base commit, because they test behavior the work item adds.
+- **What workers see.** The builder's fix-round feedback says only that set `<name>` failed on `<head>`. It carries no file name, test name, count or output. The verifier learns nothing about holdouts: by the time it reviews a head every set has passed, so its brief stays unchanged. The ledger records `{"gate": "holdout", "set", "sha256", "passed"}` per set and head, and no output. The PR draft's Verification section adds one line per set, ``- Holdout set `<name>` passed at `<head>` (sha256 `<first 12 hex>`).``
+- **Worker sandboxes.** No worker profile grants a read under `<hstack_home>/holdouts/`. Each allows only its own clone under `work/` and its attempt directories under `runs/`, plus ancestor metadata.
+
+Holdout commands run builder code next to the holdout files, so two gaps remain. First, a builder that rewrites the test harness (a `conftest.py`, a runner config) can fake a pass, so list those files in `protected_paths`. Second, code that runs during a holdout command could stash what it reads where a later Tier 1 run of builder code can fetch it and print it into fix-round feedback. The channels are POSIX shared memory, `/private/tmp` under `private_tmp_write`, and a lingering loopback listener under `localhost`. Unobserved: a holdout run against a real repository and toolchain, and any test of those covert channels.
 
 ## Commands
 
@@ -154,4 +181,4 @@ Maintainers trigger `.github/workflows/release.yml` manually on `main` with a `v
 
 - Tier-1 and worker sandboxing require macOS `sandbox-exec`. Off macOS every worker spawn fails closed with `could not start`. Linux is tested for Control Plane logic, SQLite, git, and `gh` integration, not sandboxing.
 - Live `hstack merge` behavior on repositories with zero configured GitHub status checks is unobserved.
-- Phase-2 capabilities (`auto_merge`, `anti_ouroboros`, `skill-pack/`, Holdouts, and additional proving-ground repos beyond `jev-ios-bridge`) are out of scope for `0.1.0`.
+- Phase-2 capabilities (`auto_merge`, `anti_ouroboros`, `skill-pack/`, and additional proving-ground repos beyond `jev-ios-bridge`) are out of scope for `0.1.0`. Holdout suites are documented above.

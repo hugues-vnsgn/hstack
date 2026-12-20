@@ -156,11 +156,13 @@ def test_worker_profile_confines_a_stub_cli_to_its_clone_and_attempt_dirs() -> N
         clone = root / ".hstack" / "work" / "run 1 (odd)"
         attempt = root / ".hstack" / "runs" / "run 1" / "attempts" / "builder-1"
         tmp, attempt_home = attempt / "tmp", attempt / "home"
-        for folder in (clone, tmp, attempt_home, root / "holdouts", root / "bin"):
+        holdout_files = root / ".hstack" / "holdouts" / "repo" / "suite" / "files"
+        for folder in (clone, tmp, attempt_home, holdout_files, root / "bin"):
             folder.mkdir(parents=True)
         (clone / "in.txt").write_text("inside\n", encoding="utf-8")
         outside = {
-            "holdout": root / "holdouts" / "suite.txt",
+            "holdout": holdout_files / "suite.txt",
+            "holdout_manifest": holdout_files.parent / "holdout.toml",
             "home_marker": root / "marker.txt",
             "attempt_artifact": attempt / "raw.json",
             "clone_sibling": clone.parent / "other.txt",
