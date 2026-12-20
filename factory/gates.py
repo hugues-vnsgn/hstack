@@ -2,6 +2,7 @@ import contextlib
 import json
 import os
 import re
+import shlex
 import signal
 import socket
 import subprocess
@@ -26,7 +27,6 @@ from factory.types import (
     SetupConfig,
     Tier1Result,
     VerificationConfig,
-    format_command,
 )
 
 TIER1_ENV_KEYS: frozenset[str] = frozenset(
@@ -441,7 +441,7 @@ def run_tier1(
             if command in allowed:
                 tail = _tail(result)
                 base_failures.append(
-                    AllowedBaseFailure(redact_secrets(format_command(command)), tail)
+                    AllowedBaseFailure(redact_secrets(shlex.join(command)), tail)
                 )
                 lines.append(f"allowed base failure; output tail:\n{tail}")
                 continue
@@ -469,7 +469,7 @@ def _tier1_result(
     results: list[CommandResult],
     reruns: dict[str, None],
     lines: list[str],
-    allowed_failures: Sequence[AllowedBaseFailure] = (),
+    allowed_failures: Sequence[AllowedBaseFailure],
 ) -> Tier1Result:
     head = f"Tier 1 {'PASS' if passed else 'FAIL'}"
     notes: list[str] = []

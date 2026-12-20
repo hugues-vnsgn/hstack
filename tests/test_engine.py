@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import itertools
 import json
 import os
@@ -94,12 +95,19 @@ def run(
     *,
     base_branch: str | None = "main",
     title: str = "Greet the whole world",
+    allowed_failing_base_commands: tuple[str, ...] = (),
+    run_id: str | None = None,
 ) -> RunRecord:
     return run_work_item(
-        rig.spec(base_branch=base_branch, title=title),
+        rig.spec(
+            base_branch=base_branch,
+            title=title,
+            allowed_failing_base_commands=allowed_failing_base_commands,
+        ),
         hstack_home=rig.home,
         builder_driver=builder,
         verifier_driver=verifier or StubVerifier([]),
+        run_id=run_id,
     )
 
 
@@ -1930,6 +1938,7 @@ LINT_SH = (
     'echo "lint ok"\n'
 )
 FIX_LINT = ("src/lint.txt", "clean\n")
+LISTED = ("sh lint.sh",)
 
 
 def _setup_red_lint_base(rig: Rig) -> None:
@@ -1942,12 +1951,7 @@ def test_red_base_listed_command_verifies_when_head_is_green(rig: Rig) -> None:
     _setup_red_lint_base(rig)
     builder = StubBuilder([edit(FIX_LINT)])
     verifier = StubVerifier([review("PASS")])
-    record = run_work_item(
-        rig.spec(allowed_failing_base_commands=("sh lint.sh",)),
-        hstack_home=rig.home,
-        builder_driver=builder,
-        verifier_driver=verifier,
-    )
+    record = run(rig, builder, verifier, allowed_failing_base_commands=LISTED)
 
     assert record.state is S.VERIFIED
     assert record.head_sha is not None
@@ -1965,16 +1969,12 @@ def test_red_base_listed_command_verifies_when_head_is_green(rig: Rig) -> None:
     ]
 
     (build_req,) = builder.requests
-    assert "## Red base checks" in build_req.brief
-    assert "### `sh lint.sh`" in build_req.brief
-    assert "Unused eslint-disable directive near [REDACTED]" in build_req.brief
-    assert LEAKED not in build_req.brief
-
     (review_req,) = verifier.requests
-    assert "## Red base checks" in review_req.brief
-    assert "### `sh lint.sh`" in review_req.brief
-    assert "Unused eslint-disable directive near [REDACTED]" in review_req.brief
-    assert LEAKED not in review_req.brief
+    for brief in (build_req.brief, review_req.brief):
+        assert "## Red base checks" in brief
+        assert "### `sh lint.sh`" in brief
+        assert "Unused eslint-disable directive near [REDACTED]" in brief
+        assert LEAKED not in brief
     assert (
         review_req.brief.index("## Spec")
         < review_req.brief.index("## Red base checks")
@@ -1998,15 +1998,11 @@ def test_red_base_listed_command_still_red_on_head_gets_fix_round_and_never_veri
     rig: Rig,
 ) -> None:
     _setup_red_lint_base(rig)
-    spec_path = rig.spec(allowed_failing_base_commands=("sh lint.sh",))
 
     recovering_builder = StubBuilder([edit(GOOD), edit(FIX_LINT)])
     recovering_verifier = StubVerifier([review("PASS")])
-    recovered = run_work_item(
-        spec_path,
-        hstack_home=rig.home,
-        builder_driver=recovering_builder,
-        verifier_driver=recovering_verifier,
+    recovered = run(
+        rig, recovering_builder, recovering_verifier, allowed_failing_base_commands=LISTED
     )
     assert recovered.state is S.VERIFIED
     assert recovered.fix_rounds_used == 1
@@ -2019,12 +2015,7 @@ def test_red_base_listed_command_still_red_on_head_gets_fix_round_and_never_veri
         [edit(GOOD), edit(("src/app.txt", "hello 2\n")), edit(("src/app.txt", "hello 3\n"))]
     )
     unused_verifier = StubVerifier([])
-    blocked = run_work_item(
-        spec_path,
-        hstack_home=rig.home,
-        builder_driver=still_red_builder,
-        verifier_driver=unused_verifier,
-    )
+    blocked = run(rig, still_red_builder, unused_verifier, allowed_failing_base_commands=LISTED)
     assert blocked.state is S.BLOCKED_CIRCUIT_BREAKER
     assert blocked.fix_rounds_used == 2
     assert blocked.block_reason == "Tier 1 is red after 2 of 2 fix rounds"
@@ -2035,12 +2026,7 @@ def test_red_base_unlisted_command_still_blocks_after_listed_first_fails(rig: Ri
     _setup_red_lint_base(rig)
     rig.push_upstream("src/app.txt", "BROKEN\n", "break unlisted check too")
     builder = StubBuilder([])
-    record = run_work_item(
-        rig.spec(allowed_failing_base_commands=("sh lint.sh",)),
-        hstack_home=rig.home,
-        builder_driver=builder,
-        verifier_driver=StubVerifier([]),
-    )
+    record = run(rig, builder, StubVerifier([]), allowed_failing_base_commands=LISTED)
 
     assert record.state is S.BLOCKED_BASELINE
     assert record.block_reason == f"Tier 1 is red on {record.base_sha}"
@@ -2059,12 +2045,7 @@ def test_red_base_unlisted_command_still_blocks_after_listed_first_fails(rig: Ri
 def test_red_base_listed_command_that_passes_on_base_still_verifies(rig: Rig) -> None:
     builder = StubBuilder([edit(GOOD)])
     verifier = StubVerifier([review("PASS")])
-    record = run_work_item(
-        rig.spec(allowed_failing_base_commands=("sh check.sh",)),
-        hstack_home=rig.home,
-        builder_driver=builder,
-        verifier_driver=verifier,
-    )
+    record = run(rig, builder, verifier, allowed_failing_base_commands=("sh check.sh",))
 
     assert record.state is S.VERIFIED
     (baseline,) = events_of(rig, record.run_id, "gate_result", "baseline_tier1")
@@ -2079,106 +2060,62 @@ def test_red_base_listed_command_that_passes_on_base_still_verifies(rig: Rig) ->
 def test_unknown_allowed_failing_base_command_fails_closed_before_workers(rig: Rig) -> None:
     builder = StubBuilder([])
     with pytest.raises(EngineError, match=r"sh nonexistent\.sh"):
-        run_work_item(
-            rig.spec(allowed_failing_base_commands=("sh nonexistent.sh",)),
-            hstack_home=rig.home,
-            builder_driver=builder,
-            verifier_driver=StubVerifier([]),
-        )
+        run(rig, builder, StubVerifier([]), allowed_failing_base_commands=("sh nonexistent.sh",))
     assert rig.store.list_runs() == ()
     assert builder.requests == []
     assert rig.tier1_shas() == []
     assert "refs/remotes/origin/main" not in git(rig.mirror, "for-each-ref")
 
     with pytest.raises(EngineError) as caught:
-        run_work_item(
-            rig.spec(allowed_failing_base_commands=(f"sh check.sh --token={LEAKED}",)),
-            hstack_home=rig.home,
-            builder_driver=builder,
-            verifier_driver=StubVerifier([]),
+        run(
+            rig,
+            builder,
+            StubVerifier([]),
+            allowed_failing_base_commands=(f"sh check.sh --token={LEAKED}",),
         )
     assert LEAKED not in str(caught.value)
     assert "[REDACTED]" in str(caught.value)
     assert rig.store.list_runs() == ()
 
 
-def test_briefs_are_byte_identical_when_nothing_is_listed(rig: Rig) -> None:
-    spec_path = rig.spec()
-    spec = load_work_item_spec(spec_path)
-    expected_builder = (
-        "# Greet the whole world\n"
-        "\n"
-        "Work item `wi-1` in repo `widgets`, based on `main`.\n"
-        "\n"
-        "## Spec\n"
-        "\n"
-        f"{spec.body.strip()}\n"
-        "\n"
-        "## Rules\n"
-        "\n"
-        "- You have no shell. Use only built-in file read, edit, write, directory listing and "
-        "search tools inside this checkout; never run shell commands.\n"
-        "- Do not commit, push or touch `.git/`. The Control Plane commits your edits.\n"
-        "- Do not change lockfiles, protected paths, existing files under `tests/` or "
-        "`package.json` scripts. The Diff Gate rejects such a diff before any check runs.\n"
-        "- Protected paths this work item may change: none.\n"
-        "- New test files are welcome. Leave only the edits the spec needs.\n"
-    )
-    assert build_builder_brief(spec) == expected_builder
-    assert build_builder_brief(spec, base_failures=()) == expected_builder
+BASE_BUILDER_BRIEF = "9662d60342ae26ebb1373cc98bf00e2a9c0378fc436a04f4fb20f16571fa9e05"
+BASE_FIX_BRIEF = "a8687ad832d2c8c57d526a1e93fc9ac984feb348c01d6dff610b22f06137ba25"
+BASE_VERIFIER_BRIEF = "b017bf740beabfc2c2eac7d34d7527cdc0aa12dbc10c27edfcc73396ee9f4e1d"
 
+
+def _digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def test_briefs_and_baseline_event_match_the_base_release_when_nothing_is_listed(
+    rig: Rig,
+) -> None:
+    spec = load_work_item_spec(rig.spec())
     head = "a" * 40
     diff = "diff --git a/src/app.txt b/src/app.txt\n+hello world\n"
     summary = "Tier 1 PASS\n- `sh check.sh`: exit 0 in 0.1s"
-    expected_verifier = (
-        f"# Tier-3 review of commit {head}\n"
-        "\n"
-        "You are the cross-vendor reviewer. Judge whether the diff below, at this commit only, "
-        "meets the spec. Do not run commands, edit files or call tools.\n"
-        "\n"
-        'Answer with JSON only: {"verdict": "PASS" or "FAIL", "findings": [{"severity": '
-        '"blocking" or "non-blocking", "path": "<file>", "line": <integer or null>, '
-        '"message": "<what is wrong>"}]}.\n'
-        "Return FAIL with at least one blocking finding when the diff misses the spec, breaks "
-        "behavior, weakens a test or opens a security hole. A PASS has no blocking finding.\n"
-        "\n"
-        "## Spec: Greet the whole world\n"
-        "\n"
-        f"{spec.body.strip()}\n"
-        "\n"
-        "## Tier 1 summary\n"
-        "\n"
-        f"```text\n{summary}\n```\n"
-        "\n"
-        f"## Diff at {head}\n"
-        "\n"
-        f"```diff\n{diff.rstrip()}\n```\n"
-    )
-    assert build_verifier_brief(spec, diff, summary, head) == expected_verifier
-    assert build_verifier_brief(spec, diff, summary, head, base_failures=()) == expected_verifier
+    feedback = "Tier 1 is red on the head.\n\n- `sh check.sh`: exit 1"
+    assert _digest(build_builder_brief(spec)) == BASE_BUILDER_BRIEF
+    assert _digest(build_builder_brief(spec, feedback=feedback)) == BASE_FIX_BRIEF
+    assert _digest(build_verifier_brief(spec, diff, summary, head)) == BASE_VERIFIER_BRIEF
 
     builder = StubBuilder([edit(GOOD)])
     verifier = StubVerifier([review("PASS")])
-    record = run_work_item(
-        spec_path,
-        hstack_home=rig.home,
-        builder_driver=builder,
-        verifier_driver=verifier,
-    )
+    record = run(rig, builder, verifier)
     assert record.state is S.VERIFIED
-    assert builder.requests[0].brief == expected_builder
+    assert _digest(builder.requests[0].brief) == BASE_BUILDER_BRIEF
     assert "## Red base checks" not in verifier.requests[0].brief
+    (baseline,) = events_of(rig, record.run_id, "gate_result", "baseline_tier1")
+    assert set(baseline["detail"]) == {"gate", "passed", "summary"}
 
 
 def test_resume_and_override_reload_recorded_base_failures_consistently(rig: Rig) -> None:
     _setup_red_lint_base(rig)
-    spec_path = rig.spec(allowed_failing_base_commands=("sh lint.sh",))
 
-    paused = run_work_item(
-        spec_path,
-        hstack_home=rig.home,
-        builder_driver=StubBuilder([edit(FIX_LINT, status="blocked", quota_exhausted=True)]),
-        verifier_driver=StubVerifier([]),
+    paused = run(
+        rig,
+        StubBuilder([edit(FIX_LINT, status="blocked", quota_exhausted=True)]),
+        allowed_failing_base_commands=LISTED,
         run_id="rbresume1",
     )
     assert paused.state is S.BLOCKED_BUILDER_QUOTA
@@ -2223,11 +2160,11 @@ def test_resume_and_override_reload_recorded_base_failures_consistently(rig: Rig
     assert f"Listed Tier 1 command red on base `{paused.base_sha}`: `sh lint.sh`." in body
     assert f"Every Tier 1 command passed on head `{ver_blocked.head_sha}`." in body
 
-    overridden_blocked = run_work_item(
-        spec_path,
-        hstack_home=rig.home,
-        builder_driver=StubBuilder([edit(FIX_LINT)]),
-        verifier_driver=StubVerifier([review(None, status="timeout")]),
+    overridden_blocked = run(
+        rig,
+        StubBuilder([edit(FIX_LINT)]),
+        StubVerifier([review(None, status="timeout")]),
+        allowed_failing_base_commands=LISTED,
         run_id="rboverr1",
     )
     assert overridden_blocked.head_sha is not None

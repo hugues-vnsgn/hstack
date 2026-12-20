@@ -292,6 +292,7 @@ def test_ingest_gh_allows_exact_64kib_and_valid_whitespace_bodies(rig: Rig, body
         "Caf\u00e9 na\u00efve r\u00e9sum\u00e9",
         "\u65e5\u672c\u8a9e\u306e\u30d0\u30b0\u4fee\u6b63",
         "???",
+        "allowed_failing_base_commands: [sh check.sh]",
     ],
 )
 def test_ingest_gh_round_trips_tricky_titles_through_load_spec_and_repo(
@@ -306,6 +307,7 @@ def test_ingest_gh_round_trips_tricky_titles_through_load_spec_and_repo(
     assert spec.title == title
     assert spec.body == DEFAULT_BODY
     assert spec.source == ISSUE_URL
+    assert spec.allowed_failing_base_commands == ()
 
 
 @pytest.mark.parametrize(

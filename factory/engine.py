@@ -1,5 +1,6 @@
 import contextlib
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -99,7 +100,6 @@ from factory.types import (
     VerifierFinding,
     VerifierResult,
     WorkItemSpec,
-    format_command,
     github_issue_reference,
 )
 
@@ -1236,7 +1236,7 @@ def _reap_running_attempts(store: RunStore, run_id: str) -> None:
 def _check_allowed_failing_base_commands(spec: WorkItemSpec, repo: RepoConfig) -> None:
     configured = frozenset(repo.verification.tier1_commands)
     unknown = [
-        redact_secrets(format_command(command))
+        redact_secrets(shlex.join(command))
         for command in spec.allowed_failing_base_commands
         if command not in configured
     ]
@@ -1262,26 +1262,19 @@ def _load_baseline_failures(
             and detail.get("gate") == "baseline_tier1"
             and detail.get("passed") is True
         ):
-            failures = _allowed_base_failures_from_event(detail.get("allowed_failures"))
-            if failures is not None:
-                return failures
+            failures = detail.get("allowed_failures")
+            if isinstance(failures, list) and all(
+                isinstance(item, dict)
+                and isinstance(item.get("command"), str)
+                and isinstance(item.get("output_tail"), str)
+                for item in failures
+            ):
+                return tuple(
+                    AllowedBaseFailure(item["command"], item["output_tail"]) for item in failures
+                )
     raise EngineError(
         f"run {run.run_id} has no recorded passing baseline_tier1 event for {run.base_sha}"
     )
-
-
-def _allowed_base_failures_from_event(raw: object) -> tuple[AllowedBaseFailure, ...] | None:
-    if not isinstance(raw, list):
-        return None
-    failures: list[AllowedBaseFailure] = []
-    for item in raw:
-        if not isinstance(item, dict):
-            return None
-        command, output_tail = item.get("command"), item.get("output_tail")
-        if not isinstance(command, str) or not isinstance(output_tail, str):
-            return None
-        failures.append(AllowedBaseFailure(command, output_tail))
-    return tuple(failures)
 
 
 def _last_tier1_summary(store: RunStore, run_id: str, head_sha: str) -> str:
@@ -1565,7 +1558,11 @@ def _check_baseline(ctx: _Run) -> RunRecord:
         run.base_sha,
         tier1.passed,
         tier1.summary,
-        extra={"allowed_failures": [asdict(failure) for failure in tier1.allowed_failures]},
+        extra=(
+            {"allowed_failures": [asdict(failure) for failure in tier1.allowed_failures]}
+            if ctx.spec.allowed_failing_base_commands
+            else None
+        ),
     )
     if not tier1.passed:
         return _transition(

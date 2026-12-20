@@ -1,5 +1,4 @@
 import re
-import shlex
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -40,10 +39,6 @@ _ISSUE_URL = re.compile(
     rf"https://github\.com/(?P<owner>{GITHUB_LOGIN.pattern})/"
     r"(?P<repo>[A-Za-z0-9._-]{1,100})/issues/(?P<number>[1-9][0-9]*)"
 )
-
-
-def format_command(command: tuple[str, ...]) -> str:
-    return shlex.join(command)
 
 
 def github_issue_reference(url: str) -> str:
