@@ -1,3 +1,4 @@
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -13,6 +14,7 @@ AttemptStatus = Literal["running", "done", "blocked", "denied", "failed", "timeo
 VerdictValue = Literal["PASS", "FAIL"]
 PendingAction = Literal["push", "pr_create", "pr_merge"]
 PrState = Literal["OPEN", "CLOSED", "MERGED"]
+IngestStatus = Literal["written", "unchanged"]
 SandboxAllow = Literal["localhost", "tmpdir_unix_sockets", "private_tmp_write", "bin_ps_no_sandbox"]
 EventKind = Literal[
     "transition",
@@ -32,6 +34,22 @@ DRIVER_VENDORS: Mapping[DriverName, frozenset[Vendor]] = MappingProxyType(
 VALID_DRIVERS: frozenset[str] = frozenset(get_args(DriverName))
 VALID_EFFORTS: frozenset[str] = frozenset(get_args(EffortLevel))
 VALID_SANDBOX_ALLOW: frozenset[str] = frozenset(get_args(SandboxAllow))
+
+GITHUB_LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")
+_ISSUE_URL = re.compile(
+    r"https://github\.com/(?P<owner>[A-Za-z0-9][A-Za-z0-9-]{0,38})/"
+    r"(?P<repo>[A-Za-z0-9._-]{1,100})/issues/(?P<number>[1-9][0-9]*)"
+)
+
+
+def parse_github_issue_url(url: str) -> tuple[str, int] | None:
+    match = _ISSUE_URL.fullmatch(url)
+    if not match:
+        return None
+    repo = match["repo"]
+    if ".." in repo or repo.endswith(".") or repo.lower().endswith(".git"):
+        return None
+    return f"{match['owner']}/{repo}", int(match["number"])
 
 
 def driver_supports_vendor(driver: DriverName, target_vendor: Vendor) -> bool:
@@ -189,6 +207,11 @@ class VerificationConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class IntakeConfig:
+    trusted_authors: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class RepoConfig:
     repo_id: str
     repo_path: Path
@@ -199,6 +222,13 @@ class RepoConfig:
     budgets: BudgetsConfig
     setup: SetupConfig
     verification: VerificationConfig
+    intake: IntakeConfig | None = None
+
+    @property
+    def trusted_authors(self) -> tuple[str, ...]:
+        if self.intake is not None:
+            return self.intake.trusted_authors
+        return (self.forge_account,)
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,6 +241,34 @@ class WorkItemSpec:
     body: str
     spec_path: Path
     spec_sha256: str
+    source: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.source is not None and parse_github_issue_url(self.source) is None:
+            raise ValueError(
+                "source must be a https://github.com/<owner>/<repo>/issues/<n> URL, "
+                f"got {self.source!r}"
+            )
+
+
+@dataclass(frozen=True, slots=True)
+class GitHubIssue:
+    number: int
+    title: str
+    body: str
+    author_login: str
+    state: str
+    html_url: str
+    updated_at: str
+    is_pull_request: bool
+
+
+@dataclass(frozen=True, slots=True)
+class IngestResult:
+    spec_path: Path
+    work_item_id: str
+    status: IngestStatus
+    issue: GitHubIssue
 
 
 @dataclass(frozen=True, slots=True)

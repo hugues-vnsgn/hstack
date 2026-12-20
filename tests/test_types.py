@@ -1,4 +1,5 @@
 from dataclasses import FrozenInstanceError
+from pathlib import Path
 
 import pytest
 
@@ -11,11 +12,19 @@ from factory.types import (
     DoctorReport,
     DriverName,
     DriversConfig,
+    GitHubIssue,
+    IngestResult,
+    IntakeConfig,
     MergeResult,
     PrInfo,
+    RepoConfig,
     RunState,
+    SetupConfig,
+    VerificationConfig,
+    WorkItemSpec,
     can_transition,
     driver_supports_vendor,
+    parse_github_issue_url,
     vendor,
 )
 
@@ -312,3 +321,115 @@ def test_m2_result_and_doctor_types_are_frozen() -> None:
     ):
         with pytest.raises(FrozenInstanceError):
             setattr(item, attr, value)
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://github.com/acme/widgets/issues/1", ("acme/widgets", 1)),
+        ("https://github.com/Acme-Co/my.repo_v2/issues/420", ("Acme-Co/my.repo_v2", 420)),
+        ("https://github.com/a/.github/issues/9", ("a/.github", 9)),
+    ],
+)
+def test_parse_github_issue_url_accepts_canonical_issue_urls(
+    url: str, expected: tuple[str, int]
+) -> None:
+    assert parse_github_issue_url(url) == expected
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "",
+        "http://github.com/acme/widgets/issues/1",
+        "https://GITHUB.COM/acme/widgets/issues/1",
+        "https://gitlab.com/acme/widgets/issues/1",
+        "https://github.com/acme/widgets/pull/1",
+        "https://github.com/acme/widgets/issues/0",
+        "https://github.com/acme/widgets/issues/01",
+        "https://github.com/acme/widgets/issues/-1",
+        "https://github.com/acme/widgets/issues/1/",
+        "https://github.com/acme/widgets/issues/1#issuecomment-2",
+        "https://github.com/acme/widgets/issues/1?foo=1",
+        "https://github.com/-acme/widgets/issues/1",
+        "https://github.com/acme/widgets.git/issues/1",
+        "https://github.com/acme/a..b/issues/1",
+        "https://github.com/acme/widgets./issues/1",
+        "https://user:pass@github.com/acme/widgets/issues/1",
+    ],
+)
+def test_parse_github_issue_url_rejects_everything_else(url: str) -> None:
+    assert parse_github_issue_url(url) is None
+
+
+def test_ingest_types_and_work_item_source_validation() -> None:
+    issue = GitHubIssue(
+        number=42,
+        title="Fix bug",
+        body="Details",
+        author_login="octo",
+        state="open",
+        html_url="https://github.com/acme/widgets/issues/42",
+        updated_at="2026-12-20T10:00:00Z",
+        is_pull_request=False,
+    )
+    result = IngestResult(Path("/tmp/gh-42-fix-bug.md"), "gh-42-fix-bug", "written", issue)
+    intake = IntakeConfig(("octo",))
+    for item, attr, value in (
+        (issue, "state", "closed"),
+        (result, "status", "unchanged"),
+        (intake, "trusted_authors", ()),
+    ):
+        with pytest.raises(FrozenInstanceError):
+            setattr(item, attr, value)
+
+    spec = WorkItemSpec(
+        work_item_id="gh-42-fix-bug",
+        repo_id="widgets",
+        title="Fix bug",
+        base_branch="main",
+        allowed_protected_paths=(),
+        body="Details",
+        spec_path=Path("/tmp/spec.md"),
+        spec_sha256="a" * 64,
+        source="https://github.com/acme/widgets/issues/42",
+    )
+    assert spec.source == "https://github.com/acme/widgets/issues/42"
+    with pytest.raises(ValueError, match=r"https://github\.com/"):
+        WorkItemSpec(
+            work_item_id="gh-42-fix-bug",
+            repo_id="widgets",
+            title="Fix bug",
+            base_branch="main",
+            allowed_protected_paths=(),
+            body="Details",
+            spec_path=Path("/tmp/spec.md"),
+            spec_sha256="a" * 64,
+            source="https://github.com/acme/widgets/pull/42",
+        )
+
+    cfg = RepoConfig(
+        repo_id="widgets",
+        repo_path=Path("/repo"),
+        default_base_branch="main",
+        forge_account="octo",
+        toolchain_path=Path("/usr/bin"),
+        drivers=drivers(),
+        budgets=BudgetsConfig(2, 30, 5.0, 600),
+        setup=SetupConfig(Path("/deps"), (), ()),
+        verification=VerificationConfig((("true",),), (), (), (), ()),
+    )
+    assert cfg.trusted_authors == ("octo",)
+    explicit_empty = RepoConfig(
+        repo_id="widgets",
+        repo_path=Path("/repo"),
+        default_base_branch="main",
+        forge_account="octo",
+        toolchain_path=Path("/usr/bin"),
+        drivers=drivers(),
+        budgets=BudgetsConfig(2, 30, 5.0, 600),
+        setup=SetupConfig(Path("/deps"), (), ()),
+        verification=VerificationConfig((("true",),), (), (), (), ()),
+        intake=IntakeConfig(()),
+    )
+    assert explicit_empty.trusted_authors == ()

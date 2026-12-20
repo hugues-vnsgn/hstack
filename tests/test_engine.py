@@ -180,6 +180,7 @@ def test_happy_path_stops_at_verified_and_publishes_on_request(rig: Rig) -> None
 
     title, body = rig.store.load_pr_draft(record.run_id)
     assert title == "Greet the whole world"
+    assert "Closes " not in body
     headings = [line for line in body.splitlines() if line.startswith("## ")]
     assert headings == ["## Why", "## What changed", "## Scope", "## Verification"]
     assert len(body.splitlines()) <= 40
@@ -1528,6 +1529,16 @@ def test_override_verifier_unblocks_publishes_and_merges_and_validates_inputs(ri
     )
     assert override_title == "Greet the whole world"
     assert "manual sign-off" in override_body
+    assert "Closes " not in override_body
+
+    source_url = "https://github.com/acme/widgets/issues/99"
+    sourced_spec = replace(load_work_item_spec(rig.spec()), source=source_url)
+    _, sourced_override = build_override_pr_draft(
+        sourced_spec, verified, "Tier 1 PASS", "manual sign-off"
+    )
+    assert sourced_override == override_body.replace(
+        "\n\n## What changed", "\nCloses acme/widgets#99.\n\n## What changed", 1
+    )
 
     with pytest.raises(EngineError, match="not BLOCKED_VERIFIER_UNAVAILABLE"):
         override_verifier(verified.run_id, blocked.head_sha, "again", hstack_home=rig.home)
@@ -1541,6 +1552,25 @@ def test_override_verifier_unblocks_publishes_and_merges_and_validates_inputs(ri
     merged = merge_verified_run(verified.run_id, blocked.head_sha, hstack_home=rig.home)
     assert merged == MergeResult(42, PR_URL, blocked.head_sha, verified.branch_name)
     assert rig.store.get_run(verified.run_id).state is S.MERGED
+
+
+def test_pr_draft_adds_single_closes_line_at_end_of_why_only_when_source_is_set(rig: Rig) -> None:
+    record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review()]))
+    base_spec = load_work_item_spec(rig.spec())
+    sourced_spec = replace(base_spec, source="https://github.com/acme/widgets/issues/42")
+    result = VerifierResult("done", "PASS", (), "ok", 1.0, (), None, Path("/x"))
+
+    title_plain, body_plain = build_pr_draft(base_spec, record, "Tier 1 PASS", result)
+    title_sourced, body_sourced = build_pr_draft(sourced_spec, record, "Tier 1 PASS", result)
+
+    assert title_sourced == title_plain
+    assert "Closes " not in body_plain
+    assert body_sourced == body_plain.replace(
+        "\n\n## What changed", "\nCloses acme/widgets#42.\n\n## What changed", 1
+    )
+    assert len(body_sourced.splitlines()) == len(body_plain.splitlines()) + 1
+    why_section = body_sourced.split("## What changed", 1)[0].strip().splitlines()
+    assert why_section[-1] == "Closes acme/widgets#42."
 
 
 def test_merge_verified_run_enforces_verdict_drift_checks_and_squash_merge(rig: Rig) -> None:

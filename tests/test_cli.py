@@ -184,6 +184,15 @@ def test_runtime_errors_exit_one_with_a_message(
         ["merge", "run1"],
         ["merge", "run1", "--sha", "abc123"],
         ["merge", "../escape", "--sha", "a" * 40],
+        ["ingest"],
+        ["ingest", "gitlab", "widgets", "1"],
+        ["ingest", "gh"],
+        ["ingest", "gh", "widgets"],
+        ["ingest", "gh", "../escape", "1"],
+        ["ingest", "gh", "widgets", "0"],
+        ["ingest", "gh", "widgets", "-1"],
+        ["ingest", "gh", "widgets", "01"],
+        ["ingest", "gh", "widgets", "abc"],
         ["status", "--bogus"],
     ],
 )
@@ -201,7 +210,7 @@ def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
     assert "usage: hstack" in capsys.readouterr().out
 
 
-def test_python_dash_m_factory_lists_exact_seven_rfc_commands(tmp_path: Path) -> None:
+def test_python_dash_m_factory_lists_exact_eight_commands(tmp_path: Path) -> None:
     proc = subprocess.run(
         [sys.executable, "-I", "-m", "factory", "--help"],
         cwd=tmp_path,
@@ -223,6 +232,7 @@ def test_python_dash_m_factory_lists_exact_seven_rfc_commands(tmp_path: Path) ->
         "resume",
         "override-verifier",
         "merge",
+        "ingest",
     ]
 
 
