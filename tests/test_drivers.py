@@ -56,6 +56,14 @@ if spec.get("probe"):
     while not probe.exists() and time.monotonic() < deadline:
         time.sleep(0.01)
     call["probe"] = probe.read_text() if probe.exists() else None
+if spec.get("observe"):
+    root = Path(os.environ["HOME"])
+    call["home"] = {{
+        str(p.relative_to(root)): [
+            p.lstat().st_mode & 0o777, p.read_text() if p.is_file() else None
+        ]
+        for p in [root, *root.rglob("*")]
+    }}
 with open({calls!r}, "a") as stream:
     stream.write(json.dumps(call) + "\\n")
 for target, text in spec.get("writes", []):
@@ -73,6 +81,22 @@ for link, target in spec.get("hardlinks", []):
 for folder in spec.get("fifos", []):
     Path(os.path.expandvars(folder)).unlink()
     os.mkfifo(os.path.expandvars(folder))
+for folder, text in spec.get("fed_fifos", []):
+    fifo = os.path.expandvars(folder)
+    os.unlink(fifo)
+    os.mkfifo(fifo)
+    feed = os.open(fifo, os.O_RDWR)
+    os.write(feed, text.encode())
+    if os.fork() == 0:
+        os.setsid()
+        quiet = os.open(os.devnull, os.O_RDWR)
+        for stream_fd in (0, 1, 2):
+            os.dup2(quiet, stream_fd)
+        deadline = time.monotonic() + 10
+        while os.path.lexists(fifo) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        os._exit(0)
+    os.close(feed)
 if spec.get("grandchild"):
     child = subprocess.Popen(["sleep", "30"])
     Path({grandchild!r}).write_text(str(child.pid))
@@ -1917,13 +1941,18 @@ def test_agy_home_is_fresh_and_holds_only_the_token(
     (attempt_home / "stale").mkdir(parents=True)
     (attempt_home / "stale" / "transcript.jsonl").write_text("holdout\n")
     (home / ".gemini" / "antigravity-cli" / "brain").mkdir()
-    agy.set(run={"stdout": _agy_stream(_agy_result(PASS))}, usage=_usage({"gemini-5h": 0.5}))
+    agy.set(
+        run={"stdout": _agy_stream(_agy_result(PASS)), "observe": True},
+        usage=_usage({"gemini-5h": 0.5}),
+    )
     assert _run_agy(tmp_path, agy, home).status == "done"
-    files = sorted(p.relative_to(attempt_home) for p in attempt_home.rglob("*") if p.is_file())
-    assert files == [AGY_TOKEN]
-    copy = attempt_home / AGY_TOKEN
-    assert copy.read_bytes() == TOKEN
-    assert copy.stat().st_mode & 0o777 == 0o600
+    assert agy.calls()[0]["home"] == {
+        ".": [0o700, None],
+        ".gemini": [0o700, None],
+        ".gemini/antigravity-cli": [0o700, None],
+        str(AGY_TOKEN): [0o600, TOKEN.decode()],
+    }
+    assert not attempt_home.exists()
     assert (home / AGY_TOKEN).read_bytes() == TOKEN
 
 
@@ -1963,7 +1992,9 @@ def test_agy_refresh_during_the_quota_check_survives_a_failed_run(
         ({"writes": _refresh('["access_token"]')}, TOKEN),
         ({"links": [[f"$HOME/{AGY_TOKEN}", "{secret}"]]}, TOKEN),
         ({"hardlinks": [[f"$HOME/{AGY_TOKEN}", "{secret}"]]}, TOKEN),
+        ({"writes": _refresh(json.dumps({"a": "x" * 65528}))}, TOKEN),
         ({"fifos": [f"$HOME/{AGY_TOKEN}"]}, TOKEN),
+        ({"fed_fifos": [[f"$HOME/{AGY_TOKEN}", REFRESHED]]}, TOKEN),
         ({"writes": [["{owner}", "owner-refreshed"], *_refresh(REFRESHED)]}, b"owner-refreshed"),
     ],
     ids=[
@@ -1973,7 +2004,9 @@ def test_agy_refresh_during_the_quota_check_survives_a_failed_run(
         "json-array",
         "symlinked",
         "hardlinked",
+        "oversized",
         "fifo",
+        "fed-fifo",
         "owner-moved-on",
     ],
 )
@@ -1981,7 +2014,7 @@ def test_agy_token_write_back_refuses_unsafe_or_stale_copies(
     tmp_path: Path, agy: Stub, home: Path, run: dict[str, Any], owner_after: bytes
 ) -> None:
     secret = tmp_path / "secret.txt"
-    secret.write_text("holdout")
+    secret.write_text(REFRESHED)
     owner = home / AGY_TOKEN
     filled = json.loads(
         json.dumps(run).replace("{secret}", str(secret)).replace("{owner}", str(owner))
@@ -1991,21 +2024,35 @@ def test_agy_token_write_back_refuses_unsafe_or_stale_copies(
     assert owner.read_bytes() == owner_after
 
 
-def test_a_planted_symlink_never_lets_write_back_touch_the_owner_token(
-    tmp_path: Path, agy: Stub, home: Path
+@pytest.mark.parametrize("link", ["$HOME/.gemini", "$HOME"], ids=["inside", "root"])
+def test_a_planted_symlink_never_lets_write_back_or_cleanup_touch_its_target(
+    tmp_path: Path, agy: Stub, home: Path, link: str
 ) -> None:
     planted = tmp_path / "planted"
     (planted / AGY_TOKEN).parent.mkdir(parents=True)
     (planted / AGY_TOKEN).write_text(REFRESHED)
-    agy.set(
-        run={
-            "stdout": _agy_stream(_agy_result(PASS)),
-            "links": [["$HOME/.gemini", str(planted / ".gemini")]],
-        }
-    )
+    target = planted / Path(link).relative_to("$HOME")
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS)), "links": [[link, str(target)]]})
     assert _run_agy(tmp_path, agy, home, skip_quota_check=True).status == "done"
-    assert (tmp_path / "review" / "home" / ".gemini").is_symlink()
+    attempt_home = tmp_path / "review" / "home"
+    assert attempt_home.is_symlink() or not attempt_home.exists()
+    assert (planted / AGY_TOKEN).read_text() == REFRESHED
     assert (home / AGY_TOKEN).read_bytes() == TOKEN
+
+
+def test_an_unwritable_owner_token_folder_still_saves_the_result(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    owner = home / AGY_TOKEN
+    agy.set(run={"stdout": _agy_stream(_agy_result(PASS)), "writes": _refresh(REFRESHED)})
+    owner.parent.chmod(0o500)
+    try:
+        result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    finally:
+        owner.parent.chmod(0o700)
+    assert result.status == "done"
+    assert json.loads((tmp_path / "review" / "result.json").read_text())["status"] == "done"
+    assert owner.read_bytes() == TOKEN
 
 
 @pytest.mark.parametrize("token", [None, b""], ids=["missing", "empty"])

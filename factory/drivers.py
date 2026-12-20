@@ -612,16 +612,24 @@ class _Attempt:
         return self.artifact_dir / "worker.sb"
 
 
-def _refreshed_token(copy: Path) -> bytes | None:
+def _refreshed_token(home: Path) -> bytes | None:
+    flags = os.O_RDONLY | os.O_NOFOLLOW
+    fds: list[int] = []
     try:
-        info = os.lstat(copy)
+        fds.append(os.open(home, flags | os.O_DIRECTORY))
+        for part in _AGY_TOKEN.parent.parts:
+            fds.append(os.open(part, flags | os.O_DIRECTORY, dir_fd=fds[-1]))
+        fds.append(os.open(_AGY_TOKEN.name, flags | os.O_NONBLOCK, dir_fd=fds[-1]))
+        info = os.fstat(fds[-1])
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             return None
-        if not 0 < info.st_size <= _TOKEN_LIMIT or os.path.realpath(copy) != str(copy):
-            return None
-        return copy.read_bytes()
+        data = os.read(fds[-1], _TOKEN_LIMIT + 1)
+        return data if 0 < len(data) <= _TOKEN_LIMIT else None
     except OSError:
         return None
+    finally:
+        for fd in fds:
+            os.close(fd)
 
 
 def _is_json_object(data: bytes) -> bool:
@@ -631,8 +639,8 @@ def _is_json_object(data: bytes) -> bool:
         return False
 
 
-def _write_back(owner: Path, copy: Path, seeded: bytes) -> None:
-    refreshed = _refreshed_token(copy)
+def _write_back(owner: Path, home: Path, seeded: bytes) -> None:
+    refreshed = _refreshed_token(home)
     if refreshed is None or refreshed == seeded or not _is_json_object(refreshed):
         return
     try:
@@ -640,7 +648,8 @@ def _write_back(owner: Path, copy: Path, seeded: bytes) -> None:
     except OSError:
         return
     if current == seeded:
-        _write_atomic(owner, refreshed)
+        with contextlib.suppress(OSError):
+            _write_atomic(owner, refreshed)
 
 
 @contextlib.contextmanager
@@ -654,16 +663,17 @@ def _agy_home(attempt: _Attempt) -> Iterator[_Attempt]:
         raise DriverError(f"agy login token is empty at {owner}")
     home = attempt.artifact_dir.resolve() / "home"
     shutil.rmtree(home, ignore_errors=True)
-    copy = home / _AGY_TOKEN
-    copy.parent.mkdir(mode=0o700, parents=True)
-    _write_atomic(copy, seeded)
+    for depth in range(len(_AGY_TOKEN.parts)):
+        home.joinpath(*_AGY_TOKEN.parts[:depth]).mkdir(mode=0o700)
+    _write_atomic(home / _AGY_TOKEN, seeded)
     try:
         yield replace(
             attempt,
             env=attempt.env | {"HOME": str(home), "AGY_CLI_DISABLE_AUTO_UPDATE": "true"},
         )
     finally:
-        _write_back(owner, copy, seeded)
+        _write_back(owner, home, seeded)
+        shutil.rmtree(home, ignore_errors=True)
 
 
 def _open_attempt(
