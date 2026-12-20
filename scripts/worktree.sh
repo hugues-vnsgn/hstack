@@ -1,6 +1,6 @@
 #!/bin/sh
 # Print the worktree for one task, creating it when needed: <repo>.worktrees/<branch>,
-# beside the repository because check_plugin.py walks everything under the root.
+# beside the repository, never inside it.
 set -eu
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
   echo 'usage: worktree.sh <feat|fix>/<slug> [base-ref]' >&2

@@ -1,0 +1,119 @@
+# hStack AI Software Factory (`0.1.0`)
+
+The hStack AI Software Factory (`factory/`) is a stdlib-only Python Control Plane that turns a Markdown work item spec into a verified, human-approved pull request and squash merge. The legacy 0.5.x agent workflow plugin lives on branch `legacy/0.5` (cut from `v0.5.18`, `907f408`).
+
+## Requirements
+
+- Python 3.13 or newer and `uv`.
+- macOS with `/usr/bin/sandbox-exec` for Tier-1 execution. Linux runs static checks and unit tests, and `hstack doctor` fails the `sandbox_exec` check when `sandbox-exec` is absent.
+- Authenticated `agy` CLI (builder and/or cross-vendor Tier-3 verifier) and/or `claude` CLI (builder).
+- Authenticated `gh` CLI for the target GitHub forge account.
+
+## Install
+
+Install from a local checkout into an isolated virtual environment outside the repository:
+
+```bash
+export UV_PROJECT_ENVIRONMENT="${XDG_CACHE_HOME:-$HOME/.cache}/hstack-factory-venv"
+uv sync --locked --no-dev
+uv run --locked --no-dev hstack --help
+```
+
+Or install the `hstack` command globally as a `uv` tool from a local checkout:
+
+```bash
+uv tool install .
+```
+
+## Configure a repository
+
+Create `~/.hstack/repos/<repo_id>.toml` for each managed repository. The `repo_id` must be a lowercase slug matching the filename stem.
+
+The example below uses `agy` for both roles across distinct vendors (`anthropic` for the builder, `google` for the verifier):
+
+```toml
+repo_id = "jev-ios-bridge"
+repo_path = "/path/to/jev-ios-bridge"
+default_base_branch = "main"
+forge_account = "hugues-vnsgn"
+toolchain_path = "/opt/homebrew/bin"
+
+[drivers]
+builder_driver = "agy"
+builder_model = "claude-opus-5-5"
+builder_effort = "high"
+verifier_driver = "agy"
+verifier_model = "gemini-4-neon"
+verifier_effort = "high"
+
+[budgets]
+max_fix_rounds = 2
+max_builder_turns = 30
+max_builder_budget_usd = 5.0
+max_worker_timeout_s = 600
+
+[setup]
+deps_cache_dir = "/path/to/.hstack/deps-cache/jev-ios-bridge"
+lockfiles = ["package-lock.json"]
+install_commands = [["npm", "ci", "--prefer-offline"]]
+
+[verification]
+tier1_commands = [
+  ["npm", "run", "typecheck"],
+  ["npm", "test"],
+]
+protected_paths = [".github/**", "package-lock.json", "scripts/**"]
+protected_existing_paths = ["tests/**"]
+protected_package_json_keys = ["scripts"]
+sandbox_allow = ["localhost", "tmpdir_unix_sockets", "private_tmp_write", "bin_ps_no_sandbox"]
+```
+
+You can also use `builder_driver = "claude"` with an `anthropic` model (`claude-*`) while keeping `verifier_driver = "agy"` with a `google` model (`gemini-*`). The Control Plane accepts only configurations where `builder_vendor != verifier_vendor`.
+
+Write a work item spec Markdown file with YAML frontmatter. Required keys are `id`, `repo`, and `title`. Optional keys are `base_branch` and `allowed_protected_paths`.
+
+```markdown
+---
+id: wi-001
+repo: jev-ios-bridge
+title: Return a clear error on empty input
+base_branch: main
+allowed_protected_paths: []
+---
+
+Reject empty strings in the request parser and return a validation error before calling the bridge.
+```
+
+If `base_branch` is omitted, the Control Plane uses `default_base_branch` from the repo config.
+
+## Commands
+
+All seven commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
+
+- `hstack doctor [--repo <repo_id>]` checks repo configs, required CLIs (`claude` and/or `agy` depending on configured drivers, or both when no repo config is present), `agy` per-vendor quota groups, `gh auth token --user <forge_account>`, macOS `sandbox-exec` default-deny enforcement, and WAL SQLite ledger health.
+- `hstack run <spec.md>` runs the local pipeline (`INTAKE -> BASELINE_CHECKING -> EXECUTING -> DIFF_GATE -> TIER1_CHECKING -> TIER3_REVIEWING -> VERIFIED`) inside a fresh clone and sandboxed depth-1 checkout. It stops locally at `VERIFIED` and never pushes.
+- `hstack status [<run_id>]` lists runs newest-first or prints one run's state, head SHA, PR link, attempts, draft title, and next command. Existing M1 `runs/*/status.json` files auto-import idempotently into `~/.hstack/ledger.db`.
+- `hstack publish <run_id> --sha <head_sha>` verifies preconditions, brackets `git push` and `gh pr create` with persisted `pending_action` intents, and transitions `VERIFIED -> PR_OPENED`.
+- `hstack resume <run_id>` reaps any orphaned worker process group, reconciles pending `push`, `pr_create`, or `pr_merge` actions against GitHub (`git ls-remote`, `gh pr list --state=all`, `gh pr view`), reconciles `PR_OPENED` drift, merges, or closes, and resumes quota-blocked, verifier-unavailable, or mid-run crashed states.
+- `hstack override-verifier <run_id> --sha <head_sha> --reason <text>` records a single-line human override when a run is `BLOCKED_VERIFIER_UNAVAILABLE`, verifies pinned `spec_sha256`, writes an override PR draft, and transitions the run to `VERIFIED` with `override_sha` set.
+- `hstack merge <run_id> --sha <head_sha>` requires `PR_OPENED`, a passing Tier-3 verdict or matching `override_sha`, matching live `headRefOid` (transitioning to `BLOCKED_PR_DRIFTED` on mismatch, even if already merged), passing `gh pr checks`, and runs `gh pr merge --squash --match-head-commit=<head_sha>`.
+
+## Isolation and safety properties
+
+- **Control Plane SQLite ledger.** `~/.hstack/ledger.db` uses three `STRICT` tables (`runs`, `attempts`, `events`), `WAL` mode, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `user_version = 2` (`SCHEMA_VERSION = 2`), `0o600` atomic file creation via `mkstemp` plus `os.link`, and `UNIQUE INDEX idx_one_verdict_per_sha`. Existing version 1 ledgers migrate atomically to version 2 on open after validating the version 1 schema and checking foreign keys.
+- **Per-repo locking.** Mutating commands hold `~/.hstack/locks/<repo_id>.lock` (`0o600`, `fcntl.flock(LOCK_EX | LOCK_NB)`, `O_NOFOLLOW | O_CLOEXEC`) and fail fast with `RepoLockedError` on contention.
+- **Cross-vendor separation.** `DriversConfig`, SQLite `CHECK` constraints, and insert/update triggers enforce `builder_vendor != verifier_vendor` and matching per-role driver/vendor pairs (`claude` runs `anthropic`; `agy` runs `anthropic` or `google`).
+- **Builder isolation.** `AgyBuilderDriver` invokes `agy -p ... --mode accept-edits --settings '{"permissions":{"deny":["command(*)"]}}' --disable-slash-commands --output-format stream-json` so shell commands are hard-denied and returned as tool errors rather than aborting the turn. `ClaudeBuilderDriver` restricts tools to `Read,Edit,Write,Glob,Grep` with `--setting-sources project --strict-mcp-config --mcp-config '{"mcpServers":{}}'`. Builders never commit or push.
+- **Verifier isolation.** `AgyVerifierDriver` runs in `--mode plan` inside a fresh empty temporary directory (`cwd`) with `--output-format stream-json --json-schema <verdict.schema.json>`. It fails closed if any `init` event omits `plan`, injects extra slash commands, or reports denials.
+- **Tier-1 sandboxing.** Tier-1 checks run in a depth-1 checkout under macOS `sandbox-exec` with default-deny filesystem and network rules except explicitly configured `sandbox_allow` entries.
+- **Forge token isolation.** Git and `gh` subprocesses receive `GH_TOKEN` per subprocess from `gh auth token --user <forge_account>` with `GH_CONFIG_DIR` and `XDG_CONFIG_HOME` stripped. Secrets are redacted before truncation in logs, errors, and events.
+
+## Releasing
+
+Maintainers trigger `.github/workflows/release.yml` manually on `main` with a `version` input such as `0.1.0` or `0.1.0-beta.2`. The workflow verifies `pyproject.toml` matches the requested version (accepting the PEP 440 equivalent for `alpha`, `beta`, and `rc` prereleases), checks `docs/RELEASE-factory-<version>.md` exists and is non-empty, confirms tag `factory-v<version>` does not exist, creates and pushes the annotated tag, and publishes the GitHub release.
+
+## Known limits
+
+- Tier-1 sandboxing requires macOS `sandbox-exec`. Linux is tested for Control Plane logic, SQLite, git, and `gh` integration, not Tier-1 sandboxing.
+- Live `hstack merge` behavior on repositories with zero configured GitHub status checks is unobserved.
+- Phase-2 capabilities (`auto_merge`, `anti_ouroboros`, `skill-pack/`, Holdouts, and additional proving-ground repos beyond `jev-ios-bridge`) are out of scope for `0.1.0`.
