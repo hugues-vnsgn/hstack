@@ -18,12 +18,15 @@ from factory.drivers import (
     DRAIN_S,
     VERDICT_SCHEMA,
     WORKER_ENV_KEYS,
+    AgyBuilderDriver,
     AgyVerifierDriver,
     BuilderRequest,
     ClaudeBuilderDriver,
     DriverError,
     VerifierRequest,
+    agy_model_id,
     build_worker_env,
+    check_agy_quota,
     make_builder_driver,
     make_verifier_driver,
     reap_orphan_child,
@@ -187,13 +190,24 @@ def _agy_result(structured: object, **fields: Any) -> dict[str, Any]:
     } | fields
 
 
-def _usage(fractions: dict[str, float]) -> dict[str, Any]:
+def _usage(
+    fractions: dict[str, float],
+    claude_fractions: dict[str, float] | None = None,
+) -> dict[str, Any]:
     buckets = [
         {"id": bucket, "remaining_fraction": value, "reset_time": "2026-12-19T00:00:00Z"}
         for bucket, value in fractions.items()
     ]
+    claude_buckets = (
+        [
+            {"id": bucket, "remaining_fraction": value, "reset_time": "2026-12-19T00:00:00Z"}
+            for bucket, value in claude_fractions.items()
+        ]
+        if claude_fractions is not None
+        else [{"id": "x", "remaining_fraction": 0.0}]
+    )
     groups = [
-        {"name": "Claude and GPT models", "buckets": [{"id": "x", "remaining_fraction": 0.0}]},
+        {"name": "Claude and GPT models", "buckets": claude_buckets},
         {"name": "Gemini Models", "buckets": buckets},
     ]
     return {"stdout": json.dumps({"command": {"data": {"groups": groups}}})}
@@ -325,16 +339,26 @@ def test_agy_children_see_no_inherited_secrets(
 
 def test_factories_enforce_phase_one_roles() -> None:
     with pytest.raises(DriverError):
-        make_builder_driver("agy")
+        make_builder_driver("claude", vendor="google")
     with pytest.raises(DriverError):
         make_verifier_driver("claude")
     with pytest.raises(DriverError):
         make_builder_driver("codex")
     builder = make_builder_driver("claude")
+    agy_builder = make_builder_driver("agy")
+    agy_google_builder = make_builder_driver("agy", vendor="google")
     verifier = make_verifier_driver("agy")
+    agy_anthropic_verifier = make_verifier_driver("agy", vendor="anthropic")
     assert (builder.driver_name, builder.vendor) == ("claude", "anthropic")
+    assert (agy_builder.driver_name, agy_builder.vendor) == ("agy", "anthropic")
+    assert (agy_google_builder.driver_name, agy_google_builder.vendor) == ("agy", "google")
     assert (verifier.driver_name, verifier.vendor) == ("agy", "google")
+    assert (agy_anthropic_verifier.driver_name, agy_anthropic_verifier.vendor) == (
+        "agy",
+        "anthropic",
+    )
     assert builder.vendor != verifier.vendor
+    assert agy_builder.vendor != verifier.vendor
 
 
 def test_drivers_reject_cross_vendor_models(tmp_path: Path, claude: Stub, agy: Stub) -> None:
@@ -1527,3 +1551,212 @@ def test_sigkill_to_parent_leaves_reapable_orphan_process_group(tmp_path: Path) 
         if child_pid is not None:
             with contextlib.suppress(OSError):
                 os.killpg(child_pid, signal.SIGKILL)
+
+
+def _agy_builder_stream(result: dict[str, Any] | None) -> str:
+    events: list[dict[str, Any]] = [
+        {"event": "init", "conversation_id": "conv-b1"},
+        {"event": "step", "tool_name": "edit_file", "state": "DONE"},
+    ]
+    if result is not None:
+        events.append({"event": "result", "result": result})
+    return "\n".join(json.dumps(event) for event in events) + "\n"
+
+
+def _agy_builder_result(**fields: Any) -> dict[str, Any]:
+    return {
+        "status": "SUCCESS",
+        "conversation_id": "conv-b1",
+        "denied_actions": [],
+        "num_turns": 4,
+    } | fields
+
+
+def test_agy_model_id_handles_claude_models() -> None:
+    assert agy_model_id("claude-opus-5-5", "high") == "claude-opus-5-5-high"
+    assert agy_model_id("claude-opus-5-5-high", "high") == "claude-opus-5-5-high"
+    with pytest.raises(DriverError):
+        agy_model_id("claude-high", "high")
+    with pytest.raises(DriverError):
+        agy_model_id("claude-opus-5-5-low", "high")
+
+
+def test_check_agy_quota_uses_per_vendor_groups(tmp_path: Path, agy: Stub, home: Path) -> None:
+    env = build_worker_env(tmp_path, home_dir=home)
+    agy.set(usage=_usage({"gemini-5h": 0.0}, {"claude-5h": 0.8}))
+    assert check_agy_quota("claude-opus-5-5-high", binary=str(agy.binary), env=env).check == "ok"
+    gem = check_agy_quota("gemini-4-neon-high", binary=str(agy.binary), env=env)
+    assert gem.check == "exhausted" and "gemini-5h" in gem.reason
+
+    agy.set(usage=_usage({"gemini-5h": 0.9}, {"claude-5h": 0.0}))
+    cl = check_agy_quota("claude-opus-5-5-high", binary=str(agy.binary), env=env)
+    assert cl.check == "exhausted" and "claude-5h" in cl.reason
+    assert check_agy_quota("gemini-4-neon-high", binary=str(agy.binary), env=env).check == "ok"
+
+    unknown = check_agy_quota("gpt-6-high", binary=str(agy.binary), env=env)
+    assert unknown.check == "unreadable"
+
+
+def test_agy_builder_argv_success_and_artifacts(tmp_path: Path, agy: Stub, home: Path) -> None:
+    request = _claude_request(tmp_path)
+    agy.set(
+        run={"stdout": _agy_builder_stream(_agy_builder_result())},
+        usage=_usage({"gemini-5h": 0.0}, {"claude-5h": 0.7}),
+    )
+    result = AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(request)
+    assert result.status == "done"
+    assert (result.turns, result.session_id, result.cost_usd) == (4, "conv-b1", None)
+    assert (result.denials, result.budget_exceeded, result.quota_exhausted) == ((), False, False)
+    assert agy.calls()[0]["argv"] == [
+        "-p",
+        request.brief,
+        "--model",
+        "claude-opus-5-5-high",
+        "--mode",
+        "accept-edits",
+        "--disable-slash-commands",
+        "--output-format",
+        "stream-json",
+        "--print-timeout",
+        "20s",
+    ]
+    assert json.loads((request.artifact_dir / "quota.json").read_text())["check"] == "ok"
+    assert json.loads((request.artifact_dir / "result.json").read_text())["status"] == "done"
+    assert not (request.artifact_dir / "agy.child").exists()
+
+
+def test_agy_builder_denials_on_success_return_done(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    denials = [{"action": "Bash"}, {"tool_name": "Write", "tool_input": {"file_path": ".git/x"}}]
+    agy.set(
+        run={"stdout": _agy_builder_stream(_agy_builder_result(denied_actions=denials))},
+        usage=_usage({"gemini-5h": 0.5}, {"claude-5h": 0.5}),
+    )
+    result = AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert result.status == "done"
+    assert result.denials == ("Bash", "Write .git/x")
+
+
+@pytest.mark.parametrize(
+    ("vendor", "model", "gemini", "claude_q", "bucket"),
+    [
+        ("anthropic", "claude-opus-5-5", {"gemini-5h": 1.0}, {"claude-5h": 0.0}, "claude-5h"),
+        ("google", "gemini-4-neon", {"gemini-5h": 0.0}, {"claude-5h": 1.0}, "gemini-5h"),
+    ],
+)
+def test_agy_builder_preflight_quota_blocks(
+    tmp_path: Path,
+    agy: Stub,
+    home: Path,
+    vendor: Any,
+    model: str,
+    gemini: dict[str, float],
+    claude_q: dict[str, float],
+    bucket: str,
+) -> None:
+    agy.set(
+        run={"stdout": _agy_builder_stream(_agy_builder_result())},
+        usage=_usage(gemini, claude_q),
+    )
+    result = AgyBuilderDriver(binary=str(agy.binary), home_dir=home, vendor=vendor).run_builder(
+        _claude_request(tmp_path, model=model)
+    )
+    assert (result.status, result.quota_exhausted) == ("blocked", True)
+    assert bucket in result.reason
+    assert agy.calls() == []
+
+
+def test_agy_builder_oversize_and_nul_brief_fail_not_block(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    agy.set(
+        run={"stdout": _agy_builder_stream(_agy_builder_result())},
+        usage=_usage({"gemini-5h": 1.0}, {"claude-5h": 1.0}),
+    )
+    oversize = "x" * (AGY_BRIEF_LIMIT + 1)
+    r1 = AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path, brief=oversize)
+    )
+    r2 = AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path, brief="hi\x00there")
+    )
+    assert (r1.status, r1.quota_exhausted) == ("failed", False)
+    assert (r2.status, r2.quota_exhausted) == ("failed", False)
+    assert agy.calls() == [] and agy.calls("usage") == []
+
+
+@pytest.mark.parametrize(
+    ("run", "status", "quota"),
+    [
+        ({"stderr": "RESOURCE_EXHAUSTED: quota exceeded\n", "exit": 1}, "blocked", True),
+        (
+            {
+                "stdout": _agy_builder_stream(
+                    _agy_builder_result(status="ERROR", error="rate limit")
+                )
+            },
+            "blocked",
+            True,
+        ),
+        (
+            {"stdout": _agy_builder_stream(_agy_builder_result(denied_actions="Bash"))},
+            "failed",
+            False,
+        ),
+        ({"stdout": _agy_builder_stream(None)}, "failed", False),
+        ({"stdout": "not json", "exit": 0}, "failed", False),
+        ({"stdout": _agy_builder_stream(_agy_builder_result(status="ERROR", error="boom"))},
+         "failed", False),
+        ({"stdout": _agy_builder_stream(_agy_builder_result()), "exit": 1}, "failed", False),
+    ],
+)
+def test_agy_builder_error_classification(
+    tmp_path: Path, agy: Stub, home: Path, run: dict[str, Any], status: str, quota: bool
+) -> None:
+    agy.set(run=run, usage=_usage({"gemini-5h": 1.0}, {"claude-5h": 1.0}))
+    result = AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert (result.status, result.quota_exhausted) == (status, quota)
+
+
+def test_agy_builder_timeout_redaction_and_orphan_cleanup(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    token = SECRETS["GH_TOKEN"]
+    agy.set(
+        run={"stderr": f"boom {token}\n", "exit": 1},
+        usage=_usage({"gemini-5h": 1.0}, {"claude-5h": 1.0}),
+    )
+    redacted = AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert redacted.status == "failed" and token not in redacted.reason
+    for name in ("raw.json", "stderr.txt", "result.json"):
+        assert token not in (tmp_path / "attempt" / name).read_text()
+
+    agy.set(
+        run={"grandchild": True, "sleep": 30},
+        usage=_usage({"gemini-5h": 1.0}, {"claude-5h": 1.0}),
+    )
+    timed = AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path, timeout_s=1, artifact_dir=tmp_path / "timeout-attempt")
+    )
+    assert (timed.status, timed.quota_exhausted) == ("timeout", False)
+    assert _wait_dead(int(agy.grandchild.read_text()))
+    assert not (tmp_path / "timeout-attempt" / "agy.child").exists()
+
+
+def test_agy_builder_rejects_wrong_vendor_and_model(tmp_path: Path, agy: Stub) -> None:
+    with pytest.raises(DriverError):
+        AgyBuilderDriver(binary=str(agy.binary)).run_builder(
+            _claude_request(tmp_path, model="gemini-4-neon")
+        )
+    with pytest.raises(DriverError):
+        AgyBuilderDriver(binary=str(agy.binary), vendor="google").run_builder(
+            _claude_request(tmp_path, model="claude-opus-5-5")
+        )
+    assert agy.calls() == [] and agy.calls("usage") == []

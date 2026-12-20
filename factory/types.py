@@ -23,12 +23,19 @@ EventKind = Literal[
     "safe_output_failed",
 ]
 
-DRIVER_VENDOR: Mapping[DriverName, Vendor] = MappingProxyType(
-    {"claude": "anthropic", "agy": "google"}
+DRIVER_VENDORS: Mapping[DriverName, frozenset[Vendor]] = MappingProxyType(
+    {
+        "claude": frozenset({"anthropic"}),
+        "agy": frozenset({"anthropic", "google"}),
+    }
 )
 VALID_DRIVERS: frozenset[str] = frozenset(get_args(DriverName))
 VALID_EFFORTS: frozenset[str] = frozenset(get_args(EffortLevel))
 VALID_SANDBOX_ALLOW: frozenset[str] = frozenset(get_args(SandboxAllow))
+
+
+def driver_supports_vendor(driver: DriverName, target_vendor: Vendor) -> bool:
+    return target_vendor in DRIVER_VENDORS[driver]
 
 
 def vendor(model: str) -> Vendor:
@@ -115,11 +122,11 @@ class DriversConfig:
     verifier_effort: EffortLevel
 
     def __post_init__(self) -> None:
-        if DRIVER_VENDOR[self.builder_driver] != vendor(self.builder_model):
+        if not driver_supports_vendor(self.builder_driver, vendor(self.builder_model)):
             raise ValueError(
                 f"builder driver {self.builder_driver!r} cannot run model {self.builder_model!r}"
             )
-        if DRIVER_VENDOR[self.verifier_driver] != vendor(self.verifier_model):
+        if not driver_supports_vendor(self.verifier_driver, vendor(self.verifier_model)):
             raise ValueError(
                 f"verifier driver {self.verifier_driver!r} cannot run model "
                 f"{self.verifier_model!r}"

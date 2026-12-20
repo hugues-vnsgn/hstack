@@ -351,6 +351,7 @@ def test_rejects_bad_install_command_element(tmp_path: Path, commands: str) -> N
     [
         (("claude", "claude-opus-5-5"), ("claude", "claude-sonnet-5-5")),
         (("agy", "gemini-4-neon"), ("agy", "gemini-4-carbon")),
+        (("agy", "claude-opus-5-5"), ("agy", "claude-sonnet-5-5")),
         (("claude", "gemini-4-neon"), ("agy", "gemini-4-carbon")),
         (("claude", "claude-opus-5-5"), ("agy", "claude-sonnet-5-5")),
         (("claude", "gpt-6"), ("agy", "gemini-4-neon")),
