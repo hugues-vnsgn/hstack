@@ -967,9 +967,15 @@ def test_setup_fails_closed_when_a_cache_dir_is_not_filled(world: World) -> None
     assert [p.name for p in setup.deps_cache_dir.iterdir()] == ["_npm-cache"]
 
 
-def test_copy_cache_dirs_refuses_an_unready_cache(world: World, tmp_path: Path) -> None:
-    unready = tmp_path / "unready"
-    (unready / "_home" / ".toolhome").mkdir(parents=True)
+def test_copy_cache_dirs_needs_a_ready_cache_with_every_dir(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    copy_cache_dirs(None, (), home)
     with pytest.raises(CloneError, match="marker"):
-        copy_cache_dirs(unready, (".toolhome",), tmp_path / "home")
-    assert not (tmp_path / "home").exists()
+        copy_cache_dirs(None, (".toolhome",), home)
+    cache = tmp_path / "cache"
+    (cache / "_home" / ".toolhome").mkdir(parents=True)
+    with pytest.raises(CloneError, match="marker"):
+        copy_cache_dirs(cache, (".toolhome",), home)
+    (cache / READY_MARKER).write_text("{}\n")
+    with pytest.raises(CloneError, match="not a directory"):
+        copy_cache_dirs(cache, (".toolhome", ".other"), home)

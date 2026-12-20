@@ -929,9 +929,9 @@ def create_tier1_checkout(
 
 
 def copy_cache_dirs(cached_deps_dir: Path | None, cache_dirs: tuple[str, ...], home: Path) -> None:
-    if cached_deps_dir is None or not cache_dirs:
+    if not cache_dirs:
         return
-    if not _is_ready(cached_deps_dir):
-        raise CloneError(f"deps cache {cached_deps_dir} has no {READY_MARKER} marker")
+    if cached_deps_dir is None or not _is_ready(cached_deps_dir):
+        raise CloneError(f"cache_dirs need a deps cache with a {READY_MARKER} marker")
     for name in cache_dirs:
         copy_tree_cow(cached_deps_dir / CACHED_HOME_DIRNAME / name, home / name)
