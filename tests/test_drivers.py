@@ -1614,6 +1614,8 @@ def test_agy_builder_argv_success_and_artifacts(tmp_path: Path, agy: Stub, home:
         "claude-opus-5-5-high",
         "--mode",
         "accept-edits",
+        "--settings",
+        '{"permissions":{"deny":["command(*)"]}}',
         "--disable-slash-commands",
         "--output-format",
         "stream-json",
