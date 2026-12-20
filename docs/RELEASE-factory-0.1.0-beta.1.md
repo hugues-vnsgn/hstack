@@ -45,4 +45,4 @@ Observed on macOS (Python 3.15.2, SQLite 3.54.1) and Ubuntu Linux CI (Python 3.1
 
 ## Documentation
 
-See [docs/FACTORY-BETA.md](FACTORY-BETA.md) for installation, repository configuration, and command usage.
+See [docs/FACTORY.md](FACTORY.md) for installation, repository configuration, and command usage.
