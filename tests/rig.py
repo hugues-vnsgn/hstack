@@ -89,7 +89,7 @@ lockfiles = ["package-lock.json"]
 install_commands = [["sh", "-c", "{setup}"]]
 
 [verification]
-tier1_commands = [["sh", "check.sh"]]
+tier1_commands = {tier1_commands}
 protected_paths = ["config/**"]
 protected_existing_paths = ["tests/**"]
 protected_package_json_keys = ["scripts"]
@@ -356,6 +356,7 @@ class Rig:
         *,
         base_branch: str | None = "main",
         allowed: tuple[str, ...] = (),
+        allowed_failing_base_commands: tuple[str, ...] = (),
         title: str = "Greet the whole world",
         source: str | None = None,
     ) -> Path:
@@ -363,6 +364,9 @@ class Rig:
         if base_branch is not None:
             lines.append(f"base_branch: {base_branch}")
         lines.append(f"allowed_protected_paths: [{', '.join(allowed)}]")
+        if allowed_failing_base_commands:
+            formatted = ", ".join(json.dumps(cmd) for cmd in allowed_failing_base_commands)
+            lines.append(f"allowed_failing_base_commands: [{formatted}]")
         if source is not None:
             lines.append(f"source: {source}")
         path = self.tmp / "specs" / "wi-1.md"
@@ -371,7 +375,12 @@ class Rig:
         return path
 
     def write_repo_config(
-        self, default_base: str = "main", *, extra_toml: str = "", **drivers: str
+        self,
+        default_base: str = "main",
+        *,
+        tier1_commands: tuple[tuple[str, ...], ...] = (("sh", "check.sh"),),
+        extra_toml: str = "",
+        **drivers: str,
     ) -> None:
         values = {
             "builder_driver": "claude",
@@ -389,6 +398,7 @@ class Rig:
             home=self.home,
             setup=setup,
             default_base=default_base,
+            tier1_commands=json.dumps([list(cmd) for cmd in tier1_commands]),
             **values,
         )
         if extra_toml:

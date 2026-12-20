@@ -2,6 +2,7 @@ import hashlib
 import math
 import os
 import re
+import shlex
 import tomllib
 from collections.abc import Callable, Mapping
 from pathlib import Path, PurePosixPath
@@ -66,8 +67,13 @@ _VERIFICATION_KEYS = frozenset(
 )
 
 _SPEC_REQUIRED = frozenset({"id", "repo", "title"})
-_SPEC_KEYS = _SPEC_REQUIRED | {"base_branch", "allowed_protected_paths", "source"}
-_SPEC_LIST_KEYS = frozenset({"allowed_protected_paths"})
+_SPEC_KEYS = _SPEC_REQUIRED | {
+    "base_branch",
+    "allowed_protected_paths",
+    "allowed_failing_base_commands",
+    "source",
+}
+_SPEC_LIST_KEYS = frozenset({"allowed_protected_paths", "allowed_failing_base_commands"})
 _FENCE = "---"
 _SPEC_KEY_LINE = re.compile(r"([a-z_]+):(?:[ \t]+(.*))?")
 _SPEC_ITEM_LINE = re.compile(r"[ \t]*-[ \t]+(.*)")
@@ -469,6 +475,16 @@ def _parse_spec_bytes(
     return raw, scalars, lists, body
 
 
+def _spec_command(value: str, where: str) -> tuple[str, ...]:
+    try:
+        parts = shlex.split(value)
+    except ValueError as exc:
+        raise ConfigError(f"{where}: invalid command {value!r}: {exc}") from exc
+    if not parts:
+        raise ConfigError(f"{where} must be a non-empty command")
+    return tuple(_string(part, where) for part in parts)
+
+
 def _source(value: str | None, where: str) -> str | None:
     if value is None:
         return None
@@ -503,4 +519,10 @@ def _build_spec(
         spec_path=path,
         spec_sha256=hashlib.sha256(raw).hexdigest(),
         source=_source(scalars.get("source"), f"{path}: source"),
+        allowed_failing_base_commands=tuple(
+            dict.fromkeys(
+                _spec_command(item, f"{path}: allowed_failing_base_commands")
+                for item in lists.get("allowed_failing_base_commands", [])
+            )
+        ),
     )

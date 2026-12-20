@@ -228,6 +228,7 @@ class WorkItemSpec:
     spec_path: Path
     spec_sha256: str
     source: str | None = None
+    allowed_failing_base_commands: tuple[tuple[str, ...], ...] = ()
 
     def __post_init__(self) -> None:
         if self.source is not None:
@@ -272,11 +273,18 @@ class CommandResult:
 
 
 @dataclass(frozen=True, slots=True)
+class AllowedBaseFailure:
+    command: str
+    output_tail: str
+
+
+@dataclass(frozen=True, slots=True)
 class Tier1Result:
     passed: bool
     command_results: tuple[CommandResult, ...]
     rerun_files: tuple[str, ...]
     summary: str
+    allowed_failures: tuple[AllowedBaseFailure, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

@@ -20,7 +20,13 @@ from factory.gates import (
     run_sandboxed_command,
     run_tier1,
 )
-from factory.types import DiffGateResult, SandboxAllow, SetupConfig, VerificationConfig
+from factory.types import (
+    AllowedBaseFailure,
+    DiffGateResult,
+    SandboxAllow,
+    SetupConfig,
+    VerificationConfig,
+)
 
 LOCKFILES = (
     "package-lock.json",
@@ -1134,6 +1140,107 @@ def test_run_sandboxed_command_passes_profile_and_env(
     )
     assert result.command[0] == "sh"
     assert fake_sandbox.read_text().split("\t")[0] == str(profile)
+
+
+def test_run_tier1_allowed_failure_first_still_runs_later_commands(
+    fake_sandbox: Path, tier1: Path
+) -> None:
+    first = ("sh", "-c", "echo lint failed >&2; exit 1")
+    second = ("sh", "-c", "echo later ok > later.txt")
+    result = run_tier1(
+        tier1,
+        _verification(first, second),
+        Path("/opt/homebrew/bin"),
+        30,
+        allowed_failures=(first,),
+    )
+    assert result.passed is True
+    assert (tier1 / "later.txt").read_text() == "later ok\n"
+    assert [r.exit_code for r in result.command_results] == [1, 0]
+    assert result.allowed_failures == (
+        AllowedBaseFailure("sh -c 'echo lint failed >&2; exit 1'", "lint failed"),
+    )
+    assert "Tier 1 PASS (1 allowed base failure)" in result.summary
+    assert "lint failed" in result.summary
+
+
+def test_run_tier1_allowed_command_passing_records_no_allowed_failure(
+    fake_sandbox: Path, tier1: Path
+) -> None:
+    cmd = ("sh", "-c", "echo flake passed")
+    result = run_tier1(
+        tier1,
+        _verification(cmd),
+        Path("/opt/homebrew/bin"),
+        30,
+        allowed_failures=(cmd,),
+    )
+    assert result.passed is True
+    assert result.allowed_failures == ()
+    assert result.summary.startswith("Tier 1 PASS\n")
+
+
+def test_run_tier1_allowed_failure_still_fails_when_later_unlisted_command_fails(
+    fake_sandbox: Path, tier1: Path
+) -> None:
+    first = ("sh", "-c", "echo allowed boom; exit 1")
+    second = ("sh", "-c", "echo unlisted boom; exit 2")
+    result = run_tier1(
+        tier1,
+        _verification(first, second),
+        Path("/opt/homebrew/bin"),
+        30,
+        allowed_failures=(first,),
+    )
+    assert result.passed is False
+    assert [r.exit_code for r in result.command_results] == [1, 2]
+    assert result.allowed_failures == (
+        AllowedBaseFailure("sh -c 'echo allowed boom; exit 1'", "allowed boom"),
+    )
+    assert "Tier 1 FAIL (1 allowed base failure)" in result.summary
+
+
+def test_run_tier1_allowed_failure_skips_flake_rerun_and_runs_next_command(
+    fake_sandbox: Path, tier1: Path, toolbin: Path
+) -> None:
+    _fake_tsx(tier1, "exit 0")
+    after = ("sh", "-c", "echo after > ran.txt")
+    result = run_tier1(
+        tier1,
+        _verification(FAIL_ONCE, after),
+        toolbin,
+        30,
+        allowed_failures=(FAIL_ONCE,),
+    )
+    assert result.passed is True
+    assert result.rerun_files == ()
+    assert [r.command for r in result.command_results] == [FAIL_ONCE, after]
+    assert (tier1 / "ran.txt").read_text() == "after\n"
+    assert len(result.allowed_failures) == 1
+    assert result.allowed_failures[0].command == "npm test"
+    assert "not ok 1" in result.allowed_failures[0].output_tail
+
+
+def test_run_tier1_allowed_failure_redacts_secrets_in_command_and_tail(
+    fake_sandbox: Path, tier1: Path
+) -> None:
+    token = "ghp_BaseFailureSecret0123456789abcdef"
+    padding = "z" * (2000 - 12)
+    command = ("sh", "-c", f"printf '%s %s' '{token}' '{padding}' >&2; exit 1", f"--token={token}")
+    result = run_tier1(
+        tier1,
+        _verification(command),
+        Path("/opt/homebrew/bin"),
+        30,
+        allowed_failures=(command,),
+    )
+    assert result.passed is True
+    (failure,) = result.allowed_failures
+    assert token[-12:] not in failure.command
+    assert token[-12:] not in failure.output_tail
+    assert token[-12:] not in result.summary
+    assert "[REDACTED]" in failure.command
+    assert "[REDACTED]" in failure.output_tail
 
 
 def test_run_sandboxed_command_replaces_invalid_utf8(fake_sandbox: Path, tmp_path: Path) -> None:

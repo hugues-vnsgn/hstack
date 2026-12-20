@@ -2,6 +2,7 @@ import contextlib
 import json
 import os
 import re
+import shlex
 import signal
 import socket
 import subprocess
@@ -18,6 +19,7 @@ from factory.drivers import redact_secrets
 from factory.sandbox import safe_profile_path, sandbox_argv
 from factory.types import (
     VALID_SANDBOX_ALLOW,
+    AllowedBaseFailure,
     CommandResult,
     DiffGateResult,
     DiffViolation,
@@ -412,10 +414,14 @@ def run_tier1(
     verification: VerificationConfig,
     toolchain_path: Path,
     timeout_s: int,
+    *,
+    allowed_failures: Sequence[tuple[str, ...]] = (),
 ) -> Tier1Result:
+    allowed = frozenset(allowed_failures)
     results: list[CommandResult] = []
     reruns: dict[str, None] = {}
     lines: list[str] = []
+    base_failures: list[AllowedBaseFailure] = []
     with tempfile.TemporaryDirectory(prefix="hstack-t1-") as root_s:
         root = Path(root_s).resolve()
         sandbox_tmp = root / "tmp"
@@ -432,6 +438,13 @@ def run_tier1(
             lines.append(_describe(result))
             if result.exit_code == 0:
                 continue
+            if command in allowed:
+                tail = _tail(result)
+                base_failures.append(
+                    AllowedBaseFailure(redact_secrets(shlex.join(command)), tail)
+                )
+                lines.append(f"allowed base failure; output tail:\n{tail}")
+                continue
             failed = (
                 ()
                 if result.timed_out
@@ -440,25 +453,42 @@ def run_tier1(
             rerun = _rerun_command(tier1_dir, command, failed) if failed else None
             if rerun is None:
                 lines.append(f"no flake rerun possible; output tail:\n{_tail(result)}")
-                return _tier1_result(False, results, reruns, lines)
+                return _tier1_result(False, results, reruns, lines, base_failures)
             reruns.update(dict.fromkeys(failed))
             retry = run_sandboxed_command(rerun, tier1_dir, profile_path, env, timeout_s)
             results.append(retry)
             lines.append(f"1x flake rerun of {', '.join(failed)}: {_describe(retry)}")
             if retry.exit_code != 0:
                 lines.append(f"flake rerun failed; output tail:\n{_tail(retry)}")
-                return _tier1_result(False, results, reruns, lines)
-    return _tier1_result(True, results, reruns, lines)
+                return _tier1_result(False, results, reruns, lines, base_failures)
+    return _tier1_result(True, results, reruns, lines, base_failures)
 
 
 def _tier1_result(
-    passed: bool, results: list[CommandResult], reruns: dict[str, None], lines: list[str]
+    passed: bool,
+    results: list[CommandResult],
+    reruns: dict[str, None],
+    lines: list[str],
+    allowed_failures: Sequence[AllowedBaseFailure],
 ) -> Tier1Result:
     head = f"Tier 1 {'PASS' if passed else 'FAIL'}"
+    notes: list[str] = []
     if passed and reruns:
-        head += f" ({len(reruns)} file(s) passed only on 1x flake rerun)"
+        notes.append(f"{len(reruns)} file(s) passed only on 1x flake rerun")
+    if allowed_failures:
+        count = len(allowed_failures)
+        noun = "failure" if count == 1 else "failures"
+        notes.append(f"{count} allowed base {noun}")
+    if notes:
+        head += f" ({'; '.join(notes)})"
     summary = "\n".join([head, *(f"- {line}" for line in lines)])
-    return Tier1Result(passed, tuple(results), tuple(reruns), redact_secrets(summary))
+    return Tier1Result(
+        passed,
+        tuple(results),
+        tuple(reruns),
+        redact_secrets(summary),
+        tuple(allowed_failures),
+    )
 
 
 @dataclass(frozen=True, slots=True)

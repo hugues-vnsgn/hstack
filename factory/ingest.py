@@ -134,6 +134,8 @@ def _render_spec(issue: GitHubIssue, repo_cfg: RepoConfig, owner_repo: str) -> t
         or parsed.title != issue.title
         or parsed.base_branch != repo_cfg.default_base_branch
         or parsed.source != issue.html_url
+        or parsed.allowed_protected_paths != ()
+        or parsed.allowed_failing_base_commands != ()
         or parsed.body != issue.body
     ):
         raise IngestError(
