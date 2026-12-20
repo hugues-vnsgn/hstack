@@ -34,6 +34,7 @@ from factory.engine import (
     run_work_item,
 )
 from factory.types import (
+    AllowedBaseFailure,
     BuilderResult,
     RunRecord,
     RunState,
@@ -493,7 +494,7 @@ def test_without_the_key_runs_record_no_holdout_trace(rig: Rig) -> None:
     assert "oldout" not in body
 
 
-def test_without_the_key_briefs_and_drafts_are_byte_identical_to_22a9153() -> None:
+def test_without_the_key_briefs_and_drafts_are_byte_identical_to_81a1ee5() -> None:
     spec = WorkItemSpec(
         work_item_id="wi-1",
         repo_id="widgets",
@@ -538,12 +539,25 @@ def test_without_the_key_briefs_and_drafts_are_byte_identical_to_22a9153() -> No
         artifact_dir=Path("/a"),
     )
     summary = "Tier 1 PASS\n- `sh check.sh`: exit 0 in 0.1s"
+    red = (AllowedBaseFailure("npm run typecheck", "error TS2322: nope"),)
     outputs = {
         "builder": build_builder_brief(spec),
         "builder_feedback": build_builder_brief(spec, feedback="Tier 1 failed on `x`."),
         "verifier": build_verifier_brief(spec, "+hello\n", summary, "b" * 40),
         "pr_draft": "\x00".join(build_pr_draft(spec, run, summary, result)),
         "override_draft": "\x00".join(build_override_pr_draft(spec, run, summary, "verifier down")),
+        "red_builder": build_builder_brief(
+            spec, feedback="Tier 1 failed on `x`.", base_failures=red
+        ),
+        "red_verifier": build_verifier_brief(
+            spec, "+hello\n", summary, "b" * 40, base_failures=red
+        ),
+        "red_pr_draft": "\x00".join(
+            build_pr_draft(spec, run, summary, result, base_failures=red)
+        ),
+        "red_override_draft": "\x00".join(
+            build_override_pr_draft(spec, run, summary, "verifier down", base_failures=red)
+        ),
     }
     assert {k: hashlib.sha256(v.encode()).hexdigest() for k, v in outputs.items()} == {
         "builder": "c94e3e472be9f3dbfe27357e7962e168e5be906cca62a466d829aa29a177e1eb",
@@ -551,4 +565,8 @@ def test_without_the_key_briefs_and_drafts_are_byte_identical_to_22a9153() -> No
         "verifier": "8da0eb5a99a36bd45ffdc965a5c1f31dcbe76c3c27125c02f34395524d770237",
         "pr_draft": "5087aa80890c4db4c7c28a424f9eb32214f67794f4834047eab4a7a034195098",
         "override_draft": "0556d65205f9a660735de069382b7dd9fb1e96e22abe6f5547063b49019892cb",
+        "red_builder": "4ccdb69d6e694b3f257bf5f1202bb69b86e6ceeafe86acf03664e0cb7c6a477c",
+        "red_verifier": "7423018f2b540089633f67c5a33a7e52041c0fc0499f5e88d42a7b958920b729",
+        "red_pr_draft": "319d26eaeba33cac5b06550aaf0e966fb029f66aef8371ea3451e16908f86d7d",
+        "red_override_draft": "123a17f29965095646dd4d1e0ddfbc916259e981a0537e821f485ed0ca5e9e21",
     }
