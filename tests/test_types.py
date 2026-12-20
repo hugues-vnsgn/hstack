@@ -12,15 +12,9 @@ from factory.types import (
     DoctorReport,
     DriverName,
     DriversConfig,
-    GitHubIssue,
-    IngestResult,
-    IntakeConfig,
     MergeResult,
     PrInfo,
-    RepoConfig,
     RunState,
-    SetupConfig,
-    VerificationConfig,
     WorkItemSpec,
     can_transition,
     driver_supports_vendor,
@@ -362,27 +356,7 @@ def test_parse_github_issue_url_rejects_everything_else(url: str) -> None:
     assert parse_github_issue_url(url) is None
 
 
-def test_ingest_types_and_work_item_source_validation() -> None:
-    issue = GitHubIssue(
-        number=42,
-        title="Fix bug",
-        body="Details",
-        author_login="octo",
-        state="open",
-        html_url="https://github.com/acme/widgets/issues/42",
-        updated_at="2026-12-20T10:00:00Z",
-        is_pull_request=False,
-    )
-    result = IngestResult(Path("/tmp/gh-42-fix-bug.md"), "gh-42-fix-bug", "written", issue)
-    intake = IntakeConfig(("octo",))
-    for item, attr, value in (
-        (issue, "state", "closed"),
-        (result, "status", "unchanged"),
-        (intake, "trusted_authors", ()),
-    ):
-        with pytest.raises(FrozenInstanceError):
-            setattr(item, attr, value)
-
+def test_work_item_spec_accepts_only_github_issue_sources() -> None:
     spec = WorkItemSpec(
         work_item_id="gh-42-fix-bug",
         repo_id="widgets",
@@ -407,29 +381,3 @@ def test_ingest_types_and_work_item_source_validation() -> None:
             spec_sha256="a" * 64,
             source="https://github.com/acme/widgets/pull/42",
         )
-
-    cfg = RepoConfig(
-        repo_id="widgets",
-        repo_path=Path("/repo"),
-        default_base_branch="main",
-        forge_account="octo",
-        toolchain_path=Path("/usr/bin"),
-        drivers=drivers(),
-        budgets=BudgetsConfig(2, 30, 5.0, 600),
-        setup=SetupConfig(Path("/deps"), (), ()),
-        verification=VerificationConfig((("true",),), (), (), (), ()),
-    )
-    assert cfg.trusted_authors == ("octo",)
-    explicit_empty = RepoConfig(
-        repo_id="widgets",
-        repo_path=Path("/repo"),
-        default_base_branch="main",
-        forge_account="octo",
-        toolchain_path=Path("/usr/bin"),
-        drivers=drivers(),
-        budgets=BudgetsConfig(2, 30, 5.0, 600),
-        setup=SetupConfig(Path("/deps"), (), ()),
-        verification=VerificationConfig((("true",),), (), (), (), ()),
-        intake=IntakeConfig(()),
-    )
-    assert explicit_empty.trusted_authors == ()

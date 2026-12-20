@@ -159,8 +159,6 @@ def test_loads_the_rfc_repo_config(tmp_path: Path) -> None:
         "bin_ps_no_sandbox",
     )
     assert config.trusted_authors == ("hugues-vnsgn",)
-    assert config.intake is not None
-    assert config.intake.trusted_authors == ("hugues-vnsgn",)
 
 
 def test_intake_table_overrides_trusted_authors_and_validates_entries(tmp_path: Path) -> None:

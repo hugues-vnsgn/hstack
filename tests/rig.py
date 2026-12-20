@@ -167,14 +167,6 @@ class Forge:
         current.update({key.replace("_", " "): value for key, value in steps.items()})
         self.plan_path.write_text(json.dumps({k: v for k, v in current.items() if v}))
 
-    def plan_key(self, key: str, value: dict[str, Any]) -> None:
-        current = json.loads(self.plan_path.read_text())
-        if value:
-            current[key] = value
-        else:
-            current.pop(key, None)
-        self.plan_path.write_text(json.dumps(current))
-
     def set_issue(self, owner_repo: str, number: int, payload: dict[str, Any]) -> None:
         state = self._state()
         issues: dict[str, Any] = dict(state.get("issues", {}))

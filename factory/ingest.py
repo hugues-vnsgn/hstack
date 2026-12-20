@@ -7,7 +7,6 @@ from pathlib import Path
 
 from factory.clone import read_origin_url
 from factory.config import (
-    SLUG,
     ConfigError,
     default_hstack_home,
     parse_work_item_spec_bytes,
@@ -17,14 +16,12 @@ from factory.safe_output import fetch_github_issue, parse_github_repo, read_forg
 from factory.types import (
     GITHUB_LOGIN,
     GitHubIssue,
-    IngestResult,
-    IngestStatus,
     RepoConfig,
     parse_github_issue_url,
 )
 
-MAX_BODY_BYTES = 64 * 1024
-MAX_TITLE_SLUG_LEN = 60
+_MAX_BODY_BYTES = 64 * 1024
+_MAX_TITLE_SLUG_LEN = 60
 
 _ALLOWED_C0 = frozenset({"\t", "\n", "\r"})
 _LINE_BREAKS = frozenset({"\n", "\r", "\x85", "\u2028", "\u2029"})
@@ -35,19 +32,35 @@ class IngestError(RuntimeError):
     pass
 
 
-def issue_slug(issue_number: int, title: str) -> str:
-    if isinstance(issue_number, bool) or issue_number < 1:
-        raise IngestError(f"issue number must be a positive integer, got {issue_number!r}")
+def ingest_github_issue(
+    repo_id: str,
+    issue_number: int,
+    *,
+    refresh: bool = False,
+    hstack_home: Path | None = None,
+) -> Path:
+    home = (hstack_home or default_hstack_home()).expanduser().resolve()
+    repo_cfg = resolve_repo_config(repo_id, home)
+    origin_url = read_origin_url(repo_cfg.repo_path, toolchain_path=repo_cfg.toolchain_path)
+    owner_repo = parse_github_repo(origin_url)
+    token = read_forge_token(repo_cfg.forge_account, toolchain_path=repo_cfg.toolchain_path)
+    issue = fetch_github_issue(
+        owner_repo, issue_number, token, toolchain_path=repo_cfg.toolchain_path
+    )
+    work_item_id, content = _render_spec(issue, repo_cfg, owner_repo)
+    spec_path = home / "specs" / f"{work_item_id}.md"
+    _write_spec(spec_path, content, refresh=refresh)
+    return spec_path
+
+
+def _work_item_id(issue_number: int, title: str) -> str:
     ascii_title = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode("ascii")
     collapsed = _NON_ALNUM.sub("-", ascii_title.lower()).strip("-")
-    trimmed = collapsed[:MAX_TITLE_SLUG_LEN].rstrip("-") or "issue"
-    work_item_id = f"gh-{issue_number}-{trimmed}"
-    if not SLUG.fullmatch(work_item_id):
-        raise IngestError(f"derived work item id {work_item_id!r} is not a valid slug")
-    return work_item_id
+    trimmed = collapsed[:_MAX_TITLE_SLUG_LEN].rstrip("-") or "issue"
+    return f"gh-{issue_number}-{trimmed}"
 
 
-def validate_issue(issue: GitHubIssue, repo_cfg: RepoConfig, owner_repo: str) -> None:
+def _validate_issue(issue: GitHubIssue, repo_cfg: RepoConfig, owner_repo: str) -> None:
     if issue.is_pull_request:
         raise IngestError(f"#{issue.number} is a pull request, not an issue")
     parsed_url = parse_github_issue_url(issue.html_url)
@@ -84,21 +97,19 @@ def validate_issue(issue: GitHubIssue, repo_cfg: RepoConfig, owner_repo: str) ->
         body_bytes = len(issue.body.encode("utf-8"))
     except UnicodeEncodeError as exc:
         raise IngestError(f"issue #{issue.number} body is not valid UTF-8: {exc}") from exc
-    if body_bytes > MAX_BODY_BYTES:
+    if body_bytes > _MAX_BODY_BYTES:
         raise IngestError(
             f"issue #{issue.number} body is {body_bytes} UTF-8 bytes, "
-            f"exceeding the {MAX_BODY_BYTES} byte limit"
+            f"exceeding the {_MAX_BODY_BYTES} byte limit"
         )
     bad_body_c0 = _first_disallowed_c0(issue.body)
     if bad_body_c0 is not None:
         raise IngestError(_c0_error(issue.number, "body", bad_body_c0))
 
 
-def render_issue_spec(
-    issue: GitHubIssue, repo_cfg: RepoConfig, owner_repo: str
-) -> tuple[str, bytes]:
-    validate_issue(issue, repo_cfg, owner_repo)
-    work_item_id = issue_slug(issue.number, issue.title)
+def _render_spec(issue: GitHubIssue, repo_cfg: RepoConfig, owner_repo: str) -> tuple[str, bytes]:
+    _validate_issue(issue, repo_cfg, owner_repo)
+    work_item_id = _work_item_id(issue.number, issue.title)
     frontmatter = "\n".join(
         [
             "---",
@@ -133,20 +144,12 @@ def render_issue_spec(
     return work_item_id, content
 
 
-def write_spec_file(spec_path: Path, content: bytes, *, refresh: bool) -> IngestStatus:
+def _write_spec(spec_path: Path, content: bytes, *, refresh: bool) -> None:
     specs_dir = spec_path.parent
-    if specs_dir.is_symlink():
-        raise IngestError(f"specs directory {specs_dir} is a symlink; refusing to follow it")
-    if specs_dir.exists() and not specs_dir.is_dir():
-        raise IngestError(f"specs path {specs_dir} is not a directory")
-    if spec_path.is_symlink():
-        raise IngestError(f"spec {spec_path} is a symlink; refusing to follow it")
     if spec_path.exists():
-        if not spec_path.is_file():
-            raise IngestError(f"spec {spec_path} is not a regular file")
         existing = spec_path.read_bytes()
         if existing == content:
-            return "unchanged"
+            return
         if not refresh:
             raise IngestError(
                 f"spec {spec_path} already exists with different contents; "
@@ -164,42 +167,6 @@ def write_spec_file(spec_path: Path, content: bytes, *, refresh: bool) -> Ingest
     finally:
         with contextlib.suppress(FileNotFoundError):
             tmp_path.unlink()
-    return "written"
-
-
-def ingest_github_issue(
-    repo_id: str,
-    issue_number: int,
-    *,
-    refresh: bool = False,
-    hstack_home: Path | None = None,
-    gh_bin: str = "gh",
-) -> IngestResult:
-    if isinstance(issue_number, bool) or issue_number < 1:
-        raise IngestError(f"issue number must be a positive integer, got {issue_number!r}")
-    home = (hstack_home or default_hstack_home()).expanduser().resolve()
-    repo_cfg = resolve_repo_config(repo_id, home)
-    origin_url = read_origin_url(repo_cfg.repo_path, toolchain_path=repo_cfg.toolchain_path)
-    owner_repo = parse_github_repo(origin_url)
-    token = read_forge_token(
-        repo_cfg.forge_account, gh_bin=gh_bin, toolchain_path=repo_cfg.toolchain_path
-    )
-    issue = fetch_github_issue(
-        owner_repo,
-        issue_number,
-        token,
-        gh_bin=gh_bin,
-        toolchain_path=repo_cfg.toolchain_path,
-    )
-    work_item_id, content = render_issue_spec(issue, repo_cfg, owner_repo)
-    spec_path = home / "specs" / f"{work_item_id}.md"
-    status = write_spec_file(spec_path, content, refresh=refresh)
-    return IngestResult(
-        spec_path=spec_path,
-        work_item_id=work_item_id,
-        status=status,
-        issue=issue,
-    )
 
 
 def _format_title(title: str) -> str:

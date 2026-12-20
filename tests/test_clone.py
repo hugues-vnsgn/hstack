@@ -206,6 +206,7 @@ def world(tmp_path: Path) -> World:
             install_commands=INSTALLS,
         ),
         verification=VerificationConfig((("npm", "test"),), (), (), (), ()),
+        trusted_authors=("someone",),
     )
     return World(tmp, origin, upstream, owner, home, toolchain, counter, fail_flag, cfg)
 

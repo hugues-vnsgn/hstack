@@ -16,7 +16,6 @@ from factory.types import (
     DriverName,
     DriversConfig,
     EffortLevel,
-    IntakeConfig,
     RepoConfig,
     SandboxAllow,
     SetupConfig,
@@ -270,13 +269,11 @@ def _verification(data: Mapping[str, object]) -> VerificationConfig:
     )
 
 
-def _intake(data: Mapping[str, object], forge_account: str) -> IntakeConfig:
+def _trusted_authors(data: Mapping[str, object], forge_account: str) -> tuple[str, ...]:
     if "intake" not in data:
-        return IntakeConfig(trusted_authors=(forge_account,))
+        return (forge_account,)
     table = _sub_table(data, "intake", _INTAKE_KEYS)
-    return IntakeConfig(
-        trusted_authors=_list(table["trusted_authors"], "trusted_authors", _github_login)
-    )
+    return _list(table["trusted_authors"], "trusted_authors", _github_login)
 
 
 def load_repo_config(path: Path) -> RepoConfig:
@@ -300,7 +297,7 @@ def load_repo_config(path: Path) -> RepoConfig:
             budgets=_budgets(data),
             setup=_setup(data),
             verification=_verification(data),
-            intake=_intake(data, forge_account),
+            trusted_authors=_trusted_authors(data, forge_account),
         )
     except ConfigError as exc:
         raise ConfigError(f"{path}: {exc}") from exc

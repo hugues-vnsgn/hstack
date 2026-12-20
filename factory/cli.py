@@ -237,13 +237,10 @@ def _merge(args: argparse.Namespace, home: Path) -> int:
 
 
 def _ingest_gh(args: argparse.Namespace, home: Path) -> int:
-    result = ingest_github_issue(
-        args.repo_id,
-        args.issue_number,
-        refresh=args.refresh,
-        hstack_home=home,
+    spec_path = ingest_github_issue(
+        args.repo_id, args.issue_number, refresh=args.refresh, hstack_home=home
     )
-    print(result.spec_path)
+    print(spec_path)
     return 0
 
 

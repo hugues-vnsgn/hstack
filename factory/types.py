@@ -14,7 +14,6 @@ AttemptStatus = Literal["running", "done", "blocked", "denied", "failed", "timeo
 VerdictValue = Literal["PASS", "FAIL"]
 PendingAction = Literal["push", "pr_create", "pr_merge"]
 PrState = Literal["OPEN", "CLOSED", "MERGED"]
-IngestStatus = Literal["written", "unchanged"]
 SandboxAllow = Literal["localhost", "tmpdir_unix_sockets", "private_tmp_write", "bin_ps_no_sandbox"]
 EventKind = Literal[
     "transition",
@@ -207,11 +206,6 @@ class VerificationConfig:
 
 
 @dataclass(frozen=True, slots=True)
-class IntakeConfig:
-    trusted_authors: tuple[str, ...]
-
-
-@dataclass(frozen=True, slots=True)
 class RepoConfig:
     repo_id: str
     repo_path: Path
@@ -222,13 +216,7 @@ class RepoConfig:
     budgets: BudgetsConfig
     setup: SetupConfig
     verification: VerificationConfig
-    intake: IntakeConfig | None = None
-
-    @property
-    def trusted_authors(self) -> tuple[str, ...]:
-        if self.intake is not None:
-            return self.intake.trusted_authors
-        return (self.forge_account,)
+    trusted_authors: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -261,14 +249,6 @@ class GitHubIssue:
     html_url: str
     updated_at: str
     is_pull_request: bool
-
-
-@dataclass(frozen=True, slots=True)
-class IngestResult:
-    spec_path: Path
-    work_item_id: str
-    status: IngestStatus
-    issue: GitHubIssue
 
 
 @dataclass(frozen=True, slots=True)

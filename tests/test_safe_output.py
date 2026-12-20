@@ -217,6 +217,7 @@ def site(request: pytest.FixtureRequest, tmp_path: Path, forge: Forge) -> Site:
         budgets=BudgetsConfig(2, 30, 5.0, 120),
         setup=SetupConfig(tmp / "deps", (), ()),
         verification=VerificationConfig((("true",),), (), (), (), ()),
+        trusted_authors=("octo",),
     )
     run = RunRecord(
         run_id="run00001",

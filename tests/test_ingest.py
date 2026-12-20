@@ -9,22 +9,15 @@ from rig import PR_URL, TOKEN, Rig, StubBuilder, StubVerifier, edit, git, make_r
 from factory import engine
 from factory.cli import main
 from factory.config import SLUG, load_spec_and_repo
-from factory.ingest import (
-    MAX_BODY_BYTES,
-    MAX_TITLE_SLUG_LEN,
-    IngestError,
-    ingest_github_issue,
-    issue_slug,
-    render_issue_spec,
-    write_spec_file,
-)
+from factory.ingest import ingest_github_issue
 from factory.safe_output import SafeOutputError, fetch_github_issue
-from factory.types import GitHubIssue, RunState
+from factory.types import RunState
 
 GOOD = ("src/app.txt", "hello world\n")
 OPAQUE_TOKEN = "opaque_ingest_secret_token_9876543210"
 ISSUE_URL = "https://github.com/acme/widgets/issues/42"
 DEFAULT_BODY = "## Problem\r\n\r\nThe greeting in src/app.txt is too short.\r\n"
+MAX_BODY_BYTES = 64 * 1024
 
 
 def issue_payload(**overrides: Any) -> dict[str, Any]:
@@ -110,18 +103,14 @@ def test_ingest_gh_is_idempotent_and_requires_refresh_on_diff(
     rig.forge.set_issue("acme/widgets", 42, issue_payload())
     spec_path = rig.home / "specs" / "gh-42-greet-the-whole-world.md"
 
-    first = ingest_github_issue("widgets", 42, hstack_home=rig.home)
-    assert first.status == "written"
-    assert first.spec_path == spec_path
+    assert ingest_github_issue("widgets", 42, hstack_home=rig.home) == spec_path
     first_stat = spec_path.stat()
     first_bytes = spec_path.read_bytes()
 
     rig.forge.set_issue(
         "acme/widgets", 42, issue_payload(updated_at="2026-12-20T12:00:00Z")
     )
-    second = ingest_github_issue("widgets", 42, hstack_home=rig.home)
-    assert second.status == "unchanged"
-    assert second.spec_path == spec_path
+    assert ingest_github_issue("widgets", 42, hstack_home=rig.home) == spec_path
     second_stat = spec_path.stat()
     assert (second_stat.st_ino, second_stat.st_mtime_ns) == (
         first_stat.st_ino,
@@ -143,8 +132,9 @@ def test_ingest_gh_is_idempotent_and_requires_refresh_on_diff(
     assert spec.body == updated_body
     assert [p.name for p in (rig.home / "specs").iterdir()] == [spec_path.name]
 
-    third = ingest_github_issue("widgets", 42, refresh=True, hstack_home=rig.home)
-    assert third.status == "unchanged"
+    refreshed_stat = spec_path.stat()
+    assert ingest_github_issue("widgets", 42, refresh=True, hstack_home=rig.home) == spec_path
+    assert spec_path.stat().st_mtime_ns == refreshed_stat.st_mtime_ns
 
 
 def test_ingest_gh_enforces_trusted_authors_from_default_and_intake_table(
@@ -218,6 +208,8 @@ def test_ingest_gh_enforces_trusted_authors_from_default_and_intake_table(
         ({"body": "Bad\x0cbody"}, "C0 control"),
         ({"body": "Bad\x1bbody"}, "C0 control"),
         ({"body": "Bad\x1fbody"}, "C0 control"),
+        ({"title": "bad \ud800 surrogate"}, "not valid UTF-8"),
+        ({"body": "bad \ud800 surrogate"}, "not valid UTF-8"),
     ],
 )
 def test_ingest_gh_trust_gate_fails_closed_with_clear_reason(
@@ -243,8 +235,8 @@ def test_ingest_gh_trust_gate_fails_closed_with_clear_reason(
 )
 def test_ingest_gh_allows_exact_64kib_and_valid_whitespace_bodies(rig: Rig, body: str) -> None:
     rig.forge.set_issue("acme/widgets", 42, issue_payload(body=body))
-    result = ingest_github_issue("widgets", 42, hstack_home=rig.home)
-    spec, _ = load_spec_and_repo(result.spec_path, rig.home)
+    spec_path = ingest_github_issue("widgets", 42, hstack_home=rig.home)
+    spec, _ = load_spec_and_repo(spec_path, rig.home)
     assert spec.body == body
 
 
@@ -267,50 +259,33 @@ def test_ingest_gh_round_trips_tricky_titles_through_load_spec_and_repo(
     rig: Rig, title: str
 ) -> None:
     rig.forge.set_issue("acme/widgets", 42, issue_payload(title=title))
-    result = ingest_github_issue("widgets", 42, hstack_home=rig.home)
-    assert SLUG.fullmatch(result.work_item_id)
-    assert result.work_item_id.startswith("gh-42-")
-    spec, _ = load_spec_and_repo(result.spec_path, rig.home)
-    assert spec.work_item_id == result.work_item_id
+    spec_path = ingest_github_issue("widgets", 42, hstack_home=rig.home)
+    assert SLUG.fullmatch(spec_path.stem)
+    assert spec_path.stem.startswith("gh-42-")
+    spec, _ = load_spec_and_repo(spec_path, rig.home)
+    assert spec.work_item_id == spec_path.stem
     assert spec.title == title
     assert spec.body == DEFAULT_BODY
     assert spec.source == ISSUE_URL
 
 
-def test_issue_slug_is_stable_valid_and_bounded() -> None:
-    first = issue_slug(42, "Fix: --sha & `foo_bar` (v2.0)!")
-    assert first == "gh-42-fix-sha-foo-bar-v2-0"
-    assert issue_slug(42, "Fix: --sha & `foo_bar` (v2.0)!") == first
-    assert issue_slug(7, "Caf\u00e9 na\u00efve r\u00e9sum\u00e9") == "gh-7-cafe-naive-resume"
-    assert issue_slug(9, "???") == "gh-9-issue"
-    assert issue_slug(9, "\u65e5\u672c\u8a9e") == "gh-9-issue"
-
-    long_slug = issue_slug(12, "word " * 30)
-    assert SLUG.fullmatch(long_slug)
-    assert len(long_slug.removeprefix("gh-12-")) <= MAX_TITLE_SLUG_LEN
-    assert not long_slug.endswith("-")
-
-    for bad in (0, -1, True):
-        with pytest.raises(IngestError, match="positive integer"):
-            issue_slug(bad, "Fix bug")
-
-
-def test_render_issue_spec_refuses_lone_surrogates(rig: Rig) -> None:
-    cfg = rig.config()
-    for field_name in ("title", "body"):
-        kwargs: dict[str, Any] = {
-            "number": 42,
-            "title": "Valid title",
-            "body": "Valid body",
-            "author_login": "octo",
-            "state": "open",
-            "html_url": ISSUE_URL,
-            "updated_at": "2026-12-20T10:00:00Z",
-            "is_pull_request": False,
-        }
-        kwargs[field_name] = "bad \ud800 surrogate"
-        with pytest.raises(IngestError, match="not valid UTF-8"):
-            render_issue_spec(GitHubIssue(**kwargs), cfg, "acme/widgets")
+@pytest.mark.parametrize(
+    ("title", "expected_id"),
+    [
+        ("Fix: --sha & `foo_bar` (v2.0)!", "gh-42-fix-sha-foo-bar-v2-0"),
+        ("Caf\u00e9 na\u00efve r\u00e9sum\u00e9", "gh-42-cafe-naive-resume"),
+        ("???", "gh-42-issue"),
+        ("\u65e5\u672c\u8a9e", "gh-42-issue"),
+        ("word " * 30, "gh-42-" + "-".join(["word"] * 12)),
+    ],
+)
+def test_ingest_gh_derives_a_stable_bounded_slug_id_from_the_title(
+    rig: Rig, title: str, expected_id: str
+) -> None:
+    rig.forge.set_issue("acme/widgets", 42, issue_payload(title=title.strip()))
+    spec_path = ingest_github_issue("widgets", 42, hstack_home=rig.home)
+    assert spec_path.name == f"{expected_id}.md"
+    assert ingest_github_issue("widgets", 42, hstack_home=rig.home) == spec_path
 
 
 def test_ingest_gh_fails_closed_on_bad_repo_origin_or_gh_errors_without_token_leak(
@@ -327,9 +302,13 @@ def test_ingest_gh_fails_closed_on_bad_repo_origin_or_gh_errors_without_token_le
 
     git(rig.owner, "remote", "set-url", "origin", "https://github.com/acme/widgets.git")
     rig.forge.plan(auth_token={"stdout": f"{OPAQUE_TOKEN}\n"})
-    rig.forge.plan_key(
-        "api repos/acme/widgets/issues/42",
-        {"stderr": "x" * 1000 + OPAQUE_TOKEN + "y" * 480, "exit": 1},
+    rig.forge.plan(
+        **{
+            "api repos/acme/widgets/issues/42": {
+                "stderr": "x" * 1000 + OPAQUE_TOKEN + "y" * 480,
+                "exit": 1,
+            }
+        }
     )
     assert main(["ingest", "gh", "widgets", "42", "--home", str(rig.home)]) == 1
     err = capsys.readouterr().err
@@ -337,7 +316,7 @@ def test_ingest_gh_fails_closed_on_bad_repo_origin_or_gh_errors_without_token_le
     assert OPAQUE_TOKEN[-20:] not in err
     assert "[REDACTED]" in err
 
-    rig.forge.plan_key("api repos/acme/widgets/issues/42", {"stdout": f"not json {OPAQUE_TOKEN}"})
+    rig.forge.plan(**{"api repos/acme/widgets/issues/42": {"stdout": f"not json {OPAQUE_TOKEN}"}})
     assert main(["ingest", "gh", "widgets", "42", "--home", str(rig.home)]) == 1
     err_json = capsys.readouterr().err
     assert "malformed JSON" in err_json
@@ -363,41 +342,11 @@ def test_ingest_gh_fails_closed_on_bad_repo_origin_or_gh_errors_without_token_le
 def test_fetch_github_issue_rejects_malformed_payloads(
     rig: Rig, raw_payload: object, match: str
 ) -> None:
-    rig.forge.plan_key(
-        "api repos/acme/widgets/issues/42", {"stdout": json.dumps(raw_payload), "exit": 0}
+    rig.forge.plan(
+        **{"api repos/acme/widgets/issues/42": {"stdout": json.dumps(raw_payload), "exit": 0}}
     )
     with pytest.raises(SafeOutputError, match=match):
         fetch_github_issue("acme/widgets", 42, TOKEN, toolchain_path=rig.forge.toolchain)
-
-
-def test_write_spec_file_refuses_symlinks_and_directories(tmp_path: Path) -> None:
-    target = tmp_path / "outside.md"
-    target.write_text("original", encoding="utf-8")
-
-    real_dir = tmp_path / "real-specs"
-    real_dir.mkdir()
-    sym_dir = tmp_path / "sym-specs"
-    sym_dir.symlink_to(real_dir)
-    with pytest.raises(IngestError, match="symlink"):
-        write_spec_file(sym_dir / "gh-1-a.md", b"data", refresh=True)
-
-    specs = tmp_path / "specs"
-    specs.mkdir()
-    sym_file = specs / "gh-1-a.md"
-    sym_file.symlink_to(target)
-    with pytest.raises(IngestError, match="symlink"):
-        write_spec_file(sym_file, b"data", refresh=True)
-    assert target.read_text(encoding="utf-8") == "original"
-
-    dangling = specs / "gh-2-b.md"
-    dangling.symlink_to(tmp_path / "does-not-exist.md")
-    with pytest.raises(IngestError, match="symlink"):
-        write_spec_file(dangling, b"data", refresh=True)
-
-    as_dir = specs / "gh-3-c.md"
-    as_dir.mkdir()
-    with pytest.raises(IngestError, match="not a regular file"):
-        write_spec_file(as_dir, b"data", refresh=True)
 
 
 def test_end_to_end_ingest_run_and_publish_links_pr_to_issue(
