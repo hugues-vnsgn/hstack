@@ -683,6 +683,10 @@ def test_builder_brief_carries_rules_and_feedback(rig: Rig) -> None:
     first = build_builder_brief(spec)
     assert first.startswith("# Greet the whole world\n")
     assert "The greeting in src/app.txt is too short." in first
+    assert (
+        "- You have no shell. Use only built-in file read, edit, write, directory listing and "
+        "search tools inside this checkout; never run shell commands." in first
+    )
     assert "Protected paths this work item may change: `config/**`." in first
     assert "## Fix round" not in first
     again = build_builder_brief(spec, feedback="Tier 1 failed: boom")

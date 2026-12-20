@@ -143,7 +143,8 @@ def build_builder_brief(spec: WorkItemSpec, *, feedback: str | None = None) -> s
         "",
         "## Rules",
         "",
-        "- You have no shell. Use only Read, Edit, Write, Glob and Grep inside this checkout.",
+        "- You have no shell. Use only built-in file read, edit, write, directory listing and "
+        "search tools inside this checkout; never run shell commands.",
         "- Do not commit, push or touch `.git/`. The Control Plane commits your edits.",
         "- Do not change lockfiles, protected paths, existing files under `tests/` or "
         "`package.json` scripts. The Diff Gate rejects such a diff before any check runs.",

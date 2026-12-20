@@ -69,6 +69,7 @@ _AGY_QUOTA_GROUPS: Mapping[Vendor, str] = MappingProxyType(
         "anthropic": "Claude and GPT models",
     }
 )
+_AGY_BUILDER_SETTINGS_JSON = '{"permissions":{"deny":["command(*)"]}}'
 _SYSTEM_PATH = ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
 _BUDGET_SUBTYPES = frozenset({"error_max_budget_usd", "error_max_turns"})
 _BUDGET_RE = re.compile(r"(?i)max[_ -]?budget|budget (?:limit )?(?:exceeded|reached)")
@@ -926,6 +927,8 @@ def _agy_builder_command(binary: str, request: BuilderRequest, model_id: str) ->
         model_id,
         "--mode",
         "accept-edits",
+        "--settings",
+        _AGY_BUILDER_SETTINGS_JSON,
         "--disable-slash-commands",
         "--output-format",
         "stream-json",
