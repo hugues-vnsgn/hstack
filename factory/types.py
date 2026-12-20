@@ -12,6 +12,7 @@ AttemptRole = Literal["builder", "verifier"]
 AttemptStatus = Literal["running", "done", "blocked", "denied", "failed", "timeout"]
 VerdictValue = Literal["PASS", "FAIL"]
 PendingAction = Literal["push", "pr_create", "pr_merge"]
+PrState = Literal["OPEN", "CLOSED", "MERGED"]
 SandboxAllow = Literal["localhost", "tmpdir_unix_sockets", "private_tmp_write", "bin_ps_no_sandbox"]
 EventKind = Literal[
     "transition",
@@ -322,3 +323,32 @@ class PublishResult:
     pr_url: str
     head_sha: str
     branch_name: str
+
+
+@dataclass(frozen=True, slots=True)
+class MergeResult:
+    pr_number: int
+    pr_url: str
+    head_sha: str
+    branch_name: str
+
+
+@dataclass(frozen=True, slots=True)
+class PrInfo:
+    number: int
+    url: str
+    state: PrState
+    head_ref_oid: str
+
+
+@dataclass(frozen=True, slots=True)
+class DoctorCheck:
+    name: str
+    passed: bool
+    detail: str
+
+
+@dataclass(frozen=True, slots=True)
+class DoctorReport:
+    passed: bool
+    checks: tuple[DoctorCheck, ...]

@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import shutil
@@ -8,7 +9,15 @@ from pathlib import Path
 from factory.clone import CloneError, branch_sha, push_branch, read_origin_url, require_branch
 from factory.drivers import redact_secrets
 from factory.store import pr_draft_problem
-from factory.types import PublishResult, RepoConfig, RunRecord, RunState
+from factory.types import (
+    MergeResult,
+    PrInfo,
+    PrState,
+    PublishResult,
+    RepoConfig,
+    RunRecord,
+    RunState,
+)
 
 SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _LOGIN = r"[A-Za-z0-9][A-Za-z0-9-]{0,38}"
@@ -17,6 +26,7 @@ _GITHUB_REMOTE = re.compile(
     r"(?P<repo>[A-Za-z0-9._-]{1,100}?)(?:\.git)?/?"
 )
 _PR_URL = re.compile(r"https://github\.com/(?P<repo>[^/\s]+/[^/\s]+)/pull/(?P<number>[1-9][0-9]*)")
+_PR_STATES: dict[str, PrState] = {"OPEN": "OPEN", "MERGED": "MERGED", "CLOSED": "CLOSED"}
 _SYSTEM_PATH = ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
 _GH_PASSTHROUGH = ("HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL")
 _GH_AUTH_CONFIG = ("XDG_CONFIG_HOME", "GH_CONFIG_DIR")
@@ -28,6 +38,20 @@ _TAIL_CHARS = 500
 
 class SafeOutputError(RuntimeError):
     pass
+
+
+class SafeOutputUnknownError(SafeOutputError):
+    pass
+
+
+class PrDriftedError(SafeOutputError):
+    def __init__(self, expected_sha: str, actual_sha: str, message: str | None = None) -> None:
+        self.expected_sha = expected_sha
+        self.actual_sha = actual_sha
+        super().__init__(
+            message
+            or f"PR head commit is {actual_sha}, expected {expected_sha}; refusing due to drift"
+        )
 
 
 def parse_github_repo(origin_url: str) -> str:
@@ -75,16 +99,14 @@ def read_forge_token(
     return token
 
 
-def publish_run(
+def verify_publish_preconditions(
     run: RunRecord,
     repo_cfg: RepoConfig,
     cp_mirror: Path,
     expected_sha: str,
     pr_title: str,
     pr_body: str,
-    *,
-    gh_bin: str = "gh",
-) -> PublishResult:
+) -> str:
     head_sha = check_publishable(run, expected_sha)
     if run.repo_id != repo_cfg.repo_id:
         raise SafeOutputError(
@@ -105,21 +127,57 @@ def publish_run(
             f"mirror refs/heads/{run.branch_name} is {mirror_sha}, not {head_sha}; "
             "refusing to publish a drifted branch"
         )
-    owner_repo = parse_github_repo(origin_url)
-    token = read_forge_token(repo_cfg.forge_account, gh_bin=gh_bin, toolchain_path=toolchain)
+    return parse_github_repo(origin_url)
+
+
+def push_verified_branch(
+    run: RunRecord,
+    repo_cfg: RepoConfig,
+    cp_mirror: Path,
+    expected_sha: str,
+    owner_repo: str,
+    token: str,
+) -> None:
+    head_sha = check_publishable(run, expected_sha)
+    _check_repo(run, repo_cfg)
+    verified_repo = _require_owner_repo(owner_repo)
+    _require_token(token)
+    _require_branch(run.branch_name, repo_cfg.toolchain_path)
     try:
         push_branch(
             cp_mirror,
             head_sha,
             run.branch_name,
-            f"https://github.com/{owner_repo}.git",
+            f"https://github.com/{verified_repo}.git",
             token,
-            toolchain_path=toolchain,
+            toolchain_path=repo_cfg.toolchain_path,
         )
     except CloneError as exc:
-        raise SafeOutputError(
+        raise SafeOutputUnknownError(
             f"push of {run.branch_name} failed: {_scrub(str(exc), token)}"
         ) from None
+
+
+def open_verified_pr(
+    run: RunRecord,
+    repo_cfg: RepoConfig,
+    expected_sha: str,
+    owner_repo: str,
+    pr_title: str,
+    pr_body: str,
+    token: str,
+    *,
+    gh_bin: str = "gh",
+) -> PublishResult:
+    head_sha = check_publishable(run, expected_sha)
+    _check_repo(run, repo_cfg)
+    verified_repo = _require_owner_repo(owner_repo)
+    _require_token(token)
+    _require_branch(run.base_branch, repo_cfg.toolchain_path)
+    _require_branch(run.branch_name, repo_cfg.toolchain_path)
+    problem = pr_draft_problem(pr_title, pr_body)
+    if problem is not None:
+        raise SafeOutputError(f"run {run.run_id} PR draft {problem}; refusing to publish")
     with tempfile.TemporaryDirectory(prefix="hstack-pr-") as scratch:
         body_file = Path(scratch) / "body.md"
         fd = os.open(body_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -130,25 +188,343 @@ def publish_run(
                 gh_bin,
                 "pr",
                 "create",
-                f"--repo={owner_repo}",
+                f"--repo={verified_repo}",
                 f"--base={run.base_branch}",
                 f"--head={run.branch_name}",
                 f"--title={pr_title}",
                 f"--body-file={body_file}",
             ],
-            toolchain,
+            repo_cfg.toolchain_path,
+            token=token,
+            cwd=Path(scratch),
+            write=True,
+        )
+    if proc.returncode != 0:
+        raise SafeOutputUnknownError(
+            f"gh pr create failed with exit {proc.returncode}: "
+            f"{_tail(proc.stderr or proc.stdout, token)}"
+        )
+    number, url = _pr_url(proc.stdout.decode("utf-8", errors="replace"), verified_repo, token)
+    return PublishResult(
+        pr_number=number, pr_url=url, head_sha=head_sha, branch_name=run.branch_name
+    )
+
+
+def publish_run(
+    run: RunRecord,
+    repo_cfg: RepoConfig,
+    cp_mirror: Path,
+    expected_sha: str,
+    pr_title: str,
+    pr_body: str,
+    *,
+    gh_bin: str = "gh",
+) -> PublishResult:
+    owner_repo = verify_publish_preconditions(
+        run, repo_cfg, cp_mirror, expected_sha, pr_title, pr_body
+    )
+    token = read_forge_token(
+        repo_cfg.forge_account, gh_bin=gh_bin, toolchain_path=repo_cfg.toolchain_path
+    )
+    push_verified_branch(run, repo_cfg, cp_mirror, expected_sha, owner_repo, token)
+    return open_verified_pr(
+        run, repo_cfg, expected_sha, owner_repo, pr_title, pr_body, token, gh_bin=gh_bin
+    )
+
+
+def find_pr_for_branch(
+    owner_repo: str,
+    branch_name: str,
+    token: str,
+    *,
+    gh_bin: str = "gh",
+    toolchain_path: Path | None = None,
+) -> PrInfo | None:
+    verified_repo = _require_owner_repo(owner_repo)
+    _require_token(token)
+    try:
+        require_branch(branch_name, toolchain_path)
+    except CloneError as exc:
+        raise SafeOutputError(str(exc)) from exc
+    with tempfile.TemporaryDirectory(prefix="hstack-gh-") as scratch:
+        proc = _run_gh(
+            [
+                gh_bin,
+                "pr",
+                "list",
+                f"--repo={verified_repo}",
+                f"--head={branch_name}",
+                "--state=all",
+                "--json=number,url,state,headRefOid",
+            ],
+            toolchain_path,
             token=token,
             cwd=Path(scratch),
         )
     if proc.returncode != 0:
         raise SafeOutputError(
-            f"gh pr create failed with exit {proc.returncode}: "
+            f"gh pr list failed with exit {proc.returncode}: "
             f"{_tail(proc.stderr or proc.stdout, token)}"
         )
-    number, url = _pr_url(proc.stdout.decode("utf-8", errors="replace"), owner_repo, token)
-    return PublishResult(
-        pr_number=number, pr_url=url, head_sha=head_sha, branch_name=run.branch_name
+    raw = _parse_gh_json(proc.stdout, "gh pr list", token)
+    if not isinstance(raw, list):
+        raise SafeOutputError("gh pr list returned non-array JSON")
+    if not raw:
+        return None
+    if len(raw) > 1:
+        raise SafeOutputError(
+            f"gh pr list returned {len(raw)} pull requests for branch {branch_name}; "
+            "refusing to guess"
+        )
+    return _parse_pr_info(raw[0], verified_repo, "gh pr list", token)
+
+
+def inspect_pr(
+    owner_repo: str,
+    pr_number: int,
+    token: str,
+    *,
+    gh_bin: str = "gh",
+    toolchain_path: Path | None = None,
+) -> PrInfo:
+    verified_repo = _require_owner_repo(owner_repo)
+    _require_pr_number(pr_number)
+    _require_token(token)
+    with tempfile.TemporaryDirectory(prefix="hstack-gh-") as scratch:
+        proc = _run_gh(
+            [
+                gh_bin,
+                "pr",
+                "view",
+                str(pr_number),
+                f"--repo={verified_repo}",
+                "--json=number,url,state,headRefOid",
+            ],
+            toolchain_path,
+            token=token,
+            cwd=Path(scratch),
+        )
+    if proc.returncode != 0:
+        raise SafeOutputError(
+            f"gh pr view failed with exit {proc.returncode}: "
+            f"{_tail(proc.stderr or proc.stdout, token)}"
+        )
+    raw = _parse_gh_json(proc.stdout, "gh pr view", token)
+    info = _parse_pr_info(raw, verified_repo, "gh pr view", token)
+    if info.number != pr_number:
+        raise SafeOutputError(f"gh pr view returned PR #{info.number}, expected #{pr_number}")
+    return info
+
+
+def check_pr_checks(
+    owner_repo: str,
+    pr_number: int,
+    token: str,
+    *,
+    gh_bin: str = "gh",
+    toolchain_path: Path | None = None,
+) -> None:
+    verified_repo = _require_owner_repo(owner_repo)
+    _require_pr_number(pr_number)
+    _require_token(token)
+    with tempfile.TemporaryDirectory(prefix="hstack-gh-") as scratch:
+        proc = _run_gh(
+            [
+                gh_bin,
+                "pr",
+                "checks",
+                str(pr_number),
+                f"--repo={verified_repo}",
+            ],
+            toolchain_path,
+            token=token,
+            cwd=Path(scratch),
+        )
+    if proc.returncode != 0:
+        raise SafeOutputError(
+            f"gh pr checks failed with exit {proc.returncode}: "
+            f"{_tail(proc.stderr or proc.stdout, token)}"
+        )
+
+
+def verify_merge_preconditions(
+    run: RunRecord,
+    repo_cfg: RepoConfig,
+    cp_mirror: Path,
+    expected_sha: str,
+) -> str:
+    if not SHA.fullmatch(expected_sha):
+        raise SafeOutputError(f"--sha {expected_sha!r} is not a full lowercase hex commit sha")
+    if run.state is not RunState.PR_OPENED:
+        raise SafeOutputError(f"run {run.run_id} is {run.state}, not PR_OPENED; refusing to merge")
+    if run.pr_number is None or run.pr_url is None:
+        raise SafeOutputError(f"run {run.run_id} has no pull request recorded; refusing to merge")
+    _require_pr_number(run.pr_number)
+    if run.head_sha is None or run.head_sha != expected_sha:
+        raise SafeOutputError(
+            f"--sha {expected_sha} does not match run {run.run_id} head_sha {run.head_sha}"
+        )
+    if run.repo_id != repo_cfg.repo_id:
+        raise SafeOutputError(
+            f"run {run.run_id} belongs to repo {run.repo_id}, not {repo_cfg.repo_id}"
+        )
+    try:
+        origin_url = read_origin_url(cp_mirror, toolchain_path=repo_cfg.toolchain_path)
+    except CloneError as exc:
+        raise SafeOutputError(f"refusing to merge run {run.run_id}: {exc}") from exc
+    return parse_github_repo(origin_url)
+
+
+def execute_pr_merge(
+    owner_repo: str,
+    pr_number: int,
+    expected_sha: str,
+    branch_name: str,
+    pr_url: str,
+    token: str,
+    *,
+    gh_bin: str = "gh",
+    toolchain_path: Path | None = None,
+) -> MergeResult:
+    verified_repo = _require_owner_repo(owner_repo)
+    _require_pr_number(pr_number)
+    if not SHA.fullmatch(expected_sha):
+        raise SafeOutputError(f"--sha {expected_sha!r} is not a full lowercase hex commit sha")
+    _require_token(token)
+    with tempfile.TemporaryDirectory(prefix="hstack-gh-") as scratch:
+        proc = _run_gh(
+            [
+                gh_bin,
+                "pr",
+                "merge",
+                str(pr_number),
+                f"--repo={verified_repo}",
+                "--squash",
+                f"--match-head-commit={expected_sha}",
+            ],
+            toolchain_path,
+            token=token,
+            cwd=Path(scratch),
+            write=True,
+        )
+    if proc.returncode != 0:
+        raise SafeOutputUnknownError(
+            f"gh pr merge failed with exit {proc.returncode}: "
+            f"{_tail(proc.stderr or proc.stdout, token)}"
+        )
+    return MergeResult(
+        pr_number=pr_number,
+        pr_url=pr_url,
+        head_sha=expected_sha,
+        branch_name=branch_name,
     )
+
+
+def merge_pr(
+    run: RunRecord,
+    repo_cfg: RepoConfig,
+    cp_mirror: Path,
+    expected_sha: str,
+    *,
+    gh_bin: str = "gh",
+) -> MergeResult:
+    owner_repo = verify_merge_preconditions(run, repo_cfg, cp_mirror, expected_sha)
+    assert run.pr_number is not None
+    toolchain = repo_cfg.toolchain_path
+    token = read_forge_token(repo_cfg.forge_account, gh_bin=gh_bin, toolchain_path=toolchain)
+    info = inspect_pr(
+        owner_repo, run.pr_number, token, gh_bin=gh_bin, toolchain_path=toolchain
+    )
+    if info.head_ref_oid != expected_sha:
+        raise PrDriftedError(expected_sha, info.head_ref_oid)
+    if info.state == "MERGED":
+        return MergeResult(
+            pr_number=run.pr_number,
+            pr_url=info.url,
+            head_sha=expected_sha,
+            branch_name=run.branch_name,
+        )
+    if info.state != "OPEN":
+        raise SafeOutputError(f"PR #{run.pr_number} is {info.state} without merging")
+    check_pr_checks(owner_repo, run.pr_number, token, gh_bin=gh_bin, toolchain_path=toolchain)
+    return execute_pr_merge(
+        owner_repo,
+        run.pr_number,
+        expected_sha,
+        run.branch_name,
+        info.url,
+        token,
+        gh_bin=gh_bin,
+        toolchain_path=toolchain,
+    )
+
+
+def _check_repo(run: RunRecord, repo_cfg: RepoConfig) -> None:
+    if run.repo_id != repo_cfg.repo_id:
+        raise SafeOutputError(
+            f"run {run.run_id} belongs to repo {run.repo_id}, not {repo_cfg.repo_id}"
+        )
+
+
+def _require_branch(branch_name: str, toolchain_path: Path | None) -> None:
+    try:
+        require_branch(branch_name, toolchain_path)
+    except CloneError as exc:
+        raise SafeOutputError(str(exc)) from exc
+
+
+def _require_owner_repo(owner_repo: str) -> str:
+    if not owner_repo or owner_repo.startswith("-") or owner_repo.count("/") != 1:
+        raise SafeOutputError(f"invalid GitHub repo {redact_secrets(owner_repo)!r}")
+    return parse_github_repo(f"https://github.com/{owner_repo}")
+
+
+def _require_pr_number(pr_number: int) -> int:
+    if isinstance(pr_number, bool) or pr_number < 1:
+        raise SafeOutputError(f"invalid PR number {pr_number!r}")
+    return pr_number
+
+
+def _require_token(token: str) -> str:
+    if not token or token != token.strip() or any(ch in token for ch in _TOKEN_FORBIDDEN):
+        raise SafeOutputError("forge token must be non-empty and single-line")
+    return token
+
+
+def _parse_gh_json(stdout: bytes, what: str, token: str) -> object:
+    text = stdout.decode("utf-8", errors="replace")
+    try:
+        return json.loads(text)
+    except ValueError:
+        raise SafeOutputError(
+            f"{what} returned malformed JSON: {_scrub(text, token).strip()[-_TAIL_CHARS:]}"
+        ) from None
+
+
+def _parse_pr_info(raw: object, owner_repo: str, what: str, token: str) -> PrInfo:
+    if not isinstance(raw, dict):
+        raise SafeOutputError(f"{what} returned non-object PR payload")
+    number = raw.get("number")
+    url = raw.get("url")
+    state = raw.get("state")
+    head_ref_oid = raw.get("headRefOid")
+    if not isinstance(number, int) or isinstance(number, bool) or number < 1:
+        raise SafeOutputError(f"{what} returned invalid PR number {_scrub(repr(number), token)}")
+    if not isinstance(url, str):
+        raise SafeOutputError(f"{what} returned invalid PR URL")
+    match = _PR_URL.fullmatch(url)
+    if not match or match["repo"].lower() != owner_repo.lower() or int(match["number"]) != number:
+        raise SafeOutputError(
+            f"{what} returned PR URL {_scrub(url, token)!r} not matching {owner_repo}#{number}"
+        )
+    pr_state = _PR_STATES.get(state) if isinstance(state, str) else None
+    if pr_state is None:
+        raise SafeOutputError(f"{what} returned invalid PR state {_scrub(repr(state), token)}")
+    if not isinstance(head_ref_oid, str) or not SHA.fullmatch(head_ref_oid):
+        raise SafeOutputError(
+            f"{what} returned invalid headRefOid {_scrub(repr(head_ref_oid), token)}"
+        )
+    return PrInfo(number=number, url=url, state=pr_state, head_ref_oid=head_ref_oid)
 
 
 def _pr_url(stdout: str, owner_repo: str, token: str) -> tuple[int, str]:
@@ -157,7 +533,9 @@ def _pr_url(stdout: str, owner_repo: str, token: str) -> tuple[int, str]:
         if match and match["repo"].lower() == owner_repo.lower():
             return int(match["number"]), match[0]
     printed = _scrub(stdout, token)[-_TAIL_CHARS:]
-    raise SafeOutputError(f"gh pr create printed no {owner_repo} pull request URL: {printed}")
+    raise SafeOutputUnknownError(
+        f"gh pr create printed no {owner_repo} pull request URL: {printed}"
+    )
 
 
 def _gh_env(toolchain_path: Path | None, token: str | None) -> dict[str, str]:
@@ -182,13 +560,18 @@ def _gh_env(toolchain_path: Path | None, token: str | None) -> dict[str, str]:
 
 
 def _run_gh(
-    argv: list[str], toolchain_path: Path | None, *, token: str | None, cwd: Path | None
+    argv: list[str],
+    toolchain_path: Path | None,
+    *,
+    token: str | None,
+    cwd: Path | None,
+    write: bool = False,
 ) -> subprocess.CompletedProcess[bytes]:
     env = _gh_env(toolchain_path, token)
     binary = shutil.which(argv[0], path=env["PATH"])
     if binary is None:
         raise SafeOutputError(f"{argv[0]} not found on PATH {env['PATH']}")
-    what = f"gh {argv[1]} {argv[2]}"
+    what = " ".join(["gh", *argv[1:3]])
     try:
         return subprocess.run(
             [binary, *argv[1:]],
@@ -200,7 +583,8 @@ def _run_gh(
             check=False,
         )
     except subprocess.TimeoutExpired:
-        raise SafeOutputError(f"{what} timed out after {_GH_TIMEOUT_S}s") from None
+        error_type = SafeOutputUnknownError if write else SafeOutputError
+        raise error_type(f"{what} timed out after {_GH_TIMEOUT_S}s") from None
     except (OSError, ValueError) as exc:
         raise SafeOutputError(f"cannot start {what}: {_scrub(str(exc), token)}") from None
 

@@ -771,11 +771,32 @@ class SqliteRunStore(_StoreBase):
             db.execute(_UPDATE_ATTEMPT, (*_row(attempt)[2:], run_id, attempt_id))
         return attempt
 
+    def check_health(self) -> tuple[str, int]:
+        if self._ledger_exists():
+            with self._connect() as db:
+                (mode,) = db.execute("PRAGMA journal_mode").fetchone()
+                (fk,) = db.execute("PRAGMA foreign_keys").fetchone()
+            return str(mode), int(fk)
+        probe_parent = self.home if self.home.is_dir() else None
+        try:
+            with tempfile.TemporaryDirectory(prefix=".ledger-check-", dir=probe_parent) as scratch:
+                probe = SqliteRunStore(Path(scratch))
+                probe._ensure_ledger()
+                with probe._connect() as db:
+                    (mode,) = db.execute("PRAGMA journal_mode").fetchone()
+                    (fk,) = db.execute("PRAGMA foreign_keys").fetchone()
+                return str(mode), int(fk)
+        except OSError as exc:
+            raise StoreError(f"cannot verify ledger under {self.home}: {exc}") from exc
+
     def _import(self, docs: Iterable[_Doc]) -> int:
+        batch = tuple(docs)
+        if not batch:
+            return 0
         imported = 0
         self._ensure_ledger()
         with self._write() as db:
-            for doc in docs:
+            for doc in batch:
                 if db.execute(_INSERT_RUN, _row(doc.run)).rowcount == 0:
                     continue
                 db.executemany(_INSERT_ATTEMPT, [_row(attempt) for attempt in doc.attempts])
@@ -967,7 +988,12 @@ def _immediate(db: sqlite3.Connection) -> Iterator[None]:
 
 
 def _schema(db: sqlite3.Connection) -> frozenset[tuple[object, ...]]:
-    return frozenset(db.execute("SELECT type, name, tbl_name, sql FROM sqlite_schema").fetchall())
+    return frozenset(
+        db.execute(
+            "SELECT type, name, tbl_name, sql FROM sqlite_schema "
+            "WHERE name NOT LIKE 'sqlite_stat%'"
+        ).fetchall()
+    )
 
 
 @cache

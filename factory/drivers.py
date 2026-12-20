@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import IO, Literal, Protocol
@@ -391,6 +391,33 @@ def _feed(stream: IO[bytes], data: bytes) -> None:
     threading.Thread(target=write, daemon=True).start()
 
 
+_STOP_SIGNALS: tuple[int, ...] = tuple(
+    getattr(signal, name) for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name)
+)
+
+
+@contextlib.contextmanager
+def _stop_signals() -> Iterator[None]:
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    saved: list[int] = []
+
+    def raise_stopped(signum: int, _: object) -> None:
+        signal.signal(signum, signal.SIG_DFL)
+        raise SystemExit(128 + signum)
+
+    for signum in _STOP_SIGNALS:
+        if signal.getsignal(signum) is signal.SIG_DFL:
+            signal.signal(signum, raise_stopped)
+            saved.append(signum)
+    try:
+        yield
+    finally:
+        for signum in saved:
+            signal.signal(signum, signal.SIG_DFL)
+
+
 def _run_process(
     argv: Sequence[str],
     *,
@@ -401,37 +428,38 @@ def _run_process(
     record: Path | None = None,
 ) -> _Exit:
     started = time.monotonic()
-    proc = subprocess.Popen(
-        list(argv),
-        cwd=cwd,
-        env=dict(env),
-        stdin=subprocess.DEVNULL if stdin_data is None else subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        bufsize=0,
-        start_new_session=True,
-    )
-    assert proc.stdout is not None and proc.stderr is not None
-    out: list[bytes] = []
-    err: list[bytes] = []
-    pumps: list[threading.Thread] = []
-    code: int | None = None
-    try:
-        pumps += [_pump(proc.stdout, out), _pump(proc.stderr, err)]
-        if stdin_data is not None:
-            assert proc.stdin is not None
-            _feed(proc.stdin, stdin_data)
-        if record is not None:
-            child = {"pid": proc.pid, "cli": Path(argv[0]).name, "started": time.time()}
-            _write_atomic(record, json.dumps(child) + "\n")
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            code = proc.wait(timeout=timeout_s)
-    finally:
-        _kill_group(proc)
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            proc.wait(timeout=DRAIN_S)
-        if record is not None:
-            record.unlink(missing_ok=True)
+    with _stop_signals():
+        proc = subprocess.Popen(
+            list(argv),
+            cwd=cwd,
+            env=dict(env),
+            stdin=subprocess.DEVNULL if stdin_data is None else subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            bufsize=0,
+            start_new_session=True,
+        )
+        assert proc.stdout is not None and proc.stderr is not None
+        out: list[bytes] = []
+        err: list[bytes] = []
+        pumps: list[threading.Thread] = []
+        code: int | None = None
+        try:
+            pumps += [_pump(proc.stdout, out), _pump(proc.stderr, err)]
+            if stdin_data is not None:
+                assert proc.stdin is not None
+                _feed(proc.stdin, stdin_data)
+            if record is not None:
+                child = {"pid": proc.pid, "cli": Path(argv[0]).name, "started": time.time()}
+                _write_atomic(record, json.dumps(child) + "\n")
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                code = proc.wait(timeout=timeout_s)
+        finally:
+            _kill_group(proc)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                proc.wait(timeout=DRAIN_S)
+            if record is not None:
+                record.unlink(missing_ok=True)
     drain_deadline = time.monotonic() + DRAIN_S
     for pump in pumps:
         pump.join(timeout=max(0.0, drain_deadline - time.monotonic()))
@@ -896,15 +924,21 @@ def _classify_agy(
     )
     listed = _denials((final or {}).get("denied_actions"), ("action", "tool_name"))
     stderr_denied = ("stderr: auto-denied",) if "auto-denied" in stderr.lower() else ()
-    init_event = next((o for o in objects if o.get("event") == "init"), None)
-    init = (init_event or {}).get("init")
-    expanded = init.get("expanded_commands") if isinstance(init, dict) else None
-    commands = list(expanded) if isinstance(expanded, list) else []
-    planned = _PLAN_COMMAND in commands
-    if planned:
-        commands.remove(_PLAN_COMMAND)
-    injected = tuple(f"slash-command: {_denial(command, ('name',))}" for command in commands)
-    denials = (*(listed or ()), *stderr_denied, *injected)
+    init_events = [o for o in objects if o.get("event") == "init"]
+    missing_plan = False
+    injected_commands: list[str] = []
+    for event in init_events:
+        init = event.get("init")
+        expanded = init.get("expanded_commands") if isinstance(init, dict) else None
+        commands = list(expanded) if isinstance(expanded, list) else []
+        if _PLAN_COMMAND not in commands:
+            missing_plan = True
+        else:
+            commands.remove(_PLAN_COMMAND)
+        injected_commands.extend(
+            f"slash-command: {_denial(command, ('name',))}" for command in commands
+        )
+    denials = (*(listed or ()), *stderr_denied, *injected_commands)
 
     def result(
         status: AttemptStatus,
@@ -927,7 +961,7 @@ def _classify_agy(
         return result("timeout", f"agy did not exit within {duration_s:.1f}s")
     if "--mode plan has no effect" in stderr.lower():
         return result("failed", "agy ignored --mode plan")
-    if init_event is not None and not planned:
+    if missing_plan:
         return result("failed", "agy did not activate plan mode")
     if denials:
         return result("denied", "agy plan mode denied: " + ", ".join(denials))
