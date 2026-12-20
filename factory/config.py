@@ -315,9 +315,11 @@ def _holdout_set(root: Path, name: str) -> HoldoutSet:
         raise ConfigError("files and commands must each list at least one entry")
     folded = [PurePosixPath(path.casefold()) for path in paths]
     parents = {parent for path in folded for parent in path.parents}
+    spelled = {parent for path in paths for parent in PurePosixPath(path).parents}
     if (
         len(set(folded)) != len(folded)
         or parents & set(folded)
+        or len(spelled) != len({PurePosixPath(str(parent).casefold()) for parent in spelled})
         or any(".git" in path.parts for path in folded)
     ):
         raise ConfigError("files overlap each other or reach into .git/")

@@ -4,6 +4,7 @@ import os
 import shutil
 import tempfile
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -28,6 +29,7 @@ from factory.engine import (
     build_override_pr_draft,
     build_pr_draft,
     build_verifier_brief,
+    override_verifier,
     resume_run,
     run_work_item,
 )
@@ -223,7 +225,35 @@ def _plant_symlinked_parent(request: BuilderRequest) -> BuilderResult:
     return built(request)
 
 
-@pytest.mark.parametrize("plant", [_plant_file, _plant_symlinked_parent])
+def _plant_case_folded_parent(request: BuilderRequest) -> BuilderResult:
+    write(request.cwd, GOOD[0], GOOD[1])
+    write(request.cwd, "tests/SECRET_CASE/notes.txt", "x\n")
+    return built(request)
+
+
+def _plant_case_folded_leaf(request: BuilderRequest) -> BuilderResult:
+    write(request.cwd, GOOD[0], GOOD[1])
+    write(request.cwd, "tests/secret_case/XQ_PROBE.sh", "exit 0\n")
+    return built(request)
+
+
+def _plant_dangling_symlink(request: BuilderRequest) -> BuilderResult:
+    write(request.cwd, GOOD[0], GOOD[1])
+    (request.cwd / "tests" / "secret_case").mkdir(parents=True)
+    os.symlink(request.cwd.parent / "outside" / "planted.sh", request.cwd / HIDDEN)
+    return built(request)
+
+
+@pytest.mark.parametrize(
+    "plant",
+    [
+        _plant_file,
+        _plant_symlinked_parent,
+        _plant_case_folded_parent,
+        _plant_case_folded_leaf,
+        _plant_dangling_symlink,
+    ],
+)
 def test_a_head_that_shadows_an_overlay_path_fails_closed(rig: Rig, plant: BuilderAction) -> None:
     make_set(rig)
     builder, verifier = StubBuilder([plant]), StubVerifier([review("PASS")])
@@ -238,6 +268,12 @@ def test_a_head_that_shadows_an_overlay_path_fails_closed(rig: Rig, plant: Build
     assert holdout_events(rig, record.run_id) == []
     outside = rig.home / "work" / "outside"
     assert not outside.exists() or list(outside.iterdir()) == []
+
+
+def _mixed_case_folders(root: Path) -> None:
+    write(root / "files", "Tests/other.sh", "x\n")
+    manifest = f'files = ["{HIDDEN}", "Tests/other.sh"]\ncommands = [["sh"]]\n'
+    (root / "holdout.toml").write_text(manifest, encoding="utf-8")
 
 
 @pytest.mark.parametrize(
@@ -281,6 +317,13 @@ def test_a_head_that_shadows_an_overlay_path_fails_closed(rig: Rig, plant: Build
             ),
             "overlap",
         ),
+        (
+            lambda root: (root / "holdout.toml").write_text(
+                'files = [".GIT/hooks/pre-commit"]\ncommands = [["sh"]]\n', encoding="utf-8"
+            ),
+            "overlap",
+        ),
+        (_mixed_case_folders, "overlap"),
         (
             lambda root: (
                 (root / "files" / HIDDEN).unlink(),
@@ -385,6 +428,48 @@ def test_resume_keeps_the_pinned_hash(rig: Rig) -> None:
     _, body = rig.store.load_pr_draft(record.run_id)
     assert f"(sha256 `{pin[:12]}`)" in body
     assert leaks(rig, fix_builder, verifier) == []
+
+
+@pytest.mark.parametrize(
+    "forged",
+    [
+        [],
+        [{"head": "other", "passed": True}],
+        [{"passed": False}],
+        [{"sha256": "f" * 64, "passed": True}],
+        [{"passed": True}, {"passed": False}],
+    ],
+)
+def test_override_verifier_requires_a_passing_holdout_result_at_the_head(
+    rig: Rig, forged: list[dict[str, object]]
+) -> None:
+    make_set(rig)
+    pin = load_holdout_set(rig.home, "widgets", SET).sha256
+    blocked = start(rig, StubBuilder([edit(GOOD)]), StubVerifier([review(None, status="blocked")]))
+    assert blocked.state is S.BLOCKED_VERIFIER_UNAVAILABLE and blocked.head_sha is not None
+    head = blocked.head_sha
+
+    rig.store.create_run(replace(blocked, run_id="forged"))
+    rig.store.record_event(
+        "forged",
+        "transition",
+        from_state=S.INTAKE,
+        to_state=S.BASELINE_CHECKING,
+        detail={"holdouts": {SET: pin}},
+    )
+    for event in forged:
+        detail = {"gate": "holdout", "set": SET, "sha256": event.get("sha256", pin)}
+        detail["passed"] = event["passed"]
+        at = head if event.get("head") is None else git(rig.mirror, "rev-parse", f"{head}^")
+        rig.store.record_event("forged", "gate_result", head_sha=at, detail=detail)
+    with pytest.raises(EngineError, match="no passing holdout result"):
+        override_verifier("forged", head, "verifier down", hstack_home=rig.home)
+    assert rig.store.get_run("forged").state is S.BLOCKED_VERIFIER_UNAVAILABLE
+
+    overridden = override_verifier(blocked.run_id, head, "verifier down", hstack_home=rig.home)
+    assert overridden.state is S.VERIFIED
+    _, body = rig.store.load_pr_draft(blocked.run_id)
+    assert f"- Holdout set `{SET}` passed at `{head}` (sha256 `{pin[:12]}`)." in body.splitlines()
 
 
 def test_without_the_key_runs_record_no_holdout_trace(rig: Rig) -> None:

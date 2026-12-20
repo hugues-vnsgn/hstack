@@ -1,4 +1,5 @@
 import contextlib
+import os
 import re
 import shlex
 import shutil
@@ -9,7 +10,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 
 from factory import sandbox
@@ -437,6 +438,11 @@ def override_verifier(
         base_failures = _load_baseline_failures(runs, run, spec)
         redacted_reason = redact_secrets(reason.strip())
         pins = _holdout_pins(runs, run.run_id, spec)
+        if not _holdouts_passed(runs, run_id, expected_sha, pins):
+            raise EngineError(
+                f"run {run_id} has no passing holdout result for every pinned set at "
+                f"{expected_sha}; refusing to override verifier"
+            )
         title, body = build_override_pr_draft(
             spec, run, tier1_summary, reason, base_failures=base_failures, holdouts=pins
         )
@@ -1251,6 +1257,25 @@ def _holdout_pins(store: RunStore, run_id: str, spec: WorkItemSpec) -> dict[str,
     return {name: str(pins[name]) for name in spec.holdouts}
 
 
+def _holdouts_passed(
+    store: RunStore, run_id: str, head_sha: str, pins: Mapping[str, str]
+) -> bool:
+    latest: dict[object, object] = {}
+    for event in store.get_events(run_id):
+        detail = event.get("detail")
+        if (
+            event.get("kind") == "gate_result"
+            and event.get("head_sha") == head_sha
+            and isinstance(detail, dict)
+            and detail.get("gate") == "holdout"
+        ):
+            latest[detail.get("set")] = detail
+    return all(
+        latest.get(name) == {"gate": "holdout", "set": name, "sha256": pin, "passed": True}
+        for name, pin in pins.items()
+    )
+
+
 def _reap_running_attempts(store: RunStore, run_id: str) -> None:
     for attempt in store.get_attempts(run_id):
         if attempt.status != "running":
@@ -1778,19 +1803,30 @@ def _holdout(ctx: _Run, head: str, name: str, pin: str) -> HoldoutOutcome:
 
 
 def _overlay(checkout: Path, files: tuple[tuple[str, bytes], ...]) -> bool:
-    for rel, _ in files:
-        target = checkout / rel
-        between = [checkout / parent for parent in Path(rel).parents if parent != Path(".")]
-        if target.is_symlink() or target.exists() or any(
-            path.is_symlink() or (path.exists() and not path.is_dir()) for path in between
-        ):
-            return False
-    for rel, data in files:
-        target = checkout / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with target.open("xb") as stream:
-            stream.write(data)
+    try:
+        for rel, data in files:
+            *folders, leaf = PurePosixPath(rel).parts
+            folder = checkout
+            for part in folders:
+                found = _child_casefold(folder, part)
+                folder = folder / part
+                if found is None:
+                    folder.mkdir()
+                elif found != part or folder.is_symlink() or not folder.is_dir():
+                    return False
+            if _child_casefold(folder, leaf) is not None:
+                return False
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+            with os.fdopen(os.open(folder / leaf, flags, 0o644), "wb") as stream:
+                stream.write(data)
+    except FileExistsError:
+        return False
     return True
+
+
+def _child_casefold(folder: Path, name: str) -> str | None:
+    folded = name.casefold()
+    return next((entry for entry in os.listdir(folder) if entry.casefold() == folded), None)
 
 
 def _holdout_feedback(name: str, head: str) -> str:
