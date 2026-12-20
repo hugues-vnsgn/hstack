@@ -1,3 +1,4 @@
+import contextlib
 import json
 import math
 import os
@@ -31,6 +32,7 @@ from factory.drivers import (
 from factory.types import VerifierFinding
 
 STUB = """\
+import contextlib
 import json
 import os
 import subprocess
@@ -1368,3 +1370,150 @@ def test_agy_stream_without_init_keeps_its_verdict(tmp_path: Path, agy: Stub, ho
     agy.set(run={"stdout": json.dumps({"event": "result", "result": _agy_result(PASS)})})
     result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
     assert (result.status, result.verdict) == ("done", "PASS")
+
+
+def test_agy_validates_all_init_events_not_only_the_first(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    valid_init = {
+        "event": "init",
+        "init": {"expanded_commands": [{"name": "plan", "type": "system"}]},
+    }
+    missing_plan = {"event": "init", "init": {"expanded_commands": []}}
+    injected = {
+        "event": "init",
+        "init": {"expanded_commands": [{"name": "plan", "type": "system"}, COMPACT]},
+    }
+    res = {"event": "result", "conversation_id": "conv-9", "result": _agy_result(PASS)}
+
+    stream_missing = "\n".join(json.dumps(obj) for obj in (valid_init, missing_plan, res))
+    agy.set(run={"stdout": stream_missing})
+    first = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (first.status, first.verdict) == ("failed", None)
+    assert first.reason == "agy did not activate plan mode"
+
+    stream_injected = "\n".join(json.dumps(obj) for obj in (valid_init, injected, res))
+    agy.set(run={"stdout": stream_injected})
+    second = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (second.status, second.verdict) == ("denied", None)
+    assert second.denials == ("slash-command: compact",)
+
+    stream_both_valid = "\n".join(json.dumps(obj) for obj in (valid_init, valid_init, res))
+    agy.set(run={"stdout": stream_both_valid})
+    third = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (third.status, third.verdict) == ("done", "PASS")
+
+
+def test_reap_orphan_child_kills_entire_process_group_including_grandchild(tmp_path: Path) -> None:
+    grandchild_pid_file = tmp_path / "grandchild.pid"
+    proc = subprocess.Popen(
+        [
+            "/bin/sh",
+            "-c",
+            f'sleep 30 & echo "$!" > "{grandchild_pid_file}"; wait',
+        ],
+        start_new_session=True,
+    )
+    try:
+        deadline = time.monotonic() + 5
+        while not grandchild_pid_file.exists() or not grandchild_pid_file.read_text().strip():
+            assert time.monotonic() < deadline
+            time.sleep(0.02)
+        grandchild_pid = int(grandchild_pid_file.read_text().strip())
+        record = _record(tmp_path / "claude.child", proc.pid, "sh", time.time())
+        assert "stopped" in reap_orphan_child(record)
+        assert proc.wait(timeout=3) == -signal.SIGKILL
+        assert _wait_dead(grandchild_pid)
+        assert not record.exists()
+    finally:
+        if proc.poll() is None:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+
+
+def test_sigterm_to_parent_cleans_up_worker_process_group_and_child_record(
+    tmp_path: Path, claude: Stub, home: Path
+) -> None:
+    claude.set(run={"grandchild": True, "sleep": 30})
+    artifact_dir = tmp_path / "sigterm-attempt"
+    record = artifact_dir / "claude.child"
+    runner = (
+        "import sys; from pathlib import Path; "
+        "from factory.drivers import BuilderRequest, ClaudeBuilderDriver; "
+        "ClaudeBuilderDriver(binary=sys.argv[1], home_dir=Path(sys.argv[2])).run_builder("
+        "BuilderRequest('fix', Path(sys.argv[3]), 'claude-opus-5-5', 'high', 5, 1.0, 60, "
+        "Path(sys.argv[4])))"
+    )
+    parent = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            runner,
+            str(claude.binary),
+            str(home),
+            str(tmp_path),
+            str(artifact_dir),
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    try:
+        deadline = time.monotonic() + 10
+        while not record.exists() or not claude.grandchild.exists():
+            assert time.monotonic() < deadline, "worker did not start"
+            time.sleep(0.02)
+        child_pid = int(json.loads(record.read_text())["pid"])
+        grandchild_pid = int(claude.grandchild.read_text().strip())
+        parent.send_signal(signal.SIGTERM)
+        exit_code = parent.wait(timeout=10)
+        assert exit_code == 128 + signal.SIGTERM
+        assert _wait_dead(child_pid)
+        assert _wait_dead(grandchild_pid)
+        assert not record.exists()
+    finally:
+        if parent.poll() is None:
+            parent.kill()
+            parent.wait()
+
+
+def test_sigkill_to_parent_leaves_reapable_orphan_process_group(tmp_path: Path) -> None:
+    grandchild_file = tmp_path / "orphan-grandchild.pid"
+    record = tmp_path / "orphan.child"
+    runner = (
+        "import sys; from pathlib import Path; "
+        "from factory.drivers import _run_process; "
+        "_run_process(['/bin/sh', '-c', "
+        "f'sleep 30 & echo $! > {sys.argv[1]}; wait'], "
+        "cwd=Path(sys.argv[2]), env={'PATH': '/usr/bin:/bin'}, timeout_s=60, "
+        "record=Path(sys.argv[3]))"
+    )
+    parent = subprocess.Popen(
+        [sys.executable, "-c", runner, str(grandchild_file), str(tmp_path), str(record)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    child_pid: int | None = None
+    try:
+        deadline = time.monotonic() + 10
+        while not record.exists() or not grandchild_file.exists():
+            assert time.monotonic() < deadline, "child did not start"
+            time.sleep(0.02)
+        while not grandchild_file.read_text().strip():
+            assert time.monotonic() < deadline
+            time.sleep(0.02)
+        child_pid = int(json.loads(record.read_text())["pid"])
+        grandchild_pid = int(grandchild_file.read_text().strip())
+        parent.send_signal(signal.SIGKILL)
+        assert parent.wait(timeout=10) == -signal.SIGKILL
+        assert record.exists()
+        assert "stopped" in reap_orphan_child(record)
+        assert _wait_dead(child_pid)
+        assert _wait_dead(grandchild_pid)
+        assert not record.exists()
+    finally:
+        if parent.poll() is None:
+            parent.kill()
+            parent.wait()
+        if child_pid is not None:
+            with contextlib.suppress(OSError):
+                os.killpg(child_pid, signal.SIGKILL)

@@ -22,7 +22,11 @@ from factory.clone import (
     ensure_base_deps_cache,
     fetch_base_sha,
     lockfile_cache_key,
+    push_branch,
     read_origin_url,
+    remote_branch_sha,
+    reset_worker_clone,
+    sync_mirror_branch,
 )
 from factory.types import (
     BudgetsConfig,
@@ -761,3 +765,115 @@ def test_copy_tree_cow_failure_leaves_no_partial_copy(
     finally:
         unreadable.chmod(0o644)
     assert not dst.exists()
+
+
+def test_reset_worker_clone_wipes_dirty_and_tmp_files_and_recreates_when_missing(
+    world: World,
+) -> None:
+    canary = world.tmp / "reset-hook-canary.log"
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    clone_path = world.home / "work" / "run-reset"
+
+    reset_worker_clone(clone_path, mirror, base_sha, BRANCH)
+    assert git(clone_path, "rev-parse", "HEAD") == base_sha
+    assert git(clone_path, "symbolic-ref", "HEAD") == f"refs/heads/{BRANCH}"
+
+    plant_hooks(clone_path / ".git", canary)
+    write(clone_path, "src/app.ts", "dirty\n")
+    write(clone_path, "src/app.ts.tmp.9999", "partial budget stop\n")
+    write(clone_path, "notes.local", "ignored scratch\n")
+    write(clone_path, "nested/extra.txt", "untracked\n")
+    git(clone_path, "checkout", "-q", "-b", "stray-branch")
+    commit_all(clone_path, "stray local commit")
+
+    reset_worker_clone(clone_path, mirror, base_sha, BRANCH)
+    assert git(clone_path, "rev-parse", "HEAD") == base_sha
+    assert git(clone_path, "symbolic-ref", "HEAD") == f"refs/heads/{BRANCH}"
+    assert git(clone_path, "status", "--porcelain=v1", "-uall") == ""
+    assert not (clone_path / "src" / "app.ts.tmp.9999").exists()
+    assert not (clone_path / "notes.local").exists()
+    assert not (clone_path / "nested").exists()
+    assert (clone_path / "src" / "app.ts").read_text() == "export const a = 1;\n"
+    assert not canary.exists()
+
+    partial_dir = world.home / "work" / "run-partial"
+    partial_dir.mkdir(parents=True)
+    write(partial_dir, "stray.tmp", "x\n")
+    reset_worker_clone(partial_dir, mirror, base_sha, BRANCH)
+    assert git(partial_dir, "rev-parse", "HEAD") == base_sha
+    assert not (partial_dir / "stray.tmp").exists()
+
+
+def test_reset_worker_clone_refuses_symlinks_and_remotes(world: World) -> None:
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    outside = world.tmp / "outside"
+    outside.mkdir()
+    link = world.home / "work" / "link"
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(outside, target_is_directory=True)
+    with pytest.raises(CloneError, match="symlink"):
+        reset_worker_clone(link, mirror, base_sha, BRANCH)
+
+    clone_path = world.home / "work" / "run-with-remote"
+    create_worker_clone(mirror, base_sha, clone_path, BRANCH)
+    git(clone_path, "remote", "add", "evil", str(world.origin))
+    with pytest.raises(CloneError, match="must have no remotes"):
+        reset_worker_clone(clone_path, mirror, base_sha, BRANCH)
+
+    locked = world.home / "work" / "run-index-lock"
+    create_worker_clone(mirror, base_sha, locked, BRANCH)
+    write(locked, "src/app.ts", "dirty\n")
+    (locked / ".git" / "index.lock").write_text("stale\n", encoding="utf-8")
+    reset_worker_clone(locked, mirror, base_sha, BRANCH)
+    assert not (locked / ".git" / "index.lock").exists()
+    assert git(locked, "status", "--porcelain=v1", "-uall") == ""
+
+    sym_lock = locked / ".git" / "index.lock"
+    target = world.tmp / "victim.txt"
+    target.write_text("keep\n", encoding="utf-8")
+    sym_lock.symlink_to(target)
+    with pytest.raises(CloneError, match="symlink"):
+        reset_worker_clone(locked, mirror, base_sha, BRANCH)
+    assert target.read_text() == "keep\n"
+
+
+def test_remote_branch_sha_and_sync_mirror_branch(world: World) -> None:
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    token = "gho_RemoteBranchToken0123456789"
+    assert remote_branch_sha(mirror, BRANCH, str(world.origin), token) is None
+
+    clone_path = world.home / "work" / "run-ls"
+    create_worker_clone(mirror, base_sha, clone_path, BRANCH)
+    write(clone_path, "src/app.ts", "export const a = 2;\n")
+    head_sha = commit_worker_changes(clone_path, mirror, base_sha, BRANCH, "feat: push me")
+    assert head_sha is not None
+    push_branch(mirror, head_sha, BRANCH, str(world.origin), token)
+    assert remote_branch_sha(mirror, BRANCH, str(world.origin), token) == head_sha
+
+    sync_mirror_branch(mirror, BRANCH, base_sha)
+    assert git(mirror, "rev-parse", f"refs/heads/{BRANCH}") == base_sha
+    sync_mirror_branch(mirror, BRANCH, None)
+    assert git(mirror, "for-each-ref", f"refs/heads/{BRANCH}") == ""
+
+
+def test_remote_branch_sha_scrubs_token_before_truncation(world: World) -> None:
+    mirror, _ = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    opaque = "opaque_ls_remote_secret_9876543210"
+    fake_git = world.toolchain / "git"
+    fake_git.write_text(
+        f"#!{sys.executable} -I\n"
+        "import os, sys\n"
+        "if 'ls-remote' in sys.argv[1:]:\n"
+        "    tok = os.environ['GH_TOKEN']\n"
+        "    sys.stderr.write('x' * 3000 + ' ' + tok + ' ' + 'y' * 1980)\n"
+        "    sys.exit(1)\n"
+        f"os.execv({shutil.which('git')!r}, [{shutil.which('git')!r}, *sys.argv[1:]])\n",
+        encoding="utf-8",
+    )
+    fake_git.chmod(0o755)
+    with pytest.raises(CloneError) as caught:
+        remote_branch_sha(
+            mirror, BRANCH, str(world.origin), opaque, toolchain_path=world.toolchain
+        )
+    assert opaque[-15:] not in str(caught.value)
+    assert "[REDACTED]" in str(caught.value)

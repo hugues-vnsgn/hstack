@@ -1744,3 +1744,32 @@ def test_import_json_runs_keeps_runs_the_ledger_already_has(tmp_path: Path) -> N
     m1.create_run(make_run("run0003"))
     assert import_json_runs(home, ledger) == 1
     assert [run.run_id for run in ledger.list_runs()] == ["run0003", "run0002", "run0001"]
+
+
+def test_import_json_runs_on_empty_home_does_not_create_ledger(tmp_path: Path) -> None:
+    home = tmp_path / "empty-home"
+    ledger = SqliteRunStore(home)
+    assert import_json_runs(home, ledger) == 0
+    assert not ledger.path.exists()
+    assert not home.exists()
+
+
+def test_ledger_opens_cleanly_after_analyze_and_optimize(ledger: SqliteRunStore) -> None:
+    ledger.create_run(make_run("run0001"))
+    ledger.record_attempt(make_attempt("run0001"))
+    db = raw(ledger)
+    db.execute("ANALYZE")
+    db.execute("PRAGMA optimize")
+    assert db.execute("SELECT count(*) FROM sqlite_stat1").fetchone()[0] >= 1
+    db.close()
+    assert ledger.get_run("run0001").run_id == "run0001"
+    assert ledger.list_runs()[0].run_id == "run0001"
+    assert ledger.check_health() == ("wal", 1)
+
+
+def test_check_health_verifies_empty_home_without_creating_ledger(tmp_path: Path) -> None:
+    home = tmp_path / "fresh-home"
+    home.mkdir()
+    ledger = SqliteRunStore(home)
+    assert ledger.check_health() == ("wal", 1)
+    assert list(home.iterdir()) == []

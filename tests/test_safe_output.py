@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -11,14 +12,25 @@ from rig import GITHUB_URL, PR_URL, REAL_GIT, TOKEN, Forge, commit_all, git, mak
 
 from factory.clone import CloneError, push_branch
 from factory.safe_output import (
+    PrDriftedError,
     SafeOutputError,
+    SafeOutputUnknownError,
+    check_pr_checks,
+    find_pr_for_branch,
+    inspect_pr,
+    merge_pr,
+    open_verified_pr,
     parse_github_repo,
     publish_run,
+    push_verified_branch,
     read_forge_token,
+    verify_publish_preconditions,
 )
 from factory.types import (
     BudgetsConfig,
     DriversConfig,
+    MergeResult,
+    PrInfo,
     PublishResult,
     RepoConfig,
     RunRecord,
@@ -182,6 +194,7 @@ def site(request: pytest.FixtureRequest, tmp_path: Path, forge: Forge) -> Site:
     tmp = tmp_path.resolve()
     origin = tmp / "origin.git"
     git(tmp, "init", "-q", "--bare", "-b", "main", str(origin))
+    forge.use_origin(origin)
     work = tmp / "work"
     git(tmp, "init", "-q", "-b", "main", str(work))
     write(work, "src/app.txt", "hello\n")
@@ -472,3 +485,219 @@ def test_a_toolchain_path_with_a_colon_is_refused_before_gh_runs(
         publish(site, cfg=replace(site.cfg, toolchain_path=joined))
     assert site.forge.gh_calls() == []
     assert origin_branch(site) is None
+
+
+def test_split_publish_primitives_push_and_open_pr(site: Site) -> None:
+    owner_repo = verify_publish_preconditions(
+        site.run, site.cfg, site.mirror, site.head_sha, TITLE, BODY
+    )
+    assert owner_repo == "acme/widgets"
+    token = read_forge_token("octo", toolchain_path=site.forge.toolchain)
+    push_verified_branch(site.run, site.cfg, site.mirror, site.head_sha, owner_repo, token)
+    assert origin_branch(site) == site.head_sha
+    result = open_verified_pr(
+        site.run, site.cfg, site.head_sha, owner_repo, TITLE, BODY, token
+    )
+    assert result == PublishResult(42, PR_URL, site.head_sha, BRANCH)
+
+
+def test_find_pr_for_branch_passes_state_all_and_parses_info(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GH_CONFIG_DIR", str(site.forge.toolchain / "gh-config"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(site.forge.toolchain / "xdg"))
+    payload = [{"number": 42, "url": PR_URL, "state": "MERGED", "headRefOid": site.head_sha}]
+    site.forge.plan(pr_list={"stdout": json.dumps(payload)})
+    info = find_pr_for_branch("acme/widgets", BRANCH, TOKEN, toolchain_path=site.forge.toolchain)
+    assert info == PrInfo(42, PR_URL, "MERGED", site.head_sha)
+    (call,) = site.forge.gh_calls()
+    assert call["argv"] == [
+        "pr",
+        "list",
+        "--repo=acme/widgets",
+        f"--head={BRANCH}",
+        "--state=all",
+        "--json=number,url,state,headRefOid",
+    ]
+    assert call["gh_token"] == TOKEN
+    assert call["config_env"] == []
+
+    site.forge.plan(pr_list={"stdout": "[]"})
+    assert (
+        find_pr_for_branch("acme/widgets", BRANCH, TOKEN, toolchain_path=site.forge.toolchain)
+        is None
+    )
+
+    site.forge.plan(pr_list={"stdout": json.dumps([payload[0], payload[0]])})
+    with pytest.raises(SafeOutputError, match="2 pull requests"):
+        find_pr_for_branch("acme/widgets", BRANCH, TOKEN, toolchain_path=site.forge.toolchain)
+
+
+def test_inspect_pr_and_check_pr_checks_enforce_clean_env_and_redaction(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GH_CONFIG_DIR", str(site.forge.toolchain / "gh-config"))
+    payload = {"number": 42, "url": PR_URL, "state": "OPEN", "headRefOid": site.head_sha}
+    site.forge.plan(pr_view={"stdout": json.dumps(payload)}, pr_checks={"exit": 0})
+    info = inspect_pr("acme/widgets", 42, TOKEN, toolchain_path=site.forge.toolchain)
+    assert info == PrInfo(42, PR_URL, "OPEN", site.head_sha)
+    check_pr_checks("acme/widgets", 42, TOKEN, toolchain_path=site.forge.toolchain)
+    view_call, checks_call = site.forge.gh_calls()
+    assert view_call["argv"] == [
+        "pr",
+        "view",
+        "42",
+        "--repo=acme/widgets",
+        "--json=number,url,state,headRefOid",
+    ]
+    assert checks_call["argv"] == ["pr", "checks", "42", "--repo=acme/widgets"]
+    assert view_call["config_env"] == [] and checks_call["config_env"] == []
+    assert view_call["gh_token"] == TOKEN and checks_call["gh_token"] == TOKEN
+
+    site.forge.plan(
+        pr_checks={"stderr": "x" * 1000 + OPAQUE_TOKEN + "y" * (500 - KEPT), "exit": 1}
+    )
+    with pytest.raises(SafeOutputError, match="gh pr checks failed") as caught:
+        check_pr_checks("acme/widgets", 42, OPAQUE_TOKEN, toolchain_path=site.forge.toolchain)
+    assert OPAQUE_TOKEN[-KEPT:] not in str(caught.value)
+    assert "[REDACTED]" in str(caught.value)
+
+
+def test_merge_pr_happy_path_idempotent_merged_closed_checks_and_drift(site: Site) -> None:
+    opened = replace(site.run, state=RunState.PR_OPENED, pr_number=42, pr_url=PR_URL)
+    site.forge.plan(
+        pr_view={
+            "stdout": json.dumps(
+                {"number": 42, "url": PR_URL, "state": "OPEN", "headRefOid": site.head_sha}
+            )
+        },
+        pr_checks={"exit": 0},
+        pr_merge={"exit": 0},
+    )
+    merged = merge_pr(opened, site.cfg, site.mirror, site.head_sha)
+    assert merged == MergeResult(42, PR_URL, site.head_sha, BRANCH)
+    merge_call = site.forge.gh_calls()[-1]
+    assert merge_call["argv"] == [
+        "pr",
+        "merge",
+        "42",
+        "--repo=acme/widgets",
+        "--squash",
+        f"--match-head-commit={site.head_sha}",
+    ]
+    assert merge_call["gh_token"] == TOKEN
+
+    site.forge.plan(
+        pr_view={
+            "stdout": json.dumps(
+                {"number": 42, "url": PR_URL, "state": "MERGED", "headRefOid": site.head_sha}
+            )
+        },
+        pr_checks={"exit": 1},
+        pr_merge={"exit": 1},
+    )
+    assert merge_pr(opened, site.cfg, site.mirror, site.head_sha) == merged
+
+    drifted_sha = "f" * 40
+    site.forge.plan(
+        pr_view={
+            "stdout": json.dumps(
+                {"number": 42, "url": PR_URL, "state": "MERGED", "headRefOid": drifted_sha}
+            )
+        }
+    )
+    with pytest.raises(PrDriftedError) as drifted:
+        merge_pr(opened, site.cfg, site.mirror, site.head_sha)
+    assert (drifted.value.expected_sha, drifted.value.actual_sha) == (site.head_sha, drifted_sha)
+
+    site.forge.plan(
+        pr_view={
+            "stdout": json.dumps(
+                {"number": 42, "url": PR_URL, "state": "CLOSED", "headRefOid": site.head_sha}
+            )
+        }
+    )
+    with pytest.raises(SafeOutputError, match="CLOSED"):
+        merge_pr(opened, site.cfg, site.mirror, site.head_sha)
+
+    site.forge.plan(
+        pr_view={
+            "stdout": json.dumps(
+                {"number": 42, "url": PR_URL, "state": "OPEN", "headRefOid": site.head_sha}
+            )
+        },
+        pr_checks={"stderr": "CI failed", "exit": 1},
+    )
+    with pytest.raises(SafeOutputError, match="gh pr checks failed"):
+        merge_pr(opened, site.cfg, site.mirror, site.head_sha)
+
+
+@pytest.mark.parametrize(
+    ("bad_run", "bad_cfg", "match"),
+    [
+        (lambda r: replace(r, state=RunState.FAILED_WORKER), lambda c: c, "not VERIFIED"),
+        (lambda r: r, lambda c: replace(c, repo_id="other"), "belongs to repo"),
+    ],
+)
+def test_standalone_publish_primitives_enforce_state_and_repo_before_io(
+    site: Site,
+    bad_run: Callable[[RunRecord], RunRecord],
+    bad_cfg: Callable[[RepoConfig], RepoConfig],
+    match: str,
+) -> None:
+    run = bad_run(site.run)
+    cfg = bad_cfg(site.cfg)
+    with pytest.raises(SafeOutputError, match=match) as push_err:
+        push_verified_branch(run, cfg, site.mirror, site.head_sha, "acme/widgets", TOKEN)
+    assert not isinstance(push_err.value, SafeOutputUnknownError)
+    with pytest.raises(SafeOutputError, match=match) as open_err:
+        open_verified_pr(run, cfg, site.head_sha, "acme/widgets", TITLE, BODY, TOKEN)
+    assert not isinstance(open_err.value, SafeOutputUnknownError)
+    assert site.forge.git_calls() == []
+    assert site.forge.gh_calls() == []
+
+
+def test_open_verified_pr_rejects_invalid_branch_names_before_gh(site: Site) -> None:
+    for bad in (
+        replace(site.run, base_branch="main..evil"),
+        replace(site.run, branch_name="main..evil"),
+    ):
+        with pytest.raises(SafeOutputError, match="invalid branch name") as err:
+            open_verified_pr(bad, site.cfg, site.head_sha, "acme/widgets", TITLE, BODY, TOKEN)
+        assert not isinstance(err.value, SafeOutputUnknownError)
+    with pytest.raises(SafeOutputError, match="invalid branch name") as err:
+        push_verified_branch(
+            replace(site.run, branch_name="main..evil"),
+            site.cfg,
+            site.mirror,
+            site.head_sha,
+            "acme/widgets",
+            TOKEN,
+        )
+    assert not isinstance(err.value, SafeOutputUnknownError)
+    assert not [args for _, args in site.forge.git_calls() if " push " in f" {args} "]
+    assert site.forge.gh_calls() == []
+
+
+def test_ambiguous_write_outcomes_raise_safe_output_unknown_error(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    site.forge.plan(pr_create={"stderr": f"HTTP 502 {TOKEN}", "exit": 1})
+    with pytest.raises(SafeOutputUnknownError, match="gh pr create failed") as caught:
+        open_verified_pr(site.run, site.cfg, site.head_sha, "acme/widgets", TITLE, BODY, TOKEN)
+    assert TOKEN not in str(caught.value)
+
+    site.forge.plan(pr_create={"stdout": "not a pr url\n", "exit": 0})
+    with pytest.raises(SafeOutputUnknownError, match="no acme/widgets pull request URL"):
+        open_verified_pr(site.run, site.cfg, site.head_sha, "acme/widgets", TITLE, BODY, TOKEN)
+
+    real_run = subprocess.run
+
+    def timeout_on_write(argv: list[str], **kwargs: Any) -> object:
+        if argv[1:3] == ["pr", "create"]:
+            raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+        return real_run(argv, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", timeout_on_write)
+    with pytest.raises(SafeOutputUnknownError, match="timed out"):
+        open_verified_pr(site.run, site.cfg, site.head_sha, "acme/widgets", TITLE, BODY, TOKEN)

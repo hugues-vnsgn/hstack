@@ -7,8 +7,12 @@ from factory.types import (
     VALID_SANDBOX_ALLOW,
     VALID_TRANSITIONS,
     BudgetsConfig,
+    DoctorCheck,
+    DoctorReport,
     DriverName,
     DriversConfig,
+    MergeResult,
+    PrInfo,
     RunState,
     can_transition,
     vendor,
@@ -260,3 +264,24 @@ def test_budgets_config_rejects_out_of_range(
 ) -> None:
     with pytest.raises(ValueError):
         BudgetsConfig(rounds, turns, budget, timeout)
+
+
+def test_m2_result_and_doctor_types_are_frozen() -> None:
+    merged = MergeResult(42, "https://github.com/acme/widgets/pull/42", "a" * 40, "hstack/wi-1")
+    info = PrInfo(42, "https://github.com/acme/widgets/pull/42", "OPEN", "a" * 40)
+    check = DoctorCheck("claude", True, "2.1.348")
+    report = DoctorReport(True, (check,))
+    assert (merged.pr_number, info.state, report.passed, report.checks) == (
+        42,
+        "OPEN",
+        True,
+        (check,),
+    )
+    for item, attr, value in (
+        (merged, "pr_number", 99),
+        (info, "state", "MERGED"),
+        (check, "passed", False),
+        (report, "passed", False),
+    ):
+        with pytest.raises(FrozenInstanceError):
+            setattr(item, attr, value)

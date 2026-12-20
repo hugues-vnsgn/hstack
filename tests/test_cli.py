@@ -7,14 +7,18 @@ from typing import Any
 import pytest
 from rig import PR_URL, TOKEN, Rig, StubBuilder, StubVerifier, edit, make_rig, review
 
-from factory import cli, engine
+from factory import cli, engine, gates
 from factory.cli import main
+from factory.engine import run_work_item
 from factory.types import RunState
 
 GOOD = ("src/app.txt", "hello world\n")
 
 CLAUDE_STUB = """#!{python} -I
 import json, os, sys
+if sys.argv[1:2] == ["--version"]:
+    print("claude 2.1.348")
+    sys.exit(0)
 brief = sys.stdin.read()
 with open({log!r}, "a", encoding="utf-8") as log:
     log.write(json.dumps({{"argv": sys.argv[1:], "cwd": os.getcwd(), "brief": brief}}) + "\\n")
@@ -34,6 +38,9 @@ print(json.dumps({{
 
 AGY_STUB = """#!{python} -I
 import json, os, sys
+if sys.argv[1:2] == ["--version"]:
+    print("agy 1.6.0")
+    sys.exit(0)
 with open({log!r}, "a", encoding="utf-8") as log:
     log.write(json.dumps({{"argv": sys.argv[1:2], "cwd": os.getcwd()}}) + "\\n")
 if sys.argv[1:2] == ["usage"]:
@@ -68,7 +75,7 @@ def run_cli(*args: str) -> int:
     return main(list(args))
 
 
-def test_run_status_and_publish_through_the_cli(
+def test_run_status_publish_and_merge_through_the_cli(
     rig: Rig, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     use_drivers(monkeypatch, StubBuilder([edit(GOOD)]), StubVerifier([review()]))
@@ -97,13 +104,32 @@ def test_run_status_and_publish_through_the_cli(
     assert capsys.readouterr().out == f"opened PR #42 {PR_URL} at {record.head_sha}\n"
     assert rig.store.get_run(record.run_id).state is RunState.PR_OPENED
 
+    assert run_cli("status", record.run_id, "--home", home) == 0
+    opened_detail = capsys.readouterr().out
+    assert f"pr          {PR_URL}\n" in opened_detail
+    assert f"next        hstack merge {record.run_id} --sha {record.head_sha}\n" in opened_detail
+
+    rig.forge.plan(
+        pr_view={
+            "stdout": json.dumps(
+                {"number": 42, "url": PR_URL, "state": "OPEN", "headRefOid": record.head_sha}
+            )
+        },
+        pr_checks={"exit": 0},
+        pr_merge={"exit": 0},
+    )
+    assert run_cli("merge", record.run_id, "--sha", str(record.head_sha), "--home", home) == 0
+    assert capsys.readouterr().out == f"merged PR #42 {PR_URL} at {record.head_sha}\n"
+    assert rig.store.get_run(record.run_id).state is RunState.MERGED
+
 
 def test_status_reads_hstack_home_from_the_environment(
     rig: Rig, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("HSTACK_HOME", str(rig.home))
     assert run_cli("status") == 0
-    assert capsys.readouterr().out == f"no runs under {rig.home / 'runs'}\n"
+    assert capsys.readouterr().out == f"no runs under {rig.home}\n"
+    assert not (rig.home / "ledger.db").exists()
 
 
 def test_a_blocked_run_exits_one_and_names_the_blocker(
@@ -122,7 +148,7 @@ def test_runtime_errors_exit_one_with_a_message(
 ) -> None:
     home = str(rig.home)
     assert run_cli("status", "ghost", "--home", home) == 1
-    assert "hstack: no run ghost at" in capsys.readouterr().err
+    assert "hstack: no run ghost in" in capsys.readouterr().err
     assert run_cli("run", str(rig.tmp / "missing.md"), "--home", home) == 1
     assert "cannot read spec" in capsys.readouterr().err
 
@@ -139,16 +165,25 @@ def test_runtime_errors_exit_one_with_a_message(
     "argv",
     [
         [],
-        ["doctor"],
-        ["resume", "run1"],
-        ["override-verifier", "run1", "--sha", "a" * 40, "--reason", "x"],
-        ["merge", "run1", "--sha", "a" * 40],
+        ["auto-merge", "run1"],
+        ["init-repo", "widgets"],
         ["run"],
         ["status", "../escape"],
         ["status", "a/b"],
         ["publish", "run1"],
         ["publish", "run1", "--sha", "abc123"],
         ["publish", "../escape", "--sha", "a" * 40],
+        ["doctor", "--repo", "../escape"],
+        ["resume"],
+        ["resume", "../escape"],
+        ["override-verifier", "run1"],
+        ["override-verifier", "run1", "--sha", "a" * 40],
+        ["override-verifier", "run1", "--sha", "short", "--reason", "ok"],
+        ["override-verifier", "run1", "--sha", "a" * 40, "--reason", "   "],
+        ["override-verifier", "run1", "--sha", "a" * 40, "--reason", "a\nb"],
+        ["merge", "run1"],
+        ["merge", "run1", "--sha", "abc123"],
+        ["merge", "../escape", "--sha", "a" * 40],
         ["status", "--bogus"],
     ],
 )
@@ -158,6 +193,7 @@ def test_invalid_arguments_exit_two(
     assert main([*argv, "--home", str(tmp_path)] if argv else argv) == 2
     assert "usage: hstack" in capsys.readouterr().err
     assert not (tmp_path / "runs").exists()
+    assert not (tmp_path / "ledger.db").exists()
 
 
 def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
@@ -165,7 +201,7 @@ def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
     assert "usage: hstack" in capsys.readouterr().out
 
 
-def test_python_dash_m_factory_lists_only_the_m1_commands(tmp_path: Path) -> None:
+def test_python_dash_m_factory_lists_exact_seven_rfc_commands(tmp_path: Path) -> None:
     proc = subprocess.run(
         [sys.executable, "-I", "-m", "factory", "--help"],
         cwd=tmp_path,
@@ -174,8 +210,20 @@ def test_python_dash_m_factory_lists_only_the_m1_commands(tmp_path: Path) -> Non
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
-    commands = [line.split()[0] for line in proc.stdout.splitlines() if line.startswith("    ")]
-    assert commands == ["run", "status", "publish"]
+    commands = [
+        line.split()[0]
+        for line in proc.stdout.splitlines()
+        if line.startswith("    ") and not line.startswith("     ")
+    ]
+    assert commands == [
+        "run",
+        "status",
+        "publish",
+        "doctor",
+        "resume",
+        "override-verifier",
+        "merge",
+    ]
 
 
 def test_home_works_before_and_after_the_command_and_expands_the_user(
@@ -244,6 +292,156 @@ def test_status_survives_a_missing_pr_draft_but_publish_fails_closed(
     assert rig.store.get_run(record.run_id).state is RunState.VERIFIED
 
 
+def test_override_verifier_and_resume_and_doctor_commands_end_to_end(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home = str(rig.home)
+    use_drivers(
+        monkeypatch, StubBuilder([edit(GOOD)]), StubVerifier([review(None, status="timeout")])
+    )
+    assert run_cli("run", str(rig.spec()), "--home", home) == 1
+    (blocked,) = rig.store.list_runs()
+    assert blocked.state is RunState.BLOCKED_VERIFIER_UNAVAILABLE
+    out = capsys.readouterr().out
+    assert "override-verifier" in out
+
+    assert (
+        run_cli(
+            "override-verifier",
+            blocked.run_id,
+            "--sha",
+            str(blocked.head_sha),
+            "--reason",
+            "manual owner review",
+            "--home",
+            home,
+        )
+        == 0
+    )
+    overridden_out = capsys.readouterr().out
+    assert "state       VERIFIED\n" in overridden_out
+    assert f"override    {blocked.head_sha}\n" in overridden_out
+
+    assert run_cli("publish", blocked.run_id, "--sha", str(blocked.head_sha), "--home", home) == 0
+    capsys.readouterr()
+
+    rig.forge.plan(
+        pr_view={
+            "stdout": json.dumps(
+                {"number": 42, "url": PR_URL, "state": "MERGED", "headRefOid": "f" * 40}
+            )
+        }
+    )
+    assert run_cli("resume", blocked.run_id, "--home", home) == 1
+    drifted_out = capsys.readouterr().out
+    assert "state       BLOCKED_PR_DRIFTED\n" in drifted_out
+
+    use_drivers(
+        monkeypatch,
+        StubBuilder([edit(GOOD, status="blocked", quota_exhausted=True), edit(GOOD)]),
+        StubVerifier([review("PASS")]),
+    )
+    assert run_cli("run", str(rig.spec()), "--home", home) == 1
+    quota_run = next(r for r in rig.store.list_runs() if r.state is RunState.BLOCKED_BUILDER_QUOTA)
+    capsys.readouterr()
+    assert run_cli("resume", quota_run.run_id, "--home", home) == 0
+    assert "state       VERIFIED\n" in capsys.readouterr().out
+    verified_quota = rig.store.get_run(quota_run.run_id)
+    assert verified_quota.head_sha is not None
+
+    rig.store.set_pending_action(
+        verified_quota.run_id, "pr_create", head_sha=verified_quota.head_sha
+    )
+    assert run_cli("status", verified_quota.run_id, "--home", home) == 0
+    pending_out = capsys.readouterr().out
+    assert "pending     pr_create\n" in pending_out
+    assert f"next        hstack resume {verified_quota.run_id}\n" in pending_out
+    rig.forge.plan(
+        pr_list={
+            "stdout": json.dumps(
+                [
+                    {
+                        "number": 42,
+                        "url": PR_URL,
+                        "state": "OPEN",
+                        "headRefOid": verified_quota.head_sha,
+                    }
+                ]
+            )
+        }
+    )
+    assert run_cli("resume", verified_quota.run_id, "--home", home) == 0
+    assert "state       PR_OPENED\n" in capsys.readouterr().out
+
+
+def test_doctor_command_exits_zero_when_healthy_and_one_when_failing(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    logs = {name: rig.tmp / f"{name}-doc.jsonl" for name in ("claude", "agy")}
+    for name, stub in (("claude", CLAUDE_STUB), ("agy", AGY_STUB)):
+        binary = rig.forge.toolchain / name
+        binary.write_text(stub.format(python=sys.executable, log=str(logs[name])))
+        binary.chmod(0o755)
+    monkeypatch.setattr(gates, "SANDBOX_EXEC", "sandbox-exec")
+
+    assert run_cli("doctor", "--repo", "widgets", "--home", str(rig.home)) == 0
+    healthy = capsys.readouterr().out
+    assert "doctor: PASS\n" in healthy
+    assert "PASS  repo:widgets" in healthy
+    assert "PASS  sqlite_ledger" in healthy
+
+    assert run_cli("--home", str(rig.tmp / "no-repos"), "doctor") == 1
+    failing = capsys.readouterr().out
+    assert "doctor: FAIL\n" in failing
+    assert "FAIL  repos" in failing
+
+
+def test_cli_imports_m1_json_runs_transparently(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    m1_run = run_work_item(
+        rig.spec(),
+        hstack_home=rig.home,
+        store=rig.json_store,
+        builder_driver=StubBuilder([edit(GOOD)]),
+        verifier_driver=StubVerifier([review("PASS")]),
+        run_id="ecd80f1a",
+    )
+    assert not (rig.home / "ledger.db").exists()
+    home = str(rig.home)
+
+    assert run_cli("status", "ecd80f1a", "--home", home) == 0
+    out = capsys.readouterr().out
+    assert "run         ecd80f1a\n" in out
+    assert "state       VERIFIED\n" in out
+    assert (rig.home / "ledger.db").exists()
+
+    assert run_cli("publish", "ecd80f1a", "--sha", str(m1_run.head_sha), "--home", home) == 0
+    assert capsys.readouterr().out == f"opened PR #42 {PR_URL} at {m1_run.head_sha}\n"
+
+
+def test_cli_subprocess_status_and_doctor(rig: Rig) -> None:
+    proc = subprocess.run(
+        [sys.executable, "-I", "-m", "factory", "status", "--home", str(rig.home)],
+        cwd=rig.tmp,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert f"no runs under {rig.home}" in proc.stdout
+
+    doc = subprocess.run(
+        [sys.executable, "-I", "-m", "factory", "--home", str(rig.tmp / "empty"), "doctor"],
+        cwd=rig.tmp,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert doc.returncode == 1
+    assert "doctor: FAIL" in doc.stdout
+
+
 def test_real_drivers_run_the_toolchain_binaries_end_to_end(
     rig: Rig, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -264,10 +462,9 @@ def test_real_drivers_run_the_toolchain_binaries_end_to_end(
     (build,) = [json.loads(line) for line in logs["claude"].read_text().splitlines()]
     assert build["cwd"] == record.clone_path
     assert "Greet the whole world" in build["brief"]
-    assert [json.loads(line)["argv"][:1] for line in logs["agy"].read_text().splitlines()] == [
-        ["usage"],
-        ["-p"],
-    ]
+    agy_calls = [json.loads(line) for line in logs["agy"].read_text().splitlines()]
+    assert [call["argv"][:1] for call in agy_calls] == [["usage"], ["-p"]]
+    assert all(call["cwd"] != record.clone_path for call in agy_calls)
     assert rig.forge.gh_calls() == []
 
     assert run_cli("--home", home, "status", record.run_id) == 0

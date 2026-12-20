@@ -1,0 +1,380 @@
+import contextlib
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from rig import (
+    PR_URL,
+    Rig,
+    StubBuilder,
+    StubVerifier,
+    edit,
+    make_rig,
+    review,
+)
+
+from factory.drivers import BuilderRequest
+from factory.engine import (
+    merge_verified_run,
+    publish_verified_run,
+    resume_run,
+    run_work_item,
+)
+from factory.safe_output import SafeOutputError, SafeOutputUnknownError
+from factory.store import RepoLockedError
+from factory.types import BuilderResult, MergeResult, RunRecord, RunState
+
+S = RunState
+GOOD = ("src/app.txt", "hello world\n")
+PARTIAL = "src/app.txt.tmp.4242"
+GROUPS = [{"name": "Gemini Models", "buckets": [{"id": "g", "remaining_fraction": 0.5}]}]
+USAGE = json.dumps({"command": {"data": {"groups": GROUPS}}})
+LAUNCH = """
+import os, sys
+from pathlib import Path
+from factory import gates
+from factory.cli import main
+root, sandbox, *argv = sys.argv[1:]
+Path(root, "cp.pid").write_text(str(os.getpid()))
+gates.SANDBOX_EXEC = sandbox
+sys.exit(main(argv))
+"""
+
+
+@pytest.fixture
+def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Rig:
+    return make_rig(tmp_path, monkeypatch)
+
+
+@pytest.fixture
+def orphans() -> Iterator[list[int]]:
+    pids: list[int] = []
+    yield pids
+    for pid in pids:
+        with contextlib.suppress(OSError):
+            os.killpg(pid, signal.SIGKILL)
+
+
+def run(
+    rig: Rig, builder: StubBuilder, verifier: StubVerifier | None = None, **kwargs: Any
+) -> RunRecord:
+    return run_work_item(
+        rig.spec(),
+        hstack_home=rig.home,
+        builder_driver=builder,
+        verifier_driver=verifier or StubVerifier([]),
+        **kwargs,
+    )
+
+
+def verified(rig: Rig) -> RunRecord:
+    record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review()]))
+    assert record.state is S.VERIFIED
+    return record
+
+
+def opened(rig: Rig) -> RunRecord:
+    record = verified(rig)
+    publish_verified_run(record.run_id, str(record.head_sha), hstack_home=rig.home)
+    return rig.store.get_run(record.run_id)
+
+
+def unavailable(rig: Rig) -> RunRecord:
+    record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review(None, status="failed")]))
+    assert record.state is S.BLOCKED_VERIFIER_UNAVAILABLE
+    return record
+
+
+def resume(rig: Rig, run_id: str, builder: StubBuilder | None = None, **kwargs: Any) -> RunRecord:
+    return resume_run(
+        run_id,
+        hstack_home=rig.home,
+        builder_driver=builder or StubBuilder([]),
+        verifier_driver=StubVerifier([review()]),
+        **kwargs,
+    )
+
+
+def kinds(rig: Rig, run_id: str) -> list[tuple[str, object]]:
+    events: list[dict[str, Any]] = list(rig.store.get_events(run_id))
+    return [(e["kind"], e["detail"].get("action") or e["to_state"]) for e in events]
+
+
+def pushes(rig: Rig) -> list[str]:
+    return [args for _, args in rig.forge.git_calls() if " push " in f" {args} "]
+
+
+def control_plane(rig: Rig, *argv: str) -> subprocess.Popen[bytes]:
+    scratch = rig.tmp / "cp-tmp"
+    scratch.mkdir(exist_ok=True)
+    return subprocess.Popen(
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            LAUNCH,
+            str(rig.forge.root),
+            str(rig.tmp / "sandbox-exec"),
+            "--home",
+            str(rig.home),
+            *argv,
+        ],
+        env={**os.environ, "TMPDIR": str(scratch)},
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+
+def killed(proc: subprocess.Popen[bytes]) -> None:
+    out, err = proc.communicate(timeout=60)
+    assert proc.returncode == -signal.SIGKILL, (proc.returncode, out, err)
+
+
+def kill(proc: subprocess.Popen[bytes]) -> None:
+    os.kill(proc.pid, signal.SIGKILL)
+    killed(proc)
+
+
+def wait_for(ready: Callable[[], object], proc: subprocess.Popen[bytes] | None = None) -> None:
+    deadline = time.monotonic() + 60
+    while not ready():
+        if proc is not None and proc.poll() is not None:
+            out, err = proc.communicate()
+            raise AssertionError(f"control plane exited {proc.returncode}: {out!r} {err!r}")
+        assert time.monotonic() < deadline, "timed out"
+        time.sleep(0.02)
+
+
+def alive(pid: int) -> bool:
+    shown = subprocess.run(
+        ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, check=False
+    )
+    return bool(shown.stdout.strip()) and not shown.stdout.strip().startswith("Z")
+
+
+def sleeper(rig: Rig, name: str, before: str = "") -> None:
+    folder = rig.tmp / "sleepers"
+    folder.mkdir(exist_ok=True)
+    (folder / name).symlink_to(shutil.which("sleep") or "/bin/sleep")
+    stub = rig.forge.toolchain / name
+    stub.write_text(f"#!/bin/sh\n{before}\nexec '{folder / name}' 300\n", encoding="utf-8")
+    stub.chmod(0o755)
+
+
+def orphan(record: Path, orphans: list[int]) -> int:
+    pid: int = json.loads(record.read_text())["pid"]
+    orphans.append(pid)
+    return pid
+
+
+def test_a_control_plane_killed_mid_build_resumes_on_a_clean_clone(
+    rig: Rig, orphans: list[int]
+) -> None:
+    sleeper(rig, "claude", f"echo partial > {PARTIAL}")
+    proc = control_plane(rig, "run", str(rig.spec()))
+    child = rig.home / "runs"
+    wait_for(
+        lambda: list(child.glob("*/attempts/builder-1/claude.child"))
+        and list(rig.home.glob(f"work/*/{PARTIAL}")),
+        proc,
+    )
+    (record,) = child.glob("*/attempts/builder-1/claude.child")
+    run_id = record.parents[2].name
+    pid = orphan(record, orphans)
+    with pytest.raises(RepoLockedError):
+        resume(rig, run_id)
+    kill(proc)
+
+    crashed = rig.store.get_run(run_id)
+    assert (crashed.state, crashed.head_sha) == (S.EXECUTING, None)
+    assert [a.status for a in rig.store.get_attempts(run_id)] == ["running"]
+    assert alive(pid)
+
+    clean: list[bool] = []
+
+    def rebuild(request: BuilderRequest) -> BuilderResult:
+        clean.append(not (request.cwd / PARTIAL).exists())
+        return edit(GOOD)(request)
+
+    resumed = resume(rig, run_id, StubBuilder([rebuild]))
+
+    assert resumed.state is S.VERIFIED
+    assert clean == [True]
+    wait_for(lambda: not alive(pid))
+    assert not record.exists()
+    attempts = [(a.role, a.status) for a in rig.store.get_attempts(run_id)]
+    assert attempts == [("builder", "failed"), ("builder", "done"), ("verifier", "done")]
+
+
+def test_a_control_plane_killed_mid_review_reaps_agy_and_reviews_again(
+    rig: Rig, orphans: list[int]
+) -> None:
+    blocked = unavailable(rig)
+    sleeper(rig, "agy", f'[ "$1" = usage ] && {{ printf \'%s\\n\' \'{USAGE}\'; exit 0; }}')
+    record = rig.home / "runs" / blocked.run_id / "attempts" / "verifier-2" / "agy.child"
+    proc = control_plane(rig, "resume", blocked.run_id)
+    wait_for(record.exists, proc)
+    pid = orphan(record, orphans)
+    kill(proc)
+
+    crashed = rig.store.get_run(blocked.run_id)
+    assert crashed.state is S.TIER3_REVIEWING
+    assert [a.status for a in rig.store.get_attempts(blocked.run_id)][-1] == "running"
+
+    reviewer = StubVerifier([review()])
+    resumed = resume_run(blocked.run_id, hstack_home=rig.home, verifier_driver=reviewer)
+
+    assert resumed.state is S.VERIFIED
+    wait_for(lambda: not alive(pid))
+    statuses = [(a.role, a.status, a.verdict) for a in rig.store.get_attempts(blocked.run_id)]
+    assert statuses[1:] == [
+        ("verifier", "failed", None),
+        ("verifier", "failed", None),
+        ("verifier", "done", "PASS"),
+    ]
+    assert "```text\nTier 1 PASS" in reviewer.requests[0].brief
+
+
+def test_a_kill_between_push_and_pr_create_resumes_without_a_second_push(rig: Rig) -> None:
+    record = verified(rig)
+    head = str(record.head_sha)
+    flag = rig.forge.root / "kill-after-push"
+    flag.write_text("")
+    killed(control_plane(rig, "publish", record.run_id, "--sha", head))
+    flag.unlink()
+
+    crashed = rig.store.get_run(record.run_id)
+    assert (crashed.state, crashed.pending_action) == (S.VERIFIED, "push")
+    assert rig.origin_branches()[record.branch_name] == head
+    assert rig.forge.prs() == []
+
+    resumed = resume(rig, record.run_id)
+
+    assert (resumed.state, resumed.pending_action, resumed.pr_number) == (S.PR_OPENED, None, 42)
+    assert len(pushes(rig)) == 1
+    assert [pr["number"] for pr in rig.forge.prs()] == [42]
+    assert kinds(rig, record.run_id)[-5:] == [
+        ("safe_output_intent", "push"),
+        ("safe_output_done", "push"),
+        ("safe_output_intent", "pr_create"),
+        ("safe_output_done", "pr_create"),
+        ("transition", "PR_OPENED"),
+    ]
+
+
+@pytest.mark.parametrize("when", ["before", "after"])
+def test_a_kill_around_pr_create_never_opens_a_second_pr(rig: Rig, when: str) -> None:
+    record = verified(rig)
+    head = str(record.head_sha)
+    rig.forge.plan(pr_create={"kill": when})
+    killed(control_plane(rig, "publish", record.run_id, "--sha", head))
+    rig.forge.plan(pr_create={})
+
+    crashed = rig.store.get_run(record.run_id)
+    assert (crashed.state, crashed.pending_action) == (S.VERIFIED, "pr_create")
+    assert len(rig.forge.prs()) == (1 if when == "after" else 0)
+
+    resumed = resume(rig, record.run_id)
+
+    assert (resumed.state, resumed.pending_action) == (S.PR_OPENED, None)
+    assert (resumed.pr_number, resumed.pr_url) == (42, PR_URL)
+    assert [pr["number"] for pr in rig.forge.prs()] == [42]
+    assert rig.forge.gh_verbs().count("pr create") == (1 if when == "after" else 2)
+    assert len(pushes(rig)) == 1
+    done = [e for e in rig.store.get_events(record.run_id) if e["kind"] == "safe_output_done"]
+    detail: Any = done[-1]["detail"]
+    assert detail.get("reconciled", False) is (when == "after")
+
+
+@pytest.mark.parametrize("when", ["before", "after"])
+def test_a_kill_around_pr_merge_resumes_to_one_merge(rig: Rig, when: str) -> None:
+    record = opened(rig)
+    head = str(record.head_sha)
+    rig.forge.plan(pr_merge={"kill": when})
+    killed(control_plane(rig, "merge", record.run_id, "--sha", head))
+    rig.forge.plan(pr_merge={})
+
+    crashed = rig.store.get_run(record.run_id)
+    assert (crashed.state, crashed.pending_action) == (S.PR_OPENED, "pr_merge")
+
+    resumed = resume(rig, record.run_id)
+
+    if when == "after":
+        assert (resumed.state, resumed.pending_action) == (S.MERGED, None)
+    else:
+        assert (resumed.state, resumed.pending_action) == (S.PR_OPENED, None)
+        merged = merge_verified_run(record.run_id, head, hstack_home=rig.home)
+        assert merged == MergeResult(42, PR_URL, head, record.branch_name)
+        assert rig.store.get_run(record.run_id).state is S.MERGED
+    assert rig.forge.gh_verbs().count("pr merge") == (1 if when == "after" else 2)
+    assert rig.forge.prs()[0]["state"] == "MERGED"
+
+
+def test_pre_exec_error_clears_pending_action_while_unknown_write_keeps_it(rig: Rig) -> None:
+    record = verified(rig)
+    head = str(record.head_sha)
+    with pytest.raises(SafeOutputError) as pre_exec:
+        publish_verified_run(record.run_id, head, hstack_home=rig.home, gh_bin="gh-does-not-exist")
+    assert not isinstance(pre_exec.value, SafeOutputUnknownError)
+    assert rig.store.get_run(record.run_id).pending_action is None
+
+    rig.forge.plan(pr_create={"stderr": "502 bad gateway", "exit": 1})
+    with pytest.raises(SafeOutputUnknownError):
+        publish_verified_run(record.run_id, head, hstack_home=rig.home)
+    after_unknown = rig.store.get_run(record.run_id)
+    assert (after_unknown.state, after_unknown.pending_action) == (S.VERIFIED, "pr_create")
+    events = [e["kind"] for e in rig.store.get_events(record.run_id)]
+    assert "safe_output_failed" in events
+
+    rig.forge.plan(pr_create={})
+    resumed = resume(rig, record.run_id)
+    assert (resumed.state, resumed.pending_action, resumed.pr_number) == (S.PR_OPENED, None, 42)
+
+
+def test_pre_exec_missing_gh_during_open_and_merge_clears_intent(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record = verified(rig)
+    head = str(record.head_sha)
+    real_which = shutil.which
+    gh_lookups = 0
+
+    def fail_on(target: int) -> Callable[..., str | None]:
+        def which(cmd: str, *args: Any, **kwargs: Any) -> str | None:
+            nonlocal gh_lookups
+            if cmd == "gh":
+                gh_lookups += 1
+                if gh_lookups == target:
+                    return None
+            return real_which(cmd, *args, **kwargs)
+
+        return which
+
+    monkeypatch.setattr(shutil, "which", fail_on(2))
+    with pytest.raises(SafeOutputError, match="not found on PATH"):
+        publish_verified_run(record.run_id, head, hstack_home=rig.home)
+    assert gh_lookups == 2
+    assert rig.store.get_run(record.run_id).pending_action is None
+    events = [e["kind"] for e in rig.store.get_events(record.run_id)]
+    assert "safe_output_failed" in events
+
+    monkeypatch.setattr(shutil, "which", real_which)
+    publish_verified_run(record.run_id, head, hstack_home=rig.home)
+    assert rig.store.get_run(record.run_id).state is S.PR_OPENED
+
+    gh_lookups = 0
+    monkeypatch.setattr(shutil, "which", fail_on(4))
+    with pytest.raises(SafeOutputError, match="not found on PATH"):
+        merge_verified_run(record.run_id, head, hstack_home=rig.home)
+    assert gh_lookups == 4
+    after = rig.store.get_run(record.run_id)
+    assert (after.state, after.pending_action) == (S.PR_OPENED, None)
