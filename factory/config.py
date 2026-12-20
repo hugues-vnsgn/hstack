@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 from typing import cast
 
 from factory.types import (
+    GITHUB_LOGIN,
     VALID_DRIVERS,
     VALID_EFFORTS,
     VALID_SANDBOX_ALLOW,
@@ -20,6 +21,7 @@ from factory.types import (
     SetupConfig,
     VerificationConfig,
     WorkItemSpec,
+    github_issue_reference,
 )
 
 SLUG = re.compile(r"[a-z0-9]+(?:[-_][a-z0-9]+)*")
@@ -37,6 +39,8 @@ _TOP_KEYS = frozenset(
         "verification",
     }
 )
+_OPTIONAL_TOP_KEYS = frozenset({"intake"})
+_INTAKE_KEYS = frozenset({"trusted_authors"})
 _DRIVERS_KEYS = frozenset(
     {
         "builder_driver",
@@ -62,7 +66,7 @@ _VERIFICATION_KEYS = frozenset(
 )
 
 _SPEC_REQUIRED = frozenset({"id", "repo", "title"})
-_SPEC_KEYS = _SPEC_REQUIRED | {"base_branch", "allowed_protected_paths"}
+_SPEC_KEYS = _SPEC_REQUIRED | {"base_branch", "allowed_protected_paths", "source"}
 _SPEC_LIST_KEYS = frozenset({"allowed_protected_paths"})
 _FENCE = "---"
 _SPEC_KEY_LINE = re.compile(r"([a-z_]+):(?:[ \t]+(.*))?")
@@ -81,9 +85,15 @@ def default_hstack_home() -> Path:
     return Path(configured).expanduser() if configured else Path.home() / ".hstack"
 
 
-def _table(data: Mapping[str, object], keys: frozenset[str], where: str) -> Mapping[str, object]:
+def _table(
+    data: Mapping[str, object],
+    keys: frozenset[str],
+    where: str,
+    *,
+    optional: frozenset[str] = frozenset(),
+) -> Mapping[str, object]:
     missing = keys - data.keys()
-    unknown = data.keys() - keys
+    unknown = data.keys() - (keys | optional)
     if missing:
         raise ConfigError(f"{where}: missing key(s) {', '.join(sorted(missing))}")
     if unknown:
@@ -120,6 +130,13 @@ def _slug(value: object, where: str) -> str:
     text = _string(value, where)
     if not SLUG.fullmatch(text):
         raise ConfigError(f"{where} must be a lowercase slug, got {text!r}")
+    return text
+
+
+def _github_login(value: object, where: str) -> str:
+    text = _string(value, where)
+    if not GITHUB_LOGIN.fullmatch(text):
+        raise ConfigError(f"{where} must be a GitHub login, got {text!r}")
     return text
 
 
@@ -252,6 +269,13 @@ def _verification(data: Mapping[str, object]) -> VerificationConfig:
     )
 
 
+def _trusted_authors(data: Mapping[str, object], forge_account: str) -> tuple[str, ...]:
+    if "intake" not in data:
+        return (forge_account,)
+    table = _sub_table(data, "intake", _INTAKE_KEYS)
+    return _list(table["trusted_authors"], "trusted_authors", _github_login)
+
+
 def load_repo_config(path: Path) -> RepoConfig:
     try:
         with path.open("rb") as handle:
@@ -261,17 +285,19 @@ def load_repo_config(path: Path) -> RepoConfig:
     except tomllib.TOMLDecodeError as exc:
         raise ConfigError(f"{path}: invalid TOML: {exc}") from exc
     try:
-        data = _table(raw, _TOP_KEYS, "repo config")
+        data = _table(raw, _TOP_KEYS, "repo config", optional=_OPTIONAL_TOP_KEYS)
+        forge_account = _token(data["forge_account"], "forge_account")
         return RepoConfig(
             repo_id=_slug(data["repo_id"], "repo_id"),
             repo_path=_absolute_path(data["repo_path"], "repo_path"),
             default_base_branch=_token(data["default_base_branch"], "default_base_branch"),
-            forge_account=_token(data["forge_account"], "forge_account"),
+            forge_account=forge_account,
             toolchain_path=_absolute_path(data["toolchain_path"], "toolchain_path"),
             drivers=_drivers(data),
             budgets=_budgets(data),
             setup=_setup(data),
             verification=_verification(data),
+            trusted_authors=_trusted_authors(data, forge_account),
         )
     except ConfigError as exc:
         raise ConfigError(f"{path}: {exc}") from exc
@@ -392,23 +418,34 @@ def _frontmatter(lines: list[str], where: str) -> tuple[dict[str, str], dict[str
     return scalars, lists
 
 
+def parse_work_item_spec_bytes(
+    raw: bytes, path: Path, default_base_branch: str | None = None
+) -> WorkItemSpec:
+    return _build_spec(path, *_parse_spec_bytes(raw, path), default_base_branch)
+
+
 def load_work_item_spec(path: Path, default_base_branch: str | None = None) -> WorkItemSpec:
-    return _build_spec(path, *_read_spec(path), default_base_branch)
+    return parse_work_item_spec_bytes(_read_spec_bytes(path), path, default_base_branch)
 
 
 def load_spec_and_repo(
     spec_path: Path, hstack_home: Path | None = None
 ) -> tuple[WorkItemSpec, RepoConfig]:
-    raw, scalars, lists, body = _read_spec(spec_path)
+    raw, scalars, lists, body = _parse_spec_bytes(_read_spec_bytes(spec_path), spec_path)
     repo = resolve_repo_config(_slug(scalars["repo"], f"{spec_path}: repo"), hstack_home)
     return _build_spec(spec_path, raw, scalars, lists, body, repo.default_base_branch), repo
 
 
-def _read_spec(path: Path) -> tuple[bytes, dict[str, str], dict[str, list[str]], str]:
+def _read_spec_bytes(path: Path) -> bytes:
     try:
-        raw = path.read_bytes()
+        return path.read_bytes()
     except OSError as exc:
         raise ConfigError(f"{path}: cannot read spec: {exc}") from exc
+
+
+def _parse_spec_bytes(
+    raw: bytes, path: Path
+) -> tuple[bytes, dict[str, str], dict[str, list[str]], str]:
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as exc:
@@ -430,6 +467,16 @@ def _read_spec(path: Path) -> tuple[bytes, dict[str, str], dict[str, list[str]],
     if not body.strip():
         raise ConfigError(f"{path}: spec body is empty")
     return raw, scalars, lists, body
+
+
+def _source(value: str | None, where: str) -> str | None:
+    if value is None:
+        return None
+    try:
+        github_issue_reference(value)
+    except ValueError as exc:
+        raise ConfigError(f"{where}: {exc}") from exc
+    return value
 
 
 def _build_spec(
@@ -455,4 +502,5 @@ def _build_spec(
         body=body,
         spec_path=path,
         spec_sha256=hashlib.sha256(raw).hexdigest(),
+        source=_source(scalars.get("source"), f"{path}: source"),
     )

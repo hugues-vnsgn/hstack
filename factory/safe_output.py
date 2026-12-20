@@ -10,6 +10,8 @@ from factory.clone import CloneError, branch_sha, push_branch, read_origin_url, 
 from factory.drivers import redact_secrets
 from factory.store import pr_draft_problem
 from factory.types import (
+    GITHUB_LOGIN,
+    GitHubIssue,
     MergeResult,
     PrInfo,
     PrState,
@@ -20,7 +22,7 @@ from factory.types import (
 )
 
 SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
-_LOGIN = r"[A-Za-z0-9][A-Za-z0-9-]{0,38}"
+_LOGIN = GITHUB_LOGIN.pattern
 _GITHUB_REMOTE = re.compile(
     rf"(?:https://(?i:github\.com)/|git@(?i:github\.com):)(?P<owner>{_LOGIN})/"
     r"(?P<repo>[A-Za-z0-9._-]{1,100}?)(?:\.git)?/?"
@@ -347,6 +349,34 @@ def check_pr_checks(
         )
 
 
+def fetch_github_issue(
+    owner_repo: str,
+    issue_number: int,
+    token: str,
+    *,
+    gh_bin: str = "gh",
+    toolchain_path: Path | None = None,
+) -> GitHubIssue:
+    verified_repo = _require_owner_repo(owner_repo)
+    _require_issue_number(issue_number)
+    _require_token(token)
+    endpoint = f"repos/{verified_repo}/issues/{issue_number}"
+    with tempfile.TemporaryDirectory(prefix="hstack-gh-") as scratch:
+        proc = _run_gh(
+            [gh_bin, "api", endpoint],
+            toolchain_path,
+            token=token,
+            cwd=Path(scratch),
+        )
+    if proc.returncode != 0:
+        raise SafeOutputError(
+            f"gh api {endpoint} failed with exit {proc.returncode}: "
+            f"{_tail(proc.stderr or proc.stdout, token)}"
+        )
+    raw = _parse_gh_json(proc.stdout, f"gh api {endpoint}", token)
+    return _parse_github_issue(raw, issue_number, f"gh api {endpoint}", token)
+
+
 def verify_merge_preconditions(
     run: RunRecord,
     repo_cfg: RepoConfig,
@@ -485,6 +515,12 @@ def _require_pr_number(pr_number: int) -> int:
     return pr_number
 
 
+def _require_issue_number(issue_number: int) -> int:
+    if isinstance(issue_number, bool) or issue_number < 1:
+        raise SafeOutputError(f"invalid issue number {issue_number!r}")
+    return issue_number
+
+
 def _require_token(token: str) -> str:
     if not token or token != token.strip() or any(ch in token for ch in _TOKEN_FORBIDDEN):
         raise SafeOutputError("forge token must be non-empty and single-line")
@@ -525,6 +561,57 @@ def _parse_pr_info(raw: object, owner_repo: str, what: str, token: str) -> PrInf
             f"{what} returned invalid headRefOid {_scrub(repr(head_ref_oid), token)}"
         )
     return PrInfo(number=number, url=url, state=pr_state, head_ref_oid=head_ref_oid)
+
+
+def _parse_github_issue(
+    raw: object, expected_number: int, what: str, token: str
+) -> GitHubIssue:
+    if not isinstance(raw, dict):
+        raise SafeOutputError(f"{what} returned non-object issue payload")
+    number = raw.get("number")
+    if not isinstance(number, int) or isinstance(number, bool) or number < 1:
+        raise SafeOutputError(
+            f"{what} returned invalid issue number {_scrub(repr(number), token)}"
+        )
+    if number != expected_number:
+        raise SafeOutputError(f"{what} returned issue #{number}, expected #{expected_number}")
+    title = raw.get("title")
+    if not isinstance(title, str):
+        raise SafeOutputError(f"{what} returned invalid issue title")
+    raw_body = raw.get("body")
+    if raw_body is None:
+        body = ""
+    elif isinstance(raw_body, str):
+        body = raw_body
+    else:
+        raise SafeOutputError(f"{what} returned invalid issue body")
+    user = raw.get("user")
+    if user is None:
+        raise SafeOutputError(f"{what} returned missing issue author")
+    if not isinstance(user, dict):
+        raise SafeOutputError(f"{what} returned invalid issue author")
+    login = user.get("login")
+    if not isinstance(login, str):
+        raise SafeOutputError(f"{what} returned invalid issue author")
+    state = raw.get("state")
+    if not isinstance(state, str) or not state:
+        raise SafeOutputError(f"{what} returned invalid issue state {_scrub(repr(state), token)}")
+    html_url = raw.get("html_url")
+    if not isinstance(html_url, str) or not html_url:
+        raise SafeOutputError(f"{what} returned invalid issue html_url")
+    updated_at = raw.get("updated_at")
+    if not isinstance(updated_at, str) or not updated_at or "\x00" in updated_at:
+        raise SafeOutputError(f"{what} returned invalid issue updated_at")
+    return GitHubIssue(
+        number=number,
+        title=title,
+        body=body,
+        author_login=login,
+        state=state,
+        html_url=html_url,
+        updated_at=updated_at,
+        is_pull_request="pull_request" in raw,
+    )
 
 
 def _pr_url(stdout: str, owner_repo: str, token: str) -> tuple[int, str]:

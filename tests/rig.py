@@ -167,6 +167,13 @@ class Forge:
         current.update({key.replace("_", " "): value for key, value in steps.items()})
         self.plan_path.write_text(json.dumps({k: v for k, v in current.items() if v}))
 
+    def set_issue(self, owner_repo: str, number: int, payload: dict[str, Any]) -> None:
+        state = self._state()
+        issues: dict[str, Any] = dict(state.get("issues", {}))
+        issues[f"repos/{owner_repo}/issues/{number}"] = payload
+        state["issues"] = issues
+        self._save(state)
+
     def use_origin(self, origin: Path) -> None:
         self._save(self._state() | {"origin": str(origin)})
 
@@ -350,17 +357,22 @@ class Rig:
         base_branch: str | None = "main",
         allowed: tuple[str, ...] = (),
         title: str = "Greet the whole world",
+        source: str | None = None,
     ) -> Path:
         lines = ["---", "id: wi-1", "repo: widgets", f"title: {title}"]
         if base_branch is not None:
             lines.append(f"base_branch: {base_branch}")
         lines.append(f"allowed_protected_paths: [{', '.join(allowed)}]")
+        if source is not None:
+            lines.append(f"source: {source}")
         path = self.tmp / "specs" / "wi-1.md"
         path.parent.mkdir(exist_ok=True)
         path.write_text("\n".join([*lines, "---", SPEC_BODY]), encoding="utf-8")
         return path
 
-    def write_repo_config(self, default_base: str = "main", **drivers: str) -> None:
+    def write_repo_config(
+        self, default_base: str = "main", *, extra_toml: str = "", **drivers: str
+    ) -> None:
         values = {
             "builder_driver": "claude",
             "builder_model": "claude-opus-5-5",
@@ -379,6 +391,8 @@ class Rig:
             default_base=default_base,
             **values,
         )
+        if extra_toml:
+            text = f"{text}\n{extra_toml}"
         (self.home / "repos" / "widgets.toml").write_text(text, encoding="utf-8")
 
     def setup_shas(self) -> list[str]:

@@ -1,4 +1,5 @@
 from dataclasses import FrozenInstanceError
+from pathlib import Path
 
 import pytest
 
@@ -14,8 +15,10 @@ from factory.types import (
     MergeResult,
     PrInfo,
     RunState,
+    WorkItemSpec,
     can_transition,
     driver_supports_vendor,
+    github_issue_reference,
     vendor,
 )
 
@@ -312,3 +315,68 @@ def test_m2_result_and_doctor_types_are_frozen() -> None:
     ):
         with pytest.raises(FrozenInstanceError):
             setattr(item, attr, value)
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://github.com/acme/widgets/issues/1", "acme/widgets#1"),
+        ("https://github.com/Acme-Co/my.repo_v2/issues/420", "Acme-Co/my.repo_v2#420"),
+        ("https://github.com/a/.github/issues/9", "a/.github#9"),
+    ],
+)
+def test_github_issue_reference_names_canonical_issue_urls(url: str, expected: str) -> None:
+    assert github_issue_reference(url) == expected
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "",
+        "http://github.com/acme/widgets/issues/1",
+        "https://GITHUB.COM/acme/widgets/issues/1",
+        "https://gitlab.com/acme/widgets/issues/1",
+        "https://github.com/acme/widgets/pull/1",
+        "https://github.com/acme/widgets/issues/0",
+        "https://github.com/acme/widgets/issues/01",
+        "https://github.com/acme/widgets/issues/-1",
+        "https://github.com/acme/widgets/issues/1/",
+        "https://github.com/acme/widgets/issues/1#issuecomment-2",
+        "https://github.com/acme/widgets/issues/1?foo=1",
+        "https://github.com/-acme/widgets/issues/1",
+        "https://github.com/acme/widgets.git/issues/1",
+        "https://github.com/acme/a..b/issues/1",
+        "https://github.com/acme/widgets./issues/1",
+        "https://user:pass@github.com/acme/widgets/issues/1",
+    ],
+)
+def test_github_issue_reference_rejects_everything_else(url: str) -> None:
+    with pytest.raises(ValueError):
+        github_issue_reference(url)
+
+
+def test_work_item_spec_accepts_only_github_issue_sources() -> None:
+    spec = WorkItemSpec(
+        work_item_id="gh-42-fix-bug",
+        repo_id="widgets",
+        title="Fix bug",
+        base_branch="main",
+        allowed_protected_paths=(),
+        body="Details",
+        spec_path=Path("/tmp/spec.md"),
+        spec_sha256="a" * 64,
+        source="https://github.com/acme/widgets/issues/42",
+    )
+    assert spec.source == "https://github.com/acme/widgets/issues/42"
+    with pytest.raises(ValueError, match=r"https://github\.com/"):
+        WorkItemSpec(
+            work_item_id="gh-42-fix-bug",
+            repo_id="widgets",
+            title="Fix bug",
+            base_branch="main",
+            allowed_protected_paths=(),
+            body="Details",
+            spec_path=Path("/tmp/spec.md"),
+            spec_sha256="a" * 64,
+            source="https://github.com/acme/widgets/pull/42",
+        )

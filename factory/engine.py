@@ -98,6 +98,7 @@ from factory.types import (
     VerifierFinding,
     VerifierResult,
     WorkItemSpec,
+    github_issue_reference,
 )
 
 _WHY_MAX_LINES = 8
@@ -228,10 +229,13 @@ def _format_pr_draft(
 ) -> tuple[str, str]:
     rounds = run.fix_rounds_used
     tier1_head = (_clean(tier1_summary).strip().splitlines() or ["Tier 1 not recorded"])[0]
+    why_lines = _why(_clean(spec.body))
+    if spec.source is not None:
+        why_lines.append(f"Closes {github_issue_reference(spec.source)}.")
     lines = [
         "## Why",
         "",
-        *_why(_clean(spec.body)),
+        *why_lines,
         "",
         "## What changed",
         "",

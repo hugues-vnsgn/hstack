@@ -1,4 +1,5 @@
 import argparse
+import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -16,6 +17,7 @@ from factory.engine import (
     run_doctor,
     run_work_item,
 )
+from factory.ingest import IngestError, ingest_github_issue
 from factory.safe_output import SHA, SafeOutputError
 from factory.store import RunStore, StoreError, check_run_id
 from factory.types import RunRecord, RunState
@@ -25,11 +27,13 @@ _ERRORS = (
     CloneError,
     DriverError,
     EngineError,
+    IngestError,
     SafeOutputError,
     StoreError,
     ValueError,
     OSError,
 )
+_ISSUE_NUMBER = re.compile(r"[1-9][0-9]{0,9}")
 _HOME_HELP = "hStack home directory (default: $HSTACK_HOME or ~/.hstack)"
 _RESUMED_OK_STATES = frozenset({RunState.VERIFIED, RunState.PR_OPENED, RunState.MERGED})
 _IN_PROGRESS_STATES = frozenset(
@@ -120,6 +124,26 @@ def _parser() -> argparse.ArgumentParser:
     merge.add_argument("--sha", required=True, type=_sha, help="the PR's verified head_sha")
     merge.set_defaults(command=_merge)
 
+    ingest = commands.add_parser(
+        "ingest",
+        parents=[common],
+        help="turn an external work item into a local spec",
+    )
+    ingest_sources = ingest.add_subparsers(required=True, metavar="source")
+    ingest_gh = ingest_sources.add_parser(
+        "gh",
+        parents=[common],
+        help="ingest one GitHub issue into a local work item spec",
+    )
+    ingest_gh.add_argument("repo_id", type=_repo_id, help="configured repo id")
+    ingest_gh.add_argument("issue_number", type=_issue_number, help="GitHub issue number")
+    ingest_gh.add_argument(
+        "--refresh",
+        action="store_true",
+        help="overwrite an existing spec whose contents changed",
+    )
+    ingest_gh.set_defaults(command=_ingest_gh)
+
     return parser
 
 
@@ -140,6 +164,14 @@ def _repo_id(value: str) -> str:
     if not SLUG.fullmatch(value):
         raise argparse.ArgumentTypeError(f"repo id must be a lowercase slug, got {value!r}")
     return value
+
+
+def _issue_number(value: str) -> int:
+    if not _ISSUE_NUMBER.fullmatch(value):
+        raise argparse.ArgumentTypeError(
+            f"issue number must be a positive integer, got {value!r}"
+        )
+    return int(value)
 
 
 def _reason(value: str) -> str:
@@ -201,6 +233,14 @@ def _override_verifier(args: argparse.Namespace, home: Path) -> int:
 def _merge(args: argparse.Namespace, home: Path) -> int:
     result = merge_verified_run(args.run_id, args.sha, hstack_home=home)
     print(f"merged PR #{result.pr_number} {result.pr_url} at {result.head_sha}")
+    return 0
+
+
+def _ingest_gh(args: argparse.Namespace, home: Path) -> int:
+    spec_path = ingest_github_issue(
+        args.repo_id, args.issue_number, refresh=args.refresh, hstack_home=home
+    )
+    print(spec_path)
     return 0
 
 

@@ -1,3 +1,4 @@
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -32,6 +33,20 @@ DRIVER_VENDORS: Mapping[DriverName, frozenset[Vendor]] = MappingProxyType(
 VALID_DRIVERS: frozenset[str] = frozenset(get_args(DriverName))
 VALID_EFFORTS: frozenset[str] = frozenset(get_args(EffortLevel))
 VALID_SANDBOX_ALLOW: frozenset[str] = frozenset(get_args(SandboxAllow))
+
+GITHUB_LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")
+_ISSUE_URL = re.compile(
+    rf"https://github\.com/(?P<owner>{GITHUB_LOGIN.pattern})/"
+    r"(?P<repo>[A-Za-z0-9._-]{1,100})/issues/(?P<number>[1-9][0-9]*)"
+)
+
+
+def github_issue_reference(url: str) -> str:
+    match = _ISSUE_URL.fullmatch(url)
+    repo = match["repo"] if match else ""
+    if not match or ".." in repo or repo.endswith(".") or repo.lower().endswith(".git"):
+        raise ValueError(f"{url!r} is not a https://github.com/<owner>/<repo>/issues/<n> URL")
+    return f"{match['owner']}/{repo}#{match['number']}"
 
 
 def driver_supports_vendor(driver: DriverName, target_vendor: Vendor) -> bool:
@@ -199,6 +214,7 @@ class RepoConfig:
     budgets: BudgetsConfig
     setup: SetupConfig
     verification: VerificationConfig
+    trusted_authors: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,6 +227,23 @@ class WorkItemSpec:
     body: str
     spec_path: Path
     spec_sha256: str
+    source: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.source is not None:
+            github_issue_reference(self.source)
+
+
+@dataclass(frozen=True, slots=True)
+class GitHubIssue:
+    number: int
+    title: str
+    body: str
+    author_login: str
+    state: str
+    html_url: str
+    updated_at: str
+    is_pull_request: bool
 
 
 @dataclass(frozen=True, slots=True)

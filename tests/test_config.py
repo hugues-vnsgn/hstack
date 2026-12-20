@@ -158,6 +158,33 @@ def test_loads_the_rfc_repo_config(tmp_path: Path) -> None:
         "private_tmp_write",
         "bin_ps_no_sandbox",
     )
+    assert config.trusted_authors == ("hugues-vnsgn",)
+
+
+def test_intake_table_overrides_trusted_authors_and_validates_entries(tmp_path: Path) -> None:
+    explicit = RFC_REPO_TOML + '\n[intake]\ntrusted_authors = ["hugues-vnsgn", "Alice-Dev"]\n'
+    cfg = load_repo_config(write(tmp_path, explicit))
+    assert cfg.trusted_authors == ("hugues-vnsgn", "Alice-Dev")
+
+    empty = RFC_REPO_TOML + "\n[intake]\ntrusted_authors = []\n"
+    assert load_repo_config(write(tmp_path, empty)).trusted_authors == ()
+
+    for text, pattern in (
+        (f"intake = []\n{RFC_REPO_TOML}", r"\[intake\] must be a table"),
+        (RFC_REPO_TOML + "\n[intake]\n", r"\[intake\]: missing key.*trusted_authors"),
+        (
+            RFC_REPO_TOML + '\n[intake]\ntrusted_authors = ["octo"]\nlabels = ["ready"]\n',
+            r"\[intake\]: unknown",
+        ),
+        (RFC_REPO_TOML + '\n[intake]\ntrusted_authors = "octo"\n', "must be a list"),
+        (RFC_REPO_TOML + '\n[intake]\ntrusted_authors = ["-octo"]\n', "GitHub login"),
+        (RFC_REPO_TOML + '\n[intake]\ntrusted_authors = ["octo cat"]\n', "GitHub login"),
+        (RFC_REPO_TOML + '\n[intake]\ntrusted_authors = [""]\n', "non-empty string"),
+        (RFC_REPO_TOML + "\n[intake]\ntrusted_authors = [42]\n", "non-empty string"),
+        (RFC_REPO_TOML + f'\n[intake]\ntrusted_authors = ["{"a" * 40}"]\n', "GitHub login"),
+    ):
+        with pytest.raises(ConfigError, match=pattern):
+            load_repo_config(write(tmp_path, text))
 
 
 def test_budget_accepts_integer_usd(tmp_path: Path) -> None:
@@ -449,6 +476,44 @@ def test_loads_the_rfc_spec(tmp_path: Path) -> None:
     assert "covers the failing case." in item.body
     assert item.spec_path == path
     assert item.spec_sha256 == hashlib.sha256(RFC_SPEC.encode("utf-8")).hexdigest()
+    assert item.source is None
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "source: https://github.com/acme/widgets/issues/42",
+        'source: "https://github.com/Acme-Co/my.repo_v2/issues/7"',
+    ],
+)
+def test_parses_optional_source_frontmatter_url(tmp_path: Path, line: str) -> None:
+    text = RFC_SPEC.replace("base_branch: main\n", f"base_branch: main\n{line}\n", 1)
+    item = load_work_item_spec(spec(tmp_path, text))
+    expected = line.split(": ", 1)[1].strip('"')
+    assert item.source == expected
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "source:",
+        'source: ""',
+        "source: http://github.com/acme/widgets/issues/42",
+        "source: https://gitlab.com/acme/widgets/issues/42",
+        "source: https://github.com/acme/widgets/pull/42",
+        "source: https://github.com/acme/widgets/issues/0",
+        "source: https://github.com/acme/widgets/issues/01",
+        "source: https://github.com/acme/widgets/issues/42/",
+        "source: https://github.com/acme/widgets/issues/42#issuecomment-1",
+        "source: https://github.com/acme/widgets/issues/42?a=1",
+        "source: https://github.com/acme/widgets.git/issues/42",
+        "source: https://github.com/acme/a..b/issues/42",
+    ],
+)
+def test_rejects_invalid_source_frontmatter_url(tmp_path: Path, line: str) -> None:
+    text = RFC_SPEC.replace("base_branch: main\n", f"base_branch: main\n{line}\n", 1)
+    with pytest.raises(ConfigError, match="source"):
+        load_work_item_spec(spec(tmp_path, text))
 
 
 def test_spec_sha256_changes_with_any_byte(tmp_path: Path) -> None:

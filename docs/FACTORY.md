@@ -70,7 +70,9 @@ sandbox_allow = ["localhost", "tmpdir_unix_sockets", "private_tmp_write", "bin_p
 
 You can also use `builder_driver = "claude"` with an `anthropic` model (`claude-*`) while keeping `verifier_driver = "agy"` with a `google` model (`gemini-*`). The Control Plane accepts only configurations where `builder_vendor != verifier_vendor`.
 
-Write a work item spec Markdown file with YAML frontmatter. Required keys are `id`, `repo`, and `title`. Optional keys are `base_branch` and `allowed_protected_paths`.
+An optional `[intake]` table sets `trusted_authors = [...]` to the GitHub logins allowed for `hstack ingest gh`. When `[intake]` is absent, the trusted set defaults to `[forge_account]`.
+
+Write a work item spec Markdown file with YAML frontmatter. Required keys are `id`, `repo`, and `title`. Optional keys are `base_branch`, `allowed_protected_paths`, and `source`.
 
 ```markdown
 ---
@@ -84,12 +86,13 @@ allowed_protected_paths: []
 Reject empty strings in the request parser and return a validation error before calling the bridge.
 ```
 
-If `base_branch` is omitted, the Control Plane uses `default_base_branch` from the repo config.
+If `base_branch` is omitted, the Control Plane uses `default_base_branch` from the repo config. If `source` is set, it must be a `https://github.com/<owner>/<repo>/issues/<n>` URL, and PR drafts add `Closes <owner>/<repo>#<n>.` at the end of the `## Why` section.
 
 ## Commands
 
-All seven commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
+All eight commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
 
+- `hstack ingest gh <repo_id> <issue_number> [--refresh]` resolves `<owner>/<repo>` from the configured repo's `origin` remote, fetches the issue once with `gh api`, checks the fail-closed intake trust gate (trusted author, `open` state, not a pull request, valid single-line round-trippable title, non-empty body up to 64 KiB UTF-8, and no NUL or disallowed C0 control characters), writes `<hstack_home>/specs/<repo_id>/gh-<n>-<slug>.md` atomically, and prints the absolute spec path. Identical existing bytes exit 0 without rewriting. Changed bytes refuse unless `--refresh` is set. If the issue was retitled and `specs/<repo_id>/` already holds another `gh-<n>.md` or `gh-<n>-*.md` spec, the command names that file and refuses, even with `--refresh`. Delete the old spec first.
 - `hstack doctor [--repo <repo_id>]` checks repo configs, required CLIs (`claude` and/or `agy` depending on configured drivers, or both when no repo config is present), `agy` per-vendor quota groups, `gh auth token --user <forge_account>`, macOS `sandbox-exec` default-deny enforcement, and WAL SQLite ledger health.
 - `hstack run <spec.md>` runs the local pipeline (`INTAKE -> BASELINE_CHECKING -> EXECUTING -> DIFF_GATE -> TIER1_CHECKING -> TIER3_REVIEWING -> VERIFIED`) inside a fresh clone and sandboxed depth-1 checkout. It stops locally at `VERIFIED` and never pushes.
 - `hstack status [<run_id>]` lists runs newest-first or prints one run's state, head SHA, PR link, attempts, draft title, and next command. Existing M1 `runs/*/status.json` files auto-import idempotently into `~/.hstack/ledger.db`.

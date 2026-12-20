@@ -92,6 +92,14 @@ def act(root: Path, key: str, args: list[str]) -> tuple[str, str, int]:
         else:
             found.update(state="MERGED", oid=head)
             result = (f"merged #{found['number']}\n", "", 0)
+    elif args[:1] == ["api"] and len(args) == 2:
+        issues: dict[str, Any] = state.get("issues", {})
+        found_issue = issues.get(args[1])
+        result = (
+            (json.dumps(found_issue), "", 0)
+            if found_issue is not None
+            else ("", f"HTTP 404: {args[1]} not found\n", 1)
+        )
     state_path.write_text(json.dumps(state))
     return result
 
