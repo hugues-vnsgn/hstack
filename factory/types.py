@@ -1,6 +1,6 @@
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
@@ -12,6 +12,7 @@ EffortLevel = Literal["low", "medium", "high", "xhigh"]
 AttemptRole = Literal["builder", "verifier"]
 AttemptStatus = Literal["running", "done", "blocked", "denied", "failed", "timeout"]
 VerdictValue = Literal["PASS", "FAIL"]
+HoldoutOutcome = Literal["pass", "fail", "shadowed"]
 PendingAction = Literal["push", "pr_create", "pr_merge"]
 PrState = Literal["OPEN", "CLOSED", "MERGED"]
 SandboxAllow = Literal["localhost", "tmpdir_unix_sockets", "private_tmp_write", "bin_ps_no_sandbox"]
@@ -229,10 +230,19 @@ class WorkItemSpec:
     spec_sha256: str
     source: str | None = None
     allowed_failing_base_commands: tuple[tuple[str, ...], ...] = ()
+    holdouts: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.source is not None:
             github_issue_reference(self.source)
+
+
+@dataclass(frozen=True, slots=True)
+class HoldoutSet:
+    name: str
+    sha256: str
+    files: tuple[tuple[str, bytes], ...] = field(repr=False)
+    commands: tuple[tuple[str, ...], ...] = field(repr=False)
 
 
 @dataclass(frozen=True, slots=True)

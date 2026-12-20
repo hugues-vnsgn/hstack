@@ -1,4 +1,5 @@
 import contextlib
+import os
 import re
 import shlex
 import shutil
@@ -9,7 +10,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 
 from factory import sandbox
@@ -31,6 +32,7 @@ from factory.clone import (
 from factory.config import (
     ConfigError,
     default_hstack_home,
+    load_holdout_set,
     load_spec_and_repo,
     load_work_item_spec,
     resolve_repo_config,
@@ -89,6 +91,7 @@ from factory.types import (
     BuilderResult,
     DoctorCheck,
     DoctorReport,
+    HoldoutOutcome,
     MergeResult,
     PrInfo,
     PublishResult,
@@ -106,6 +109,7 @@ from factory.types import (
 _WHY_MAX_LINES = 8
 _FINDINGS_MAX = 8
 _DEFAULT_VERIFIER_MODEL = "gemini-4-neon-high"
+_NO_HOLDOUTS: Mapping[str, str] = MappingProxyType({})
 _BACKTICKS = re.compile(r"`+")
 _CO_AUTHORED = re.compile(r"\s*co-authored-by\s*:", re.IGNORECASE)
 _NON_RESUMABLE_STATES = frozenset(
@@ -215,6 +219,7 @@ def build_pr_draft(
     verifier_result: VerifierResult,
     *,
     base_failures: Sequence[AllowedBaseFailure] = (),
+    holdouts: Mapping[str, str] = _NO_HOLDOUTS,
 ) -> tuple[str, str]:
     head = _require_head(run)
     findings = [_finding_line(finding) for finding in verifier_result.findings]
@@ -226,7 +231,7 @@ def build_pr_draft(
         *findings,
     ]
     return _format_pr_draft(
-        spec, run, head, tier1_summary, tier3_lines, base_failures=base_failures
+        spec, run, head, tier1_summary, tier3_lines, base_failures=base_failures, holdouts=holdouts
     )
 
 
@@ -237,6 +242,7 @@ def build_override_pr_draft(
     reason: str,
     *,
     base_failures: Sequence[AllowedBaseFailure] = (),
+    holdouts: Mapping[str, str] = _NO_HOLDOUTS,
 ) -> tuple[str, str]:
     head = _require_head(run)
     note = _one_line(reason) or "human override recorded"
@@ -244,7 +250,7 @@ def build_override_pr_draft(
         f"- Tier 3 cross-vendor review bypassed by human override at `{head}`: {note}.",
     ]
     return _format_pr_draft(
-        spec, run, head, tier1_summary, tier3_lines, base_failures=base_failures
+        spec, run, head, tier1_summary, tier3_lines, base_failures=base_failures, holdouts=holdouts
     )
 
 
@@ -255,7 +261,8 @@ def _format_pr_draft(
     tier1_summary: str,
     tier3_lines: list[str],
     *,
-    base_failures: Sequence[AllowedBaseFailure] = (),
+    base_failures: Sequence[AllowedBaseFailure],
+    holdouts: Mapping[str, str],
 ) -> tuple[str, str]:
     rounds = run.fix_rounds_used
     tier1_head = (_clean(tier1_summary).strip().splitlines() or ["Tier 1 not recorded"])[0]
@@ -290,6 +297,10 @@ def _format_pr_draft(
         "",
         *base_lines,
         f"- {tier1_head}, run in a sandboxed depth-1 checkout of `{head}`.",
+        *(
+            f"- Holdout set `{name}` passed at `{head}` (sha256 `{pin[:12]}`)."
+            for name, pin in holdouts.items()
+        ),
         *tier3_lines,
     ]
     return _title(spec), "\n".join(lines) + "\n"
@@ -307,6 +318,7 @@ def run_work_item(
     home = (hstack_home or default_hstack_home()).expanduser().resolve()
     spec, repo = load_spec_and_repo(spec_path, home)
     _check_allowed_failing_base_commands(spec, repo)
+    pins = _pin_holdouts(home, spec)
     builder, verifier = _drivers(repo, builder_driver, verifier_driver)
     new_id = check_run_id(run_id or uuid.uuid4().hex)
     with acquire_repo_lock(home, repo.repo_id):
@@ -337,7 +349,7 @@ def run_work_item(
             updated_at=now,
         )
         runs.create_run(record)
-        ctx = _Run(runs, spec, repo, home, cp_mirror, builder, verifier, record)
+        ctx = _Run(runs, spec, repo, home, cp_mirror, builder, verifier, record, pins)
         while (step := _STEPS.get(ctx.record.state)) is not None:
             ctx.record = step(ctx)
         return ctx.record
@@ -425,8 +437,14 @@ def override_verifier(
         tier1_summary = _last_tier1_summary(runs, run_id, expected_sha)
         base_failures = _load_baseline_failures(runs, run, spec)
         redacted_reason = redact_secrets(reason.strip())
+        pins = _holdout_pins(runs, run.run_id, spec)
+        if not _holdouts_passed(runs, run_id, expected_sha, pins):
+            raise EngineError(
+                f"run {run_id} has no passing holdout result for every pinned set at "
+                f"{expected_sha}; refusing to override verifier"
+            )
         title, body = build_override_pr_draft(
-            spec, run, tier1_summary, reason, base_failures=base_failures
+            spec, run, tier1_summary, reason, base_failures=base_failures, holdouts=pins
         )
         runs.save_pr_draft(run_id, title, body)
         runs.record_event(
@@ -1105,6 +1123,11 @@ def _resume_pipeline(
         if run.state not in {RunState.INTAKE, RunState.BASELINE_CHECKING}
         else ()
     )
+    pins = (
+        _pin_holdouts(home, spec)
+        if run.state is RunState.INTAKE
+        else _holdout_pins(runs, run.run_id, spec)
+    )
     builder, verifier = _drivers(repo, builder_driver, verifier_driver)
     cp_mirror = ensure_cp_mirror(repo, hstack_home=home)
     if run.state is RunState.BLOCKED_BUILDER_QUOTA:
@@ -1190,6 +1213,7 @@ def _resume_pipeline(
         builder,
         verifier,
         run,
+        pins,
         deps_dir=deps_dir,
         feedback=feedback,
         tier1_summary=tier1_summary,
@@ -1214,6 +1238,42 @@ def _reload_pinned_spec(run: RunRecord) -> WorkItemSpec:
             f"({run.work_item_id} in {run.repo_id})"
         )
     return spec
+
+
+def _pin_holdouts(home: Path, spec: WorkItemSpec) -> dict[str, str]:
+    return {name: load_holdout_set(home, spec.repo_id, name).sha256 for name in spec.holdouts}
+
+
+def _holdout_pins(store: RunStore, run_id: str, spec: WorkItemSpec) -> dict[str, str]:
+    if not spec.holdouts:
+        return {}
+    pins: object = None
+    for event in store.get_events(run_id):
+        detail = event.get("detail")
+        if event.get("to_state") == RunState.BASELINE_CHECKING and isinstance(detail, dict):
+            pins = detail.get("holdouts")
+    if not isinstance(pins, dict) or set(pins) != set(spec.holdouts):
+        raise EngineError(f"run {run_id} has no pinned hash for holdout set(s) {spec.holdouts}")
+    return {name: str(pins[name]) for name in spec.holdouts}
+
+
+def _holdouts_passed(
+    store: RunStore, run_id: str, head_sha: str, pins: Mapping[str, str]
+) -> bool:
+    latest: dict[object, object] = {}
+    for event in store.get_events(run_id):
+        detail = event.get("detail")
+        if (
+            event.get("kind") == "gate_result"
+            and event.get("head_sha") == head_sha
+            and isinstance(detail, dict)
+            and detail.get("gate") == "holdout"
+        ):
+            latest[detail.get("set")] = detail
+    return all(
+        latest.get(name) == {"gate": "holdout", "set": name, "sha256": pin, "passed": True}
+        for name, pin in pins.items()
+    )
 
 
 def _reap_running_attempts(store: RunStore, run_id: str) -> None:
@@ -1304,6 +1364,8 @@ def _last_failure_feedback(store: RunStore, run_id: str, head_sha: str | None) -
         if gate == "head_tier1" and detail.get("passed") is False:
             summary = str(detail.get("summary") or "")
             return f"Tier 1 failed on `{head_sha}`.\n\n{_fenced(summary, 'text')}"
+        if gate == "holdout" and detail.get("passed") is False:
+            return _holdout_feedback(str(detail.get("set")), str(head_sha))
         if gate == "tier3" and detail.get("verdict") == "FAIL":
             findings = _findings_from_event(detail.get("findings"))
             listed = "\n".join(_finding_line(finding) for finding in findings)
@@ -1472,6 +1534,7 @@ class _Run:
     builder: BuilderDriver
     verifier: VerifierDriver
     record: RunRecord
+    holdout_pins: Mapping[str, str] = _NO_HOLDOUTS
     deps_dir: Path | None = None
     feedback: str | None = None
     tier1_summary: str = ""
@@ -1532,7 +1595,8 @@ def _drivers(
 
 
 def _begin(ctx: _Run) -> RunRecord:
-    return _transition(ctx.store, ctx.record, RunState.BASELINE_CHECKING)
+    pinned = {"holdouts": dict(ctx.holdout_pins)} if ctx.holdout_pins else None
+    return _transition(ctx.store, ctx.record, RunState.BASELINE_CHECKING, detail=pinned)
 
 
 def _check_baseline(ctx: _Run) -> RunRecord:
@@ -1679,11 +1743,96 @@ def _check_head(ctx: _Run) -> RunRecord:
     head = _require_head(ctx.record)
     tier1 = _tier1(ctx, head)
     _gate_event(ctx, "head_tier1", head, tier1.passed, tier1.summary)
-    if tier1.passed:
-        ctx.tier1_summary = tier1.summary
-        return _transition(ctx.store, ctx.record, RunState.TIER3_REVIEWING)
-    return _fix_round(
-        ctx, f"Tier 1 failed on `{head}`.\n\n{_fenced(tier1.summary, 'text')}", "Tier 1 is red"
+    if not tier1.passed:
+        return _fix_round(
+            ctx, f"Tier 1 failed on `{head}`.\n\n{_fenced(tier1.summary, 'text')}", "Tier 1 is red"
+        )
+    for name, pin in ctx.holdout_pins.items():
+        outcome = _holdout(ctx, head, name, pin)
+        if outcome == "shadowed":
+            reason = f"head {head} shadows an overlay path of holdout set {name}"
+            return _transition(
+                ctx.store, ctx.record, RunState.BLOCKED_CIRCUIT_BREAKER, reason=reason
+            )
+        detail = {"gate": "holdout", "set": name, "sha256": pin, "passed": outcome == "pass"}
+        ctx.store.record_event(ctx.record.run_id, "gate_result", head_sha=head, detail=detail)
+        if outcome == "fail":
+            return _fix_round(ctx, _holdout_feedback(name, head), f"Holdout set {name} is red")
+    ctx.tier1_summary = tier1.summary
+    return _transition(ctx.store, ctx.record, RunState.TIER3_REVIEWING)
+
+
+def _holdout(ctx: _Run, head: str, name: str, pin: str) -> HoldoutOutcome:
+    repo = ctx.repo
+    try:
+        holdout = load_holdout_set(ctx.home, repo.repo_id, name)
+    except ConfigError as exc:
+        raise EngineError(f"run {ctx.record.run_id} cannot reload its pinned {exc}") from exc
+    if holdout.sha256 != pin:
+        raise EngineError(
+            f"holdout set {name!r} changed since run {ctx.record.run_id} pinned it "
+            f"(expected {pin}, got {holdout.sha256})"
+        )
+    with tempfile.TemporaryDirectory(prefix="hstack-holdout-", dir=ctx.home) as scratch:
+        root = Path(scratch)
+        checkout = create_tier1_checkout(
+            ctx.cp_mirror,
+            head,
+            root / "checkout",
+            ctx.deps_dir,
+            repo.setup.lockfiles,
+            toolchain_path=repo.toolchain_path,
+        )
+        if not _overlay(checkout, holdout.files):
+            return "shadowed"
+        tmp = root / "tmp"
+        tmp.mkdir()
+        profile = root / "profile.sb"
+        profile.write_text(
+            build_sandbox_profile(checkout, tmp, repo.verification.sandbox_allow),
+            encoding="utf-8",
+        )
+        env = build_tier1_env(repo.toolchain_path, tmp)
+        for command in holdout.commands:
+            done = run_sandboxed_command(
+                command, checkout, profile, env, repo.budgets.max_worker_timeout_s
+            )
+            if done.exit_code != 0:
+                return "fail"
+    return "pass"
+
+
+def _overlay(checkout: Path, files: tuple[tuple[str, bytes], ...]) -> bool:
+    try:
+        for rel, data in files:
+            *folders, leaf = PurePosixPath(rel).parts
+            folder = checkout
+            for part in folders:
+                found = _child_casefold(folder, part)
+                folder = folder / part
+                if found is None:
+                    folder.mkdir()
+                elif found != part or folder.is_symlink() or not folder.is_dir():
+                    return False
+            if _child_casefold(folder, leaf) is not None:
+                return False
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+            with os.fdopen(os.open(folder / leaf, flags, 0o644), "wb") as stream:
+                stream.write(data)
+    except FileExistsError:
+        return False
+    return True
+
+
+def _child_casefold(folder: Path, name: str) -> str | None:
+    folded = name.casefold()
+    return next((entry for entry in os.listdir(folder) if entry.casefold() == folded), None)
+
+
+def _holdout_feedback(name: str, head: str) -> str:
+    return (
+        f"Holdout set `{name}` failed on `{head}`. It is a hidden behavioral test set; "
+        "its tests and output are not shown. Make the change meet the spec."
     )
 
 
@@ -1721,7 +1870,12 @@ def _finish_existing_verdict(
         artifact_dir=Path(existing.artifact_dir),
     )
     title, body = build_pr_draft(
-        ctx.spec, run, ctx.tier1_summary, recovered, base_failures=ctx.base_failures
+        ctx.spec,
+        run,
+        ctx.tier1_summary,
+        recovered,
+        base_failures=ctx.base_failures,
+        holdouts=ctx.holdout_pins,
     )
     ctx.store.save_pr_draft(run.run_id, title, body)
     return _transition(
@@ -1822,7 +1976,12 @@ def _review(ctx: _Run) -> RunRecord:
         )
         return _fix_round(ctx, feedback, "Tier 3 review is FAIL")
     title, body = build_pr_draft(
-        ctx.spec, run, ctx.tier1_summary, result, base_failures=ctx.base_failures
+        ctx.spec,
+        run,
+        ctx.tier1_summary,
+        result,
+        base_failures=ctx.base_failures,
+        holdouts=ctx.holdout_pins,
     )
     ctx.store.save_pr_draft(run.run_id, title, body)
     return _transition(ctx.store, run, RunState.VERIFIED, detail={"verdict": verdict})

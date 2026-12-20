@@ -72,7 +72,7 @@ You can also use `builder_driver = "claude"` with an `anthropic` model (`claude-
 
 An optional `[intake]` table sets `trusted_authors = [...]` to the GitHub logins allowed for `hstack ingest gh`. When `[intake]` is absent, the trusted set defaults to `[forge_account]`.
 
-Write a work item spec Markdown file with YAML frontmatter. Required keys are `id`, `repo`, and `title`. Optional keys are `base_branch`, `allowed_protected_paths`, `allowed_failing_base_commands`, and `source`.
+Write a work item spec Markdown file with YAML frontmatter. Required keys are `id`, `repo`, and `title`. Optional keys are `base_branch`, `allowed_protected_paths`, `allowed_failing_base_commands`, `source`, and `holdouts`.
 
 ```markdown
 ---
@@ -112,6 +112,38 @@ Fix the type errors that make `npm run typecheck` fail on `main`.
 - The list applies only to `base_sha`. On every builder head, Tier 1 is unchanged. Every configured command must pass, flake reruns included. A head that is still red gets a fix round or stops at the circuit breaker.
 - `hstack ingest gh` writes fixed frontmatter, so an issue can never set `allowed_failing_base_commands` or `allowed_protected_paths`.
 
+## Holdout suites
+
+A holdout set is a behavioral test suite the owner writes and no Execution Worker can read. It stops a builder from fitting its code to the tests it can see. A spec opts in with `holdouts: [<name>, ...]`, a list of lowercase slugs. Without the key, briefs, PR drafts and gate events are byte for byte what they were before holdouts existed. `hstack ingest gh` writes a fixed frontmatter and never sets the key.
+
+Each set lives at `<hstack_home>/holdouts/<repo_id>/<name>/` and holds exactly two entries:
+
+```text
+holdout.toml
+files/tests/hidden/test_empty_input.py
+```
+
+```toml
+files = ["tests/hidden/test_empty_input.py"]
+commands = [["python3", "-m", "pytest", "-q", "tests/hidden"]]
+```
+
+`files` names each overlay path relative to the repository root, and `files/` must hold exactly those regular files, with no symlinks, no `.git/` path in any case, and no two paths or folders that collide when case is ignored. `commands` run from the checkout root. The set must sit under your home directory, which every Tier 1 sandbox denies, so Tier 1 commands that run builder code cannot read it. A set that is missing or malformed fails `hstack run` before any run is recorded or any worker starts, and the error names the set.
+
+- **Pinning.** At intake the Control Plane hashes each set (SHA-256 over the manifest bytes and every file path and its bytes, each length-prefixed) and records the hashes in the run's first transition event (`INTAKE -> BASELINE_CHECKING`, detail `holdouts`). Each holdout run reads the set into memory, re-hashes it and runs those same bytes. If the hash differs from the pin, the command stops with an error that names the set and both hashes, and the run stays in `TIER1_CHECKING`. Restore the set and run `hstack resume`; resume uses the recorded pin and never re-pins.
+- **Execution.** After every `tier1_commands` entry passes on a head, each set runs in its own fresh depth-1 checkout of that head with the `base_sha` deps cache. The checkout and its sandbox tmp sit in a new `hstack-holdout-*` folder under `<hstack_home>`, inside the home directory that every Tier 1 sandbox denies, so no other Tier 1 command can read them. The Control Plane writes the files there, never in the worker clone. Then it runs the set's commands in order under the same default-deny Tier 1 sandbox profile and environment as `tier1_commands`. Holdout commands get no flake rerun: the first command that exits non-zero or times out fails the set. The folder is deleted afterwards. A failed set is a Tier 1 failure: it costs a fix round and counts toward the circuit breaker.
+- **Shadow files.** If the head already has anything at an overlay path, a file or folder whose name matches an overlay path or one of its folders when case is ignored, or a symlink or file where an overlay path needs a folder, the run goes to `BLOCKED_CIRCUIT_BREAKER` with a reason that names the set but not the path. It does not get a fix round, so a builder cannot probe for hidden paths. Each file is written with `O_CREAT | O_EXCL | O_NOFOLLOW`, so the write never follows a planted link or replaces a file.
+- **Baseline.** Holdouts never run on the base commit, because they test behavior the work item adds.
+- **What workers see.** The builder's fix-round feedback says only that set `<name>` failed on `<head>`. It carries no file name, test name, count or output. The verifier learns nothing about holdouts: by the time it reviews a head every set has passed, so its brief stays unchanged. The ledger records `{"gate": "holdout", "set", "sha256", "passed"}` per set and head, and no output. The PR draft's Verification section adds one line per set, ``- Holdout set `<name>` passed at `<head>` (sha256 `<first 12 hex>`).``
+- **Override.** `hstack override-verifier` refuses a run with holdouts unless, for every pinned set, the latest holdout result at that head passed with the pinned hash.
+- **Worker sandboxes.** No worker profile grants a read under `<hstack_home>/holdouts/`. Each allows only its own clone under `work/` and its attempt directories under `runs/`, plus ancestor metadata.
+
+Holdout commands run builder code next to the holdout files, so these gaps remain:
+
+- **Harness files.** A builder that rewrites the test harness can fake a pass. List harness files such as `conftest.py`, `pytest.ini` and other test runner configs in `protected_paths`.
+- **Cross-run covert channels.** Code that runs during a holdout command can read the overlaid files. It can stash them where a later Tier 1 run of builder code fetches them and prints them into fix-round feedback. Three channels stay open. POSIX shared memory is one, because every Tier 1 profile allows `ipc-posix-shm*`. `/private/tmp` is another when the repo sets `private_tmp_write`. Loopback is the third when the repo sets `localhost`: it reaches any listener that runs at the same time, such as a Tier 1 command in another repo's run. A background child can no longer carry data from one command to a later one, because the Control Plane kills each command's process group when the command exits. A child that calls `setsid` to leave its group still can.
+- **Unobserved.** No holdout set has run live against a real repository and toolchain, and no live test has tried those covert channels.
+
 ## Commands
 
 All eight commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
@@ -132,7 +164,7 @@ All eight commands accept `--home <dir>` before or after the subcommand (default
 - **Cross-vendor separation.** `DriversConfig`, SQLite `CHECK` constraints, and insert/update triggers enforce `builder_vendor != verifier_vendor` and matching per-role driver/vendor pairs (`claude` runs `anthropic`; `agy` runs `anthropic` or `google`).
 - **Builder isolation.** `AgyBuilderDriver` invokes `agy -p ... --mode accept-edits --settings '{"permissions":{"deny":["command(*)"]}}' --disable-slash-commands --output-format stream-json` so shell commands are hard-denied and returned as tool errors rather than aborting the turn. `ClaudeBuilderDriver` restricts tools to `Read,Edit,Write,Glob,Grep` with `--setting-sources project --strict-mcp-config --mcp-config '{"mcpServers":{}}'`. Builders never commit or push.
 - **Verifier isolation.** `AgyVerifierDriver` runs in `--mode plan` inside a fresh empty temporary directory (`cwd`) with `--output-format stream-json --json-schema <verdict.schema.json>`. It fails closed if any `init` event omits `plan`, injects extra slash commands, or reports denials.
-- **Tier-1 sandboxing.** Tier-1 checks run in a depth-1 checkout under macOS `sandbox-exec` with default-deny filesystem and network rules except explicitly configured `sandbox_allow` entries.
+- **Tier-1 sandboxing.** Tier-1 checks run in a depth-1 checkout under macOS `sandbox-exec` with default-deny filesystem and network rules except explicitly configured `sandbox_allow` entries. When a Tier 1, holdout or setup command exits, for any reason, the Control Plane kills its whole process group, so a background child cannot outlive the command.
 - **Forge token isolation.** Git and `gh` subprocesses receive `GH_TOKEN` per subprocess from `gh auth token --user <forge_account>` with `GH_CONFIG_DIR` and `XDG_CONFIG_HOME` stripped. Secrets are redacted before truncation in logs, errors, and events.
 
 ## Worker isolation
@@ -154,4 +186,4 @@ Maintainers trigger `.github/workflows/release.yml` manually on `main` with a `v
 
 - Tier-1 and worker sandboxing require macOS `sandbox-exec`. Off macOS every worker spawn fails closed with `could not start`. Linux is tested for Control Plane logic, SQLite, git, and `gh` integration, not sandboxing.
 - Live `hstack merge` behavior on repositories with zero configured GitHub status checks is unobserved.
-- Phase-2 capabilities (`auto_merge`, `anti_ouroboros`, `skill-pack/`, Holdouts, and additional proving-ground repos beyond `jev-ios-bridge`) are out of scope for `0.1.0`.
+- Phase-2 capabilities (`auto_merge`, `anti_ouroboros`, `skill-pack/`, and additional proving-ground repos beyond `jev-ios-bridge`) are out of scope for `0.1.0`. Holdout suites are documented above.

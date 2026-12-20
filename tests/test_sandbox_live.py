@@ -156,11 +156,13 @@ def test_worker_profile_confines_a_stub_cli_to_its_clone_and_attempt_dirs() -> N
         clone = root / ".hstack" / "work" / "run 1 (odd)"
         attempt = root / ".hstack" / "runs" / "run 1" / "attempts" / "builder-1"
         tmp, attempt_home = attempt / "tmp", attempt / "home"
-        for folder in (clone, tmp, attempt_home, root / "holdouts", root / "bin"):
+        holdout_files = root / ".hstack" / "holdouts" / "repo" / "suite" / "files"
+        for folder in (clone, tmp, attempt_home, holdout_files, root / "bin"):
             folder.mkdir(parents=True)
         (clone / "in.txt").write_text("inside\n", encoding="utf-8")
         outside = {
-            "holdout": root / "holdouts" / "suite.txt",
+            "holdout": holdout_files / "suite.txt",
+            "holdout_manifest": holdout_files.parent / "holdout.toml",
             "home_marker": root / "marker.txt",
             "attempt_artifact": attempt / "raw.json",
             "clone_sibling": clone.parent / "other.txt",
@@ -200,6 +202,35 @@ def test_worker_profile_confines_a_stub_cli_to_its_clone_and_attempt_dirs() -> N
         assert code != 0 and EPERM in err and not escape.exists()
         code, out, _ = run("exec", str(clone / "in.txt"))
         assert code != 0 and out == ""
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_live_tier1_sandbox_reads_its_overlay_but_never_the_holdout_root() -> None:
+    home = Path.home().resolve()
+    root = home / f".hstack-test-{uuid.uuid4().hex}"
+    script = 'grep -qx "hello world" src/app.txt && echo holdout-ok\n'
+    try:
+        stored = root / "holdouts" / "widgets" / "behavior" / "files" / "tests" / "hidden.sh"
+        scratch = root / "hstack-holdout-x"
+        checkout, tmp = scratch / "checkout", scratch / "tmp"
+        for folder in (stored.parent, checkout / "tests", checkout / "src", tmp):
+            folder.mkdir(parents=True)
+        stored.write_text(script, encoding="utf-8")
+        (checkout / "tests" / "hidden.sh").write_text(script, encoding="utf-8")
+        (checkout / "src" / "app.txt").write_text("hello world\n", encoding="utf-8")
+        profile = scratch / "profile.sb"
+        profile.write_text(
+            build_sandbox_profile(checkout, tmp, JEV_IOS_BRIDGE_ALLOW), encoding="utf-8"
+        )
+        env = build_tier1_env(Path("/usr/bin"), tmp)
+        ok = run_sandboxed_command(("/bin/sh", "tests/hidden.sh"), checkout, profile, env, 30)
+        assert (ok.exit_code, ok.stdout) == (0, "holdout-ok\n"), ok.stderr
+        for target in (stored, stored.parents[2] / "holdout.toml"):
+            target.touch()
+            stolen = run_sandboxed_command(("/bin/cat", str(target)), checkout, profile, env, 30)
+            assert (stolen.exit_code, stolen.stdout) == (1, "")
+            assert EPERM in stolen.stderr
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

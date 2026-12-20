@@ -184,6 +184,22 @@ def test_worker_profiles_never_name_cli_state_or_the_owner_home_tree(
     assert all(kind == "literal" for head, kind, _ in _rules(profile) if "metadata" in head)
 
 
+@pytest.mark.parametrize("cli", ["agy", "claude"])
+def test_worker_profiles_grant_no_read_that_reaches_the_holdout_root(
+    tmp_path: Path, cli: DriverName
+) -> None:
+    layout = _layout(tmp_path)
+    holdouts = layout.owner / ".hstack" / "holdouts"
+    schema = layout.attempt / "verdict.schema.json"
+    profile = _render(layout, cli, (schema, layout.attempt / "brief.md"))
+    reaching = [
+        (head, kind, path)
+        for head, kind, path in _rules(profile)
+        if path.is_relative_to(holdouts) or (kind == "subpath" and holdouts.is_relative_to(path))
+    ]
+    assert reaching == []
+
+
 def test_verifier_read_files_are_literal_reads_only(tmp_path: Path) -> None:
     layout = _layout(tmp_path)
     schema = layout.attempt / "verdict.schema.json"

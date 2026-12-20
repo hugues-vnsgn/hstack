@@ -3,6 +3,7 @@ import math
 import os
 import re
 import shlex
+import stat
 import tomllib
 from collections.abc import Callable, Mapping
 from pathlib import Path, PurePosixPath
@@ -17,6 +18,7 @@ from factory.types import (
     DriverName,
     DriversConfig,
     EffortLevel,
+    HoldoutSet,
     RepoConfig,
     SandboxAllow,
     SetupConfig,
@@ -72,8 +74,14 @@ _SPEC_KEYS = _SPEC_REQUIRED | {
     "allowed_protected_paths",
     "allowed_failing_base_commands",
     "source",
+    "holdouts",
 }
-_SPEC_LIST_KEYS = frozenset({"allowed_protected_paths", "allowed_failing_base_commands"})
+_SPEC_LIST_KEYS = frozenset(
+    {"allowed_protected_paths", "allowed_failing_base_commands", "holdouts"}
+)
+_HOLDOUT_MANIFEST = "holdout.toml"
+_HOLDOUT_FILES = "files"
+_HOLDOUT_KEYS = frozenset({"files", "commands"})
 _FENCE = "---"
 _SPEC_KEY_LINE = re.compile(r"([a-z_]+):(?:[ \t]+(.*))?")
 _SPEC_ITEM_LINE = re.compile(r"[ \t]*-[ \t]+(.*)")
@@ -273,6 +281,80 @@ def _verification(data: Mapping[str, object]) -> VerificationConfig:
         ),
         sandbox_allow=_list(table["sandbox_allow"], "sandbox_allow", _sandbox_allow),
     )
+
+
+def load_holdout_set(hstack_home: Path, repo_id: str, name: str) -> HoldoutSet:
+    root = hstack_home / "holdouts" / repo_id / name
+    try:
+        return _holdout_set(root, name)
+    except ConfigError as exc:
+        raise ConfigError(f"holdout set {name!r} at {root}: {exc}") from exc
+    except OSError as exc:
+        reason = exc.strerror or exc
+        raise ConfigError(f"holdout set {name!r} at {root}: cannot read: {reason}") from exc
+
+
+def _holdout_set(root: Path, name: str) -> HoldoutSet:
+    home = Path.home().resolve()
+    if not root.resolve().is_relative_to(home):
+        raise ConfigError(f"must live under the home directory {home}, which Tier 1 denies")
+    if root.resolve() != root:
+        raise ConfigError("must be a real directory path with no symlink in it")
+    entries = sorted(entry.name for entry in root.iterdir())
+    if entries != [_HOLDOUT_FILES, _HOLDOUT_MANIFEST]:
+        raise ConfigError(f"must hold exactly {_HOLDOUT_MANIFEST} and {_HOLDOUT_FILES}/")
+    manifest = _regular_bytes(root / _HOLDOUT_MANIFEST)
+    try:
+        raw = tomllib.loads(manifest.decode("utf-8"))
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        raise ConfigError(f"invalid {_HOLDOUT_MANIFEST}: {exc}") from exc
+    data = _table(raw, _HOLDOUT_KEYS, _HOLDOUT_MANIFEST)
+    paths = _list(data["files"], "files", _relative_path)
+    commands = _list(data["commands"], "commands", _command)
+    if not paths or not commands:
+        raise ConfigError("files and commands must each list at least one entry")
+    folded = [PurePosixPath(path.casefold()) for path in paths]
+    parents = {parent for path in folded for parent in path.parents}
+    spelled = {parent for path in paths for parent in PurePosixPath(path).parents}
+    if (
+        len(set(folded)) != len(folded)
+        or parents & set(folded)
+        or len(spelled) != len({PurePosixPath(str(parent).casefold()) for parent in spelled})
+        or any(".git" in path.parts for path in folded)
+    ):
+        raise ConfigError("files overlap each other or reach into .git/")
+    files_root = root / _HOLDOUT_FILES
+    found: dict[str, bytes] = {}
+    for folder, dirs, names in os.walk(files_root, onerror=_raise):
+        if any((Path(folder) / entry).is_symlink() for entry in dirs) or Path(folder).is_symlink():
+            raise ConfigError(f"{_HOLDOUT_FILES}/ must not hold a symlink")
+        for entry in names:
+            path = Path(folder) / entry
+            found[path.relative_to(files_root).as_posix()] = _regular_bytes(path)
+    if set(found) != set(paths):
+        raise ConfigError(
+            f"{_HOLDOUT_FILES}/ holds {len(found)} file(s); it must hold exactly the "
+            f"{len(paths)} the manifest names"
+        )
+    digest = hashlib.sha256()
+    for part in (manifest, *(item for rel in sorted(paths) for item in (rel.encode(), found[rel]))):
+        digest.update(len(part).to_bytes(8, "big") + part)
+    return HoldoutSet(
+        name=name,
+        sha256=digest.hexdigest(),
+        files=tuple((rel, found[rel]) for rel in paths),
+        commands=commands,
+    )
+
+
+def _regular_bytes(path: Path) -> bytes:
+    if not stat.S_ISREG(path.lstat().st_mode):
+        raise ConfigError("holds an entry that is not a regular file")
+    return path.read_bytes()
+
+
+def _raise(exc: OSError) -> None:
+    raise exc
 
 
 def _trusted_authors(data: Mapping[str, object], forge_account: str) -> tuple[str, ...]:
@@ -525,4 +607,12 @@ def _build_spec(
                 for item in lists.get("allowed_failing_base_commands", [])
             )
         ),
+        holdouts=_holdouts(lists.get("holdouts", []), f"{path}: holdouts"),
     )
+
+
+def _holdouts(items: list[str], where: str) -> tuple[str, ...]:
+    names = tuple(_slug(item, where) for item in items)
+    if len(set(names)) != len(names):
+        raise ConfigError(f"{where} names a duplicate set")
+    return names

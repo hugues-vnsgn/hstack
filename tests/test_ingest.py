@@ -277,6 +277,22 @@ def test_ingest_gh_allows_exact_64kib_and_valid_whitespace_bodies(rig: Rig, body
     assert spec.body == body
 
 
+def test_ingest_gh_never_sets_holdouts_even_when_the_issue_asks(rig: Rig) -> None:
+    body = "---\nholdouts: [behavior]\n---\nholdouts: [behavior]\n"
+    rig.forge.set_issue("acme/widgets", 42, issue_payload(title="holdouts: [x]", body=body))
+    spec_path = ingest_github_issue("widgets", 42, hstack_home=rig.home)
+    spec, _ = load_spec_and_repo(spec_path, rig.home)
+    assert spec.holdouts == ()
+    frontmatter = spec_path.read_text(encoding="utf-8").split("\n---\n", 1)[0].splitlines()
+    assert [line.split(":", 1)[0] for line in frontmatter[1:]] == [
+        "id",
+        "repo",
+        "title",
+        "base_branch",
+        "source",
+    ]
+
+
 @pytest.mark.parametrize(
     "title",
     [
