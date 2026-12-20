@@ -316,6 +316,9 @@ def run_process_group(
             except subprocess.TimeoutExpired:
                 out, err = b"", b""
             return ProcessResult(None, out, err, time.monotonic() - start, True)
+        finally:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(proc.pid, signal.SIGKILL)
         return ProcessResult(proc.returncode, out, err, time.monotonic() - start, False)
 
 

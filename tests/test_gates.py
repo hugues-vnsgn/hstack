@@ -1121,6 +1121,15 @@ def test_run_tier1_timeout_kills_process_group(fake_sandbox: Path, tier1: Path) 
     assert _wait_dead(int((tier1 / "bg.pid").read_text()))
 
 
+def test_run_tier1_kills_a_lingering_child_when_its_command_exits_0(
+    fake_sandbox: Path, tier1: Path
+) -> None:
+    script = "sleep 30 >/dev/null 2>&1 & echo $! > bg.pid"
+    result = run_tier1(tier1, _verification(("sh", "-c", script)), Path("/usr/bin"), 60)
+    assert result.passed, result.summary
+    assert _wait_dead(int((tier1 / "bg.pid").read_text()))
+
+
 def test_run_sandboxed_command_passes_profile_and_env(
     fake_sandbox: Path, tmp_path: Path
 ) -> None:
