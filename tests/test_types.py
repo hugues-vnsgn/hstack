@@ -3,7 +3,7 @@ from dataclasses import FrozenInstanceError
 import pytest
 
 from factory.types import (
-    DRIVER_VENDOR,
+    DRIVER_VENDORS,
     VALID_SANDBOX_ALLOW,
     VALID_TRANSITIONS,
     BudgetsConfig,
@@ -15,6 +15,7 @@ from factory.types import (
     PrInfo,
     RunState,
     can_transition,
+    driver_supports_vendor,
     vendor,
 )
 
@@ -99,8 +100,15 @@ def test_vendor_rejects_anything_else(model: str) -> None:
         vendor(model)
 
 
-def test_driver_vendor_mapping() -> None:
-    assert dict(DRIVER_VENDOR) == {"claude": "anthropic", "agy": "google"}
+def test_driver_vendors_mapping() -> None:
+    assert dict(DRIVER_VENDORS) == {
+        "claude": frozenset({"anthropic"}),
+        "agy": frozenset({"anthropic", "google"}),
+    }
+    assert driver_supports_vendor("claude", "anthropic") is True
+    assert driver_supports_vendor("claude", "google") is False
+    assert driver_supports_vendor("agy", "anthropic") is True
+    assert driver_supports_vendor("agy", "google") is True
 
 
 def test_sandbox_allow_inventory() -> None:
@@ -198,10 +206,29 @@ def test_drivers_config_accepts_reversed_cross_vendor_pair() -> None:
 
 
 @pytest.mark.parametrize(
+    ("builder", "verifier", "vendors"),
+    [
+        (("agy", "claude-opus-5-5"), ("agy", "gemini-4-neon"), ("anthropic", "google")),
+        (("agy", "gemini-4-neon"), ("agy", "claude-opus-5-5"), ("google", "anthropic")),
+    ],
+)
+def test_drivers_config_accepts_cross_vendor_agy_pairs(
+    builder: tuple[DriverName, str],
+    verifier: tuple[DriverName, str],
+    vendors: tuple[str, str],
+) -> None:
+    config = drivers(builder=builder, verifier=verifier)
+    assert (config.builder_vendor, config.verifier_vendor) == vendors
+
+
+@pytest.mark.parametrize(
     ("builder", "verifier"),
     [
         (("claude", "claude-opus-5-5"), ("claude", "claude-sonnet-5-5")),
         (("agy", "gemini-4-neon"), ("agy", "gemini-4-carbon")),
+        (("agy", "claude-opus-5-5"), ("agy", "claude-sonnet-5-5")),
+        (("claude", "claude-opus-5-5"), ("agy", "claude-sonnet-5-5")),
+        (("agy", "claude-opus-5-5"), ("claude", "claude-sonnet-5-5")),
     ],
 )
 def test_drivers_config_rejects_same_vendor(
@@ -215,8 +242,8 @@ def test_drivers_config_rejects_same_vendor(
     ("builder", "verifier"),
     [
         (("claude", "gemini-4-neon"), ("agy", "gemini-4-carbon")),
-        (("claude", "claude-opus-5-5"), ("agy", "claude-sonnet-5-5")),
-        (("agy", "claude-opus-5-5"), ("claude", "claude-sonnet-5-5")),
+        (("claude", "gemini-4-neon"), ("agy", "claude-opus-5-5")),
+        (("agy", "gemini-4-neon"), ("claude", "gemini-4-carbon")),
         (("claude", "Claude-opus-5-5"), ("agy", "gemini-4-neon")),
     ],
 )

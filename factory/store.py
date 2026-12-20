@@ -20,7 +20,7 @@ from typing import Any, Literal, Protocol, Self, get_args, get_origin, get_type_
 
 from factory.config import SLUG
 from factory.types import (
-    DRIVER_VENDOR,
+    DRIVER_VENDORS,
     AttemptRecord,
     AttemptRole,
     AttemptStatus,
@@ -33,6 +33,7 @@ from factory.types import (
     Vendor,
     VerdictValue,
     can_transition,
+    driver_supports_vendor,
 )
 
 RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
@@ -42,7 +43,7 @@ LOCK_FILE = ".lock"
 FORMAT_VERSION = 1
 LEDGER_FILE = "ledger.db"
 LOCKS_DIR = "locks"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 BUSY_TIMEOUT_MS = 5000
 
 SafeOutputOutcome = Literal["safe_output_done", "safe_output_failed"]
@@ -557,13 +558,71 @@ def _vendor_trigger(name: str, event: str) -> str:
 END"""
 
 
+def _driver_vendor_check() -> str:
+    clauses = []
+    for driver, vendors in DRIVER_VENDORS.items():
+        ordered = sorted(vendors)
+        if len(ordered) == 1:
+            clauses.append(f"(driver = '{driver}' AND vendor = '{ordered[0]}')")
+        else:
+            clauses.append(f"(driver = '{driver}' AND vendor IN ({_sql_in(ordered)}))")
+    return " OR ".join(clauses)
+
+
 _STATES = _sql_in(RunState)
 _VENDORS = _sql_in(get_args(Vendor))
-_DRIVER_PAIRS = " OR ".join(
-    f"(driver = '{driver}' AND vendor = '{vendor}')" for driver, vendor in DRIVER_VENDOR.items()
+_V1_DRIVER_PAIRS = (
+    "(driver = 'claude' AND vendor = 'anthropic') OR (driver = 'agy' AND vendor = 'google')"
 )
-_SCHEMA = (
-    f"""CREATE TABLE runs (
+_DRIVER_PAIRS = _driver_vendor_check()
+_ATTEMPTS_INDEXES_AND_TRIGGERS = (
+    "CREATE UNIQUE INDEX idx_attempts_run_id ON attempts (run_id, attempt_id)",
+    "CREATE UNIQUE INDEX idx_one_verdict_per_sha ON attempts (run_id, head_sha)"
+    " WHERE role = 'verifier' AND verdict IS NOT NULL",
+    _vendor_trigger("trg_attempt_vendor", "INSERT"),
+    _vendor_trigger("trg_attempt_vendor_update", "UPDATE"),
+)
+
+
+def _attempts_ddl(driver_check: str, *, table: str = "attempts") -> str:
+    return f"""CREATE TABLE {table} (
+    attempt_id INTEGER NOT NULL CHECK (attempt_id >= 1),
+    run_id TEXT NOT NULL REFERENCES runs (run_id) ON DELETE RESTRICT,
+    role TEXT NOT NULL CHECK (role IN ({_sql_in(get_args(AttemptRole))})),
+    driver TEXT NOT NULL CHECK (driver IN ({_sql_in(get_args(DriverName))})),
+    vendor TEXT NOT NULL CHECK (vendor IN ({_VENDORS})),
+    model TEXT NOT NULL CHECK ({_filled("model")}),
+    effort TEXT NOT NULL CHECK (effort IN ({_sql_in(get_args(EffortLevel))})),
+    head_sha TEXT CHECK (head_sha IS NULL OR {_filled("head_sha")}),
+    status TEXT NOT NULL CHECK (status IN ({_sql_in(get_args(AttemptStatus))})),
+    verdict TEXT CHECK (
+        verdict IS NULL
+        OR (role = 'verifier' AND status = 'done'
+            AND verdict IN ({_sql_in(get_args(VerdictValue))}) AND head_sha IS NOT NULL)
+    ),
+    cost_usd REAL CHECK (cost_usd IS NULL OR (cost_usd >= 0.0 AND cost_usd < 9e999)),
+    duration_s REAL CHECK (duration_s IS NULL OR (duration_s >= 0.0 AND duration_s < 9e999)),
+    artifact_dir TEXT NOT NULL CHECK ({_filled("artifact_dir")}),
+    started_at TEXT NOT NULL CHECK ({_filled("started_at")}),
+    finished_at TEXT CHECK (finished_at IS NULL OR {_filled("finished_at")}),
+    CHECK ({driver_check}),
+    CHECK ((status = 'running') = (finished_at IS NULL))
+) STRICT"""
+
+
+_RUN_VENDOR_TRIGGER = """\
+CREATE TRIGGER trg_run_vendor BEFORE UPDATE OF builder_vendor, verifier_vendor ON runs BEGIN
+    SELECT RAISE(ABORT, 'run vendor must match its attempts')
+    WHERE EXISTS (
+        SELECT 1 FROM attempts WHERE run_id = NEW.run_id AND vendor != CASE role
+            WHEN 'builder' THEN NEW.builder_vendor ELSE NEW.verifier_vendor END
+    );
+END"""
+
+
+def _build_schema(driver_check: str) -> tuple[str, ...]:
+    return (
+        f"""CREATE TABLE runs (
     run_id TEXT NOT NULL PRIMARY KEY CHECK (
         length(run_id) <= 64
         AND run_id GLOB '[A-Za-z0-9]*'
@@ -593,30 +652,8 @@ _SCHEMA = (
     created_at TEXT NOT NULL CHECK ({_filled("created_at")}),
     updated_at TEXT NOT NULL CHECK ({_filled("updated_at")})
 ) STRICT""",
-    f"""CREATE TABLE attempts (
-    attempt_id INTEGER NOT NULL CHECK (attempt_id >= 1),
-    run_id TEXT NOT NULL REFERENCES runs (run_id) ON DELETE RESTRICT,
-    role TEXT NOT NULL CHECK (role IN ({_sql_in(get_args(AttemptRole))})),
-    driver TEXT NOT NULL CHECK (driver IN ({_sql_in(get_args(DriverName))})),
-    vendor TEXT NOT NULL CHECK (vendor IN ({_VENDORS})),
-    model TEXT NOT NULL CHECK ({_filled("model")}),
-    effort TEXT NOT NULL CHECK (effort IN ({_sql_in(get_args(EffortLevel))})),
-    head_sha TEXT CHECK (head_sha IS NULL OR {_filled("head_sha")}),
-    status TEXT NOT NULL CHECK (status IN ({_sql_in(get_args(AttemptStatus))})),
-    verdict TEXT CHECK (
-        verdict IS NULL
-        OR (role = 'verifier' AND status = 'done'
-            AND verdict IN ({_sql_in(get_args(VerdictValue))}) AND head_sha IS NOT NULL)
-    ),
-    cost_usd REAL CHECK (cost_usd IS NULL OR (cost_usd >= 0.0 AND cost_usd < 9e999)),
-    duration_s REAL CHECK (duration_s IS NULL OR (duration_s >= 0.0 AND duration_s < 9e999)),
-    artifact_dir TEXT NOT NULL CHECK ({_filled("artifact_dir")}),
-    started_at TEXT NOT NULL CHECK ({_filled("started_at")}),
-    finished_at TEXT CHECK (finished_at IS NULL OR {_filled("finished_at")}),
-    CHECK ({_DRIVER_PAIRS}),
-    CHECK ((status = 'running') = (finished_at IS NULL))
-) STRICT""",
-    f"""CREATE TABLE events (
+        _attempts_ddl(driver_check),
+        f"""CREATE TABLE events (
     event_id INTEGER NOT NULL CHECK (event_id >= 1),
     run_id TEXT NOT NULL REFERENCES runs (run_id) ON DELETE RESTRICT,
     kind TEXT NOT NULL CHECK (kind IN ({_sql_in(sorted(_EVENT_KINDS))})),
@@ -628,21 +665,18 @@ _SCHEMA = (
     ),
     created_at TEXT NOT NULL CHECK ({_filled("created_at")})
 ) STRICT""",
-    "CREATE INDEX idx_runs_created_at ON runs (created_at DESC, run_id DESC)",
-    "CREATE UNIQUE INDEX idx_attempts_run_id ON attempts (run_id, attempt_id)",
-    "CREATE UNIQUE INDEX idx_one_verdict_per_sha ON attempts (run_id, head_sha)"
-    " WHERE role = 'verifier' AND verdict IS NOT NULL",
-    "CREATE UNIQUE INDEX idx_events_run_id ON events (run_id, event_id)",
-    _vendor_trigger("trg_attempt_vendor", "INSERT"),
-    _vendor_trigger("trg_attempt_vendor_update", "UPDATE"),
-    """CREATE TRIGGER trg_run_vendor BEFORE UPDATE OF builder_vendor, verifier_vendor ON runs BEGIN
-    SELECT RAISE(ABORT, 'run vendor must match its attempts')
-    WHERE EXISTS (
-        SELECT 1 FROM attempts WHERE run_id = NEW.run_id AND vendor != CASE role
-            WHEN 'builder' THEN NEW.builder_vendor ELSE NEW.verifier_vendor END
-    );
-END""",
-)
+        "CREATE INDEX idx_runs_created_at ON runs (created_at DESC, run_id DESC)",
+        _ATTEMPTS_INDEXES_AND_TRIGGERS[0],
+        _ATTEMPTS_INDEXES_AND_TRIGGERS[1],
+        "CREATE UNIQUE INDEX idx_events_run_id ON events (run_id, event_id)",
+        _ATTEMPTS_INDEXES_AND_TRIGGERS[2],
+        _ATTEMPTS_INDEXES_AND_TRIGGERS[3],
+        _RUN_VENDOR_TRIGGER,
+    )
+
+
+_SCHEMA_V1 = _build_schema(_V1_DRIVER_PAIRS)
+_SCHEMA = _build_schema(_DRIVER_PAIRS)
 _RUN_FIELDS = tuple(field.name for field in fields(RunRecord))
 _ATTEMPT_FIELDS = tuple(field.name for field in fields(AttemptRecord))
 _EVENT_COLUMNS = (
@@ -958,10 +992,50 @@ def _present(path: Path) -> bool:
     return True
 
 
+def _migrate_v1_to_v2(db: sqlite3.Connection, path: Path) -> None:
+    db.execute("PRAGMA foreign_keys = OFF")
+    try:
+        db.execute("PRAGMA legacy_alter_table = OFF")
+        with _immediate(db):
+            (version,) = db.execute("PRAGMA user_version").fetchone()
+            if version == SCHEMA_VERSION:
+                return
+            if version != 1:
+                raise StoreError(
+                    f"ledger {path} has schema version {version}; this hStack reads version "
+                    f"{SCHEMA_VERSION} only"
+                )
+            if _schema(db) != _expected_schema(1):
+                raise StoreError(f"ledger {path} does not hold the version 1 schema")
+            columns = ", ".join(_ATTEMPT_FIELDS)
+            db.execute(_attempts_ddl(_DRIVER_PAIRS, table="attempts_v2"))
+            db.execute(
+                f"INSERT INTO attempts_v2 (rowid, {columns})"
+                f" SELECT rowid, {columns} FROM attempts ORDER BY rowid"
+            )
+            db.execute("DROP TABLE attempts")
+            db.execute(_attempts_ddl(_DRIVER_PAIRS))
+            db.execute(
+                f"INSERT INTO attempts (rowid, {columns})"
+                f" SELECT rowid, {columns} FROM attempts_v2 ORDER BY rowid"
+            )
+            db.execute("DROP TABLE attempts_v2")
+            for statement in _ATTEMPTS_INDEXES_AND_TRIGGERS:
+                db.execute(statement)
+            if db.execute("PRAGMA foreign_key_check").fetchall():
+                raise StoreError(f"ledger {path} failed foreign key check after v2 migration")
+            db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+    finally:
+        db.execute("PRAGMA foreign_keys = ON")
+
+
 def _prepare(db: sqlite3.Connection, path: Path) -> None:
     db.execute("PRAGMA foreign_keys = ON")
     db.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
     (version,) = db.execute("PRAGMA user_version").fetchone()
+    if version == 1:
+        _migrate_v1_to_v2(db, path)
+        (version,) = db.execute("PRAGMA user_version").fetchone()
     if version != SCHEMA_VERSION:
         raise StoreError(
             f"ledger {path} has schema version {version}; this hStack reads version "
@@ -997,10 +1071,11 @@ def _schema(db: sqlite3.Connection) -> frozenset[tuple[object, ...]]:
 
 
 @cache
-def _expected_schema() -> frozenset[tuple[object, ...]]:
+def _expected_schema(version: int = SCHEMA_VERSION) -> frozenset[tuple[object, ...]]:
+    statements = _SCHEMA_V1 if version == 1 else _SCHEMA
     db = sqlite3.connect(":memory:")
     try:
-        for statement in _SCHEMA:
+        for statement in statements:
             db.execute(statement)
         return _schema(db)
     finally:
@@ -1246,7 +1321,7 @@ def _run(raw: object, where: str) -> RunRecord:
 
 def _attempt(raw: object, run: RunRecord, where: str) -> AttemptRecord:
     attempt = AttemptRecord(**_fields(AttemptRecord, raw, where))
-    if DRIVER_VENDOR[attempt.driver] != attempt.vendor:
+    if not driver_supports_vendor(attempt.driver, attempt.vendor):
         raise StoreError(f"{where}: driver {attempt.driver} cannot run vendor {attempt.vendor}")
     role_vendor = run.builder_vendor if attempt.role == "builder" else run.verifier_vendor
     if attempt.vendor != role_vendor:

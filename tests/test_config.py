@@ -351,6 +351,7 @@ def test_rejects_bad_install_command_element(tmp_path: Path, commands: str) -> N
     [
         (("claude", "claude-opus-5-5"), ("claude", "claude-sonnet-5-5")),
         (("agy", "gemini-4-neon"), ("agy", "gemini-4-carbon")),
+        (("agy", "claude-opus-5-5"), ("agy", "claude-sonnet-5-5")),
         (("claude", "gemini-4-neon"), ("agy", "gemini-4-carbon")),
         (("claude", "claude-opus-5-5"), ("agy", "claude-sonnet-5-5")),
         (("claude", "gpt-6"), ("agy", "gemini-4-neon")),
@@ -365,6 +366,13 @@ def test_rejects_invalid_driver_pairing(
     text = replace_line(text, "verifier_model", f'verifier_model = "{verifier[1]}"')
     with pytest.raises(ConfigError, match=r"\[drivers\]"):
         load_repo_config(write(tmp_path, text))
+
+
+def test_accepts_cross_vendor_agy_builder_and_verifier_pairing(tmp_path: Path) -> None:
+    text = replace_line(RFC_REPO_TOML, "builder_driver", 'builder_driver = "agy"')
+    config = load_repo_config(write(tmp_path, text))
+    assert (config.drivers.builder_driver, config.drivers.builder_vendor) == ("agy", "anthropic")
+    assert (config.drivers.verifier_driver, config.drivers.verifier_vendor) == ("agy", "google")
 
 
 def test_rejects_invalid_toml(tmp_path: Path) -> None:

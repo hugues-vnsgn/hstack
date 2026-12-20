@@ -600,7 +600,7 @@ def test_a_co_authored_by_title_is_stripped_from_the_commit_and_the_draft(rig: R
     assert "co-authored-by" not in body.lower()
 
 
-def test_agy_builder_config_fails_closed_before_any_fetch(rig: Rig) -> None:
+def test_claude_verifier_config_fails_closed_before_any_fetch(rig: Rig) -> None:
     rig.write_repo_config(
         builder_driver="agy",
         builder_model="gemini-4-neon",
@@ -609,12 +609,48 @@ def test_agy_builder_config_fails_closed_before_any_fetch(rig: Rig) -> None:
     )
     builder = StubBuilder([], driver_name="agy", vendor="google")
     verifier = StubVerifier([], driver_name="claude", vendor="anthropic")
-    with pytest.raises(EngineError, match="Phase 1 builds only with the claude driver"):
+    with pytest.raises(
+        EngineError, match="Phase 1 verifies only with the cross-vendor agy driver"
+    ):
         run_work_item(
             rig.spec(), hstack_home=rig.home, builder_driver=builder, verifier_driver=verifier
         )
     assert rig.store.list_runs() == ()
     assert "refs/remotes/origin/main" not in git(rig.mirror, "for-each-ref")
+
+
+def test_dual_agy_cross_vendor_run_and_resume_record_distinct_vendors(rig: Rig) -> None:
+    rig.write_repo_config(
+        builder_driver="agy",
+        builder_model="claude-opus-5-5",
+        verifier_driver="agy",
+        verifier_model="gemini-4-neon",
+    )
+    builder = StubBuilder([edit(GOOD)], driver_name="agy", vendor="anthropic")
+    blocked_verifier = StubVerifier(
+        [review(None, status="timeout")], driver_name="agy", vendor="google"
+    )
+    blocked = run_work_item(
+        rig.spec(),
+        hstack_home=rig.home,
+        builder_driver=builder,
+        verifier_driver=blocked_verifier,
+    )
+    assert blocked.state is S.BLOCKED_VERIFIER_UNAVAILABLE
+    assert (blocked.builder_vendor, blocked.verifier_vendor) == ("anthropic", "google")
+    resumed = resume_run(
+        blocked.run_id,
+        hstack_home=rig.home,
+        builder_driver=StubBuilder([], driver_name="agy", vendor="anthropic"),
+        verifier_driver=StubVerifier([review("PASS")], driver_name="agy", vendor="google"),
+    )
+    assert resumed.state is S.VERIFIED
+    attempts = rig.store.get_attempts(blocked.run_id)
+    assert [(a.role, a.driver, a.vendor, a.status) for a in attempts] == [
+        ("builder", "agy", "anthropic", "done"),
+        ("verifier", "agy", "google", "timeout"),
+        ("verifier", "agy", "google", "done"),
+    ]
 
 
 def test_injected_drivers_must_match_the_repo_config(rig: Rig) -> None:
@@ -838,6 +874,7 @@ def _install_doctor_stubs(
     claude_exit: int = 0,
     agy_exit: int = 0,
     remaining_fraction: float = 1.0,
+    claude_fraction: float = 1.0,
 ) -> tuple[Path, Path]:
     claude = rig.forge.toolchain / "claude"
     claude.write_text(
@@ -851,10 +888,13 @@ def _install_doctor_stubs(
         "if sys.argv[1:2] == ['--version']:\n"
         f"    print('agy 1.6.0')\n    sys.exit({agy_exit})\n"
         "if sys.argv[1:2] == ['usage']:\n"
-        f"    buckets = [{{'id': 'gemini-4-neon', 'remaining_fraction': {remaining_fraction!r}, "
+        f"    g = [{{'id': 'gemini-4-neon', 'remaining_fraction': {remaining_fraction!r}, "
+        "'reset_time': '2026-12-20T00:00:00Z'}]\n"
+        f"    c = [{{'id': 'claude-opus-5-5', 'remaining_fraction': {claude_fraction!r}, "
         "'reset_time': '2026-12-20T00:00:00Z'}]\n"
         "    print(json.dumps({'command': {'data': {'groups': ["
-        "{'name': 'Gemini Models', 'buckets': buckets}]}}}))\n"
+        "{'name': 'Gemini Models', 'buckets': g},"
+        "{'name': 'Claude and GPT models', 'buckets': c}]}}}))\n"
         "    sys.exit(0)\n"
         "sys.exit(2)\n",
         encoding="utf-8",
@@ -1666,9 +1706,41 @@ def test_run_doctor_passes_when_healthy_and_reports_every_failure_mode(
 
     empty_home = rig.tmp / "empty-doctor-home"
     empty_report = run_doctor(hstack_home=empty_home)
+    empty_by_name = {c.name: c for c in empty_report.checks}
     assert empty_report.passed is False
-    assert any(c.name == "repos" and not c.passed for c in empty_report.checks)
+    assert empty_by_name["repos"].passed is False
+    assert "claude" in empty_by_name
+    assert "agy" in empty_by_name
+    assert "agy_quota:gemini-4-neon-high" in empty_by_name
     assert not empty_home.exists()
+
+    rig.write_repo_config(
+        builder_driver="agy",
+        builder_model="claude-opus-5-5",
+        verifier_driver="agy",
+        verifier_model="gemini-4-neon",
+    )
+    _install_doctor_stubs(rig, claude_exit=1, remaining_fraction=1.0, claude_fraction=1.0)
+    (rig.forge.toolchain / "claude").unlink()
+    rig.forge.plan(auth_token={"stdout": f"{TOKEN}\n", "exit": 0})
+    dual_agy_report = run_doctor("widgets", hstack_home=rig.home)
+    dual_names = [c.name for c in dual_agy_report.checks]
+    dual_by_name = {c.name: c for c in dual_agy_report.checks}
+    assert dual_agy_report.passed is True, dual_agy_report.checks
+    assert "claude" not in dual_by_name
+    assert dual_by_name["agy"].passed is True
+    assert dual_by_name["agy_quota:claude-opus-5-5-high"].passed is True
+    assert dual_by_name["agy_quota:gemini-4-neon-high"].passed is True
+    assert dual_names.index("agy_quota:claude-opus-5-5-high") < dual_names.index(
+        "agy_quota:gemini-4-neon-high"
+    )
+    _install_doctor_stubs(rig, remaining_fraction=1.0, claude_fraction=0.0)
+    dual_exhausted = run_doctor("widgets", hstack_home=rig.home)
+    assert dual_exhausted.passed is False
+    assert any(
+        c.name == "agy_quota:claude-opus-5-5-high" and not c.passed for c in dual_exhausted.checks
+    )
+    rig.write_repo_config()
 
     monkeypatch.setattr(sys, "platform", "linux")
     _install_doctor_stubs(rig)
@@ -1773,3 +1845,44 @@ def test_record_attempt_vendor_mismatch_is_rejected_and_start_attempt_enforced(r
     )
     with pytest.raises(StoreError):
         rig.store.start_attempt(bad)
+
+
+def test_agy_reversed_cross_vendor_run_verifies(rig: Rig) -> None:
+    rig.write_repo_config(
+        builder_driver="agy",
+        builder_model="gemini-4-neon",
+        verifier_driver="agy",
+        verifier_model="claude-opus-5-5",
+    )
+    record = run(
+        rig,
+        StubBuilder([edit(GOOD)], driver_name="agy", vendor="google"),
+        StubVerifier([review("PASS")], driver_name="agy", vendor="anthropic"),
+    )
+    assert record.state is S.VERIFIED
+    assert (record.builder_vendor, record.verifier_vendor) == ("google", "anthropic")
+    attempts = rig.store.get_attempts(record.run_id)
+    assert [(a.role, a.driver, a.vendor) for a in attempts] == [
+        ("builder", "agy", "google"),
+        ("verifier", "agy", "anthropic"),
+    ]
+
+
+def test_run_doctor_reports_invalid_agy_model_without_crashing(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+    rig.write_repo_config(
+        builder_driver="agy",
+        builder_model="claude-high",
+        verifier_driver="agy",
+        verifier_model="gemini-4-neon",
+    )
+    _install_doctor_stubs(rig)
+    report = run_doctor("widgets", hstack_home=rig.home)
+    by_name = {c.name: c for c in report.checks}
+    assert report.passed is False
+    assert "agy_model:widgets:builder" in by_name
+    assert by_name["agy_model:widgets:builder"].passed is False
+    assert "model family" in by_name["agy_model:widgets:builder"].detail
+    assert by_name["agy_quota:gemini-4-neon-high"].passed is True

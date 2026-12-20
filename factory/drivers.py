@@ -13,10 +13,10 @@ import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import IO, Literal, Protocol
 
 from factory.types import (
-    DRIVER_VENDOR,
     VALID_EFFORTS,
     AttemptStatus,
     BuilderResult,
@@ -26,6 +26,7 @@ from factory.types import (
     VerdictValue,
     VerifierFinding,
     VerifierResult,
+    driver_supports_vendor,
 )
 from factory.types import vendor as model_vendor
 
@@ -62,7 +63,12 @@ VERDICT_SCHEMA: Mapping[str, object] = {
 }
 
 _PS_TIMEOUT_S = 10.0
-_AGY_QUOTA_GROUP = "Gemini Models"
+_AGY_QUOTA_GROUPS: Mapping[Vendor, str] = MappingProxyType(
+    {
+        "google": "Gemini Models",
+        "anthropic": "Claude and GPT models",
+    }
+)
 _SYSTEM_PATH = ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
 _BUDGET_SUBTYPES = frozenset({"error_max_budget_usd", "error_max_turns"})
 _BUDGET_RE = re.compile(r"(?i)max[_ -]?budget|budget (?:limit )?(?:exceeded|reached)")
@@ -746,7 +752,7 @@ class ClaudeBuilderDriver:
 
     @property
     def vendor(self) -> Vendor:
-        return DRIVER_VENDOR["claude"]
+        return "anthropic"
 
     def run_builder(self, request: BuilderRequest) -> BuilderResult:
         _require_vendor(request.model, self.vendor, self.driver_name)
@@ -794,7 +800,7 @@ class AgyQuota:
     reason: str
 
 
-def _gemini_buckets(stdout: str) -> list[object] | None:
+def _agy_buckets(stdout: str, group_name: str) -> list[object] | None:
     usage = _json_objects(stdout)[-1]
     command = usage.get("command")
     data = command.get("data") if isinstance(command, dict) else None
@@ -802,7 +808,7 @@ def _gemini_buckets(stdout: str) -> list[object] | None:
     if not isinstance(groups, list):
         raise TypeError("agy usage has no command.data.groups list")
     group = next(
-        (g for g in groups if isinstance(g, dict) and g.get("name") == _AGY_QUOTA_GROUP), None
+        (g for g in groups if isinstance(g, dict) and g.get("name") == group_name), None
     )
     buckets = group.get("buckets") if group is not None else None
     return buckets if isinstance(buckets, list) else None
@@ -816,7 +822,12 @@ def check_agy_quota(
     cwd: Path | None = None,
     timeout_s: float = QUOTA_TIMEOUT_S,
 ) -> AgyQuota:
-    if not model_id.startswith("gemini-"):
+    try:
+        target_vendor = model_vendor(model_id)
+    except ValueError:
+        return AgyQuota("unreadable", f"no agy quota group for {model_id}")
+    group_name = _AGY_QUOTA_GROUPS.get(target_vendor)
+    if group_name is None:
         return AgyQuota("unreadable", f"no agy quota group for {model_id}")
     try:
         run = _run_process(
@@ -827,9 +838,9 @@ def check_agy_quota(
         )
         if run.code != 0:
             return AgyQuota("unreadable", f"agy usage exited {run.code}")
-        buckets = _gemini_buckets(run.stdout)
+        buckets = _agy_buckets(run.stdout, group_name)
         if buckets is None:
-            return AgyQuota("unreadable", f"agy usage lists no {_AGY_QUOTA_GROUP} group")
+            return AgyQuota("unreadable", f"agy usage lists no {group_name} group")
         empty: list[str] = []
         for bucket in buckets:
             if not isinstance(bucket, dict):
@@ -847,7 +858,7 @@ def check_agy_quota(
 
 
 def agy_model_id(model: str, effort: EffortLevel) -> str:
-    if any(model == f"gemini-{level}" for level in VALID_EFFORTS):
+    if any(model in (f"gemini-{level}", f"claude-{level}") for level in VALID_EFFORTS):
         raise DriverError(f"model {model!r} names an effort but no model family")
     if model.endswith(f"-{effort}"):
         return model
@@ -855,6 +866,192 @@ def agy_model_id(model: str, effort: EffortLevel) -> str:
     if other is not None:
         raise DriverError(f"model {model!r} carries effort {other!r}, not {effort!r}")
     return f"{model}-{effort}"
+
+
+def _parse_agy_stream(
+    stdout: str,
+) -> tuple[
+    list[dict[str, object]],
+    dict[str, object] | None,
+    dict[str, object] | None,
+    str | None,
+]:
+    objects = _json_objects(stdout)
+    envelope = next((o for o in reversed(objects) if o.get("event") == "result"), None)
+    inner = (envelope or {}).get("result")
+    final = inner if isinstance(inner, dict) else None
+    session = next(
+        (
+            s
+            for o in reversed([*objects, *([final] if final else [])])
+            if (s := _str(o.get("conversation_id") or o.get("session_id"))) is not None
+        ),
+        None,
+    )
+    return objects, envelope, final, session
+
+
+def _agy_error_classification(
+    code: int | None,
+    stdout: str,
+    stderr: str,
+    objects: list[dict[str, object]],
+    envelope: dict[str, object] | None,
+    final: dict[str, object] | None,
+) -> tuple[AttemptStatus, str, bool]:
+    status = (final or {}).get("status")
+    error = str((final or {}).get("error") or "")
+    error_text = f"{stderr}\n{status or ''}\n{error}"
+    if not objects:
+        error_text += f"\n{stdout}"
+    if _QUOTA_RE.search(error_text):
+        return "blocked", f"agy quota: {_tail(error_text)}", True
+    if not objects:
+        return "failed", f"agy exited {code} without JSON: {_tail(stdout + stderr)}", False
+    if code != 0:
+        return "failed", f"agy exited {code}: {_tail(stderr or error)}", False
+    if envelope is None:
+        return "failed", "agy stream ended without a result event", False
+    if final is None:
+        return "failed", "agy result event holds no result object", False
+    return "failed", f"agy reported status {status!r}", False
+
+
+def _agy_builder_command(binary: str, request: BuilderRequest, model_id: str) -> list[str]:
+    return [
+        binary,
+        "-p",
+        request.brief,
+        "--model",
+        model_id,
+        "--mode",
+        "accept-edits",
+        "--disable-slash-commands",
+        "--output-format",
+        "stream-json",
+        "--print-timeout",
+        f"{request.timeout_s}s",
+    ]
+
+
+def _classify_agy_builder(
+    code: int | None, stdout: str, stderr: str, duration_s: float, artifact_dir: Path
+) -> BuilderResult:
+    objects, envelope, final, session = _parse_agy_stream(stdout)
+    listed = _denials((final or {}).get("denied_actions"), ("action", "tool_name"))
+    turns = _int((final or {}).get("num_turns"))
+
+    def result(
+        status: AttemptStatus,
+        reason: str,
+        *,
+        quota_exhausted: bool = False,
+    ) -> BuilderResult:
+        return BuilderResult(
+            status=status,
+            reason=redact_secrets(reason),
+            cost_usd=None,
+            turns=None if turns is None or turns < 0 else turns,
+            duration_s=duration_s,
+            denials=listed or (),
+            session_id=session,
+            budget_exceeded=False,
+            quota_exhausted=quota_exhausted,
+            artifact_dir=artifact_dir,
+        )
+
+    if code is None:
+        return result("timeout", f"agy did not exit within {duration_s:.1f}s")
+    status = (final or {}).get("status")
+    if code == 0 and final is not None and status == "SUCCESS":
+        if listed is None:
+            return result("failed", "agy denied_actions is not a list")
+        note = f" with {len(listed)} denied actions" if listed else ""
+        return result("done", f"agy finished{note}")
+    outcome, reason, quota_exhausted = _agy_error_classification(
+        code, stdout, stderr, objects, envelope, final
+    )
+    return result(outcome, reason, quota_exhausted=quota_exhausted)
+
+
+@dataclass(frozen=True, slots=True)
+class AgyBuilderDriver:
+    binary: str = "agy"
+    binary_dirs: tuple[Path, ...] = ()
+    toolchain_path: Path | None = None
+    home_dir: Path | None = None
+    vendor: Vendor = "anthropic"
+
+    def __post_init__(self) -> None:
+        if not driver_supports_vendor("agy", self.vendor):
+            raise DriverError(f"agy driver does not support vendor {self.vendor!r}")
+
+    @property
+    def driver_name(self) -> DriverName:
+        return "agy"
+
+    def run_builder(self, request: BuilderRequest) -> BuilderResult:
+        _require_vendor(request.model, self.vendor, self.driver_name)
+        model_id = agy_model_id(request.model, request.effort)
+        started = time.monotonic()
+        artifact_dir = request.artifact_dir
+        attempt = _open_attempt(
+            artifact_dir,
+            request.brief,
+            binary_dirs=self.binary_dirs,
+            toolchain_path=self.toolchain_path,
+            home_dir=self.home_dir,
+        )
+
+        def stopped(
+            status: AttemptStatus, reason: str, *, quota_exhausted: bool = False
+        ) -> BuilderResult:
+            result = BuilderResult(
+                status=status,
+                reason=redact_secrets(reason),
+                cost_usd=None,
+                turns=None,
+                duration_s=time.monotonic() - started,
+                denials=(),
+                session_id=None,
+                budget_exceeded=False,
+                quota_exhausted=quota_exhausted,
+                artifact_dir=artifact_dir,
+            )
+            _save(artifact_dir, result)
+            return result
+
+        size = len(request.brief.encode("utf-8"))
+        if size > AGY_BRIEF_LIMIT:
+            return stopped(
+                "failed",
+                f"builder brief is {size} bytes, over the {AGY_BRIEF_LIMIT}-byte agy argv cap",
+            )
+        if "\x00" in request.brief:
+            return stopped("failed", "builder brief holds a NUL byte, which agy argv cannot carry")
+        try:
+            resolved = _resolve(self.binary, attempt.env)
+        except (OSError, ValueError) as exc:
+            return stopped("failed", f"could not start {self.binary}: {exc}")
+        quota = check_agy_quota(model_id, binary=resolved, env=attempt.env, cwd=request.cwd)
+        _write_atomic(artifact_dir / "quota.json", json.dumps(asdict(quota)) + "\n")
+        if quota.check == "exhausted":
+            return stopped("blocked", f"agy quota exhausted: {quota.reason}", quota_exhausted=True)
+        try:
+            run = _execute(
+                attempt,
+                _agy_builder_command(resolved, request, model_id),
+                cwd=request.cwd,
+                timeout_s=request.timeout_s,
+                cli=self.driver_name,
+            )
+        except (OSError, ValueError) as exc:
+            return stopped("failed", f"could not start {self.binary}: {exc}")
+        result = _classify_agy_builder(
+            run.code, run.stdout, run.stderr, run.duration_s, artifact_dir
+        )
+        _save(artifact_dir, result)
+        return result
 
 
 def _agy_command(binary: str, request: VerifierRequest, model_id: str, schema: Path) -> list[str]:
@@ -910,18 +1107,7 @@ def _parse_verdict(value: object) -> tuple[VerdictValue, tuple[VerifierFinding, 
 def _classify_agy(
     code: int | None, stdout: str, stderr: str, duration_s: float, artifact_dir: Path
 ) -> VerifierResult:
-    objects = _json_objects(stdout)
-    envelope = next((o for o in reversed(objects) if o.get("event") == "result"), None)
-    inner = (envelope or {}).get("result")
-    final = inner if isinstance(inner, dict) else None
-    session = next(
-        (
-            s
-            for o in reversed([*objects, *([final] if final else [])])
-            if (s := _str(o.get("conversation_id") or o.get("session_id"))) is not None
-        ),
-        None,
-    )
+    objects, envelope, final, session = _parse_agy_stream(stdout)
     listed = _denials((final or {}).get("denied_actions"), ("action", "tool_name"))
     stderr_denied = ("stderr: auto-denied",) if "auto-denied" in stderr.lower() else ()
     init_events = [o for o in objects if o.get("event") == "init"]
@@ -969,21 +1155,10 @@ def _classify_agy(
         return result("failed", "agy denied_actions is not a list")
     status = (final or {}).get("status")
     if code != 0 or final is None or status != "SUCCESS":
-        error = str((final or {}).get("error") or "")
-        error_text = f"{stderr}\n{status or ''}\n{error}"
-        if not objects:
-            error_text += f"\n{stdout}"
-        if _QUOTA_RE.search(error_text):
-            return result("blocked", f"agy quota: {_tail(error_text)}")
-        if not objects:
-            return result("failed", f"agy exited {code} without JSON: {_tail(stdout + stderr)}")
-        if code != 0:
-            return result("failed", f"agy exited {code}: {_tail(stderr or error)}")
-        if envelope is None:
-            return result("failed", "agy stream ended without a result event")
-        if final is None:
-            return result("failed", "agy result event holds no result object")
-        return result("failed", f"agy reported status {status!r}")
+        outcome, reason, _ = _agy_error_classification(
+            code, stdout, stderr, objects, envelope, final
+        )
+        return result(outcome, reason)
     try:
         verdict, findings = _parse_verdict(final.get("structured_output"))
     except ValueError as exc:
@@ -997,14 +1172,15 @@ class AgyVerifierDriver:
     binary_dirs: tuple[Path, ...] = ()
     toolchain_path: Path | None = None
     home_dir: Path | None = None
+    vendor: Vendor = "google"
+
+    def __post_init__(self) -> None:
+        if not driver_supports_vendor("agy", self.vendor):
+            raise DriverError(f"agy driver does not support vendor {self.vendor!r}")
 
     @property
     def driver_name(self) -> DriverName:
         return "agy"
-
-    @property
-    def vendor(self) -> Vendor:
-        return DRIVER_VENDOR["agy"]
 
     def run_verifier(self, request: VerifierRequest) -> VerifierResult:
         _require_vendor(request.model, self.vendor, self.driver_name)
@@ -1070,27 +1246,36 @@ class AgyVerifierDriver:
 def make_builder_driver(
     driver_name: str,
     *,
+    vendor: Vendor | None = None,
     binary: str | None = None,
     binary_dirs: Sequence[Path] = (),
     toolchain_path: Path | None = None,
     home_dir: Path | None = None,
 ) -> BuilderDriver:
-    if driver_name != "claude":
-        raise DriverError(
-            f"Phase 1 builds only with the claude driver, not {driver_name!r}; "
-            "agy is restricted to read-only Tier-3 review"
+    if driver_name == "claude":
+        if vendor is not None and not driver_supports_vendor("claude", vendor):
+            raise DriverError(f"claude driver does not support vendor {vendor!r}")
+        return ClaudeBuilderDriver(
+            binary=binary or "claude",
+            binary_dirs=tuple(binary_dirs),
+            toolchain_path=toolchain_path,
+            home_dir=home_dir,
         )
-    return ClaudeBuilderDriver(
-        binary=binary or "claude",
-        binary_dirs=tuple(binary_dirs),
-        toolchain_path=toolchain_path,
-        home_dir=home_dir,
-    )
+    if driver_name == "agy":
+        return AgyBuilderDriver(
+            binary=binary or "agy",
+            binary_dirs=tuple(binary_dirs),
+            toolchain_path=toolchain_path,
+            home_dir=home_dir,
+            vendor=vendor or "anthropic",
+        )
+    raise DriverError(f"unknown builder driver {driver_name!r}")
 
 
 def make_verifier_driver(
     driver_name: str,
     *,
+    vendor: Vendor | None = None,
     binary: str | None = None,
     binary_dirs: Sequence[Path] = (),
     toolchain_path: Path | None = None,
@@ -1105,4 +1290,5 @@ def make_verifier_driver(
         binary_dirs=tuple(binary_dirs),
         toolchain_path=toolchain_path,
         home_dir=home_dir,
+        vendor=vendor or "google",
     )

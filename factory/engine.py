@@ -82,7 +82,6 @@ from factory.store import (
     utc_now,
 )
 from factory.types import (
-    DRIVER_VENDOR,
     AttemptRecord,
     AttemptRole,
     BuilderResult,
@@ -586,24 +585,58 @@ def run_doctor(
     home = (hstack_home or default_hstack_home()).expanduser().resolve()
     checks, configs = _check_repos(home, repo_id)
     toolchain_dirs = tuple(dict.fromkeys(cfg.toolchain_path for cfg in configs))
+    raw_agy_models: list[str] = []
+    if configs:
+        used_drivers = {
+            driver
+            for cfg in configs
+            for driver in (cfg.drivers.builder_driver, cfg.drivers.verifier_driver)
+        }
+        need_claude = "claude" in used_drivers
+        need_agy = "agy" in used_drivers
+        for cfg in configs:
+            for role, driver, model, effort in (
+                (
+                    "builder",
+                    cfg.drivers.builder_driver,
+                    cfg.drivers.builder_model,
+                    cfg.drivers.builder_effort,
+                ),
+                (
+                    "verifier",
+                    cfg.drivers.verifier_driver,
+                    cfg.drivers.verifier_model,
+                    cfg.drivers.verifier_effort,
+                ),
+            ):
+                if driver != "agy":
+                    continue
+                try:
+                    raw_agy_models.append(agy_model_id(model, effort))
+                except DriverError as exc:
+                    checks.append(
+                        DoctorCheck(
+                            f"agy_model:{cfg.repo_id}:{role}",
+                            False,
+                            redact_secrets(str(exc)),
+                        )
+                    )
+    else:
+        need_claude = True
+        need_agy = True
+        raw_agy_models.append(_DEFAULT_VERIFIER_MODEL)
+    agy_models = tuple(dict.fromkeys(raw_agy_models))
     with tempfile.TemporaryDirectory(prefix="hstack-doctor-") as scratch:
         scratch_dir = Path(scratch)
         env = build_worker_env(scratch_dir, binary_dirs=toolchain_dirs)
-        claude_check, _ = _check_cli_version("claude", claude_bin, env, scratch_dir)
-        checks.append(claude_check)
-        agy_check, agy_resolved = _check_cli_version("agy", agy_bin, env, scratch_dir)
-        checks.append(agy_check)
-        verifier_models = (
-            tuple(
-                dict.fromkeys(
-                    agy_model_id(cfg.drivers.verifier_model, cfg.drivers.verifier_effort)
-                    for cfg in configs
-                )
-            )
-            if configs
-            else (_DEFAULT_VERIFIER_MODEL,)
-        )
-        for model_id in verifier_models:
+        if need_claude:
+            claude_check, _ = _check_cli_version("claude", claude_bin, env, scratch_dir)
+            checks.append(claude_check)
+        agy_resolved: str | None = None
+        if need_agy:
+            agy_check, agy_resolved = _check_cli_version("agy", agy_bin, env, scratch_dir)
+            checks.append(agy_check)
+        for model_id in agy_models:
             if agy_resolved is None:
                 checks.append(
                     DoctorCheck(f"agy_quota:{model_id}", False, f"{agy_bin} not found on PATH")
@@ -1371,10 +1404,14 @@ def _drivers(
     config = repo.drivers
     try:
         default_builder = make_builder_driver(
-            config.builder_driver, toolchain_path=repo.toolchain_path
+            config.builder_driver,
+            vendor=config.builder_vendor,
+            toolchain_path=repo.toolchain_path,
         )
         default_verifier = make_verifier_driver(
-            config.verifier_driver, toolchain_path=repo.toolchain_path
+            config.verifier_driver,
+            vendor=config.verifier_vendor,
+            toolchain_path=repo.toolchain_path,
         )
     except DriverError as exc:
         raise EngineError(str(exc)) from exc
@@ -1750,7 +1787,7 @@ def _attempt(
             run_id=ctx.record.run_id,
             role=role,
             driver=driver,
-            vendor=DRIVER_VENDOR[driver],
+            vendor=drivers.builder_vendor if builder else drivers.verifier_vendor,
             model=drivers.builder_model if builder else drivers.verifier_model,
             effort=drivers.builder_effort if builder else drivers.verifier_effort,
             head_sha=head_sha,

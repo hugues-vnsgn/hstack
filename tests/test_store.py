@@ -911,7 +911,7 @@ def test_corrupt_status_fails_closed(store: JsonRunStore, edit: str | Edit) -> N
         {"verdict": "MAYBE"},
         {"cost_usd": "free"},
         {"finished_at": "later"},
-        {"driver": "agy"},
+        {"driver": "claude", "vendor": "google"},
         {"driver": "agy", "vendor": "google"},
         {"verdict": "PASS"},
         {"cost_usd": -0.01},
@@ -1104,7 +1104,7 @@ def test_the_ledger_schema_is_strict_versioned_and_matches_the_records(
 ) -> None:
     ledger.create_run(make_run())
     db = raw(ledger)
-    assert db.execute("PRAGMA user_version").fetchone() == (1,)
+    assert db.execute("PRAGMA user_version").fetchone() == (2,)
     assert db.execute("PRAGMA journal_mode").fetchone() == ("wal",)
     strict = {row[1]: row[5] for row in db.execute("PRAGMA table_list") if row[2] == "table"}
     assert {name: strict[name] for name in ("runs", "attempts", "events")} == {
@@ -1432,7 +1432,8 @@ def test_sqlite_itself_refuses_a_bad_update(ledger: SqliteRunStore, statement: s
 @pytest.mark.parametrize(
     "tamper",
     [
-        "PRAGMA user_version = 2",
+        "PRAGMA user_version = 0",
+        "PRAGMA user_version = 3",
         "PRAGMA user_version = -1",
         "DROP INDEX idx_one_verdict_per_sha",
         "DROP TRIGGER trg_attempt_vendor_update",
@@ -1773,3 +1774,114 @@ def test_check_health_verifies_empty_home_without_creating_ledger(tmp_path: Path
     ledger = SqliteRunStore(home)
     assert ledger.check_health() == ("wal", 1)
     assert list(home.iterdir()) == []
+
+
+def _create_v1_ledger(ledger: SqliteRunStore) -> tuple[RunRecord, list[AttemptRecord]]:
+    from factory.store import _SCHEMA_V1
+
+    ledger.home.mkdir(parents=True, exist_ok=True)
+    run = make_run("run0001")
+    attempts = [
+        replace(make_attempt("run0001", "builder"), attempt_id=1),
+        replace(make_attempt("run0001", "verifier"), attempt_id=2),
+    ]
+    db = sqlite3.connect(ledger.path, isolation_level=None)
+    try:
+        db.execute("PRAGMA journal_mode = WAL")
+        for statement in _SCHEMA_V1:
+            db.execute(statement)
+        db.execute("PRAGMA user_version = 1")
+        _insert(db, "runs", {**asdict(run), "state": str(run.state)})
+        for attempt in attempts:
+            _insert(db, "attempts", asdict(attempt))
+        _insert(db, "events", _sql_event(1))
+    finally:
+        db.close()
+    return run, attempts
+
+
+def test_sqlite_v1_to_v2_migration_preserves_rows_and_matches_v2_schema(
+    ledger: SqliteRunStore,
+) -> None:
+    from factory.store import _expected_schema, _schema
+
+    run, attempts = _create_v1_ledger(ledger)
+    assert ledger.get_run("run0001") == run
+    assert list(ledger.get_attempts("run0001")) == attempts
+    assert len(ledger.get_events("run0001")) == 1
+    db = raw(ledger)
+    try:
+        assert db.execute("PRAGMA user_version").fetchone() == (2,)
+        assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+        assert _schema(db) == _expected_schema(2)
+        _insert(
+            db,
+            "attempts",
+            {**_sql_attempt(3), "role": "builder", "driver": "agy", "vendor": "anthropic"},
+        )
+        _insert(
+            db,
+            "attempts",
+            {**_sql_attempt(4), "role": "verifier", "driver": "agy", "vendor": "google"},
+        )
+        with pytest.raises(sqlite3.IntegrityError):
+            _insert(
+                db,
+                "attempts",
+                {**_sql_attempt(5), "role": "verifier", "driver": "claude", "vendor": "google"},
+            )
+        with pytest.raises(sqlite3.IntegrityError):
+            _insert(
+                db,
+                "attempts",
+                {**_sql_attempt(6), "role": "builder", "driver": "agy", "vendor": "google"},
+            )
+    finally:
+        db.close()
+
+
+def test_sqlite_v1_to_v2_migration_refuses_tampered_v1_schema(ledger: SqliteRunStore) -> None:
+    _create_v1_ledger(ledger)
+    db = raw(ledger)
+    db.execute("DROP TRIGGER trg_attempt_vendor")
+    db.close()
+    before = ledger.path.read_bytes()
+    with pytest.raises(StoreError, match="version 1 schema"):
+        ledger.get_run("run0001")
+    assert ledger.path.read_bytes() == before
+    db = raw(ledger)
+    try:
+        assert db.execute("PRAGMA user_version").fetchone() == (1,)
+    finally:
+        db.close()
+
+
+def test_sqlite_v1_to_v2_migration_is_safe_under_concurrent_open(ledger: SqliteRunStore) -> None:
+    run, attempts = _create_v1_ledger(ledger)
+    script = (
+        "import sys; from pathlib import Path; "
+        "from factory.store import SqliteRunStore; "
+        "s = SqliteRunStore(Path(sys.argv[1])); "
+        "print(s.get_run('run0001').run_id, len(s.get_attempts('run0001')))"
+    )
+    procs = [python(script, str(ledger.home)) for _ in range(4)]
+    results = [proc.communicate(timeout=30) for proc in procs]
+    assert [proc.returncode for proc in procs] == [0] * 4, results
+    assert [out.strip() for out, _ in results] == [f"{run.run_id} {len(attempts)}"] * 4
+    assert raw(ledger).execute("PRAGMA user_version").fetchone() == (2,)
+
+
+def test_sqlite_v1_to_v2_migration_refuses_orphan_foreign_key(ledger: SqliteRunStore) -> None:
+    _create_v1_ledger(ledger)
+    db = raw(ledger)
+    db.execute("PRAGMA foreign_keys = OFF")
+    _insert(db, "attempts", {**_sql_attempt(9), "run_id": "missing"})
+    db.close()
+    with pytest.raises(StoreError, match="foreign key check"):
+        ledger.get_run("run0001")
+    db = raw(ledger)
+    try:
+        assert db.execute("PRAGMA user_version").fetchone() == (1,)
+    finally:
+        db.close()
