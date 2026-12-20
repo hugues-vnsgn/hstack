@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to release, such as 0.5.9. The manifests and docs/RELEASE-<version>.md must already be on main.'
+        description: 'Factory version to release, such as 0.1.0 or 0.1.0-beta.2. pyproject.toml and docs/RELEASE-factory-<version>.md must already be on main.'
         required: true
         type: string
 permissions:
@@ -26,41 +26,34 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - name: Check the version, manifests and release notes
+      - name: Check the version, pyproject.toml and release notes
         run: |
           set -eu
-          printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "not a version: $VERSION"; exit 1; }
+          printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "not a version: $VERSION"; exit 1; }
           python3 - <<'EOF'
-          import json, os, sys
-          version = os.environ['VERSION']
-          found = {}
-          for path in ['.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json',
-                       'plugin/.claude-plugin/plugin.json', 'plugin/.cursor-plugin/plugin.json',
-                       'plugin/.antigravity-plugin/plugin.json']:
-              def walk(node):
-                  if isinstance(node, dict):
-                      for key, value in node.items():
-                          if key == 'version':
-                              found.setdefault(path, []).append(value)
-                          walk(value)
-                  elif isinstance(node, list):
-                      for value in node:
-                          walk(value)
-              walk(json.load(open(path)))
-          wrong = {path: values for path, values in found.items() if set(values) != {version}}
-          if len(found) != 5 or wrong:
-              sys.exit(f'manifest versions differ from {version}: {wrong or found}')
+          import os, re, sys, tomllib
+          version = os.environ["VERSION"]
+          expected = {version}
+          match = re.fullmatch(r"(\d+\.\d+\.\d+)-(alpha|beta|rc)\.(\d+)", version)
+          if match is not None:
+              base, pre, num = match.groups()
+              suffix = {"alpha": "a", "beta": "b", "rc": "rc"}[pre]
+              expected.add(f"{base}{suffix}{num}")
+          with open("pyproject.toml", "rb") as handle:
+              actual = tomllib.load(handle)["project"]["version"]
+          if actual not in expected:
+              sys.exit(f"pyproject.toml version {actual!r} does not match {version!r}")
           EOF
-          test -s "docs/RELEASE-$VERSION.md" || { echo "missing docs/RELEASE-$VERSION.md"; exit 1; }
-          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
-            echo "tag v$VERSION already exists"; exit 1
+          test -s "docs/RELEASE-factory-$VERSION.md" || { echo "missing docs/RELEASE-factory-$VERSION.md"; exit 1; }
+          if git ls-remote --exit-code --tags origin "refs/tags/factory-v$VERSION" >/dev/null; then
+            echo "tag factory-v$VERSION already exists"; exit 1
           fi
       - name: Tag main and publish the release
         run: |
           set -eu
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git tag -a "v$VERSION" -m "hStack $VERSION" HEAD
-          git push origin "refs/tags/v$VERSION"
-          gh release create "v$VERSION" --verify-tag --title "hStack $VERSION" --notes-file "docs/RELEASE-$VERSION.md"
-          echo "Released v$VERSION at $(git rev-parse HEAD)"
+          git tag -a "factory-v$VERSION" -m "hStack Factory $VERSION" HEAD
+          git push origin "refs/tags/factory-v$VERSION"
+          gh release create "factory-v$VERSION" --verify-tag --title "hStack AI Software Factory v$VERSION" --notes-file "docs/RELEASE-factory-$VERSION.md"
+          echo "Released factory-v$VERSION at $(git rev-parse HEAD)"

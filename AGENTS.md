@@ -1,18 +1,18 @@
 # hStack
 
-hStack is an agent workflow plugin for Claude Code, Codex and Cursor. `plugin/` is the
-shipped product, and its Markdown skills are product source. This file holds only what
-the checks cannot enforce.
+hStack is the AI Software Factory Control Plane. `factory/` is the shipped stdlib-only
+Python package, and `tests/` covers it. The legacy 0.5.x agent workflow plugin lives on
+branch `legacy/0.5` (cut from `v0.5.18`, `907f408`). This file holds only what the checks
+cannot enforce.
 
 ## Checks
 
 Run `./scripts/check-all.sh` from your worktree before each commit; it must pass. When
-it fails, fix the cause it names. Never regenerate a receipt or reseal the payload to
-hide a change you did not mean to make: sealing records an edit, it does not approve one.
+it fails, fix the cause it names.
 
-The checks are static and prove source and wiring only. A claim about host or mobile
-behavior in docs, release notes or a PR body needs *observed* evidence from that host,
-domain and target. Write anything unobserved as a gap.
+The checks are static and prove source and wiring only. A claim about host, CLI or
+mobile behavior in docs, release notes or a PR body needs *observed* evidence from that
+host, domain and target. Write anything unobserved as a gap.
 
 ## Worktrees
 
