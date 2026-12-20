@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
 
-from factory import gates
+from factory import sandbox
 from factory.clone import (
     CloneError,
     commit_worker_changes,
@@ -1315,9 +1315,9 @@ def _check_sandbox() -> DoctorCheck:
     platform = str(sys.platform)
     if platform != "darwin":
         return DoctorCheck("sandbox_exec", True, f"non-macOS platform ({platform}); skipped")
-    binary = shutil.which(gates.SANDBOX_EXEC)
+    binary = shutil.which(sandbox.SANDBOX_EXEC)
     if binary is None:
-        return DoctorCheck("sandbox_exec", False, f"{gates.SANDBOX_EXEC} not found on PATH")
+        return DoctorCheck("sandbox_exec", False, f"{sandbox.SANDBOX_EXEC} not found on PATH")
     try:
         with tempfile.TemporaryDirectory(prefix="hstack-doctor-sb-") as root_s:
             root = Path(root_s).resolve()

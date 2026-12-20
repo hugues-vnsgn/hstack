@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from factory import gates
+from factory import sandbox
 from factory.gates import (
     TIER1_ENV_KEYS,
     DiffEntry,
@@ -827,7 +827,7 @@ def fake_sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Pa
         encoding="utf-8",
     )
     stub.chmod(0o755)
-    monkeypatch.setattr(gates, "SANDBOX_EXEC", str(stub))
+    monkeypatch.setattr(sandbox, "SANDBOX_EXEC", str(stub))
     yield log
 
 

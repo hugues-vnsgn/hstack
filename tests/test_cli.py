@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from rig import PR_URL, TOKEN, Rig, StubBuilder, StubVerifier, edit, make_rig, review
 
-from factory import cli, engine, gates
+from factory import cli, engine, sandbox
 from factory.cli import main
 from factory.engine import run_work_item
 from factory.types import RunState
@@ -393,7 +393,7 @@ def test_doctor_command_exits_zero_when_healthy_and_one_when_failing(
         binary = rig.forge.toolchain / name
         binary.write_text(stub.format(python=sys.executable, log=str(logs[name])))
         binary.chmod(0o755)
-    monkeypatch.setattr(gates, "SANDBOX_EXEC", "sandbox-exec")
+    monkeypatch.setattr(sandbox, "SANDBOX_EXEC", "sandbox-exec")
 
     assert run_cli("doctor", "--repo", "widgets", "--home", str(rig.home)) == 0
     healthy = capsys.readouterr().out
@@ -461,6 +461,9 @@ def test_real_drivers_run_the_toolchain_binaries_end_to_end(
         binary = rig.forge.toolchain / name
         binary.write_text(stub.format(python=sys.executable, log=str(logs[name])))
         binary.chmod(0o755)
+    token = rig.tmp / "empty-home" / ".gemini" / "antigravity-cli" / "antigravity-oauth-token"
+    token.parent.mkdir(parents=True)
+    token.write_text("{}", encoding="utf-8")
     monkeypatch.setenv("HOME", str(rig.tmp / "empty-home"))
     home = str(rig.home)
 

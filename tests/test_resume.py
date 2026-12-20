@@ -40,11 +40,11 @@ USAGE = json.dumps({"command": {"data": {"groups": GROUPS}}})
 LAUNCH = """
 import os, sys
 from pathlib import Path
-from factory import gates
+from factory import sandbox as sandbox_module
 from factory.cli import main
 root, sandbox, *argv = sys.argv[1:]
 Path(root, "cp.pid").write_text(str(os.getpid()))
-gates.SANDBOX_EXEC = sandbox
+sandbox_module.SANDBOX_EXEC = sandbox
 sys.exit(main(argv))
 """
 
@@ -115,6 +115,9 @@ def pushes(rig: Rig) -> list[str]:
 def control_plane(rig: Rig, *argv: str) -> subprocess.Popen[bytes]:
     scratch = rig.tmp / "cp-tmp"
     scratch.mkdir(exist_ok=True)
+    token = rig.tmp / "cp-home" / ".gemini" / "antigravity-cli" / "antigravity-oauth-token"
+    token.parent.mkdir(parents=True, exist_ok=True)
+    token.write_text("{}", encoding="utf-8")
     return subprocess.Popen(
         [
             sys.executable,
@@ -127,7 +130,7 @@ def control_plane(rig: Rig, *argv: str) -> subprocess.Popen[bytes]:
             str(rig.home),
             *argv,
         ],
-        env={**os.environ, "TMPDIR": str(scratch)},
+        env={**os.environ, "TMPDIR": str(scratch), "HOME": str(rig.tmp / "cp-home")},
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

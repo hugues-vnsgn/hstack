@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from factory import gates
+from factory import sandbox as sandbox_module
 from factory.clone import ensure_cp_mirror
 from factory.config import resolve_repo_config
 from factory.drivers import BuilderRequest, VerifierRequest
@@ -52,7 +52,7 @@ exit "$code"
 
 SANDBOX_STUB = """#!/bin/sh
 [ "$1" = "-f" ] && [ "$3" = "--" ] || exit 99
-git rev-parse HEAD >> '{log}'
+case "$2" in */worker.sb) ;; *) git rev-parse HEAD >> '{log}' ;; esac
 shift 3
 exec "$@"
 """
@@ -439,7 +439,7 @@ def make_rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Rig:
     sandbox = tmp / "sandbox-exec"
     sandbox.write_text(SANDBOX_STUB.format(log=rig.tier1_log), encoding="utf-8")
     sandbox.chmod(0o755)
-    monkeypatch.setattr(gates, "SANDBOX_EXEC", str(sandbox))
+    monkeypatch.setattr(sandbox_module, "SANDBOX_EXEC", str(sandbox))
     monkeypatch.delenv("GH_TOKEN", raising=False)
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     return rig
