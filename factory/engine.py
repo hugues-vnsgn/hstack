@@ -1274,8 +1274,9 @@ def _check_cli_version(
 
 
 def _check_sandbox() -> DoctorCheck:
-    if sys.platform != "darwin":
-        return DoctorCheck("sandbox_exec", True, f"non-macOS platform ({sys.platform}); skipped")
+    platform = str(sys.platform)
+    if platform != "darwin":
+        return DoctorCheck("sandbox_exec", True, f"non-macOS platform ({platform}); skipped")
     binary = shutil.which(gates.SANDBOX_EXEC)
     if binary is None:
         return DoctorCheck("sandbox_exec", False, f"{gates.SANDBOX_EXEC} not found on PATH")

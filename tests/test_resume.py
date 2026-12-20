@@ -164,9 +164,12 @@ def alive(pid: int) -> bool:
 def sleeper(rig: Rig, name: str, before: str = "") -> None:
     folder = rig.tmp / "sleepers"
     folder.mkdir(exist_ok=True)
-    (folder / name).symlink_to(shutil.which("sleep") or "/bin/sleep")
+    (folder / name).symlink_to("/bin/sh")
     stub = rig.forge.toolchain / name
-    stub.write_text(f"#!/bin/sh\n{before}\nexec '{folder / name}' 300\n", encoding="utf-8")
+    stub.write_text(
+        f"#!/bin/sh\n{before}\nexec '{folder / name}' -c 'sleep 300; exit 0'\n",
+        encoding="utf-8",
+    )
     stub.chmod(0o755)
 
 

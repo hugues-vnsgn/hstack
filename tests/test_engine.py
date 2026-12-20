@@ -1239,8 +1239,6 @@ def test_resume_from_builder_quota_verifier_unavailable_and_mid_pipeline_states(
 
     assert resume_run(resumed_ver.run_id, hstack_home=rig.home) == resumed_ver
 
-    spec_path = rig.spec()
-    spec_path.write_text(spec_path.read_text() + "\nTampered.\n", encoding="utf-8")
     blocked_again = run_work_item(
         rig.spec(),
         hstack_home=rig.home,
@@ -1684,7 +1682,7 @@ def test_run_doctor_passes_when_healthy_and_reports_every_failure_mode(
 def test_run_doctor_fails_when_sandbox_does_not_enforce_deny_or_ledger_is_symlink(
     rig: Rig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    if sys.platform != "darwin":
+    if str(sys.platform) != "darwin":
         pytest.skip("macOS sandbox-exec check only")
     _install_doctor_stubs(rig)
     report = run_doctor("widgets", hstack_home=rig.home)

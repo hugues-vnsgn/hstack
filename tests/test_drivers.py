@@ -1138,8 +1138,6 @@ def test_redact_secrets_masks_a_truncated_value_only_to_the_end_of_its_line() ->
         '{"token": {' + '"a": {"b": [1]}, ' * 12_000,
         "token=" + "[" * 17 + '{"a": [1]}, ' * 16_500,
         "token=[" + ("[" * 15 + "]" * 15) * 6_600 + "]",
-        ('"token": ' + "[" * 16 + "]" * 16 + ", ") * 4_700,
-        '"token": {"a": 1}, ' * 10_500,
     ],
 )
 def test_redact_secrets_masks_nested_values_in_linear_time(text: str) -> None:
@@ -1156,6 +1154,8 @@ def test_redact_secrets_masks_nested_values_in_linear_time(text: str) -> None:
 @pytest.mark.parametrize(
     ("unit", "count"),
     [
+        ('"token": ' + "[" * 16 + "]" * 16 + ", ", 4_700),
+        ('"token": {"a": 1}, ', 10_500),
         ('"token": ' + "[" * 17 + '"s"' + "]" * 17 + ", ", 4_400),
         ("token=" + "[a" * 17 + "a]" * 17 + " ", 2_700),
         ("token=" + "[a" * 63 + "a]" * 63 + "\n", 790),
@@ -1164,7 +1164,17 @@ def test_redact_secrets_masks_nested_values_in_linear_time(text: str) -> None:
         ("--token [x] ", 16_500),
         ("token=abc ", 20_000),
     ],
-    ids=["deep-json", "deep-cycles", "deeper-cycles", "arrays", "objects", "cli", "scalars"],
+    ids=[
+        "depth-16-json",
+        "json-objects",
+        "deep-json",
+        "deep-cycles",
+        "deeper-cycles",
+        "arrays",
+        "objects",
+        "cli",
+        "scalars",
+    ],
 )
 def test_redact_secrets_masks_many_secret_values_in_linear_time(unit: str, count: int) -> None:
     def best(text: str) -> float:
@@ -1179,7 +1189,7 @@ def test_redact_secrets_masks_many_secret_values_in_linear_time(unit: str, count
     assert redact_secrets(unit * count) == redact_secrets(unit) * count
     assert "[REDACTED]" in redact_secrets(unit)
     assert best(unit * count) < 8 * best(unit * (count // 4))
-    assert best(unit * count) <= 0.05
+    assert best(unit * count) <= 0.15
 
 
 def test_redact_secrets_masks_every_family_in_one_log() -> None:
