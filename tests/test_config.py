@@ -187,6 +187,12 @@ def test_loads_setup_cache_dirs_and_env_templates(tmp_path: Path) -> None:
     )
 
 
+def test_env_paths_may_follow_any_delimiter(tmp_path: Path) -> None:
+    value = "{home},{tmp};{home}/a {tmp}/b:{home}=x"
+    text = _with_setup(f'\n[setup.env]\nX = "{value}"\n')
+    assert load_repo_config(write(tmp_path, text)).setup.env == (("X", value),)
+
+
 @pytest.mark.parametrize(
     "line",
     [
@@ -202,6 +208,9 @@ def test_loads_setup_cache_dirs_and_env_templates(tmp_path: Path) -> None:
         'X = "{home}/../.."',
         'X = "{home}/a/../../b"',
         'X = "{home}x"',
+        'X = "x{home}"',
+        'X = "{home}{tmp}"',
+        'X = "-Da{tmp}/b"',
         'X = "{tmp}/"',
         'X = "{homes}/x"',
         'X = "{HOME}"',

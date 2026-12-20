@@ -61,7 +61,9 @@ _BUDGETS_KEYS = frozenset(
 _SETUP_KEYS = frozenset({"deps_cache_dir", "lockfiles", "install_commands"})
 _SETUP_OPTIONAL_KEYS = frozenset({"cache_dirs", "env"})
 _ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-_ENV_PATH = re.compile(r"\{(?:home|tmp)\}(?:/[A-Za-z0-9._+-]+)*(?![A-Za-z0-9._+/-])")
+_ENV_PATH = re.compile(
+    r"(?<![^\s:,;=])\{(?:home|tmp)\}(?:/[A-Za-z0-9._+-]+)*(?![A-Za-z0-9._+/-])"
+)
 _ENV_UNSAFE = frozenset("{}/$`~\\")
 _VERIFICATION_KEYS = frozenset(
     {
