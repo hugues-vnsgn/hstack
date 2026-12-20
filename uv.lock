@@ -81,7 +81,7 @@ wheels = [
 
 [[package]]
 name = "hstack-factory"
-version = "0.1.0"
+version = "0.1.0b1"
 source = { editable = "." }
 
 [package.dev-dependencies]
