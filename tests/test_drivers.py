@@ -1,4 +1,6 @@
+import contextlib
 import json
+import math
 import os
 import signal
 import subprocess
@@ -30,6 +32,7 @@ from factory.drivers import (
 from factory.types import VerifierFinding
 
 STUB = """\
+import contextlib
 import json
 import os
 import subprocess
@@ -961,6 +964,14 @@ def test_redact_secrets_masks_quoted_values_exactly(text: str, expected: str) ->
         ({"result": 'Set "token=abc123" in env'}, {"result": 'Set "token=[REDACTED]" in env'}),
         ({"token": "abc\\", "ok": True}, {"token": "[REDACTED]", "ok": True}),
         ({"token": None, "secret": False, "ok": 1}, {"token": None, "secret": False, "ok": 1}),
+        (
+            {"msg": 'got token={"a": "sec1"} ok', "keep": 1},
+            {"msg": "got token=[REDACTED] ok", "keep": 1},
+        ),
+        (
+            {"msg": "token=" + "[" * 20 + '"s"' + "]" * 20 + " ok", "keep": 1},
+            {"msg": "token=[REDACTED] ok", "keep": 1},
+        ),
     ],
 )
 def test_redact_secrets_keeps_json_documents_valid(
@@ -1010,6 +1021,175 @@ def test_redact_secrets_stays_linear_after_a_secret_key(text: str) -> None:
     started = time.monotonic()
     redact_secrets(text)
     assert time.monotonic() - started < 5
+
+
+@pytest.mark.parametrize(
+    ("document", "expected"),
+    [
+        (
+            {"token": {"access": "abc", "refresh": "xyz"}, "n": 1},
+            {"token": "[REDACTED]", "n": 1},
+        ),
+        ({"api_key": ["k1", "k2"], "n": 1}, {"api_key": "[REDACTED]", "n": 1}),
+        (
+            {"a": {"client_secret": {"x": [1, {"y": "z}]z"}]}}, "b": [2]},
+            {"a": {"client_secret": "[REDACTED]"}, "b": [2]},
+        ),
+        (
+            {"password": [], "token": {}, "ok": True},
+            {"password": "[REDACTED]", "token": "[REDACTED]", "ok": True},
+        ),
+        (
+            {"result": json.dumps({"token": {"a": "x}y", "b": ["q"]}, "n": 1})},
+            {"result": json.dumps({"token": "[REDACTED]", "n": 1})},
+        ),
+        (
+            {"token": json.loads("[" * 20 + '"s"' + "]" * 20), "ok": 1},
+            {"token": "[REDACTED]", "ok": 1},
+        ),
+        (
+            {"token": json.loads('{"a": ' * 20 + '"s"' + "}" * 20), "ok": 1},
+            {"token": "[REDACTED]", "ok": 1},
+        ),
+    ],
+)
+@pytest.mark.parametrize("indent", [None, 2])
+def test_redact_secrets_masks_nested_values_under_secret_keys(
+    document: dict[str, Any], expected: dict[str, Any], indent: int | None
+) -> None:
+    redacted = redact_secrets(json.dumps(document, indent=indent))
+    assert json.loads(redacted) == expected
+    assert redact_secrets(redacted) == redacted
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("{'token': {'a': 'b'}, 'n': 1}", "{'token': '[REDACTED]', 'n': 1}"),
+        ("token={a: [1, 2]} next", "token=[REDACTED] next"),
+        ("run --api-key [k1 k2] --verbose", "run --api-key [REDACTED] --verbose"),
+        ('{"token": {"access": "abc", "refresh": "xyz"', '{"token": "[REDACTED]"'),
+        ("password: [ abc\nxyz", "password: [REDACTED]\nxyz"),
+        ('token={{["sec1"]}} ok=1', "token=[REDACTED] ok=1"),
+        ('--token {"a": "sec1"} --verbose', "--token [REDACTED] --verbose"),
+        ('--api-key ["k1", "k2"] --verbose', "--api-key [REDACTED] --verbose"),
+        ("{'token': {'a': 'sec1', 'b': '}fake'}, 'ok': 1}", "{'token': '[REDACTED]', 'ok': 1}"),
+        ('{"token": [{"a": "sec1"}, {["sec2"]}], "ok": 1}', '{"token": "[REDACTED]", "ok": 1}'),
+        ('{"token": [{"a": "sec1"}, [{{1}}]], "ok": 1}', '{"token": "[REDACTED]", "ok": 1}'),
+        ('token={"a": "sec1"] ok=1\nnext', "token=[REDACTED]\nnext"),
+        ("token=" + "{" * 20 + "]" * 20 + " ok=1\nnext", "token=[REDACTED]\nnext"),
+        (
+            "token=" + "[" * 17 + '[1], {"a": "s1"], "y"' + "]" * 17 + " ok\nnext",
+            "token=[REDACTED]\nnext",
+        ),
+        ("token=[[[\rnext", "token=[REDACTED]\rnext"),
+        (
+            "a token=" + "[" * 18 + "]" * 18 + " b token={} c",
+            "a token=[REDACTED] b token=[REDACTED] c",
+        ),
+        (
+            "token=[[\nx token=" + "[" * 18 + "]" * 18 + " y",
+            "token=[REDACTED]\nx token=[REDACTED]",
+        ),
+        ("token=" + "[" * 70 + "]" * 70 + " tail\nnext line", "token=[REDACTED]"),
+    ],
+)
+def test_redact_secrets_masks_nested_values_and_fails_closed_when_unbalanced(
+    text: str, expected: str
+) -> None:
+    assert redact_secrets(text) == expected
+
+
+def test_redact_secrets_masks_a_truncated_value_only_to_the_end_of_its_line() -> None:
+    lines = "\nINFO: build ok\nERROR: real bug in foo.py"
+    log = '{"token": {"a": "MY_SECRET_VAL' + lines
+    assert redact_secrets(log) == '{"token": "[REDACTED]"' + lines
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"token": ' + "[" * 200_000,
+        '{"token": ' + "{" * 200_000,
+        '{"token": ' + "[" * 100_000 + "]" * 100_000 + "}",
+        '{"token": [' + '"a",' * 50_000 + '"a"]}',
+        '{"token": [' + '"a",' * 50_000,
+        '{"token": [' * 18_000,
+        '{"token": [' + '{"a":1},' * 25_000 + "{}]}",
+        '{"token": ' + "[[]," * 50_000 + "]}",
+        '{"token": [' + '\\"' * 100_000,
+        '{"token": [\\"' + "a" * 200_000,
+        '{"token": ["' + "a" * 200_000,
+        "{'token': [" + "'\\'" * 66_000,
+        "token=" + "{[" * 100_000,
+        "token=" + "{[" * 50_000 + "]}" * 50_000,
+        "token=" + "[}" * 100_000,
+        "token=" + "[a" * 100_000,
+        "token=[" + "{]" * 100_000,
+        ("token=[" + "a" * 3) * 20_000,
+        ("token=" + "[" * 17 + "\n") * 8_400,
+        ("token=" + "[" * 17 + "]" * 16 + "\n") * 5_000,
+        ("token=" + "[" * 17 + '"' + "\n") * 8_000,
+        ("token=" + "[" * 18 + '"a\n') * 8_000,
+        'token={"\n' * 22_000,
+        "token={\n" * 25_000,
+        "token={] " * 22_000,
+        "token=[ " * 25_000,
+        '{"token": {' + '"a": {"b": [1]}, ' * 12_000,
+        "token=" + "[" * 17 + '{"a": [1]}, ' * 16_500,
+        "token=[" + ("[" * 15 + "]" * 15) * 6_600 + "]",
+    ],
+)
+def test_redact_secrets_masks_nested_values_in_linear_time(text: str) -> None:
+    assert len(text) >= 198_000
+    best = math.inf
+    for _ in range(5):
+        started = time.perf_counter()
+        redacted = redact_secrets(text)
+        best = min(best, time.perf_counter() - started)
+    assert "[REDACTED]" in redacted
+    assert best <= 0.02
+
+
+@pytest.mark.parametrize(
+    ("unit", "count"),
+    [
+        ('"token": ' + "[" * 16 + "]" * 16 + ", ", 4_700),
+        ('"token": {"a": 1}, ', 10_500),
+        ('"token": ' + "[" * 17 + '"s"' + "]" * 17 + ", ", 4_400),
+        ("token=" + "[a" * 17 + "a]" * 17 + " ", 2_700),
+        ("token=" + "[a" * 63 + "a]" * 63 + "\n", 790),
+        ("token=[] ", 22_000),
+        ("token={} ", 22_000),
+        ("--token [x] ", 16_500),
+        ("token=abc ", 20_000),
+    ],
+    ids=[
+        "depth-16-json",
+        "json-objects",
+        "deep-json",
+        "deep-cycles",
+        "deeper-cycles",
+        "arrays",
+        "objects",
+        "cli",
+        "scalars",
+    ],
+)
+def test_redact_secrets_masks_many_secret_values_in_linear_time(unit: str, count: int) -> None:
+    def best(text: str) -> float:
+        fastest = math.inf
+        for _ in range(5):
+            started = time.perf_counter()
+            redact_secrets(text)
+            fastest = min(fastest, time.perf_counter() - started)
+        return fastest
+
+    assert len(unit * count) >= 198_000
+    assert redact_secrets(unit * count) == redact_secrets(unit) * count
+    assert "[REDACTED]" in redact_secrets(unit)
+    assert best(unit * count) < 8 * best(unit * (count // 4))
+    assert best(unit * count) <= 0.15
 
 
 def test_redact_secrets_masks_every_family_in_one_log() -> None:
@@ -1200,3 +1380,150 @@ def test_agy_stream_without_init_keeps_its_verdict(tmp_path: Path, agy: Stub, ho
     agy.set(run={"stdout": json.dumps({"event": "result", "result": _agy_result(PASS)})})
     result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
     assert (result.status, result.verdict) == ("done", "PASS")
+
+
+def test_agy_validates_all_init_events_not_only_the_first(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    valid_init = {
+        "event": "init",
+        "init": {"expanded_commands": [{"name": "plan", "type": "system"}]},
+    }
+    missing_plan = {"event": "init", "init": {"expanded_commands": []}}
+    injected = {
+        "event": "init",
+        "init": {"expanded_commands": [{"name": "plan", "type": "system"}, COMPACT]},
+    }
+    res = {"event": "result", "conversation_id": "conv-9", "result": _agy_result(PASS)}
+
+    stream_missing = "\n".join(json.dumps(obj) for obj in (valid_init, missing_plan, res))
+    agy.set(run={"stdout": stream_missing})
+    first = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (first.status, first.verdict) == ("failed", None)
+    assert first.reason == "agy did not activate plan mode"
+
+    stream_injected = "\n".join(json.dumps(obj) for obj in (valid_init, injected, res))
+    agy.set(run={"stdout": stream_injected})
+    second = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (second.status, second.verdict) == ("denied", None)
+    assert second.denials == ("slash-command: compact",)
+
+    stream_both_valid = "\n".join(json.dumps(obj) for obj in (valid_init, valid_init, res))
+    agy.set(run={"stdout": stream_both_valid})
+    third = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (third.status, third.verdict) == ("done", "PASS")
+
+
+def test_reap_orphan_child_kills_entire_process_group_including_grandchild(tmp_path: Path) -> None:
+    grandchild_pid_file = tmp_path / "grandchild.pid"
+    proc = subprocess.Popen(
+        [
+            "/bin/sh",
+            "-c",
+            f'sleep 30 & echo "$!" > "{grandchild_pid_file}"; wait',
+        ],
+        start_new_session=True,
+    )
+    try:
+        deadline = time.monotonic() + 5
+        while not grandchild_pid_file.exists() or not grandchild_pid_file.read_text().strip():
+            assert time.monotonic() < deadline
+            time.sleep(0.02)
+        grandchild_pid = int(grandchild_pid_file.read_text().strip())
+        record = _record(tmp_path / "claude.child", proc.pid, "sh", time.time())
+        assert "stopped" in reap_orphan_child(record)
+        assert proc.wait(timeout=3) == -signal.SIGKILL
+        assert _wait_dead(grandchild_pid)
+        assert not record.exists()
+    finally:
+        if proc.poll() is None:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+
+
+def test_sigterm_to_parent_cleans_up_worker_process_group_and_child_record(
+    tmp_path: Path, claude: Stub, home: Path
+) -> None:
+    claude.set(run={"grandchild": True, "sleep": 30})
+    artifact_dir = tmp_path / "sigterm-attempt"
+    record = artifact_dir / "claude.child"
+    runner = (
+        "import sys; from pathlib import Path; "
+        "from factory.drivers import BuilderRequest, ClaudeBuilderDriver; "
+        "ClaudeBuilderDriver(binary=sys.argv[1], home_dir=Path(sys.argv[2])).run_builder("
+        "BuilderRequest('fix', Path(sys.argv[3]), 'claude-opus-5-5', 'high', 5, 1.0, 60, "
+        "Path(sys.argv[4])))"
+    )
+    parent = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            runner,
+            str(claude.binary),
+            str(home),
+            str(tmp_path),
+            str(artifact_dir),
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    try:
+        deadline = time.monotonic() + 10
+        while not record.exists() or not claude.grandchild.exists():
+            assert time.monotonic() < deadline, "worker did not start"
+            time.sleep(0.02)
+        child_pid = int(json.loads(record.read_text())["pid"])
+        grandchild_pid = int(claude.grandchild.read_text().strip())
+        parent.send_signal(signal.SIGTERM)
+        exit_code = parent.wait(timeout=10)
+        assert exit_code == 128 + signal.SIGTERM
+        assert _wait_dead(child_pid)
+        assert _wait_dead(grandchild_pid)
+        assert not record.exists()
+    finally:
+        if parent.poll() is None:
+            parent.kill()
+            parent.wait()
+
+
+def test_sigkill_to_parent_leaves_reapable_orphan_process_group(tmp_path: Path) -> None:
+    grandchild_file = tmp_path / "orphan-grandchild.pid"
+    record = tmp_path / "orphan.child"
+    runner = (
+        "import sys; from pathlib import Path; "
+        "from factory.drivers import _run_process; "
+        "_run_process(['/bin/sh', '-c', "
+        "f'sleep 30 & echo $! > {sys.argv[1]}; wait'], "
+        "cwd=Path(sys.argv[2]), env={'PATH': '/usr/bin:/bin'}, timeout_s=60, "
+        "record=Path(sys.argv[3]))"
+    )
+    parent = subprocess.Popen(
+        [sys.executable, "-c", runner, str(grandchild_file), str(tmp_path), str(record)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    child_pid: int | None = None
+    try:
+        deadline = time.monotonic() + 10
+        while not record.exists() or not grandchild_file.exists():
+            assert time.monotonic() < deadline, "child did not start"
+            time.sleep(0.02)
+        while not grandchild_file.read_text().strip():
+            assert time.monotonic() < deadline
+            time.sleep(0.02)
+        child_pid = int(json.loads(record.read_text())["pid"])
+        grandchild_pid = int(grandchild_file.read_text().strip())
+        parent.send_signal(signal.SIGKILL)
+        assert parent.wait(timeout=10) == -signal.SIGKILL
+        assert record.exists()
+        assert "stopped" in reap_orphan_child(record)
+        assert _wait_dead(child_pid)
+        assert _wait_dead(grandchild_pid)
+        assert not record.exists()
+    finally:
+        if parent.poll() is None:
+            parent.kill()
+            parent.wait()
+        if child_pid is not None:
+            with contextlib.suppress(OSError):
+                os.killpg(child_pid, signal.SIGKILL)

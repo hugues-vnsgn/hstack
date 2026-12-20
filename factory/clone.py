@@ -384,6 +384,74 @@ def diff_commits(
     ).stdout
 
 
+def remote_branch_sha(
+    cp_mirror: Path,
+    branch_name: str,
+    remote_url: str,
+    forge_token: str,
+    *,
+    toolchain_path: Path | None = None,
+) -> str | None:
+    require_branch(branch_name, toolchain_path)
+    if not forge_token or any(ch in forge_token for ch in _TOKEN_FORBIDDEN):
+        raise CloneError("forge_token must be non-empty with no newline, carriage return or NUL")
+    if remote_url.startswith("-"):
+        raise CloneError(f"remote url {remote_url!r} must not start with '-'")
+    expected_ref = f"refs/heads/{branch_name}"
+    proc = _git(
+        [
+            *_TOKEN_HELPER,
+            _git_dir(cp_mirror),
+            "ls-remote",
+            "--heads",
+            "--",
+            remote_url,
+            expected_ref,
+        ],
+        env={"GH_TOKEN": forge_token},
+        toolchain_path=toolchain_path,
+        timeout_s=120,
+    )
+    matches: list[str] = []
+    for line in proc.stdout.splitlines():
+        if not line.strip():
+            continue
+        parts = line.split("\t")
+        if len(parts) != 2:
+            raise CloneError(f"unexpected git ls-remote output: {_tail(line, forge_token)}")
+        sha, ref = parts
+        if ref == expected_ref:
+            matches.append(_require_sha(sha))
+    if not matches:
+        return None
+    if len(matches) != 1:
+        raise CloneError(f"git ls-remote returned {len(matches)} refs for {expected_ref}")
+    return matches[0]
+
+
+def sync_mirror_branch(
+    cp_mirror: Path,
+    branch_name: str,
+    target_sha: str | None,
+    *,
+    toolchain_path: Path | None = None,
+) -> None:
+    require_branch(branch_name, toolchain_path)
+    ref = f"refs/heads/{branch_name}"
+    if target_sha is None:
+        _git(
+            [_git_dir(cp_mirror), "update-ref", "-d", ref],
+            toolchain_path=toolchain_path,
+            check=False,
+        )
+        return
+    _require_sha(target_sha)
+    _git(
+        [_git_dir(cp_mirror), "update-ref", ref, target_sha],
+        toolchain_path=toolchain_path,
+    )
+
+
 def push_branch(
     cp_mirror: Path,
     sha: str,
@@ -467,6 +535,62 @@ def create_worker_clone(
         shutil.rmtree(clone_path, ignore_errors=True)
         raise
     return clone_path
+
+
+def reset_worker_clone(
+    clone_path: Path,
+    cp_mirror: Path,
+    target_sha: str,
+    branch_name: str,
+    *,
+    toolchain_path: Path | None = None,
+) -> None:
+    _require_sha(target_sha)
+    require_branch(branch_name, toolchain_path)
+    _absolute(clone_path, "clone_path")
+    if clone_path.is_symlink():
+        raise CloneError(f"worker clone {clone_path} is a symlink; refusing to follow it")
+    if not clone_path.exists():
+        create_worker_clone(
+            cp_mirror, target_sha, clone_path, branch_name, toolchain_path=toolchain_path
+        )
+        return
+    if not clone_path.is_dir():
+        raise CloneError(f"worker clone {clone_path} is not a directory")
+    git_dir = clone_path / ".git"
+    if git_dir.is_symlink():
+        raise CloneError(f"{clone_path}/.git must be a real directory, never a symlink")
+    if not git_dir.exists():
+        shutil.rmtree(clone_path)
+        create_worker_clone(
+            cp_mirror, target_sha, clone_path, branch_name, toolchain_path=toolchain_path
+        )
+        return
+    _assert_independent(clone_path)
+    index_lock = git_dir / "index.lock"
+    if index_lock.is_symlink():
+        raise CloneError(f"{index_lock} is a symlink; refusing to follow it")
+    if index_lock.exists():
+        index_lock.unlink()
+    tc = toolchain_path
+    wt = _work_tree(clone_path)
+    remotes = _git([*wt, "remote"], toolchain_path=tc).stdout.strip()
+    if remotes:
+        raise CloneError(f"worker clone {clone_path} must have no remotes, found {remotes!r}")
+    _git([*wt, "clean", "-q", "-f", "-f", "-d", "-x"], toolchain_path=tc)
+    _git(
+        [*wt, "fetch", "-q", "--no-tags", "--", str(cp_mirror), target_sha],
+        toolchain_path=tc,
+        timeout_s=600,
+    )
+    _git([*wt, "checkout", "-q", "-f", "-B", branch_name, target_sha], toolchain_path=tc)
+    _git([*wt, "reset", "-q", "--hard", target_sha], toolchain_path=tc)
+    _git([*wt, "clean", "-q", "-f", "-f", "-d", "-x"], toolchain_path=tc)
+    if _head(clone_path, tc) != target_sha:
+        raise CloneError(f"worker clone {clone_path} HEAD is not {target_sha}")
+    symbolic = _git([*wt, "symbolic-ref", "-q", "HEAD"], toolchain_path=tc, check=False)
+    if symbolic.stdout.strip() != f"refs/heads/{branch_name}":
+        raise CloneError(f"worker clone {clone_path} is not on branch {branch_name!r}")
 
 
 def _check_message(commit_message: str) -> str:

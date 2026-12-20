@@ -931,6 +931,51 @@ def test_run_tier1_fails_without_parsable_files(fake_sandbox: Path, tier1: Path)
     assert not (tier1 / "rerun-args.txt").exists()
 
 
+MAKE_SECRET = "s=$(printf 'Zq9%.0s' $(seq 200)); "
+FILLER = "printf 'x%.0s' $(seq 1900)"
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        f"{MAKE_SECRET}printf 'token=%s\\n' \"$s\"; {FILLER}; exit 1",
+        f"{MAKE_SECRET}printf 'token=%s\\n' \"$s\" >&2; {FILLER} >&2; exit 1",
+        f"{MAKE_SECRET}printf '{{\"api_key\": {{\"access\": \"%s\"}}, \"n\": 1}}' \"$s\"; exit 1",
+        f"{MAKE_SECRET}printf 'password=%s' \"$s\"; exit 1",
+    ],
+    ids=["cut-in-stdout", "cut-in-stderr", "nested-json", "short-output"],
+)
+def test_run_tier1_redacts_secrets_before_cutting_the_tail(
+    fake_sandbox: Path, tier1: Path, script: str
+) -> None:
+    result = run_tier1(tier1, _verification(("sh", "-c", script)), Path("/x"), 30)
+    assert not result.passed
+    assert "no flake rerun possible" in result.summary
+    assert "Zq9Zq9" not in result.summary
+    assert "[REDACTED]" in result.summary
+
+
+def test_run_tier1_redacts_cut_secret_on_failed_flake_rerun(
+    fake_sandbox: Path, tier1: Path, toolbin: Path
+) -> None:
+    token = "ghp_FlakeRerunSecretToken0123456789abcd"
+    padding = "y" * (2000 - 12)
+    _fake_tsx(tier1, f"printf '%s %s' '{token}' '{padding}' >&2; exit 1")
+    result = run_tier1(tier1, _verification(FAIL_ONCE), toolbin, 30)
+    assert not result.passed
+    assert "flake rerun failed" in result.summary
+    assert token[-12:] not in result.summary
+    assert "[REDACTED]" in result.summary
+
+
+def test_run_tier1_redacts_secrets_in_the_command_line(fake_sandbox: Path, tier1: Path) -> None:
+    command = ("sh", "-c", "exit 1", "--token=" + "Zq9" * 200)
+    result = run_tier1(tier1, _verification(command), Path("/x"), 30)
+    assert not result.passed
+    assert "Zq9Zq9" not in result.summary
+    assert "--token=[REDACTED]" in result.summary
+
+
 NON_TEST_COMMANDS = [
     ("npm", "run", "typecheck"),
     ("npm", "run", "lint"),

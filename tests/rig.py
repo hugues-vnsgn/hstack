@@ -14,7 +14,7 @@ from factory import gates
 from factory.clone import ensure_cp_mirror
 from factory.config import resolve_repo_config
 from factory.drivers import BuilderRequest, VerifierRequest
-from factory.store import JsonRunStore
+from factory.store import JsonRunStore, SqliteRunStore
 from factory.types import (
     AttemptStatus,
     BuilderResult,
@@ -31,29 +31,23 @@ GITHUB_URL = "https://github.com/acme/widgets.git"
 PR_URL = "https://github.com/acme/widgets/pull/42"
 REAL_GIT = shutil.which("git") or "/usr/bin/git"
 
-GH_STUB = """#!{python} -I
-import json, os, sys
-args = sys.argv[1:]
-entry = {{"argv": args, "gh_token": os.environ.get("GH_TOKEN"), "cwd": os.getcwd()}}
-entry["config_env"] = sorted(k for k in ("GH_CONFIG_DIR", "XDG_CONFIG_HOME") if k in os.environ)
-for arg in args:
-    if arg.startswith("--body-file="):
-        path = arg.split("=", 1)[1]
-        entry["body_file"] = path
-        entry["body"] = open(path, encoding="utf-8").read()
-        entry["body_mode"] = os.stat(path).st_mode & 0o777
-with open({log!r}, "a", encoding="utf-8") as log:
-    log.write(json.dumps(entry) + "\\n")
-with open({plan!r}, encoding="utf-8") as handle:
-    step = json.load(handle)[" ".join(args[:2])]
-sys.stdout.buffer.write(step.get("stdout", "").encode("utf-8"))
-sys.stderr.write(step.get("stderr", ""))
-sys.exit(step.get("exit", 0))
+FAKE_GH = Path(__file__).with_name("fake_gh.py")
+GH_STUB = """#!/bin/sh
+exec '{python}' -I '{fake}' '{root}' "$@"
 """
 
 GIT_WRAPPER = """#!/bin/sh
 printf '%s\\t%s\\0' "${{GH_TOKEN-unset}}" "$*" >> '{log}'
-exec '{git}' "$@"
+'{git}' "$@"
+code=$?
+case " $* " in
+  *" push "*)
+    if [ "$code" = 0 ] && [ -f '{root}/kill-after-push' ] \\
+      && [ "$(cat '{root}/cp.pid' 2>/dev/null)" = "$PPID" ]; then
+      kill -9 "$PPID"
+    fi ;;
+esac
+exit "$code"
 """
 
 SANDBOX_STUB = """#!/bin/sh
@@ -158,20 +152,41 @@ def commit_all(repo: Path, message: str) -> str:
 
 @dataclass
 class Forge:
+    root: Path
     toolchain: Path
     plan_path: Path
     gh_log: Path
     git_log: Path
 
+    @property
+    def state_path(self) -> Path:
+        return self.root / "gh-state.json"
+
     def plan(self, **steps: dict[str, Any]) -> None:
         current = json.loads(self.plan_path.read_text())
         current.update({key.replace("_", " "): value for key, value in steps.items()})
-        self.plan_path.write_text(json.dumps(current))
+        self.plan_path.write_text(json.dumps({k: v for k, v in current.items() if v}))
+
+    def use_origin(self, origin: Path) -> None:
+        self._save(self._state() | {"origin": str(origin)})
+
+    def prs(self) -> list[dict[str, Any]]:
+        prs: list[dict[str, Any]] = self._state()["prs"]
+        return prs
+
+    def set_pr(self, number: int, **fields: str) -> None:
+        state = self._state()
+        (pr,) = [pr for pr in state["prs"] if pr["number"] == number]
+        pr.update(fields)
+        self._save(state)
 
     def gh_calls(self) -> list[dict[str, Any]]:
         if not self.gh_log.exists():
             return []
         return [json.loads(line) for line in self.gh_log.read_text().splitlines()]
+
+    def gh_verbs(self) -> list[str]:
+        return [" ".join(call["argv"][:2]) for call in self.gh_calls()]
 
     def git_calls(self) -> list[tuple[str, str]]:
         if not self.git_log.exists():
@@ -179,19 +194,25 @@ class Forge:
         records = self.git_log.read_text().split("\0")[:-1]
         return [(token, args) for token, _, args in (record.partition("\t") for record in records)]
 
+    def _state(self) -> dict[str, Any]:
+        state: dict[str, Any] = json.loads(self.state_path.read_text())
+        return state
+
+    def _save(self, state: dict[str, Any]) -> None:
+        self.state_path.write_text(json.dumps(state))
+
 
 def make_forge(root: Path) -> Forge:
     toolchain = root / "toolchain"
     toolchain.mkdir(parents=True)
-    forge = Forge(toolchain, root / "gh-plan.json", root / "gh-calls.jsonl", root / "git-calls.log")
-    forge.plan_path.write_text(
-        json.dumps({"auth token": {"stdout": f"{TOKEN}\n"}, "pr create": {"stdout": f"{PR_URL}\n"}})
+    forge = Forge(
+        root, toolchain, root / "gh-plan.json", root / "gh-calls.jsonl", root / "git-calls.log"
     )
+    forge.plan_path.write_text(json.dumps({"auth token": {"stdout": f"{TOKEN}\n"}}))
+    forge._save({"origin": None, "git": REAL_GIT, "prs": []})
     stubs = {
-        "gh": GH_STUB.format(
-            python=sys.executable, log=str(forge.gh_log), plan=str(forge.plan_path)
-        ),
-        "git": GIT_WRAPPER.format(log=forge.git_log, git=REAL_GIT),
+        "gh": GH_STUB.format(python=sys.executable, fake=FAKE_GH, root=root),
+        "git": GIT_WRAPPER.format(log=forge.git_log, git=REAL_GIT, root=root),
     }
     for name, text in stubs.items():
         (toolchain / name).write_text(text, encoding="utf-8")
@@ -303,7 +324,11 @@ class Rig:
     tier1_log: Path
 
     @property
-    def store(self) -> JsonRunStore:
+    def store(self) -> SqliteRunStore:
+        return SqliteRunStore(self.home)
+
+    @property
+    def json_store(self) -> JsonRunStore:
         return JsonRunStore(self.home)
 
     @property
@@ -392,6 +417,7 @@ def make_rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Rig:
     home = tmp / "hstack-home"
     (home / "repos").mkdir(parents=True)
     forge = make_forge(tmp / "forge")
+    forge.use_origin(origin)
     rig = Rig(tmp, origin, upstream, owner, home, forge, tmp / "setup.log", tmp / "tier1.log")
     rig.write_repo_config()
     ensure_cp_mirror(rig.config(), hstack_home=home)

@@ -1,4 +1,11 @@
+import contextlib
 import itertools
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -19,22 +26,39 @@ from rig import (
     write,
 )
 
-from factory.clone import CloneError
+from factory import gates
+from factory.clone import CloneError, push_branch
 from factory.config import load_work_item_spec
 from factory.drivers import BuilderRequest, VerifierRequest
 from factory.engine import (
     EngineError,
     build_builder_brief,
+    build_override_pr_draft,
     build_pr_draft,
     build_verifier_brief,
+    merge_verified_run,
+    open_store,
+    override_verifier,
     publish_verified_run,
+    resume_run,
+    run_doctor,
     run_work_item,
 )
-from factory.safe_output import SafeOutputError
-from factory.store import StoreError
+from factory.safe_output import PrDriftedError, SafeOutputError
+from factory.store import (
+    JsonRunStore,
+    RepoLock,
+    RepoLockedError,
+    SqliteRunStore,
+    StoreError,
+    TransitionError,
+    utc_now,
+)
 from factory.types import (
+    AttemptRecord,
     AttemptStatus,
     BuilderResult,
+    MergeResult,
     RunRecord,
     RunState,
     VerifierFinding,
@@ -166,12 +190,26 @@ def test_happy_path_stops_at_verified_and_publishes_on_request(rig: Rig) -> None
 
     assert (result.pr_number, result.pr_url, result.head_sha) == (42, PR_URL, record.head_sha)
     opened = rig.store.get_run(record.run_id)
-    assert (opened.state, opened.pr_number, opened.pr_url) == (S.PR_OPENED, 42, PR_URL)
+    assert (opened.state, opened.pr_number, opened.pr_url, opened.pending_action) == (
+        S.PR_OPENED,
+        42,
+        PR_URL,
+        None,
+    )
     assert path_of(rig, record.run_id) == [*TO_REVIEW, S.VERIFIED, S.PR_OPENED]
-    (done,) = events_of(rig, record.run_id, "safe_output_done")
-    assert done["head_sha"] == record.head_sha
-    assert done["detail"] == {"pr_number": 42, "pr_url": PR_URL, "branch_name": record.branch_name}
-    assert rig.store.get_events(record.run_id).index(done) == len(
+    intents = events_of(rig, record.run_id, "safe_output_intent")
+    assert [e["detail"]["action"] for e in intents] == ["push", "pr_create"]
+    push_done, pr_done = events_of(rig, record.run_id, "safe_output_done")
+    assert push_done["head_sha"] == record.head_sha
+    assert push_done["detail"] == {"branch": record.branch_name, "action": "push"}
+    assert pr_done["head_sha"] == record.head_sha
+    assert pr_done["detail"] == {
+        "pr_number": 42,
+        "pr_url": PR_URL,
+        "branch_name": record.branch_name,
+        "action": "pr_create",
+    }
+    assert rig.store.get_events(record.run_id).index(pr_done) == len(
         rig.store.get_events(record.run_id)
     ) - 2
     assert rig.origin_branches()[record.branch_name] == record.head_sha
@@ -343,6 +381,68 @@ def test_red_tier1_gets_a_fix_round_with_feedback(rig: Rig) -> None:
     assert "after 1 fix round." in body
 
 
+@pytest.mark.parametrize("kind", [JsonRunStore, SqliteRunStore])
+def test_a_fix_round_run_verifies_and_publishes_on_either_store(
+    rig: Rig, kind: type[JsonRunStore | SqliteRunStore]
+) -> None:
+    store = kind(rig.home)
+    record = run_work_item(
+        rig.spec(base_branch="main", title="Greet the whole world"),
+        hstack_home=rig.home,
+        store=store,
+        builder_driver=StubBuilder([edit(BAD), edit(GOOD)]),
+        verifier_driver=StubVerifier([review("PASS")]),
+    )
+    assert (record.state, record.fix_rounds_used) == (S.VERIFIED, 1)
+    assert store.get_run(record.run_id) == record
+    states = [*TO_REVIEW[:5], S.EXECUTING, S.DIFF_GATE, S.TIER1_CHECKING, S.TIER3_REVIEWING]
+    moves = [(e["from_state"], e["to_state"]) for e in store.get_events(record.run_id)]
+    assert [move for move in moves if move != (None, None)] == list(
+        itertools.pairwise([*states, S.VERIFIED])
+    )
+    assert store.has_passing_verdict(record.run_id, str(record.head_sha))
+    assert (rig.home / "ledger.db").exists() is (kind is SqliteRunStore)
+    assert any(rig.home.glob("runs/*/status.json")) is (kind is JsonRunStore)
+
+    result = publish_verified_run(
+        record.run_id, str(record.head_sha), hstack_home=rig.home, store=store
+    )
+    opened = store.get_run(record.run_id)
+    assert (opened.state, opened.pr_number, opened.pr_url) == (S.PR_OPENED, 42, PR_URL)
+    assert result.head_sha == opened.head_sha == record.head_sha
+    last = store.get_events(record.run_id)[-1]
+    assert (last["kind"], last["from_state"], last["to_state"]) == (
+        "transition",
+        "VERIFIED",
+        "PR_OPENED",
+    )
+
+
+@pytest.mark.parametrize("kind", [JsonRunStore, SqliteRunStore])
+def test_a_run_another_writer_moved_mid_review_is_not_overwritten(
+    rig: Rig, kind: type[JsonRunStore | SqliteRunStore]
+) -> None:
+    store = kind(rig.home)
+
+    def stop_then_pass(request: VerifierRequest) -> VerifierResult:
+        (running,) = store.list_runs()
+        store.transition_run(
+            running.run_id, S.BLOCKED_VERIFIER_UNAVAILABLE, block_reason="owner stop"
+        )
+        return review("PASS")(request)
+
+    with pytest.raises(TransitionError, match="not TIER3_REVIEWING"):
+        run_work_item(
+            rig.spec(base_branch="main", title="Greet the whole world"),
+            hstack_home=rig.home,
+            store=store,
+            builder_driver=StubBuilder([edit(GOOD)]),
+            verifier_driver=StubVerifier([stop_then_pass]),
+        )
+    (stopped,) = store.list_runs()
+    assert (stopped.state, stopped.block_reason) == (S.BLOCKED_VERIFIER_UNAVAILABLE, "owner stop")
+
+
 def test_red_tier1_through_every_fix_round_trips_the_breaker(rig: Rig) -> None:
     builder = StubBuilder(
         [edit(BAD), edit(("src/app.txt", "BROKEN again\n")), edit(("src/app.txt", "BROKEN 3\n"))]
@@ -458,12 +558,15 @@ def test_failed_publish_keeps_the_run_verified_and_logs_it(rig: Rig) -> None:
     rig.forge.plan(pr_create={"stderr": f"HTTP 422 for {TOKEN} and {leaked}", "exit": 1})
     with pytest.raises(SafeOutputError, match="gh pr create failed"):
         publish_verified_run(verified.run_id, str(verified.head_sha), hstack_home=rig.home)
-    assert rig.store.get_run(verified.run_id).state is S.VERIFIED
+    failed_run = rig.store.get_run(verified.run_id)
+    assert failed_run.state is S.VERIFIED
+    assert failed_run.pending_action == "pr_create"
     last = rig.store.get_events(verified.run_id)[-1]
     assert (last["kind"], last["head_sha"]) == ("safe_output_failed", verified.head_sha)
     assert "HTTP 422" in str(last["detail"])
     assert TOKEN not in str(last["detail"]) and leaked not in str(last["detail"])
-    assert events_of(rig, verified.run_id, "safe_output_done") == []
+    (push_done,) = events_of(rig, verified.run_id, "safe_output_done")
+    assert push_done["detail"]["action"] == "push"
 
 
 def test_hstack_home_expands_the_user_directory(
@@ -639,6 +742,14 @@ def test_pr_draft_drops_nul_bytes_so_it_always_saves(rig: Rig) -> None:
     assert rig.store.load_pr_draft(record.run_id) == (title, body)
 
 
+def _ledger_blob(home: Path) -> bytes:
+    data = (home / "ledger.db").read_bytes()
+    wal = home / "ledger.db-wal"
+    if wal.exists():
+        data += wal.read_bytes()
+    return data
+
+
 def test_setup_failure_secrets_stay_out_of_the_status_file(rig: Rig) -> None:
     noise = f"{'x' * 3000} {LEAKED} {'z' * (2000 - 20 - 1)}"
     (rig.forge.toolchain / "sh").write_text(
@@ -647,8 +758,7 @@ def test_setup_failure_secrets_stay_out_of_the_status_file(rig: Rig) -> None:
     (rig.forge.toolchain / "sh").chmod(0o755)
     record = run(rig, StubBuilder([]))
     assert record.state is S.BLOCKED_BASELINE
-    status = (rig.home / "runs" / record.run_id / "status.json").read_text()
-    assert LEAKED[-20:] not in status
+    assert LEAKED[-20:].encode() not in _ledger_blob(rig.home)
     assert record.block_reason is not None
     assert LEAKED[-20:] not in record.block_reason
 
@@ -663,8 +773,7 @@ def test_tier3_event_secrets_stay_out_of_the_status_file(rig: Rig) -> None:
 
     record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([leaky]))
     assert record.state is S.VERIFIED
-    status = (rig.home / "runs" / record.run_id / "status.json").read_text()
-    assert LEAKED not in status
+    assert LEAKED.encode() not in _ledger_blob(rig.home)
     (tier3,) = events_of(rig, record.run_id, "gate_result", "tier3")
     assert tier3["detail"]["reason"] == "read [REDACTED]"
     assert tier3["detail"]["findings"] == [
@@ -687,4 +796,980 @@ def test_an_unavailable_verifier_reason_is_scrubbed(rig: Rig) -> None:
     record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([leaky]))
     assert record.state is S.BLOCKED_VERIFIER_UNAVAILABLE
     assert record.block_reason == "verifier failed: crashed reading [REDACTED]"
-    assert LEAKED not in (rig.home / "runs" / record.run_id / "status.json").read_text()
+    assert LEAKED.encode() not in _ledger_blob(rig.home)
+
+
+def _wait_dead(pid: int, timeout_s: float = 5.0) -> bool:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        except PermissionError:
+            return False
+        time.sleep(0.02)
+    return False
+
+
+def _pr_payload(
+    sha: str, state: str = "OPEN", number: int = 42, url: str = PR_URL
+) -> dict[str, object]:
+    return {"number": number, "url": url, "state": state, "headRefOid": sha}
+
+
+def _verified_run(rig: Rig) -> RunRecord:
+    record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review("PASS")]))
+    assert record.state is S.VERIFIED and record.head_sha is not None
+    return record
+
+
+def _opened_run(rig: Rig) -> RunRecord:
+    record = _verified_run(rig)
+    publish_verified_run(record.run_id, str(record.head_sha), hstack_home=rig.home)
+    opened = rig.store.get_run(record.run_id)
+    assert opened.state is S.PR_OPENED and opened.head_sha is not None
+    return opened
+
+
+def _install_doctor_stubs(
+    rig: Rig,
+    *,
+    claude_exit: int = 0,
+    agy_exit: int = 0,
+    remaining_fraction: float = 1.0,
+) -> tuple[Path, Path]:
+    claude = rig.forge.toolchain / "claude"
+    claude.write_text(
+        f"#!{sys.executable} -I\nimport sys\nprint('claude 2.1.348')\nsys.exit({claude_exit})\n",
+        encoding="utf-8",
+    )
+    claude.chmod(0o755)
+    agy = rig.forge.toolchain / "agy"
+    agy.write_text(
+        f"#!{sys.executable} -I\nimport json, sys\n"
+        "if sys.argv[1:2] == ['--version']:\n"
+        f"    print('agy 1.6.0')\n    sys.exit({agy_exit})\n"
+        "if sys.argv[1:2] == ['usage']:\n"
+        f"    buckets = [{{'id': 'gemini-4-neon', 'remaining_fraction': {remaining_fraction!r}, "
+        "'reset_time': '2026-12-20T00:00:00Z'}]\n"
+        "    print(json.dumps({'command': {'data': {'groups': ["
+        "{'name': 'Gemini Models', 'buckets': buckets}]}}}))\n"
+        "    sys.exit(0)\n"
+        "sys.exit(2)\n",
+        encoding="utf-8",
+    )
+    agy.chmod(0o755)
+    return claude, agy
+
+
+def test_attempts_start_running_before_spawn_and_finish_failed_on_exception(rig: Rig) -> None:
+    seen_running: list[tuple[str, str, str | None, str | None]] = []
+
+    def observe_builder(request: BuilderRequest) -> BuilderResult:
+        (current,) = rig.store.list_runs()
+        (attempt,) = rig.store.get_attempts(current.run_id)
+        seen_running.append((attempt.role, attempt.status, attempt.finished_at, attempt.verdict))
+        return edit(GOOD)(request)
+
+    def observe_verifier(request: VerifierRequest) -> VerifierResult:
+        (current,) = rig.store.list_runs()
+        attempts = rig.store.get_attempts(current.run_id)
+        latest = attempts[-1]
+        seen_running.append((latest.role, latest.status, latest.finished_at, latest.verdict))
+        return review("PASS")(request)
+
+    record = run(rig, StubBuilder([observe_builder]), StubVerifier([observe_verifier]))
+    assert record.state is S.VERIFIED
+    assert seen_running == [
+        ("builder", "running", None, None),
+        ("verifier", "running", None, None),
+    ]
+
+    def crash_builder(request: BuilderRequest) -> BuilderResult:
+        raise RuntimeError("builder crashed mid-flight")
+
+    with pytest.raises(RuntimeError, match="builder crashed mid-flight"):
+        run_work_item(
+            rig.spec(),
+            hstack_home=rig.home,
+            builder_driver=StubBuilder([crash_builder]),
+            verifier_driver=StubVerifier([]),
+            run_id="run-builder-crash",
+        )
+    (failed_builder,) = rig.store.get_attempts("run-builder-crash")
+    assert failed_builder.status == "failed"
+    assert failed_builder.finished_at is not None
+
+    def crash_verifier(request: VerifierRequest) -> VerifierResult:
+        raise RuntimeError("verifier crashed mid-flight")
+
+    with pytest.raises(RuntimeError, match="verifier crashed mid-flight"):
+        run_work_item(
+            rig.spec(),
+            hstack_home=rig.home,
+            builder_driver=StubBuilder([edit(GOOD)]),
+            verifier_driver=StubVerifier([crash_verifier]),
+            run_id="run-verifier-crash",
+        )
+    (_, failed_verifier) = rig.store.get_attempts("run-verifier-crash")
+    assert failed_verifier.status == "failed"
+    assert failed_verifier.verdict is None
+    assert failed_verifier.finished_at is not None
+
+
+def test_tier3_verifier_runs_in_clean_empty_temp_cwd_and_fails_closed_on_write(rig: Rig) -> None:
+    observed_cwds: list[tuple[Path, list[str]]] = []
+
+    def inspect_cwd(request: VerifierRequest) -> VerifierResult:
+        observed_cwds.append((request.cwd, [p.name for p in request.cwd.iterdir()]))
+        return review("PASS")(request)
+
+    record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([inspect_cwd]))
+    assert record.state is S.VERIFIED
+    (review_cwd, entries) = observed_cwds[0]
+    assert review_cwd != Path(record.clone_path)
+    assert entries == []
+    assert not review_cwd.exists()
+
+    def sneaky_write(request: VerifierRequest) -> VerifierResult:
+        (request.cwd / ".sneaky").write_text("oops\n", encoding="utf-8")
+        return review("PASS")(request)
+
+    blocked = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([sneaky_write]))
+    assert blocked.state is S.BLOCKED_VERIFIER_UNAVAILABLE
+    assert blocked.block_reason is not None
+    assert "unexpected verifier write" in blocked.block_reason
+    assert ".sneaky" in blocked.block_reason
+    (_, attempt) = rig.store.get_attempts(blocked.run_id)
+    assert (attempt.status, attempt.verdict) == ("failed", None)
+    with pytest.raises(StoreError, match="no PR draft"):
+        rig.store.load_pr_draft(blocked.run_id)
+
+
+def test_repo_lock_blocks_all_mutating_operations_while_held(rig: Rig) -> None:
+    verified = _verified_run(rig)
+    blocked = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review(None, status="timeout")]))
+    opened = _opened_run(rig)
+
+    with RepoLock(rig.home, "widgets"):
+        with pytest.raises(RepoLockedError, match="widgets"):
+            run(rig, StubBuilder([]))
+        with pytest.raises(RepoLockedError, match="widgets"):
+            publish_verified_run(verified.run_id, str(verified.head_sha), hstack_home=rig.home)
+        with pytest.raises(RepoLockedError, match="widgets"):
+            override_verifier(
+                blocked.run_id, str(blocked.head_sha), "owner inspected", hstack_home=rig.home
+            )
+        with pytest.raises(RepoLockedError, match="widgets"):
+            merge_verified_run(opened.run_id, str(opened.head_sha), hstack_home=rig.home)
+        with pytest.raises(RepoLockedError, match="widgets"):
+            resume_run(blocked.run_id, hstack_home=rig.home)
+
+
+def test_m1_json_run_is_imported_automatically_into_sqlite(rig: Rig) -> None:
+    m1_store = rig.json_store
+    m1_run = run_work_item(
+        rig.spec(),
+        hstack_home=rig.home,
+        store=m1_store,
+        builder_driver=StubBuilder([edit(GOOD)]),
+        verifier_driver=StubVerifier([review("PASS")]),
+        run_id="ecd80f1a",
+    )
+    assert m1_run.state is S.VERIFIED
+    assert not (rig.home / "ledger.db").exists()
+
+    opened = publish_verified_run("ecd80f1a", str(m1_run.head_sha), hstack_home=rig.home)
+    assert opened.pr_number == 42
+    assert (rig.home / "ledger.db").exists()
+    imported = open_store(rig.home).get_run("ecd80f1a")
+    assert imported.state is S.PR_OPENED
+
+    rig.forge.plan(
+        pr_view={"stdout": json.dumps(_pr_payload(str(m1_run.head_sha), "OPEN"))},
+        pr_checks={"exit": 0},
+        pr_merge={"exit": 0},
+    )
+    merged = merge_verified_run("ecd80f1a", str(m1_run.head_sha), hstack_home=rig.home)
+    assert merged == MergeResult(42, PR_URL, str(m1_run.head_sha), m1_run.branch_name)
+    assert rig.store.get_run("ecd80f1a").state is S.MERGED
+
+
+def test_resume_reaps_orphan_builder_wipes_dirty_clone_and_verifies(rig: Rig) -> None:
+    grandchild_pid_file = rig.tmp / "orphan-builder-grandchild.pid"
+    orphan = subprocess.Popen(
+        ["/bin/sh", "-c", f'sleep 30 & echo "$!" > "{grandchild_pid_file}"; wait'],
+        start_new_session=True,
+    )
+    try:
+        deadline = time.monotonic() + 5
+        while not grandchild_pid_file.exists() or not grandchild_pid_file.read_text().strip():
+            assert time.monotonic() < deadline
+            time.sleep(0.02)
+        grandchild_pid = int(grandchild_pid_file.read_text().strip())
+
+        def simulate_sigkill(request: BuilderRequest) -> BuilderResult:
+            request.artifact_dir.mkdir(parents=True, exist_ok=True)
+            write(request.cwd, "src/app.txt", "corrupted partial\n")
+            write(request.cwd, "src/app.txt.tmp.9999", "leftover temp\n")
+            (request.cwd / ".git" / "index.lock").write_text("stale\n", encoding="utf-8")
+            (request.artifact_dir / "claude.child").write_text(
+                json.dumps({"pid": orphan.pid, "cli": "sh", "started": time.time()}) + "\n",
+                encoding="utf-8",
+            )
+            raise SystemExit(137)
+
+        with pytest.raises(SystemExit):
+            run_work_item(
+                rig.spec(),
+                hstack_home=rig.home,
+                builder_driver=StubBuilder([simulate_sigkill]),
+                verifier_driver=StubVerifier([]),
+                run_id="crashed-builder",
+            )
+        (crashed_attempt,) = rig.store.get_attempts("crashed-builder")
+        rig.store._mutate_attempt(
+            "crashed-builder",
+            crashed_attempt.attempt_id,
+            lambda a: replace(a, status="running", duration_s=None, finished_at=None),
+        )
+
+        builder_saw_clean = False
+
+        def clean_builder(request: BuilderRequest) -> BuilderResult:
+            nonlocal builder_saw_clean
+            builder_saw_clean = (
+                not (request.cwd / "src" / "app.txt.tmp.9999").exists()
+                and not (request.cwd / ".git" / "index.lock").exists()
+                and (request.cwd / "src" / "app.txt").read_text() == "hello\n"
+            )
+            return edit(GOOD)(request)
+
+        resumed = resume_run(
+            "crashed-builder",
+            hstack_home=rig.home,
+            builder_driver=StubBuilder([clean_builder]),
+            verifier_driver=StubVerifier([review("PASS")]),
+        )
+        assert resumed.state is S.VERIFIED
+        assert builder_saw_clean is True
+        assert orphan.wait(timeout=3) == -signal.SIGKILL
+        assert _wait_dead(grandchild_pid)
+        attempts = rig.store.get_attempts("crashed-builder")
+        assert [(a.role, a.status) for a in attempts] == [
+            ("builder", "failed"),
+            ("builder", "done"),
+            ("verifier", "done"),
+        ]
+    finally:
+        if orphan.poll() is None:
+            with contextlib.suppress(OSError):
+                os.killpg(orphan.pid, signal.SIGKILL)
+            orphan.wait()
+
+
+def test_resume_after_crash_during_verifier_before_and_after_verdict(rig: Rig) -> None:
+    def kill_before_verdict(request: VerifierRequest) -> VerifierResult:
+        raise RuntimeError("verifier died")
+
+    with pytest.raises(RuntimeError, match="verifier died"):
+        run_work_item(
+            rig.spec(),
+            hstack_home=rig.home,
+            builder_driver=StubBuilder([edit(GOOD)]),
+            verifier_driver=StubVerifier([kill_before_verdict]),
+            run_id="vcrash1-before",
+        )
+    attempts = rig.store.get_attempts("vcrash1-before")
+    rig.store._mutate_attempt(
+        "vcrash1-before",
+        attempts[-1].attempt_id,
+        lambda a: replace(a, status="running", duration_s=None, finished_at=None),
+    )
+    resumed = resume_run(
+        "vcrash1-before",
+        hstack_home=rig.home,
+        builder_driver=StubBuilder([]),
+        verifier_driver=StubVerifier([review("PASS")]),
+    )
+    assert resumed.state is S.VERIFIED
+    assert [a.status for a in rig.store.get_attempts("vcrash1-before")] == [
+        "done",
+        "failed",
+        "done",
+    ]
+
+    with pytest.raises(RuntimeError, match="verifier died"):
+        run_work_item(
+            rig.spec(),
+            hstack_home=rig.home,
+            builder_driver=StubBuilder([edit(GOOD)]),
+            verifier_driver=StubVerifier([kill_before_verdict]),
+            run_id="vcrash2-pass",
+        )
+    rec = rig.store.get_run("vcrash2-pass")
+    assert rec.head_sha is not None
+    rig.store._mutate_attempt(
+        "vcrash2-pass",
+        2,
+        lambda a: replace(a, status="done", verdict="PASS"),
+    )
+    unused_verifier = StubVerifier([])
+    recovered_pass = resume_run(
+        "vcrash2-pass",
+        hstack_home=rig.home,
+        builder_driver=StubBuilder([]),
+        verifier_driver=unused_verifier,
+    )
+    assert recovered_pass.state is S.VERIFIED
+    assert unused_verifier.requests == []
+    title, body = rig.store.load_pr_draft("vcrash2-pass")
+    assert title == "Greet the whole world"
+    assert str(rec.head_sha) in body
+
+    with pytest.raises(RuntimeError, match="verifier died"):
+        run_work_item(
+            rig.spec(),
+            hstack_home=rig.home,
+            builder_driver=StubBuilder([edit(HALF)]),
+            verifier_driver=StubVerifier([kill_before_verdict]),
+            run_id="vcrash3-fail",
+        )
+    rec_fail = rig.store.get_run("vcrash3-fail")
+    assert rec_fail.head_sha is not None
+    rig.store._mutate_attempt(
+        "vcrash3-fail",
+        2,
+        lambda a: replace(a, status="done", verdict="FAIL"),
+    )
+    rig.store.record_event(
+        "vcrash3-fail",
+        "gate_result",
+        head_sha=rec_fail.head_sha,
+        detail={
+            "gate": "tier3",
+            "passed": False,
+            "status": "done",
+            "verdict": "FAIL",
+            "reason": "incomplete greeting",
+            "denials": [],
+            "findings": [
+                {
+                    "severity": "blocking",
+                    "path": "src/app.txt",
+                    "line": 1,
+                    "message": "greets only half the world",
+                }
+            ],
+        },
+    )
+    fix_builder = StubBuilder([edit(GOOD)])
+    recovered_fail = resume_run(
+        "vcrash3-fail",
+        hstack_home=rig.home,
+        builder_driver=fix_builder,
+        verifier_driver=StubVerifier([review("PASS")]),
+    )
+    assert recovered_fail.state is S.VERIFIED
+    assert recovered_fail.fix_rounds_used == 1
+    assert "greets only half the world" in fix_builder.requests[0].brief
+
+
+def test_resume_from_builder_quota_verifier_unavailable_and_mid_pipeline_states(rig: Rig) -> None:
+    quota_run = run(
+        rig,
+        StubBuilder(
+            [
+                edit(
+                    ("src/app.txt", "half\n"),
+                    ("src/app.txt.tmp.777", "partial\n"),
+                    status="blocked",
+                    quota_exhausted=True,
+                )
+            ]
+        ),
+    )
+    assert quota_run.state is S.BLOCKED_BUILDER_QUOTA
+
+    saw_clean_clone = False
+
+    def verify_clean(request: BuilderRequest) -> BuilderResult:
+        nonlocal saw_clean_clone
+        saw_clean_clone = not (request.cwd / "src" / "app.txt.tmp.777").exists()
+        return edit(GOOD)(request)
+
+    resumed_quota = resume_run(
+        quota_run.run_id,
+        hstack_home=rig.home,
+        builder_driver=StubBuilder([verify_clean]),
+        verifier_driver=StubVerifier([review("PASS")]),
+    )
+    assert resumed_quota.state is S.VERIFIED
+    assert saw_clean_clone is True
+    assert resumed_quota.block_reason is None
+
+    fix_quota_run = run(
+        rig,
+        StubBuilder([edit(BAD), edit(GOOD, status="blocked", quota_exhausted=True)]),
+    )
+    assert (fix_quota_run.state, fix_quota_run.fix_rounds_used) == (S.BLOCKED_BUILDER_QUOTA, 1)
+    fix_builder = StubBuilder([edit(GOOD)])
+    resumed_fix_quota = resume_run(
+        fix_quota_run.run_id,
+        hstack_home=rig.home,
+        builder_driver=fix_builder,
+        verifier_driver=StubVerifier([review("PASS")]),
+    )
+    assert resumed_fix_quota.state is S.VERIFIED
+    assert "src/app.txt is BROKEN" in fix_builder.requests[0].brief
+
+    ver_blocked = run(
+        rig, StubBuilder([edit(GOOD)]), StubVerifier([review(None, status="timeout")])
+    )
+    assert ver_blocked.state is S.BLOCKED_VERIFIER_UNAVAILABLE
+    resumed_ver = resume_run(
+        ver_blocked.run_id,
+        hstack_home=rig.home,
+        builder_driver=StubBuilder([]),
+        verifier_driver=StubVerifier([review("PASS")]),
+    )
+    assert resumed_ver.state is S.VERIFIED
+    assert resumed_ver.block_reason is None
+
+    assert resume_run(resumed_ver.run_id, hstack_home=rig.home) == resumed_ver
+
+    blocked_again = run_work_item(
+        rig.spec(),
+        hstack_home=rig.home,
+        builder_driver=StubBuilder([edit(GOOD)]),
+        verifier_driver=StubVerifier([review(None, status="timeout")]),
+        run_id="tamper-check",
+    )
+    Path(blocked_again.spec_path).write_text(
+        Path(blocked_again.spec_path).read_text() + "\nTampered.\n", encoding="utf-8"
+    )
+    with pytest.raises(EngineError, match="changed since run"):
+        resume_run(
+            "tamper-check",
+            hstack_home=rig.home,
+            builder_driver=StubBuilder([]),
+            verifier_driver=StubVerifier([review("PASS")]),
+        )
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        S.BLOCKED_BASELINE,
+        S.BLOCKED_DIFF_GATE,
+        S.BLOCKED_CIRCUIT_BREAKER,
+        S.BLOCKED_PR_DRIFTED,
+        S.FAILED_WORKER,
+        S.ABORTED,
+    ],
+)
+def test_resume_refuses_non_resumable_states(rig: Rig, state: RunState) -> None:
+    now = utc_now()
+    rig.store.create_run(
+        RunRecord(
+            run_id=f"term-{state.lower()}",
+            work_item_id="wi-1",
+            repo_id="widgets",
+            spec_path=str(rig.spec()),
+            spec_sha256="a" * 64,
+            base_branch="main",
+            base_sha="1" * 40,
+            branch_name="hstack/wi-1-term",
+            clone_path=str(rig.home / "work" / "term"),
+            head_sha="2" * 40,
+            builder_vendor="anthropic",
+            verifier_vendor="google",
+            state=state,
+            block_reason="stopped",
+            pending_action=None,
+            fix_rounds_used=0,
+            override_sha=None,
+            pr_number=None,
+            pr_url=None,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+    with pytest.raises(EngineError, match="non-resumable"):
+        resume_run(f"term-{state.lower()}", hstack_home=rig.home)
+
+
+def test_resume_reconciles_sigkill_after_push_and_before_push_and_diverged_push(rig: Rig) -> None:
+    rec1 = _verified_run(rig)
+    assert rec1.head_sha is not None
+    rig.store.set_pending_action(rec1.run_id, "push", head_sha=rec1.head_sha)
+    push_branch(
+        rig.mirror,
+        rec1.head_sha,
+        rec1.branch_name,
+        "https://github.com/acme/widgets.git",
+        TOKEN,
+        toolchain_path=rig.forge.toolchain,
+    )
+    rig.forge.plan(pr_list={"stdout": "[]"})
+    reconciled1 = resume_run(rec1.run_id, hstack_home=rig.home)
+    assert (reconciled1.state, reconciled1.pending_action, reconciled1.pr_number) == (
+        S.PR_OPENED,
+        None,
+        42,
+    )
+    assert any(c["argv"][:2] == ["pr", "list"] for c in rig.forge.gh_calls())
+    assert any(c["argv"][:2] == ["pr", "create"] for c in rig.forge.gh_calls())
+
+    rec2 = _verified_run(rig)
+    assert rec2.head_sha is not None
+    rig.store.set_pending_action(rec2.run_id, "push", head_sha=rec2.head_sha)
+    reconciled2 = resume_run(rec2.run_id, hstack_home=rig.home)
+    assert (reconciled2.state, reconciled2.pending_action, reconciled2.pr_number) == (
+        S.PR_OPENED,
+        None,
+        43,
+    )
+    assert rig.origin_branches()[rec2.branch_name] == rec2.head_sha
+
+    rec3 = _verified_run(rig)
+    assert rec3.head_sha is not None
+    rig.store.set_pending_action(rec3.run_id, "push", head_sha=rec3.head_sha)
+    git(rig.origin, "update-ref", f"refs/heads/{rec3.branch_name}", rec3.base_sha)
+    with pytest.raises(SafeOutputError, match="remote refs/heads/"):
+        resume_run(rec3.run_id, hstack_home=rig.home)
+    after3 = rig.store.get_run(rec3.run_id)
+    assert (after3.state, after3.pending_action) == (S.VERIFIED, None)
+
+
+@pytest.mark.parametrize(
+    ("pr_state", "drifted", "expected_state"),
+    [
+        ("OPEN", False, S.PR_OPENED),
+        ("MERGED", False, S.MERGED),
+        ("CLOSED", False, S.ABORTED),
+        ("MERGED", True, S.BLOCKED_PR_DRIFTED),
+    ],
+)
+def test_resume_reconciles_sigkill_after_pr_create_without_duplicate_pr(
+    rig: Rig, pr_state: str, drifted: bool, expected_state: RunState
+) -> None:
+    record = _verified_run(rig)
+    assert record.head_sha is not None
+    rig.store.set_pending_action(record.run_id, "pr_create", head_sha=record.head_sha)
+    actual_sha = "f" * 40 if drifted else record.head_sha
+    rig.forge.plan(
+        pr_list={"stdout": json.dumps([_pr_payload(actual_sha, pr_state)])},
+        pr_create={"stderr": "must not create duplicate PR", "exit": 99},
+    )
+    reconciled = resume_run(record.run_id, hstack_home=rig.home)
+    assert reconciled.state is expected_state
+    assert reconciled.pending_action is None
+    assert reconciled.pr_number == 42
+    assert not any(c["argv"][:2] == ["pr", "create"] for c in rig.forge.gh_calls())
+    list_call = next(c for c in rig.forge.gh_calls() if c["argv"][:2] == ["pr", "list"])
+    assert "--state=all" in list_call["argv"]
+
+
+def test_resume_pending_pr_create_when_absent_verifies_remote_sha(rig: Rig) -> None:
+    rec1 = _verified_run(rig)
+    assert rec1.head_sha is not None
+    push_branch(
+        rig.mirror,
+        rec1.head_sha,
+        rec1.branch_name,
+        "https://github.com/acme/widgets.git",
+        TOKEN,
+        toolchain_path=rig.forge.toolchain,
+    )
+    rig.store.set_pending_action(rec1.run_id, "pr_create", head_sha=rec1.head_sha)
+    rig.forge.plan(pr_list={"stdout": "[]"})
+    opened = resume_run(rec1.run_id, hstack_home=rig.home)
+    assert (opened.state, opened.pending_action, opened.pr_number) == (S.PR_OPENED, None, 42)
+
+    rec2 = _verified_run(rig)
+    assert rec2.head_sha is not None
+    git(rig.origin, "update-ref", f"refs/heads/{rec2.branch_name}", rec2.base_sha)
+    rig.store.set_pending_action(rec2.run_id, "pr_create", head_sha=rec2.head_sha)
+    rig.forge.plan(
+        pr_list={"stdout": "[]"},
+        pr_create={"stderr": "must not open on drifted branch", "exit": 99},
+    )
+    with pytest.raises(SafeOutputError, match="remote refs/heads/"):
+        resume_run(rec2.run_id, hstack_home=rig.home)
+    after2 = rig.store.get_run(rec2.run_id)
+    assert (after2.state, after2.pending_action) == (S.VERIFIED, None)
+
+
+@pytest.mark.parametrize(
+    ("pr_state", "drifted", "expected_state"),
+    [
+        ("MERGED", False, S.MERGED),
+        ("OPEN", False, S.PR_OPENED),
+        ("CLOSED", False, S.ABORTED),
+        ("MERGED", True, S.BLOCKED_PR_DRIFTED),
+    ],
+)
+def test_resume_reconciles_sigkill_after_pr_merge(
+    rig: Rig, pr_state: str, drifted: bool, expected_state: RunState
+) -> None:
+    opened = _opened_run(rig)
+    assert opened.head_sha is not None
+    rig.store.set_pending_action(opened.run_id, "pr_merge", head_sha=opened.head_sha)
+    actual_sha = "e" * 40 if drifted else opened.head_sha
+    rig.forge.plan(pr_view={"stdout": json.dumps(_pr_payload(actual_sha, pr_state))})
+    reconciled = resume_run(opened.run_id, hstack_home=rig.home)
+    assert reconciled.state is expected_state
+    assert reconciled.pending_action is None
+
+
+@pytest.mark.parametrize(
+    ("pr_state", "drifted", "expected_state"),
+    [
+        ("OPEN", False, S.PR_OPENED),
+        ("MERGED", False, S.MERGED),
+        ("CLOSED", False, S.ABORTED),
+        ("OPEN", True, S.BLOCKED_PR_DRIFTED),
+        ("MERGED", True, S.BLOCKED_PR_DRIFTED),
+    ],
+)
+def test_resume_reconciles_external_github_ui_state_on_pr_opened(
+    rig: Rig, pr_state: str, drifted: bool, expected_state: RunState
+) -> None:
+    opened = _opened_run(rig)
+    assert opened.head_sha is not None
+    actual_sha = "d" * 40 if drifted else opened.head_sha
+    rig.forge.plan(pr_view={"stdout": json.dumps(_pr_payload(actual_sha, pr_state))})
+    reconciled = resume_run(opened.run_id, hstack_home=rig.home)
+    assert reconciled.state is expected_state
+
+
+def test_override_verifier_unblocks_publishes_and_merges_and_validates_inputs(rig: Rig) -> None:
+    blocked = run(
+        rig, StubBuilder([edit(GOOD)]), StubVerifier([review(None, status="blocked")])
+    )
+    assert blocked.state is S.BLOCKED_VERIFIER_UNAVAILABLE and blocked.head_sha is not None
+
+    with pytest.raises(EngineError, match="full lowercase hex"):
+        override_verifier(blocked.run_id, "short", "ok", hstack_home=rig.home)
+    with pytest.raises(EngineError, match="must not be empty"):
+        override_verifier(blocked.run_id, blocked.head_sha, "   ", hstack_home=rig.home)
+    with pytest.raises(EngineError, match="one line"):
+        override_verifier(blocked.run_id, blocked.head_sha, "line1\nline2", hstack_home=rig.home)
+    with pytest.raises(EngineError, match="does not match"):
+        override_verifier(blocked.run_id, blocked.base_sha, "ok", hstack_home=rig.home)
+
+    verified = override_verifier(
+        blocked.run_id,
+        blocked.head_sha,
+        f"owner reviewed manually with {LEAKED}",
+        hstack_home=rig.home,
+    )
+    assert verified.state is S.VERIFIED
+    assert verified.override_sha == blocked.head_sha
+    assert verified.block_reason is None
+    assert LEAKED.encode() not in _ledger_blob(rig.home)
+    (override_event,) = events_of(rig, blocked.run_id, "override")
+    assert override_event["head_sha"] == blocked.head_sha
+    assert override_event["detail"] == {"reason": "owner reviewed manually with [REDACTED]"}
+    title, body = rig.store.load_pr_draft(blocked.run_id)
+    assert title == "Greet the whole world"
+    assert "human override" in body
+    assert "PASS at" not in body
+    assert LEAKED not in body
+
+    override_title, override_body = build_override_pr_draft(
+        load_work_item_spec(rig.spec()), verified, "Tier 1 PASS", "manual sign-off"
+    )
+    assert override_title == "Greet the whole world"
+    assert "manual sign-off" in override_body
+
+    with pytest.raises(EngineError, match="not BLOCKED_VERIFIER_UNAVAILABLE"):
+        override_verifier(verified.run_id, blocked.head_sha, "again", hstack_home=rig.home)
+
+    publish_verified_run(verified.run_id, blocked.head_sha, hstack_home=rig.home)
+    rig.forge.plan(
+        pr_view={"stdout": json.dumps(_pr_payload(blocked.head_sha, "OPEN"))},
+        pr_checks={"exit": 0},
+        pr_merge={"exit": 0},
+    )
+    merged = merge_verified_run(verified.run_id, blocked.head_sha, hstack_home=rig.home)
+    assert merged == MergeResult(42, PR_URL, blocked.head_sha, verified.branch_name)
+    assert rig.store.get_run(verified.run_id).state is S.MERGED
+
+
+def test_merge_verified_run_enforces_verdict_drift_checks_and_squash_merge(rig: Rig) -> None:
+    opened = _opened_run(rig)
+    assert opened.head_sha is not None
+    rig.forge.plan(
+        pr_view={"stdout": json.dumps(_pr_payload(opened.head_sha, "OPEN"))},
+        pr_checks={"exit": 0},
+        pr_merge={"exit": 0},
+    )
+    merged = merge_verified_run(opened.run_id, opened.head_sha, hstack_home=rig.home)
+    assert merged == MergeResult(42, PR_URL, opened.head_sha, opened.branch_name)
+    final = rig.store.get_run(opened.run_id)
+    assert (final.state, final.pending_action) == (S.MERGED, None)
+    merge_call = rig.forge.gh_calls()[-1]
+    assert merge_call["argv"] == [
+        "pr",
+        "merge",
+        "42",
+        "--repo=acme/widgets",
+        "--squash",
+        f"--match-head-commit={opened.head_sha}",
+    ]
+
+    unverified_open = _opened_run(rig)
+    assert unverified_open.head_sha is not None
+    rig.store._mutate_attempt(
+        unverified_open.run_id,
+        2,
+        lambda a: replace(a, verdict="FAIL"),
+    )
+    before_calls = len(rig.forge.gh_calls())
+    with pytest.raises(EngineError, match="no passing Tier-3 verdict or human override"):
+        merge_verified_run(unverified_open.run_id, unverified_open.head_sha, hstack_home=rig.home)
+    assert len(rig.forge.gh_calls()) == before_calls
+
+    drifted_open = _opened_run(rig)
+    assert drifted_open.head_sha is not None and drifted_open.pr_number is not None
+    assert drifted_open.pr_url is not None
+    drifted_sha = "c" * 40
+    rig.forge.plan(
+        pr_view={
+            "stdout": json.dumps(
+                _pr_payload(drifted_sha, "MERGED", drifted_open.pr_number, drifted_open.pr_url)
+            )
+        },
+        pr_checks={"exit": 0},
+        pr_merge={"exit": 0},
+    )
+    with pytest.raises(PrDriftedError) as caught:
+        merge_verified_run(drifted_open.run_id, drifted_open.head_sha, hstack_home=rig.home)
+    assert (caught.value.expected_sha, caught.value.actual_sha) == (
+        drifted_open.head_sha,
+        drifted_sha,
+    )
+    assert rig.store.get_run(drifted_open.run_id).state is S.BLOCKED_PR_DRIFTED
+
+    already_merged = _opened_run(rig)
+    assert already_merged.head_sha is not None and already_merged.pr_number is not None
+    assert already_merged.pr_url is not None
+    rig.forge.plan(
+        pr_view={
+            "stdout": json.dumps(
+                _pr_payload(
+                    already_merged.head_sha,
+                    "MERGED",
+                    already_merged.pr_number,
+                    already_merged.pr_url,
+                )
+            )
+        },
+        pr_checks={"exit": 1},
+        pr_merge={"exit": 1},
+    )
+    idempotent = merge_verified_run(
+        already_merged.run_id, already_merged.head_sha, hstack_home=rig.home
+    )
+    assert idempotent.pr_number == already_merged.pr_number
+    assert rig.store.get_run(already_merged.run_id).state is S.MERGED
+
+    closed_open = _opened_run(rig)
+    assert closed_open.head_sha is not None and closed_open.pr_number is not None
+    assert closed_open.pr_url is not None
+    rig.forge.plan(
+        pr_view={
+            "stdout": json.dumps(
+                _pr_payload(
+                    closed_open.head_sha,
+                    "CLOSED",
+                    closed_open.pr_number,
+                    closed_open.pr_url,
+                )
+            )
+        }
+    )
+    with pytest.raises(SafeOutputError, match="closed without merging"):
+        merge_verified_run(closed_open.run_id, closed_open.head_sha, hstack_home=rig.home)
+    assert rig.store.get_run(closed_open.run_id).state is S.ABORTED
+
+    red_checks = _opened_run(rig)
+    assert red_checks.head_sha is not None and red_checks.pr_number is not None
+    assert red_checks.pr_url is not None
+    rig.forge.plan(
+        pr_view={
+            "stdout": json.dumps(
+                _pr_payload(red_checks.head_sha, "OPEN", red_checks.pr_number, red_checks.pr_url)
+            )
+        },
+        pr_checks={"stderr": "CI red", "exit": 1},
+        pr_merge={"exit": 0},
+    )
+    with pytest.raises(SafeOutputError, match="gh pr checks failed"):
+        merge_verified_run(red_checks.run_id, red_checks.head_sha, hstack_home=rig.home)
+    after_red = rig.store.get_run(red_checks.run_id)
+    assert (after_red.state, after_red.pending_action) == (S.PR_OPENED, None)
+
+    merge_err = _opened_run(rig)
+    assert merge_err.head_sha is not None and merge_err.pr_number is not None
+    assert merge_err.pr_url is not None
+    rig.forge.plan(
+        pr_view={
+            "stdout": json.dumps(
+                _pr_payload(merge_err.head_sha, "OPEN", merge_err.pr_number, merge_err.pr_url)
+            )
+        },
+        pr_checks={"exit": 0},
+        pr_merge={"stderr": "HTTP 502", "exit": 1},
+    )
+    with pytest.raises(SafeOutputError, match="gh pr merge failed"):
+        merge_verified_run(merge_err.run_id, merge_err.head_sha, hstack_home=rig.home)
+    stuck = rig.store.get_run(merge_err.run_id)
+    assert (stuck.state, stuck.pending_action) == (S.PR_OPENED, "pr_merge")
+    with pytest.raises(EngineError, match="pending action pr_merge"):
+        merge_verified_run(merge_err.run_id, merge_err.head_sha, hstack_home=rig.home)
+
+
+def test_run_doctor_passes_when_healthy_and_reports_every_failure_mode(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install_doctor_stubs(rig)
+    monkeypatch.setattr(gates, "SANDBOX_EXEC", "sandbox-exec")
+    report = run_doctor("widgets", hstack_home=rig.home)
+    by_name = {check.name: check for check in report.checks}
+    assert report.passed is True, report.checks
+    assert by_name["repo:widgets"].passed is True
+    assert by_name["claude"].passed is True
+    assert by_name["agy"].passed is True
+    assert by_name["agy_quota:gemini-4-neon-high"].passed is True
+    assert by_name["forge:octo"].passed is True
+    assert by_name["sandbox_exec"].passed is True
+    assert by_name["sqlite_ledger"].passed is True
+
+    _install_doctor_stubs(rig, remaining_fraction=0.0)
+    exhausted = run_doctor(hstack_home=rig.home)
+    assert exhausted.passed is False
+    assert any(
+        c.name == "agy_quota:gemini-4-neon-high" and not c.passed for c in exhausted.checks
+    )
+
+    _install_doctor_stubs(rig, claude_exit=1, agy_exit=0, remaining_fraction=1.0)
+    rig.forge.plan(auth_token={"stderr": "not logged in", "exit": 1})
+    broken = run_doctor("widgets", hstack_home=rig.home)
+    broken_by_name = {c.name: c for c in broken.checks}
+    assert broken.passed is False
+    assert broken_by_name["claude"].passed is False
+    assert broken_by_name["forge:octo"].passed is False
+
+    empty_home = rig.tmp / "empty-doctor-home"
+    empty_report = run_doctor(hstack_home=empty_home)
+    assert empty_report.passed is False
+    assert any(c.name == "repos" and not c.passed for c in empty_report.checks)
+    assert not empty_home.exists()
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    _install_doctor_stubs(rig)
+    rig.forge.plan(auth_token={"stdout": f"{TOKEN}\n", "exit": 0})
+    linux_report = run_doctor("widgets", hstack_home=rig.home)
+    assert linux_report.passed is True
+    linux_sb = next(c for c in linux_report.checks if c.name == "sandbox_exec")
+    assert "non-macOS" in linux_sb.detail
+
+
+def test_run_doctor_fails_when_sandbox_does_not_enforce_deny_or_ledger_is_symlink(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if str(sys.platform) != "darwin":
+        pytest.skip("macOS sandbox-exec check only")
+    _install_doctor_stubs(rig)
+    report = run_doctor("widgets", hstack_home=rig.home)
+    by_name = {c.name: c for c in report.checks}
+    assert report.passed is False
+    assert by_name["sandbox_exec"].passed is False
+    assert "did not block" in by_name["sandbox_exec"].detail
+
+    monkeypatch.setattr(gates, "SANDBOX_EXEC", "sandbox-exec")
+    target = rig.tmp / "real.db"
+    target.write_bytes(b"")
+    (rig.home / "ledger.db").symlink_to(target)
+    sym_report = run_doctor("widgets", hstack_home=rig.home)
+    sym_by_name = {c.name: c for c in sym_report.checks}
+    assert sym_report.passed is False
+    assert sym_by_name["sqlite_ledger"].passed is False
+    assert "symlink" in sym_by_name["sqlite_ledger"].detail
+
+
+def test_resume_completes_crashed_diff_gate_and_tier1_checking_runs(rig: Rig) -> None:
+    record = _verified_run(rig)
+    assert record.head_sha is not None
+    now = utc_now()
+    for state in (S.DIFF_GATE, S.TIER1_CHECKING):
+        run_id = f"mid-{state.lower()}"
+        rig.store.create_run(
+            replace(
+                record,
+                run_id=run_id,
+                state=state,
+                clone_path=str(rig.home / "work" / run_id),
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        resumed = resume_run(
+            run_id,
+            hstack_home=rig.home,
+            builder_driver=StubBuilder([]),
+            verifier_driver=StubVerifier([review("PASS")]),
+        )
+        assert resumed.state is S.VERIFIED
+        assert rig.store.has_passing_verdict(run_id, record.head_sha)
+
+
+def test_resume_from_pending_push_reconciles_existing_pr(rig: Rig) -> None:
+    record = _verified_run(rig)
+    assert record.head_sha is not None
+    push_branch(
+        rig.mirror,
+        record.head_sha,
+        record.branch_name,
+        "https://github.com/acme/widgets.git",
+        TOKEN,
+        toolchain_path=rig.forge.toolchain,
+    )
+    rig.store.set_pending_action(record.run_id, "push", head_sha=record.head_sha)
+    rig.forge.plan(
+        pr_list={"stdout": json.dumps([_pr_payload(record.head_sha, "MERGED")])},
+        pr_create={"stderr": "must not create PR", "exit": 99},
+    )
+    reconciled = resume_run(record.run_id, hstack_home=rig.home)
+    assert (reconciled.state, reconciled.pending_action, reconciled.pr_number) == (
+        S.MERGED,
+        None,
+        42,
+    )
+
+
+def test_record_attempt_vendor_mismatch_is_rejected_and_start_attempt_enforced(rig: Rig) -> None:
+    record = _verified_run(rig)
+    bad = AttemptRecord(
+        attempt_id=0,
+        run_id=record.run_id,
+        role="verifier",
+        driver="claude",
+        vendor="anthropic",
+        model="claude-opus-5-5",
+        effort="high",
+        head_sha=record.head_sha,
+        status="running",
+        verdict=None,
+        cost_usd=None,
+        duration_s=None,
+        artifact_dir=str(rig.home / "runs" / record.run_id / "attempts" / "bad"),
+        started_at=utc_now(),
+        finished_at=None,
+    )
+    with pytest.raises(StoreError):
+        rig.store.start_attempt(bad)

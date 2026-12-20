@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import IO, Literal, Protocol
@@ -78,21 +78,132 @@ _PLAN_COMMAND = {"name": "plan", "type": "system"}
 _MASK = "[REDACTED]"
 _QUOTES = ('\\"', '"', "'")
 _UNMASKED = r"""(?!(?:\\"|["'])?(?:\[REDACTED\]|(?:bearer|basic)\s))"""
+_ESCAPED_STRING = r'\\"(?:\\\\(?:\\.|[^"\\\r\n])|\\[^"\\\r\n]|[^"\\\r\n])*+\\"'
+_NESTED_ATOM = (
+    r"""[^{}\[\]"'\\]++"""
+    r'|"(?:[^"\\]|\\[\s\S])*+"'
+    r"|'(?:[^'\\]|\\[\s\S])*+'"
+    rf"|{_ESCAPED_STRING}"
+    r"|\\[\s\S]"
+)
+_NESTED_DEPTH = 16
+
+
+def _nested(depth: int) -> str:
+    inner = _NESTED_ATOM if depth == 1 else f"{_NESTED_ATOM}|{_nested(depth - 1)}"
+    return rf"[{{\[](?:{inner})*+[}}\]]"
+
+
 _SECRET_VALUE = (
-    r'("(?:\\.|[^"\\\r\n])*"'
+    rf"({_nested(_NESTED_DEPTH)}"
+    r"|[{\[]"
+    r'|"(?:\\.|[^"\\\r\n])*"'
     r"|'(?:\\.|[^'\\\r\n])*'"
-    r'|\\"(?:\\\\(?:\\.|[^"\\\r\n])|\\[^"\\\r\n]|[^"\\\r\n])*\\"'
+    rf"|{_ESCAPED_STRING}"
     r"""|(?!(?:null|true|false)\b)(?:[^\s"'&,;\\]|\\[^"'\s])+)"""
 )
+_MAX_DEPTH = 64
+_INSIDE = re.compile(rf"(?:{_NESTED_ATOM}|{_nested(_NESTED_DEPTH)})*+")
+_NOT_BRACKET = re.compile(rf"(?:{_NESTED_ATOM})++")
+_OPENERS = re.compile(rf"[{{\[](?:(?:{_NESTED_ATOM})*+[{{\[]){{0,{_MAX_DEPTH}}}+")
+_CLOSERS = re.compile(rf"[}}\]](?:(?:{_NESTED_ATOM})*+[}}\]]){{0,{_MAX_DEPTH}}}+")
+_CLOSER_STEP = re.compile(rf"(?:{_NESTED_ATOM})*+[}}\]]")
+_LINE = re.compile(r"[^\r\n]*+")
+_TO_CLOSER = str.maketrans("{[", "}]")
 
 
-def _mask_value(match: re.Match[str]) -> str:
-    prefix, value = match.groups()
-    quote = next((q for q in _QUOTES if value.startswith(q)), "")
+def _pairs(depth: int) -> str:
+    inner = "" if depth == 1 else f"(?:{_pairs(depth - 1)})*+"
+    return rf"\{{{inner}\}}|\[{inner}\]"
+
+
+_PAIRS = re.compile(_pairs(6))
+
+
+def _paired(chunk: str) -> bool:
+    if not ("{" in chunk or "}" in chunk) or not ("[" in chunk or "]" in chunk):
+        return True
+    brackets = _NOT_BRACKET.sub("", chunk)
+    if not brackets.strip("{}") or not brackets.strip("[]"):
+        return True
+    while (shorter := _PAIRS.sub("", brackets)) != brackets:
+        brackets = shorter
+    return not brackets
+
+
+def _end(pattern: re.Pattern[str], text: str, pos: int) -> int:
+    match = pattern.match(text, pos)
+    return pos if match is None else match.end()
+
+
+class _Values:
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.broken_until = 0
+
+    def end(self, start: int) -> int:
+        if start >= self.broken_until:
+            closed = self._scan(start)
+            if closed is not None:
+                return closed
+        return _end(_LINE, self.text, start)
+
+    def _scan(self, start: int) -> int | None:
+        text, stack, pos = self.text, "", start
+        while (char := text[pos : pos + 1]) and char in "{[}]":
+            if char in "{[":
+                end = _end(_OPENERS, text, pos)
+                stack += _NOT_BRACKET.sub("", text[pos:end])
+                if len(stack) > _MAX_DEPTH:
+                    return len(text)
+            else:
+                end = _end(_CLOSERS, text, pos)
+                closers = _NOT_BRACKET.sub("", text[pos:end])
+                expected = stack[::-1].translate(_TO_CLOSER)
+                if len(closers) >= len(stack):
+                    if not closers.startswith(expected):
+                        break
+                    if len(closers) == len(stack):
+                        return end
+                    for _ in stack:
+                        pos = _end(_CLOSER_STEP, text, pos)
+                    return pos
+                if not expected.startswith(closers):
+                    break
+                stack = stack[: -len(closers)]
+            pos = _end(_INSIDE, text, end)
+            if pos == len(text) or not _paired(text[end:pos]):
+                break
+        self.broken_until = pos
+        return None
+
+
+def _masked(prefix: str, value: str) -> str:
+    if value[0] in "{[":
+        key = prefix.rstrip().rstrip(":=").rstrip()
+        quote = next((q for q in _QUOTES if key.endswith(q)), "")
+    else:
+        quote = next((q for q in _QUOTES if value.startswith(q)), "")
     return f"{prefix}{quote}{_MASK}{quote}"
 
 
-_SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ...] = (
+def _mask_values(pattern: re.Pattern[str], text: str) -> str:
+    values = _Values(text)
+    parts: list[str] = []
+    pos = 0
+    matches = pattern.finditer(text)
+    while (match := next(matches, None)) is not None:
+        prefix, value = match.groups()
+        parts += (text[pos : match.start()], _masked(prefix, value))
+        pos = match.end()
+        if value in ("{", "[") or (value[0] in "{[" and not _paired(value)):
+            pos = values.end(match.start(2))
+            matches = pattern.finditer(text, pos)
+    return "".join(parts) + text[pos:]
+
+
+_Replacement = str | Callable[[re.Pattern[str], str], str]
+_SECRET_PATTERNS: tuple[tuple[re.Pattern[str], _Replacement], ...] = (
     (
         re.compile(
             r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)",
@@ -108,14 +219,14 @@ _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], s
             r"|access[_-]?key|client[_-]?secret|authorization)\b(?:\\\"|[\"'])?\s*[:=]\s*)"
             rf"{_UNMASKED}{_SECRET_VALUE}"
         ),
-        _mask_value,
+        _mask_values,
     ),
     (
         re.compile(
             r"(?i)(--(?:[a-z0-9]+-)*(?:token|secret|password|passwd|api-key)\b(?:=|\s+))"
             rf"{_UNMASKED}{_SECRET_VALUE}"
         ),
-        _mask_value,
+        _mask_values,
     ),
     (
         re.compile(
@@ -221,7 +332,10 @@ def build_worker_env(
 
 def redact_secrets(text: str) -> str:
     for pattern, replacement in _SECRET_PATTERNS:
-        text = pattern.sub(replacement, text)
+        if isinstance(replacement, str):
+            text = pattern.sub(replacement, text)
+        else:
+            text = replacement(pattern, text)
     return text
 
 
@@ -277,6 +391,33 @@ def _feed(stream: IO[bytes], data: bytes) -> None:
     threading.Thread(target=write, daemon=True).start()
 
 
+_STOP_SIGNALS: tuple[int, ...] = tuple(
+    getattr(signal, name) for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name)
+)
+
+
+@contextlib.contextmanager
+def _stop_signals() -> Iterator[None]:
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    saved: list[int] = []
+
+    def raise_stopped(signum: int, _: object) -> None:
+        signal.signal(signum, signal.SIG_DFL)
+        raise SystemExit(128 + signum)
+
+    for signum in _STOP_SIGNALS:
+        if signal.getsignal(signum) is signal.SIG_DFL:
+            signal.signal(signum, raise_stopped)
+            saved.append(signum)
+    try:
+        yield
+    finally:
+        for signum in saved:
+            signal.signal(signum, signal.SIG_DFL)
+
+
 def _run_process(
     argv: Sequence[str],
     *,
@@ -287,37 +428,38 @@ def _run_process(
     record: Path | None = None,
 ) -> _Exit:
     started = time.monotonic()
-    proc = subprocess.Popen(
-        list(argv),
-        cwd=cwd,
-        env=dict(env),
-        stdin=subprocess.DEVNULL if stdin_data is None else subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        bufsize=0,
-        start_new_session=True,
-    )
-    assert proc.stdout is not None and proc.stderr is not None
-    out: list[bytes] = []
-    err: list[bytes] = []
-    pumps: list[threading.Thread] = []
-    code: int | None = None
-    try:
-        pumps += [_pump(proc.stdout, out), _pump(proc.stderr, err)]
-        if stdin_data is not None:
-            assert proc.stdin is not None
-            _feed(proc.stdin, stdin_data)
-        if record is not None:
-            child = {"pid": proc.pid, "cli": Path(argv[0]).name, "started": time.time()}
-            _write_atomic(record, json.dumps(child) + "\n")
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            code = proc.wait(timeout=timeout_s)
-    finally:
-        _kill_group(proc)
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            proc.wait(timeout=DRAIN_S)
-        if record is not None:
-            record.unlink(missing_ok=True)
+    with _stop_signals():
+        proc = subprocess.Popen(
+            list(argv),
+            cwd=cwd,
+            env=dict(env),
+            stdin=subprocess.DEVNULL if stdin_data is None else subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            bufsize=0,
+            start_new_session=True,
+        )
+        assert proc.stdout is not None and proc.stderr is not None
+        out: list[bytes] = []
+        err: list[bytes] = []
+        pumps: list[threading.Thread] = []
+        code: int | None = None
+        try:
+            pumps += [_pump(proc.stdout, out), _pump(proc.stderr, err)]
+            if stdin_data is not None:
+                assert proc.stdin is not None
+                _feed(proc.stdin, stdin_data)
+            if record is not None:
+                child = {"pid": proc.pid, "cli": Path(argv[0]).name, "started": time.time()}
+                _write_atomic(record, json.dumps(child) + "\n")
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                code = proc.wait(timeout=timeout_s)
+        finally:
+            _kill_group(proc)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                proc.wait(timeout=DRAIN_S)
+            if record is not None:
+                record.unlink(missing_ok=True)
     drain_deadline = time.monotonic() + DRAIN_S
     for pump in pumps:
         pump.join(timeout=max(0.0, drain_deadline - time.monotonic()))
@@ -782,15 +924,21 @@ def _classify_agy(
     )
     listed = _denials((final or {}).get("denied_actions"), ("action", "tool_name"))
     stderr_denied = ("stderr: auto-denied",) if "auto-denied" in stderr.lower() else ()
-    init_event = next((o for o in objects if o.get("event") == "init"), None)
-    init = (init_event or {}).get("init")
-    expanded = init.get("expanded_commands") if isinstance(init, dict) else None
-    commands = list(expanded) if isinstance(expanded, list) else []
-    planned = _PLAN_COMMAND in commands
-    if planned:
-        commands.remove(_PLAN_COMMAND)
-    injected = tuple(f"slash-command: {_denial(command, ('name',))}" for command in commands)
-    denials = (*(listed or ()), *stderr_denied, *injected)
+    init_events = [o for o in objects if o.get("event") == "init"]
+    missing_plan = False
+    injected_commands: list[str] = []
+    for event in init_events:
+        init = event.get("init")
+        expanded = init.get("expanded_commands") if isinstance(init, dict) else None
+        commands = list(expanded) if isinstance(expanded, list) else []
+        if _PLAN_COMMAND not in commands:
+            missing_plan = True
+        else:
+            commands.remove(_PLAN_COMMAND)
+        injected_commands.extend(
+            f"slash-command: {_denial(command, ('name',))}" for command in commands
+        )
+    denials = (*(listed or ()), *stderr_denied, *injected_commands)
 
     def result(
         status: AttemptStatus,
@@ -813,7 +961,7 @@ def _classify_agy(
         return result("timeout", f"agy did not exit within {duration_s:.1f}s")
     if "--mode plan has no effect" in stderr.lower():
         return result("failed", "agy ignored --mode plan")
-    if init_event is not None and not planned:
+    if missing_plan:
         return result("failed", "agy did not activate plan mode")
     if denials:
         return result("denied", "agy plan mode denied: " + ", ".join(denials))

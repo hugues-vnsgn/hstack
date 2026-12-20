@@ -1,26 +1,51 @@
+import abc
 import contextlib
 import fcntl
 import json
 import math
 import os
 import re
+import sqlite3
+import stat
 import tempfile
 import types
 import typing
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import asdict, dataclass, fields, replace
 from datetime import UTC, datetime
 from enum import StrEnum
+from functools import cache
 from pathlib import Path
-from typing import Any, Literal, Protocol, get_args, get_origin, get_type_hints
+from typing import Any, Literal, Protocol, Self, get_args, get_origin, get_type_hints
 
-from factory.types import DRIVER_VENDOR, AttemptRecord, EventKind, RunRecord, RunState
+from factory.config import SLUG
+from factory.types import (
+    DRIVER_VENDOR,
+    AttemptRecord,
+    AttemptRole,
+    AttemptStatus,
+    DriverName,
+    EffortLevel,
+    EventKind,
+    PendingAction,
+    RunRecord,
+    RunState,
+    Vendor,
+    VerdictValue,
+    can_transition,
+)
 
 RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 STATUS_FILE = "status.json"
 PR_DRAFT_FILE = "pr-draft.json"
 LOCK_FILE = ".lock"
 FORMAT_VERSION = 1
+LEDGER_FILE = "ledger.db"
+LOCKS_DIR = "locks"
+SCHEMA_VERSION = 1
+BUSY_TIMEOUT_MS = 5000
+
+SafeOutputOutcome = Literal["safe_output_done", "safe_output_failed"]
 
 _DOC_KEYS = frozenset({"format", "run", "attempts", "events"})
 _EVENT_KEYS = frozenset(
@@ -51,6 +76,14 @@ _DRAFT_KEYS = frozenset({"title", "body"})
 
 
 class StoreError(RuntimeError):
+    pass
+
+
+class TransitionError(StoreError):
+    pass
+
+
+class RepoLockedError(StoreError):
     pass
 
 
@@ -86,9 +119,42 @@ class RunStore(Protocol):
 
     def update_run(self, run: RunRecord) -> None: ...
 
+    def transition_run(
+        self,
+        run_id: str,
+        to_state: RunState,
+        *,
+        expected_state: RunState | None = None,
+        head_sha: str | types.EllipsisType | None = ...,
+        block_reason: str | None = None,
+        pending_action: PendingAction | types.EllipsisType | None = ...,
+        fix_rounds_used: int | types.EllipsisType = ...,
+        override_sha: str | types.EllipsisType | None = ...,
+        pr_number: int | types.EllipsisType | None = ...,
+        pr_url: str | types.EllipsisType | None = ...,
+        detail: Mapping[str, object] | None = None,
+    ) -> RunRecord: ...
+
     def record_attempt(self, attempt: AttemptRecord) -> AttemptRecord: ...
 
+    def start_attempt(self, attempt: AttemptRecord) -> AttemptRecord: ...
+
+    def finish_attempt(
+        self,
+        run_id: str,
+        attempt_id: int,
+        *,
+        head_sha: str | None,
+        status: AttemptStatus,
+        verdict: VerdictValue | None,
+        cost_usd: float | None,
+        duration_s: float | None,
+        finished_at: str,
+    ) -> AttemptRecord: ...
+
     def get_attempts(self, run_id: str) -> tuple[AttemptRecord, ...]: ...
+
+    def has_passing_verdict(self, run_id: str, head_sha: str) -> bool: ...
 
     def record_event(
         self,
@@ -103,9 +169,55 @@ class RunStore(Protocol):
 
     def get_events(self, run_id: str) -> tuple[dict[str, object], ...]: ...
 
+    def set_pending_action(
+        self,
+        run_id: str,
+        action: PendingAction,
+        *,
+        head_sha: str | None = None,
+        detail: Mapping[str, object] | None = None,
+    ) -> RunRecord: ...
+
+    def clear_pending_action(
+        self,
+        run_id: str,
+        *,
+        event_kind: SafeOutputOutcome,
+        head_sha: str | None = None,
+        detail: Mapping[str, object] | None = None,
+        to_state: RunState | None = None,
+        block_reason: str | None = None,
+        pr_number: int | None = None,
+        pr_url: str | None = None,
+    ) -> RunRecord: ...
+
     def save_pr_draft(self, run_id: str, title: str, body: str) -> Path: ...
 
     def load_pr_draft(self, run_id: str) -> tuple[str, str]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class _EventDraft:
+    kind: EventKind
+    head_sha: str | None
+    from_state: RunState | None
+    to_state: RunState | None
+    detail: dict[str, object]
+
+    def record(self, run_id: str, event_id: int, created_at: str) -> dict[str, object]:
+        return {
+            "event_id": event_id,
+            "run_id": run_id,
+            "kind": self.kind,
+            "head_sha": self.head_sha,
+            "from_state": None if self.from_state is None else str(self.from_state),
+            "to_state": None if self.to_state is None else str(self.to_state),
+            "detail": self.detail,
+            "created_at": created_at,
+        }
+
+
+_Change = Callable[[RunRecord, str], tuple[RunRecord, tuple[_EventDraft, ...]]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,9 +227,22 @@ class _Doc:
     events: tuple[dict[str, object], ...]
 
 
-class JsonRunStore:
-    def __init__(self, hstack_home: Path) -> None:
-        self.runs_dir = hstack_home.expanduser() / "runs"
+class _StoreBase(abc.ABC):
+    runs_dir: Path
+
+    @abc.abstractmethod
+    def get_run(self, run_id: str) -> RunRecord: ...
+
+    @abc.abstractmethod
+    def record_attempt(self, attempt: AttemptRecord) -> AttemptRecord: ...
+
+    @abc.abstractmethod
+    def _mutate(self, run_id: str, change: _Change) -> RunRecord: ...
+
+    @abc.abstractmethod
+    def _mutate_attempt(
+        self, run_id: str, attempt_id: int, change: Callable[[AttemptRecord], AttemptRecord]
+    ) -> AttemptRecord: ...
 
     def run_dir(self, run_id: str) -> Path:
         directory = self.runs_dir / check_run_id(run_id)
@@ -125,51 +250,85 @@ class JsonRunStore:
         _refuse_symlink(directory)
         return directory
 
-    def create_run(self, run: RunRecord) -> None:
-        directory = self.run_dir(run.run_id)
-        text = _encode(_Doc(run, (), ()))
-        _decode(json.loads(text), run.run_id, f"new run {run.run_id}")
-        try:
-            directory.mkdir(parents=True, exist_ok=True)
-            _write_atomic(self._file(run.run_id, STATUS_FILE), text, exclusive=True)
-        except FileExistsError:
-            raise StoreError(f"run {run.run_id} already exists") from None
-        except OSError as exc:
-            raise StoreError(f"cannot create run {run.run_id} in {directory}: {exc}") from exc
-
-    def get_run(self, run_id: str) -> RunRecord:
-        return self._load(run_id).run
-
-    def list_runs(self) -> tuple[RunRecord, ...]:
-        _refuse_symlink(self.runs_dir)
-        try:
-            if not self.runs_dir.is_dir():
-                return ()
-            names = [
-                entry.name
-                for entry in self.runs_dir.iterdir()
-                if RUN_ID.fullmatch(entry.name) and (entry / STATUS_FILE).is_file()
-            ]
-        except OSError as exc:
-            raise StoreError(f"cannot list runs in {self.runs_dir}: {exc}") from exc
-        runs = [self._load(name).run for name in names]
-        runs.sort(key=lambda run: (datetime.fromisoformat(run.created_at), run.run_id))
-        return tuple(reversed(runs))
-
     def update_run(self, run: RunRecord) -> None:
-        with self._locked(run.run_id):
-            doc = self._load(run.run_id)
-            self._save(replace(doc, run=run))
+        self._mutate(run.run_id, lambda _, __: (run, ()))
 
-    def record_attempt(self, attempt: AttemptRecord) -> AttemptRecord:
-        with self._locked(attempt.run_id):
-            doc = self._load(attempt.run_id)
-            numbered = replace(attempt, attempt_id=len(doc.attempts) + 1)
-            self._save(replace(doc, attempts=(*doc.attempts, numbered)))
-        return numbered
+    def transition_run(
+        self,
+        run_id: str,
+        to_state: RunState,
+        *,
+        expected_state: RunState | None = None,
+        head_sha: str | types.EllipsisType | None = ...,
+        block_reason: str | None = None,
+        pending_action: PendingAction | types.EllipsisType | None = ...,
+        fix_rounds_used: int | types.EllipsisType = ...,
+        override_sha: str | types.EllipsisType | None = ...,
+        pr_number: int | types.EllipsisType | None = ...,
+        pr_url: str | types.EllipsisType | None = ...,
+        detail: Mapping[str, object] | None = None,
+    ) -> RunRecord:
+        plain = _plain(run_id, detail)
 
-    def get_attempts(self, run_id: str) -> tuple[AttemptRecord, ...]:
-        return self._load(run_id).attempts
+        def change(run: RunRecord, now: str) -> tuple[RunRecord, tuple[_EventDraft, ...]]:
+            if expected_state is not None and run.state != expected_state:
+                raise TransitionError(f"run {run_id} is {run.state}, not {expected_state}")
+            edited = replace(
+                run,
+                head_sha=_keep(head_sha, run.head_sha),
+                pending_action=_keep(pending_action, run.pending_action),
+                fix_rounds_used=_keep(fix_rounds_used, run.fix_rounds_used),
+                override_sha=_keep(override_sha, run.override_sha),
+                pr_number=_keep(pr_number, run.pr_number),
+                pr_url=_keep(pr_url, run.pr_url),
+            )
+            moved, event = _transition(edited, to_state, block_reason, plain, now)
+            return moved, (event,)
+
+        return self._mutate(run_id, change)
+
+    def start_attempt(self, attempt: AttemptRecord) -> AttemptRecord:
+        outcome = (
+            attempt.status,
+            attempt.verdict,
+            attempt.cost_usd,
+            attempt.duration_s,
+            attempt.finished_at,
+        )
+        if outcome != ("running", None, None, None, None):
+            raise StoreError(
+                f"run {attempt.run_id}: a started attempt must be running with no outcome yet"
+            )
+        return self.record_attempt(attempt)
+
+    def finish_attempt(
+        self,
+        run_id: str,
+        attempt_id: int,
+        *,
+        head_sha: str | None,
+        status: AttemptStatus,
+        verdict: VerdictValue | None,
+        cost_usd: float | None,
+        duration_s: float | None,
+        finished_at: str,
+    ) -> AttemptRecord:
+        def finish(attempt: AttemptRecord) -> AttemptRecord:
+            if attempt.status != "running":
+                raise StoreError(
+                    f"attempt {attempt_id} of run {run_id} already finished as {attempt.status}"
+                )
+            return replace(
+                attempt,
+                head_sha=head_sha,
+                status=status,
+                verdict=verdict,
+                cost_usd=cost_usd,
+                duration_s=duration_s,
+                finished_at=finished_at,
+            )
+
+        return self._mutate_attempt(run_id, attempt_id, finish)
 
     def record_event(
         self,
@@ -181,38 +340,79 @@ class JsonRunStore:
         to_state: RunState | None = None,
         detail: Mapping[str, object] | None = None,
     ) -> None:
-        try:
-            plain_detail = json.loads(json.dumps(dict(detail or {}), allow_nan=False))
-        except (TypeError, ValueError) as exc:
-            raise StoreError(f"event detail for run {run_id} is not JSON: {exc}") from exc
-        with self._locked(run_id):
-            doc = self._load(run_id)
-            event: dict[str, object] = {
-                "event_id": len(doc.events) + 1,
-                "run_id": run_id,
-                "kind": kind,
-                "head_sha": head_sha,
-                "from_state": None if from_state is None else str(from_state),
-                "to_state": None if to_state is None else str(to_state),
-                "detail": plain_detail,
-                "created_at": utc_now(),
-            }
-            self._save(replace(doc, events=(*doc.events, event)))
+        event = _EventDraft(kind, head_sha, from_state, to_state, _plain(run_id, detail))
+        self._mutate(run_id, lambda run, _: (run, (event,)))
 
-    def get_events(self, run_id: str) -> tuple[dict[str, object], ...]:
-        return self._load(run_id).events
+    def set_pending_action(
+        self,
+        run_id: str,
+        action: PendingAction,
+        *,
+        head_sha: str | None = None,
+        detail: Mapping[str, object] | None = None,
+    ) -> RunRecord:
+        plain = _plain(run_id, detail)
+
+        def change(run: RunRecord, now: str) -> tuple[RunRecord, tuple[_EventDraft, ...]]:
+            if run.pending_action is not None:
+                raise StoreError(f"run {run_id} still has pending action {run.pending_action}")
+            intent = _EventDraft(
+                "safe_output_intent", head_sha, None, None, {**plain, "action": action}
+            )
+            return replace(run, pending_action=action, updated_at=now), (intent,)
+
+        return self._mutate(run_id, change)
+
+    def clear_pending_action(
+        self,
+        run_id: str,
+        *,
+        event_kind: SafeOutputOutcome,
+        head_sha: str | None = None,
+        detail: Mapping[str, object] | None = None,
+        to_state: RunState | None = None,
+        block_reason: str | None = None,
+        pr_number: int | None = None,
+        pr_url: str | None = None,
+    ) -> RunRecord:
+        if to_state is None and block_reason is not None:
+            raise StoreError(f"run {run_id}: a block_reason needs a to_state")
+        plain = _plain(run_id, detail)
+
+        def change(run: RunRecord, now: str) -> tuple[RunRecord, tuple[_EventDraft, ...]]:
+            if run.pending_action is None:
+                raise StoreError(f"run {run_id} has no pending action to clear")
+            cleared = replace(
+                run,
+                pending_action=None,
+                pr_number=run.pr_number if pr_number is None else pr_number,
+                pr_url=run.pr_url if pr_url is None else pr_url,
+                updated_at=now,
+            )
+            outcome = _EventDraft(
+                event_kind, head_sha, None, None, {**plain, "action": run.pending_action}
+            )
+            if to_state is None:
+                return cleared, (outcome,)
+            moved, transition = _transition(cleared, to_state, block_reason, {}, now)
+            return moved, (outcome, transition)
+
+        return self._mutate(run_id, change)
 
     def save_pr_draft(self, run_id: str, title: str, body: str) -> Path:
-        with self._locked(run_id):
-            self._load(run_id)
-            _check_draft(title, body, run_id)
-            path = self._file(run_id, PR_DRAFT_FILE)
-            _write_atomic(path, json.dumps({"title": title, "body": body}, indent=2) + "\n")
+        self.get_run(run_id)
+        _check_draft(title, body, run_id)
+        path = self._run_file(run_id, PR_DRAFT_FILE)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise StoreError(f"cannot write {path}: {exc}") from exc
+        _write_atomic(path, json.dumps({"title": title, "body": body}, indent=2) + "\n")
         return path
 
     def load_pr_draft(self, run_id: str) -> tuple[str, str]:
-        self._load(run_id)
-        path = self._file(run_id, PR_DRAFT_FILE)
+        self.get_run(run_id)
+        path = self._run_file(run_id, PR_DRAFT_FILE)
         raw = _object(_read_json(path, f"PR draft for run {run_id}"), f"{path}")
         if set(raw) != _DRAFT_KEYS:
             raise StoreError(f"{path}: keys are {sorted(raw)}, expected title and body")
@@ -222,14 +422,98 @@ class JsonRunStore:
         _check_draft(title, body, run_id)
         return title, body
 
-    def _file(self, run_id: str, name: str) -> Path:
+    def _run_file(self, run_id: str, name: str) -> Path:
         path = self.run_dir(run_id) / name
         _refuse_symlink(path)
         return path
 
+
+class JsonRunStore(_StoreBase):
+    def __init__(self, hstack_home: Path) -> None:
+        self.runs_dir = hstack_home.expanduser() / "runs"
+
+    def create_run(self, run: RunRecord) -> None:
+        directory = self.run_dir(run.run_id)
+        text = _encode(_Doc(run, (), ()))
+        _decode(json.loads(text), run.run_id, f"new run {run.run_id}")
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            _write_atomic(self._run_file(run.run_id, STATUS_FILE), text, exclusive=True)
+        except FileExistsError:
+            raise StoreError(f"run {run.run_id} already exists") from None
+        except OSError as exc:
+            raise StoreError(f"cannot create run {run.run_id} in {directory}: {exc}") from exc
+
+    def get_run(self, run_id: str) -> RunRecord:
+        return self._load(run_id).run
+
+    def list_runs(self) -> tuple[RunRecord, ...]:
+        return _newest_first(doc.run for doc in self._docs())
+
+    def record_attempt(self, attempt: AttemptRecord) -> AttemptRecord:
+        with self._locked(attempt.run_id):
+            doc = self._load(attempt.run_id)
+            numbered = replace(attempt, attempt_id=len(doc.attempts) + 1)
+            self._save(replace(doc, attempts=(*doc.attempts, numbered)))
+        return numbered
+
+    def get_attempts(self, run_id: str) -> tuple[AttemptRecord, ...]:
+        return self._load(run_id).attempts
+
+    def has_passing_verdict(self, run_id: str, head_sha: str) -> bool:
+        return any(
+            (attempt.role, attempt.status, attempt.verdict, attempt.head_sha)
+            == ("verifier", "done", "PASS", head_sha)
+            for attempt in self.get_attempts(run_id)
+        )
+
+    def get_events(self, run_id: str) -> tuple[dict[str, object], ...]:
+        return self._load(run_id).events
+
+    def _mutate(self, run_id: str, change: _Change) -> RunRecord:
+        with self._locked(run_id):
+            doc = self._load(run_id)
+            now = utc_now()
+            run, drafts = change(doc.run, now)
+            events = tuple(
+                draft.record(run_id, len(doc.events) + number, now)
+                for number, draft in enumerate(drafts, 1)
+            )
+            self._save(_Doc(run, doc.attempts, (*doc.events, *events)))
+        return run
+
+    def _mutate_attempt(
+        self, run_id: str, attempt_id: int, change: Callable[[AttemptRecord], AttemptRecord]
+    ) -> AttemptRecord:
+        with self._locked(run_id):
+            doc = self._load(run_id)
+            if not 1 <= attempt_id <= len(doc.attempts):
+                raise StoreError(f"run {run_id} has no attempt {attempt_id}")
+            index = attempt_id - 1
+            attempt = change(doc.attempts[index])
+            attempts = (*doc.attempts[:index], attempt, *doc.attempts[index + 1 :])
+            self._save(replace(doc, attempts=attempts))
+        return attempt
+
+    def _docs(self) -> tuple[_Doc, ...]:
+        _refuse_symlink(self.runs_dir)
+        try:
+            if not self.runs_dir.is_dir():
+                return ()
+            names = []
+            for entry in self.runs_dir.iterdir():
+                if RUN_ID.fullmatch(entry.name):
+                    _refuse_symlink(entry)
+                    _refuse_symlink(entry / STATUS_FILE)
+                    if (entry / STATUS_FILE).is_file():
+                        names.append(entry.name)
+        except OSError as exc:
+            raise StoreError(f"cannot list runs in {self.runs_dir}: {exc}") from exc
+        return tuple(self._load(name) for name in names)
+
     @contextlib.contextmanager
     def _locked(self, run_id: str) -> Iterator[None]:
-        path = self._file(run_id, LOCK_FILE)
+        path = self._run_file(run_id, LOCK_FILE)
         try:
             fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
         except FileNotFoundError:
@@ -243,13 +527,538 @@ class JsonRunStore:
             os.close(fd)
 
     def _load(self, run_id: str) -> _Doc:
-        path = self._file(run_id, STATUS_FILE)
+        path = self._run_file(run_id, STATUS_FILE)
         return _decode(_read_json(path, f"run {run_id}"), run_id, str(path))
 
     def _save(self, doc: _Doc) -> None:
         text = _encode(doc)
         _decode(json.loads(text), doc.run.run_id, f"new status for run {doc.run.run_id}")
-        _write_atomic(self._file(doc.run.run_id, STATUS_FILE), text)
+        _write_atomic(self._run_file(doc.run.run_id, STATUS_FILE), text)
+
+
+def _sql_in(values: Iterable[str]) -> str:
+    return ", ".join(f"'{value}'" for value in values)
+
+
+def _no_nul(column: str) -> str:
+    return f"instr({column}, char(0)) = 0"
+
+
+def _filled(column: str) -> str:
+    return f"(trim({column}, char(9, 10, 11, 12, 13, 32)) != '' AND {_no_nul(column)})"
+
+
+def _vendor_trigger(name: str, event: str) -> str:
+    return f"""CREATE TRIGGER {name} BEFORE {event} ON attempts BEGIN
+    SELECT RAISE(ABORT, 'attempt vendor must match run role vendor')
+    FROM runs WHERE run_id = NEW.run_id
+      AND ((NEW.role = 'builder' AND NEW.vendor != builder_vendor)
+        OR (NEW.role = 'verifier' AND NEW.vendor != verifier_vendor));
+END"""
+
+
+_STATES = _sql_in(RunState)
+_VENDORS = _sql_in(get_args(Vendor))
+_DRIVER_PAIRS = " OR ".join(
+    f"(driver = '{driver}' AND vendor = '{vendor}')" for driver, vendor in DRIVER_VENDOR.items()
+)
+_SCHEMA = (
+    f"""CREATE TABLE runs (
+    run_id TEXT NOT NULL PRIMARY KEY CHECK (
+        length(run_id) <= 64
+        AND run_id GLOB '[A-Za-z0-9]*'
+        AND run_id NOT GLOB '*[^A-Za-z0-9_-]*'
+        AND {_no_nul("run_id")}
+    ),
+    work_item_id TEXT NOT NULL CHECK ({_filled("work_item_id")}),
+    repo_id TEXT NOT NULL CHECK ({_filled("repo_id")}),
+    spec_path TEXT NOT NULL CHECK ({_filled("spec_path")}),
+    spec_sha256 TEXT NOT NULL CHECK ({_filled("spec_sha256")}),
+    base_branch TEXT NOT NULL CHECK ({_filled("base_branch")}),
+    base_sha TEXT NOT NULL CHECK ({_filled("base_sha")}),
+    branch_name TEXT NOT NULL CHECK ({_filled("branch_name")}),
+    clone_path TEXT NOT NULL CHECK ({_filled("clone_path")}),
+    head_sha TEXT CHECK (head_sha IS NULL OR {_filled("head_sha")}),
+    builder_vendor TEXT NOT NULL CHECK (builder_vendor IN ({_VENDORS})),
+    verifier_vendor TEXT NOT NULL CHECK (
+        verifier_vendor IN ({_VENDORS}) AND verifier_vendor != builder_vendor
+    ),
+    state TEXT NOT NULL CHECK (state IN ({_STATES})),
+    block_reason TEXT CHECK (block_reason IS NULL OR {_no_nul("block_reason")}),
+    pending_action TEXT CHECK (pending_action IN ({_sql_in(get_args(PendingAction))})),
+    fix_rounds_used INTEGER NOT NULL DEFAULT 0 CHECK (fix_rounds_used >= 0),
+    override_sha TEXT CHECK (override_sha IS NULL OR {_filled("override_sha")}),
+    pr_number INTEGER CHECK (pr_number IS NULL OR pr_number >= 1),
+    pr_url TEXT CHECK (pr_url IS NULL OR {_no_nul("pr_url")}),
+    created_at TEXT NOT NULL CHECK ({_filled("created_at")}),
+    updated_at TEXT NOT NULL CHECK ({_filled("updated_at")})
+) STRICT""",
+    f"""CREATE TABLE attempts (
+    attempt_id INTEGER NOT NULL CHECK (attempt_id >= 1),
+    run_id TEXT NOT NULL REFERENCES runs (run_id) ON DELETE RESTRICT,
+    role TEXT NOT NULL CHECK (role IN ({_sql_in(get_args(AttemptRole))})),
+    driver TEXT NOT NULL CHECK (driver IN ({_sql_in(get_args(DriverName))})),
+    vendor TEXT NOT NULL CHECK (vendor IN ({_VENDORS})),
+    model TEXT NOT NULL CHECK ({_filled("model")}),
+    effort TEXT NOT NULL CHECK (effort IN ({_sql_in(get_args(EffortLevel))})),
+    head_sha TEXT CHECK (head_sha IS NULL OR {_filled("head_sha")}),
+    status TEXT NOT NULL CHECK (status IN ({_sql_in(get_args(AttemptStatus))})),
+    verdict TEXT CHECK (
+        verdict IS NULL
+        OR (role = 'verifier' AND status = 'done'
+            AND verdict IN ({_sql_in(get_args(VerdictValue))}) AND head_sha IS NOT NULL)
+    ),
+    cost_usd REAL CHECK (cost_usd IS NULL OR (cost_usd >= 0.0 AND cost_usd < 9e999)),
+    duration_s REAL CHECK (duration_s IS NULL OR (duration_s >= 0.0 AND duration_s < 9e999)),
+    artifact_dir TEXT NOT NULL CHECK ({_filled("artifact_dir")}),
+    started_at TEXT NOT NULL CHECK ({_filled("started_at")}),
+    finished_at TEXT CHECK (finished_at IS NULL OR {_filled("finished_at")}),
+    CHECK ({_DRIVER_PAIRS}),
+    CHECK ((status = 'running') = (finished_at IS NULL))
+) STRICT""",
+    f"""CREATE TABLE events (
+    event_id INTEGER NOT NULL CHECK (event_id >= 1),
+    run_id TEXT NOT NULL REFERENCES runs (run_id) ON DELETE RESTRICT,
+    kind TEXT NOT NULL CHECK (kind IN ({_sql_in(sorted(_EVENT_KINDS))})),
+    head_sha TEXT CHECK (head_sha IS NULL OR {_filled("head_sha")}),
+    from_state TEXT CHECK (from_state IN ({_STATES})),
+    to_state TEXT CHECK (to_state IN ({_STATES})),
+    detail_json TEXT NOT NULL CHECK (
+        json_valid(detail_json) AND json_type(detail_json) = 'object' AND {_no_nul("detail_json")}
+    ),
+    created_at TEXT NOT NULL CHECK ({_filled("created_at")})
+) STRICT""",
+    "CREATE INDEX idx_runs_created_at ON runs (created_at DESC, run_id DESC)",
+    "CREATE UNIQUE INDEX idx_attempts_run_id ON attempts (run_id, attempt_id)",
+    "CREATE UNIQUE INDEX idx_one_verdict_per_sha ON attempts (run_id, head_sha)"
+    " WHERE role = 'verifier' AND verdict IS NOT NULL",
+    "CREATE UNIQUE INDEX idx_events_run_id ON events (run_id, event_id)",
+    _vendor_trigger("trg_attempt_vendor", "INSERT"),
+    _vendor_trigger("trg_attempt_vendor_update", "UPDATE"),
+    """CREATE TRIGGER trg_run_vendor BEFORE UPDATE OF builder_vendor, verifier_vendor ON runs BEGIN
+    SELECT RAISE(ABORT, 'run vendor must match its attempts')
+    WHERE EXISTS (
+        SELECT 1 FROM attempts WHERE run_id = NEW.run_id AND vendor != CASE role
+            WHEN 'builder' THEN NEW.builder_vendor ELSE NEW.verifier_vendor END
+    );
+END""",
+)
+_RUN_FIELDS = tuple(field.name for field in fields(RunRecord))
+_ATTEMPT_FIELDS = tuple(field.name for field in fields(AttemptRecord))
+_EVENT_COLUMNS = (
+    "event_id",
+    "run_id",
+    "kind",
+    "head_sha",
+    "from_state",
+    "to_state",
+    "detail_json",
+    "created_at",
+)
+_SELECT_RUNS = f"SELECT {', '.join(_RUN_FIELDS)} FROM runs"
+_SELECT_ATTEMPTS = f"SELECT {', '.join(_ATTEMPT_FIELDS)} FROM attempts"
+_SELECT_EVENTS = f"SELECT {', '.join(_EVENT_COLUMNS)} FROM events"
+_INSERT_RUN = (
+    f"INSERT INTO runs ({', '.join(_RUN_FIELDS)}) VALUES ({', '.join('?' * len(_RUN_FIELDS))})"
+    " ON CONFLICT (run_id) DO NOTHING"
+)
+_INSERT_ATTEMPT = (
+    f"INSERT INTO attempts ({', '.join(_ATTEMPT_FIELDS)})"
+    f" VALUES ({', '.join('?' * len(_ATTEMPT_FIELDS))})"
+)
+_INSERT_EVENT = (
+    f"INSERT INTO events ({', '.join(_EVENT_COLUMNS)})"
+    f" VALUES ({', '.join('?' * len(_EVENT_COLUMNS))})"
+)
+_UPDATE_RUN = (
+    f"UPDATE runs SET {', '.join(f'{name} = ?' for name in _RUN_FIELDS[1:])} WHERE run_id = ?"
+)
+_UPDATE_ATTEMPT = (
+    f"UPDATE attempts SET {', '.join(f'{name} = ?' for name in _ATTEMPT_FIELDS[2:])}"
+    " WHERE run_id = ? AND attempt_id = ?"
+)
+_LAST_ATTEMPT = "SELECT COALESCE(MAX(attempt_id), 0) FROM attempts WHERE run_id = ?"
+_LAST_EVENT = "SELECT COALESCE(MAX(event_id), 0) FROM events WHERE run_id = ?"
+_PASSING_VERDICT = (
+    "SELECT EXISTS (SELECT 1 FROM attempts WHERE run_id = ? AND head_sha = ?"
+    " AND role = 'verifier' AND status = 'done' AND verdict = 'PASS')"
+)
+
+
+class SqliteRunStore(_StoreBase):
+    def __init__(self, hstack_home: Path) -> None:
+        self.home = hstack_home.expanduser()
+        self.path = self.home / LEDGER_FILE
+        self.runs_dir = self.home / "runs"
+
+    def create_run(self, run: RunRecord) -> None:
+        check_run_id(run.run_id)
+        checked = _checked_run(run)
+        self._ensure_ledger()
+        with self._write() as db:
+            if db.execute(_INSERT_RUN, _row(checked)).rowcount == 0:
+                raise StoreError(f"run {run.run_id} already exists")
+
+    def get_run(self, run_id: str) -> RunRecord:
+        with self._open_run(run_id) as (_, run):
+            return run
+
+    def list_runs(self) -> tuple[RunRecord, ...]:
+        if not self._ledger_exists():
+            return ()
+        with self._connect() as db:
+            rows = db.execute(f"{_SELECT_RUNS} ORDER BY created_at DESC, run_id DESC").fetchall()
+        return _newest_first(
+            _run(dict(zip(_RUN_FIELDS, row, strict=True)), f"{self.path}: run {row[0]}")
+            for row in rows
+        )
+
+    def record_attempt(self, attempt: AttemptRecord) -> AttemptRecord:
+        with self._open_run(attempt.run_id, write=True) as (db, run):
+            (last,) = db.execute(_LAST_ATTEMPT, (attempt.run_id,)).fetchone()
+            numbered = _checked_attempt(replace(attempt, attempt_id=last + 1), run)
+            db.execute(_INSERT_ATTEMPT, _row(numbered))
+        return numbered
+
+    def get_attempts(self, run_id: str) -> tuple[AttemptRecord, ...]:
+        with self._open_run(run_id) as (db, run):
+            rows = db.execute(
+                f"{_SELECT_ATTEMPTS} WHERE run_id = ? ORDER BY attempt_id", (run_id,)
+            ).fetchall()
+        return tuple(self._attempt_row(row, run) for row in rows)
+
+    def has_passing_verdict(self, run_id: str, head_sha: str) -> bool:
+        with self._open_run(run_id) as (db, _):
+            (found,) = db.execute(_PASSING_VERDICT, (run_id, head_sha)).fetchone()
+        return bool(found)
+
+    def get_events(self, run_id: str) -> tuple[dict[str, object], ...]:
+        with self._open_run(run_id) as (db, _):
+            rows = db.execute(
+                f"{_SELECT_EVENTS} WHERE run_id = ? ORDER BY event_id", (run_id,)
+            ).fetchall()
+        events = []
+        for number, row in enumerate(rows, 1):
+            where = f"{self.path}: event {number} of run {run_id}"
+            raw = dict(zip(_EVENT_COLUMNS, row, strict=True))
+            raw["detail"] = _parse_json(str(raw.pop("detail_json")), where)
+            events.append(_event(raw, number, run_id, where))
+        return tuple(events)
+
+    def _mutate(self, run_id: str, change: _Change) -> RunRecord:
+        with self._open_run(run_id, write=True) as (db, before):
+            now = utc_now()
+            after, drafts = change(before, now)
+            if after != before:
+                db.execute(_UPDATE_RUN, (*_row(_checked_run(after))[1:], run_id))
+            (last,) = db.execute(_LAST_EVENT, (run_id,)).fetchone()
+            for number, draft in enumerate(drafts, last + 1):
+                event = draft.record(run_id, number, now)
+                where = f"new event {number} of run {run_id}"
+                db.execute(_INSERT_EVENT, _event_row(_event(event, number, run_id, where)))
+        return after
+
+    def _mutate_attempt(
+        self, run_id: str, attempt_id: int, change: Callable[[AttemptRecord], AttemptRecord]
+    ) -> AttemptRecord:
+        with self._open_run(run_id, write=True) as (db, run):
+            row = db.execute(
+                f"{_SELECT_ATTEMPTS} WHERE run_id = ? AND attempt_id = ?", (run_id, attempt_id)
+            ).fetchone()
+            if row is None:
+                raise StoreError(f"run {run_id} has no attempt {attempt_id}")
+            attempt = _checked_attempt(change(self._attempt_row(row, run)), run)
+            db.execute(_UPDATE_ATTEMPT, (*_row(attempt)[2:], run_id, attempt_id))
+        return attempt
+
+    def check_health(self) -> tuple[str, int]:
+        if self._ledger_exists():
+            with self._connect() as db:
+                (mode,) = db.execute("PRAGMA journal_mode").fetchone()
+                (fk,) = db.execute("PRAGMA foreign_keys").fetchone()
+            return str(mode), int(fk)
+        probe_parent = self.home if self.home.is_dir() else None
+        try:
+            with tempfile.TemporaryDirectory(prefix=".ledger-check-", dir=probe_parent) as scratch:
+                probe = SqliteRunStore(Path(scratch))
+                probe._ensure_ledger()
+                with probe._connect() as db:
+                    (mode,) = db.execute("PRAGMA journal_mode").fetchone()
+                    (fk,) = db.execute("PRAGMA foreign_keys").fetchone()
+                return str(mode), int(fk)
+        except OSError as exc:
+            raise StoreError(f"cannot verify ledger under {self.home}: {exc}") from exc
+
+    def _import(self, docs: Iterable[_Doc]) -> int:
+        batch = tuple(docs)
+        if not batch:
+            return 0
+        imported = 0
+        self._ensure_ledger()
+        with self._write() as db:
+            for doc in batch:
+                if db.execute(_INSERT_RUN, _row(doc.run)).rowcount == 0:
+                    continue
+                db.executemany(_INSERT_ATTEMPT, [_row(attempt) for attempt in doc.attempts])
+                db.executemany(_INSERT_EVENT, [_event_row(event) for event in doc.events])
+                imported += 1
+        return imported
+
+    @contextlib.contextmanager
+    def _open_run(
+        self, run_id: str, *, write: bool = False
+    ) -> Iterator[tuple[sqlite3.Connection, RunRecord]]:
+        check_run_id(run_id)
+        if not self._ledger_exists():
+            raise StoreError(f"no run {run_id} in {self.path}")
+        with self._write() if write else self._connect() as db:
+            row = db.execute(f"{_SELECT_RUNS} WHERE run_id = ?", (run_id,)).fetchone()
+            if row is None:
+                raise StoreError(f"no run {run_id} in {self.path}")
+            yield db, _run(dict(zip(_RUN_FIELDS, row, strict=True)), f"{self.path}: run {run_id}")
+
+    def _attempt_row(self, row: tuple[object, ...], run: RunRecord) -> AttemptRecord:
+        where = f"{self.path}: attempt {row[0]} of run {run.run_id}"
+        return _attempt(dict(zip(_ATTEMPT_FIELDS, row, strict=True)), run, where)
+
+    def _ledger_exists(self) -> bool:
+        exists = _present(self.path)
+        for sidecar in _sidecars(self.path):
+            _present(sidecar)
+        return exists
+
+    def _ensure_ledger(self) -> None:
+        if self._ledger_exists():
+            return
+        try:
+            self.home.mkdir(parents=True, exist_ok=True)
+            fd, name = tempfile.mkstemp(dir=self.home, prefix=f".{LEDGER_FILE}.", suffix=".tmp")
+            os.close(fd)
+        except OSError as exc:
+            raise StoreError(f"cannot create ledger {self.path}: {exc}") from exc
+        temporary = Path(name)
+        try:
+            with contextlib.closing(sqlite3.connect(temporary, isolation_level=None)) as db:
+                db.execute("PRAGMA journal_mode = DELETE")
+                with _immediate(db):
+                    for statement in _SCHEMA:
+                        db.execute(statement)
+                    db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                db.execute("PRAGMA journal_mode = WAL")
+            with contextlib.suppress(FileExistsError):
+                os.link(temporary, self.path)
+        except (OSError, sqlite3.Error) as exc:
+            raise StoreError(f"cannot create ledger {self.path}: {exc}") from exc
+        finally:
+            for path in (temporary, *_sidecars(temporary)):
+                with contextlib.suppress(FileNotFoundError):
+                    path.unlink()
+
+    @contextlib.contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        try:
+            db = sqlite3.connect(
+                f"{self.path.absolute().as_uri()}?mode=rw",
+                timeout=BUSY_TIMEOUT_MS / 1000,
+                isolation_level=None,
+                uri=True,
+            )
+        except sqlite3.Error as exc:
+            raise StoreError(f"cannot open ledger {self.path}: {exc}") from exc
+        try:
+            _prepare(db, self.path)
+            yield db
+        except (OSError, sqlite3.Error) as exc:
+            raise StoreError(f"ledger {self.path}: {exc}") from exc
+        finally:
+            db.close()
+
+    @contextlib.contextmanager
+    def _write(self) -> Iterator[sqlite3.Connection]:
+        with self._connect() as db, _immediate(db):
+            yield db
+
+
+def import_json_runs(hstack_home: Path, store: SqliteRunStore) -> int:
+    return store._import(JsonRunStore(hstack_home)._docs())
+
+
+class RepoLock:
+    def __init__(self, hstack_home: Path, repo_id: str) -> None:
+        if not SLUG.fullmatch(repo_id):
+            raise StoreError(f"repo id {repo_id!r} must be a lowercase slug")
+        self.repo_id = repo_id
+        self.path = hstack_home.expanduser() / LOCKS_DIR / f"{repo_id}.lock"
+        self._fd: int | None = None
+
+    @property
+    def is_held(self) -> bool:
+        return self._fd is not None
+
+    def acquire(self) -> Self:
+        if self._fd is not None:
+            raise StoreError(f"repo lock {self.path} is already held")
+        locks = self.path.parent
+        _refuse_symlink(locks)
+        try:
+            locks.mkdir(mode=0o700, parents=True, exist_ok=True)
+            _refuse_symlink(self.path)
+            fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        except OSError as exc:
+            raise StoreError(f"cannot open repo lock {self.path}: {exc}") from exc
+        try:
+            os.fchmod(fd, 0o600)
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            os.close(fd)
+            if isinstance(exc, BlockingIOError):
+                raise RepoLockedError(
+                    f"repo {self.repo_id} is locked by another run: {self.path}"
+                ) from None
+            raise StoreError(f"cannot lock {self.path}: {exc}") from exc
+        self._fd = fd
+        return self
+
+    def release(self) -> None:
+        fd, self._fd = self._fd, None
+        if fd is not None:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            finally:
+                os.close(fd)
+
+    def __enter__(self) -> Self:
+        return self.acquire()
+
+    def __exit__(self, *exc: object) -> None:
+        self.release()
+
+
+@contextlib.contextmanager
+def acquire_repo_lock(hstack_home: Path, repo_id: str) -> Iterator[RepoLock]:
+    with RepoLock(hstack_home, repo_id) as lock:
+        yield lock
+
+
+def _sidecars(path: Path) -> tuple[Path, ...]:
+    return tuple(path.with_name(path.name + suffix) for suffix in ("-wal", "-shm", "-journal"))
+
+
+def _present(path: Path) -> bool:
+    try:
+        mode = path.lstat().st_mode
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        raise StoreError(f"cannot open ledger {path}: {exc}") from exc
+    if stat.S_ISLNK(mode):
+        raise StoreError(f"{path} is a symlink; refusing to follow it")
+    if not stat.S_ISREG(mode):
+        raise StoreError(f"{path} is not a regular file")
+    return True
+
+
+def _prepare(db: sqlite3.Connection, path: Path) -> None:
+    db.execute("PRAGMA foreign_keys = ON")
+    db.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
+    (version,) = db.execute("PRAGMA user_version").fetchone()
+    if version != SCHEMA_VERSION:
+        raise StoreError(
+            f"ledger {path} has schema version {version}; this hStack reads version "
+            f"{SCHEMA_VERSION} only"
+        )
+    if _schema(db) != _expected_schema():
+        raise StoreError(f"ledger {path} does not hold the version {SCHEMA_VERSION} schema")
+    (mode,) = db.execute("PRAGMA journal_mode = WAL").fetchone()
+    if mode != "wal":
+        raise StoreError(f"ledger {path} cannot use WAL journaling, got {mode!r}")
+    db.execute("PRAGMA synchronous = FULL")
+
+
+@contextlib.contextmanager
+def _immediate(db: sqlite3.Connection) -> Iterator[None]:
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        yield
+    except BaseException:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        raise
+    db.execute("COMMIT")
+
+
+def _schema(db: sqlite3.Connection) -> frozenset[tuple[object, ...]]:
+    return frozenset(
+        db.execute(
+            "SELECT type, name, tbl_name, sql FROM sqlite_schema "
+            "WHERE name NOT LIKE 'sqlite_stat%'"
+        ).fetchall()
+    )
+
+
+@cache
+def _expected_schema() -> frozenset[tuple[object, ...]]:
+    db = sqlite3.connect(":memory:")
+    try:
+        for statement in _SCHEMA:
+            db.execute(statement)
+        return _schema(db)
+    finally:
+        db.close()
+
+
+def _row(record: RunRecord | AttemptRecord) -> tuple[object, ...]:
+    values = asdict(record).values()
+    return tuple(str(value) if isinstance(value, StrEnum) else value for value in values)
+
+
+def _event_row(event: Mapping[str, object]) -> tuple[object, ...]:
+    detail = json.dumps(event["detail"], allow_nan=False)
+    return tuple(detail if name == "detail_json" else event[name] for name in _EVENT_COLUMNS)
+
+
+def _checked_run(run: RunRecord) -> RunRecord:
+    return _run(asdict(run), f"run {run.run_id}")
+
+
+def _checked_attempt(attempt: AttemptRecord, run: RunRecord) -> AttemptRecord:
+    return _attempt(asdict(attempt), run, f"attempt {attempt.attempt_id} of run {run.run_id}")
+
+
+def _newest_first(runs: Iterable[RunRecord]) -> tuple[RunRecord, ...]:
+    return tuple(
+        sorted(
+            runs,
+            key=lambda run: (datetime.fromisoformat(run.created_at), run.run_id),
+            reverse=True,
+        )
+    )
+
+
+def _keep[T](value: T | types.EllipsisType, current: T) -> T:
+    return current if isinstance(value, types.EllipsisType) else value
+
+
+def _transition(
+    run: RunRecord,
+    to_state: RunState,
+    block_reason: str | None,
+    detail: dict[str, object],
+    now: str,
+) -> tuple[RunRecord, _EventDraft]:
+    if not can_transition(run.state, to_state):
+        raise TransitionError(f"run {run.run_id}: illegal transition {run.state} -> {to_state}")
+    moved = replace(run, state=to_state, block_reason=block_reason, updated_at=now)
+    event_detail = {**detail, "reason": block_reason} if block_reason else detail
+    return moved, _EventDraft("transition", moved.head_sha, run.state, to_state, event_detail)
+
+
+def _plain(run_id: str, detail: Mapping[str, object] | None) -> dict[str, object]:
+    try:
+        plain: dict[str, object] = json.loads(json.dumps(dict(detail or {}), allow_nan=False))
+    except (TypeError, ValueError) as exc:
+        raise StoreError(f"event detail for run {run_id} is not JSON: {exc}") from exc
+    return plain
 
 
 def _refuse_symlink(path: Path) -> None:
@@ -345,10 +1154,14 @@ def _read_json(path: Path, what: str) -> object:
         raise StoreError(f"no {what} at {path}") from None
     except (OSError, UnicodeDecodeError) as exc:
         raise StoreError(f"cannot read {what} at {path}: {exc}") from exc
+    return _parse_json(text, str(path))
+
+
+def _parse_json(text: str, where: str) -> object:
     try:
         return json.loads(text, object_pairs_hook=_unique_keys, parse_constant=_reject_constant)
     except ValueError as exc:
-        raise StoreError(f"{path}: corrupt JSON: {exc}") from exc
+        raise StoreError(f"{where}: corrupt JSON: {exc}") from exc
 
 
 def _object(value: object, where: str) -> dict[str, object]:
@@ -444,6 +1257,8 @@ def _attempt(raw: object, run: RunRecord, where: str) -> AttemptRecord:
         attempt.role != "verifier" or attempt.status != "done" or attempt.head_sha is None
     ):
         raise StoreError(f"{where}: only a done verifier attempt on a head_sha has a verdict")
+    if (attempt.status == "running") != (attempt.finished_at is None):
+        raise StoreError(f"{where}: an attempt is running exactly when it has no finished_at")
     for name, number in (("cost_usd", attempt.cost_usd), ("duration_s", attempt.duration_s)):
         if number is not None and not 0 <= number < math.inf:
             raise StoreError(f"{where}.{name} must be a finite number >= 0, got {number!r}")
@@ -462,7 +1277,9 @@ def _event(raw: object, expected_id: int, run_id: str, where: str) -> dict[str, 
         raise StoreError(f"{where}: unknown event kind {event['kind']!r}")
     for key in ("from_state", "to_state"):
         _value(RunState | None, event[key], f"{where}.{key}")
-    _value(str | None, event["head_sha"], f"{where}.head_sha")
+    head_sha = _value(str | None, event["head_sha"], f"{where}.head_sha")
+    if isinstance(head_sha, str) and not head_sha.strip():
+        raise StoreError(f"{where}.head_sha must not be empty")
     _object(event["detail"], f"{where}.detail")
     _timestamp(event["created_at"], f"{where}.created_at")
     return dict(event)
