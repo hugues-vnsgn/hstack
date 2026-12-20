@@ -18,7 +18,7 @@ from factory.types import (
     WorkItemSpec,
     can_transition,
     driver_supports_vendor,
-    parse_github_issue_url,
+    github_issue_reference,
     vendor,
 )
 
@@ -320,15 +320,13 @@ def test_m2_result_and_doctor_types_are_frozen() -> None:
 @pytest.mark.parametrize(
     ("url", "expected"),
     [
-        ("https://github.com/acme/widgets/issues/1", ("acme/widgets", 1)),
-        ("https://github.com/Acme-Co/my.repo_v2/issues/420", ("Acme-Co/my.repo_v2", 420)),
-        ("https://github.com/a/.github/issues/9", ("a/.github", 9)),
+        ("https://github.com/acme/widgets/issues/1", "acme/widgets#1"),
+        ("https://github.com/Acme-Co/my.repo_v2/issues/420", "Acme-Co/my.repo_v2#420"),
+        ("https://github.com/a/.github/issues/9", "a/.github#9"),
     ],
 )
-def test_parse_github_issue_url_accepts_canonical_issue_urls(
-    url: str, expected: tuple[str, int]
-) -> None:
-    assert parse_github_issue_url(url) == expected
+def test_github_issue_reference_names_canonical_issue_urls(url: str, expected: str) -> None:
+    assert github_issue_reference(url) == expected
 
 
 @pytest.mark.parametrize(
@@ -352,8 +350,9 @@ def test_parse_github_issue_url_accepts_canonical_issue_urls(
         "https://user:pass@github.com/acme/widgets/issues/1",
     ],
 )
-def test_parse_github_issue_url_rejects_everything_else(url: str) -> None:
-    assert parse_github_issue_url(url) is None
+def test_github_issue_reference_rejects_everything_else(url: str) -> None:
+    with pytest.raises(ValueError):
+        github_issue_reference(url)
 
 
 def test_work_item_spec_accepts_only_github_issue_sources() -> None:

@@ -1,4 +1,3 @@
-import contextlib
 import os
 import re
 import tempfile
@@ -17,7 +16,7 @@ from factory.types import (
     GITHUB_LOGIN,
     GitHubIssue,
     RepoConfig,
-    parse_github_issue_url,
+    github_issue_reference,
 )
 
 _MAX_BODY_BYTES = 64 * 1024
@@ -48,8 +47,8 @@ def ingest_github_issue(
         owner_repo, issue_number, token, toolchain_path=repo_cfg.toolchain_path
     )
     work_item_id, content = _render_spec(issue, repo_cfg, owner_repo)
-    spec_path = home / "specs" / f"{work_item_id}.md"
-    _write_spec(spec_path, content, refresh=refresh)
+    spec_path = home / "specs" / repo_cfg.repo_id / f"{work_item_id}.md"
+    _write_spec(spec_path, content, issue.number, refresh=refresh)
     return spec_path
 
 
@@ -63,12 +62,11 @@ def _work_item_id(issue_number: int, title: str) -> str:
 def _validate_issue(issue: GitHubIssue, repo_cfg: RepoConfig, owner_repo: str) -> None:
     if issue.is_pull_request:
         raise IngestError(f"#{issue.number} is a pull request, not an issue")
-    parsed_url = parse_github_issue_url(issue.html_url)
-    if (
-        parsed_url is None
-        or parsed_url[0].lower() != owner_repo.lower()
-        or parsed_url[1] != issue.number
-    ):
+    try:
+        reference = github_issue_reference(issue.html_url)
+    except ValueError:
+        reference = ""
+    if reference.lower() != f"{owner_repo}#{issue.number}".lower():
         raise IngestError(
             f"issue #{issue.number} html_url {issue.html_url!r} does not match "
             f"{owner_repo}#{issue.number}"
@@ -144,11 +142,21 @@ def _render_spec(issue: GitHubIssue, repo_cfg: RepoConfig, owner_repo: str) -> t
     return work_item_id, content
 
 
-def _write_spec(spec_path: Path, content: bytes, *, refresh: bool) -> None:
+def _write_spec(spec_path: Path, content: bytes, issue_number: int, *, refresh: bool) -> None:
     specs_dir = spec_path.parent
+    prefix = f"gh-{issue_number}"
+    retitled = sorted(
+        str(other)
+        for other in specs_dir.glob(f"{prefix}*.md")
+        if other != spec_path and (other.stem == prefix or other.stem.startswith(f"{prefix}-"))
+    )
+    if retitled:
+        raise IngestError(
+            f"issue #{issue_number} already has spec {', '.join(retitled)}; "
+            "delete it before ingesting the retitled issue"
+        )
     if spec_path.exists():
-        existing = spec_path.read_bytes()
-        if existing == content:
+        if spec_path.read_bytes() == content:
             return
         if not refresh:
             raise IngestError(
@@ -165,8 +173,7 @@ def _write_spec(spec_path: Path, content: bytes, *, refresh: bool) -> None:
             os.fsync(stream.fileno())
         os.replace(tmp_path, spec_path)
     finally:
-        with contextlib.suppress(FileNotFoundError):
-            tmp_path.unlink()
+        tmp_path.unlink(missing_ok=True)
 
 
 def _format_title(title: str) -> str:

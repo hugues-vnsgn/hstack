@@ -21,7 +21,7 @@ from factory.types import (
     SetupConfig,
     VerificationConfig,
     WorkItemSpec,
-    parse_github_issue_url,
+    github_issue_reference,
 )
 
 SLUG = re.compile(r"[a-z0-9]+(?:[-_][a-z0-9]+)*")
@@ -472,10 +472,10 @@ def _parse_spec_bytes(
 def _source(value: str | None, where: str) -> str | None:
     if value is None:
         return None
-    if parse_github_issue_url(value) is None:
-        raise ConfigError(
-            f"{where} must be a https://github.com/<owner>/<repo>/issues/<n> URL, got {value!r}"
-        )
+    try:
+        github_issue_reference(value)
+    except ValueError as exc:
+        raise ConfigError(f"{where}: {exc}") from exc
     return value
 
 

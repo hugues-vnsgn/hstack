@@ -33,7 +33,7 @@ _ERRORS = (
     ValueError,
     OSError,
 )
-_ISSUE_NUMBER = re.compile(r"[1-9][0-9]*")
+_ISSUE_NUMBER = re.compile(r"[1-9][0-9]{0,9}")
 _HOME_HELP = "hStack home directory (default: $HSTACK_HOME or ~/.hstack)"
 _RESUMED_OK_STATES = frozenset({RunState.VERIFIED, RunState.PR_OPENED, RunState.MERGED})
 _IN_PROGRESS_STATES = frozenset(

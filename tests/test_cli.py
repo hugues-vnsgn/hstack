@@ -193,6 +193,7 @@ def test_runtime_errors_exit_one_with_a_message(
         ["ingest", "gh", "widgets", "-1"],
         ["ingest", "gh", "widgets", "01"],
         ["ingest", "gh", "widgets", "abc"],
+        ["ingest", "gh", "widgets", "1" + "0" * 10],
         ["status", "--bogus"],
     ],
 )

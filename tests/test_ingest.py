@@ -50,7 +50,7 @@ def test_ingest_gh_cli_happy_path_round_trips_and_isolates_token(
     assert main(["ingest", "gh", "widgets", "42", "--home", str(rig.home)]) == 0
     captured = capsys.readouterr()
     assert captured.err == ""
-    expected_path = rig.home / "specs" / "gh-42-greet-the-whole-world.md"
+    expected_path = rig.home / "specs" / "widgets" / "gh-42-greet-the-whole-world.md"
     assert captured.out == f"{expected_path}\n"
     assert expected_path.is_absolute()
     assert expected_path.is_file()
@@ -82,7 +82,7 @@ def test_ingest_gh_supports_ssh_origin_and_home_flag_positions(
 ) -> None:
     git(rig.owner, "remote", "set-url", "origin", "git@github.com:acme/widgets.git")
     rig.forge.set_issue("acme/widgets", 42, issue_payload())
-    expected = f"{rig.home / 'specs' / 'gh-42-greet-the-whole-world.md'}\n"
+    expected = f"{rig.home / 'specs' / 'widgets' / 'gh-42-greet-the-whole-world.md'}\n"
 
     for argv in (
         ["--home", str(rig.home), "ingest", "gh", "widgets", "42"],
@@ -101,7 +101,7 @@ def test_ingest_gh_is_idempotent_and_requires_refresh_on_diff(
     rig: Rig, capsys: pytest.CaptureFixture[str]
 ) -> None:
     rig.forge.set_issue("acme/widgets", 42, issue_payload())
-    spec_path = rig.home / "specs" / "gh-42-greet-the-whole-world.md"
+    spec_path = rig.home / "specs" / "widgets" / "gh-42-greet-the-whole-world.md"
 
     assert ingest_github_issue("widgets", 42, hstack_home=rig.home) == spec_path
     first_stat = spec_path.stat()
@@ -130,11 +130,44 @@ def test_ingest_gh_is_idempotent_and_requires_refresh_on_diff(
     assert capsys.readouterr().out == f"{spec_path}\n"
     spec, _ = load_spec_and_repo(spec_path, rig.home)
     assert spec.body == updated_body
-    assert [p.name for p in (rig.home / "specs").iterdir()] == [spec_path.name]
+    assert [p.name for p in spec_path.parent.iterdir()] == [spec_path.name]
 
     refreshed_stat = spec_path.stat()
     assert ingest_github_issue("widgets", 42, refresh=True, hstack_home=rig.home) == spec_path
     assert spec_path.stat().st_mtime_ns == refreshed_stat.st_mtime_ns
+
+
+def test_ingest_gh_refuses_a_retitled_issue_only_within_its_own_repo(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    widgets_toml = rig.home / "repos" / "widgets.toml"
+    (rig.home / "repos" / "gadgets.toml").write_text(
+        widgets_toml.read_text().replace('repo_id = "widgets"', 'repo_id = "gadgets"', 1)
+    )
+    rig.forge.set_issue("acme/widgets", 42, issue_payload(title="Old title"))
+    widgets_spec = ingest_github_issue("widgets", 42, hstack_home=rig.home)
+    assert widgets_spec == rig.home / "specs" / "widgets" / "gh-42-old-title.md"
+
+    rig.forge.set_issue("acme/widgets", 42, issue_payload(title="New title"))
+    gadgets_spec = ingest_github_issue("gadgets", 42, hstack_home=rig.home)
+    assert gadgets_spec == rig.home / "specs" / "gadgets" / "gh-42-new-title.md"
+    spec, repo = load_spec_and_repo(gadgets_spec, rig.home)
+    assert (spec.repo_id, repo.repo_id, spec.title) == ("gadgets", "gadgets", "New title")
+
+    for refresh in ([], ["--refresh"]):
+        assert main(["ingest", "gh", "widgets", "42", *refresh, "--home", str(rig.home)]) == 1
+        assert str(widgets_spec) in capsys.readouterr().err
+    assert sorted(p.name for p in widgets_spec.parent.iterdir()) == [widgets_spec.name]
+
+    (rig.home / "specs" / "widgets" / "gh-42.md").write_text("stale", encoding="utf-8")
+    widgets_spec.unlink()
+    assert main(["ingest", "gh", "widgets", "42", "--refresh", "--home", str(rig.home)]) == 1
+    assert "gh-42.md" in capsys.readouterr().err
+
+    (rig.home / "specs" / "widgets" / "gh-42.md").unlink()
+    (rig.home / "specs" / "widgets" / "gh-421-other.md").write_text("other", encoding="utf-8")
+    assert main(["ingest", "gh", "widgets", "42", "--home", str(rig.home)]) == 0
+    assert capsys.readouterr().out == f"{rig.home / 'specs' / 'widgets' / 'gh-42-new-title.md'}\n"
 
 
 def test_ingest_gh_enforces_trusted_authors_from_default_and_intake_table(
@@ -231,6 +264,8 @@ def test_ingest_gh_trust_gate_fails_closed_with_clear_reason(
         "\u00e9" * (MAX_BODY_BYTES // 2),
         "Line 1\tindented\r\nLine 2\nLine 3",
         "---\nBody starting with a horizontal rule.\n",
+        "---\nid: smuggled\n---\nstill the body\n",
+        "no trailing newline",
     ],
 )
 def test_ingest_gh_allows_exact_64kib_and_valid_whitespace_bodies(rig: Rig, body: str) -> None:
@@ -250,6 +285,8 @@ def test_ingest_gh_allows_exact_64kib_and_valid_whitespace_bodies(rig: Rig, body
         "Fix\tindented\ttitle",
         "  padded title  ",
         "Fix: colon [brackets] #hash",
+        "[bug] - # not a list",
+        "'quoted'",
         "Caf\u00e9 na\u00efve r\u00e9sum\u00e9",
         "\u65e5\u672c\u8a9e\u306e\u30d0\u30b0\u4fee\u6b63",
         "???",
@@ -322,6 +359,9 @@ def test_ingest_gh_fails_closed_on_bad_repo_origin_or_gh_errors_without_token_le
     assert "malformed JSON" in err_json
     assert OPAQUE_TOKEN not in err_json
 
+    assert main(["ingest", "gh", "widgets", "9" * 10, "--home", str(rig.home)]) == 1
+    assert f"gh api repos/acme/widgets/issues/{'9' * 10} failed" in capsys.readouterr().err
+
 
 @pytest.mark.parametrize(
     ("raw_payload", "match"),
@@ -357,7 +397,7 @@ def test_end_to_end_ingest_run_and_publish_links_pr_to_issue(
 
     assert main(["ingest", "gh", "widgets", "42", "--home", home]) == 0
     spec_path = Path(capsys.readouterr().out.strip())
-    assert spec_path == rig.home / "specs" / "gh-42-greet-the-whole-world.md"
+    assert spec_path == rig.home / "specs" / "widgets" / "gh-42-greet-the-whole-world.md"
 
     monkeypatch.setattr(engine, "make_builder_driver", lambda name, **_: StubBuilder([edit(GOOD)]))
     monkeypatch.setattr(engine, "make_verifier_driver", lambda name, **_: StubVerifier([review()]))

@@ -98,7 +98,7 @@ from factory.types import (
     VerifierFinding,
     VerifierResult,
     WorkItemSpec,
-    parse_github_issue_url,
+    github_issue_reference,
 )
 
 _WHY_MAX_LINES = 8
@@ -231,10 +231,7 @@ def _format_pr_draft(
     tier1_head = (_clean(tier1_summary).strip().splitlines() or ["Tier 1 not recorded"])[0]
     why_lines = _why(_clean(spec.body))
     if spec.source is not None:
-        parsed_source = parse_github_issue_url(spec.source)
-        assert parsed_source is not None
-        owner_repo, issue_number = parsed_source
-        why_lines.append(f"Closes {owner_repo}#{issue_number}.")
+        why_lines.append(f"Closes {github_issue_reference(spec.source)}.")
     lines = [
         "## Why",
         "",

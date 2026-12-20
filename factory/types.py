@@ -36,19 +36,17 @@ VALID_SANDBOX_ALLOW: frozenset[str] = frozenset(get_args(SandboxAllow))
 
 GITHUB_LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")
 _ISSUE_URL = re.compile(
-    r"https://github\.com/(?P<owner>[A-Za-z0-9][A-Za-z0-9-]{0,38})/"
+    rf"https://github\.com/(?P<owner>{GITHUB_LOGIN.pattern})/"
     r"(?P<repo>[A-Za-z0-9._-]{1,100})/issues/(?P<number>[1-9][0-9]*)"
 )
 
 
-def parse_github_issue_url(url: str) -> tuple[str, int] | None:
+def github_issue_reference(url: str) -> str:
     match = _ISSUE_URL.fullmatch(url)
-    if not match:
-        return None
-    repo = match["repo"]
-    if ".." in repo or repo.endswith(".") or repo.lower().endswith(".git"):
-        return None
-    return f"{match['owner']}/{repo}", int(match["number"])
+    repo = match["repo"] if match else ""
+    if not match or ".." in repo or repo.endswith(".") or repo.lower().endswith(".git"):
+        raise ValueError(f"{url!r} is not a https://github.com/<owner>/<repo>/issues/<n> URL")
+    return f"{match['owner']}/{repo}#{match['number']}"
 
 
 def driver_supports_vendor(driver: DriverName, target_vendor: Vendor) -> bool:
@@ -232,11 +230,8 @@ class WorkItemSpec:
     source: str | None = None
 
     def __post_init__(self) -> None:
-        if self.source is not None and parse_github_issue_url(self.source) is None:
-            raise ValueError(
-                "source must be a https://github.com/<owner>/<repo>/issues/<n> URL, "
-                f"got {self.source!r}"
-            )
+        if self.source is not None:
+            github_issue_reference(self.source)
 
 
 @dataclass(frozen=True, slots=True)
