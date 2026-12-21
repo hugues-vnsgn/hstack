@@ -17,6 +17,7 @@ from factory import sandbox
 from factory.clone import (
     CloneError,
     commit_worker_changes,
+    copy_cache_dirs,
     cp_mirror_path,
     create_tier1_checkout,
     create_worker_clone,
@@ -1787,12 +1788,13 @@ def _holdout(ctx: _Run, head: str, name: str, pin: str) -> HoldoutOutcome:
             return "shadowed"
         tmp = root / "tmp"
         tmp.mkdir()
+        copy_cache_dirs(ctx.deps_dir, repo.setup.cache_dirs, tmp / "home")
         profile = root / "profile.sb"
         profile.write_text(
             build_sandbox_profile(checkout, tmp, repo.verification.sandbox_allow),
             encoding="utf-8",
         )
-        env = build_tier1_env(repo.toolchain_path, tmp)
+        env = build_tier1_env(repo.toolchain_path, tmp, repo.setup.env)
         for command in holdout.commands:
             done = run_sandboxed_command(
                 command, checkout, profile, env, repo.budgets.max_worker_timeout_s
@@ -2026,20 +2028,24 @@ def _tier1(
 ) -> Tier1Result:
     repo = ctx.repo
     with tempfile.TemporaryDirectory(prefix="hstack-tier1-") as scratch:
+        root = Path(scratch).resolve()
         checkout = create_tier1_checkout(
             ctx.cp_mirror,
             sha,
-            Path(scratch) / "checkout",
+            root / "checkout",
             ctx.deps_dir,
             repo.setup.lockfiles,
             toolchain_path=repo.toolchain_path,
         )
+        copy_cache_dirs(ctx.deps_dir, repo.setup.cache_dirs, root / "tmp" / "home")
         return run_tier1(
             checkout,
             repo.verification,
             repo.toolchain_path,
             repo.budgets.max_worker_timeout_s,
             allowed_failures=allowed_failures,
+            env_templates=repo.setup.env,
+            tmp_dir=root / "tmp",
         )
 
 

@@ -15,7 +15,7 @@ from typing import Literal, overload
 
 from factory.config import SLUG, default_hstack_home
 from factory.drivers import redact_secrets
-from factory.gates import run_process_group
+from factory.gates import expand_env, run_process_group
 from factory.types import RepoConfig, SetupConfig
 
 CP_AUTHOR_NAME = "hStack Control Plane"
@@ -23,6 +23,7 @@ CP_AUTHOR_EMAIL = "hstack-control-plane@local"
 READY_MARKER = ".ready"
 PROMOTE_LOCK = ".promote.lock"
 NPM_CACHE_DIRNAME = "_npm-cache"
+CACHED_HOME_DIRNAME = "_home"
 
 _SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 _CP = "/bin/cp"
@@ -48,6 +49,16 @@ _TOKEN_HELPER = (
 )
 _TOKEN_FORBIDDEN = ("\n", "\r", "\x00")
 _TAIL_CHARS = 2000
+_NODE_LOCKFILES = frozenset(
+    {
+        "package-lock.json",
+        "npm-shrinkwrap.json",
+        "yarn.lock",
+        "pnpm-lock.yaml",
+        "bun.lock",
+        "bun.lockb",
+    }
+)
 
 
 class CloneError(RuntimeError):
@@ -692,6 +703,8 @@ def lockfile_cache_key(
     lockfiles: tuple[str, ...],
     *,
     install_commands: tuple[tuple[str, ...], ...] = (),
+    cache_dirs: tuple[str, ...] = (),
+    env: tuple[tuple[str, str], ...] = (),
     toolchain_path: Path | None = None,
 ) -> str:
     _require_sha(base_sha)
@@ -711,6 +724,8 @@ def lockfile_cache_key(
         section(b"lockfile_path", lockfile.encode())
         section(b"lockfile_blob", proc.stdout)
     section(b"install_commands", json.dumps([list(cmd) for cmd in install_commands]).encode())
+    if cache_dirs or env:
+        section(b"cache_layout", json.dumps([list(cache_dirs), list(env)]).encode())
     if toolchain_path is not None:
         section(b"toolchain_path", str(toolchain_path.resolve()).encode())
     return digest.hexdigest()
@@ -745,7 +760,9 @@ def _remove(path: Path) -> None:
 
 
 def _node_modules_dirs(lockfiles: tuple[str, ...]) -> tuple[PurePosixPath, ...]:
-    return tuple(dict.fromkeys(PurePosixPath(lf).parent / "node_modules" for lf in lockfiles))
+    paths = [PurePosixPath(lf) for lf in lockfiles]
+    node = [p.parent / "node_modules" for p in paths if p.name in _NODE_LOCKFILES]
+    return tuple(dict.fromkeys(node))
 
 
 def _shallow_checkout(cp_mirror: Path, sha: str, dest: Path, toolchain: Path | None) -> None:
@@ -766,13 +783,15 @@ def _shallow_checkout(cp_mirror: Path, sha: str, dest: Path, toolchain: Path | N
         raise CloneError(f"{dest} is not a depth-1 clone of {sha} (count={count}, type={kind})")
 
 
-def _setup_env(toolchain_path: Path, work: Path, npm_cache: Path) -> dict[str, str]:
+def _setup_env(
+    toolchain_path: Path, work: Path, npm_cache: Path, extra: tuple[tuple[str, str], ...]
+) -> dict[str, str]:
     home = work / "home"
     tmp = work / "tmp"
     home.mkdir(parents=True, exist_ok=True)
     tmp.mkdir(parents=True, exist_ok=True)
     npm_cache.mkdir(parents=True, exist_ok=True)
-    return {
+    return expand_env(extra, home, tmp) | {
         "PATH": _path_env(toolchain_path),
         "HOME": str(home),
         "TMPDIR": str(tmp),
@@ -830,6 +849,8 @@ def ensure_base_deps_cache(
         base_sha,
         setup.lockfiles,
         install_commands=setup.install_commands,
+        cache_dirs=setup.cache_dirs,
+        env=setup.env,
         toolchain_path=toolchain_path,
     )
     root = setup.deps_cache_dir
@@ -843,7 +864,7 @@ def ensure_base_deps_cache(
     try:
         checkout = work / "src"
         _shallow_checkout(cp_mirror, base_sha, checkout, toolchain_path)
-        env = _setup_env(toolchain_path, work, root / NPM_CACHE_DIRNAME)
+        env = _setup_env(toolchain_path, work, root / NPM_CACHE_DIRNAME, setup.env)
         for command in setup.install_commands:
             done = run_process_group(command, checkout, env, timeout_s)
             if done.exit_code != 0:
@@ -858,6 +879,12 @@ def ensure_base_deps_cache(
             if not src.is_dir():
                 raise CloneError(f"install_commands produced no {rel}")
             copy_tree_cow(src, staging / rel)
+        for name in setup.cache_dirs:
+            src = Path(env["HOME"]) / name
+            if not src.is_dir() or src.is_symlink():
+                raise CloneError(f"install_commands produced no $HOME/{name}")
+            (staging / CACHED_HOME_DIRNAME).mkdir(exist_ok=True)
+            src.rename(staging / CACHED_HOME_DIRNAME / name)
         (staging / READY_MARKER).write_text(
             json.dumps({"key": key, "base_sha": base_sha}) + "\n", encoding="utf-8"
         )
@@ -906,3 +933,12 @@ def create_tier1_checkout(
         shutil.rmtree(dest_dir, ignore_errors=True)
         raise
     return dest_dir
+
+
+def copy_cache_dirs(cached_deps_dir: Path | None, cache_dirs: tuple[str, ...], home: Path) -> None:
+    if not cache_dirs:
+        return
+    if cached_deps_dir is None or not _is_ready(cached_deps_dir):
+        raise CloneError(f"cache_dirs need a deps cache with a {READY_MARKER} marker")
+    for name in cache_dirs:
+        copy_tree_cow(cached_deps_dir / CACHED_HOME_DIRNAME / name, home / name)

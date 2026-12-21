@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import time
 import uuid
+import xml.etree.ElementTree as ET
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -198,11 +199,37 @@ def run_diff_gate(
     return DiffGateResult(not violations, changed, tuple(violations))
 
 
+_SBPL_REGEX_META = frozenset(r"\.^$*+?()[]{}|")
+
+
+def _darwin_user_temp_dir() -> Path:
+    try:
+        proc = subprocess.run(
+            ["/usr/bin/getconf", "DARWIN_USER_TEMP_DIR"],
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError(f"cannot read DARWIN_USER_TEMP_DIR: {exc}") from exc
+    raw = proc.stdout.strip()
+    if proc.returncode != 0 or not raw.startswith("/"):
+        raise ValueError(f"cannot read DARWIN_USER_TEMP_DIR: {proc.stderr.strip()!r}")
+    return Path(raw).resolve()
+
+
+def _sbpl_regex_escape(text: str) -> str:
+    return "".join(f"\\{ch}" if ch in _SBPL_REGEX_META else ch for ch in text)
+
+
 def build_sandbox_profile(
     tier1_dir: Path,
     tmp_dir: Path,
     sandbox_allow: tuple[SandboxAllow, ...],
     home_dir: Path | None = None,
+    darwin_temp_dir: Path | None = None,
 ) -> str:
     unknown = set(sandbox_allow) - VALID_SANDBOX_ALLOW
     if unknown:
@@ -256,16 +283,38 @@ def build_sandbox_profile(
         lines.append('(allow file-write* (subpath "/private/tmp"))')
     if "bin_ps_no_sandbox" in sandbox_allow:
         lines.append('(allow process-exec (literal "/bin/ps") (with no-sandbox))')
+    if "sqlite_jdbc_native_lib" in sandbox_allow:
+        user_tmp = (darwin_temp_dir or _darwin_user_temp_dir()).resolve()
+        if user_tmp.is_relative_to(home) or home.is_relative_to(user_tmp):
+            raise ValueError(f"darwin temp dir {user_tmp} would expose the home directory {home}")
+        escaped = _sbpl_regex_escape(safe_profile_path(user_tmp))
+        lines.append(
+            f'(allow file-write* (regex #"^{escaped}/sqlite-[0-9.]+-[0-9a-f-]+'
+            r'-libsqlitejdbc\.dylib(\.lck)?$"))'
+        )
     return "\n".join(lines) + "\n"
 
 
-def build_tier1_env(toolchain_path: Path, tmp_dir: Path) -> dict[str, str]:
+_ENV_PLACEHOLDER_RE = re.compile(r"\{(home|tmp)\}")
+
+
+def expand_env(templates: Sequence[tuple[str, str]], home: Path, tmp: Path) -> dict[str, str]:
+    paths = {"home": str(home), "tmp": str(tmp)}
+    return {
+        name: _ENV_PLACEHOLDER_RE.sub(lambda match: paths[match[1]], value)
+        for name, value in templates
+    }
+
+
+def build_tier1_env(
+    toolchain_path: Path, tmp_dir: Path, extra: Sequence[tuple[str, str]] = ()
+) -> dict[str, str]:
     if ":" in str(toolchain_path):
         raise ValueError(f"toolchain_path {toolchain_path} must not contain ':'")
     tmp_dir = tmp_dir.resolve()
     home = tmp_dir / "home"
     home.mkdir(parents=True, exist_ok=True)
-    return {
+    return expand_env(extra, home, tmp_dir) | {
         "PATH": f"{toolchain_path}:{_SYSTEM_PATH}",
         "HOME": str(home),
         "TMPDIR": str(tmp_dir),
@@ -346,6 +395,36 @@ _CROSS_RE = re.compile(r"\u2716\s+(\S+)")
 _FILE_URL_RE = re.compile(r"file://(\S+?):\d+:\d+")
 _PYTEST_FAILED_RE = re.compile(r"^(?:FAILED|ERROR) (\S+?\.py)(?:::|\s|$)", re.MULTILINE)
 _TEST_NAME_RE = re.compile(r"(^|[._-])(test|spec)s?([._-]|$)")
+_GRADLE_FAILURE_RE = re.compile(
+    r"^\* What went wrong:\n"
+    r"(?:Execution failed for task '(:[\w.:-]+)'(?: \(registered by [^)\n]*\))?\.\n)?(.*)$",
+    re.MULTILINE,
+)
+_GRADLE_TEST_FAILURE = "> There were failing tests."
+_GRADLE_REPORT_RE = re.compile(r"((?:[\w.-]+/)*)build/test-results/([\w-]+)/TEST-([\w$.]+)\.xml")
+_GRADLE_VALUE_FLAGS = frozenset(
+    {
+        "-b",
+        "--build-file",
+        "-c",
+        "--settings-file",
+        "-g",
+        "--gradle-user-home",
+        "-I",
+        "--init-script",
+        "-p",
+        "--project-dir",
+        "-x",
+        "--exclude-task",
+        "--configuration-cache-problems",
+        "--console",
+        "--include-build",
+        "--max-workers",
+        "--priority",
+        "--project-cache-dir",
+        "--warning-mode",
+    }
+)
 
 
 def _looks_like_test(rel: str) -> bool:
@@ -355,9 +434,44 @@ def _looks_like_test(rel: str) -> bool:
     )
 
 
+def _has_failed_testcase(report: Path) -> bool:
+    if report.is_symlink() or not report.is_file():
+        return True
+    try:
+        suite = ET.parse(report).getroot()
+    except (ET.ParseError, OSError):
+        return True
+    return any(
+        case.find("failure") is not None or case.find("error") is not None
+        for case in suite.iter("testcase")
+    )
+
+
+def _gradle_failed_reports(text: str, root: Path) -> tuple[str, ...] | None:
+    failures = _GRADLE_FAILURE_RE.findall(text)
+    if not failures:
+        return None
+    found: dict[str, None] = {}
+    for task, cause in failures:
+        if not task or not cause.startswith(_GRADLE_TEST_FAILURE):
+            return ()
+        project, _, name = task.rpartition(":")
+        results = root.joinpath(*project.split(":")[1:], "build", "test-results", name).resolve()
+        if not results.is_relative_to(root) or not results.is_dir():
+            return ()
+        failed = [r for r in sorted(results.glob("TEST-*.xml")) if _has_failed_testcase(r)]
+        if not failed:
+            return ()
+        found.update(dict.fromkeys(r.relative_to(root).as_posix() for r in failed))
+    return tuple(found)
+
+
 def parse_failed_test_files(output: str, repo_dir: Path) -> tuple[str, ...]:
     root = repo_dir.resolve()
     text = _ANSI_RE.sub("", output)
+    gradle = _gradle_failed_reports(text, root)
+    if gradle is not None:
+        return gradle
     candidates: list[tuple[str, bool]] = []
     candidates += [(m.group(1), False) for m in _TEST_AT_RE.finditer(text)]
     candidates += [(m.group(1), False) for m in _CROSS_RE.finditer(text)]
@@ -399,7 +513,33 @@ def _rerun_command(
         return (command[0], "--", *safe)
     if name.startswith("python") and args[:2] == ("-m", "pytest"):
         return (command[0], "-m", "pytest", "--", *safe)
+    if name in ("gradlew", "gradle"):
+        return _gradle_rerun(command, files)
     return None
+
+
+def _gradle_rerun(command: tuple[str, ...], reports: tuple[str, ...]) -> tuple[str, ...] | None:
+    classes: dict[str, list[str]] = {}
+    for report in reports:
+        match = _GRADLE_REPORT_RE.fullmatch(report)
+        if match is None:
+            return None
+        project = match[1].rstrip("/").replace("/", ":")
+        task = f":{project}:{match[2]}" if project else f":{match[2]}"
+        classes.setdefault(task, []).append(match[3])
+    args = command[1:]
+    if any(arg in ("--fail-fast", "--tests") or arg.startswith("--tests=") for arg in args):
+        return None
+    rerun = [command[0]]
+    value = False
+    for arg in args:
+        rerun.append(arg)
+        if value or arg.startswith("-"):
+            value = not value and arg in _GRADLE_VALUE_FLAGS
+            continue
+        for name in classes.pop(arg, ()):
+            rerun += ["--tests", name]
+    return None if classes else tuple(rerun)
 
 
 def _describe(result: CommandResult) -> str:
@@ -419,6 +559,8 @@ def run_tier1(
     timeout_s: int,
     *,
     allowed_failures: Sequence[tuple[str, ...]] = (),
+    env_templates: Sequence[tuple[str, str]] = (),
+    tmp_dir: Path | None = None,
 ) -> Tier1Result:
     allowed = frozenset(allowed_failures)
     results: list[CommandResult] = []
@@ -427,14 +569,14 @@ def run_tier1(
     base_failures: list[AllowedBaseFailure] = []
     with tempfile.TemporaryDirectory(prefix="hstack-t1-") as root_s:
         root = Path(root_s).resolve()
-        sandbox_tmp = root / "tmp"
-        sandbox_tmp.mkdir()
+        sandbox_tmp = root / "tmp" if tmp_dir is None else tmp_dir
+        sandbox_tmp.mkdir(exist_ok=tmp_dir is not None)
         profile_path = root / "profile.sb"
         profile_path.write_text(
             build_sandbox_profile(tier1_dir, sandbox_tmp, verification.sandbox_allow),
             encoding="utf-8",
         )
-        env = build_tier1_env(toolchain_path, sandbox_tmp)
+        env = build_tier1_env(toolchain_path, sandbox_tmp, env_templates)
         for command in verification.tier1_commands:
             result = run_sandboxed_command(command, tier1_dir, profile_path, env, timeout_s)
             results.append(result)

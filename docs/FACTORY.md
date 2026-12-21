@@ -112,6 +112,62 @@ Fix the type errors that make `npm run typecheck` fail on `main`.
 - The list applies only to `base_sha`. On every builder head, Tier 1 is unchanged. Every configured command must pass, flake reruns included. A head that is still red gets a fix round or stops at the circuit breaker.
 - `hstack ingest gh` writes fixed frontmatter, so an issue can never set `allowed_failing_base_commands` or `allowed_protected_paths`.
 
+### Gradle and Android repos
+
+Tier 1 runs offline, so a Gradle or Android repo needs its Gradle user home, its Maven-local cache and its Android SDK filled once by `[setup]` and copied into every Tier 1 run. Two optional `[setup]` keys do that, and one `sandbox_allow` entry covers sqlite-jdbc:
+
+```toml
+toolchain_path = "/opt/homebrew/opt/openjdk@21/bin"
+
+[setup]
+deps_cache_dir = "/path/to/.hstack/deps-cache/example-app"
+lockfiles = [
+  "settings.gradle.kts",
+  "build.gradle.kts",
+  "gradle.properties",
+  "gradle/libs.versions.toml",
+  "gradle/wrapper/gradle-wrapper.properties",
+  "gradle/gradle-daemon-jvm.properties",
+  "app/build.gradle.kts",
+  "core/build.gradle.kts",
+]
+cache_dirs = [".gradle", ".m2", "android-sdk"]
+install_commands = [
+  ["/bin/sh", "-c", "mkdir -p \"$ANDROID_HOME/licenses\" && printf '\\n<sdk license hash>' > \"$ANDROID_HOME/licenses/android-sdk-license\""],
+  ["/bin/sh", "-c", "printf 'gradle.lifecycle.beforeProject { tasks.withType(Test).configureEach { ignoreFailures = true } }\\n' > \"$TMPDIR/ignore-test-failures.gradle\" && exec ./gradlew --no-daemon --console=plain --no-build-cache --init-script \"$TMPDIR/ignore-test-failures.gradle\" :core:testDebugUnitTest :app:assembleDebug"],
+]
+
+[setup.env]
+GRADLE_USER_HOME = "{home}/.gradle"
+ANDROID_HOME = "{home}/android-sdk"
+JAVA_TOOL_OPTIONS = "-Duser.home={home} -Djava.io.tmpdir={tmp} -XX:-UsePerfData"
+
+[verification]
+tier1_commands = [
+  ["./gradlew", "--offline", "--no-daemon", "--console=plain", "--no-build-cache", ":core:testDebugUnitTest"],
+  ["./gradlew", "--offline", "--no-daemon", "--console=plain", "--no-build-cache", ":app:assembleDebug"],
+]
+protected_paths = [".github/**", "gradle/**", "gradlew", "gradlew.bat", "**/*.gradle.kts", "**/build/**"]
+protected_existing_paths = ["*/src/*Test/**"]
+protected_package_json_keys = []
+sandbox_allow = ["localhost", "sqlite_jdbc_native_lib"]
+```
+
+- `cache_dirs` names directories directly under `$HOME`. Each one is a single name, with no `/` or `..`. The `install_commands` must fill every listed directory, or setup fails and leaves no cache. The Control Plane stores them in the deps cache entry, and each Tier 1 run gets a copy-on-write copy in its own `$HOME`, so a run never changes the cache. On APFS the checkout plus a 2.5 GB copy took about 8 s.
+- `[setup.env]` sets extra variables for every `install_commands` entry and every Tier 1 command. A value may name a path only as `{home}` or `{tmp}`, optionally followed by relative segments such as `{home}/.gradle`, and only at the start of the value or after a space, `:`, `,`, `;` or `=`. In setup they expand to the setup `$HOME` and `$TMPDIR`, and in Tier 1 to the run's `$HOME` and `$TMPDIR`. Any other `{...}`, a literal `/` outside those paths, `..`, `~`, `$`, a backtick, a backslash or a control character fails the config load. A name must match `[A-Za-z_][A-Za-z0-9_]*`. The factory's own Tier 1 variables (`PATH`, `HOME`, `TMPDIR`, `LANG`, `LC_ALL`, `TERM`, `CI`, `NO_COLOR`) are refused.
+- Java ignores `$HOME`, so `JAVA_TOOL_OPTIONS` must set `-Duser.home={home}`. Without it, setup reads and writes the owner's real `~/.gradle`, `~/.m2` and `~/.android`, and Tier 1 is denied them.
+- The deps cache key covers every file listed in `lockfiles`, plus `cache_dirs` and `[setup.env]`. It takes exact paths, not globs, so list each build file that declares dependencies. Every listed file is also locked by `DIFF_GATE`, so a work item can never edit a listed build script. Only JavaScript lockfiles (`package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `bun.lock`, `bun.lockb`) bring a `node_modules` copy.
+- List `gradle/gradle-daemon-jvm.properties` in `lockfiles` when the repo has one. It pins the daemon's JVM, so a bump must start a new cache entry. Put `**/build/**` in `protected_paths`, so a builder cannot commit stale `build/test-results/` XML for the flake rerun to read.
+- `[setup]` fails on a red command, and a flaky base test would then block every run. The init script in the example sets `ignoreFailures` on every `Test` task for setup only, so a red test still fills the caches while a resolution or compile error still fails setup. Tier 1 never sees that script.
+- `sqlite_jdbc_native_lib` lets a sandboxed process write only `sqlite-<version>-<uuid>-libsqlitejdbc.dylib` and its `.lck` file directly in the current user's macOS temp directory, the one `getconf DARWIN_USER_TEMP_DIR` prints. Profile generation fails if that directory cannot be read or overlaps `$HOME`. sqlite-jdbc extracts its native library there. A Gradle worker daemon, such as the one SQLDelight starts, gets a fixed environment and fixed JVM arguments, so neither `JAVA_TOOL_OPTIONS` nor `-Dorg.sqlite.tmpdir` reaches it.
+- When a `gradlew` or `gradle` Tier 1 command fails, the flake rerun reads Gradle's failure report. It reruns only when every failure is a test task's `There were failing tests`, each failed task is named in the command, and the JUnit XML under `<project>/build/test-results/<task>/` names at least one failing class. The rerun is the same command with `--tests <class>` after each failed task, so tasks the first run never reached still run. The value after a flag such as `-x`, `--exclude-task`, `-p` or `--console` is never read as a task. A command with `--fail-fast`, or one that already filters with `--tests`, gets no rerun.
+
+Observed on 2026-12-21 on macOS with Gradle 9.8.1 and JDK 21, by calling `ensure_base_deps_cache`, `create_tier1_checkout`, `copy_cache_dirs` and `run_tier1` directly on a Kotlin Multiplatform and Android repo. Tier 1 passed offline under the default-deny profile with `localhost` and `sqlite_jdbc_native_lib`: 1702 JUnit tests with 0 failures, and `assembleDebug` built. No Java process was denied a path under `~/.gradle`, `~/.android` or `~/.m2`. A real flaky test failed once and passed its narrowed rerun. With a probe test red, the setup command passed with the init script and failed without it.
+
+Later runs of the same calls started setup from an empty cache with the network on. Setup downloaded Gradle and the Android build tools, platform and platform tools, accepted the SDK license that the first `install_commands` entry writes, and filled a 2.4 GiB cache in about 5 minutes. In one of those runs a real base test failed during setup, and setup still passed. The Control Plane kills each setup and Tier 1 command's process group when the command exits, and that run's single-use Gradle daemon and its workers ended with their command.
+
+Not yet observed: a full `hstack run` or `hstack resume` on a Gradle repo, a holdout set on a Gradle repo, and a repo that compiles Kotlin in the Kotlin daemon rather than in-process.
+
 ## Holdout suites
 
 A holdout set is a behavioral test suite the owner writes and no Execution Worker can read. It stops a builder from fitting its code to the tests it can see. A spec opts in with `holdouts: [<name>, ...]`, a list of lowercase slugs. Without the key, briefs, PR drafts and gate events are byte for byte what they were before holdouts existed. `hstack ingest gh` writes a fixed frontmatter and never sets the key.
@@ -131,7 +187,7 @@ commands = [["python3", "-m", "pytest", "-q", "tests/hidden"]]
 `files` names each overlay path relative to the repository root, and `files/` must hold exactly those regular files, with no symlinks, no `.git/` path in any case, and no two paths or folders that collide when case is ignored. `commands` run from the checkout root. The set must sit under your home directory, which every Tier 1 sandbox denies, so Tier 1 commands that run builder code cannot read it. A set that is missing or malformed fails `hstack run` before any run is recorded or any worker starts, and the error names the set.
 
 - **Pinning.** At intake the Control Plane hashes each set (SHA-256 over the manifest bytes and every file path and its bytes, each length-prefixed) and records the hashes in the run's first transition event (`INTAKE -> BASELINE_CHECKING`, detail `holdouts`). Each holdout run reads the set into memory, re-hashes it and runs those same bytes. If the hash differs from the pin, the command stops with an error that names the set and both hashes, and the run stays in `TIER1_CHECKING`. Restore the set and run `hstack resume`; resume uses the recorded pin and never re-pins.
-- **Execution.** After every `tier1_commands` entry passes on a head, each set runs in its own fresh depth-1 checkout of that head with the `base_sha` deps cache. The checkout and its sandbox tmp sit in a new `hstack-holdout-*` folder under `<hstack_home>`, inside the home directory that every Tier 1 sandbox denies, so no other Tier 1 command can read them. The Control Plane writes the files there, never in the worker clone. Then it runs the set's commands in order under the same default-deny Tier 1 sandbox profile and environment as `tier1_commands`. Holdout commands get no flake rerun: the first command that exits non-zero or times out fails the set. The folder is deleted afterwards. A failed set is a Tier 1 failure: it costs a fix round and counts toward the circuit breaker.
+- **Execution.** After every `tier1_commands` entry passes on a head, each set runs in its own fresh depth-1 checkout of that head with the `base_sha` deps cache. The checkout and its sandbox tmp sit in a new `hstack-holdout-*` folder under `<hstack_home>`, inside the home directory that every Tier 1 sandbox denies, so no other Tier 1 command can read them. The Control Plane writes the files there, never in the worker clone. Then it runs the set's commands in order under the same default-deny Tier 1 sandbox profile and environment as `tier1_commands`, including `[setup.env]` and a fresh copy of every `cache_dirs` entry. Holdout commands get no flake rerun: the first command that exits non-zero or times out fails the set. The folder is deleted afterwards. A failed set is a Tier 1 failure: it costs a fix round and counts toward the circuit breaker.
 - **Shadow files.** If the head already has anything at an overlay path, a file or folder whose name matches an overlay path or one of its folders when case is ignored, or a symlink or file where an overlay path needs a folder, the run goes to `BLOCKED_CIRCUIT_BREAKER` with a reason that names the set but not the path. It does not get a fix round, so a builder cannot probe for hidden paths. Each file is written with `O_CREAT | O_EXCL | O_NOFOLLOW`, so the write never follows a planted link or replaces a file.
 - **Baseline.** Holdouts never run on the base commit, because they test behavior the work item adds.
 - **What workers see.** The builder's fix-round feedback says only that set `<name>` failed on `<head>`. It carries no file name, test name, count or output. The verifier learns nothing about holdouts: by the time it reviews a head every set has passed, so its brief stays unchanged. The ledger records `{"gate": "holdout", "set", "sha256", "passed"}` per set and head, and no output. The PR draft's Verification section adds one line per set, ``- Holdout set `<name>` passed at `<head>` (sha256 `<first 12 hex>`).``
@@ -142,7 +198,8 @@ Holdout commands run builder code next to the holdout files, so these gaps remai
 
 - **Harness files.** A builder that rewrites the test harness can fake a pass. List harness files such as `conftest.py`, `pytest.ini` and other test runner configs in `protected_paths`.
 - **Cross-run covert channels.** Code that runs during a holdout command can read the overlaid files. It can stash them where a later Tier 1 run of builder code fetches them and prints them into fix-round feedback. Three channels stay open. POSIX shared memory is one, because every Tier 1 profile allows `ipc-posix-shm*`. `/private/tmp` is another when the repo sets `private_tmp_write`. Loopback is the third when the repo sets `localhost`: it reaches any listener that runs at the same time, such as a Tier 1 command in another repo's run. A background child can no longer carry data from one command to a later one, because the Control Plane kills each command's process group when the command exits. A child that calls `setsid` to leave its group still can.
-- **Unobserved.** No holdout set has run live against a real repository and toolchain, and no live test has tried those covert channels.
+- **Observed.** On 2026-12-21, a holdout set ran live on a public Node/TypeScript repo with both builder drivers, `agy` and `claude`. Each builder was denied a read of the set twice, by its own permission layer and by the kernel sandbox (a `file-read-metadata` deny on the holdouts root). The set ran in Tier 1 after `tier1_commands` and passed, and its marker reached no artifact, brief, clone or ledger row. An `agy` builder ends its turn at its first permission denial, so a builder that reaches outside its workspace leaves a partial or empty diff, which the Diff Gate catches.
+- **Unobserved.** A holdout set failing inside a live run and the fix-round feedback that follows, the shadow-file block, and any live probe of the covert channels.
 
 ## Commands
 

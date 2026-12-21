@@ -15,6 +15,7 @@ from factory.clone import (
     READY_MARKER,
     CloneError,
     commit_worker_changes,
+    copy_cache_dirs,
     copy_tree_cow,
     cp_mirror_path,
     create_tier1_checkout,
@@ -721,6 +722,20 @@ def test_lockfiles_sharing_a_directory_share_one_node_modules(world: World) -> N
     assert (dest / "stack" / "node_modules" / "pkg" / "version.txt").read_text() == "v1\n"
 
 
+def test_a_bun_lockb_lockfile_brings_its_node_modules(world: World) -> None:
+    world.push_upstream("web/bun.lockb", "binary lockfile\n", "bun lockfile")
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    lockfiles = ("web/bun.lockb",)
+    setup = replace(
+        world.cfg.setup, lockfiles=lockfiles, install_commands=(("npm", "ci", "--prefix", "web"),)
+    )
+
+    cache_dir = ensure_base_deps_cache(mirror, base_sha, setup, world.toolchain)
+    dest = create_tier1_checkout(mirror, base_sha, world.tmp / "t1-bun", cache_dir, lockfiles)
+
+    assert (dest / "web" / "node_modules" / "pkg" / "version.txt").read_text() == "v1\n"
+
+
 def _credential_fill(token: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", *clone._TOKEN_HELPER, "credential", "fill"],
@@ -878,3 +893,103 @@ def test_remote_branch_sha_scrubs_token_before_truncation(world: World) -> None:
         )
     assert opaque[-15:] not in str(caught.value)
     assert "[REDACTED]" in str(caught.value)
+
+
+GRADLE_FILES = ("build.gradle.kts", "gradle/libs.versions.toml")
+TOOL_CACHE_SETUP = (
+    "/bin/sh",
+    "-c",
+    'mkdir -p "$TOOL_HOME/caches" && cp VERSION "$TOOL_HOME/caches/version.txt"'
+    ' && echo "$TOOL_OPTS" > "$TOOL_HOME/opts.txt"',
+)
+
+
+def _tool_cache_setup(world: World) -> SetupConfig:
+    world.push_upstream("build.gradle.kts", "plugins {}\n", "build script")
+    world.push_upstream("gradle/libs.versions.toml", "[versions]\nkotlin = '2.0'\n", "catalog")
+    return replace(
+        world.cfg.setup,
+        lockfiles=GRADLE_FILES,
+        install_commands=(TOOL_CACHE_SETUP,),
+        cache_dirs=(".toolhome",),
+        env=(("TOOL_HOME", "{home}/.toolhome"), ("TOOL_OPTS", "-Duser.home={home} -Dtmp={tmp}")),
+    )
+
+
+def test_cache_dirs_are_filled_by_setup_keyed_and_copied_into_a_tier1_home(
+    world: World, tmp_path: Path
+) -> None:
+    setup = _tool_cache_setup(world)
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+
+    cache_dir = ensure_base_deps_cache(mirror, base_sha, setup, world.toolchain)
+
+    assert cache_dir is not None
+    assert (cache_dir / READY_MARKER).is_file()
+    assert not list(cache_dir.rglob("node_modules"))
+    home = tmp_path / "tier1-tmp" / "home"
+    copy_cache_dirs(cache_dir, setup.cache_dirs, home)
+    assert (home / ".toolhome" / "caches" / "version.txt").read_text() == "v1\n"
+    opts = (home / ".toolhome" / "opts.txt").read_text().split()
+    setup_home = Path(opts[0].removeprefix("-Duser.home="))
+    assert setup_home.name == "home"
+    assert opts[1] == f"-Dtmp={setup_home.parent / 'tmp'}"
+    assert setup_home != Path.home()
+    assert not setup_home.exists()
+
+    copy_cache_dirs(cache_dir, setup.cache_dirs, tmp_path / "second" / "home")
+    assert (tmp_path / "second" / "home" / ".toolhome" / "caches" / "version.txt").is_file()
+    with pytest.raises(CloneError, match="already exists"):
+        copy_cache_dirs(cache_dir, setup.cache_dirs, home)
+
+
+def test_cache_key_follows_every_listed_build_file_and_the_cache_layout(world: World) -> None:
+    setup = _tool_cache_setup(world)
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    first = ensure_base_deps_cache(mirror, base_sha, setup, world.toolchain)
+    for changed in (
+        replace(setup, cache_dirs=(".toolhome", ".other")),
+        replace(setup, env=(("TOOL_HOME", "{home}/.toolhome"),)),
+    ):
+        key = lockfile_cache_key(
+            mirror,
+            base_sha,
+            changed.lockfiles,
+            install_commands=changed.install_commands,
+            cache_dirs=changed.cache_dirs,
+            env=changed.env,
+            toolchain_path=world.toolchain,
+        )
+        assert first is not None
+        assert key != first.name
+
+    world.push_upstream("gradle/libs.versions.toml", "[versions]\nkotlin = '2.1'\n", "bump")
+    _, bumped_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    bumped = ensure_base_deps_cache(mirror, bumped_sha, setup, world.toolchain)
+    assert bumped is not None
+    assert bumped != first
+    assert (bumped / "_home" / ".toolhome" / "caches" / "version.txt").is_file()
+
+
+def test_setup_fails_closed_when_a_cache_dir_is_not_filled(world: World) -> None:
+    setup = replace(_tool_cache_setup(world), cache_dirs=(".toolhome", ".missing"))
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+
+    with pytest.raises(CloneError, match=r"produced no \$HOME/\.missing"):
+        ensure_base_deps_cache(mirror, base_sha, setup, world.toolchain)
+
+    assert [p.name for p in setup.deps_cache_dir.iterdir()] == ["_npm-cache"]
+
+
+def test_copy_cache_dirs_needs_a_ready_cache_with_every_dir(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    copy_cache_dirs(None, (), home)
+    with pytest.raises(CloneError, match="marker"):
+        copy_cache_dirs(None, (".toolhome",), home)
+    cache = tmp_path / "cache"
+    (cache / "_home" / ".toolhome").mkdir(parents=True)
+    with pytest.raises(CloneError, match="marker"):
+        copy_cache_dirs(cache, (".toolhome",), home)
+    (cache / READY_MARKER).write_text("{}\n")
+    with pytest.raises(CloneError, match="not a directory"):
+        copy_cache_dirs(cache, (".toolhome", ".other"), home)

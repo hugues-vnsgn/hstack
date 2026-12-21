@@ -9,6 +9,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path, PurePosixPath
 from typing import cast
 
+from factory.gates import TIER1_ENV_KEYS
 from factory.types import (
     GITHUB_LOGIN,
     VALID_DRIVERS,
@@ -58,6 +59,12 @@ _BUDGETS_KEYS = frozenset(
     {"max_fix_rounds", "max_builder_turns", "max_builder_budget_usd", "max_worker_timeout_s"}
 )
 _SETUP_KEYS = frozenset({"deps_cache_dir", "lockfiles", "install_commands"})
+_SETUP_OPTIONAL_KEYS = frozenset({"cache_dirs", "env"})
+_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_ENV_PATH = re.compile(
+    r"(?<![^\s:,;=])\{(?:home|tmp)\}(?:/[A-Za-z0-9._+-]+)*(?![A-Za-z0-9._+/-])"
+)
+_ENV_UNSAFE = frozenset("{}/$`~\\")
 _VERIFICATION_KEYS = frozenset(
     {
         "tier1_commands",
@@ -115,11 +122,16 @@ def _table(
     return data
 
 
-def _sub_table(data: Mapping[str, object], key: str, keys: frozenset[str]) -> Mapping[str, object]:
+def _sub_table(
+    data: Mapping[str, object],
+    key: str,
+    keys: frozenset[str],
+    optional: frozenset[str] = frozenset(),
+) -> Mapping[str, object]:
     value = data[key]
     if not isinstance(value, dict):
         raise ConfigError(f"[{key}] must be a table")
-    return _table(cast(dict[str, object], value), keys, f"[{key}]")
+    return _table(cast(dict[str, object], value), keys, f"[{key}]", optional=optional)
 
 
 def _string(value: object, where: str) -> str:
@@ -256,12 +268,55 @@ def _budgets(data: Mapping[str, object]) -> BudgetsConfig:
         raise ConfigError(f"[budgets]: {exc}") from exc
 
 
+def _cache_dir(value: object, where: str) -> str:
+    text = _relative_path(value, where)
+    if "/" in text or text == ".":
+        raise ConfigError(f"{where} must be one directory name under HOME, got {text!r}")
+    return text
+
+
+def _env_value(value: object, where: str) -> str:
+    text = _string(value, where)
+    paths = list(_ENV_PATH.finditer(text))
+    rest = _ENV_PATH.sub("", text)
+    if (
+        any(".." in match[0].split("/") for match in paths)
+        or ".." in rest
+        or any(ch in _ENV_UNSAFE or not ch.isprintable() for ch in rest)
+    ):
+        raise ConfigError(
+            f"{where} may name paths only as {{home}} or {{tmp}} plus relative segments, "
+            f"got {text!r}"
+        )
+    return text
+
+
+def _env(value: object) -> tuple[tuple[str, str], ...]:
+    if not isinstance(value, dict):
+        raise ConfigError("[setup] env must be a table")
+    for name in cast(dict[str, object], value):
+        if not _ENV_NAME.fullmatch(name) or name in TIER1_ENV_KEYS:
+            raise ConfigError(f"[setup] env: {name!r} is not a settable variable name")
+    return tuple(
+        (name, _env_value(item, f"[setup] env.{name}"))
+        for name, item in cast(dict[str, object], value).items()
+    )
+
+
 def _setup(data: Mapping[str, object]) -> SetupConfig:
-    table = _sub_table(data, "setup", _SETUP_KEYS)
+    table = _sub_table(data, "setup", _SETUP_KEYS, _SETUP_OPTIONAL_KEYS)
+    install_commands = _list(table["install_commands"], "install_commands", _command)
+    cache_dirs = _list(table.get("cache_dirs", []), "cache_dirs", _cache_dir)
+    if len(set(cache_dirs)) != len(cache_dirs):
+        raise ConfigError("cache_dirs must not repeat a directory")
+    if cache_dirs and not install_commands:
+        raise ConfigError("cache_dirs requires install_commands to fill them")
     return SetupConfig(
         deps_cache_dir=_absolute_path(table["deps_cache_dir"], "deps_cache_dir"),
         lockfiles=_list(table["lockfiles"], "lockfiles", _relative_path),
-        install_commands=_list(table["install_commands"], "install_commands", _command),
+        install_commands=install_commands,
+        cache_dirs=cache_dirs,
+        env=_env(table.get("env", {})),
     )
 
 

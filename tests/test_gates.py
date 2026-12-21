@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import time
 from collections.abc import Callable, Iterator
@@ -54,11 +55,18 @@ VERIFICATION = VerificationConfig(
 )
 PRIVATE_TMP_RULE = '(allow file-write* (subpath "/private/tmp"))'
 BIN_PS_RULE = '(allow process-exec (literal "/bin/ps") (with no-sandbox))'
+USER_TMP = Path("/private/var/folders/ab/user1/T")
+SQLITE_RULE = (
+    f'(allow file-write* (regex #"^{USER_TMP}/'
+    'sqlite-[0-9.]+-[0-9a-f-]+-libsqlitejdbc\\.dylib(\\.lck)?$"))'
+)
+SQLITE_LIB = "sqlite-3.53.4.0-0f8e2c1a-77aa-4b1e-9d1c-5e2f3a4b6c7d-libsqlitejdbc.dylib"
 ALL_ALLOW: tuple[SandboxAllow, ...] = (
     "localhost",
     "tmpdir_unix_sockets",
     "private_tmp_write",
     "bin_ps_no_sandbox",
+    "sqlite_jdbc_native_lib",
 )
 TEST_BODY = "".join(f'test("case {i}", () => assert.equal({i}, {i}));\n' for i in range(20))
 PACKAGE = {"name": "app", "description": "d", "scripts": {"test": "tsx --test"}}
@@ -579,7 +587,8 @@ def _profile(home: Path, allow: tuple[SandboxAllow, ...] = ()) -> tuple[str, Pat
     tmp = home.parent / "private-tmp"
     tier1.mkdir(parents=True)
     tmp.mkdir()
-    return build_sandbox_profile(tier1, tmp, allow, home_dir=home), tier1, tmp
+    profile = build_sandbox_profile(tier1, tmp, allow, home_dir=home, darwin_temp_dir=USER_TMP)
+    return profile, tier1, tmp
 
 
 def test_profile_is_default_deny(home: Path) -> None:
@@ -607,6 +616,7 @@ def test_profile_is_default_deny(home: Path) -> None:
     assert not any("unix-socket" in line for line in lines)
     assert PRIVATE_TMP_RULE not in lines
     assert BIN_PS_RULE not in lines
+    assert SQLITE_RULE not in lines
     assert profile.endswith("\n") and not any(line != line.rstrip() for line in lines)
 
 
@@ -655,6 +665,7 @@ def test_opt_in_toggles(home: Path) -> None:
         f'(allow network-outbound (remote unix-socket (subpath "{tmp}")))',
         PRIVATE_TMP_RULE,
         BIN_PS_RULE,
+        SQLITE_RULE,
     ):
         assert rule in lines
 
@@ -666,6 +677,7 @@ def test_opt_in_toggles(home: Path) -> None:
         (("tmpdir_unix_sockets",), False, True, False, False),
         (("private_tmp_write",), False, False, True, False),
         (("bin_ps_no_sandbox",), False, False, False, True),
+        (("sqlite_jdbc_native_lib",), False, False, False, False),
     ],
 )
 def test_each_toggle_adds_only_its_rules(
@@ -682,6 +694,33 @@ def test_each_toggle_adds_only_its_rules(
     assert any("network" in line for line in lines) == (localhost or unix_socket)
     assert (PRIVATE_TMP_RULE in lines) == private_tmp
     assert (BIN_PS_RULE in lines) == bin_ps
+    assert (SQLITE_RULE in lines) == ("sqlite_jdbc_native_lib" in allow)
+
+
+def test_sqlite_rule_admits_only_this_users_temp_dir(home: Path) -> None:
+    profile, _, _ = _profile(home, ("sqlite_jdbc_native_lib",))
+    (pattern,) = re.findall(r'^\(allow file-write\* \(regex #"(.*)"\)\)$', profile, re.M)
+    paths = [
+        f"{USER_TMP}/{SQLITE_LIB}",
+        f"{USER_TMP}/{SQLITE_LIB}.lck",
+        f"/private/var/folders/ab/user2/T/{SQLITE_LIB}",
+        f"/private/var/folders/zz/user1/T/{SQLITE_LIB}",
+        f"{USER_TMP}/nested/{SQLITE_LIB}",
+        f"{USER_TMP}/other.dylib",
+    ]
+    assert [path for path in paths if re.search(pattern, path)] == paths[:2]
+
+
+@pytest.mark.parametrize("where", ["inside", "above"])
+def test_sqlite_rule_refuses_a_temp_dir_that_overlaps_home(
+    tmp_path: Path, home: Path, where: str
+) -> None:
+    tier1, tmp = tmp_path / "t1", tmp_path / "t2"
+    user_tmp = home / "T" if where == "inside" else home.parent
+    with pytest.raises(ValueError, match="home directory"):
+        build_sandbox_profile(
+            tier1, tmp, ("sqlite_jdbc_native_lib",), home_dir=home, darwin_temp_dir=user_tmp
+        )
 
 
 @pytest.mark.parametrize("bad", ['quo"te', "new\nline", "carriage\rreturn", "back\\slash"])
@@ -1257,3 +1296,270 @@ def test_run_sandboxed_command_replaces_invalid_utf8(fake_sandbox: Path, tmp_pat
         ("sh", "-c", "printf '\\377ok'"), tmp_path, tmp_path / "p", {"PATH": "/usr/bin:/bin"}, 30
     )
     assert result.stdout == "\ufffdok"
+
+
+def test_tier1_env_expands_templates_and_keeps_factory_keys(tmp_path: Path) -> None:
+    templates = (
+        ("GRADLE_USER_HOME", "{home}/.gradle"),
+        ("JAVA_TOOL_OPTIONS", "-Duser.home={home} -Djava.io.tmpdir={tmp}"),
+        ("HOME", "/elsewhere"),
+    )
+    env = build_tier1_env(Path("/usr/bin"), tmp_path, templates)
+    tmp = tmp_path.resolve()
+    assert set(env) == TIER1_ENV_KEYS | {"GRADLE_USER_HOME", "JAVA_TOOL_OPTIONS"}
+    assert env["GRADLE_USER_HOME"] == f"{tmp}/home/.gradle"
+    assert env["JAVA_TOOL_OPTIONS"] == f"-Duser.home={tmp}/home -Djava.io.tmpdir={tmp}"
+    assert env["HOME"] == f"{tmp}/home"
+
+
+def test_run_tier1_uses_the_given_tmp_dir_and_env_templates(
+    fake_sandbox: Path, tier1: Path, tmp_path: Path
+) -> None:
+    tmp = tmp_path / "scratch" / "tmp"
+    (tmp / "home" / ".gradle").mkdir(parents=True)
+    (tmp / "home" / ".gradle" / "marker").write_text("cached\n")
+    check = ("sh", "-c", 'cat "$GRADLE_USER_HOME/marker"; echo new > "$GRADLE_USER_HOME/out"')
+    result = run_tier1(
+        tier1,
+        _verification(check),
+        Path("/usr/bin"),
+        30,
+        env_templates=(("GRADLE_USER_HOME", "{home}/.gradle"),),
+        tmp_dir=tmp,
+    )
+    assert result.passed, result.summary
+    assert result.command_results[0].stdout == "cached\n"
+    assert (tmp / "home" / ".gradle" / "out").read_text() == "new\n"
+    profile_s, tmpdir_s = fake_sandbox.read_text().splitlines()[0].split("\t")
+    assert tmpdir_s == str(tmp.resolve())
+    assert not Path(profile_s).is_relative_to(tmp_path / "scratch")
+
+
+GRADLE_TEST_FAILURE = """\
+> Task :core:compileTestKotlin
+w: file://{root}/core/src/test/kotlin/com/example/cargo/ShipmentRepositoryTest.kt:12:5 Deprecated.
+
+> Task :core:testDebugUnitTest
+
+ShipmentRepositoryTest > reloadsAfterSync FAILED
+    java.lang.AssertionError at ShipmentRepositoryTest.kt:41
+
+ManifestBuilderTest > classMethod FAILED
+    java.lang.IllegalStateException at ManifestBuilderTest.kt:18
+
+5 tests completed, 2 failed
+
+> Task :core:testDebugUnitTest FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':core:testDebugUnitTest'.
+> There were failing tests. See the report at: file://{root}/core/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 14s
+"""
+
+GRADLE_TWO_FAILURES = """\
+FAILURE: Build completed with 2 failures.
+
+1: Task failed with an exception.
+-----------
+* What went wrong:
+Execution failed for task ':core:testDebugUnitTest'.
+> There were failing tests. See the report at: file://{root}/core/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+==============================================================================
+
+2: Task failed with an exception.
+-----------
+* What went wrong:
+Execution failed for task '{second}'.
+> {cause}
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+==============================================================================
+
+BUILD FAILED in 21s
+"""
+
+CORE_RESULTS = "core/build/test-results/testDebugUnitTest"
+SHIPMENT = "com.example.cargo.ShipmentRepositoryTest"
+MANIFEST = "com.example.cargo.ManifestBuilderTest"
+ROUTE = "com.example.cargo.RoutePlannerTest"
+LABEL = "com.example.labels.LabelFormatterTest"
+
+
+def _junit(failed: bool, name: str) -> str:
+    case = '<testcase name="reloadsAfterSync" classname="{0}" time="0.2">{1}</testcase>'
+    failure = '<failure message="boom" type="java.lang.AssertionError">trace</failure>'
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<testsuite name="{name}" tests="2" skipped="0" failures="{int(failed)}" errors="0">\n'
+        f"  {case.format(name, failure if failed else '')}\n"
+        f'  <testcase name="keepsOrder" classname="{name}" time="0.1"/>\n'
+        "  <system-out><![CDATA[]]></system-out>\n"
+        "</testsuite>\n"
+    )
+
+
+def _gradle_project(tier1: Path, tmp_path: Path, output: str, reports: dict[str, bool]) -> Path:
+    fixtures = tmp_path / "gradle-fixtures"
+    fixtures.mkdir()
+    for rel, failed in reports.items():
+        name = PurePosixPath(rel).name.removeprefix("TEST-").removesuffix(".xml")
+        (fixtures / rel.replace("/", "__")).write_text(_junit(failed, name))
+    (fixtures / "output.txt").write_text(output.format(root=tier1.resolve()))
+    source = tier1 / "core/src/test/kotlin/com/example/cargo/ShipmentRepositoryTest.kt"
+    source.parent.mkdir(parents=True)
+    source.write_text("class ShipmentRepositoryTest\n")
+    copies = "".join(
+        f'mkdir -p "{PurePosixPath(rel).parent}"; cp "{fixtures / rel.replace("/", "__")}" {rel}\n'
+        for rel in reports
+    )
+    return _stub(
+        tier1,
+        "gradlew",
+        'case "$*" in *--tests*) [ -e .gradle-ran ] && exit 0;; esac; touch .gradle-ran\n'
+        f'{copies}cat "{fixtures}/output.txt"; exit 1',
+    )
+
+
+def test_parse_gradle_failure_returns_the_failing_class_reports(
+    tier1: Path, tmp_path: Path
+) -> None:
+    _gradle_project(
+        tier1,
+        tmp_path,
+        GRADLE_TEST_FAILURE,
+        {
+            f"{CORE_RESULTS}/TEST-{SHIPMENT}.xml": True,
+            f"{CORE_RESULTS}/TEST-{MANIFEST}.xml": True,
+            f"{CORE_RESULTS}/TEST-{ROUTE}.xml": False,
+        },
+    )
+    subprocess.run(["./gradlew"], cwd=tier1, capture_output=True, check=False)
+    output = GRADLE_TEST_FAILURE.format(root=tier1.resolve())
+    assert parse_failed_test_files(output, tier1) == (
+        f"{CORE_RESULTS}/TEST-{MANIFEST}.xml",
+        f"{CORE_RESULTS}/TEST-{SHIPMENT}.xml",
+    )
+
+
+def test_run_tier1_reruns_failing_gradle_classes_in_their_task(
+    fake_sandbox: Path, tier1: Path, tmp_path: Path
+) -> None:
+    gradlew = _gradle_project(
+        tier1,
+        tmp_path,
+        GRADLE_TEST_FAILURE,
+        {f"{CORE_RESULTS}/TEST-{SHIPMENT}.xml": True, f"{CORE_RESULTS}/TEST-{ROUTE}.xml": False},
+    )
+    command = ("./gradlew", "--offline", ":core:testDebugUnitTest", ":app:assembleDebug")
+    result = run_tier1(tier1, _verification(command), Path("/usr/bin"), 30)
+    assert result.passed, result.summary
+    assert result.rerun_files == (f"{CORE_RESULTS}/TEST-{SHIPMENT}.xml",)
+    assert result.command_results[1].command == (
+        "./gradlew",
+        "--offline",
+        ":core:testDebugUnitTest",
+        "--tests",
+        SHIPMENT,
+        ":app:assembleDebug",
+    )
+    assert (tier1 / "rerun-args.txt").read_text().splitlines()[1] == " ".join(
+        result.command_results[1].command[1:]
+    )
+    assert "1 file(s) passed only on 1x flake rerun" in result.summary
+    assert gradlew.is_file()
+
+
+def test_run_tier1_narrows_each_failing_gradle_task(
+    fake_sandbox: Path, tier1: Path, tmp_path: Path
+) -> None:
+    output = GRADLE_TWO_FAILURES.replace(
+        "'{second}'", "':feature:labels:test' (registered by plugin 'com.example.labels')"
+    ).replace("{cause}", "There were failing tests. See the report at: file:///x/index.html")
+    _gradle_project(
+        tier1,
+        tmp_path,
+        output,
+        {
+            f"{CORE_RESULTS}/TEST-{SHIPMENT}.xml": True,
+            f"feature/labels/build/test-results/test/TEST-{LABEL}.xml": True,
+        },
+    )
+    command = ("./gradlew", "--continue", ":core:testDebugUnitTest", ":feature:labels:test")
+    result = run_tier1(tier1, _verification(command), Path("/usr/bin"), 30)
+    assert result.passed, result.summary
+    assert result.command_results[1].command == (
+        "./gradlew",
+        "--continue",
+        ":core:testDebugUnitTest",
+        "--tests",
+        SHIPMENT,
+        ":feature:labels:test",
+        "--tests",
+        LABEL,
+    )
+
+
+@pytest.mark.parametrize(
+    ("second", "cause", "command", "shipment_failed"),
+    [
+        (
+            ":app:compileDebugKotlin",
+            "Compilation error. See log for more details",
+            ("./gradlew", "--continue", ":core:testDebugUnitTest", ":app:compileDebugKotlin"),
+            True,
+        ),
+        (
+            ":core:testDebugUnitTest",
+            "Process 'Gradle Test Executor 3' finished with non-zero exit value 137",
+            ("./gradlew", ":core:testDebugUnitTest"),
+            True,
+        ),
+        (None, None, ("./gradlew", ":core:testDebugUnitTest"), False),
+        (None, None, ("./gradlew", "test"), True),
+        (None, None, ("./gradlew", "--fail-fast", ":core:testDebugUnitTest"), True),
+        (None, None, ("./gradlew", "-x", ":core:testDebugUnitTest", ":app:assembleDebug"), True),
+        (None, None, ("./gradlew", ":core:testDebugUnitTest", "--tests", SHIPMENT), True),
+        (None, None, ("./gradlew", ":core:testDebugUnitTest", f"--tests={SHIPMENT}"), True),
+    ],
+    ids=[
+        "other-task-failed",
+        "test-jvm-crashed",
+        "no-failed-xml",
+        "aggregate-task",
+        "fail-fast",
+        "excluded-task",
+        "already-filtered",
+        "already-filtered-equals",
+    ],
+)
+def test_run_tier1_refuses_unsafe_gradle_reruns(
+    fake_sandbox: Path,
+    tier1: Path,
+    tmp_path: Path,
+    second: str | None,
+    cause: str | None,
+    command: tuple[str, ...],
+    shipment_failed: bool,
+) -> None:
+    output = (
+        GRADLE_TEST_FAILURE
+        if second is None or cause is None
+        else GRADLE_TWO_FAILURES.replace("{second}", second).replace("{cause}", cause)
+    )
+    reports = {f"{CORE_RESULTS}/TEST-{SHIPMENT}.xml": shipment_failed}
+    _gradle_project(tier1, tmp_path, output, reports)
+    result = run_tier1(tier1, _verification(command), Path("/usr/bin"), 30)
+    assert not result.passed
+    assert len(result.command_results) == 1
+    assert "no flake rerun possible" in result.summary
