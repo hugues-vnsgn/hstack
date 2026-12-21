@@ -614,17 +614,17 @@
   "files": [
     {
       "path": ".antigravity-plugin/plugin.json",
-      "sha256": "2bf9c7f0a99ed63e57b88414b0193a91554996b6651407a6919274c4348df799",
+      "sha256": "9fe2e3cd699df958ca094e84b4120080ce13c1606577d081366d983933fee515",
       "mode": "100644"
     },
     {
       "path": ".claude-plugin/plugin.json",
-      "sha256": "6f30e09da31e8c1155e6c7e7335a8bb2a974b6022d783b96a960ca9dfc9a01e9",
+      "sha256": "6e90e838bad94f5ff80b1f91afbf2e3544e89beb453ab4740b204b113626b711",
       "mode": "100644"
     },
     {
       "path": ".cursor-plugin/plugin.json",
-      "sha256": "5aedb5fb06a09b233ed8be0e58d4748b9403ae034ff649cb8fa5bd799263ee50",
+      "sha256": "53e54c204cd3b00b6607cc0d0f556fafcbea4a0f837d68b3167ee26c3fd43c48",
       "mode": "100644"
     },
     {
