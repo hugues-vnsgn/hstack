@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +11,8 @@ from rig import PR_URL, TOKEN, Rig, StubBuilder, StubVerifier, edit, make_rig, r
 from factory import cli, engine, sandbox
 from factory.cli import main
 from factory.engine import run_work_item
-from factory.types import RunState
+from factory.store import utc_now
+from factory.types import RunRecord, RunState
 
 GOOD = ("src/app.txt", "hello world\n")
 
@@ -140,7 +142,89 @@ def test_a_blocked_run_exits_one_and_names_the_blocker(
     shown = capsys.readouterr().out
     assert "state       FAILED_WORKER\n" in shown
     assert "blocker     builder left no diff\n" in shown
-    assert "next " not in shown
+    assert "next        this run is final." in shown
+    assert "hstack resume" not in shown
+
+
+FINAL = "this run is final. "
+NEXT_STEPS = {
+    RunState.BLOCKED_BASELINE: FINAL + "Read the blocker, make Tier 1 green on main "
+    '(see "Fix a red base" in docs/FACTORY.md), then hstack run {spec}',
+    RunState.BLOCKED_BUILDER_QUOTA: "hstack resume {run_id}",
+    RunState.BLOCKED_DIFF_GATE: FINAL + "Read the blocker for each broken rule and path, "
+    "and the builder attempts in {attempts}. Narrow the work item, then hstack run {spec}",
+    RunState.BLOCKED_CIRCUIT_BREAKER: FINAL + "Read the blocker and the attempts in "
+    "{attempts}. Split or clarify the work item, then hstack run {spec}",
+    RunState.BLOCKED_VERIFIER_UNAVAILABLE: "hstack resume {run_id} (owner only: "
+    'hstack override-verifier {run_id} --sha {head_sha} --reason "<text>")',
+    RunState.BLOCKED_PR_DRIFTED: FINAL + "The PR head no longer matches head_sha, so "
+    "hstack merge refuses it. Read the blocker and check the PR on GitHub. For more "
+    "changes, write a new work item and hstack run it",
+    RunState.FAILED_WORKER: FINAL + "Read the blocker and the builder attempt in "
+    "{attempts}. Fix the cause, then hstack run {spec}",
+    RunState.ABORTED: FINAL + "Its PR was closed without merging. To try again, "
+    "hstack run {spec}",
+}
+RESUMABLE = {RunState.BLOCKED_BUILDER_QUOTA, RunState.BLOCKED_VERIFIER_UNAVAILABLE}
+
+
+@pytest.mark.parametrize("state", sorted(NEXT_STEPS))
+def test_status_names_the_true_next_step_for_each_stopped_state(
+    rig: Rig, state: RunState, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run_id = f"stop-{state.lower().replace('_', '-')}"
+    now = utc_now()
+    rig.store.create_run(
+        RunRecord(
+            run_id=run_id,
+            work_item_id="wi-1",
+            repo_id="widgets",
+            spec_path=str(rig.spec()),
+            spec_sha256="a" * 64,
+            base_branch="main",
+            base_sha="1" * 40,
+            branch_name="hstack/wi-1-stop",
+            clone_path=str(rig.home / "work" / run_id),
+            head_sha="2" * 40,
+            builder_vendor="anthropic",
+            verifier_vendor="google",
+            state=state,
+            block_reason="stopped",
+            pending_action=None,
+            fix_rounds_used=0,
+            override_sha=None,
+            pr_number=42,
+            pr_url=PR_URL,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+    home = str(rig.home)
+    assert run_cli("status", run_id, "--home", home) == 0
+    hint = NEXT_STEPS[state].format(
+        run_id=run_id,
+        head_sha="2" * 40,
+        spec=rig.spec(),
+        attempts=f"{rig.home}/runs/{run_id}/attempts/",
+    )
+    shown = capsys.readouterr().out
+    assert f"next        {hint}\n" in shown
+    (next_line,) = [line for line in shown.splitlines() if line.startswith("next ")]
+    assert ("override-verifier" in next_line) == ("owner only:" in next_line)
+
+    if state in RESUMABLE:
+        assert hint.startswith(f"hstack resume {run_id}")
+    else:
+        assert "hstack resume" not in hint
+        assert run_cli("resume", run_id, "--home", home) == 1
+        assert "non-resumable" in capsys.readouterr().err
+
+
+def test_version_prints_the_package_version(capsys: pytest.CaptureFixture[str]) -> None:
+    pyproject = Path(__file__).resolve().parent.parent / "pyproject.toml"
+    declared = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["version"]
+    assert main(["--version"]) == 0
+    assert capsys.readouterr().out == f"hstack {declared}\n"
 
 
 def test_runtime_errors_exit_one_with_a_message(
