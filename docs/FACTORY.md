@@ -1,6 +1,6 @@
 # hStack AI Software Factory (`0.1.0`)
 
-The hStack AI Software Factory (`factory/`) is a stdlib-only Python Control Plane that turns a Markdown work item spec into a verified, human-approved pull request and squash merge. The legacy 0.5.x agent workflow plugin lives on branch `legacy/0.5` (cut from `v0.5.18`, `907f408`).
+The hStack AI Software Factory (`factory/`) is a stdlib-only Python Control Plane that turns a Markdown work item spec into a verified, human-approved pull request and squash merge. The hStack skills ship from `plugin/` in the same repository, on their own release line. [Get hStack](../README.md#get-hstack) installs both.
 
 ## Requirements
 
@@ -108,7 +108,7 @@ Fix the type errors that make `npm run typecheck` fail on `main`.
 - On `base_sha`, a listed command may pass or fail. A listed failure gets no flake rerun and does not stop the baseline, so every later command still runs. Every unlisted command must still pass.
 - When a listed command fails on `base_sha`, the `baseline_tier1` gate event records it under `allowed_failures` with its redacted output tail. The builder brief and the verifier brief name the command and show that tail under `## Red base checks`. The PR draft `## Verification` section names the red base commands and states that every Tier 1 command passed on the head.
 - With nothing listed, the briefs, the PR draft, and the `baseline_tier1` gate event are unchanged.
-- `hstack resume` and `hstack override-verifier` reload the recorded base failures from the `baseline_tier1` gate event for a run past the baseline. They never rerun baseline Tier 1.
+- `hstack resume` and the owner's `hstack override-verifier` reload the recorded base failures from the `baseline_tier1` gate event for a run past the baseline. They never rerun baseline Tier 1.
 - The list applies only to `base_sha`. On every builder head, Tier 1 is unchanged. Every configured command must pass, flake reruns included. A head that is still red gets a fix round or stops at the circuit breaker.
 - `hstack ingest gh` writes fixed frontmatter, so an issue can never set `allowed_failing_base_commands` or `allowed_protected_paths`.
 
@@ -193,7 +193,7 @@ commands = [["python3", "-m", "pytest", "-q", "tests/hidden"]]
 - **Shadow files.** If the head already has anything at an overlay path, a file or folder whose name matches an overlay path or one of its folders when case is ignored, or a symlink or file where an overlay path needs a folder, the run goes to `BLOCKED_CIRCUIT_BREAKER` with a reason that names the set but not the path. It does not get a fix round, so a builder cannot probe for hidden paths. Each file is written with `O_CREAT | O_EXCL | O_NOFOLLOW`, so the write never follows a planted link or replaces a file.
 - **Baseline.** Holdouts never run on the base commit, because they test behavior the work item adds.
 - **What workers see.** The builder's fix-round feedback says only that set `<name>` failed on `<head>`. It carries no file name, test name, count or output. The verifier learns nothing about holdouts: by the time it reviews a head every set has passed, so its brief stays unchanged. The ledger records `{"gate": "holdout", "set", "sha256", "passed"}` per set and head, and no output. The PR draft's Verification section adds one line per set, ``- Holdout set `<name>` passed at `<head>` (sha256 `<first 12 hex>`).``
-- **Override.** `hstack override-verifier` refuses a run with holdouts unless, for every pinned set, the latest holdout result at that head passed with the pinned hash.
+- **Override.** `hstack override-verifier`, the owner's command, refuses a run with holdouts unless, for every pinned set, the latest holdout result at that head passed with the pinned hash.
 - **Worker sandboxes.** No worker profile grants a read under `<hstack_home>/holdouts/`. Each allows only its own clone under `work/` and its attempt directories under `runs/`, plus ancestor metadata.
 
 Holdout commands run builder code next to the holdout files, so these gaps remain:
@@ -212,13 +212,13 @@ Only `BLOCKED_BUILDER_QUOTA` and `BLOCKED_VERIFIER_UNAVAILABLE` have a way out. 
 
 | State | What it means | Where to look | Next step |
 |---|---|---|---|
-| `BLOCKED_BASELINE` | `[setup]` failed on the base, or a Tier 1 command was red on `base_sha`. No builder ran. | The blocker. The run has no attempts. | Final. If `[setup]` failed, fix that command. If Tier 1 was red, make it green on the base branch, as [Fix a red base](#fix-a-red-base) describes. Then `hstack run <spec.md>`. |
+| `BLOCKED_BASELINE` | `[setup]` failed on the base, or a Tier 1 command was red on `base_sha`. No builder ran. | The blocker. The run has no attempts. | Final. If `[setup]` failed, fix that command. If Tier 1 was red, make it green on the base branch, or use [Fix a red base](#fix-a-red-base). Then `hstack run <spec.md>`. |
 | `BLOCKED_BUILDER_QUOTA` | The builder reported its quota exhausted or its turn blocked. | The blocker and the builder attempt. | `hstack resume <run_id>`. Resume moves the run back to `EXECUTING` and starts the builder again. |
 | `BLOCKED_DIFF_GATE` | The builder's diff broke a Diff Gate rule, such as an edit to a protected path. | The blocker lists each rule and path. Read the builder attempts. | Final. Narrow the work item. For a protected-path rule, you can instead list an intended path in `allowed_protected_paths`. A lockfile change always fails. Then `hstack run <spec.md>`. |
 | `BLOCKED_CIRCUIT_BREAKER` | The builder hit its budget or timed out, a fix round made no new commit, Tier 1 or a holdout set or Tier 3 stayed red after `max_fix_rounds`, or the head shadowed a holdout path. | The blocker and every attempt. | Final. Split or clarify the work item, or raise `[budgets]` in the repo config if the builder ran out of budget or time, then `hstack run <spec.md>`. |
 | `BLOCKED_VERIFIER_UNAVAILABLE` | The Tier 3 verifier returned no verdict. | The blocker and the verifier attempt. | `hstack resume <run_id>` moves the run back to `TIER3_REVIEWING` and asks the verifier again. Owner only: `hstack override-verifier <run_id> --sha <head_sha> --reason "<text>"` moves the run to `VERIFIED` with a human reason. |
 | `BLOCKED_PR_DRIFTED` | `hstack merge` or `hstack resume` found that the PR head on GitHub no longer matches the run's `head_sha`. This holds even when the PR was merged. | The blocker names both commits. The `pr` line links the PR. | Final. `hstack merge` refuses the run. Check the PR on GitHub. For more changes, write a new work item and run it with `hstack run`. |
-| `FAILED_WORKER` | A builder attempt failed or was denied, or the first attempt left no diff. | The blocker and the last builder attempt. | Final. Fix the cause, then `hstack run <spec.md>`. |
+| `FAILED_WORKER` | A builder attempt failed or was denied, or an attempt before any fix round left no diff. | The blocker and the last builder attempt. | Final. Fix the cause, then `hstack run <spec.md>`. |
 | `ABORTED` | `hstack merge` or `hstack resume` found the PR closed without a merge. | The blocker names the PR. | Final. To try again, `hstack run <spec.md>`. |
 
 Only the owner runs `hstack override-verifier`. A builder or coding agent never runs it.
@@ -236,7 +236,7 @@ All eight commands accept `--home <dir>` before or after the subcommand (default
 - `hstack status [<run_id>]` lists runs newest-first or prints one run's state, head SHA, PR link, attempts, draft title, and next command. Existing M1 `runs/*/status.json` files auto-import idempotently into `~/.hstack/ledger.db`.
 - `hstack publish <run_id> --sha <head_sha>` verifies preconditions, brackets `git push` and `gh pr create` with persisted `pending_action` intents, and transitions `VERIFIED -> PR_OPENED`.
 - `hstack resume <run_id>` reaps any orphaned worker process group, reconciles pending `push`, `pr_create`, or `pr_merge` actions against GitHub (`git ls-remote`, `gh pr list --state=all`, `gh pr view`), reconciles `PR_OPENED` drift, merges, or closes, and resumes quota-blocked, verifier-unavailable, or mid-run crashed states.
-- `hstack override-verifier <run_id> --sha <head_sha> --reason <text>` records a single-line human override when a run is `BLOCKED_VERIFIER_UNAVAILABLE`, verifies pinned `spec_sha256`, writes an override PR draft, and transitions the run to `VERIFIED` with `override_sha` set.
+- `hstack override-verifier <run_id> --sha <head_sha> --reason <text>` is the owner's command. A builder or coding agent never runs it. It records a single-line human override when a run is `BLOCKED_VERIFIER_UNAVAILABLE`, verifies pinned `spec_sha256`, writes an override PR draft, and transitions the run to `VERIFIED` with `override_sha` set.
 - `hstack merge <run_id> --sha <head_sha>` requires `PR_OPENED`, a passing Tier-3 verdict or matching `override_sha`, matching live `headRefOid` (transitioning to `BLOCKED_PR_DRIFTED` on mismatch, even if already merged), passing `gh pr checks`, and runs `gh pr merge --squash --match-head-commit=<head_sha>`.
 
 ## Isolation and safety properties
@@ -264,15 +264,20 @@ In the full Gradle run on 2026-12-21, the sandbox denied the `claude` builder re
 
 ## Releasing
 
-Maintainers trigger `.github/workflows/release.yml` manually on `main` with a `version` input such as `0.1.0` or `0.1.0-beta.2`. The workflow verifies `pyproject.toml` matches the requested version (accepting the PEP 440 equivalent for `alpha`, `beta`, and `rc` prereleases), checks `docs/RELEASE-factory-<version>.md` exists and is non-empty, confirms tag `factory-v<version>` does not exist, creates and pushes the annotated tag, and publishes the GitHub release.
+One repository publishes two release lines. Maintainers trigger `.github/workflows/release.yml` manually on `main` with two inputs. `line` is `skills` or `factory`, and `version` is the version to release. `scripts/release_check.py` checks the chosen line before the workflow tags anything.
+
+- **`line: skills`** releases `plugin/` under tag prefix `v`. It checks that the seven version fields in the five plugin and marketplace manifests equal `version`, that `docs/RELEASE-<version>.md` exists and is non-empty, and that tag `v<version>` does not exist on `origin`. It pushes the annotated tag `v<version>` and publishes the release with `--latest=false`, so the factory release keeps GitHub's latest label.
+- **`line: factory`** releases `factory/` under tag prefix `factory-v`. It checks that `pyproject.toml` matches `version`, accepting the PEP 440 equivalent for `alpha`, `beta`, and `rc` prereleases such as `0.1.0-beta.2`. It also checks that `docs/RELEASE-factory-<version>.md` exists and is non-empty, and that tag `factory-v<version>` does not exist on `origin`. It pushes the annotated tag `factory-v<version>` and publishes the release.
+
+Unobserved: the workflow has not run on GitHub since it gained the `line` input.
 
 ## Known limits
 
 - Tier-1 and worker sandboxing require macOS `sandbox-exec`. Off macOS every worker spawn fails closed with `could not start`. Linux is tested for Control Plane logic, SQLite, git, and `gh` integration, not sandboxing.
-- `hstack resume` was observed live only on an open PR, on 2026-12-20. It checked the PR against GitHub and left the run in `PR_OPENED`, and `hstack merge` then merged it. Its other paths are covered by tests but unobserved live. A PR merged or closed outside the factory moves the run from `PR_OPENED` to `MERGED` or `ABORTED`. A PR whose head moved blocks the run in `BLOCKED_PR_DRIFTED`. Resume also reconciles a push, PR create or merge that a crash cut off, and resumes a quota-blocked, verifier-unavailable or crashed run. `hstack override-verifier` is unobserved live.
+- `hstack resume` was observed live only on an open PR, on 2026-12-20. It checked the PR against GitHub and left the run in `PR_OPENED`, and `hstack merge` then merged it. Its other paths are covered by tests but unobserved live. A PR merged or closed outside the factory moves the run from `PR_OPENED` to `MERGED` or `ABORTED`. A PR whose head moved blocks the run in `BLOCKED_PR_DRIFTED`. Resume also reconciles a push, PR create or merge that a crash cut off, and resumes a quota-blocked, verifier-unavailable or crashed run. `hstack override-verifier`, the owner's command, is unobserved live.
 - Live `hstack merge` on a pull request with no check runs and no commit statuses is unobserved. A pull request whose only checks were commit statuses was observed on 2026-12-21, as the Gradle section describes.
 - Since `factory-v0.1.0`, main has added `hstack ingest gh`, the worker sandbox, work items that fix a red base, holdout suites, Gradle and Android repos, and fetching every run's base over GitHub HTTPS with the forge token. Beyond `jev-ios-bridge`, runs have reached `VERIFIED` on a private web repo with a red base and on a private Kotlin Multiplatform and Android repo.
 - `auto_merge` (L5) is held until 20 clean L4 merges, per ADR-0001.
 - No `anti_ouroboros` toggle ships, per ADR-0007, and a repo config that sets the key is refused.
-- A `skill-pack/` is held until a run fails in a way that no lint, type check, test or Control Plane step can fix, per ADR-0007.
+- The hStack skills ship from `plugin/` on the skills release line. Guides that a run hands to a builder or verifier are deferred, and no builder or verifier brief copies skill text.
 - Additional drivers are held by owner ruling until a run needs one.

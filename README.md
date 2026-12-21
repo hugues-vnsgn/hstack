@@ -1,19 +1,72 @@
 # hStack AI Software Factory
 
-> **Looking for the legacy 0.5.x plugin?** It lives on branch `legacy/0.5` (cut from `v0.5.18`, `907f408`) with all skills, manifests, adapters, and historical release notes. Historical `docs/RELEASE-0.*.md` files remain on `main` for older GitHub release links.
+hStack ships two parts from this repository, each on its own release line.
 
-hStack (`0.1.0`) is a stdlib-only Python Control Plane under `factory/`. It turns a Markdown work item spec into a verified, human-approved pull request and squash merge.
+- **The skills.** `plugin/` holds 67 skills and two agents for Claude Code, Codex, Cursor and Google Antigravity. The `hugues-mode` skill matches each coding task to a playbook, such as Bug fix or Feature, and ends the task in evidence you can check. Skills releases tag `v<version>`.
+- **The factory.** `factory/` is a stdlib-only Python Control Plane that installs the `hstack` command. It turns a Markdown work item spec into a verified, human-approved pull request and squash merge. Factory releases tag `factory-v<version>`, and the latest is `factory-v0.1.0`.
 
-## Requirements
+The Factory run playbook in `hugues-mode` joins the two parts. With it, a coding agent drives one factory work item from spec to merge, and the owner approves each write, publish and merge.
+
+Branch `legacy/0.5` is frozen at 0.5.18 as history and takes no new commits. The `docs/RELEASE-0.*.md` files on `main` are the release notes of the skills line.
+
+## Get hStack
+
+Install the skills in each host you use, such as Claude Code or Codex. Install the factory to run work items with `hstack`. The Factory run playbook needs both.
+
+### Install the skills
+
+Pin each host to a release tag. A host that follows `main` with no ref gets skills changes that no release has checked. Each command carries a label. Observed means that it ran on the maintainer's Mac. Every command that names `v0.6.0` is unobserved until that tag exists.
+
+#### Claude Code
+
+Add the pinned marketplace, then install the plugin. Unobserved.
+
+```sh
+claude plugin marketplace add hugues-vnsgn/hstack#v0.6.0
+claude plugin install hstack@hstack
+```
+
+If an `hstack` marketplace is already configured, run `claude plugin marketplace remove hstack` first. Claude Code's documentation says that removing a marketplace uninstalls its plugins, so run both commands above after the remove. Then restart Claude Code and start a new session. Unobserved.
+
+#### Codex
+
+Add the pinned marketplace, then add the plugin. Unobserved.
+
+```sh
+codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.6.0
+codex plugin add hstack@hstack
+```
+
+Keep the `--ref`. A Codex marketplace entry without a ref follows `main`. If an `hstack` entry exists, run `codex plugin marketplace remove hstack` first, then both commands above. Unobserved with `v0.6.0`.
+
+#### Google Antigravity
+
+Install the release from GitHub. Unobserved.
+
+```sh
+agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.6.0/plugin
+```
+
+If `agy plugin list` shows `hstack`, run `agy plugin uninstall hstack` before the install. Whether an install from GitHub replaces an installed copy is unobserved. After the install, `agy plugin list` must show `hstack` at 0.6.0 with `Source: antigravity`. Unobserved. To install from a checkout instead, follow [the plugin README](plugin/README.md#install).
+
+#### Cursor
+
+Cursor loads hStack from the Claude Code install. Install the skills for Claude Code, then reload the Cursor window. Observed with 0.5.8 on 2026-11-01, unobserved with 0.6.0.
+
+### Install the factory
+
+Install the factory from a checkout of `main`. The Factory run playbook uses `hstack ingest gh`, holdout sets and the `next` line that `hstack status` prints for a blocked run. All three are on `main`, and `factory-v0.1.0` has none of them.
+
+#### Requirements
 
 - Python 3.13 or newer and `uv`.
 - macOS with `/usr/bin/sandbox-exec` for Tier-1 execution. Linux runs static checks and unit tests, and `hstack doctor` reports a failure when `sandbox-exec` is absent.
 - Authenticated `agy` CLI (builder and verifier) and/or `claude` CLI (builder).
 - Authenticated `gh` CLI for the target GitHub forge account.
 
-## Install
+#### Install
 
-Install from a checkout into a virtual environment outside the repository:
+Install into a virtual environment outside the repository. Observed on 2026-12-21 on macOS with uv 0.13.9 and Python 3.15.2, with the environment in a scratch folder.
 
 ```bash
 export UV_PROJECT_ENVIRONMENT="${XDG_CACHE_HOME:-$HOME/.cache}/hstack-factory-venv"
@@ -21,7 +74,7 @@ uv sync --locked --no-dev
 uv run --locked --no-dev hstack --help
 ```
 
-Or install the `hstack` command globally as a `uv` tool:
+Or install the `hstack` command globally as a `uv` tool. Observed the same day, with the uv tool and bin folders in a scratch folder.
 
 ```bash
 uv tool install .
@@ -94,15 +147,16 @@ hstack merge <run_id> --sha <head_sha>
 
 ## Commands
 
-All seven commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
+All eight commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
 
 - `hstack doctor [--repo <repo_id>]` checks repo configs, required CLIs (`claude` and/or `agy`), `agy` quota groups, `gh auth token --user <forge_account>`, macOS `sandbox-exec`, and SQLite ledger health.
 - `hstack run <spec.md>` runs `INTAKE -> BASELINE_CHECKING -> EXECUTING -> DIFF_GATE -> TIER1_CHECKING -> TIER3_REVIEWING -> VERIFIED` in a fresh clone and sandboxed depth-1 checkout, then stops locally without pushing.
 - `hstack status [<run_id>]` lists runs newest-first or prints one run's state, head SHA, PR link, attempts, draft title, and next command.
 - `hstack publish <run_id> --sha <head_sha>` verifies preconditions, brackets `git push` and `gh pr create` with persisted `pending_action` intents, and transitions `VERIFIED -> PR_OPENED`.
 - `hstack resume <run_id>` reaps orphaned worker process groups, reconciles pending `push`, `pr_create`, or `pr_merge` actions against GitHub, reconciles `PR_OPENED` drift, merges, or closes, and resumes eligible blocked or crashed runs.
-- `hstack override-verifier <run_id> --sha <head_sha> --reason <text>` records a single-line human override when a run is `BLOCKED_VERIFIER_UNAVAILABLE`, verifies pinned `spec_sha256`, writes an override PR draft, and transitions the run to `VERIFIED`.
+- `hstack override-verifier <run_id> --sha <head_sha> --reason <text>` is the owner's command. A builder or coding agent never runs it. It records a single-line human override when a run is `BLOCKED_VERIFIER_UNAVAILABLE`, verifies pinned `spec_sha256`, writes an override PR draft, and transitions the run to `VERIFIED`.
 - `hstack merge <run_id> --sha <head_sha>` requires `PR_OPENED`, a passing Tier-3 verdict or matching `override_sha`, matching live `headRefOid`, and passing `gh pr checks`, then runs `gh pr merge --squash --match-head-commit=<head_sha>`.
+- `hstack ingest gh <repo_id> <issue_number> [--refresh]` fetches one GitHub issue from the configured repo's `origin`, checks the intake trust gate, writes a work item spec under `<hstack_home>/specs/<repo_id>/`, and prints its path.
 
 ## Security and isolation invariants
 
