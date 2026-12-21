@@ -2,6 +2,8 @@
 
 **You own the merge frontier. Declare a mode, clear one PR at a time, stop where the human's call begins.**
 
+A PR that `hstack publish` opened lands only through `hstack merge`; see **Factory run**.
+
 - Declare the mode in your first line, before any poll. Modes: `drive` loops to merge-ready, `threads-only` touches only review threads, `check` is one status pass and a report.
 - Use `gh` by default, or `origin pr` when Origin's CLI resolves the repository. Never require Graphite (`gt`). On GitHub, status comes from the mode's watcher at `scripts/watch-pr/watch-pr`. In `check` mode pass `--status-only`. When the consumer's rules name required status contexts, pass each with `--require-context <name>`, where a trailing `/` matches a prefix, so a context not yet posted on the head reads as pending. The watcher covers GitHub only. On Origin, use `origin pr view <pr> --checks` and `origin pr checks <pr> --watch`.
 - Never rebase, retarget, or force-push. Report a conflict or a stale base with the branch that needs the rebase, and stop.
