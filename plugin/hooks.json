@@ -1,0 +1,11 @@
+{
+  "hstack": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "sh ./hooks/host-detect.sh antigravity",
+        "timeout": 10
+      }
+    ]
+  }
+}
