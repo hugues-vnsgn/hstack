@@ -1039,17 +1039,17 @@
     },
     {
       "path": "skills/hugues-mode/playbooks/autopilot-full.md",
-      "sha256": "ee568be8ff2217f06e618d2ad95c9c7d1ca63198558b2b3b77492141d166e2f3",
+      "sha256": "ab5fa66b1324d0d937396c51e0c7058255901c1669c648ce1783b2d5898da0c2",
       "mode": "100644"
     },
     {
       "path": "skills/hugues-mode/playbooks/autopilot-stack.md",
-      "sha256": "5608be7fe7326537bee35e4766a503e9809c8862f7906862ddc7e334642af74f",
+      "sha256": "c9824266fd67f253b3f6042d27c92e4d71ddd0f9a0bfce5b586386db206e3ad1",
       "mode": "100644"
     },
     {
       "path": "skills/hugues-mode/playbooks/babysit.md",
-      "sha256": "c61b999d4f5fcf85f68f05653e601454f417aef379286f89bbf2da6318ea59ba",
+      "sha256": "cf649d990626f2c64510114bcf7198a10a3c9447863f0da839e563c900d3c033",
       "mode": "100644"
     },
     {
@@ -1074,7 +1074,7 @@
     },
     {
       "path": "skills/hugues-mode/playbooks/factory-run.md",
-      "sha256": "0b2848b5d0077b43845a27aa19171e540644bc001db8d946eb14d853ff9aeac2",
+      "sha256": "d00b21abe16c85fafbc0aecaee238619cbf136714a9259161b1d22c5f38d5b41",
       "mode": "100644"
     },
     {
@@ -1109,7 +1109,7 @@
     },
     {
       "path": "skills/hugues-mode/playbooks/opening-a-pr.md",
-      "sha256": "d5bcd3491a3c452bb8a8b6b51263538b99d0bada733414b8a79ac5cdfaae4ffc",
+      "sha256": "aed6bf6af88a24476fa1d20923759953bd8a159c83d737cd67cf1809b6928873",
       "mode": "100644"
     },
     {
@@ -1144,7 +1144,7 @@
     },
     {
       "path": "skills/hugues-mode/playbooks/shipping.md",
-      "sha256": "4c4080eb94649514cb2db8435349b3d2de144dd2d327fd71f4ec07e2c84fd480",
+      "sha256": "18a09a2cd0a586eba78cff5c7a9eaf38bbaee75b66f1edfc686721776c4fac66",
       "mode": "100644"
     },
     {

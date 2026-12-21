@@ -2,7 +2,7 @@
 
 Invoked at the end of every other playbook.
 
-A PR that `hstack publish` opened lands only through `hstack merge`; see **Factory run**.
+Never drive, push to, rebase, retarget or merge a PR that `hstack publish` opened. It lands only through `hstack merge`. See **Factory run**.
 
 Work from a git worktree off trunk, and keep unrelated work out of it. Rebase into small, landable commits. Run `/deslop` over the diff before commit.
 
