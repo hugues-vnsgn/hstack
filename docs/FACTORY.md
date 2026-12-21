@@ -196,7 +196,8 @@ Holdout commands run builder code next to the holdout files, so these gaps remai
 
 - **Harness files.** A builder that rewrites the test harness can fake a pass. List harness files such as `conftest.py`, `pytest.ini` and other test runner configs in `protected_paths`.
 - **Cross-run covert channels.** Code that runs during a holdout command can read the overlaid files. It can stash them where a later Tier 1 run of builder code fetches them and prints them into fix-round feedback. Three channels stay open. POSIX shared memory is one, because every Tier 1 profile allows `ipc-posix-shm*`. `/private/tmp` is another when the repo sets `private_tmp_write`. Loopback is the third when the repo sets `localhost`: it reaches any listener that runs at the same time, such as a Tier 1 command in another repo's run. A background child can no longer carry data from one command to a later one, because the Control Plane kills each command's process group when the command exits. A child that calls `setsid` to leave its group still can.
-- **Unobserved.** No holdout set has run live against a real repository and toolchain, and no live test has tried those covert channels.
+- **Observed.** On 2026-12-21, a holdout set ran live on a public Node/TypeScript repo with both builder drivers, `agy` and `claude`. Each builder was denied a read of the set twice, by its own permission layer and by the kernel sandbox (a `file-read-metadata` deny on the holdouts root). The set ran in Tier 1 after `tier1_commands` and passed, and its marker reached no artifact, brief, clone or ledger row. An `agy` builder ends its turn at its first permission denial, so a builder that reaches outside its workspace leaves a partial or empty diff, which the Diff Gate catches.
+- **Unobserved.** A holdout set failing inside a live run and the fix-round feedback that follows, the shadow-file block, and any live probe of the covert channels.
 
 ## Commands
 
