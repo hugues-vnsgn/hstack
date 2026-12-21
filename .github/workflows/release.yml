@@ -36,7 +36,7 @@ jobs:
           fetch-depth: 0
       - name: Check the version, manifests, release notes and tag
         id: check
-        run: python3 scripts/release_check.py "$LINE" "$VERSION" --tags-from-git >> "$GITHUB_OUTPUT"
+        run: python3 scripts/release_check.py --tags-from-git -- "$LINE" "$VERSION" >> "$GITHUB_OUTPUT"
       - name: Tag main and publish the release
         env:
           TAG: ${{ steps.check.outputs.tag }}

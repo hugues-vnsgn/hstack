@@ -115,7 +115,7 @@ def check(line_name: LineName, version: str, root: Path, tag_exists: TagExists) 
     accepted = _accepted(line, version)
     for field in line.fields:
         actual = _read(root, field)
-        if actual not in accepted:
+        if not isinstance(actual, str) or actual not in accepted:
             failures.append(Failure("version", field.label, f"is {actual!r}, expected {version!r}"))
     notes = root / line.notes.format(version=version)
     if not notes.is_file() or notes.stat().st_size == 0:
@@ -151,7 +151,7 @@ def tags_on_origin(root: Path) -> TagExists:
     return exists
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("line", choices=list(LINES))
     parser.add_argument("version")
@@ -163,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     try:
-        failures = check(args.line, args.version, ROOT, tags_on_origin(ROOT))
+        failures = check(args.line, args.version, root, tags_on_origin(root))
     except RuntimeError as exc:
         print(exc, file=sys.stderr)
         return 1
