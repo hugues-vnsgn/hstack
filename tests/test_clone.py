@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
+from rig import auth_probe
 
 from factory import clone
 from factory.clone import (
@@ -753,6 +754,51 @@ def test_token_helper_returns_the_token_verbatim(token: str) -> None:
     assert proc.stdout == (
         f"protocol=https\nhost=github.com\nusername=x-access-token\npassword={token}\n"
     )
+
+
+@pytest.mark.parametrize(
+    ("protocol", "host"),
+    [("https", "evil.example"), ("https", "github.com.evil.example"), ("http", "github.com")],
+)
+def test_token_helper_offers_nothing_to_a_host_other_than_github(protocol: str, host: str) -> None:
+    proc = subprocess.run(
+        ["git", *clone._TOKEN_HELPER, "credential", "fill"],
+        input=f"protocol={protocol}\nhost={host}\n\n",
+        env={**_env(), "GH_TOKEN": "ghp_scoped_secret"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode != 0
+    assert "ghp_scoped_secret" not in proc.stdout + proc.stderr
+
+
+def test_git_never_sends_the_forge_token_to_a_host_other_than_github(world: World) -> None:
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    token = "ghp_scoped_secret"
+    with auth_probe() as (url, seen):
+        with pytest.raises(CloneError):
+            fetch_base_sha(
+                world.cfg, "main", hstack_home=world.home, forge_token=token, remote_url=url
+            )
+        with pytest.raises(CloneError):
+            remote_branch_sha(mirror, BRANCH, url, token)
+        with pytest.raises(CloneError):
+            push_branch(mirror, base_sha, BRANCH, url, token)
+    assert len(seen) >= 3
+    assert [request for request in seen if "authorization:" in request.lower()] == []
+
+
+def test_git_ignores_the_operators_netrc(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    mirror, _ = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    ambient = world.tmp / "ambient-home"
+    write(ambient, ".netrc", "machine 127.0.0.1 login ambient password netrc_secret\n")
+    (ambient / ".netrc").chmod(0o600)
+    monkeypatch.setenv("HOME", str(ambient))
+    with auth_probe() as (url, seen), pytest.raises(CloneError):
+        remote_branch_sha(mirror, BRANCH, url, "ghp_scoped_secret")
+    assert seen
+    assert [request for request in seen if "authorization:" in request.lower()] == []
 
 
 @pytest.mark.parametrize("token", ["ghp_a\nb", "ghp_a\rb", "ghp_a\x00b"])

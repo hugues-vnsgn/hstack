@@ -13,12 +13,14 @@ from typing import Any
 
 import pytest
 from rig import (
+    GITHUB_URL,
     PR_URL,
     TOKEN,
     BuilderAction,
     Rig,
     StubBuilder,
     StubVerifier,
+    auth_probe,
     built,
     edit,
     git,
@@ -151,8 +153,8 @@ def test_happy_path_stops_at_verified_and_publishes_on_request(rig: Rig) -> None
     assert "co-authored-by" not in commit.lower()
     assert rig.setup_shas() == [record.base_sha]
     assert rig.tier1_shas() == [record.base_sha, record.head_sha]
-    assert rig.forge.gh_calls() == []
-    assert {token for token, _ in rig.forge.git_calls()} == {"unset"}
+    assert rig.forge.gh_verbs() == ["auth token"]
+    assert {token for token, _ in rig.forge.git_calls()} == {"unset", TOKEN}
     assert list(rig.origin_branches()) == ["main"]
 
     builder_attempt, verifier_attempt = rig.store.get_attempts(record.run_id)
@@ -226,6 +228,54 @@ def test_happy_path_stops_at_verified_and_publishes_on_request(rig: Rig) -> None
     pr_call = rig.forge.gh_calls()[-1]
     assert pr_call["body"] == body
     assert f"--title={title}" in pr_call["argv"]
+
+
+def test_run_fetches_an_ssh_github_origin_over_https(rig: Rig) -> None:
+    ssh_log = rig.tmp / "ssh.log"
+    ssh = rig.forge.toolchain / "ssh"
+    ssh.write_text(f"#!/bin/sh\necho \"$*\" >> '{ssh_log}'\nexit 255\n", encoding="utf-8")
+    ssh.chmod(0o755)
+    git(rig.owner, "remote", "set-url", "origin", "git@github.com:acme/widgets.git")
+    tip = rig.push_upstream("NOTES.md", "origin moved\n", "origin moves ahead")
+
+    record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review("PASS")]))
+
+    assert record.state is S.VERIFIED
+    assert record.base_sha == tip
+    assert not ssh_log.exists()
+    assert [call["argv"] for call in rig.forge.gh_calls()] == [["auth", "token", "--user", "octo"]]
+    assert all(TOKEN not in args for _, args in rig.forge.git_calls())
+    for path in rig.home.rglob("*"):
+        if path.is_file() and not path.is_symlink():
+            assert TOKEN.encode() not in path.read_bytes(), path
+
+
+def test_run_refuses_a_non_github_origin_before_any_fetch(rig: Rig) -> None:
+    with auth_probe() as (url, seen):
+        git(rig.owner, "remote", "set-url", "origin", url)
+        with pytest.raises(SafeOutputError, match=r"is not https://github\.com"):
+            run(rig, StubBuilder([]))
+    assert seen == []
+    assert rig.forge.gh_calls() == []
+    assert rig.store.list_runs() == ()
+
+    git(rig.owner, "remote", "set-url", "origin", GITHUB_URL)
+    assert run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review()])).state is S.VERIFIED
+
+
+def test_run_refuses_to_start_without_a_readable_forge_token(rig: Rig) -> None:
+    tip = rig.push_upstream("NOTES.md", "origin moved\n", "origin moves ahead")
+    rig.forge.plan(auth_token={"stderr": "no oauth token found for octo\n", "exit": 1})
+
+    with pytest.raises(SafeOutputError, match="--user octo"):
+        run(rig, StubBuilder([]))
+
+    assert rig.store.list_runs() == ()
+    assert git(rig.mirror, "for-each-ref", "refs/remotes/origin/") == ""
+
+    rig.forge.plan(auth_token={"stdout": f"{TOKEN}\n"})
+    record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review()]))
+    assert (record.state, record.base_sha) == (S.VERIFIED, tip)
 
 
 def test_spec_without_base_branch_uses_the_repo_default(rig: Rig) -> None:
@@ -580,7 +630,7 @@ def test_publish_refuses_a_wrong_sha_and_an_unverified_run(rig: Rig) -> None:
     verified = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review()]))
     with pytest.raises(SafeOutputError, match="does not match"):
         publish_verified_run(verified.run_id, verified.base_sha, hstack_home=rig.home)
-    assert rig.forge.gh_calls() == []
+    assert rig.forge.prs() == []
     assert rig.store.get_run(verified.run_id).state is S.VERIFIED
     assert list(rig.origin_branches()) == ["main"]
 

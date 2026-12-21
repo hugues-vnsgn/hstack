@@ -87,7 +87,7 @@ def test_run_status_publish_and_merge_through_the_cli(
     assert f"run         {record.run_id}\n" in shown
     assert "state       VERIFIED\n" in shown
     assert f"next        hstack publish {record.run_id} --sha {record.head_sha}\n" in shown
-    assert rig.forge.gh_calls() == []
+    assert rig.forge.gh_verbs() == ["auth token"]
 
     assert run_cli("status", "--home", home) == 0
     listing = capsys.readouterr().out.splitlines()
@@ -158,7 +158,7 @@ def test_runtime_errors_exit_one_with_a_message(
     capsys.readouterr()
     assert run_cli("publish", record.run_id, "--sha", record.base_sha, "--home", home) == 1
     assert "does not match" in capsys.readouterr().err
-    assert rig.forge.gh_calls() == []
+    assert rig.forge.gh_verbs() == ["auth token"]
 
 
 @pytest.mark.parametrize(
@@ -299,7 +299,7 @@ def test_status_survives_a_missing_pr_draft_but_publish_fails_closed(
 
     assert run_cli("publish", record.run_id, "--sha", str(record.head_sha), "--home", home) == 1
     assert "no PR draft" in capsys.readouterr().err
-    assert rig.forge.gh_calls() == []
+    assert rig.forge.gh_verbs() == ["auth token"]
     assert rig.store.get_run(record.run_id).state is RunState.VERIFIED
 
 
@@ -479,7 +479,7 @@ def test_real_drivers_run_the_toolchain_binaries_end_to_end(
     agy_calls = [json.loads(line) for line in logs["agy"].read_text().splitlines()]
     assert [call["argv"][:1] for call in agy_calls] == [["usage"], ["-p"]]
     assert all(call["cwd"] != record.clone_path for call in agy_calls)
-    assert rig.forge.gh_calls() == []
+    assert rig.forge.gh_verbs() == ["auth token"]
 
     assert run_cli("--home", home, "status", record.run_id) == 0
     detail = capsys.readouterr().out

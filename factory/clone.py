@@ -29,7 +29,7 @@ _SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 _CP = "/bin/cp"
 _SHA_RE = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _CO_AUTHORED_RE = re.compile(r"^\s*co-authored-by\s*:", re.IGNORECASE | re.MULTILINE)
-_PASSTHROUGH_ENV = ("HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR")
+_PASSTHROUGH_ENV = ("USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR")
 _LOCKOUT = (
     "-c",
     "core.hooksPath=/dev/null",
@@ -44,7 +44,7 @@ _TOKEN_HELPER = (
     "-c",
     "credential.helper=",
     "-c",
-    'credential.helper=!f() { test "$1" = get || exit 0; '
+    'credential.https://github.com.helper=!f() { test "$1" = get || exit 0; '
     "printf 'username=x-access-token\\npassword=%s\\n' \"$GH_TOKEN\"; }; f",
 )
 _TOKEN_FORBIDDEN = ("\n", "\r", "\x00")
@@ -77,6 +77,7 @@ def _git_env(toolchain_path: Path | None, extra: Mapping[str, str] | None) -> di
     env = {key: os.environ[key] for key in _PASSTHROUGH_ENV if key in os.environ}
     env |= {
         "PATH": _path_env(toolchain_path),
+        "HOME": os.devnull,
         "GIT_TERMINAL_PROMPT": "0",
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CONFIG_GLOBAL": "/dev/null",
@@ -326,6 +327,7 @@ def fetch_base_sha(
     *,
     hstack_home: Path | None = None,
     forge_token: str | None = None,
+    remote_url: str = "origin",
     toolchain_path: Path | None = None,
 ) -> tuple[Path, str]:
     if forge_token and any(ch in forge_token for ch in _TOKEN_FORBIDDEN):
@@ -343,7 +345,8 @@ def fetch_base_sha(
             "fetch",
             "-q",
             "--no-tags",
-            "origin",
+            "--",
+            remote_url,
             f"+refs/heads/{base_branch}:{remote_ref}",
         ],
         env=env,
