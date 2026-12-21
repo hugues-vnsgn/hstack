@@ -1019,7 +1019,7 @@
     },
     {
       "path": "skills/hugues-mode/SKILL.md",
-      "sha256": "92fac596a7c469fdeb67d9fc932aac2da6f8cdc3add0b07d26ca6bc3f24c171c",
+      "sha256": "be2e901d273a1ae078221688be6361e482f70a870ad5d0de6a34383cd6f9badc",
       "mode": "100644"
     },
     {
@@ -1039,17 +1039,17 @@
     },
     {
       "path": "skills/hugues-mode/playbooks/autopilot-full.md",
-      "sha256": "e3972ec338bb9cdff19fd38013edc9422d111e692a5966c6825ea8a080b0ed2e",
+      "sha256": "ab5fa66b1324d0d937396c51e0c7058255901c1669c648ce1783b2d5898da0c2",
       "mode": "100644"
     },
     {
       "path": "skills/hugues-mode/playbooks/autopilot-stack.md",
-      "sha256": "2af9ae736d12d9765f95b62b66d9d8c4a542e37d5b7429b3adbc8166f1e6f3c2",
+      "sha256": "c9824266fd67f253b3f6042d27c92e4d71ddd0f9a0bfce5b586386db206e3ad1",
       "mode": "100644"
     },
     {
       "path": "skills/hugues-mode/playbooks/babysit.md",
-      "sha256": "420d9df8129312660334d972414059b3ccf7b7d2097d06770120f3a0f4ffc3e8",
+      "sha256": "cf649d990626f2c64510114bcf7198a10a3c9447863f0da839e563c900d3c033",
       "mode": "100644"
     },
     {
@@ -1070,6 +1070,11 @@
     {
       "path": "skills/hugues-mode/playbooks/eval.md",
       "sha256": "5a6f15e267da7e4c006c8c4401dd1c7bc623e5adc0eda1b0152e3a89d93a37c0",
+      "mode": "100644"
+    },
+    {
+      "path": "skills/hugues-mode/playbooks/factory-run.md",
+      "sha256": "d00b21abe16c85fafbc0aecaee238619cbf136714a9259161b1d22c5f38d5b41",
       "mode": "100644"
     },
     {
@@ -1104,7 +1109,7 @@
     },
     {
       "path": "skills/hugues-mode/playbooks/opening-a-pr.md",
-      "sha256": "7ba6f5a6c938d5a122b953831b401c2a8f724abb3c9353f921cc4d1862038c4a",
+      "sha256": "aed6bf6af88a24476fa1d20923759953bd8a159c83d737cd67cf1809b6928873",
       "mode": "100644"
     },
     {
@@ -1139,7 +1144,7 @@
     },
     {
       "path": "skills/hugues-mode/playbooks/shipping.md",
-      "sha256": "e7e4ca01e1a78a0d9bc8d17dafaf48af1eee3b32668a311d904fdeb7388cfc1c",
+      "sha256": "18a09a2cd0a586eba78cff5c7a9eaf38bbaee75b66f1edfc686721776c4fac66",
       "mode": "100644"
     },
     {

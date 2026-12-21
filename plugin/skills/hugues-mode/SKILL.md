@@ -119,7 +119,8 @@ Never bulk-mark at the end.
 
 Large, cross-cutting, or unattended work, or a task no playbook fits, routes to the **figure-it-out** skill.
 
-Investigation, Bug fix, Perf issue, Hillclimb, Runtime forensics, Trace forensics, Feature, Refactoring, Prototype, Visual parity, Authoring a skill, Eval, Babysit, Shipping, Autonomous run, Autopilot-full, Autopilot-stack, Session pickup, Pause safely, Multi-phase plan, Worktree cleanup, Opening a PR.
+Investigation, Bug fix, Perf issue, Hillclimb, Runtime forensics, Trace forensics, Feature, Refactoring, Prototype, Visual parity, Authoring a skill, Eval, Babysit, Shipping, Factory run, Autonomous run, Autopilot-full, Autopilot-stack, Session pickup, Pause safely, Multi-phase plan, Worktree cleanup, Opening a PR.
 
+- **Factory route.** At intake, before you write any code, route a task to Factory run when it is one change that lands alone, a builder with no shell can make it, and its repo has `~/.hstack/repos/<repo_id>.toml`.
 - **Mobile routes.** `playbooks/build-doctor.md` (build or toolchain diagnosis), `playbooks/mobile-proof.md` (proof with an existing recipe), `playbooks/kmp-bridge-change.md` (shared KMP boundary) and `playbooks/cmp-two-target-change.md` (CMP rendering). The [mobile workflows adapter](../../adapters/mobile-workflows.md) says how one is chosen and keeps authority, and [mobile applicability](../../adapters/mobile.md#applicability) still gates loading it.
 - **UI route.** For UI motion, gestures, variants or worst-case states on any platform, read the [UI adapter](../../adapters/ui.md) inside the selected playbook. It adds no playbook, phase or gate.
