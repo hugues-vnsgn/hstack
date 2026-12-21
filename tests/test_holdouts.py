@@ -183,6 +183,35 @@ def test_each_holdout_run_gets_a_fresh_checkout_under_the_factory_home_and_delet
         assert not checkout.parent.exists()
 
 
+def test_holdout_commands_get_the_setup_env_and_cached_home_dirs(rig: Rig) -> None:
+    rig.write_repo_config()
+    path = rig.home / "repos" / "widgets.toml"
+    fill = '["sh", "-c", "mkdir -p \\"$TOOL_HOME\\" && echo cached > \\"$TOOL_HOME/marker\\""], '
+    text = path.read_text(encoding="utf-8")
+    text = text.replace("install_commands = [", f"install_commands = [{fill}", 1)
+    text = text.replace(
+        "\n[verification]\n",
+        'cache_dirs = [".toolhome"]\n\n[setup.env]\nTOOL_HOME = "{home}/.toolhome"\n\n'
+        "[verification]\n",
+        1,
+    )
+    path.write_text(text, encoding="utf-8")
+    root = make_set(rig)
+    check = f'test "$(cat "$TOOL_HOME/marker")" = cached && sh {HIDDEN}'
+    (root / "holdout.toml").write_text(
+        f"files = {json.dumps([HIDDEN])}\ncommands = {json.dumps([['sh', '-c', check]])}\n",
+        encoding="utf-8",
+    )
+
+    record = start(rig, StubBuilder([edit(GOOD)]), StubVerifier([review("PASS")]))
+
+    assert record.state is S.VERIFIED, record.block_reason
+    pin = load_holdout_set(rig.home, "widgets", SET).sha256
+    assert holdout_events(rig, record.run_id) == [
+        {"gate": "holdout", "set": SET, "sha256": pin, "passed": True}
+    ]
+
+
 def test_holdout_failures_count_toward_the_circuit_breaker(rig: Rig) -> None:
     make_set(rig)
     builder = StubBuilder(

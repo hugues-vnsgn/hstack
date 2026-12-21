@@ -1788,12 +1788,13 @@ def _holdout(ctx: _Run, head: str, name: str, pin: str) -> HoldoutOutcome:
             return "shadowed"
         tmp = root / "tmp"
         tmp.mkdir()
+        copy_cache_dirs(ctx.deps_dir, repo.setup.cache_dirs, tmp / "home")
         profile = root / "profile.sb"
         profile.write_text(
             build_sandbox_profile(checkout, tmp, repo.verification.sandbox_allow),
             encoding="utf-8",
         )
-        env = build_tier1_env(repo.toolchain_path, tmp)
+        env = build_tier1_env(repo.toolchain_path, tmp, repo.setup.env)
         for command in holdout.commands:
             done = run_sandboxed_command(
                 command, checkout, profile, env, repo.budgets.max_worker_timeout_s
