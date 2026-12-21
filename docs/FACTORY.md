@@ -164,7 +164,9 @@ sandbox_allow = ["localhost", "sqlite_jdbc_native_lib"]
 
 Observed on 2026-12-21 on macOS with Gradle 9.8.1 and JDK 21, by calling `ensure_base_deps_cache`, `create_tier1_checkout`, `copy_cache_dirs` and `run_tier1` directly on a Kotlin Multiplatform and Android repo. Tier 1 passed offline under the default-deny profile with `localhost` and `sqlite_jdbc_native_lib`: 1702 JUnit tests with 0 failures, and `assembleDebug` built. No Java process was denied a path under `~/.gradle`, `~/.android` or `~/.m2`. A real flaky test failed once and passed its narrowed rerun. With a probe test red, the setup command passed with the init script and failed without it.
 
-Not yet observed: a full `hstack run` or `hstack resume` on a Gradle repo, a setup that downloads into an empty `$HOME` over the network (the observed setup was seeded from earlier caches and ran with `--offline`), and the SDK license step.
+Later runs of the same calls started setup from an empty cache with the network on. Setup downloaded Gradle and the Android build tools, platform and platform tools, accepted the SDK license that the first `install_commands` entry writes, and filled a 2.4 GiB cache in about 5 minutes. In one of those runs a real base test failed during setup, and setup still passed. The Control Plane kills each setup and Tier 1 command's process group when the command exits, and that run's single-use Gradle daemon and its workers ended with their command.
+
+Not yet observed: a full `hstack run` or `hstack resume` on a Gradle repo, a holdout set on a Gradle repo, and a repo that compiles Kotlin in the Kotlin daemon rather than in-process.
 
 ## Holdout suites
 
