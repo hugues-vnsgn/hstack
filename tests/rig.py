@@ -1,9 +1,12 @@
+import contextlib
+import http.server
 import json
 import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -225,6 +228,34 @@ def make_forge(root: Path) -> Forge:
         (toolchain / name).write_text(text, encoding="utf-8")
         (toolchain / name).chmod(0o755)
     return forge
+
+
+@contextlib.contextmanager
+def auth_probe() -> Iterator[tuple[str, list[str]]]:
+    seen: list[str] = []
+
+    class Probe(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            seen.append(f"{self.requestline}\n{self.headers}")
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="probe"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        do_POST = do_GET
+
+        def log_message(self, format: str, *args: Any) -> None:
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Probe)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}/acme/widgets.git", seen
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
 
 
 BuilderAction = Callable[[BuilderRequest], BuilderResult]

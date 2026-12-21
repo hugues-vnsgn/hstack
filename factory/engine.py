@@ -322,13 +322,17 @@ def run_work_item(
     pins = _pin_holdouts(home, spec)
     builder, verifier = _drivers(repo, builder_driver, verifier_driver)
     new_id = check_run_id(run_id or uuid.uuid4().hex)
+    origin_url = read_origin_url(repo.repo_path, toolchain_path=repo.toolchain_path)
+    owner_repo = parse_github_repo(origin_url)
+    token = read_forge_token(repo.forge_account, toolchain_path=repo.toolchain_path)
     with acquire_repo_lock(home, repo.repo_id):
         runs = open_store(home, store)
         cp_mirror, base_sha = fetch_base_sha(
             repo,
             spec.base_branch,
             hstack_home=home,
-            forge_token=read_forge_token(repo.forge_account, toolchain_path=repo.toolchain_path),
+            forge_token=token,
+            remote_url=f"https://github.com/{owner_repo}.git",
         )
         now = utc_now()
         record = RunRecord(
