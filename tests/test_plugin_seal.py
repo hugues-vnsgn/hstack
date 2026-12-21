@@ -1,9 +1,8 @@
-import io
 import json
 import shutil
+import stat
 import subprocess
 import sys
-import tarfile
 from pathlib import Path
 
 import pytest
@@ -17,15 +16,21 @@ def _git(*args: str) -> bytes:
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=True).stdout
 
 
-def _tree() -> str:
-    # The tracked working tree, so a stale seal fails before commit too; a clean tree is HEAD.
-    return _git("stash", "create").decode().strip() or "HEAD"
+def _tracked() -> list[str]:
+    return [n for n in _git("ls-files", "-z", "--", "plugin").decode().split("\0") if n]
 
 
 def _export(dest: Path) -> Path:
-    archive = _git("-c", "tar.umask=0022", "archive", "--format=tar", _tree(), "plugin")
-    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-        tar.extractall(dest, filter="data")
+    # Tracked files as they stand in the working tree, so a stale seal fails before commit too.
+    # ls-files only reads the index; nothing is written to the repository.
+    for name in _tracked():
+        source = ROOT / name
+        if not source.exists():
+            continue
+        target = dest / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(source.read_bytes())
+        target.chmod(0o755 if source.stat().st_mode & stat.S_IXUSR else 0o644)
     (dest / "scripts").mkdir()
     shutil.copy(SEAL, dest / "scripts" / SEAL.name)
     return dest
@@ -37,13 +42,18 @@ def _run(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def _seal(root: Path) -> None:
-    result = _run(root / "scripts" / SEAL.name)
-    assert result.returncode == 0, result.stderr
+def _seal(root: Path) -> subprocess.CompletedProcess[str]:
+    return _run(root / "scripts" / SEAL.name)
 
 
 def _verify(root: Path) -> int:
     return _run(root / "plugin" / "adapters" / "host_tools.py", "bind").returncode
+
+
+def _flip_first_byte(path: Path) -> None:
+    body = bytearray(path.read_bytes())
+    body[0] ^= 0x01
+    path.write_bytes(bytes(body))
 
 
 def _snapshot(root: Path) -> dict[str, tuple[bytes, int]]:
@@ -57,26 +67,67 @@ def _snapshot(root: Path) -> dict[str, tuple[bytes, int]]:
 def test_sealing_the_tree_changes_nothing(tmp_path: Path) -> None:
     root = _export(tmp_path)
     before = _snapshot(root)
-    _seal(root)
-    assert _snapshot(root) == before
+    assert _seal(root).returncode == 0
+    assert _snapshot(root) == before, "stale seal: run python3 -I -B scripts/seal_plugin.py"
     assert _verify(root) == 0
 
 
 def test_a_one_byte_edit_fails_verify_until_resealed(tmp_path: Path) -> None:
     root = _export(tmp_path)
-    edited = root / "plugin" / "README.md"
-    body = bytearray(edited.read_bytes())
-    body[0] ^= 0x01
-    edited.write_bytes(bytes(body))
+    assert _verify(root) == 0
+    _flip_first_byte(root / "plugin" / "README.md")
     assert _verify(root) == 2
-    _seal(root)
+    assert _seal(root).returncode == 0
     assert _verify(root) == 0
 
 
+# Files verify's inventory leaves out, so the seal must leave them out of payload.json too.
+@pytest.mark.parametrize(
+    "stray",
+    [
+        "adapters/.DS_Store",
+        "skills/hugues-mode/scripts/node_modules/left-pad/index.js",
+        ".in_use/4242",
+        ".orphaned_at",
+    ],
+)
+def test_files_verify_skips_stay_out_of_the_seal(tmp_path: Path, stray: str) -> None:
+    root = _export(tmp_path)
+    manifest = root / "plugin" / "adapters" / "runtime" / "payload.json"
+    before = manifest.read_bytes()
+    extra = root / "plugin" / stray
+    extra.parent.mkdir(parents=True, exist_ok=True)
+    extra.write_bytes(b"x")
+    assert _seal(root).returncode == 0
+    assert manifest.read_bytes() == before
+    assert _verify(root) == 0
+
+
+def test_seal_refuses_a_world_writable_file(tmp_path: Path) -> None:
+    root = _export(tmp_path)
+    (root / "plugin" / "README.md").chmod(0o666)
+    result = _seal(root)
+    assert result.returncode == 1
+    assert "world-writable" in result.stderr
+
+
+def test_a_refused_seal_writes_nothing(tmp_path: Path) -> None:
+    root = _export(tmp_path)
+    _flip_first_byte(root / "plugin" / "README.md")
+    host_tools = root / "plugin" / "adapters" / "host_tools.py"
+    host_tools.write_text(
+        host_tools.read_text(encoding="utf-8").replace("RUNTIME_SHA256 = {", "RUNTIME = {"),
+        encoding="utf-8",
+    )
+    before = _snapshot(root)
+    assert _seal(root).returncode == 1
+    assert _snapshot(root) == before
+
+
 def test_plugin_tree_has_no_symlinks() -> None:
-    rows = _git("ls-tree", "-r", _tree(), "--", "plugin").decode().splitlines()
-    assert len(rows) > 0
-    assert [row for row in rows if row.startswith("120000 ")] == []
+    names = _tracked()
+    assert len(names) > 0
+    assert [n for n in names if (ROOT / n).is_symlink()] == []
 
 
 @pytest.mark.parametrize("marketplace", MARKETPLACES)

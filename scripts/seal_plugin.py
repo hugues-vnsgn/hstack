@@ -1,4 +1,5 @@
 """Reseal plugin/ after an edit: rewrite payload.json and the two hashes that pin it."""
+import ast
 import hashlib
 import json
 from pathlib import Path
@@ -14,7 +15,11 @@ COPIED = ['schema_version', 'revision', 'upstream_revision', 'legacy_paths']
 
 
 def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return sha256(path.read_bytes())
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
 
 
 def encode(data):
@@ -25,7 +30,20 @@ def substitute(path, pattern, replacement, flags=0):
     text, count = re.subn(pattern, replacement, path.read_text(encoding='utf-8'), flags=flags)
     if count != 1:
         raise ValueError('seal anchor not found once in ' + path.name)
-    path.write_text(text, encoding='utf-8')
+    return text.encode('utf-8')
+
+
+def verify_skips(payload):
+    # Parsed, never imported, from the tree's own payload.py: the seal leaves out what verify does.
+    body = ast.parse(payload.read_text(encoding='utf-8')).body
+    values = {node.targets[0].id: node.value for node in body
+              if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)}
+    try:
+        return (ast.literal_eval(values['GENERATED_TREES']),
+                ast.literal_eval(values['HOST_METADATA']),
+                re.compile(ast.literal_eval(values['SESSION_MARKER'].args[0])))
+    except (KeyError, AttributeError, IndexError, TypeError, ValueError, re.error) as exc:
+        raise ValueError('verify skip lists not found in payload.py') from exc
 
 
 def seal(root=ROOT):
@@ -37,26 +55,37 @@ def seal(root=ROOT):
     for name in ANCHORS | {'adapters/runtime/' + filename for filename in RUNTIME}:
         if stat.S_IMODE((plugin / name).lstat().st_mode) != 0o644:
             raise ValueError('unsafe trust anchor/runtime mode: ' + name)
+    generated, host_metadata, session_marker = verify_skips(plugin / 'adapters/runtime/payload.py')
     files = []
     # Sort by the POSIX path string, as verify does: Path order puts `ketchup/` before `ketchup-video/`.
     for p in sorted(plugin.rglob('*'), key=lambda p: p.relative_to(plugin).as_posix()):
         name = p.relative_to(plugin).as_posix()
-        if '__pycache__' in p.relative_to(plugin).parts:
+        if ('__pycache__' in p.relative_to(plugin).parts or p.name in host_metadata
+                or any(name == tree or name.startswith(tree + '/') for tree in generated)
+                or session_marker.fullmatch(name)):
             continue
         if p.is_symlink() or not (p.is_file() or p.is_dir()):
             raise ValueError('unsafe installed entry: ' + name)
+        if p.is_file() and p.stat().st_mode & stat.S_IWOTH:
+            raise ValueError('world-writable installed file: ' + name)
         if p.is_file() and name not in ANCHORS:
             files.append({'path': name, 'sha256': digest(p),
                           'mode': '100' + format(stat.S_IMODE(p.stat().st_mode), '03o')})
     manifest = plugin / 'adapters/runtime/payload.json'
+    payload = plugin / 'adapters/runtime/payload.py'
+    host_tools = plugin / 'adapters/host_tools.py'
     current = json.loads(manifest.read_text(encoding='utf-8'))
-    manifest.write_text(encode({key: current[key] for key in COPIED} | {'files': files}),
-                        encoding='utf-8')
-    substitute(plugin / 'adapters/runtime/payload.py', r"MANIFEST_SHA256 = '[^']+'",
-               "MANIFEST_SHA256 = '" + digest(manifest) + "'")
-    hashes = {filename: digest(plugin / 'adapters/runtime' / filename) for filename in RUNTIME}
-    substitute(plugin / 'adapters/host_tools.py', r'RUNTIME_SHA256 = \{.*?\n\}',
-               'RUNTIME_SHA256 = ' + json.dumps(hashes, indent=4), flags=re.S)
+    # Every text is built before any is written, so a refused seal leaves the tree as it was.
+    sealed = {key: current[key] for key in COPIED} | {'files': files}
+    texts = {manifest: encode(sealed).encode('utf-8')}
+    texts[payload] = substitute(payload, r"MANIFEST_SHA256 = '[^']+'",
+                                "MANIFEST_SHA256 = '" + sha256(texts[manifest]) + "'")
+    hashes = {filename: sha256(texts[payload]) if filename == 'payload.py'
+              else digest(payload.parent / filename) for filename in RUNTIME}
+    texts[host_tools] = substitute(host_tools, r'RUNTIME_SHA256 = \{.*?\n\}',
+                                   'RUNTIME_SHA256 = ' + json.dumps(hashes, indent=4), flags=re.S)
+    for path, text in texts.items():
+        path.write_bytes(text)
 
 
 if __name__ == '__main__':
