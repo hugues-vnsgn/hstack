@@ -125,7 +125,7 @@ def _parser() -> argparse.ArgumentParser:
     override = commands.add_parser(
         "override-verifier",
         parents=[common],
-        help="override BLOCKED_VERIFIER_UNAVAILABLE with a human reason",
+        help="owner only: override BLOCKED_VERIFIER_UNAVAILABLE with a human reason",
     )
     override.add_argument("run_id", type=_run_id)
     override.add_argument("--sha", required=True, type=_sha, help="the run's current head_sha")
