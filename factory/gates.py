@@ -402,6 +402,29 @@ _GRADLE_FAILURE_RE = re.compile(
 )
 _GRADLE_TEST_FAILURE = "> There were failing tests."
 _GRADLE_REPORT_RE = re.compile(r"((?:[\w.-]+/)*)build/test-results/([\w-]+)/TEST-([\w$.]+)\.xml")
+_GRADLE_VALUE_FLAGS = frozenset(
+    {
+        "-b",
+        "--build-file",
+        "-c",
+        "--settings-file",
+        "-g",
+        "--gradle-user-home",
+        "-I",
+        "--init-script",
+        "-p",
+        "--project-dir",
+        "-x",
+        "--exclude-task",
+        "--configuration-cache-problems",
+        "--console",
+        "--include-build",
+        "--max-workers",
+        "--priority",
+        "--project-cache-dir",
+        "--warning-mode",
+    }
+)
 
 
 def _looks_like_test(rel: str) -> bool:
@@ -504,14 +527,19 @@ def _gradle_rerun(command: tuple[str, ...], reports: tuple[str, ...]) -> tuple[s
         project = match[1].rstrip("/").replace("/", ":")
         task = f":{project}:{match[2]}" if project else f":{match[2]}"
         classes.setdefault(task, []).append(match[3])
-    if "--fail-fast" in command or not classes.keys() <= set(command[1:]):
+    args = command[1:]
+    if any(arg in ("--fail-fast", "--tests") or arg.startswith("--tests=") for arg in args):
         return None
     rerun = [command[0]]
-    for arg in command[1:]:
+    value = False
+    for arg in args:
         rerun.append(arg)
+        if value or arg.startswith("-"):
+            value = not value and arg in _GRADLE_VALUE_FLAGS
+            continue
         for name in classes.pop(arg, ()):
             rerun += ["--tests", name]
-    return tuple(rerun)
+    return None if classes else tuple(rerun)
 
 
 def _describe(result: CommandResult) -> str:

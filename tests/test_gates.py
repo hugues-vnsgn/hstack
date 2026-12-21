@@ -1426,7 +1426,7 @@ def _gradle_project(tier1: Path, tmp_path: Path, output: str, reports: dict[str,
     return _stub(
         tier1,
         "gradlew",
-        'case "$*" in *--tests*) exit 0;; esac\n'
+        'case "$*" in *--tests*) [ -e .gradle-ran ] && exit 0;; esac; touch .gradle-ran\n'
         f'{copies}cat "{fixtures}/output.txt"; exit 1',
     )
 
@@ -1528,8 +1528,20 @@ def test_run_tier1_narrows_each_failing_gradle_task(
         (None, None, ("./gradlew", ":core:testDebugUnitTest"), False),
         (None, None, ("./gradlew", "test"), True),
         (None, None, ("./gradlew", "--fail-fast", ":core:testDebugUnitTest"), True),
+        (None, None, ("./gradlew", "-x", ":core:testDebugUnitTest", ":app:assembleDebug"), True),
+        (None, None, ("./gradlew", ":core:testDebugUnitTest", "--tests", SHIPMENT), True),
+        (None, None, ("./gradlew", ":core:testDebugUnitTest", f"--tests={SHIPMENT}"), True),
     ],
-    ids=["other-task-failed", "test-jvm-crashed", "no-failed-xml", "aggregate-task", "fail-fast"],
+    ids=[
+        "other-task-failed",
+        "test-jvm-crashed",
+        "no-failed-xml",
+        "aggregate-task",
+        "fail-fast",
+        "excluded-task",
+        "already-filtered",
+        "already-filtered-equals",
+    ],
 )
 def test_run_tier1_refuses_unsafe_gradle_reruns(
     fake_sandbox: Path,
