@@ -3,7 +3,7 @@
 hStack ships two parts from this repository, each on its own release line.
 
 - **The skills.** `plugin/` holds 67 skills and two agents for Claude Code, Codex, Cursor and Google Antigravity. The `hugues-mode` skill matches each coding task to a playbook, such as Bug fix or Feature, and ends the task in evidence you can check. Skills releases tag `v<version>`.
-- **The factory.** `factory/` is a stdlib-only Python Control Plane that installs the `hstack` command. It turns a Markdown work item spec into a verified, human-approved pull request and squash merge. Factory releases tag `factory-v<version>`, and the latest is `factory-v0.1.0`.
+- **The factory.** `factory/` is a stdlib-only Python Control Plane that installs the `hstack` command. It turns a Markdown work item spec into a verified, human-approved pull request and squash merge. Factory releases tag `factory-v<version>`.
 
 The Factory run playbook in `hugues-mode` joins the two parts. With it, a coding agent drives one factory work item from spec to merge, and the owner approves each write, publish and merge.
 
@@ -55,7 +55,7 @@ Cursor loads hStack from the Claude Code install. Install the skills for Claude 
 
 ### Install the factory
 
-Install the factory from a checkout of `main`. The Factory run playbook uses `hstack ingest gh`, holdout sets and the `next` line that `hstack status` prints for a blocked run. All three are on `main`, and `factory-v0.1.0` has none of them.
+Install the factory from a checkout of tag `factory-v0.2.0` or later, or of `main`. The Factory run playbook uses `hstack ingest gh`, holdout sets and the `next` line that `hstack status` prints for a blocked run. `factory-v0.1.0` has none of them.
 
 #### Requirements
 
