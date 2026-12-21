@@ -52,8 +52,8 @@ _FINAL_STEPS = {
     RunState.BLOCKED_BASELINE: "Read the blocker. Fix the failing [setup] command, or make "
     'Tier 1 green on {base} (see "Fix a red base" in docs/FACTORY.md), then hstack run {spec}',
     RunState.BLOCKED_DIFF_GATE: "Read the blocker for each broken rule and path, and the "
-    "builder attempts in {attempts}. Narrow the work item, or list an intended path in "
-    "allowed_protected_paths, then hstack run {spec}",
+    "builder attempts in {attempts}. Narrow the work item, or for a protected-path rule "
+    "list an intended path in allowed_protected_paths, then hstack run {spec}",
     RunState.BLOCKED_CIRCUIT_BREAKER: "Read the blocker and the attempts in {attempts}. "
     "Split or clarify the work item, or raise [budgets] in the repo config if the builder ran "
     "out of budget or time, then hstack run {spec}",

@@ -153,8 +153,8 @@ NEXT_STEPS = {
     "run {spec}",
     RunState.BLOCKED_BUILDER_QUOTA: "hstack resume {run_id}",
     RunState.BLOCKED_DIFF_GATE: FINAL + "Read the blocker for each broken rule and path, "
-    "and the builder attempts in {attempts}. Narrow the work item, or list an intended path "
-    "in allowed_protected_paths, then hstack run {spec}",
+    "and the builder attempts in {attempts}. Narrow the work item, or for a protected-path "
+    "rule list an intended path in allowed_protected_paths, then hstack run {spec}",
     RunState.BLOCKED_CIRCUIT_BREAKER: FINAL + "Read the blocker and the attempts in "
     "{attempts}. Split or clarify the work item, or raise [budgets] in the repo config if "
     "the builder ran out of budget or time, then hstack run {spec}",
