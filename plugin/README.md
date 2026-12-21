@@ -37,6 +37,12 @@ To install from GitHub:
 agy plugin install https://github.com/hugues-vnsgn/hstack/tree/main/plugin
 ```
 
+To pin a release, replace `<version>` with its number, such as `0.5.18`. An install from a tag URL is unobserved in agy.
+
+```sh
+agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v<version>/plugin
+```
+
 `validate` reports no error and three warnings. Antigravity skips the two files in `agents/` for their copies in `antigravity-agents/`, and it never reads `hooks/hooks.json`. Those files serve Claude Code and Cursor.
 
 If `agy plugin list` shows `hstack` with `Source: claude-code`, that copy came from `agy plugin import claude` and runs no hStack hook. Run `agy plugin uninstall hstack`, then install as above.
