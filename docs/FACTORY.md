@@ -247,6 +247,7 @@ Maintainers trigger `.github/workflows/release.yml` manually on `main` with a `v
 ## Known limits
 
 - Tier-1 and worker sandboxing require macOS `sandbox-exec`. Off macOS every worker spawn fails closed with `could not start`. Linux is tested for Control Plane logic, SQLite, git, and `gh` integration, not sandboxing.
+- `hstack resume` reconciling a PR that was merged or closed outside the factory (`PR_OPENED` to `MERGED` or `ABORTED`) is covered by tests but unobserved live. On 2026-12-20 `hstack resume` was observed reconciling an open PR, which `hstack merge` then merged.
 - Live `hstack merge` on a repository with no check runs and no commit statuses is unobserved. A repository whose only checks are commit statuses was observed on 2026-12-21, as the Gradle section describes.
 - Since `factory-v0.1.0`, main has added `hstack ingest gh`, the worker sandbox, work items that fix a red base, holdout suites, and Gradle and Android repos. Beyond `jev-ios-bridge`, runs have reached `VERIFIED` on a private web repo with a red base and on a private Kotlin Multiplatform and Android repo.
 - `auto_merge` (L5) is held until 20 clean L4 merges, per ADR-0001.
