@@ -722,6 +722,20 @@ def test_lockfiles_sharing_a_directory_share_one_node_modules(world: World) -> N
     assert (dest / "stack" / "node_modules" / "pkg" / "version.txt").read_text() == "v1\n"
 
 
+def test_a_bun_lockb_lockfile_brings_its_node_modules(world: World) -> None:
+    world.push_upstream("web/bun.lockb", "binary lockfile\n", "bun lockfile")
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    lockfiles = ("web/bun.lockb",)
+    setup = replace(
+        world.cfg.setup, lockfiles=lockfiles, install_commands=(("npm", "ci", "--prefix", "web"),)
+    )
+
+    cache_dir = ensure_base_deps_cache(mirror, base_sha, setup, world.toolchain)
+    dest = create_tier1_checkout(mirror, base_sha, world.tmp / "t1-bun", cache_dir, lockfiles)
+
+    assert (dest / "web" / "node_modules" / "pkg" / "version.txt").read_text() == "v1\n"
+
+
 def _credential_fill(token: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", *clone._TOKEN_HELPER, "credential", "fill"],

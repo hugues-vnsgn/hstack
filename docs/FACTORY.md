@@ -127,6 +127,7 @@ lockfiles = [
   "gradle.properties",
   "gradle/libs.versions.toml",
   "gradle/wrapper/gradle-wrapper.properties",
+  "gradle/gradle-daemon-jvm.properties",
   "app/build.gradle.kts",
   "core/build.gradle.kts",
 ]
@@ -146,7 +147,7 @@ tier1_commands = [
   ["./gradlew", "--offline", "--no-daemon", "--console=plain", "--no-build-cache", ":core:testDebugUnitTest"],
   ["./gradlew", "--offline", "--no-daemon", "--console=plain", "--no-build-cache", ":app:assembleDebug"],
 ]
-protected_paths = [".github/**", "gradle/**", "gradlew", "gradlew.bat", "**/*.gradle.kts"]
+protected_paths = [".github/**", "gradle/**", "gradlew", "gradlew.bat", "**/*.gradle.kts", "**/build/**"]
 protected_existing_paths = ["*/src/*Test/**"]
 protected_package_json_keys = []
 sandbox_allow = ["localhost", "sqlite_jdbc_native_lib"]
@@ -155,7 +156,8 @@ sandbox_allow = ["localhost", "sqlite_jdbc_native_lib"]
 - `cache_dirs` names directories directly under `$HOME`. Each one is a single name, with no `/` or `..`. The `install_commands` must fill every listed directory, or setup fails and leaves no cache. The Control Plane stores them in the deps cache entry, and each Tier 1 run gets a copy-on-write copy in its own `$HOME`, so a run never changes the cache. On APFS the checkout plus a 2.5 GB copy took about 8 s.
 - `[setup.env]` sets extra variables for every `install_commands` entry and every Tier 1 command. A value may name a path only as `{home}` or `{tmp}`, optionally followed by relative segments such as `{home}/.gradle`, and only at the start of the value or after a space, `:`, `,`, `;` or `=`. In setup they expand to the setup `$HOME` and `$TMPDIR`, and in Tier 1 to the run's `$HOME` and `$TMPDIR`. Any other `{...}`, a literal `/` outside those paths, `..`, `~`, `$`, a backtick, a backslash or a control character fails the config load. A name must match `[A-Za-z_][A-Za-z0-9_]*`. The factory's own Tier 1 variables (`PATH`, `HOME`, `TMPDIR`, `LANG`, `LC_ALL`, `TERM`, `CI`, `NO_COLOR`) are refused.
 - Java ignores `$HOME`, so `JAVA_TOOL_OPTIONS` must set `-Duser.home={home}`. Without it, setup reads and writes the owner's real `~/.gradle`, `~/.m2` and `~/.android`, and Tier 1 is denied them.
-- The deps cache key covers every file listed in `lockfiles`, plus `cache_dirs` and `[setup.env]`. It takes exact paths, not globs, so list each build file that declares dependencies. Every listed file is also locked by `DIFF_GATE`, so a work item can never edit a listed build script. Only JavaScript lockfiles (`package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `bun.lock`) bring a `node_modules` copy.
+- The deps cache key covers every file listed in `lockfiles`, plus `cache_dirs` and `[setup.env]`. It takes exact paths, not globs, so list each build file that declares dependencies. Every listed file is also locked by `DIFF_GATE`, so a work item can never edit a listed build script. Only JavaScript lockfiles (`package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `bun.lock`, `bun.lockb`) bring a `node_modules` copy.
+- List `gradle/gradle-daemon-jvm.properties` in `lockfiles` when the repo has one. It pins the daemon's JVM, so a bump must start a new cache entry. Put `**/build/**` in `protected_paths`, so a builder cannot commit stale `build/test-results/` XML for the flake rerun to read.
 - `[setup]` fails on a red command, and a flaky base test would then block every run. The init script in the example sets `ignoreFailures` on every `Test` task for setup only, so a red test still fills the caches while a resolution or compile error still fails setup. Tier 1 never sees that script.
 - `sqlite_jdbc_native_lib` lets a sandboxed process write only `sqlite-<version>-<uuid>-libsqlitejdbc.dylib` and its `.lck` file directly in the current user's macOS temp directory, the one `getconf DARWIN_USER_TEMP_DIR` prints. Profile generation fails if that directory cannot be read or overlaps `$HOME`. sqlite-jdbc extracts its native library there. A Gradle worker daemon, such as the one SQLDelight starts, gets a fixed environment and fixed JVM arguments, so neither `JAVA_TOOL_OPTIONS` nor `-Dorg.sqlite.tmpdir` reaches it.
 - When a `gradlew` or `gradle` Tier 1 command fails, the flake rerun reads Gradle's failure report. It reruns only when every failure is a test task's `There were failing tests`, each failed task is named in the command, and the JUnit XML under `<project>/build/test-results/<task>/` names at least one failing class. The rerun is the same command with `--tests <class>` after each failed task, so tasks the first run never reached still run. The value after a flag such as `-x`, `--exclude-task`, `-p` or `--console` is never read as a task. A command with `--fail-fast`, or one that already filters with `--tests`, gets no rerun.

@@ -50,7 +50,14 @@ _TOKEN_HELPER = (
 _TOKEN_FORBIDDEN = ("\n", "\r", "\x00")
 _TAIL_CHARS = 2000
 _NODE_LOCKFILES = frozenset(
-    {"package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock"}
+    {
+        "package-lock.json",
+        "npm-shrinkwrap.json",
+        "yarn.lock",
+        "pnpm-lock.yaml",
+        "bun.lock",
+        "bun.lockb",
+    }
 )
 
 
