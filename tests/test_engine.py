@@ -151,8 +151,8 @@ def test_happy_path_stops_at_verified_and_publishes_on_request(rig: Rig) -> None
     assert "co-authored-by" not in commit.lower()
     assert rig.setup_shas() == [record.base_sha]
     assert rig.tier1_shas() == [record.base_sha, record.head_sha]
-    assert rig.forge.gh_calls() == []
-    assert {token for token, _ in rig.forge.git_calls()} == {"unset"}
+    assert rig.forge.gh_verbs() == ["auth token"]
+    assert {token for token, _ in rig.forge.git_calls()} == {"unset", TOKEN}
     assert list(rig.origin_branches()) == ["main"]
 
     builder_attempt, verifier_attempt = rig.store.get_attempts(record.run_id)
@@ -226,6 +226,33 @@ def test_happy_path_stops_at_verified_and_publishes_on_request(rig: Rig) -> None
     pr_call = rig.forge.gh_calls()[-1]
     assert pr_call["body"] == body
     assert f"--title={title}" in pr_call["argv"]
+
+
+def test_run_fetches_the_base_with_the_forge_account_token(rig: Rig) -> None:
+    record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review("PASS")]))
+
+    assert record.state is S.VERIFIED
+    (auth,) = rig.forge.gh_calls()
+    assert auth["argv"] == ["auth", "token", "--user", "octo"]
+    git_calls = rig.forge.git_calls()
+    (fetch,) = [args for token, args in git_calls if token == TOKEN]
+    assert "credential.helper=!" in fetch
+    assert fetch.endswith(" fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main")
+    assert {token for token, _ in git_calls} == {"unset", TOKEN}
+    assert all(TOKEN not in args for _, args in git_calls)
+    for path in rig.home.rglob("*"):
+        if path.is_file() and not path.is_symlink():
+            assert TOKEN.encode() not in path.read_bytes(), path
+
+
+def test_run_refuses_to_start_without_a_readable_forge_token(rig: Rig) -> None:
+    rig.forge.plan(auth_token={"stderr": "no oauth token found for octo\n", "exit": 1})
+
+    with pytest.raises(SafeOutputError, match="--user octo"):
+        run(rig, StubBuilder([]))
+
+    assert rig.store.list_runs() == ()
+    assert not any(" origin +refs/heads/" in args for _, args in rig.forge.git_calls())
 
 
 def test_spec_without_base_branch_uses_the_repo_default(rig: Rig) -> None:
@@ -580,7 +607,7 @@ def test_publish_refuses_a_wrong_sha_and_an_unverified_run(rig: Rig) -> None:
     verified = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review()]))
     with pytest.raises(SafeOutputError, match="does not match"):
         publish_verified_run(verified.run_id, verified.base_sha, hstack_home=rig.home)
-    assert rig.forge.gh_calls() == []
+    assert rig.forge.gh_verbs() == ["auth token", "auth token"]
     assert rig.store.get_run(verified.run_id).state is S.VERIFIED
     assert list(rig.origin_branches()) == ["main"]
 

@@ -324,7 +324,12 @@ def run_work_item(
     new_id = check_run_id(run_id or uuid.uuid4().hex)
     with acquire_repo_lock(home, repo.repo_id):
         runs = open_store(home, store)
-        cp_mirror, base_sha = fetch_base_sha(repo, spec.base_branch, hstack_home=home)
+        cp_mirror, base_sha = fetch_base_sha(
+            repo,
+            spec.base_branch,
+            hstack_home=home,
+            forge_token=read_forge_token(repo.forge_account, toolchain_path=repo.toolchain_path),
+        )
         now = utc_now()
         record = RunRecord(
             run_id=new_id,
