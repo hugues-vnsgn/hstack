@@ -105,6 +105,39 @@ def test_files_verify_skips_stay_out_of_the_seal(tmp_path: Path, stray: str) -> 
     assert _verify(root) == 0
 
 
+# A skip list the seal cannot read the way verify does must stop the seal, not reshape payload.json.
+@pytest.mark.parametrize(
+    ("current", "reshaped"),
+    [
+        ("SESSION_MARKER = re.compile(", "SESSION_MARKER = re.escape("),
+        (
+            "GENERATED_TREES = {'skills/hugues-mode/scripts/node_modules'}",
+            "GENERATED_TREES = 'skills/hugues-mode/scripts/node_modules'",
+        ),
+        ("HOST_METADATA = {'.DS_Store'}", "HOST_METADATA = '.DS_Store'"),
+        ("HOST_METADATA = {'.DS_Store'}", "HOST_METADATA = {0}"),
+    ],
+)
+def test_seal_refuses_a_reshaped_skip_list(tmp_path: Path, current: str, reshaped: str) -> None:
+    root = _export(tmp_path)
+    payload = root / "plugin" / "adapters" / "runtime" / "payload.py"
+    text = payload.read_text(encoding="utf-8")
+    assert text.count(current) == 1
+    payload.write_text(text.replace(current, reshaped), encoding="utf-8")
+    result = _seal(root)
+    assert result.returncode == 1
+    assert result.stderr.startswith("seal refused")
+
+
+def test_seal_refuses_a_symlinked_host_metadata_file(tmp_path: Path) -> None:
+    root = _export(tmp_path)
+    (root / "plugin" / "adapters" / ".DS_Store").symlink_to("../README.md")
+    assert _verify(root) == 2
+    result = _seal(root)
+    assert result.returncode == 1
+    assert result.stderr.startswith("seal refused")
+
+
 def test_seal_refuses_a_world_writable_file(tmp_path: Path) -> None:
     root = _export(tmp_path)
     (root / "plugin" / "README.md").chmod(0o666)

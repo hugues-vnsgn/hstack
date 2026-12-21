@@ -2,10 +2,10 @@
 import ast
 import hashlib
 import json
-from pathlib import Path
 import re
 import stat
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ANCHORS = {'adapters/runtime/payload.json', 'adapters/runtime/payload.py', 'adapters/host_tools.py'}
@@ -40,13 +40,16 @@ def verify_skips(payload):
               if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)}
     try:
         marker = values['SESSION_MARKER']
-        if len(marker.args) != 1 or marker.keywords:
+        if ast.unparse(marker.func) != 're.compile' or len(marker.args) != 1 or marker.keywords:
             raise ValueError('SESSION_MARKER is not re.compile(<one literal>)')
-        return (ast.literal_eval(values['GENERATED_TREES']),
-                ast.literal_eval(values['HOST_METADATA']),
-                re.compile(ast.literal_eval(marker.args[0])))
+        generated, host_metadata = (ast.literal_eval(values[key])
+                                    for key in ('GENERATED_TREES', 'HOST_METADATA'))
+        for skips in (generated, host_metadata):
+            if not isinstance(skips, set) or not all(isinstance(s, str) for s in skips):
+                raise ValueError('GENERATED_TREES and HOST_METADATA are not sets of strings')
+        return generated, host_metadata, re.compile(ast.literal_eval(marker.args[0]))
     except (KeyError, AttributeError, IndexError, TypeError, ValueError, re.error) as exc:
-        raise ValueError('verify skip lists not found in payload.py') from exc
+        raise ValueError('payload.py skip lists are not the shape the seal reads') from exc
 
 
 def seal(root=ROOT):
@@ -60,15 +63,19 @@ def seal(root=ROOT):
             raise ValueError('unsafe trust anchor/runtime mode: ' + name)
     generated, host_metadata, session_marker = verify_skips(plugin / 'adapters/runtime/payload.py')
     files = []
-    # Sort by the POSIX path string, as verify does: Path order puts `ketchup/` before `ketchup-video/`.
+    # Sort by the POSIX path string, as verify does.
+    # Path order puts `ketchup/` before `ketchup-video/`.
     for p in sorted(plugin.rglob('*'), key=lambda p: p.relative_to(plugin).as_posix()):
         name = p.relative_to(plugin).as_posix()
-        if ('__pycache__' in p.relative_to(plugin).parts or p.name in host_metadata
-                or any(name == tree or name.startswith(tree + '/') for tree in generated)
-                or session_marker.fullmatch(name)):
+        # Verify never walks into a generated tree, and Bun's node_modules holds symlinks.
+        if any(name.startswith(tree + '/') for tree in generated):
             continue
+        # Verify refuses a symlink before it skips anything else, so the seal does too.
         if p.is_symlink() or not (p.is_file() or p.is_dir()):
             raise ValueError('unsafe installed entry: ' + name)
+        if ('__pycache__' in p.relative_to(plugin).parts or p.name in host_metadata
+                or name in generated or session_marker.fullmatch(name)):
+            continue
         if p.is_file() and p.stat().st_mode & stat.S_IWOTH:
             raise ValueError('world-writable installed file: ' + name)
         if p.is_file() and name not in ANCHORS:
