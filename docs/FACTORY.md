@@ -204,6 +204,28 @@ Holdout commands run builder code next to the holdout files, so these gaps remai
 - **Observed on a Gradle repo.** On 2026-12-21, in the full run on the private Kotlin Multiplatform and Android repo, a holdout set ran one test class 5 times through Gradle in Tier 1 and passed. It ran with `[setup.env]` and a fresh copy of every `cache_dirs` entry. The set's overlay path and script name reached no file under the run directory, no ledger row of the run, and no file in the worker clone.
 - **Unobserved.** A holdout set failing inside a live run and the fix-round feedback that follows, the shadow-file block, and any live probe of the covert channels.
 
+## Reading a blocked run
+
+`hstack status <run_id>` prints the run's `blocker` line, its attempts and a `next` line. Each attempt writes its files to `<hstack_home>/runs/<run_id>/attempts/<role>-<n>/`, such as `brief.md`, `raw.json`, `stderr.txt` and `result.json`. The `next` line for each blocked or failed state names the step in the table below.
+
+Only `BLOCKED_BUILDER_QUOTA` and `BLOCKED_VERIFIER_UNAVAILABLE` have a way out. The other six states are final. They have no outgoing transition, and `hstack resume` refuses them with `run <run_id> is in non-resumable state <STATE>`. For a final state, fix the cause and start a new run of the work item with `hstack run <spec.md>`. A new run gets a new run id and a fresh clone.
+
+| State | What it means | Where to look | Next step |
+|---|---|---|---|
+| `BLOCKED_BASELINE` | `[setup]` failed on the base, or a Tier 1 command was red on `base_sha`. No builder ran. | The blocker. The run has no attempts. | Final. If `[setup]` failed, fix that command. If Tier 1 was red, make it green on the base branch, as [Fix a red base](#fix-a-red-base) describes. Then `hstack run <spec.md>`. |
+| `BLOCKED_BUILDER_QUOTA` | The builder reported its quota exhausted or its turn blocked. | The blocker and the builder attempt. | `hstack resume <run_id>`. Resume moves the run back to `EXECUTING` and starts the builder again. |
+| `BLOCKED_DIFF_GATE` | The builder's diff broke a Diff Gate rule, such as an edit to a protected path. | The blocker lists each rule and path. Read the builder attempts. | Final. Narrow the work item. For a protected-path rule, you can instead list an intended path in `allowed_protected_paths`. A lockfile change always fails. Then `hstack run <spec.md>`. |
+| `BLOCKED_CIRCUIT_BREAKER` | The builder hit its budget or timed out, a fix round made no new commit, Tier 1 or a holdout set or Tier 3 stayed red after `max_fix_rounds`, or the head shadowed a holdout path. | The blocker and every attempt. | Final. Split or clarify the work item, or raise `[budgets]` in the repo config if the builder ran out of budget or time, then `hstack run <spec.md>`. |
+| `BLOCKED_VERIFIER_UNAVAILABLE` | The Tier 3 verifier returned no verdict. | The blocker and the verifier attempt. | `hstack resume <run_id>` moves the run back to `TIER3_REVIEWING` and asks the verifier again. Owner only: `hstack override-verifier <run_id> --sha <head_sha> --reason "<text>"` moves the run to `VERIFIED` with a human reason. |
+| `BLOCKED_PR_DRIFTED` | `hstack merge` or `hstack resume` found that the PR head on GitHub no longer matches the run's `head_sha`. This holds even when the PR was merged. | The blocker names both commits. The `pr` line links the PR. | Final. `hstack merge` refuses the run. Check the PR on GitHub. For more changes, write a new work item and run it with `hstack run`. |
+| `FAILED_WORKER` | A builder attempt failed or was denied, or the first attempt left no diff. | The blocker and the last builder attempt. | Final. Fix the cause, then `hstack run <spec.md>`. |
+| `ABORTED` | `hstack merge` or `hstack resume` found the PR closed without a merge. | The blocker names the PR. | Final. To try again, `hstack run <spec.md>`. |
+
+Only the owner runs `hstack override-verifier`. A builder or coding agent never runs it.
+
+- **Observed.** On 2026-12-21, `hstack status` printed each `next` line above for a run seeded in each of the eight states on a scratch hStack home, and `hstack resume` refused each of the six final states. Tests seed a run in each state, check its `next` line through `hstack status`, and check that `hstack resume` refuses each final state.
+- **Unobserved.** These `next` lines on a run that a live pipeline blocked.
+
 ## Commands
 
 All eight commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).

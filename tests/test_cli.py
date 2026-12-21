@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +11,8 @@ from rig import PR_URL, TOKEN, Rig, StubBuilder, StubVerifier, edit, make_rig, r
 from factory import cli, engine, sandbox
 from factory.cli import main
 from factory.engine import run_work_item
-from factory.types import RunState
+from factory.store import utc_now
+from factory.types import RunRecord, RunState
 
 GOOD = ("src/app.txt", "hello world\n")
 
@@ -140,7 +142,126 @@ def test_a_blocked_run_exits_one_and_names_the_blocker(
     shown = capsys.readouterr().out
     assert "state       FAILED_WORKER\n" in shown
     assert "blocker     builder left no diff\n" in shown
-    assert "next " not in shown
+    assert "next        this run is final." in shown
+    assert "hstack resume" not in shown
+
+
+FINAL = "this run is final. "
+NEXT_STEPS = {
+    RunState.BLOCKED_BASELINE: FINAL + "Read the blocker. Fix the failing [setup] command, "
+    'or make Tier 1 green on main (see "Fix a red base" in docs/FACTORY.md), then hstack '
+    "run {spec}",
+    RunState.BLOCKED_BUILDER_QUOTA: "hstack resume {run_id}",
+    RunState.BLOCKED_DIFF_GATE: FINAL + "Read the blocker for each broken rule and path, "
+    "and the builder attempts in {attempts}. Narrow the work item, or for a protected-path "
+    "rule list an intended path in allowed_protected_paths, then hstack run {spec}",
+    RunState.BLOCKED_CIRCUIT_BREAKER: FINAL + "Read the blocker and the attempts in "
+    "{attempts}. Split or clarify the work item, or raise [budgets] in the repo config if "
+    "the builder ran out of budget or time, then hstack run {spec}",
+    RunState.BLOCKED_VERIFIER_UNAVAILABLE: "hstack resume {run_id} (owner only: "
+    'hstack override-verifier {run_id} --sha {head_sha} --reason "<text>")',
+    RunState.BLOCKED_PR_DRIFTED: FINAL + "The PR head no longer matches head_sha, so "
+    "hstack merge refuses it. Read the blocker and check the PR on GitHub. For more "
+    "changes, write a new work item and hstack run it",
+    RunState.FAILED_WORKER: FINAL + "Read the blocker and the last builder attempt in "
+    "{attempts}. Fix the cause, then hstack run {spec}",
+    RunState.ABORTED: FINAL + "Its PR was closed without merging. To try again, "
+    "hstack run {spec}",
+}
+RESUMABLE = {RunState.BLOCKED_BUILDER_QUOTA, RunState.BLOCKED_VERIFIER_UNAVAILABLE}
+
+
+def seed_run(
+    rig: Rig, state: RunState, *, block_reason: str = "stopped", spec_path: Path | None = None
+) -> str:
+    run_id = f"stop-{state.lower().replace('_', '-')}"
+    now = utc_now()
+    rig.store.create_run(
+        RunRecord(
+            run_id=run_id,
+            work_item_id="wi-1",
+            repo_id="widgets",
+            spec_path=str(spec_path or rig.spec()),
+            spec_sha256="a" * 64,
+            base_branch="main",
+            base_sha="1" * 40,
+            branch_name="hstack/wi-1-stop",
+            clone_path=str(rig.home / "work" / run_id),
+            head_sha="2" * 40,
+            builder_vendor="anthropic",
+            verifier_vendor="google",
+            state=state,
+            block_reason=block_reason,
+            pending_action=None,
+            fix_rounds_used=0,
+            override_sha=None,
+            pr_number=42,
+            pr_url=PR_URL,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+    return run_id
+
+
+def next_line(shown: str) -> str:
+    (line,) = [line for line in shown.splitlines() if line.startswith("next ")]
+    return line
+
+
+@pytest.mark.parametrize("state", sorted(NEXT_STEPS))
+def test_status_names_the_true_next_step_for_each_stopped_state(
+    rig: Rig, state: RunState, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run_id = seed_run(rig, state)
+    home = str(rig.home)
+    assert run_cli("status", run_id, "--home", home) == 0
+    hint = NEXT_STEPS[state].format(
+        run_id=run_id,
+        head_sha="2" * 40,
+        spec=rig.spec(),
+        attempts=f"{rig.home}/runs/{run_id}/attempts/",
+    )
+    shown = capsys.readouterr().out
+    assert f"next        {hint}\n" in shown
+    line = next_line(shown)
+    assert ("override-verifier" in line) == ("owner only:" in line)
+
+    if state in RESUMABLE:
+        assert hint.startswith(f"hstack resume {run_id}")
+    else:
+        assert "hstack resume" not in hint
+        assert run_cli("resume", run_id, "--home", home) == 1
+        assert "non-resumable" in capsys.readouterr().err
+
+
+def test_a_setup_failure_on_base_points_at_the_setup_command(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    reason = "[setup] failed on base: npm ci --prefer-offline exited 7"
+    run_id = seed_run(rig, RunState.BLOCKED_BASELINE, block_reason=reason)
+    assert run_cli("status", run_id, "--home", str(rig.home)) == 0
+    shown = capsys.readouterr().out
+    assert f"blocker     {reason}\n" in shown
+    assert "Fix the failing [setup] command" in next_line(shown)
+
+
+def test_the_next_line_quotes_a_spec_path_with_spaces(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    spec = rig.home / "my specs" / "wi 1.md"
+    spec.parent.mkdir()
+    spec.write_bytes(rig.spec().read_bytes())
+    run_id = seed_run(rig, RunState.ABORTED, spec_path=spec)
+    assert run_cli("status", run_id, "--home", str(rig.home)) == 0
+    assert next_line(capsys.readouterr().out).endswith(f"hstack run '{spec}'")
+
+
+def test_version_prints_the_package_version(capsys: pytest.CaptureFixture[str]) -> None:
+    pyproject = Path(__file__).resolve().parent.parent / "pyproject.toml"
+    declared = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["version"]
+    assert main(["--version"]) == 0
+    assert capsys.readouterr().out == f"hstack {declared}\n"
 
 
 def test_runtime_errors_exit_one_with_a_message(

@@ -1,7 +1,9 @@
 import argparse
 import re
+import shlex
 import sys
 from collections.abc import Sequence
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from factory.clone import CloneError
@@ -46,6 +48,22 @@ _IN_PROGRESS_STATES = frozenset(
         RunState.TIER3_REVIEWING,
     }
 )
+_FINAL_STEPS = {
+    RunState.BLOCKED_BASELINE: "Read the blocker. Fix the failing [setup] command, or make "
+    'Tier 1 green on {base} (see "Fix a red base" in docs/FACTORY.md), then hstack run {spec}',
+    RunState.BLOCKED_DIFF_GATE: "Read the blocker for each broken rule and path, and the "
+    "builder attempts in {attempts}. Narrow the work item, or for a protected-path rule "
+    "list an intended path in allowed_protected_paths, then hstack run {spec}",
+    RunState.BLOCKED_CIRCUIT_BREAKER: "Read the blocker and the attempts in {attempts}. "
+    "Split or clarify the work item, or raise [budgets] in the repo config if the builder ran "
+    "out of budget or time, then hstack run {spec}",
+    RunState.BLOCKED_PR_DRIFTED: "The PR head no longer matches head_sha, so hstack merge "
+    "refuses it. Read the blocker and check the PR on GitHub. For more changes, write a "
+    "new work item and hstack run it",
+    RunState.FAILED_WORKER: "Read the blocker and the last builder attempt in {attempts}. "
+    "Fix the cause, then hstack run {spec}",
+    RunState.ABORTED: "Its PR was closed without merging. To try again, hstack run {spec}",
+}
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -68,6 +86,7 @@ def _parser() -> argparse.ArgumentParser:
     common.add_argument("--home", type=Path, default=argparse.SUPPRESS, help=_HOME_HELP)
     parser = argparse.ArgumentParser(prog="hstack", description="hStack Control Plane.")
     parser.add_argument("--home", type=Path, default=None, help=_HOME_HELP)
+    parser.add_argument("--version", action="version", version=f"%(prog)s {_version()}")
     commands = parser.add_subparsers(required=True, metavar="command")
 
     run = commands.add_parser(
@@ -147,6 +166,13 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _version() -> str:
+    try:
+        return version("hstack-factory")
+    except PackageNotFoundError:
+        return "unknown (not installed)"
+
+
 def _run_id(value: str) -> str:
     try:
         return check_run_id(value)
@@ -184,14 +210,14 @@ def _reason(value: str) -> str:
 
 def _run(args: argparse.Namespace, home: Path) -> int:
     run = run_work_item(args.spec, hstack_home=home)
-    _show(open_store(home), run)
+    _show(open_store(home), run, home)
     return 0 if run.state is RunState.VERIFIED else 1
 
 
 def _status(args: argparse.Namespace, home: Path) -> int:
     store = open_store(home)
     if args.run_id is not None:
-        _show(store, store.get_run(args.run_id))
+        _show(store, store.get_run(args.run_id), home)
         return 0
     runs = store.list_runs()
     if not runs:
@@ -220,13 +246,13 @@ def _doctor(args: argparse.Namespace, home: Path) -> int:
 
 def _resume(args: argparse.Namespace, home: Path) -> int:
     run = resume_run(args.run_id, hstack_home=home)
-    _show(open_store(home), run)
+    _show(open_store(home), run, home)
     return 0 if run.state in _RESUMED_OK_STATES else 1
 
 
 def _override_verifier(args: argparse.Namespace, home: Path) -> int:
     run = override_verifier(args.run_id, args.sha, args.reason, hstack_home=home)
-    _show(open_store(home), run)
+    _show(open_store(home), run, home)
     return 0 if run.state is RunState.VERIFIED else 1
 
 
@@ -244,7 +270,7 @@ def _ingest_gh(args: argparse.Namespace, home: Path) -> int:
     return 0
 
 
-def _next_hint(run: RunRecord) -> str | None:
+def _next_hint(run: RunRecord, attempts: Path) -> str | None:
     if run.pending_action is not None:
         return f"hstack resume {run.run_id}"
     if run.state is RunState.VERIFIED and run.head_sha:
@@ -253,15 +279,22 @@ def _next_hint(run: RunRecord) -> str | None:
         return f"hstack merge {run.run_id} --sha {run.head_sha}"
     if run.state is RunState.BLOCKED_BUILDER_QUOTA or run.state in _IN_PROGRESS_STATES:
         return f"hstack resume {run.run_id}"
-    if run.state is RunState.BLOCKED_VERIFIER_UNAVAILABLE and run.head_sha:
+    if run.state is RunState.BLOCKED_VERIFIER_UNAVAILABLE:
+        if not run.head_sha:
+            return f"hstack resume {run.run_id}"
         return (
-            f"hstack resume {run.run_id} "
-            f'(or hstack override-verifier {run.run_id} --sha {run.head_sha} --reason "<text>")'
+            f"hstack resume {run.run_id} (owner only: hstack override-verifier "
+            f'{run.run_id} --sha {run.head_sha} --reason "<text>")'
         )
-    return None
+    final_step = _FINAL_STEPS.get(run.state)
+    if final_step is None:
+        return None
+    return "this run is final. " + final_step.format(
+        base=run.base_branch, spec=shlex.quote(run.spec_path), attempts=f"{attempts}/"
+    )
 
 
-def _show(store: RunStore, run: RunRecord) -> None:
+def _show(store: RunStore, run: RunRecord, home: Path) -> None:
     rows = [
         ("run", run.run_id),
         ("state", str(run.state)),
@@ -296,6 +329,6 @@ def _show(store: RunStore, run: RunRecord) -> None:
         except StoreError:
             title = "(missing)"
         print(f"{'pr draft':<11} {title}")
-    hint = _next_hint(run)
+    hint = _next_hint(run, home.resolve() / "runs" / run.run_id / "attempts")
     if hint:
         print(f"{'next':<11} {hint}")
