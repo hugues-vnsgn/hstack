@@ -1,5 +1,6 @@
 import argparse
 import re
+import shlex
 import sys
 from collections.abc import Sequence
 from importlib.metadata import PackageNotFoundError, version
@@ -48,16 +49,18 @@ _IN_PROGRESS_STATES = frozenset(
     }
 )
 _FINAL_STEPS = {
-    RunState.BLOCKED_BASELINE: "Read the blocker, make Tier 1 green on {base} "
-    '(see "Fix a red base" in docs/FACTORY.md), then hstack run {spec}',
+    RunState.BLOCKED_BASELINE: "Read the blocker. Fix the failing [setup] command, or make "
+    'Tier 1 green on {base} (see "Fix a red base" in docs/FACTORY.md), then hstack run {spec}',
     RunState.BLOCKED_DIFF_GATE: "Read the blocker for each broken rule and path, and the "
-    "builder attempts in {attempts}. Narrow the work item, then hstack run {spec}",
+    "builder attempts in {attempts}. Narrow the work item, or list an intended path in "
+    "allowed_protected_paths, then hstack run {spec}",
     RunState.BLOCKED_CIRCUIT_BREAKER: "Read the blocker and the attempts in {attempts}. "
-    "Split or clarify the work item, then hstack run {spec}",
+    "Split or clarify the work item, or raise [budgets] in the repo config if the builder ran "
+    "out of budget or time, then hstack run {spec}",
     RunState.BLOCKED_PR_DRIFTED: "The PR head no longer matches head_sha, so hstack merge "
     "refuses it. Read the blocker and check the PR on GitHub. For more changes, write a "
     "new work item and hstack run it",
-    RunState.FAILED_WORKER: "Read the blocker and the builder attempt in {attempts}. "
+    RunState.FAILED_WORKER: "Read the blocker and the last builder attempt in {attempts}. "
     "Fix the cause, then hstack run {spec}",
     RunState.ABORTED: "Its PR was closed without merging. To try again, hstack run {spec}",
 }
@@ -287,7 +290,7 @@ def _next_hint(run: RunRecord, attempts: Path) -> str | None:
     if final_step is None:
         return None
     return "this run is final. " + final_step.format(
-        base=run.base_branch, spec=run.spec_path, attempts=f"{attempts}/"
+        base=run.base_branch, spec=shlex.quote(run.spec_path), attempts=f"{attempts}/"
     )
 
 
