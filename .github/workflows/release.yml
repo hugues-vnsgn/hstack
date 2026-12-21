@@ -2,8 +2,15 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
+      line:
+        description: 'Release line. skills tags v<version> from plugin/; factory tags factory-v<version>.'
+        required: true
+        type: choice
+        options:
+          - skills
+          - factory
       version:
-        description: 'Factory version to release, such as 0.1.0 or 0.1.0-beta.2. pyproject.toml and docs/RELEASE-factory-<version>.md must already be on main.'
+        description: 'Version to release, such as 0.6.0, or 0.1.0-beta.2 for factory. The manifests or pyproject.toml, and the release notes, must already be on main. scripts/release_check.py lists what each line checks.'
         required: true
         type: string
 permissions:
@@ -19,6 +26,7 @@ jobs:
     permissions:
       contents: write
     env:
+      LINE: ${{ inputs.line }}
       VERSION: ${{ inputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -26,34 +34,22 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - name: Check the version, pyproject.toml and release notes
-        run: |
-          set -eu
-          printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "not a version: $VERSION"; exit 1; }
-          python3 - <<'EOF'
-          import os, re, sys, tomllib
-          version = os.environ["VERSION"]
-          expected = {version}
-          match = re.fullmatch(r"(\d+\.\d+\.\d+)-(alpha|beta|rc)\.(\d+)", version)
-          if match is not None:
-              base, pre, num = match.groups()
-              suffix = {"alpha": "a", "beta": "b", "rc": "rc"}[pre]
-              expected.add(f"{base}{suffix}{num}")
-          with open("pyproject.toml", "rb") as handle:
-              actual = tomllib.load(handle)["project"]["version"]
-          if actual not in expected:
-              sys.exit(f"pyproject.toml version {actual!r} does not match {version!r}")
-          EOF
-          test -s "docs/RELEASE-factory-$VERSION.md" || { echo "missing docs/RELEASE-factory-$VERSION.md"; exit 1; }
-          if git ls-remote --exit-code --tags origin "refs/tags/factory-v$VERSION" >/dev/null; then
-            echo "tag factory-v$VERSION already exists"; exit 1
-          fi
+      - name: Check the version, manifests, release notes and tag
+        id: check
+        run: python3 scripts/release_check.py --tags-from-git -- "$LINE" "$VERSION" >> "$GITHUB_OUTPUT"
       - name: Tag main and publish the release
+        env:
+          TAG: ${{ steps.check.outputs.tag }}
+          TITLE: ${{ steps.check.outputs.title }}
+          NOTES: ${{ steps.check.outputs.notes }}
+          LATEST: ${{ steps.check.outputs.latest }}
         run: |
           set -eu
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git tag -a "factory-v$VERSION" -m "hStack Factory $VERSION" HEAD
-          git push origin "refs/tags/factory-v$VERSION"
-          gh release create "factory-v$VERSION" --verify-tag --title "hStack AI Software Factory v$VERSION" --notes-file "docs/RELEASE-factory-$VERSION.md"
-          echo "Released factory-v$VERSION at $(git rev-parse HEAD)"
+          git tag -a "$TAG" -m "$TITLE" HEAD
+          git push origin "refs/tags/$TAG"
+          set -- --verify-tag --title "$TITLE" --notes-file "$NOTES"
+          if [ "$LATEST" = false ]; then set -- "$@" --latest=false; fi
+          gh release create "$TAG" "$@"
+          echo "Released $TAG at $(git rev-parse HEAD)"
