@@ -6,7 +6,7 @@ Every behavior claim below carries a label. Observed means that it ran on the ma
 
 ## The skills ship on their own line
 
-The hStack skills ship from `plugin/` on `main` again, on their own `v*` release line, per ADR-0012 and PRs #240 to #247. Skills 0.6.0 shipped on 2026-12-21 as tag `v0.6.0`. Its notes are in [docs/RELEASE-0.6.0.md](RELEASE-0.6.0.md). Its Factory run playbook uses `hstack ingest gh`, holdout sets and the `next` lines of `hstack status`. This release is the first factory tag that has all three.
+The hStack skills ship from `plugin/` on `main` again, on their own `v*` release line, per ADR-0012, PRs #240 to #243 and #245 to #248. Skills 0.6.0 shipped on 2026-12-21 as tag `v0.6.0`. Its notes are in [docs/RELEASE-0.6.0.md](RELEASE-0.6.0.md). Its Factory run playbook uses `hstack ingest gh`, holdout sets and the `next` lines of `hstack status`. This release is the first factory tag that has all three.
 
 `.github/workflows/release.yml` now takes a `line` input, `skills` or `factory` ([PR #243](https://github.com/hugues-vnsgn/hstack/pull/243)). Observed on 2026-12-21: the `skills` line released `v0.6.0`. Unobserved: a run of the `factory` line. Releasing `factory-v0.2.0` is its first run.
 
