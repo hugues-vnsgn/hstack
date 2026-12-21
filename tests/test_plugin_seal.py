@@ -68,7 +68,7 @@ def test_sealing_the_tree_changes_nothing(tmp_path: Path) -> None:
     root = _export(tmp_path)
     before = _snapshot(root)
     assert _seal(root).returncode == 0
-    assert _snapshot(root) == before, "stale seal: run python3 -I -B scripts/seal_plugin.py"
+    assert _snapshot(root) == before, "stale seal: git add new plugin/ files, then run python3 -I -B scripts/seal_plugin.py"
     assert _verify(root) == 0
 
 

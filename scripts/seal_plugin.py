@@ -39,9 +39,12 @@ def verify_skips(payload):
     values = {node.targets[0].id: node.value for node in body
               if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)}
     try:
+        marker = values['SESSION_MARKER']
+        if len(marker.args) != 1 or marker.keywords:
+            raise ValueError('SESSION_MARKER is not re.compile(<one literal>)')
         return (ast.literal_eval(values['GENERATED_TREES']),
                 ast.literal_eval(values['HOST_METADATA']),
-                re.compile(ast.literal_eval(values['SESSION_MARKER'].args[0])))
+                re.compile(ast.literal_eval(marker.args[0])))
     except (KeyError, AttributeError, IndexError, TypeError, ValueError, re.error) as exc:
         raise ValueError('verify skip lists not found in payload.py') from exc
 
