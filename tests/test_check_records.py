@@ -103,7 +103,7 @@ def test_a_good_pair_passes_with_one_summary_line(folder: Path, repo: Path) -> N
     verdict(folder, sha=head, word="PASS+NOTES")
     summary = accepted(folder, "--repo", repo, "--head", head)
     assert "1 done, 1 skipped, 1 open" in summary
-    assert "1 verdict" in summary
+    assert "verdicts 1" in summary
 
 
 def test_an_item_may_run_over_several_lines(folder: Path) -> None:
@@ -313,8 +313,9 @@ def test_two_commits_without_a_patch_of_their_own_do_not_match(folder: Path, rep
 def test_the_caller_can_name_the_trunk(folder: Path, repo: Path) -> None:
     git(repo, "branch", "-m", "main", "develop")
     verdict(folder, sha=commit(repo, "app.py", FILE + "new\n"))
-    git(repo, "commit", "-q", "--amend", "-m", "reworded")
     against = ("--repo", repo, "--head", "HEAD")
+    accepted(folder, *against)
+    git(repo, "commit", "-q", "--amend", "-m", "reworded")
     done = run(folder, *against)
     assert (done.returncode, done.stdout) == (2, "")
     assert "--trunk" in done.stderr
