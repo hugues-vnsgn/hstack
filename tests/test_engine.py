@@ -3,6 +3,7 @@ import hashlib
 import itertools
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -344,12 +345,14 @@ def test_failed_setup_on_base_blocks_the_baseline(rig: Rig) -> None:
 
 
 def test_a_nul_byte_in_failed_setup_output_blocks_the_baseline(rig: Rig) -> None:
-    (rig.forge.toolchain / "sh").write_text("#!/bin/sh\nprintf 'bad\\0byte'\nexit 7\n")
+    said = "bad\\0ghp_setup0123456789 ghp_se\\0tup0123456789"
+    (rig.forge.toolchain / "sh").write_text(f"#!/bin/sh\nprintf '{said}'\nexit 7\n")
     (rig.forge.toolchain / "sh").chmod(0o755)
     record = run(rig, StubBuilder([]))
     assert record.state is S.BLOCKED_BASELINE
     assert record.block_reason is not None
-    assert record.block_reason.endswith(f"exit 7 on {record.base_sha}: badbyte")
+    said = "bad\ufffd[REDACTED] [REDACTED]"
+    assert record.block_reason.endswith(f"exit 7 on {record.base_sha}: {said}")
 
 
 @pytest.mark.parametrize(
@@ -858,6 +861,9 @@ def agy_says(**fields: object) -> str:
     )
 
 
+PASSED = {"verdict": "PASS", "findings": []}
+
+
 def verdict_says(verdict: str, *findings: dict[str, object]) -> dict[str, Any]:
     return {"stdout": agy_says(structured_output={"verdict": verdict, "findings": findings})}
 
@@ -892,18 +898,18 @@ def run_clis(
         (
             "claude",
             {"stderr": "bad\x00byte", "exit": 2},
-            "claude exited 2 without one result object: badbyte",
+            "claude exited 2 without one result object: bad\ufffdbyte",
         ),
         (
             "claude",
             {"stdout": claude_says(is_error=True, result="half \ud83d, whole \U0001f389")},
-            "claude failed (exit 0, subtype success): half , whole \U0001f389",
+            "claude failed (exit 0, subtype success): half \ufffd, whole \U0001f389",
         ),
-        ("agy", {"stderr": "bad\x00byte", "exit": 2}, "agy exited 2 without JSON: badbyte"),
+        ("agy", {"stderr": "bad\x00byte", "exit": 2}, "agy exited 2 without JSON: bad\ufffdbyte"),
         (
             "agy",
             {"stdout": agy_says(status="ERROR", error="half \ud83d, whole \U0001f389"), "exit": 2},
-            "agy exited 2: half , whole \U0001f389",
+            "agy exited 2: half \ufffd, whole \U0001f389",
         ),
     ],
     ids=["claude-stderr", "claude-result", "agy-stderr", "agy-error"],
@@ -918,10 +924,10 @@ def test_odd_characters_from_a_failed_builder_end_the_run_with_a_readable_reason
 @pytest.mark.parametrize(
     ("answer", "reason"),
     [
-        ({"stderr": "bad\x00byte", "exit": 2}, "agy exited 2 without JSON: badbyte"),
+        ({"stderr": "bad\x00byte", "exit": 2}, "agy exited 2 without JSON: bad\ufffdbyte"),
         (
             {"stdout": agy_says(status="ERROR", error="half \ud83d, whole \U0001f389"), "exit": 2},
-            "agy exited 2: half , whole \U0001f389",
+            "agy exited 2: half \ufffd, whole \U0001f389",
         ),
     ],
     ids=["stderr", "error"],
@@ -951,6 +957,130 @@ def test_a_finding_with_odd_characters_still_reaches_the_fix_round(
     _, fix = (a for a in rig.store.get_attempts(record.run_id) if a.role == "builder")
     brief = (Path(fix.artifact_dir) / "brief.md").read_text(encoding="utf-8")
     assert f"[blocking] `src/app.txt:1` {KEPT}" in brief
+
+
+@pytest.mark.parametrize("built_by", ["claude", "agy"])
+def test_odd_tier1_output_reaches_the_fix_round_without_its_secret(
+    rig: Rig, built_by: str
+) -> None:
+    said = "boom \\0 here, x\\0ghp_tier10123456789 ghp_ti\\0er10123456789"
+    check = f"grep -q BROKEN src/app.txt || exit 0\nprintf '{said}'\nexit 1\n"
+    rig.push_upstream("check.sh", check, "print odd test output")
+    done = claude_says() if built_by == "claude" else agy_says()
+    record = run_clis(
+        rig,
+        built_by,
+        [{"app": BAD[1], "stdout": done}, {"app": GOOD[1], "stdout": done}],
+        verdict_says("PASS"),
+    )
+    assert (record.state, record.fix_rounds_used) == (S.VERIFIED, 1)
+    assert "boom \ufffd here, x\ufffd[REDACTED] [REDACTED]" in last_brief(rig, record)
+    assert traces(rig, record, "tier10123456789") == []
+
+
+ODD_SECRETS = {
+    "env": (
+        "HOME=/Users/x\x00PASSWORD=hunter2secretvalue\x00API_KEY=abcd1234efgh\x00PATH=/bin",
+        "HOME=/Users/x\ufffdPASSWORD=[REDACTED]",
+        ("hunter2secretvalue", "abcd1234efgh"),
+    ),
+    "token": ("dump x\x00ghp_odd0123456789 end", "dump x\ufffd[REDACTED] end", ("odd0123456789",)),
+    "half-emoji": (
+        "dump x\ud83dghp_odd0123456789 end",
+        "dump x\ufffd[REDACTED] end",
+        ("odd0123456789",),
+    ),
+    "split": (
+        "dump x\x00ghp_odd\x000123\ud83d456789 end",
+        "dump x\ufffd[REDACTED] end",
+        ("odd0123456789", "456789"),
+    ),
+    "split-name": ("x\x00PASS\x00WORD=hunter2secret", "x\ufffdPASSWORD=[REDACTED]", ("hunter2",)),
+}
+
+
+def traces(rig: Rig, record: RunRecord, secret: str) -> list[str]:
+    """Where a secret is still readable in what the run stored, sent on or drafted."""
+    found = {"record": repr(record), "events": repr(rig.store.get_events(record.run_id))}
+    kept = [path for path in (rig.home / "runs").rglob("*") if path.is_file()]
+    found |= {str(path): path.read_text(encoding="utf-8") for path in kept}
+    odd = re.compile(r"[\x00\ufffd]|\\u0000|\\ufffd|\\ud83d")
+    return [where for where, text in found.items() if secret in odd.sub("", text)]
+
+
+def last_brief(rig: Rig, record: RunRecord) -> str:
+    *_, last = (a for a in rig.store.get_attempts(record.run_id) if a.role == "builder")
+    return (Path(last.artifact_dir) / "brief.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("built_by", ["claude", "agy"])
+@pytest.mark.parametrize("name", ODD_SECRETS)
+@pytest.mark.parametrize("where", ["stderr", "json"])
+def test_a_secret_beside_an_odd_character_stays_masked_when_a_builder_fails(
+    rig: Rig, built_by: str, name: str, where: str
+) -> None:
+    said, shown, secrets = ODD_SECRETS[name]
+    if where == "stderr":
+        # A worker writes bytes, and half an emoji is not a character in UTF-8.
+        answer: dict[str, Any] = {"stderr": said.replace("\ud83d", "\x00"), "exit": 2}
+    elif built_by == "claude":
+        answer = {"stdout": claude_says(is_error=True, result=said, session_id=said)}
+    else:
+        answer = {"stdout": agy_says(status="ERROR", error=said, session_id=said), "exit": 2}
+    record = run_clis(rig, built_by, [answer])
+    assert record.state is S.FAILED_WORKER
+    assert record.block_reason is not None and record.block_reason.endswith(shown)
+    assert [traces(rig, record, secret) for secret in secrets] == [[]] * len(secrets)
+
+
+@pytest.mark.parametrize("built_by", ["claude", "agy"])
+def test_a_secret_beside_an_odd_character_stays_masked_in_a_finding(
+    rig: Rig, built_by: str
+) -> None:
+    done = claude_says() if built_by == "claude" else agy_says()
+    findings = [
+        {"severity": "blocking", "path": said, "line": 1, "message": f"see {said}"}
+        for said, _, _ in ODD_SECRETS.values()
+    ]
+    record = run_clis(
+        rig,
+        built_by,
+        [{"app": HALF[1], "stdout": done}, {"app": GOOD[1], "stdout": done}],
+        verdict_says("FAIL", *findings),
+        verdict_says("PASS", *(finding | {"severity": "non-blocking"} for finding in findings)),
+    )
+    assert (record.state, record.fix_rounds_used) == (S.VERIFIED, 1)
+    brief = last_brief(rig, record)
+    assert [shown for _, shown, _ in ODD_SECRETS.values() if f"see {shown}" not in brief] == []
+    secrets = [secret for _, _, hidden in ODD_SECRETS.values() for secret in hidden]
+    assert [traces(rig, record, secret) for secret in secrets] == [[]] * len(secrets)
+
+
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [
+        (verdict_says("PA\x00SS"), "malformed verdict: verdict 'PA\ufffdSS' is not PASS or FAIL"),
+        (
+            verdict_says("PASS\ud83d"),
+            "malformed verdict: verdict 'PASS\ufffd' is not PASS or FAIL",
+        ),
+        (
+            {"stdout": agy_says(status="SUCCESS\x00", structured_output=PASSED)},
+            "agy reported status 'SUCCESS\ufffd'",
+        ),
+        (
+            {"stdout": agy_says(structured_output=PASSED).replace('"plan"', '"plan\\u0000"')},
+            "agy did not activate plan mode",
+        ),
+    ],
+    ids=["verdict-nul", "verdict-half-emoji", "status", "plan-command"],
+)
+def test_a_review_that_only_almost_says_pass_never_verifies_the_run(
+    rig: Rig, answer: dict[str, Any], reason: str
+) -> None:
+    record = run_clis(rig, "claude", [{"app": GOOD[1], "stdout": claude_says()}], answer)
+    assert record.state is S.BLOCKED_VERIFIER_UNAVAILABLE
+    assert record.block_reason == f"verifier failed: {reason}"
 
 
 def test_publish_refuses_a_wrong_sha_and_an_unverified_run(rig: Rig) -> None:
@@ -1182,7 +1312,21 @@ def test_an_empty_title_after_scrubbing_falls_back_to_the_work_item(rig: Rig) ->
 LEAKED = "ghp_EngineLeak0123456789abcdefghijklmn"
 
 
-def test_pr_draft_drops_nul_bytes_so_it_always_saves(rig: Rig) -> None:
+def test_pr_draft_masks_a_secret_beside_an_odd_character(rig: Rig) -> None:
+    record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review()]))
+    said = f"x\x00{LEAKED} {LEAKED[:7]}\x00{LEAKED[7:]}"
+    spec = replace(load_work_item_spec(rig.spec()), title=said, body=said)
+    failures = (AllowedBaseFailure(said, said),)
+    result = VerifierResult(
+        "done", "PASS", (VerifierFinding("nit", said, said),), "ok", 1.0, (), None, Path("/x")
+    )
+    title, body = build_pr_draft(spec, record, said, result, base_failures=failures)
+    brief = build_builder_brief(load_work_item_spec(rig.spec()), base_failures=failures)
+    assert title == "x\ufffd[REDACTED] [REDACTED]"
+    assert LEAKED[7:] not in body + brief
+
+
+def test_pr_draft_holds_no_nul_byte_so_it_always_saves(rig: Rig) -> None:
     record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review()]))
     spec = replace(
         load_work_item_spec(rig.spec()), title="Greet\x00 the world", body="Fix the\x00 greeting.\n"

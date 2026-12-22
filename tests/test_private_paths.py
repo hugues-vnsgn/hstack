@@ -259,6 +259,15 @@ def test_a_finding_shows_a_placeholder_in_the_draft_and_the_ledger_keeps_the_pat
     assert "someone" in json.dumps(rig.store.get_events(record.run_id))
 
 
+def test_an_odd_character_does_not_show_a_private_path_in_the_draft(rig: Rig) -> None:
+    finding = VerifierFinding(
+        "nit", "/Us\x00ers/someone/a.txt", "x\x00/Users/someone/b.txt, https://a.example/\ufffdc", 3
+    )
+    record = run(rig, write_spec(rig), finding)
+    _, body = rig.store.load_pr_draft(record.run_id)
+    assert "  - [nit] `[path]:3` x\ufffd[path], https://a.example/\ufffdc" in body
+
+
 def test_an_override_reason_shows_a_placeholder_in_the_draft(rig: Rig) -> None:
     blocked = run(rig, write_spec(rig), passing=False)
     reason = "owner read /Users/someone/review.md"
