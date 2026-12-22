@@ -21,12 +21,16 @@ Do this when the owner says "check pstack", and before each skills release.
    - **Take:** add it as pstack wrote it, under the rules below.
    - **My way:** add it with the owner's changes, or write our own version of the idea.
    - **Skip:** leave it out.
-4. For a changed file, apply the rules' new names to pstack's old and new versions, then run `git merge-file <ours> <old> <new>`. It keeps hStack's own edits. Show the owner both sides of each conflict.
-5. Test it, and open a PR that also updates the commit above, in both places, and adds a row per choice below.
+4. `skills/` and `agents/` in pstack go to `plugin/skills/` and `plugin/agents/`. For each file, apply the rules' new names first:
+   - **Changed:** run `git merge-file <ours> <old> <new>` with pstack's old and new versions. It keeps hStack's own edits. Show the owner both sides of each conflict.
+   - **Added:** copy it, then apply the other rules.
+   - **Removed:** show the owner what hStack would lose before you delete it.
+5. Test it. With the owner's go-ahead, open a PR that also updates the commit above, in both places, and adds a row per choice below.
 
 ## Rules for everything that comes over
 
-- `hugues` replaces the author's handle in every name and text, and `setup-hstack` is the setup skill.
+- `hugues` replaces the author's handle in every name and text. The setup skill is `setup-hstack`, and the agent `comment-sicko` is `hugues-comment-sicko`.
+- An agent has a second copy in `plugin/antigravity-agents/`. Change both.
 - Every skill is user-only, except `setup-hstack`.
 - Every skill except a principle links to the [host contract](plugin/adapters/host.md).
 - Models come from hStack's roles, never from pstack's defaults.
@@ -37,8 +41,8 @@ Do this when the owner says "check pstack", and before each skills release.
 | pstack | Feature | Choice | Why |
 |---|---|---|---|
 | 0.15.51 | `no-prose` skill, stricter eval playbook, `reframe` example | Take | Came over with the whole update on 2026-12-11. |
-| 0.15.51 | Lean 4 proofs in `statechart` | Take | Same. |
-| 0.15.51 | Shorter text in `statechart` | Take | Same. |
+| 0.15.49 | Lean 4 proofs in `statechart` | Take | Same. |
+| 0.15.50 | Shorter text in `statechart` | Take | Same. |
 | Any | Cursor automations (`automations/`) | Skip | They only work in Cursor. |
-| Any | README, guide, harness pages and manifests | Skip | hStack has its own README, manifests, host pages and help skill. |
+| Any | README, guide, harness pages, manifests and logo | Skip | hStack has its own README, manifests, host pages and help skill. |
 | Any | `worktree-audit.sh` | Skip | The worktree cleanup playbook has hStack's own checks. |
