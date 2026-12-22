@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import re
 from collections.abc import Iterator
 from pathlib import Path
@@ -41,6 +42,18 @@ def test_help_describes_every_job_field_the_code_reads(worker: Any) -> None:
     assert optional == set(fields) - set(worker.REQUIRED)
     assert "default 600" in fields["timeout_s"]
     assert "default 12" in fields["max_turns"]
+
+
+def test_the_schema_that_help_shows_asks_for_an_answer_the_runner_accepts(worker: Any) -> None:
+    _, _, rest = worker.help_text().partition("\nSmallest file for schema_path\n")
+    schema = json.loads(rest.split("\n\n")[0])
+    assert schema["required"] == list(schema["properties"]) == ["status", "summary"]
+    assert set(schema["properties"]["status"]["enum"]) == {"done", "blocked"}
+    for status in schema["properties"]["status"]["enum"]:
+        answer = {"status": status, "summary": "why"}
+        output = json.dumps({"status": "SUCCESS", "structured_output": answer})
+        parsed = worker.parse_output("antigravity", output, "")
+        assert worker.classify(parsed, 0) == (status, "why")
 
 
 def test_help_describes_every_state_and_status_key(worker: Any) -> None:

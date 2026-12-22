@@ -99,7 +99,7 @@ Whether `invoke_subagent` lists Claude models is unobserved.
 
 `Source: claude-code` marks a converted copy, which runs no hStack hook.
 
-Keep step 2, because whether an install from the GitHub tree replaces an installed copy is unobserved. On macOS on 2026-12-09, `agy` installed the 0.5.14 folder from the Claude Code cache over an installed 0.5.13 copy with source `claude-code`. It printed `replaced existing installation`, and the list then showed 0.5.14. Steps 2 and 3 updated the copy to 0.5.15 on 2026-12-10, and to 0.5.16 and then 0.5.17 on 2026-12-12. On 2026-12-12, `agy` 1.5.29 listed it as `hstack (enabled, 0.5.16)` with `Source: antigravity`, 65 skills, two agents and one hook.
+Keep step 2, because whether an install from the GitHub tree replaces an installed copy is unobserved. On macOS on 2026-12-09, `agy` installed the 0.5.14 folder from the Claude Code cache over an installed 0.5.13 copy with source `claude-code`. It printed `replaced existing installation`, and the list then showed 0.5.14. Steps 2 and 3 updated the copy to 0.5.15 on 2026-12-10, and to 0.5.16 and then 0.5.17 on 2026-12-12. On 2026-12-12, `agy` 1.5.29 listed it as `hstack (enabled, 0.5.16)` with `Source: antigravity`, 65 skills, two agents and one hook. On 2026-12-21, on macOS, the GitHub install of 0.6.0 replaced an installed 0.5.18 copy in place, and on 2026-12-22 `agy` 1.6.1 listed `hstack` at 0.6.0 with `Source: antigravity`. So the page now asks for step 2 only when the list shows `Source: claude-code`.
 
 ### host-agy: What was observed
 

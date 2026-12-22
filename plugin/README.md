@@ -37,7 +37,7 @@ To install from GitHub:
 agy plugin install https://github.com/hugues-vnsgn/hstack/tree/main/plugin
 ```
 
-To pin a release, replace `<version>` with its number, such as `0.5.18`. An install from a tag URL is unobserved in agy.
+To pin a release, replace `<version>` with its number, such as `0.5.18`. On 2026-12-21, `agy` on macOS installed 0.6.0 from its tag URL.
 
 ```sh
 agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v<version>/plugin
@@ -51,7 +51,7 @@ To update after an hStack release, follow [Update hStack in agy after a release]
 
 ## Status
 
-On 2026-12-10, `agy` 1.5.27 on Windows validated this folder. It also loaded a renamed copy of the folder from a workspace, ran the hook and gave `hugues-agent` its tools. Both install commands installed 64 skills, two agents and one hook into a clean profile, the GitHub one from a branch of this repository. The Antigravity desktop app, macOS, Linux and a full run are unobserved.
+On 2026-12-10, `agy` 1.5.27 on Windows validated this folder. It also loaded a renamed copy of the folder from a workspace, ran the hook and gave `hugues-agent` its tools. Both install commands installed 64 skills, two agents and one hook into a clean profile, the GitHub one from a branch of this repository. On 2026-12-21, on macOS, the GitHub install of 0.6.0 replaced an installed 0.5.18 copy in place. The Antigravity desktop app, Linux and a full run are unobserved.
 
 ## More
 

@@ -996,6 +996,11 @@ def run_file(path: str, out: Optional[object]) -> Optional[Result]:
     return result
 
 
+SMALLEST_SCHEMA = """\
+  {"type": "object", "required": ["status", "summary"], "additionalProperties": false, "properties":
+   {"status": {"type": "string", "enum": ["done", "blocked"]}, "summary": {"type": "string"}}}"""
+
+
 def help_section(title: str, names: object, about: dict, note: str = "") -> str:
     names = list(names)
     width = max(len(name) for name in names) + 4
@@ -1038,7 +1043,8 @@ def help_text() -> str:
             "failed before agy starts."),
         "cwd": "Folder the CLI runs in.",
         "model": (
-            "Model id for the harness. A claude-* model with harness antigravity ends blocked before agy starts, and "
+            "Model id for the harness. An antigravity job takes gemini-4-neon or gemini-4-neon-high, and a level in the "
+            "id must match effort. A claude-* model with harness antigravity ends blocked before agy starts, and "
             "the reason names the Claude CLI route."),
         "effort": f"{', '.join(EFFORTS)}.",
         "access": f"{', '.join(CLAUDE_ACCESS)}. See Access levels.",
@@ -1124,6 +1130,7 @@ def help_text() -> str:
         "  worker.py --check-quota <agy model id>\n  worker.py --help",
         help_section("Commands", commands, commands),
         help_section("Job fields, a JSON object", Job.__annotations__, fields),
+        "Smallest file for schema_path\n" + SMALLEST_SCHEMA,
         help_section("Access levels, with the flags each CLI gets", CLAUDE_ACCESS, access),
         help_section("States", STATES, states),
         help_section("Status file, <out_dir>/<id>.status.json, written last", Result.__annotations__, status,

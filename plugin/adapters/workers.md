@@ -1,6 +1,6 @@
 # Workers and models
 
-A worker is a subagent or CLI process that does one assignment. Read this page before your first dispatch, or when you are the worker.
+A worker is a subagent or CLI process that does one assignment.
 
 ## Check for Orca first
 
@@ -50,12 +50,13 @@ For the other hosts, see [cursor.md](hosts/cursor.md) and [antigravity.md](hosts
 | Antigravity | `worker.py` with `harness: claude` | `invoke_subagent` if it lists the ID, else `worker.py` or `agy -p` |
 | Orca bot chat, any host | `worker-start --agent claude` | `worker-start --agent antigravity` |
 
-- In an Orca pane, run `worker.py --pane` in a split, so that the owner can watch.
+- In an Orca pane, start every `worker.py` job with `--pane` in a split, so the owner can watch.
+- Not yet seen: Codex rejecting a Claude ID or running `agy`, and Antigravity listing a Gemini ID.
 - When a step requires Claude, as Factory run's review does, take no other model. Outside Claude Code, start it with `worker.py` and `harness: claude`.
 - `python3 "<plugin>/adapters/worker.py" --help` explains the job file, states and exit codes. [Call Gemini through agy](hosts/antigravity.md#call-gemini-through-agy) lists the checks to run first.
 - **Access.** Use `read` for research and review, `edit` to change files, and `owner-approved` only when the task says that the owner approved it.
 - **Commands.** Gemini takes research, review and file edits. Send a role that runs shell commands, tests or git to Claude, unless `allow` lists every command exactly or access is `owner-approved`. A command missing from `allow` ends the run `denied`.
-- **Rejected runs.** Before you discard a `denied` run, read `structured` and `text`, which hold its answer. If `git status` shows that a rejected run changed files, start the next alternative in a fresh checkout of the same base.
+- **Rejected runs.** Before you discard a `denied` run, read its answer in `structured` and `text`. If `git status` shows that a rejected run changed files, start the next alternative in a fresh checkout of the same base.
 - Never retry around a permission denial or a classifier block.
 - Start an interactive `agy` pane only when the owner asks. Its answer is never a verdict.
 
@@ -64,7 +65,7 @@ For the other hosts, see [cursor.md](hosts/cursor.md) and [antigravity.md](hosts
 **Find the models file** before you pick any role's model. Read the first that exists:
 
 1. `.hstack/models.md` in this worktree.
-2. `<main>/.hstack/models.md`, because a linked worktree lacks files kept out of git.
+2. `<main>/.hstack/models.md`, for a linked worktree.
 3. `.huguesstack/models.md` here, then in `<main>`. Tell the user to move it.
 4. The defaults below.
 
@@ -78,24 +79,24 @@ For the other hosts, see [cursor.md](hosts/cursor.md) and [antigravity.md](hosts
 
 A role's line in the file overrides the default and any model named in arena, swarm or interrogate. If the file has no `# defaults: 4` line, honor it, and tell the user once per session to rerun `/setup-hstack`.
 
-**Pick the model.** Take the first alternative that the host's tool accepts or `agy` runs, else `inherit-parent` at the first alternative's effort.
+**Pick the model,** in this order:
 
-- In Antigravity, a single-model role tries its `gemini-4-*` alternatives first, then the others, each in line order. Single-model roles are the first two rows above. Panels and `arena cross-judge pool` keep their order. Never reorder the file.
-- For `inherit-parent` or `auto`, leave out `model`, so that the worker runs on the parent's model. This holds only for the role that names it.
-- Use only models that the tool lists. It accepts no other non-Claude ID.
-- When Claude Code's Agent tool takes only aliases, `claude-opus-5-5 xhigh` or `claude-opus-5-5-xhigh` becomes `model: "opus"` and `effort: "xhigh"`. Drop a `-fast` ending, because no agent tool sets speed.
-- A model is rejected when an error calls it invalid or omits it from the valid list. Never pass it again, and skip any fallback that names it.
-- A skill's own fallback applies only after the tool rejects your pick. If it runs out, leave out `model` and say so.
-- If the skill requires a family and no alternative is accepted, mark the seat blocked and ask for a choice. Never call a blocked seat done.
+1. Keep the line's order, and never reorder the file. Only in Antigravity, a single-model role (the first two rows above) tries its `gemini-4-*` alternatives first, then the others, each in line order.
+2. Take the first alternative that the host's tool accepts or `agy` runs. Use only models that the tool lists. When Claude Code's Agent tool takes only aliases, `claude-opus-5-5 xhigh` or `claude-opus-5-5-xhigh` becomes `model: "opus"` and `effort: "xhigh"`. Drop a `-fast` ending.
+3. If none is accepted, use `inherit-parent` at the first alternative's effort. But if the skill requires a family, mark the seat blocked and ask for a choice. Never call a blocked seat done.
+4. For `inherit-parent` or `auto`, leave out `model`, so that the worker runs on the parent's model. This holds only for the role that names it.
+5. If the tool then rejects your pick, use the skill's own fallback. If that runs out, leave out `model` and say so.
 
-**Fit the effort.** Start from the role's level, and change only the effort.
+A model is rejected when an error calls it invalid or omits it from the valid list. Never pass it again, and skip any fallback that names it.
 
-- Raise it one step, up to `xhigh`, for the hardest work. Lower it one step for judgment, two or more for routine work. Panel seats and verification keep their level.
-- If the family has no such level, use its nearest one.
-- If the tool rejects your change, use the role's own value and say so. If it rejects that too, use the skill's fallback, or the next alternative when there is none.
-- If the tool has no effort setting, the worker runs at the host's effort. Say so.
+**Fit the effort,** and change nothing else:
 
-**Run a panel.** Start one worker per entry, `inherit-parent` included, so the list's length sets the count. Report two runs of one model as separate processes, not as two families.
+1. Start from the role's level. Panel seats and verification keep it. For another role, raise it one step, up to `xhigh`, for the hardest work. Lower it one step for judgment, two or more for routine work.
+2. If the family has no such level, use its nearest one.
+3. If the tool rejects your change, use the role's own value and say so. If it rejects that too, use the skill's fallback, or the next alternative when there is none.
+4. If the tool has no effort setting, the worker runs at the host's effort. Say so.
+
+**Run a panel.** Start one worker per entry, `inherit-parent` included. Report two runs of one model as separate processes, not as two families.
 
 **On every call,** pass an explicit model and effort, `run_in_background: true` (also to steer or resume), agent mode, and file paths instead of pasted text.
 
@@ -103,7 +104,7 @@ A role's line in the file overrides the default and any model named in arena, sw
 
 ## Subagent fields
 
-Drop a Cursor field that has no row, and say so. Never drop `subagent_type`, `model`, `effort`, `run_in_background` or `isolation`, and never pass what the tool's schema rejects. In Codex, only the last two rows are known.
+Drop a Cursor field that has no row, and say so. Never drop `subagent_type`, `model`, `effort`, `run_in_background` or `isolation`, and never pass what the tool's schema rejects. In Codex, only the last two rows are known, and not `SendMessage`: its message tool is unobserved.
 
 | Cursor field | Claude Code |
 |---|---|

@@ -1,8 +1,8 @@
 # Host contract
 
-How to run hStack's skills, first written for Cursor, in Claude Code, Codex, Cursor and Google Antigravity.
+How to run hStack's skills, first written for Cursor, on your host.
 
-Read this page once per session, and again after compaction. "Read the host contract" in a skill means that read. Then read the page for the place you run in:
+Read this page once per session, and again after compaction. "Read the host contract" in a skill means that read. Then read each page that fits:
 
 | You run in | Read |
 |---|---|
@@ -20,7 +20,7 @@ Read this page once per session, and again after compaction. "Read the host cont
 
 ## Mobile applicability
 
-Use mobile guidance only for an explicitly selected mobile task: Swift/iOS, Kotlin/Android, KMP or CMP. Then read [mobile workflows](../skills/hugues-mode/references/mobile-workflows.md) in full before you choose a route or start a phase. Its routing, regression, arena, target-proof and verification-skill requirements are mandatory. For any other task, do not load it.
+Load mobile guidance only for an explicitly selected mobile task: Swift/iOS, Kotlin/Android, KMP or CMP. Then read [mobile workflows](../skills/hugues-mode/references/mobile-workflows.md) in full before you choose a route or start a phase. Its routing, regression, arena, target-proof and verification-skill requirements are mandatory.
 
 ## Reach a skill
 
@@ -33,7 +33,7 @@ Use mobile guidance only for an explicitly selected mobile task: Swift/iOS, Kotl
 **`setup-hstack` and every skill from elsewhere** go only through the host's native mechanism. Codex has no Skill tool: select the enabled entry in its catalog and read the complete SKILL.md.
 
 - If the skill is unavailable, disabled, denied or unknown, stop the step that needs it. Never read the file instead, even when a skill tells you to.
-- Respect a manual-only skill. If only the user can start it, give the exact command and wait.
+- If only the user can start a skill, give the exact command and wait.
 - A printed command or a file on disk proves neither that a skill ran nor that you may use it.
 
 For both kinds:
@@ -61,7 +61,7 @@ For both kinds:
 
 ## Tools
 
-Native: the host has it. Substitute: use what the cell or the list names. Skip: write the [skip line](#skip-a-step).
+Native: the host has it. Substitute: use what the list names. Skip: write the [skip line](#skip-a-step). The Codex and Antigravity answers come from the rules, not an observed run, except Antigravity's tool names. If your session's tools differ, the session wins.
 
 | Cursor feature | Claude Code | Codex | Cursor | Antigravity |
 |---|---|---|---|---|
@@ -79,19 +79,19 @@ Native: the host has it. Substitute: use what the cell or the list names. Skip: 
 - **Todo list:** the substitute is a Markdown checklist in the [evidence store](#evidence-store), copied and marked per [Playbooks](../skills/hugues-mode/SKILL.md#playbooks). Name the file in your reply.
 - **Search:** if Claude Code lacks `Grep` or `Glob`, use `rg`, else `grep` and `find`.
 - **PR tool:** run the step's forge command, such as `gh pr create`. Write no skip line.
-- **Control skill:** `control-cli` for a CLI or TUI, `control-ui` for a browser, Electron or web UI. On iOS or Android, invoke the repo's simulator-driving skill, such as `test-ios` or `test-android`, else use XCTest or UiAutomator through the [native helper](../skills/hugues-mode/references/native-execution.md). Report a missing driver as a gap.
+- **Control skill:** `control-cli` for a CLI or TUI, `control-ui` for a browser, Electron or web UI. On iOS or Android, invoke the repo's simulator-driving skill, such as `test-ios` or `test-android`, else use XCTest or UiAutomator through the [native helper](../skills/hugues-mode/references/native-execution.md).
 - **`/loop`** runs in this local session. The substitute is to wait in the active session. Never use a cloud schedule for work that needs local devices. Outside Claude Code, scheduling between turns stays a gap (#34 item 6).
 - **Bugbot** means any installed review bot, per [Publication](../skills/hugues-mode/references/host-notes.md#publication).
 - **Cloud agent:** use a local worktree worker, only where the skill permits local execution. Skip a step that needs the cloud agent itself.
 - **Cursor Automations** covers routines, `update_state` calls, `api2.cursor.sh/automations` webhooks, routine wakes and `SendToUser` secret requests.
-- **Anything else missing,** such as a runtime, dependency or forge API: hold the operation, keep its gate and report the gap. Never run a race's arms one after another.
+- **Anything else missing,** such as a driver, runtime, dependency or forge API: hold the operation, keep its gate and report the gap. Never run a race's arms one after another.
 
 ## Skip a step
 
 Write one plain line, with no bullet or bold: `Skipped in <host>: <step>. <reason>.`
 
 - Keep the playbook's text. Do not ask the user to choose, offer an alternative or retry.
-- Continue the steps that do not need the skipped output. Hold a step that does, and name the placeholder.
+- Hold a step that needs the skipped output, and name the placeholder. Continue the others.
 - A skip line never checks a gate. A skipped mandatory gate holds the result.
 
 ## Evidence store
@@ -116,6 +116,7 @@ Read the whole file first, and again after compaction if you still need it. Read
 | Touch SQL, a migration, a schema file, an ORM model or an app query, or design a table, column, index or constraint | [SQL](../skills/sql-best-practices/SKILL.md) |
 | Run `xcodebuild`, `swift build`, `swift test`, or Gradle in an Android, KMP or CMP project, not plain JVM or server Gradle | [Native execution](../skills/hugues-mode/references/native-execution.md) |
 | Run `watch-pr` from a newly installed copy | [Bun helper setup](../skills/hugues-mode/references/host-notes.md#bun-helper-setup) |
+| Arm a loop or a run that ticks | [Playbook rereads](../skills/hugues-mode/references/host-notes.md#playbook-rereads) |
 | Find, create or update a project's skill | [Project skill paths](../skills/hugues-mode/references/host-notes.md#project-skill-paths) |
 | Read past chats, or set up a personal mode, bot, webhook or server | [Scoped history](../skills/hugues-mode/references/host-notes.md#scoped-history) |
 | Author a skill, commit, review, prepare a PR, or triage or report on a review bot | [Publication](../skills/hugues-mode/references/host-notes.md#publication) |

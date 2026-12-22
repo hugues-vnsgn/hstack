@@ -51,7 +51,7 @@ def test_the_folder_holds_exactly_six_files() -> None:
     [
         ("host.md", 1300),
         ("workers.md", 1350),
-        ("hosts/orca.md", 2250),
+        ("hosts/orca.md", 2300),
         ("hosts/antigravity.md", 1000),
         ("hosts/cursor.md", 350),
     ],

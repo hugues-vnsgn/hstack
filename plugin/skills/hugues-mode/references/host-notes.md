@@ -31,7 +31,7 @@ Every loop tick rereads its playbook, because a long run drifts from it.
 
 - Read the file at its absolute path under `<plugin>` with your file-read tool. Older text that says `git show origin/main:skills/...` means this read. A plan that you write names the absolute path.
 - Read files that belong to the project's trunk with the project's Git, as before.
-- Record the `version` in the plugin manifest when the run starts. If it changed or `<plugin>` is gone, stop and settle it with the operator. In Antigravity and Cursor the install path has no version, so an update there replaces files under a live run.
+- When the run starts, record the `version` in `<plugin>/.claude-plugin/plugin.json`. If it changed or `<plugin>` is gone, stop and settle it with the operator. In Antigravity and Cursor the install path has no version, so an update there replaces files under a live run.
 - Never move a live run to another copy.
 
 ## Project skill paths

@@ -1,11 +1,11 @@
 # Orca
 
-Orca is an app that runs coding agents in terminal panes and in bot chats. Read only the section that fits you.
+Orca runs coding agents in terminal panes and bot chats. Read only the section that fits you.
 
 - **[In an Orca pane](#in-an-orca-pane):** `ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY` or `ORCA_TAB_ID` is set. This holds for a worker that a bot started too, and when the token below is also set.
 - **[In an Orca bot chat](#in-an-orca-bot-chat):** none of those is set, and `[ -n "${ORCA_BOT_TOOLS_TOKEN-}" ]` succeeds. Never print, echo or log that token, because it is the key to Orca's bot tools.
 
-The pane commands were checked on Orca CLI 1.4.310 and the bot commands on 1.4.281. On another version, treat a command as unobserved until you have checked it. Pass `--json` to every `orca` command and read the result.
+The pane commands were checked on Orca CLI 1.4.310 and the bot commands on 1.4.281, except those that a section lists as not yet seen. On another version, treat a command as unobserved until you have checked it. Pass `--json` to every `orca` command and read the result.
 
 ## In an Orca pane
 
@@ -17,20 +17,21 @@ hStack uses Orca only to run panes. Its playbooks dispatch, verify and record th
 - `orca worktree list`, `show` and `current`, to read only. Never run `orca worktree create` or `orca repo add`. Make checkouts with `git worktree add`.
 - Send to and close only panes that this run created. An observer only lists and reads.
 - Do not use `orca emulator`. The `orca-emulator` and `orca-emulator-android` skills are not installed.
+- Not yet seen: `agent launch` with `--model`, `--effort` and `--prompt` for an agent other than `antigravity`, any Codex pane, and a `claude` job under `--pane`.
 
 Skipped in Orca: Runs, Tasks, Dispatches, inboxes, `worker_done`, heartbeats and the `orchestration` skill. If asked for one, say that hStack skips it by design, and do the work in a pane. One exception: a worker that a bot dispatched sends the `worker_done` that its dispatch asks for.
 
 ### Start a one-shot worker
 
-This is the headless lane. Prefer it for Claude and Gemini, because it has no trust dialog and needs no send.
+This is the headless lane. Use it for every job that [the route table](../workers.md#pick-the-route) gives to `worker.py`. It has no trust dialog and needs no send.
 
-1. Write the brief and a `job.json`. `worker.py --help` lists the fields. Before every launch, rewrite the file or change its `id`, or you may read the last run's status.
-2. Run `orca terminal split --terminal "$ORCA_TERMINAL_HANDLE" --json --command "python3 '<plugin>/adapters/worker.py' --pane '<job.json>'; exit"`. The pane opens beside yours, so the owner can watch. Record `result.split.handle`.
-3. From your own shell, in the background if you can, run `python3 "<plugin>/adapters/worker.py" --wait <job.json>`. Do not wait for the pane to exit, because a held pane never does.
+1. Write the brief and a `job.json`. `worker.py --help` lists the fields. Before every launch, rewrite the file or change its `id`.
+2. Run `orca terminal split --terminal "$ORCA_TERMINAL_HANDLE" --json --command "python3 '<plugin>/adapters/worker.py' --pane '<job.json>'; exit"`. The pane opens beside yours. Record `result.split.handle`.
+3. From your own shell, in the background if you can, run `python3 "<plugin>/adapters/worker.py" --wait <job.json>`. Do not wait for the pane to exit.
 4. On exit 0, read `<out_dir>/<id>.status.json`. That file is the verdict. The pane shows only progress.
 5. On exit 1, the worker is lost. If its pane is still open, read the runner's error there before you report the loss. On Windows, also look for a CLI left running.
 
-The pane closes itself on `done`. After any other result it is held, which means that it stays open for the owner. Do not close a held pane or send to it. Name its handle in your report, and say that Enter closes it.
+The pane closes itself on `done`. After any other result it is held open for the owner. Do not close a held pane or send to it. Name its handle in your report, and say that Enter closes it.
 
 If you just checked the quota for a batch, set `skip_quota_check: true`. On Windows, no `allow` rule for Gemini has been seen to work, so send a role that runs commands to Claude.
 
@@ -39,15 +40,15 @@ If you just checked the quota for a batch, set `skip_quota_check: true`. On Wind
 Use this lane when the worker needs more than one turn.
 
 - **Your hStack is the installed copy, and `orca worktree list` shows the checkout:** `orca agent launch --agent claude --worktree path:<abs> --surface terminal --model <id> --effort <level> --prompt <text>`. Orca adds the flags of the permission mode that the owner set for that agent. `<abs>` must match the list exactly, so pass what `pwd -P` prints. On macOS, `/tmp` is `/private/tmp`. A fresh clone, or a worktree of a repo that Orca does not list, returns `selector_not_found`. `name:` and `branch:` also work and accept a slash.
-- **Otherwise, or to load a PR head:** in a folder that you made, `orca terminal create --command "cd '<abs>' && claude --plugin-dir '<plugin>' --model <id> --effort <level>"`. Leave out `--plugin-dir` for the installed copy. `agent launch` cannot pass that flag. Add `--permission-mode bypassPermissions` only when the task or brief says that the owner approved it. Otherwise pass no permission flag, and write on the Workers line that the worker runs in the user's default mode.
+- **Otherwise, or to load a PR head in Claude Code:** in a folder that you made, `orca terminal create --command "cd '<abs>' && claude --plugin-dir '<plugin>' --model <id> --effort <level>"`. Leave out `--plugin-dir` for the installed copy. `agent launch` passes no other agent flag. Another agent loads a PR head the way it does outside Orca. Add `--permission-mode bypassPermissions` only when the task or brief says that the owner approved it. Otherwise pass no permission flag, and write on the Workers line that the worker runs in the user's default mode.
 - **An interactive `agy`,** only when the owner asks: `orca agent launch --agent antigravity`. In Orca's `full-access` mode it approves its own tool calls.
 
 Then:
 
 1. In a folder that it does not trust yet, Claude Code shows a dialog with "No, exit" selected. Wait until a read shows "Yes, I trust this folder" or a wait reports `agent-trust-workspace`. Then send `--text $'\e[A'`, and after it `--text "" --enter`.
 2. Start the prompt with `/hstack:hugues-mode`, or `$hugues-mode` in Codex.
-3. Take the model, the effort and the `hugues-mode/SKILL.md` it read from its transcript, such as `message.model`. A pane prints no init record.
-4. Record its handle, worktree path, DONE time, verdict SHA and closure. Also record `worktreeId` from `orca terminal list --json`. The create reply leaves it empty, and it names Orca's active workspace, not your `cd` folder.
+3. Take the model, the effort and the `hugues-mode/SKILL.md` it read from its transcript, such as `message.model`.
+4. In your evidence store, record its handle, worktree path, DONE time, verdict SHA and closure. Also record `worktreeId` from `orca terminal list --json`. The create reply leaves it empty, and it names Orca's active workspace, not your `cd` folder.
 
 ### Send, read and wait
 
@@ -69,11 +70,11 @@ Then:
 
 - After DONE and its evidence, run `orca terminal close --terminal <handle>`, never with `--all` or `--tab`. A plain pane returns `result.close.ptyKilled: true`, and its processes die. An `agent launch` pane may return `tab_not_found` while its process dies. Confirm with `orca terminal list --json`, then log the close.
 - Close a round's panes before the next round opens any, except held headless panes.
-- A worker is lost when a call returns `terminal_handle_stale` during a close, a send returns `terminal_not_writable`, or it shows `exited` before DONE. Confirm that the handle is gone from the list, never use it again, and report the loss.
+- A worker is lost when a call that was running as the pane closed returns `terminal_handle_stale`, a send returns `terminal_not_writable`, or a read or wait reports status `exited` before DONE. Confirm that the handle is gone from the list, never use it again, and report the loss.
 
 ## In an Orca bot chat
 
-You are the coordinator. You run hugues-mode in this chat, and Orca carries messages and wakes you. Orca never decides that work is done. A worker that you start is not a bot chat, so it reads the pane section.
+You are the coordinator. You run hugues-mode in this chat, and Orca carries messages and wakes you. Orca never decides that work is done.
 
 ### What you are
 
@@ -87,6 +88,7 @@ You are the coordinator. You run hugues-mode in this chat, and Orca carries mess
 - `orca orchestration worker-start`, `worker-show`, `worker-read`, `worker-release`, `send` and `reply`.
 - `orca bot item add`, `set`, `comment`, `done`, `link`, `list` and `show`, and `orca bot work list`.
 - `orca worktree rm`, only as [Finish](#finish) says.
+- Not yet seen from a bot: a send to a finished worker, a reply to a question, `worktree rm`, a merge and a release.
 
 Never run `worker-stop`, `worker-abandon`, `orca repo add` or `orca project setup-update`. The owner sets the worktree folder once with `--worktree-base-path`.
 
@@ -110,7 +112,7 @@ Never ask for, accept or type a password or token. If a sign-in fails, stop and 
 
    If a check fails, take the next alternative. Report the one you skipped and why, with an empty bucket's name and reset.
 5. Run `orca orchestration worker-start --spec-file <brief> --agent claude --model <id> --effort <level> --item <n> --worktree new-child --repo id:<repo> --base-branch origin/main --name <slug> --json`. For Gemini, use `--agent antigravity --model gemini-4-<name>-<effort>` and no `--effort`. Add no permission flag.
-6. Record the receipt's `mode`. `terminal` and `structured` are both fine, and no option chooses it.
+6. Record the receipt's `mode` in the evidence folder. `terminal` and `structured` are both fine, and no option chooses it.
 
 Run at most 4 workers. An arena pair counts as 2. Queue the rest.
 
@@ -125,7 +127,7 @@ End your turn after you start workers. Never poll, watch or sleep, because a mes
 
 ### Send and read
 
-- **Send:** `orca orchestration send --to dispatch:<id> --subject <text> --body-file <path>`. Pass long text with a file flag, never a heredoc, which can hang the shell. A finished or closed worker gets it as a follow-up Task and answers with `worker_done`. For an exited worker, leave out `--item <n>`, or Orca refuses.
+- **Send:** `orca orchestration send --to dispatch:<id> --subject <text> --body-file <path>`. Pass multiline text with a file flag, never a heredoc, which can hang the shell. A finished or closed worker gets it as a follow-up Task and answers with `worker_done`. For an exited worker, leave out `--item <n>`, or Orca refuses.
 - **State:** `orca orchestration worker-show --dispatch <id>` gives `state`, `stage`, `liveness` and `activity`.
 - **Output:** `orca orchestration worker-read --dispatch <id> --cursor <n>` works even after a release.
 
