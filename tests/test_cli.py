@@ -1,18 +1,22 @@
 import json
+import os
+import signal
 import subprocess
 import sys
+import time
 import tomllib
 from pathlib import Path
 from typing import Any
 
 import pytest
 from rig import PR_URL, TOKEN, Rig, StubBuilder, StubVerifier, edit, make_rig, review
+from test_store import make_attempt, running
 
 from factory import cli, engine, sandbox
 from factory.cli import main
 from factory.engine import run_work_item
-from factory.store import utc_now
-from factory.types import RunRecord, RunState
+from factory.store import acquire_repo_lock, utc_now
+from factory.types import RunRecord, RunState, WorkerBeat
 
 GOOD = ("src/app.txt", "hello world\n")
 
@@ -257,6 +261,111 @@ def test_the_next_line_quotes_a_spec_path_with_spaces(
     assert next_line(capsys.readouterr().out).endswith(f"hstack run '{spec}'")
 
 
+def seed_live_run(rig: Rig, activity: str) -> str:
+    run_id = seed_run(rig, RunState.EXECUTING, block_reason="")
+    rig.store.start_attempt(running(make_attempt(run_id)))
+    rig.store.beat_attempt(run_id, 1, WorkerBeat(os.getpid(), activity))
+    return run_id
+
+
+def test_status_json_prints_the_board_or_one_run(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home = str(rig.home)
+    assert run_cli("status", "--json", "--home", home) == 0
+    empty = json.loads(capsys.readouterr().out)
+    assert (empty["runs"], empty["events_cursor"]) == ([], 0)
+    assert not (rig.home / "ledger.db").exists()
+
+    run_id = seed_live_run(rig, "Edit src/app.txt")
+    assert run_cli("status", "--json", "--home", home) == 0
+    (shown,) = json.loads(capsys.readouterr().out)["runs"]
+    resume = f"hstack resume {run_id}"
+    assert (shown["run_id"], shown["state"], shown["next"]) == (run_id, "EXECUTING", resume)
+    assert shown["attempt"]["liveness"] == "live"
+
+    assert run_cli("status", run_id, "--json", "--home", home) == 0
+    detail = json.loads(capsys.readouterr().out)
+    assert (detail["branch_name"], detail["next"]) == ("hstack/wi-1-stop", resume)
+    assert detail["attempts"][0]["last_activity"] == "Edit src/app.txt"
+
+    assert run_cli("status", "ghost", "--json", "--home", home) == 1
+    assert "hstack: no run ghost in" in capsys.readouterr().err
+
+
+def test_status_never_tells_the_owner_to_resume_while_the_engine_works(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run_id = seed_run(rig, RunState.BASELINE_CHECKING, block_reason="")
+    with acquire_repo_lock(rig.home, "widgets"):
+        assert run_cli("status", run_id, "--home", str(rig.home)) == 0
+        assert "resume" not in capsys.readouterr().out
+        assert run_cli("resume", run_id, "--home", str(rig.home)) == 1
+        assert "is locked by another run" in capsys.readouterr().err
+    assert run_cli("status", run_id, "--home", str(rig.home)) == 0
+    assert next_line(capsys.readouterr().out) == f"next        hstack resume {run_id}"
+
+
+def dead_pid() -> int:
+    child = subprocess.Popen([sys.executable, "-c", ""])
+    child.wait()
+    return child.pid
+
+
+def test_status_text_drops_control_characters_and_secrets(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    reason = f"bad path \x1b[2Ja\nnext        hstack merge x {TOKEN}"
+    run_id = seed_run(rig, RunState.BLOCKED_DIFF_GATE, block_reason=reason)
+    assert run_cli("status", run_id, "--home", str(rig.home)) == 0
+    shown = capsys.readouterr().out
+    assert "blocker     bad path [2Ja next        hstack merge x [REDACTED]\n" in shown
+    assert "this run is final" in next_line(shown)
+
+
+def test_watch_redraws_the_live_column_until_ctrl_c(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run_id = seed_live_run(rig, "Edit \x1b[2Jsrc/app.txt")
+    seed_run(rig, RunState.ABORTED)
+    pauses: list[float] = []
+
+    def pause(seconds: float) -> None:
+        pauses.append(seconds)
+        if len(pauses) == 2:
+            raise KeyboardInterrupt
+        rig.store.beat_attempt(run_id, 1, WorkerBeat(dead_pid(), "Read notes.md"))
+
+    monkeypatch.setattr(time, "sleep", pause)
+    assert run_cli("status", "--watch", "--home", str(rig.home)) == 0
+    assert pauses == [2, 2]
+    shown = capsys.readouterr().out
+    assert "\x1b" not in shown
+    _, header, first, _, again, second = shown.splitlines()
+    for titles in (header, again):
+        assert " ".join(titles.split()) == "RUN STATE WORK ITEM BUSY LIVE ATTEMPT AGE LAST ACTIVITY"
+    assert first.split()[:7] == [run_id, "EXECUTING", "wi-1", "no", "live", "1", "builder"]
+    assert first.endswith("Edit [2Jsrc/app.txt")
+    assert second.split()[4] == "stale"
+    assert second.endswith("Read notes.md")
+
+
+def test_ctrl_c_ends_a_real_watch_with_no_traceback(rig: Rig) -> None:
+    run_id = seed_live_run(rig, "Edit src/app.txt")
+    watch = subprocess.Popen(
+        [sys.executable, "-I", "-m", "factory", "--home", str(rig.home), "status", "--watch"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler),
+    )
+    assert watch.stdout is not None
+    assert any(run_id in watch.stdout.readline() for _ in range(3))
+    watch.send_signal(signal.SIGINT)
+    assert watch.communicate(timeout=10)[1] == ""
+    assert watch.returncode == 0
+
+
 def test_version_prints_the_package_version(capsys: pytest.CaptureFixture[str]) -> None:
     pyproject = Path(__file__).resolve().parent.parent / "pyproject.toml"
     declared = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["version"]
@@ -316,6 +425,8 @@ def test_runtime_errors_exit_one_with_a_message(
         ["ingest", "gh", "widgets", "abc"],
         ["ingest", "gh", "widgets", "1" + "0" * 10],
         ["status", "--bogus"],
+        ["status", "--json", "--watch"],
+        ["status", "run1", "--watch"],
     ],
 )
 def test_invalid_arguments_exit_two(
@@ -332,7 +443,7 @@ def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
     assert "usage: hstack" in capsys.readouterr().out
 
 
-def test_python_dash_m_factory_lists_exact_eight_commands(tmp_path: Path) -> None:
+def test_python_dash_m_factory_lists_exact_nine_commands(tmp_path: Path) -> None:
     proc = subprocess.run(
         [sys.executable, "-I", "-m", "factory", "--help"],
         cwd=tmp_path,
@@ -355,6 +466,7 @@ def test_python_dash_m_factory_lists_exact_eight_commands(tmp_path: Path) -> Non
         "override-verifier",
         "merge",
         "ingest",
+        "mcp",
     ]
 
 

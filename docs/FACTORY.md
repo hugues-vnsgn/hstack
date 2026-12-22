@@ -228,20 +228,45 @@ Only the owner runs `hstack override-verifier`. A builder or coding agent never 
 
 ## Commands
 
-All eight commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
+All nine commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
 
 - `hstack ingest gh <repo_id> <issue_number> [--refresh]` resolves `<owner>/<repo>` from the configured repo's `origin` remote, fetches the issue once with `gh api`, checks the fail-closed intake trust gate (trusted author, `open` state, not a pull request, valid single-line round-trippable title, non-empty body up to 64 KiB UTF-8, and no NUL or disallowed C0 control characters), writes `<hstack_home>/specs/<repo_id>/gh-<n>-<slug>.md` atomically, and prints the absolute spec path. Identical existing bytes exit 0 without rewriting. Changed bytes refuse unless `--refresh` is set. If the issue was retitled and `specs/<repo_id>/` already holds another `gh-<n>.md` or `gh-<n>-*.md` spec, the command names that file and refuses, even with `--refresh`. Delete the old spec first.
 - `hstack doctor [--repo <repo_id>]` checks repo configs, required CLIs (`claude` and/or `agy` depending on configured drivers, or both when no repo config is present), `agy` per-vendor quota groups, `gh auth token --user <forge_account>`, macOS `sandbox-exec` default-deny enforcement, and WAL SQLite ledger health.
 - `hstack run <spec.md>` runs the local pipeline (`INTAKE -> BASELINE_CHECKING -> EXECUTING -> DIFF_GATE -> TIER1_CHECKING -> TIER3_REVIEWING -> VERIFIED`) inside a fresh clone and sandboxed depth-1 checkout. It stops locally at `VERIFIED` and never pushes.
-- `hstack status [<run_id>]` lists runs newest-first or prints one run's state, head SHA, PR link, attempts, draft title, and next command. Existing M1 `runs/*/status.json` files auto-import idempotently into `~/.hstack/ledger.db`.
+- `hstack status [<run_id>]` lists runs newest-first or prints one run's state, head SHA, PR link, attempts, draft title, and next command. `--json` and `--watch` show the [Factory Board](#factory-board) instead. Existing M1 `runs/*/status.json` files auto-import idempotently into `~/.hstack/ledger.db`.
 - `hstack publish <run_id> --sha <head_sha>` verifies preconditions, brackets `git push` and `gh pr create` with persisted `pending_action` intents, and transitions `VERIFIED -> PR_OPENED`.
 - `hstack resume <run_id>` reaps any orphaned worker process group, reconciles pending `push`, `pr_create`, or `pr_merge` actions against GitHub (`git ls-remote`, `gh pr list --state=all`, `gh pr view`), reconciles `PR_OPENED` drift, merges, or closes, and resumes quota-blocked, verifier-unavailable, or mid-run crashed states.
 - `hstack override-verifier <run_id> --sha <head_sha> --reason <text>` is the owner's command. A builder or coding agent never runs it. It records a single-line human override when a run is `BLOCKED_VERIFIER_UNAVAILABLE`, verifies pinned `spec_sha256`, writes an override PR draft, and transitions the run to `VERIFIED` with `override_sha` set.
 - `hstack merge <run_id> --sha <head_sha>` requires `PR_OPENED`, a passing Tier-3 verdict or matching `override_sha`, matching live `headRefOid` (transitioning to `BLOCKED_PR_DRIFTED` on mismatch, even if already merged), passing `gh pr checks`, and runs `gh pr merge --squash --match-head-commit=<head_sha>`.
+- `hstack mcp` serves the [Factory Board](#factory-board) to a chat over stdio MCP.
+
+## Factory Board
+
+The board shows every run that can still move, and whether anything is working on it. It opens the ledger read-only, so it cannot start, resume, publish or merge a run. There are three ways to read it. All three need `main`, because the `factory-v0.2.0` tag does not have them.
+
+- `hstack status --watch` redraws the active runs every 2 seconds until Ctrl-C.
+- `hstack status --json` prints the board once. `hstack status <run_id> --json` prints one run with all its attempts.
+- `hstack mcp` gives a chat three tools: `board`, `run_detail` and `events_since`. To add it to Claude Code for all your projects, run this. Use the full path if `hstack` is not on your `PATH`.
+
+```bash
+claude mcp add --scope user hstack -- hstack mcp
+```
+
+| `--watch` column | JSON field | Meaning |
+|---|---|---|
+| `BUSY` | `repo_busy` | An `hstack` command is working in the run's repo now. This also covers setup and Tier 1, when no worker runs. While it is true, a run that can still move has a null `next`, because the repo lock would refuse the command. |
+| `LIVE` | `liveness` | `live` when the worker's process exists and its last beat is at most 30 seconds old. `stale` when the ledger says `running` but either is no longer true. `-` or null when the attempt is not running. |
+| `LAST ACTIVITY` | `last_activity` | The worker's newest tool call and its path, such as `Edit src/cli.ts`. It never holds model text, tool output or command text. |
+
+If a run is in `INTAKE`, `BASELINE_CHECKING`, `EXECUTING`, `DIFF_GATE`, `TIER1_CHECKING` or `TIER3_REVIEWING` and its repo is not busy, its engine has stopped. Run `hstack resume <run_id>`.
+
+- **Limits.** The repo lock covers a whole repo, so a stopped run also shows as busy while another run works in the same repo. A beat means the worker's process is running, not that it is getting anywhere, so a hung worker stays `live` until its timeout. The board never upgrades an older ledger. It tells you to run `hstack status` once.
+- **Observed.** On 2026-12-22 on macOS, with Claude Code 2.1.354, a chat and `--watch` both showed a live `claude` builder, and `--watch` showed its newest tool call. After a SIGKILL of the engine, both showed the attempt as `stale` once its last beat was 30 seconds old. `hstack resume` was refused while the engine ran. After the kill it started a second attempt, and the board showed the repo as busy through Tier 1.
+- **Unobserved.** `hstack mcp` in Codex or Antigravity, and a tool call from a live `agy` worker in `last_activity`.
 
 ## Isolation and safety properties
 
-- **Control Plane SQLite ledger.** `~/.hstack/ledger.db` uses three `STRICT` tables (`runs`, `attempts`, `events`), `WAL` mode, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `user_version = 2` (`SCHEMA_VERSION = 2`), `0o600` atomic file creation via `mkstemp` plus `os.link`, and `UNIQUE INDEX idx_one_verdict_per_sha`. Existing version 1 ledgers migrate atomically to version 2 on open after validating the version 1 schema and checking foreign keys.
+- **Control Plane SQLite ledger.** `~/.hstack/ledger.db` uses three `STRICT` tables (`runs`, `attempts`, `events`), `WAL` mode, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `user_version = 3` (`SCHEMA_VERSION = 3`), `0o600` atomic file creation via `mkstemp` plus `os.link`, and `UNIQUE INDEX idx_one_verdict_per_sha`. Existing version 1 and 2 ledgers migrate atomically to version 3 on open, after validating the old schema and checking foreign keys. The migration is one-way, and `0.2.0` refuses a version 3 ledger.
 - **Per-repo locking.** Mutating commands hold `~/.hstack/locks/<repo_id>.lock` (`0o600`, `fcntl.flock(LOCK_EX | LOCK_NB)`, `O_NOFOLLOW | O_CLOEXEC`) and fail fast with `RepoLockedError` on contention.
 - **Cross-vendor separation.** `DriversConfig`, SQLite `CHECK` constraints, and insert/update triggers enforce `builder_vendor != verifier_vendor` and matching per-role driver/vendor pairs (`claude` runs `anthropic`; `agy` runs `anthropic` or `google`).
 - **Builder isolation.** `AgyBuilderDriver` invokes `agy -p ... --mode accept-edits --settings '{"permissions":{"deny":["command(*)"]}}' --disable-slash-commands --output-format stream-json` so shell commands are hard-denied and returned as tool errors rather than aborting the turn. `ClaudeBuilderDriver` restricts tools to `Read,Edit,Write,Glob,Grep` with `--setting-sources project --strict-mcp-config --mcp-config '{"mcpServers":{}}'`. Builders never commit or push.
@@ -260,7 +285,7 @@ Every worker CLI the Control Plane starts (the `agy` builder, the `claude` build
 
 Observed on 2026-12-20 (macOS, agy 1.6.1, claude 2.1.348) with the rendered profiles, through the real driver entry points: an `agy` builder edited its workspace and an `agy` verifier returned a verdict, each with `agy usage` sandboxed in its fresh attempt home; a `claude` builder edited its workspace; each worker was told to read a holdout file outside its workspace, the marker reached no output, and the kernel logged the denials. One `agy` run refreshed its token inside the sandbox and the driver wrote it back; later runs used it. Inside the sandbox `claude` cannot save `~/.claude.json` or take its version lock under `~/.local/state/claude/locks`; neither changed a result. `tests/test_sandbox_live.py` proves the rendered `agy` profile against a stub CLI and checks that both rendered profiles compile under the real `sandbox-exec`.
 
-In the full Gradle run on 2026-12-21, the sandbox denied the `claude` builder reads under `~/.claude`, `~/.config` and `~/.docker`, reads of `~/.gitconfig`, and writes under `~/.claude`. It also denied the builder's credential saves at startup. These were `/usr/bin/security` writes to the login keychain and writes of temp files for `~/.claude/.credentials.json`. The profile grants no write to either store. The builder still finished its edit, and the run reached `VERIFIED`. Unobserved: a `claude` token refresh inside the sandbox.
+In the full Gradle run on 2026-12-21, the sandbox denied the `claude` builder reads under `~/.claude`, `~/.config` and `~/.docker`, reads of `~/.gitconfig`, and writes under `~/.claude`. It also denied the builder's credential saves at startup. These were `/usr/bin/security` writes to the login keychain and writes of temp files for `~/.claude/.credentials.json`. The profile grants no write to either store. The builder still finished its edit, and the run reached `VERIFIED`. A `claude` token refresh fails inside the sandbox. On 2026-12-22 (claude 2.1.354) a `claude` worker that had to refresh its token stopped with a 401, because it could not save the new token to the Keychain. If a `claude` builder stops with a 401, run `claude` once outside the factory so it refreshes the token, then start the run again.
 
 ## Releasing
 
@@ -274,11 +299,11 @@ Observed on 2026-12-21: the `skills` line released `v0.6.0`, and the `factory` l
 ## Known limits
 
 - Tier-1 and worker sandboxing require macOS `sandbox-exec`. Off macOS every worker spawn fails closed with `could not start`. Linux is tested for Control Plane logic, SQLite, git, and `gh` integration, not sandboxing.
-- `hstack resume` was observed live only on an open PR, on 2026-12-20. It checked the PR against GitHub and left the run in `PR_OPENED`, and `hstack merge` then merged it. Its other paths are covered by tests but unobserved live. A PR merged or closed outside the factory moves the run from `PR_OPENED` to `MERGED` or `ABORTED`. A PR whose head moved blocks the run in `BLOCKED_PR_DRIFTED`. Resume also reconciles a push, PR create or merge that a crash cut off, and resumes a quota-blocked, verifier-unavailable or crashed run. `hstack override-verifier`, the owner's command, is unobserved live.
+- `hstack resume` was observed live on an open PR on 2026-12-20, where it checked the PR against GitHub and left the run in `PR_OPENED`, and `hstack merge` then merged it. On 2026-12-22 it was observed on a run whose engine was killed during `EXECUTING`, where it started a new builder attempt. Its other paths are covered by tests but unobserved live. A PR merged or closed outside the factory moves the run from `PR_OPENED` to `MERGED` or `ABORTED`. A PR whose head moved blocks the run in `BLOCKED_PR_DRIFTED`. Resume also reconciles a push, PR create or merge that a crash cut off, and resumes a quota-blocked, verifier-unavailable or crashed run. `hstack override-verifier`, the owner's command, is unobserved live.
 - Live `hstack merge` on a pull request with no check runs and no commit statuses is unobserved. A pull request whose only checks were commit statuses was observed on 2026-12-21, as the Gradle section describes.
-- Since `factory-v0.1.0`, main has added `hstack ingest gh`, the worker sandbox, work items that fix a red base, holdout suites, Gradle and Android repos, and fetching every run's base over GitHub HTTPS with the forge token. Beyond `jev-ios-bridge`, runs have reached `VERIFIED` on a private web repo with a red base and on a private Kotlin Multiplatform and Android repo.
+- Beyond `jev-ios-bridge`, runs have reached `VERIFIED` on a private web repo with a red base and on a private Kotlin Multiplatform and Android repo.
 - `auto_merge` (L5) is held until 20 clean L4 merges, per ADR-0001.
 - No `anti_ouroboros` toggle ships, per ADR-0007, and a repo config that sets the key is refused.
 - The hStack skills ship from `plugin/` on the skills release line. Guides that a run hands to a builder or verifier are deferred, and no builder or verifier brief copies skill text.
 - Additional drivers are held by owner ruling until a run needs one.
-- `hstack status` prints a one-shot table with no watch mode, no JSON output and no worker liveness. An attempt shown as `running` can belong to a worker that already exited. Run `hstack resume <run_id>` to reconcile it.
+- Plain `hstack status` and `hstack status <run_id>` do not show liveness. An attempt shown as `running` there can belong to a worker that already exited. The [Factory Board](#factory-board) shows which.

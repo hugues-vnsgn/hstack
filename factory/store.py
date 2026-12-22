@@ -10,7 +10,7 @@ import stat
 import tempfile
 import types
 import typing
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, fields, replace
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -746,6 +746,11 @@ _SELECT_LIVENESS = (
 )
 _LAST_ATTEMPT = "SELECT COALESCE(MAX(attempt_id), 0) FROM attempts WHERE run_id = ?"
 _LAST_EVENT = "SELECT COALESCE(MAX(event_id), 0) FROM events WHERE run_id = ?"
+_LAST_CURSOR = "SELECT COALESCE(MAX(rowid), 0) FROM events"
+_EVENTS_SINCE = (
+    f"SELECT rowid, {', '.join(_EVENT_COLUMNS)} FROM events"
+    " WHERE rowid > ? ORDER BY rowid LIMIT ?"
+)
 _PASSING_VERDICT = (
     "SELECT EXISTS (SELECT 1 FROM attempts WHERE run_id = ? AND head_sha = ?"
     " AND role = 'verifier' AND status = 'done' AND verdict = 'PASS')"
@@ -753,7 +758,8 @@ _PASSING_VERDICT = (
 
 
 class SqliteRunStore(_StoreBase):
-    def __init__(self, hstack_home: Path) -> None:
+    def __init__(self, hstack_home: Path, *, read_only: bool = False) -> None:
+        self.read_only = read_only
         self.home = hstack_home.expanduser()
         self.path = self.home / LEDGER_FILE
         self.runs_dir = self.home / "runs"
@@ -815,13 +821,25 @@ class SqliteRunStore(_StoreBase):
             rows = db.execute(
                 f"{_SELECT_EVENTS} WHERE run_id = ? ORDER BY event_id", (run_id,)
             ).fetchall()
-        events = []
-        for number, row in enumerate(rows, 1):
-            where = f"{self.path}: event {number} of run {run_id}"
-            raw = dict(zip(_EVENT_COLUMNS, row, strict=True))
-            raw["detail"] = _parse_json(str(raw.pop("detail_json")), where)
-            events.append(_event(raw, number, run_id, where))
-        return tuple(events)
+        return tuple(self._read_event(row, number, run_id) for number, row in enumerate(rows, 1))
+
+    def last_event_cursor(self) -> int:
+        if not self._ledger_exists():
+            return 0
+        with self._connect() as db:
+            (cursor,) = db.execute(_LAST_CURSOR).fetchone()
+        return int(cursor)
+
+    def events_since(self, cursor: int, limit: int) -> tuple[tuple[int, dict[str, object]], ...]:
+        if not self._ledger_exists():
+            return ()
+        with self._connect() as db:
+            rows = db.execute(_EVENTS_SINCE, (cursor, limit)).fetchall()
+        return tuple((rowid, self._read_event(row, row[0], row[1])) for rowid, *row in rows)
+
+    def save_pr_draft(self, run_id: str, title: str, body: str) -> Path:
+        self._refuse_read_only()
+        return super().save_pr_draft(run_id, title, body)
 
     def _mutate(self, run_id: str, change: _Change) -> RunRecord:
         with self._open_run(run_id, write=True) as (db, before):
@@ -899,6 +917,16 @@ class SqliteRunStore(_StoreBase):
         where = f"{self.path}: attempt {row[0]} of run {run.run_id}"
         return _attempt(dict(zip(_ATTEMPT_FIELDS, row, strict=True)), run, where)
 
+    def _read_event(self, row: Sequence[object], number: int, run_id: str) -> dict[str, object]:
+        where = f"{self.path}: event {number} of run {run_id}"
+        raw = dict(zip(_EVENT_COLUMNS, row, strict=True))
+        raw["detail"] = _parse_json(str(raw.pop("detail_json")), where)
+        return _event(raw, number, run_id, where)
+
+    def _refuse_read_only(self) -> None:
+        if self.read_only:
+            raise StoreError(f"ledger {self.path} is open read-only")
+
     def _ledger_exists(self) -> bool:
         exists = _present(self.path)
         for sidecar in _sidecars(self.path):
@@ -906,6 +934,7 @@ class SqliteRunStore(_StoreBase):
         return exists
 
     def _ensure_ledger(self) -> None:
+        self._refuse_read_only()
         if self._ledger_exists():
             return
         try:
@@ -936,7 +965,7 @@ class SqliteRunStore(_StoreBase):
     def _connect(self) -> Iterator[sqlite3.Connection]:
         try:
             db = sqlite3.connect(
-                f"{self.path.absolute().as_uri()}?mode=rw",
+                f"{self.path.absolute().as_uri()}?mode={'ro' if self.read_only else 'rw'}",
                 timeout=BUSY_TIMEOUT_MS / 1000,
                 isolation_level=None,
                 uri=True,
@@ -944,7 +973,7 @@ class SqliteRunStore(_StoreBase):
         except sqlite3.Error as exc:
             raise StoreError(f"cannot open ledger {self.path}: {exc}") from exc
         try:
-            _prepare(db, self.path)
+            _prepare(db, self.path, read_only=self.read_only)
             yield db
         except (OSError, sqlite3.Error) as exc:
             raise StoreError(f"ledger {self.path}: {exc}") from exc
@@ -953,6 +982,7 @@ class SqliteRunStore(_StoreBase):
 
     @contextlib.contextmanager
     def _write(self) -> Iterator[sqlite3.Connection]:
+        self._refuse_read_only()
         with self._connect() as db, _immediate(db):
             yield db
 
@@ -972,6 +1002,24 @@ class RepoLock:
     @property
     def is_held(self) -> bool:
         return self._fd is not None
+
+    def is_busy(self) -> bool:
+        _refuse_symlink(self.path.parent)
+        try:
+            fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        except FileNotFoundError:
+            return False
+        except OSError as exc:
+            raise StoreError(f"cannot open repo lock {self.path}: {exc}") from exc
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        except OSError as exc:
+            raise StoreError(f"cannot query repo lock {self.path}: {exc}") from exc
+        finally:
+            os.close(fd)
+        return False
 
     def acquire(self) -> Self:
         if self._fd is not None:
@@ -1073,11 +1121,16 @@ def _migrate(db: sqlite3.Connection, path: Path) -> None:
         db.execute("PRAGMA foreign_keys = ON")
 
 
-def _prepare(db: sqlite3.Connection, path: Path) -> None:
+def _prepare(db: sqlite3.Connection, path: Path, *, read_only: bool) -> None:
     db.execute("PRAGMA foreign_keys = ON")
     db.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
     (version,) = db.execute("PRAGMA user_version").fetchone()
     if version in _SCHEMAS and version != SCHEMA_VERSION:
+        if read_only:
+            raise StoreError(
+                f"ledger {path} has schema version {version}, and a read-only view needs "
+                f"version {SCHEMA_VERSION}; run hstack status once to upgrade it"
+            )
         _migrate(db, path)
         (version,) = db.execute("PRAGMA user_version").fetchone()
     if version != SCHEMA_VERSION:
@@ -1087,6 +1140,8 @@ def _prepare(db: sqlite3.Connection, path: Path) -> None:
         )
     if _schema(db) != _expected_schema():
         raise StoreError(f"ledger {path} does not hold the version {SCHEMA_VERSION} schema")
+    if read_only:
+        return
     (mode,) = db.execute("PRAGMA journal_mode = WAL").fetchone()
     if mode != "wal":
         raise StoreError(f"ledger {path} cannot use WAL journaling, got {mode!r}")

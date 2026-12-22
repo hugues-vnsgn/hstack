@@ -1622,9 +1622,28 @@ def test_a_repo_lock_held_by_another_process_fails_fast_until_released(tmp_path:
 def test_a_repo_lock_dies_with_its_holder(tmp_path: Path) -> None:
     home = tmp_path / "home"
     child = _hold(home)
+    assert RepoLock(home, "widgets").is_busy()
     child.kill()
     child.wait(timeout=10)
+    assert not RepoLock(home, "widgets").is_busy()
     assert _try_lock(home) == "acquired"
+
+
+def test_asking_whether_a_repo_is_busy_leaves_no_trace(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    lock = RepoLock(home, "widgets")
+    assert not lock.is_busy()
+    assert not home.exists()
+    with lock:
+        assert RepoLock(home, "widgets").is_busy()
+        assert not RepoLock(home, "gadgets").is_busy()
+        assert _try_lock(home) == "locked"
+    assert not lock.is_busy()
+    assert _try_lock(home) == "acquired"
+    lock.path.unlink()
+    lock.path.symlink_to(tmp_path / "elsewhere")
+    with pytest.raises(StoreError, match="cannot open repo lock"):
+        lock.is_busy()
 
 
 def test_a_repo_lock_is_exclusive_in_one_process_and_freed_on_error(tmp_path: Path) -> None:
@@ -1998,3 +2017,85 @@ def test_the_json_store_takes_beats_but_holds_no_liveness(store: JsonRunStore) -
     store.beat_attempt("run0001", 1, WorkerBeat(pid=4242, last_activity=None))
     assert store.get_liveness("run0001") == {}
     assert status_path(store).read_bytes() == before
+
+
+def read_only(ledger: SqliteRunStore) -> SqliteRunStore:
+    return SqliteRunStore(ledger.home, read_only=True)
+
+
+def test_a_read_only_store_reads_the_ledger_and_leaves_its_bytes_alone(
+    ledger: SqliteRunStore,
+) -> None:
+    seeded(ledger).close()
+    before = ledger.path.read_bytes()
+    reader = read_only(ledger)
+    assert reader.list_runs() == ledger.list_runs()
+    assert snapshot(reader) == snapshot(ledger)
+    assert set(reader.get_liveness("run0001")) == {1, 2}
+    assert ledger.path.read_bytes() == before
+
+    writer = raw(ledger)
+    writer.execute("UPDATE runs SET fix_rounds_used = 2")
+    assert reader.get_run("run0001").fix_rounds_used == 2
+    writer.close()
+
+
+def test_a_read_only_store_shows_a_missing_ledger_as_no_runs(ledger: SqliteRunStore) -> None:
+    reader = read_only(ledger)
+    assert reader.list_runs() == ()
+    assert (reader.last_event_cursor(), reader.events_since(0, 10)) == (0, ())
+    with pytest.raises(StoreError, match="read-only"):
+        reader.create_run(make_run())
+    assert not ledger.home.exists()
+
+
+def test_a_read_only_store_refuses_every_write(ledger: SqliteRunStore) -> None:
+    seeded(ledger).close()
+    ledger.save_pr_draft("run0001", "Title", "Body")
+    before = _files(ledger.home / "runs"), ledger.path.read_bytes()
+    reader = read_only(ledger)
+    writes: list[Callable[[], object]] = [
+        lambda: reader.create_run(make_run("run0002")),
+        lambda: reader.update_run(make_run()),
+        lambda: reader.transition_run("run0001", S.BASELINE_CHECKING),
+        lambda: reader.record_attempt(make_attempt()),
+        lambda: reader.beat_attempt("run0001", 1, WorkerBeat(pid=1, last_activity=None)),
+        lambda: reader.record_event("run0001", "gate_result"),
+        lambda: reader.save_pr_draft("run0001", "Other", "Body"),
+    ]
+    for write in writes:
+        with pytest.raises(StoreError, match="read-only"):
+            write()
+    assert (_files(ledger.home / "runs"), ledger.path.read_bytes()) == before
+
+
+@OLD_VERSIONS
+def test_a_read_only_store_names_the_command_that_upgrades_an_old_ledger(
+    ledger: SqliteRunStore, version: int
+) -> None:
+    _create_old_ledger(ledger, version)
+    before = ledger.path.read_bytes()
+    with pytest.raises(StoreError, match=f"schema version {version}.*hstack status"):
+        read_only(ledger).list_runs()
+    assert ledger.path.read_bytes() == before
+    ledger.list_runs()
+    assert len(read_only(ledger).list_runs()) == 1
+
+
+def test_events_since_follows_every_run_in_insert_order(ledger: SqliteRunStore) -> None:
+    ledger.create_run(make_run("run0001"))
+    ledger.create_run(make_run("run0002"))
+    ledger.record_event("run0002", "gate_result", head_sha=SHA_A, detail={"passed": True})
+    ledger.record_event("run0001", "override")
+    ledger.record_event("run0002", "gate_result")
+
+    first = ledger.events_since(0, 2)
+    assert [(event["run_id"], event["event_id"]) for _, event in first] == [
+        ("run0002", 1),
+        ("run0001", 1),
+    ]
+    assert first[0][1] == ledger.get_events("run0002")[0]
+    rest = ledger.events_since(first[-1][0], 2)
+    assert [(event["run_id"], event["event_id"]) for _, event in rest] == [("run0002", 2)]
+    assert ledger.last_event_cursor() == rest[-1][0]
+    assert ledger.events_since(ledger.last_event_cursor(), 2) == ()
