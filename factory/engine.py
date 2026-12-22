@@ -115,6 +115,7 @@ _DEFAULT_VERIFIER_MODEL = "gemini-4-neon-high"
 _NO_HOLDOUTS: Mapping[str, str] = MappingProxyType({})
 _BACKTICKS = re.compile(r"`+")
 _CO_AUTHORED = re.compile(r"\s*co-authored-by\s*:", re.IGNORECASE)
+_TOOL_NAME = re.compile(r"[A-Za-z][\w-]*(?=[\s(:]|$)")
 _NON_RESUMABLE_STATES = frozenset(
     {
         RunState.ABORTED,
@@ -145,6 +146,7 @@ def build_builder_brief(
     *,
     feedback: str | None = None,
     base_failures: Sequence[AllowedBaseFailure] = (),
+    refused_tools: Sequence[str] = (),
 ) -> str:
     allowed = ", ".join(f"`{path}`" for path in spec.allowed_protected_paths) or "none"
     lines = [
@@ -175,6 +177,14 @@ def build_builder_brief(
             "Your previous commit failed the check below. Fix the cause and keep the rest.",
             "",
             feedback.strip(),
+        ]
+    if refused_tools:
+        lines += [
+            "",
+            "## Refused tools",
+            "",
+            "The last attempt left no changes after the worker CLI refused a call to: "
+            f"{', '.join(refused_tools)}. The same call stays refused. Do the work without it.",
         ]
     return "\n".join(lines) + "\n"
 
@@ -1421,6 +1431,24 @@ def _last_failure_feedback(store: RunStore, run_id: str, head_sha: str | None) -
     return None
 
 
+def _refused_tools(store: RunStore, run: RunRecord) -> tuple[str, ...]:
+    for event in store.get_events(run.run_id):
+        detail = event.get("detail")
+        if (
+            event.get("kind") == "gate_result"
+            and event.get("head_sha") == run.head_sha
+            and isinstance(detail, dict)
+            and detail.get("gate") == "builder"
+        ):
+            return tuple(detail["refused_tools"])
+    return ()
+
+
+def _tool_name(denial: str) -> str:
+    match = _TOOL_NAME.match(denial)
+    return match.group() if match else "tool"
+
+
 def _findings_from_event(raw: object) -> tuple[VerifierFinding, ...]:
     if not isinstance(raw, list):
         return ()
@@ -1700,11 +1728,15 @@ def _build(ctx: _Run) -> RunRecord:
     run, repo, drivers = ctx.record, ctx.repo, ctx.repo.drivers
     artifact_dir = _artifact_dir(ctx, "builder")
     stop: RunState | None = None
+    refused = _refused_tools(ctx.store, run)
     with _attempt(ctx, "builder", None, artifact_dir) as outcome:
         result = ctx.builder.run_builder(
             BuilderRequest(
                 brief=build_builder_brief(
-                    ctx.spec, feedback=ctx.feedback, base_failures=ctx.base_failures
+                    ctx.spec,
+                    feedback=ctx.feedback,
+                    base_failures=ctx.base_failures,
+                    refused_tools=refused,
                 ),
                 cwd=Path(run.clone_path),
                 model=drivers.builder_model,
@@ -1728,6 +1760,16 @@ def _build(ctx: _Run) -> RunRecord:
                 f"{ctx.spec.work_item_id}, round {run.fix_rounds_used + 1}.",
                 toolchain_path=repo.toolchain_path,
             )
+            tools = tuple(dict.fromkeys((*refused, *map(_tool_name, result.denials))))
+            if outcome.head_sha is None and tools and not refused:
+                # Recorded before the attempt closes, so a crash cannot grant a second retry.
+                ctx.store.record_event(
+                    run.run_id,
+                    "gate_result",
+                    head_sha=run.head_sha,
+                    detail={"gate": "builder", "passed": False, "refused_tools": list(tools)},
+                )
+                return run
     detail = {"status": result.status, "denials": list(result.denials)}
     if stop is not None:
         return _transition(
@@ -1735,11 +1777,12 @@ def _build(ctx: _Run) -> RunRecord:
         )
     if outcome.head_sha is None:
         first = run.fix_rounds_used == 0
+        reason = "builder left no diff" if first else "fix round produced no new commit"
         return _transition(
             ctx.store,
             run,
             RunState.FAILED_WORKER if first else RunState.BLOCKED_CIRCUIT_BREAKER,
-            reason="builder left no diff" if first else "fix round produced no new commit",
+            reason=f"{reason} after a denied {', '.join(tools)}" if tools else reason,
             detail=detail,
         )
     return _transition(
