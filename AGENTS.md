@@ -27,9 +27,6 @@ tasks stay where they are.
 After the owner merges, run `git worktree remove <path>`, then `git branch -d <branch>`.
 Both refuse when work would be lost; on a refusal, stop and report it to the owner.
 
-The local `private/planning-snapshots` branch holds the owner's old private planning. It
-stays on this machine.
-
 ## Publishing
 
 Pushing, opening a PR, merging and releasing each need the owner's go-ahead for the
