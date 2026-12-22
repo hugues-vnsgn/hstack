@@ -86,6 +86,7 @@ from factory.store import (
     utc_now,
 )
 from factory.types import (
+    VALID_TRANSITIONS,
     AllowedBaseFailure,
     AttemptRecord,
     AttemptRole,
@@ -378,11 +379,7 @@ def publish_verified_run(
     home = (hstack_home or default_hstack_home()).expanduser().resolve()
     runs = open_store(home, store)
     with _locked_run(home, runs, run_id) as run:
-        if run.pending_action is not None:
-            raise EngineError(
-                f"run {run_id} has pending action {run.pending_action}; "
-                f"run `hstack resume {run_id}`"
-            )
+        _refuse_pending_action(run)
         check_publishable(run, expected_sha)
         repo = resolve_repo_config(run.repo_id, home)
         title, body = runs.load_pr_draft(run_id)
@@ -423,18 +420,11 @@ def override_verifier(
     check_run_id(run_id)
     if not SHA.fullmatch(expected_sha):
         raise EngineError(f"--sha {expected_sha!r} is not a full lowercase hex commit sha")
-    if not reason.strip():
-        raise EngineError("override reason must not be empty")
-    if any(ch in reason for ch in "\r\n\x00"):
-        raise EngineError("override reason must be one line with no NUL byte")
+    check_reason(reason)
     home = (hstack_home or default_hstack_home()).expanduser().resolve()
     runs = open_store(home, store)
     with _locked_run(home, runs, run_id) as run:
-        if run.pending_action is not None:
-            raise EngineError(
-                f"run {run_id} has pending action {run.pending_action}; "
-                f"run `hstack resume {run_id}`"
-            )
+        _refuse_pending_action(run)
         if run.state is not RunState.BLOCKED_VERIFIER_UNAVAILABLE:
             raise EngineError(
                 f"run {run_id} is {run.state}, not BLOCKED_VERIFIER_UNAVAILABLE; "
@@ -475,6 +465,37 @@ def override_verifier(
         )
 
 
+def close_run(
+    run_id: str,
+    reason: str,
+    *,
+    hstack_home: Path | None = None,
+    store: RunStore | None = None,
+) -> RunRecord:
+    check_run_id(run_id)
+    check_reason(reason)
+    home = (hstack_home or default_hstack_home()).expanduser().resolve()
+    runs = open_store(home, store)
+    with _locked_run(home, runs, run_id) as run:
+        _refuse_pending_action(run)
+        if run.state is RunState.PR_OPENED:
+            raise EngineError(
+                f"run {run_id} is PR_OPENED; close its PR on GitHub, "
+                f"then run `hstack resume {run_id}`"
+            )
+        if not VALID_TRANSITIONS[run.state]:
+            raise EngineError(
+                f"run {run_id} is already final in state {run.state}; nothing to close"
+            )
+        _reap_running_attempts(runs, run_id)
+        return runs.transition_run(
+            run_id,
+            RunState.ABORTED,
+            expected_state=run.state,
+            block_reason=f"closed by the owner: {redact_secrets(reason.strip())}",
+        )
+
+
 def merge_verified_run(
     run_id: str,
     expected_sha: str,
@@ -489,11 +510,7 @@ def merge_verified_run(
     home = (hstack_home or default_hstack_home()).expanduser().resolve()
     runs = open_store(home, store)
     with _locked_run(home, runs, run_id) as run:
-        if run.pending_action is not None:
-            raise EngineError(
-                f"run {run_id} has pending action {run.pending_action}; "
-                f"run `hstack resume {run_id}`"
-            )
+        _refuse_pending_action(run)
         if run.state is not RunState.PR_OPENED:
             raise EngineError(f"run {run_id} is {run.state}, not PR_OPENED; refusing to merge")
         if run.head_sha is None or run.head_sha != expected_sha:
@@ -750,6 +767,22 @@ def run_doctor(
 def _locked_run(home: Path, store: RunStore, run_id: str) -> Iterator[RunRecord]:
     with acquire_repo_lock(home, store.get_run(run_id).repo_id):
         yield store.get_run(run_id)
+
+
+def check_reason(reason: str) -> str:
+    if not reason.strip():
+        raise EngineError("reason must not be empty")
+    if any(ch in reason for ch in "\r\n\x00"):
+        raise EngineError("reason must be one line with no NUL byte")
+    return reason
+
+
+def _refuse_pending_action(run: RunRecord) -> None:
+    if run.pending_action is not None:
+        raise EngineError(
+            f"run {run.run_id} has pending action {run.pending_action}; "
+            f"run `hstack resume {run.run_id}`"
+        )
 
 
 def _write[T](

@@ -94,19 +94,20 @@ class RunState(StrEnum):
 _S = RunState
 VALID_TRANSITIONS: Mapping[RunState, frozenset[RunState]] = MappingProxyType(
     {
-        _S.INTAKE: frozenset({_S.BASELINE_CHECKING}),
-        _S.BASELINE_CHECKING: frozenset({_S.EXECUTING, _S.BLOCKED_BASELINE}),
+        _S.INTAKE: frozenset({_S.BASELINE_CHECKING, _S.ABORTED}),
+        _S.BASELINE_CHECKING: frozenset({_S.EXECUTING, _S.BLOCKED_BASELINE, _S.ABORTED}),
         _S.EXECUTING: frozenset(
             {
                 _S.DIFF_GATE,
                 _S.BLOCKED_BUILDER_QUOTA,
                 _S.BLOCKED_CIRCUIT_BREAKER,
                 _S.FAILED_WORKER,
+                _S.ABORTED,
             }
         ),
-        _S.DIFF_GATE: frozenset({_S.TIER1_CHECKING, _S.BLOCKED_DIFF_GATE}),
+        _S.DIFF_GATE: frozenset({_S.TIER1_CHECKING, _S.BLOCKED_DIFF_GATE, _S.ABORTED}),
         _S.TIER1_CHECKING: frozenset(
-            {_S.TIER3_REVIEWING, _S.EXECUTING, _S.BLOCKED_CIRCUIT_BREAKER}
+            {_S.TIER3_REVIEWING, _S.EXECUTING, _S.BLOCKED_CIRCUIT_BREAKER, _S.ABORTED}
         ),
         _S.TIER3_REVIEWING: frozenset(
             {
@@ -114,16 +115,19 @@ VALID_TRANSITIONS: Mapping[RunState, frozenset[RunState]] = MappingProxyType(
                 _S.EXECUTING,
                 _S.BLOCKED_CIRCUIT_BREAKER,
                 _S.BLOCKED_VERIFIER_UNAVAILABLE,
+                _S.ABORTED,
             }
         ),
-        _S.VERIFIED: frozenset({_S.PR_OPENED}),
+        _S.VERIFIED: frozenset({_S.PR_OPENED, _S.ABORTED}),
         _S.PR_OPENED: frozenset({_S.BLOCKED_PR_DRIFTED, _S.MERGED, _S.ABORTED}),
         _S.MERGED: frozenset(),
         _S.BLOCKED_BASELINE: frozenset(),
-        _S.BLOCKED_BUILDER_QUOTA: frozenset({_S.EXECUTING}),
+        _S.BLOCKED_BUILDER_QUOTA: frozenset({_S.EXECUTING, _S.ABORTED}),
         _S.BLOCKED_DIFF_GATE: frozenset(),
         _S.BLOCKED_CIRCUIT_BREAKER: frozenset(),
-        _S.BLOCKED_VERIFIER_UNAVAILABLE: frozenset({_S.TIER3_REVIEWING, _S.VERIFIED}),
+        _S.BLOCKED_VERIFIER_UNAVAILABLE: frozenset(
+            {_S.TIER3_REVIEWING, _S.VERIFIED, _S.ABORTED}
+        ),
         _S.BLOCKED_PR_DRIFTED: frozenset(),
         _S.FAILED_WORKER: frozenset(),
         _S.ABORTED: frozenset(),

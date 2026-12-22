@@ -16,7 +16,7 @@ from factory import cli, engine, sandbox
 from factory.cli import main
 from factory.engine import run_work_item
 from factory.store import acquire_repo_lock, utc_now
-from factory.types import RunRecord, RunState, WorkerBeat
+from factory.types import VALID_TRANSITIONS, RunRecord, RunState, WorkerBeat
 
 GOOD = ("src/app.txt", "hello world\n")
 
@@ -169,8 +169,8 @@ NEXT_STEPS = {
     "changes, write a new work item and hstack run it",
     RunState.FAILED_WORKER: FINAL + "Read the blocker and the last builder attempt in "
     "{attempts}. Fix the cause, then hstack run {spec}",
-    RunState.ABORTED: FINAL + "Its PR was closed without merging. To try again, "
-    "hstack run {spec}",
+    RunState.ABORTED: FINAL + "It ended without a merge, and the blocker names the cause. "
+    "To try again, hstack run {spec}",
 }
 RESUMABLE = {RunState.BLOCKED_BUILDER_QUOTA, RunState.BLOCKED_VERIFIER_UNAVAILABLE}
 
@@ -306,6 +306,90 @@ def test_status_never_tells_the_owner_to_resume_while_the_engine_works(
     assert next_line(capsys.readouterr().out) == f"next        hstack resume {run_id}"
 
 
+def close(rig: Rig, run_id: str, reason: str = "not needed") -> int:
+    return run_cli("close", run_id, "--reason", reason, "--home", str(rig.home))
+
+
+def board_runs(rig: Rig, capsys: pytest.CaptureFixture[str]) -> list[str]:
+    capsys.readouterr()
+    assert run_cli("status", "--json", "--home", str(rig.home)) == 0
+    return [run["run_id"] for run in json.loads(capsys.readouterr().out)["runs"]]
+
+
+@pytest.mark.parametrize(
+    "state", sorted(s for s in RunState if VALID_TRANSITIONS[s] and s is not RunState.PR_OPENED)
+)
+def test_close_ends_a_run_that_can_still_move_and_takes_it_off_the_board(
+    rig: Rig, state: RunState, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run_id = seed_run(rig, state)
+    assert board_runs(rig, capsys) == [run_id]
+
+    assert close(rig, run_id, f" replaced by wi-2, see {TOKEN} ") == 0
+    reason = "closed by the owner: replaced by wi-2, see [REDACTED]"
+    shown = capsys.readouterr().out
+    assert "state       ABORTED\n" in shown
+    assert f"blocker     {reason}\n" in shown
+    assert next_line(shown).startswith(f"next        {FINAL}It ended without a merge")
+
+    assert board_runs(rig, capsys) == []
+    assert rig.store.get_run(run_id).block_reason == reason
+    (event,) = rig.store.get_events(run_id)
+    assert (event["from_state"], event["to_state"]) == (state, RunState.ABORTED)
+    assert event["detail"] == {"reason": reason}
+    assert rig.forge.gh_verbs() == []
+
+
+def test_close_sends_a_run_with_a_pending_action_to_resume(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run_id = seed_run(rig, RunState.VERIFIED)
+    rig.store.set_pending_action(run_id, "push", head_sha="2" * 40)
+    before = rig.store.get_run(run_id)
+    assert close(rig, run_id) == 1
+    assert capsys.readouterr().err == (
+        f"hstack: run {run_id} has pending action push; run `hstack resume {run_id}`\n"
+    )
+    assert rig.store.get_run(run_id) == before
+
+
+def test_close_sends_a_run_with_an_open_pr_to_github(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run_id = seed_run(rig, RunState.PR_OPENED)
+    assert close(rig, run_id) == 1
+    assert capsys.readouterr().err == (
+        f"hstack: run {run_id} is PR_OPENED; close its PR on GitHub, "
+        f"then run `hstack resume {run_id}`\n"
+    )
+    assert rig.store.get_run(run_id).state is RunState.PR_OPENED
+
+
+@pytest.mark.parametrize("state", sorted(s for s in RunState if not VALID_TRANSITIONS[s]))
+def test_close_refuses_a_run_that_already_ended(
+    rig: Rig, state: RunState, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run_id = seed_run(rig, state)
+    before = rig.store.get_run(run_id)
+    assert close(rig, run_id) == 1
+    assert capsys.readouterr().err == (
+        f"hstack: run {run_id} is already final in state {state}; nothing to close\n"
+    )
+    assert rig.store.get_run(run_id) == before
+
+
+def test_a_closed_run_can_no_longer_be_published(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run_id = seed_run(rig, RunState.VERIFIED)
+    assert close(rig, run_id) == 0
+    argv = ["publish", run_id, "--sha", "2" * 40, "--home", str(rig.home)]
+    assert run_cli(*argv) == 1
+    assert "ABORTED" in capsys.readouterr().err
+    assert rig.forge.gh_verbs() == []
+    assert list(rig.origin_branches()) == ["main"]
+
+
 def dead_pid() -> int:
     child = subprocess.Popen([sys.executable, "-c", ""])
     child.wait()
@@ -411,6 +495,11 @@ def test_runtime_errors_exit_one_with_a_message(
         ["override-verifier", "run1", "--sha", "short", "--reason", "ok"],
         ["override-verifier", "run1", "--sha", "a" * 40, "--reason", "   "],
         ["override-verifier", "run1", "--sha", "a" * 40, "--reason", "a\nb"],
+        ["close"],
+        ["close", "run1"],
+        ["close", "../escape", "--reason", "ok"],
+        ["close", "run1", "--reason", "   "],
+        ["close", "run1", "--reason", "a\nb"],
         ["merge", "run1"],
         ["merge", "run1", "--sha", "abc123"],
         ["merge", "../escape", "--sha", "a" * 40],
@@ -443,7 +532,7 @@ def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
     assert "usage: hstack" in capsys.readouterr().out
 
 
-def test_python_dash_m_factory_lists_exact_nine_commands(tmp_path: Path) -> None:
+def test_python_dash_m_factory_lists_exact_ten_commands(tmp_path: Path) -> None:
     proc = subprocess.run(
         [sys.executable, "-I", "-m", "factory", "--help"],
         cwd=tmp_path,
@@ -465,6 +554,7 @@ def test_python_dash_m_factory_lists_exact_nine_commands(tmp_path: Path) -> None
         "resume",
         "override-verifier",
         "merge",
+        "close",
         "ingest",
         "mcp",
     ]

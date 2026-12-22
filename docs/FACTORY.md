@@ -219,16 +219,16 @@ Only `BLOCKED_BUILDER_QUOTA` and `BLOCKED_VERIFIER_UNAVAILABLE` have a way out. 
 | `BLOCKED_VERIFIER_UNAVAILABLE` | The Tier 3 verifier returned no verdict. | The blocker and the verifier attempt. | `hstack resume <run_id>` moves the run back to `TIER3_REVIEWING` and asks the verifier again. Owner only: `hstack override-verifier <run_id> --sha <head_sha> --reason "<text>"` moves the run to `VERIFIED` with a human reason. |
 | `BLOCKED_PR_DRIFTED` | `hstack merge` or `hstack resume` found that the PR head on GitHub no longer matches the run's `head_sha`. This holds even when the PR was merged. | The blocker names both commits. The `pr` line links the PR. | Final. `hstack merge` refuses the run. Check the PR on GitHub. For more changes, write a new work item and run it with `hstack run`. |
 | `FAILED_WORKER` | A builder attempt failed or was denied, or an attempt before any fix round left no diff. | The blocker and the last builder attempt. | Final. Fix the cause, then `hstack run <spec.md>`. |
-| `ABORTED` | `hstack merge` or `hstack resume` found the PR closed without a merge. | The blocker names the PR. | Final. To try again, `hstack run <spec.md>`. |
+| `ABORTED` | The run ended without a merge. Either `hstack merge` or `hstack resume` found the PR closed, or the owner ended the run with `hstack close`. | The blocker names the closed PR or gives the owner's reason. | Final. To try again, `hstack run <spec.md>`. |
 
 Only the owner runs `hstack override-verifier`. A builder or coding agent never runs it.
 
 - **Observed.** On 2026-12-21, `hstack status` printed each `next` line above for a run seeded in each of the eight states on a scratch hStack home, and `hstack resume` refused each of the six final states. Tests seed a run in each state, check its `next` line through `hstack status`, and check that `hstack resume` refuses each final state.
-- **Unobserved.** These `next` lines on a run that a live pipeline blocked.
+- **Unobserved.** These `next` lines on a run that a live pipeline blocked, the current wording of the `ABORTED` line, which changed after that check, and `hstack close` on a live run.
 
 ## Commands
 
-All nine commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
+All ten commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
 
 - `hstack ingest gh <repo_id> <issue_number> [--refresh]` resolves `<owner>/<repo>` from the configured repo's `origin` remote, fetches the issue once with `gh api`, checks the fail-closed intake trust gate (trusted author, `open` state, not a pull request, valid single-line round-trippable title, non-empty body up to 64 KiB UTF-8, and no NUL or disallowed C0 control characters), writes `<hstack_home>/specs/<repo_id>/gh-<n>-<slug>.md` atomically, and prints the absolute spec path. Identical existing bytes exit 0 without rewriting. Changed bytes refuse unless `--refresh` is set. If the issue was retitled and `specs/<repo_id>/` already holds another `gh-<n>.md` or `gh-<n>-*.md` spec, the command names that file and refuses, even with `--refresh`. Delete the old spec first.
 - `hstack doctor [--repo <repo_id>]` checks repo configs, required CLIs (`claude` and/or `agy` depending on configured drivers, or both when no repo config is present), `agy` per-vendor quota groups, `gh auth token --user <forge_account>`, macOS `sandbox-exec` default-deny enforcement, and WAL SQLite ledger health.
@@ -238,11 +238,12 @@ All nine commands accept `--home <dir>` before or after the subcommand (default 
 - `hstack resume <run_id>` reaps any orphaned worker process group, reconciles pending `push`, `pr_create`, or `pr_merge` actions against GitHub (`git ls-remote`, `gh pr list --state=all`, `gh pr view`), reconciles `PR_OPENED` drift, merges, or closes, and resumes quota-blocked, verifier-unavailable, or mid-run crashed states.
 - `hstack override-verifier <run_id> --sha <head_sha> --reason <text>` is the owner's command. A builder or coding agent never runs it. It records a single-line human override when a run is `BLOCKED_VERIFIER_UNAVAILABLE`, verifies pinned `spec_sha256`, writes an override PR draft, and transitions the run to `VERIFIED` with `override_sha` set.
 - `hstack merge <run_id> --sha <head_sha>` requires `PR_OPENED`, a passing Tier-3 verdict or matching `override_sha`, matching live `headRefOid` (transitioning to `BLOCKED_PR_DRIFTED` on mismatch, even if already merged), passing `gh pr checks`, and runs `gh pr merge --squash --match-head-commit=<head_sha>`.
+- `hstack close <run_id> --reason "<text>"` ends a run that the owner will not publish. An agent runs it only on the owner's go-ahead. It stops any worker that a dead engine left behind, moves the run to `ABORTED` and records the reason, with secrets redacted, in the blocker. The run leaves the [Factory Board](#factory-board). The clone, the attempts and the history stay on disk, and nothing changes on GitHub. The command refuses a run that is already final, a run with a pending action (run `hstack resume <run_id>` first) and a run in `PR_OPENED` (close the PR on GitHub, then run `hstack resume <run_id>`). It needs `main`, because the `factory-v0.2.0` tag does not have it.
 - `hstack mcp` serves the [Factory Board](#factory-board) to a chat over stdio MCP.
 
 ## Factory Board
 
-The board shows every run that can still move, and whether anything is working on it. It opens the ledger read-only, so it cannot start, resume, publish or merge a run. There are three ways to read it. All three need `main`, because the `factory-v0.2.0` tag does not have them.
+The board shows every run that can still move, and whether anything is working on it. It opens the ledger read-only, so it cannot start, resume, publish, merge or close a run. There are three ways to read it. All three need `main`, because the `factory-v0.2.0` tag does not have them.
 
 - `hstack status --watch` redraws the active runs every 2 seconds until Ctrl-C.
 - `hstack status --json` prints the board once. `hstack status <run_id> --json` prints one run with all its attempts.
@@ -258,7 +259,7 @@ claude mcp add --scope user hstack -- hstack mcp
 | `LIVE` | `liveness` | `live` when the worker's process exists and its last beat is at most 30 seconds old. `stale` when the ledger says `running` but either is no longer true. `-` or null when the attempt is not running. |
 | `LAST ACTIVITY` | `last_activity` | The worker's newest tool call and its path, such as `Edit src/cli.ts`. It never holds model text, tool output or command text. |
 
-If a run is in `INTAKE`, `BASELINE_CHECKING`, `EXECUTING`, `DIFF_GATE`, `TIER1_CHECKING` or `TIER3_REVIEWING` and its repo is not busy, its engine has stopped. Run `hstack resume <run_id>`.
+If a run is in `INTAKE`, `BASELINE_CHECKING`, `EXECUTING`, `DIFF_GATE`, `TIER1_CHECKING` or `TIER3_REVIEWING` and its repo is not busy, its engine has stopped. Run `hstack resume <run_id>`. If the owner will not publish the run, `hstack close` takes it off the board.
 
 - **Limits.** The repo lock covers a whole repo, so a stopped run also shows as busy while another run works in the same repo. A beat means the worker's process is running, not that it is getting anywhere, so a hung worker stays `live` until its timeout. The board never upgrades an older ledger. It tells you to run `hstack status` once.
 - **Observed.** On 2026-12-22 on macOS, with Claude Code 2.1.354, a chat and `--watch` both showed a live `claude` builder, and `--watch` showed its newest tool call. After a SIGKILL of the engine, both showed the attempt as `stale` once its last beat was 30 seconds old. `hstack resume` was refused while the engine ran. After the kill it started a second attempt, and the board showed the repo as busy through Tier 1.

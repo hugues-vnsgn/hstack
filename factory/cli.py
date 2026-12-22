@@ -15,6 +15,8 @@ from factory.config import SLUG, ConfigError, default_hstack_home
 from factory.drivers import DriverError, redact_secrets
 from factory.engine import (
     EngineError,
+    check_reason,
+    close_run,
     merge_verified_run,
     open_store,
     override_verifier,
@@ -128,6 +130,17 @@ def _parser() -> argparse.ArgumentParser:
     merge.add_argument("--sha", required=True, type=_sha, help="the PR's verified head_sha")
     merge.set_defaults(command=_merge)
 
+    close = commands.add_parser(
+        "close",
+        parents=[common],
+        help="end a run that will not be published, on the owner's go-ahead",
+    )
+    close.add_argument("run_id", type=_run_id)
+    close.add_argument(
+        "--reason", required=True, type=_reason, help="single-line reason for closing the run"
+    )
+    close.set_defaults(command=_close)
+
     ingest = commands.add_parser(
         "ingest",
         parents=[common],
@@ -193,11 +206,10 @@ def _issue_number(value: str) -> int:
 
 
 def _reason(value: str) -> str:
-    if not value.strip():
-        raise argparse.ArgumentTypeError("override reason must not be empty")
-    if any(ch in value for ch in "\r\n\x00"):
-        raise argparse.ArgumentTypeError("override reason must be one line with no NUL byte")
-    return value
+    try:
+        return check_reason(value)
+    except EngineError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from None
 
 
 def _run(args: argparse.Namespace, home: Path) -> int:
@@ -263,6 +275,12 @@ def _override_verifier(args: argparse.Namespace, home: Path) -> int:
 def _merge(args: argparse.Namespace, home: Path) -> int:
     result = merge_verified_run(args.run_id, args.sha, hstack_home=home)
     print(f"merged PR #{result.pr_number} {result.pr_url} at {result.head_sha}")
+    return 0
+
+
+def _close(args: argparse.Namespace, home: Path) -> int:
+    run = close_run(args.run_id, args.reason, hstack_home=home)
+    _show(home, run.run_id)
     return 0
 
 
