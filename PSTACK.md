@@ -1,0 +1,44 @@
+# Updates from pstack
+
+hStack's skills started as a copy of [pstack](https://github.com/cursor/plugins/tree/main/pstack). The owner chooses what comes over from each new version. This page says how to check and keeps every choice.
+
+**Last checked:** 2026-12-22, pstack 0.15.51, commit `aa9d1dfe`. Nothing newer.
+
+## Check for updates
+
+Do this when the owner says "check pstack", and before each skills release.
+
+1. Get pstack, and list what is new since the commit above:
+
+   ```sh
+   up="$(mktemp -d)/plugins"
+   git clone -q --filter=blob:none --single-branch https://github.com/cursor/plugins.git "$up"
+   git -C "$up" log --reverse --format='%h %cs %s' aa9d1dfe..HEAD -- pstack
+   ```
+
+2. Read the diffs. Give the owner a table with one row per feature, never one per file: what changed, whether it helps hStack, and your advice. Leave out what this page already settles, but say so when a change builds on something skipped.
+3. Wait for the owner's choice on each row:
+   - **Take:** add it as pstack wrote it, under the rules below.
+   - **My way:** add it with the owner's changes, or write our own version of the idea.
+   - **Skip:** leave it out.
+4. For a changed file, apply the rules' new names to pstack's old and new versions, then run `git merge-file <ours> <old> <new>`. It keeps hStack's own edits. Show the owner both sides of each conflict.
+5. Test it, and open a PR that also updates the commit above, in both places, and adds a row per choice below.
+
+## Rules for everything that comes over
+
+- `hugues` replaces the author's handle in every name and text, and `setup-hstack` is the setup skill.
+- Every skill is user-only, except `setup-hstack`.
+- Every skill except a principle links to the [host contract](plugin/adapters/host.md).
+- Models come from hStack's roles, never from pstack's defaults.
+- `plugin/UPSTREAM-LICENSE` stays as long as any pstack text ships.
+
+## Choices
+
+| pstack | Feature | Choice | Why |
+|---|---|---|---|
+| 0.15.51 | `no-prose` skill, stricter eval playbook, `reframe` example | Take | Came over with the whole update on 2026-12-11. |
+| 0.15.51 | Lean 4 proofs in `statechart` | Take | Same. |
+| 0.15.51 | Shorter text in `statechart` | Take | Same. |
+| Any | Cursor automations (`automations/`) | Skip | They only work in Cursor. |
+| Any | README, guide, harness pages and manifests | Skip | hStack has its own README, manifests, host pages and help skill. |
+| Any | `worktree-audit.sh` | Skip | The worktree cleanup playbook has hStack's own checks. |

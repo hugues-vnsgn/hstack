@@ -37,3 +37,5 @@ current task. An operator's autopilot grant is that go-ahead for the run's PRs, 
 the playbook's gates. A merge of a PR that touches `factory/`, `tests/`, `.github/` or
 `plugin/` needs the owner's go-ahead for that task. For such a merge, an autopilot grant
 counts only for the task it names, and a grant for a whole run does not cover it.
+
+Before a skills release, check pstack for updates as [PSTACK.md](PSTACK.md) says.
