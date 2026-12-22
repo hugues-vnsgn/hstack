@@ -103,6 +103,7 @@ from factory.types import (
     VerdictValue,
     VerifierFinding,
     VerifierResult,
+    WorkerBeat,
     WorkItemSpec,
     github_issue_reference,
 )
@@ -1679,6 +1680,7 @@ def _build(ctx: _Run) -> RunRecord:
                 max_budget_usd=repo.budgets.max_builder_budget_usd,
                 timeout_s=repo.budgets.max_worker_timeout_s,
                 artifact_dir=artifact_dir,
+                on_beat=outcome.on_beat,
             )
         )
         outcome.result = result
@@ -1928,6 +1930,7 @@ def _review(ctx: _Run) -> RunRecord:
                     effort=drivers.verifier_effort,
                     timeout_s=repo.budgets.max_worker_timeout_s,
                     artifact_dir=artifact_dir,
+                    on_beat=outcome.on_beat,
                 )
             )
             created = sorted(entry.name for entry in review_dir.iterdir())
@@ -2081,6 +2084,7 @@ def _artifact_dir(ctx: _Run, role: AttemptRole) -> Path:
 @dataclass(slots=True)
 class _Outcome:
     head_sha: str | None
+    on_beat: Callable[[WorkerBeat], None]
     result: BuilderResult | VerifierResult | None = None
     verdict: VerdictValue | None = None
 
@@ -2115,7 +2119,12 @@ def _attempt(
             finished_at=None,
         )
     )
-    outcome = _Outcome(head_sha)
+
+    def on_beat(beat: WorkerBeat) -> None:
+        with contextlib.suppress(StoreError):
+            ctx.store.beat_attempt(ctx.record.run_id, started.attempt_id, beat)
+
+    outcome = _Outcome(head_sha, on_beat)
     try:
         yield outcome
     finally:
