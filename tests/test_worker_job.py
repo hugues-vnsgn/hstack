@@ -371,13 +371,39 @@ def test_a_reason_of_several_lines_prints_as_one_in_a_run_and_in_a_wait(rig: Wor
     assert rig.status()["reason"] == summary
 
 
-def test_known_bug_a_done_run_exits_1_when_its_terminal_cannot_encode_the_reason(
-    rig: WorkerRig,
+@pytest.mark.parametrize(
+    ("encoding", "summary", "printed"),
+    [("ascii", "a → b", "a \\u2192 b"), ("utf-8", "a \ud800 b", "a \\ud800 b")],
+)
+def test_a_character_the_terminal_cannot_encode_prints_as_its_escape(
+    rig: WorkerRig, encoding: str, summary: str, printed: str
 ) -> None:
-    rig.plan(claude_result(structured_output={"status": "done", "summary": "a → b"}))
-    done = rig.cli(rig.write_job(rig.job()), env={"PYTHONIOENCODING": "ascii"})
-    assert done.code == 1
-    assert (rig.status()["state"], rig.status()["reason"]) == ("done", "a → b")
+    rig.plan(claude_result(structured_output={"status": "done", "summary": summary}))
+    path = rig.write_job(rig.job())
+    env = {"PYTHONIOENCODING": encoding}
+    done, waited = rig.cli(path, env=env), rig.cli("--wait", path, env=env)
+    assert (done.code, done.err) == (0, "")
+    assert done.out.endswith(f" s {printed}\n")
+    assert waited == done
+    assert rig.status()["reason"] == summary
+
+
+@pytest.mark.parametrize(
+    ("result", "state"), [({}, "done"), ({"usage": 5}, "failed")], ids=["done", "unexpected shape"]
+)
+def test_a_run_and_a_wait_whose_terminal_is_gone_still_report_the_result(
+    rig: WorkerRig, result: dict[str, Any], state: str
+) -> None:
+    rig.plan(claude_result(**result), hold_last_line=True)
+    path = rig.write_job(rig.job())
+    runner, waiter = rig.start(path), rig.start("--wait", path)
+    for process in (runner, waiter):
+        assert process.stdout and process.stderr
+        process.stdout.close()
+        process.stderr.close()
+    (rig.root / "release").touch()
+    assert (runner.wait(timeout=10), waiter.wait(timeout=10)) == (0, 0)
+    assert rig.status()["state"] == state
 
 
 def test_stdout_that_is_not_json_fails_and_is_kept(rig: WorkerRig) -> None:

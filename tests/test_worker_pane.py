@@ -148,7 +148,7 @@ def test_a_pane_shows_a_tool_once_and_again_only_when_it_fails(rig: WorkerRig) -
     ]
 
 
-def test_a_step_the_pane_cannot_print_costs_neither_the_later_steps_nor_the_capture(
+def test_a_step_the_pane_cannot_encode_shows_escaped_and_costs_no_later_step_or_capture(
     rig: WorkerRig,
 ) -> None:
     stream = agy_stream(
@@ -159,18 +159,18 @@ def test_a_step_the_pane_cannot_print_costs_neither_the_later_steps_nor_the_capt
     )
     lines = shown(rig, stream, PYTHONIOENCODING="ascii")
     assert "[tool] next_step" in lines
-    assert not any("files" in line for line in lines)
+    assert "[tool] list \\u2192 files" in lines
     assert (rig.out_dir / "job-1.raw.json").read_text() == stream
 
 
-def test_known_bug_a_finished_run_whose_pane_was_closed_does_not_exit_0(rig: WorkerRig) -> None:
+def test_a_done_run_whose_pane_was_closed_exits_0(rig: WorkerRig) -> None:
     rig.plan(STREAM, hold_last_line=True)
     runner = rig.start("--pane", rig.write_job(rig.job("antigravity")))
     assert runner.stdout
     runner.stdout.readline()
     runner.stdout.close()
     (rig.root / "release").touch()
-    assert runner.wait(timeout=10) != 0
+    assert runner.wait(timeout=10) == 0
     assert rig.status()["state"] == "done"
     assert (rig.out_dir / "job-1.raw.json").read_text() == STREAM
 

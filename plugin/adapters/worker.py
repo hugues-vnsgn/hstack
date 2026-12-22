@@ -710,6 +710,20 @@ def shown_answer(text: str) -> str:
     return value["summary"] if isinstance(value, dict) and isinstance(value.get("summary"), str) else text
 
 
+def show(line: str, stream: object) -> None:
+    """Print a line. A terminal that is gone or cannot encode it never changes how the run ends."""
+    if stream is None:
+        return
+    encoding = getattr(stream, "encoding", None) or "utf-8"
+    try:
+        print(line.encode(encoding, "backslashreplace").decode(encoding), file=stream, flush=True)
+    except OSError:
+        # Python flushes the unwritten rest at exit, and exits 120 if that fails too.
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, stream.fileno())
+        os.close(devnull)
+
+
 class Progress:
     def __init__(self, out: object, cwd: str):
         self.out = out
@@ -720,13 +734,6 @@ class Progress:
         self.unindexed_tool_active = False
         self.lock = threading.Lock()
         self.closed = False
-
-    def emit_line(self, line: str) -> None:
-        try:
-            self.out.write(line + "\n")
-            self.out.flush()
-        except (OSError, ValueError):
-            pass
 
     def feed(self, chunk: str) -> None:
         with self.lock:
@@ -744,7 +751,7 @@ class Progress:
                 self.handle_line(self.pending)
                 self.pending = ""
             if self.answer:
-                self.emit_line(shown_answer(self.answer).rstrip("\n"))
+                show(shown_answer(self.answer).rstrip("\n"), self.out)
 
     def handle_line(self, raw_line: str) -> None:
         stripped = raw_line.strip()
@@ -774,7 +781,7 @@ class Progress:
                 self.unindexed_tool_active = state == "ACTIVE"
             formatted = format_tool_step(step, self.cwd)
             if formatted:
-                self.emit_line(formatted)
+                show(formatted, self.out)
         elif step_type == "agent_response":
             delta = step.get("text_delta")
             if isinstance(delta, str):
@@ -794,7 +801,7 @@ def is_tty(stream: object) -> bool:
 def hold_pane() -> None:
     try:
         if is_tty(sys.stdin):
-            print(PANE_HOLD, flush=True)
+            show(PANE_HOLD, sys.stdout)
             try:
                 sys.stdin.readline()
             except (EOFError, OSError):
@@ -948,7 +955,7 @@ def run_job(job: Job, out: Optional[object] = None) -> Result:
     progress = Progress(out, job["cwd"]) if out is not None and agy else None
     if agy and not (blocked or refused):
         if progress is not None:
-            progress.emit_line(f"[{job['id']}] {agy_model(job)} ({job['access']})")
+            show(f"[{job['id']}] {agy_model(job)} ({job['access']})", out)
         quota = ({"check": "skipped", "available": True}
                  if job.get("skip_quota_check") else check_quota(agy_model(job)))
         result["quota_check"] = quota["check"]
@@ -967,7 +974,7 @@ def run_job(job: Job, out: Optional[object] = None) -> Result:
 
 def print_summary(result: Result) -> None:
     reason = " ".join(result.get("reason", "").split())[:120]
-    print(result["id"], result["state"], f"{result['duration_s']} s", reason, flush=True)
+    show(f"{result['id']} {result['state']} {result['duration_s']} s {reason}", sys.stdout)
 
 
 def run_file(path: str, out: Optional[object]) -> Optional[Result]:
@@ -984,13 +991,13 @@ def run_file(path: str, out: Optional[object]) -> Optional[Result]:
         if isinstance(error, Stopped):
             stopped = error
         else:
-            print("worker.py: " + str(error), file=sys.stderr, flush=True)
+            show(f"worker.py: {error}", sys.stderr)
         result = None
         if lock is not None:
             try:
                 result = write_failure(raw, error, started)
             except OSError as unwritable:
-                print("worker.py: " + str(unwritable), file=sys.stderr, flush=True)
+                show(f"worker.py: {unwritable}", sys.stderr)
     finally:
         if lock is not None:
             lock.release(unlink=True)
@@ -1165,12 +1172,12 @@ def main(argv: Optional[list] = None) -> int:
             job_mtime = job_path.stat().st_mtime
             check_wait_job(raw)
         except (OSError, ValueError) as error:
-            print("worker.py: " + str(error), file=sys.stderr, flush=True)
+            show(f"worker.py: {error}", sys.stderr)
             return 2
         try:
             result = wait_job(raw, job_mtime=job_mtime)
         except (OSError, ValueError, RuntimeError) as error:
-            print("worker.py: " + str(error), file=sys.stderr, flush=True)
+            show(f"worker.py: {error}", sys.stderr)
             return 1
         print_summary(result)
         return 0
@@ -1183,8 +1190,8 @@ def main(argv: Optional[list] = None) -> int:
         if len(args) == 1:
             result = run_file(args[0], sys.stdout if pane else None)
         else:
-            print("usage: worker.py [--pane] <job.json> | worker.py --wait <job.json> | "
-                  "worker.py --check-quota <agy model id>", file=sys.stderr)
+            show("usage: worker.py [--pane] <job.json> | worker.py --wait <job.json> | "
+                 "worker.py --check-quota <agy model id>", sys.stderr)
             result = None
     except Stopped as stopped:
         if pane and stopped.name == "SIGINT":
