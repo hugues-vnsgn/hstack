@@ -9,6 +9,7 @@ from factory.config import load_work_item_spec, resolve_repo_config
 from factory.engine import (
     EngineError,
     build_pr_draft,
+    close_run,
     override_verifier,
     publish_verified_run,
     resume_run,
@@ -32,6 +33,9 @@ PRIVATE = [
     "(/Users/someone/private/spec.md)",
     "`/Users/someone/private/spec.md`",
     "**/Users/someone/private/spec.md**",
+    "**/Users/someone/spec.md (draft)**",
+    "***/Users/someone/spec.md***",
+    "*/Users/someone/spec.md*.",
     "file:///Users/someone/private/spec.md",
     "/System/Volumes/Data/Users/someone/spec.md",
     "/mnt/c/Users/someone/spec.md",
@@ -54,6 +58,12 @@ PRIVATE = [
     "/var/folders/ab/cd/T/probe",
     "/private/var/folders/ab/cd/T/probe",
     f"{SCRATCH}/probe",
+    "/tmp//probe",
+    "/Users//someone/spec.md",
+    "//Users/someone/spec.md",
+    "~//notes/spec.md",
+    "$HOME//notes",
+    "/srv//scratch//probe",
 ]
 
 ALLOWED = [
@@ -64,6 +74,14 @@ ALLOWED = [
     "./home/page and ../tmp/cache",
     "packages/web/tmp/cache",
     "**/tmp/cache and **/home/page.tsx",
+    "**/home/page*.tsx",
+    "**/tmp/cache/test*.ts",
+    "**/home/page* and **/tmp/cache/**",
+    "*/tmp/cache/test*.{ts,tsx}",
+    '["**/tmp/cache","**/home/page"]',
+    "`**/tmp/cache`, `**/home/page` and **more**",
+    "src//tmp/cache",
+    "s3://tmp/cache",
     "<repo>/tmp/cache",
     "$ROOT/tmp and ${ROOT}/tmp/cache",
     "@/home/page",
@@ -212,13 +230,14 @@ def test_resume_refuses_an_accepted_spec_that_now_holds_a_private_path(
     assert record.state is RunState.BLOCKED_VERIFIER_UNAVAILABLE
     monkeypatch.setenv("TMPDIR", SCRATCH)
     verifier = StubVerifier([review("PASS")])
-    with pytest.raises(EngineError, match="title holds a private path"):
+    with pytest.raises(EngineError, match="title holds a private path") as caught:
         resume_run(
             record.run_id,
             hstack_home=rig.home,
             builder_driver=StubBuilder([]),
             verifier_driver=verifier,
         )
+    assert f"hstack close {record.run_id}" in str(caught.value)
     assert verifier.requests == []
     assert rig.store.get_run(record.run_id) == record
 
@@ -278,6 +297,53 @@ def test_publish_refuses_an_edited_draft_before_any_push(
     assert rig.forge.gh_calls() == calls
     assert list(rig.origin_branches()) == ["main"]
     assert rig.store.get_run(record.run_id) == record
+
+
+def refuse_pending_push(rig: Rig, **changes: str) -> RunRecord:
+    record = run(rig, write_spec(rig))
+    rig.store.set_pending_action(record.run_id, "push", head_sha=record.head_sha)
+    edit_draft(rig, record.run_id, **changes)
+    with pytest.raises(SafeOutputError, match="holds a private path"):
+        resume_run(record.run_id, hstack_home=rig.home)
+    assert list(rig.origin_branches()) == ["main"]
+    after = rig.store.get_run(record.run_id)
+    assert (after.state, after.pending_action) == (RunState.VERIFIED, None)
+    return after
+
+
+def test_a_run_whose_pending_push_is_refused_can_be_closed(rig: Rig) -> None:
+    record = refuse_pending_push(rig, title="Move /Users/someone/private/spec.md")
+    closed = close_run(record.run_id, "private title", hstack_home=rig.home)
+    assert closed.state is RunState.ABORTED
+
+
+def test_a_run_whose_pending_push_is_refused_publishes_after_the_draft_is_fixed(rig: Rig) -> None:
+    record = refuse_pending_push(rig, body="## Why\n\nSee /Users/someone/spec.md.\n")
+    edit_draft(rig, record.run_id, body="## Why\n\nSee src/app.txt.\n")
+    published = publish_verified_run(record.run_id, str(record.head_sha), hstack_home=rig.home)
+    assert published.pr_number == 42
+    assert rig.origin_branches()[record.branch_name] == record.head_sha
+
+
+@pytest.mark.parametrize("pending", [False, True])
+def test_a_private_path_in_a_commit_message_is_never_pushed(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch, pending: bool
+) -> None:
+    monkeypatch.delenv("TMPDIR")
+    record = run(rig, write_spec(rig, title=f"Move {SCRATCH}/probe"))
+    monkeypatch.setenv("TMPDIR", SCRATCH)
+    edit_draft(rig, record.run_id, title="Move the probe")
+    if pending:
+        rig.store.set_pending_action(record.run_id, "push", head_sha=record.head_sha)
+    with pytest.raises(SafeOutputError, match="commit message holds a private path") as caught:
+        if pending:
+            resume_run(record.run_id, hstack_home=rig.home)
+        else:
+            publish_verified_run(record.run_id, str(record.head_sha), hstack_home=rig.home)
+    assert f"hstack close {record.run_id}" in str(caught.value)
+    assert list(rig.origin_branches()) == ["main"]
+    closed = close_run(record.run_id, "private commit message", hstack_home=rig.home)
+    assert closed.state is RunState.ABORTED
 
 
 def test_a_path_under_the_hstack_home_is_private_wherever_that_home_is(
