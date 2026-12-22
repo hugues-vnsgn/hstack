@@ -148,6 +148,32 @@ def test_run_detail_holds_what_status_prints(ledger: SqliteRunStore) -> None:
     assert (detail["pr_url"], detail["next"]) == (PR_URL, f"hstack publish run0001 --sha {SHA_B}")
 
 
+@pytest.mark.parametrize(
+    ("activity", "shown"),
+    [
+        ("Edit {clone}/src/cli.ts", "Edit src/cli.ts"),
+        ("Edit {clone}/my src/cli.ts", "Edit my src/cli.ts"),
+        ("Read {clone}-old/notes.md", "Read {clone}-old/notes.md"),
+        ("Read /backup{clone}/notes.md", "Read /backup{clone}/notes.md"),
+        ("Read /etc/hosts", "Read /etc/hosts"),
+        ("Bash", "Bash"),
+    ],
+)
+def test_the_last_activity_names_a_path_inside_the_clone(
+    ledger: SqliteRunStore, activity: str, shown: str
+) -> None:
+    start(ledger)
+    clone = make_run().clone_path
+    now = beat(ledger, activity.format(clone=clone))
+    (run,) = board(ledger, now, lambda _: True)["runs"]
+    (attempt,) = run_detail(ledger, "run0001", now, lambda _: True)["attempts"]
+    assert run["attempt"] is not None
+    assert run["attempt"]["last_activity"] == shown.format(clone=clone)
+    assert attempt["last_activity"] == shown.format(clone=clone)
+    kept = ledger.get_liveness("run0001")[1].last_activity
+    assert kept == activity.format(clone=clone)
+
+
 def test_no_secret_leaves_through_any_view(ledger: SqliteRunStore) -> None:
     run = replace(make_run(), state=S.EXECUTING, block_reason=f"stopped near {TOKEN}")
     ledger.create_run(run)

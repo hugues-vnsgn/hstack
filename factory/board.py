@@ -126,7 +126,7 @@ def board(store: SqliteRunStore, now: datetime, alive: PidCheck) -> Board:
             continue
         attempts = store.get_attempts(run.run_id)
         seen = store.get_liveness(run.run_id)
-        latest = _attempt_view(attempts[-1], seen, now, alive) if attempts else None
+        latest = _attempt_view(run, attempts[-1], seen, now, alive) if attempts else None
         runs.append(
             {
                 "run_id": run.run_id,
@@ -149,7 +149,7 @@ def run_detail(store: SqliteRunStore, run_id: str, now: datetime, alive: PidChec
     seen = store.get_liveness(run_id)
     attempts: list[AttemptDetail] = [
         {
-            **_attempt_view(attempt, seen, now, alive),
+            **_attempt_view(run, attempt, seen, now, alive),
             "verdict": attempt.verdict,
             "head_sha": attempt.head_sha,
         }
@@ -191,7 +191,11 @@ def events_since(store: SqliteRunStore, cursor: int) -> EventPage:
 
 
 def _attempt_view(
-    attempt: AttemptRecord, seen: Mapping[int, AttemptLiveness], now: datetime, alive: PidCheck
+    run: RunRecord,
+    attempt: AttemptRecord,
+    seen: Mapping[int, AttemptLiveness],
+    now: datetime,
+    alive: PidCheck,
 ) -> AttemptView:
     beat = seen[attempt.attempt_id]
     liveness: Liveness | None = None
@@ -209,10 +213,17 @@ def _attempt_view(
         "effort": attempt.effort,
         "status": attempt.status,
         "liveness": liveness,
-        "last_activity": beat.last_activity,
+        "last_activity": _inside_clone(beat.last_activity, run.clone_path),
         "heartbeat_at": beat.heartbeat_at,
         "age_s": None if age_s is None else round(age_s, 1),
     }
+
+
+def _inside_clone(activity: str | None, clone_path: str) -> str | None:
+    if activity is None:
+        return None
+    tool, space, path = activity.partition(" ")
+    return f"{tool}{space}{path.removeprefix(f'{clone_path}/')}"
 
 
 def _next_step(store: SqliteRunStore, run: RunRecord, latest: AttemptView | None) -> str | None:
