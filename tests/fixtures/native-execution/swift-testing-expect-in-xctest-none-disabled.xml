@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<testsuites>
+<testsuite name="TestResults" errors="0" tests="1" failures="0" time="0.047482333">
+<testcase classname="LibTests.XCTestSide" name="testExpectInsideXCTest" time="0.047482333">
+</testcase>
+</testsuite>
+</testsuites>

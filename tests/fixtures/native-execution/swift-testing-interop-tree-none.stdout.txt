@@ -1,0 +1,10 @@
+◇ Test run started.
+
+══════════════════════════════════════ HIERARCHICAL TEST RESULTS ══════════════════════════════════════
+
+LibTests
+   ╰─ interopFailure()
+      ╰─ ✔ interopFailure()                                                                                      (0.00s)
+
+1 test completed in 0.00s (✔ pass: 1)
+

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="1" failures="1" skipped="0" time="0.001202792">
+    <testcase classname="LibTests" name="interopFailure()" time="0.001022959" >
+      <failure message="Issue recorded (error)" />
+    </testcase>
+  </testsuite>
+</testsuites>
