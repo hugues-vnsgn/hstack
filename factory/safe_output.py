@@ -571,7 +571,7 @@ def _parse_gh_json(stdout: bytes, what: str, token: str) -> object:
     text = stdout.decode("utf-8", errors="replace")
     try:
         return json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise SafeOutputError(
             f"{what} returned malformed JSON: {_scrub(text, token).strip()[-_TAIL_CHARS:]}"
         ) from None

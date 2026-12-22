@@ -101,7 +101,7 @@ def _read_json_object(repo_dir: Path, sha: str, path: str) -> dict[str, Any] | N
         return None
     try:
         value = json.loads(proc.stdout, object_pairs_hook=_unique_keys)
-    except (UnicodeDecodeError, ValueError):
+    except (UnicodeDecodeError, ValueError, RecursionError):
         return None
     return value if isinstance(value, dict) else None
 

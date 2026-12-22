@@ -77,6 +77,7 @@ _AGY_QUOTA_GROUPS: Mapping[Vendor, str] = MappingProxyType(
 _AGY_BUILDER_SETTINGS_JSON = '{"permissions":{"deny":["command(*)"]}}'
 _AGY_TOKEN = Path(".gemini/antigravity-cli/antigravity-oauth-token")
 _TOKEN_LIMIT = 65536
+_JSON_DEPTH_LIMIT = 1000
 _SYSTEM_PATH = ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
 _BUDGET_SUBTYPES = frozenset({"error_max_budget_usd", "error_max_turns"})
 _BUDGET_RE = re.compile(r"(?i)max[_ -]?budget|budget (?:limit )?(?:exceeded|reached)")
@@ -439,9 +440,25 @@ def _stop_signals() -> Iterator[None]:
             signal.signal(signum, signal.SIG_DFL)
 
 
+# Python 3.14 and later parse JSON too deep for str() or json.dumps() to print.
+def _refuse_deep(value: object) -> None:
+    level = [value]
+    for _ in range(_JSON_DEPTH_LIMIT):
+        level = [
+            child
+            for item in level
+            if isinstance(item, dict | list)
+            for child in (item.values() if isinstance(item, dict) else item)
+        ]
+        if not level:
+            return
+    raise ValueError("JSON is nested too deeply")
+
+
 def _json_object(line: str | bytes) -> dict[str, object] | None:
     try:
         value = json.loads(line)
+        _refuse_deep(value)
     except (ValueError, RecursionError):
         return None
     return value if isinstance(value, dict) else None
@@ -608,7 +625,8 @@ def _json_objects(text: str) -> list[dict[str, object]]:
             continue
         try:
             value, index = decoder.raw_decode(text, index)
-        except ValueError:
+            _refuse_deep(value)
+        except (ValueError, RecursionError):
             newline = text.find("\n", index)
             index = len(text) if newline < 0 else newline + 1
             continue
@@ -704,7 +722,7 @@ def _refreshed_token(home: Path) -> bytes | None:
 def _is_json_object(data: bytes) -> bool:
     try:
         return isinstance(json.loads(data.decode("utf-8")), dict)
-    except (UnicodeDecodeError, ValueError):
+    except (UnicodeDecodeError, ValueError, RecursionError):
         return False
 
 
