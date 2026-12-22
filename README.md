@@ -147,11 +147,12 @@ hstack merge <run_id> --sha <head_sha>
 
 ## Commands
 
-All eight commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
+All nine commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
 
 - `hstack doctor [--repo <repo_id>]` checks repo configs, required CLIs (`claude` and/or `agy`), `agy` quota groups, `gh auth token --user <forge_account>`, macOS `sandbox-exec`, and SQLite ledger health.
 - `hstack run <spec.md>` runs `INTAKE -> BASELINE_CHECKING -> EXECUTING -> DIFF_GATE -> TIER1_CHECKING -> TIER3_REVIEWING -> VERIFIED` in a fresh clone and sandboxed depth-1 checkout, then stops locally without pushing.
-- `hstack status [<run_id>]` lists runs newest-first or prints one run's state, head SHA, PR link, attempts, draft title, and next command.
+- `hstack status [<run_id>]` lists runs newest-first or prints one run's state, head SHA, PR link, attempts, draft title, and next command. `--watch` and `--json` show the [Factory Board](docs/FACTORY.md#factory-board), which tells a live worker from a dead one.
+- `hstack mcp` serves the same read-only board to a chat over stdio MCP.
 - `hstack publish <run_id> --sha <head_sha>` verifies preconditions, brackets `git push` and `gh pr create` with persisted `pending_action` intents, and transitions `VERIFIED -> PR_OPENED`.
 - `hstack resume <run_id>` reaps orphaned worker process groups, reconciles pending `push`, `pr_create`, or `pr_merge` actions against GitHub, reconciles `PR_OPENED` drift, merges, or closes, and resumes eligible blocked or crashed runs.
 - `hstack override-verifier <run_id> --sha <head_sha> --reason <text>` is the owner's command. A builder or coding agent never runs it. It records a single-line human override when a run is `BLOCKED_VERIFIER_UNAVAILABLE`, verifies pinned `spec_sha256`, writes an override PR draft, and transitions the run to `VERIFIED`.
@@ -160,7 +161,7 @@ All eight commands accept `--home <dir>` before or after the subcommand (default
 
 ## Security and isolation invariants
 
-- SQLite `STRICT` WAL ledger at `~/.hstack/ledger.db` with `SCHEMA_VERSION = 2`, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `0o600` file permissions, and atomic v1 to v2 migration.
+- SQLite `STRICT` WAL ledger at `~/.hstack/ledger.db` with `SCHEMA_VERSION = 3`, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `0o600` file permissions, and an atomic, one-way migration from v1 and v2.
 - Per-repo `RepoLock` at `~/.hstack/locks/<repo_id>.lock` (`0o600`, `O_NOFOLLOW | O_CLOEXEC`, `fcntl.flock(LOCK_EX | LOCK_NB)`) that fails fast on contention.
 - Cross-vendor separation enforced by `DriversConfig`, SQLite `CHECK` constraints, and insert/update triggers requiring `builder_vendor != verifier_vendor`.
 - `AgyBuilderDriver` runs with `--mode accept-edits --settings '{"permissions":{"deny":["command(*)"]}}' --disable-slash-commands` so shell commands return a tool error instead of aborting the turn.
