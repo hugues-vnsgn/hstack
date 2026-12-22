@@ -24,6 +24,7 @@ from factory.engine import (
     run_work_item,
 )
 from factory.ingest import IngestError, ingest_github_issue
+from factory.mcp import serve
 from factory.safe_output import SHA, SafeOutputError
 from factory.store import SqliteRunStore, StoreError, check_run_id
 from factory.types import RunState
@@ -147,6 +148,13 @@ def _parser() -> argparse.ArgumentParser:
     )
     ingest_gh.set_defaults(command=_ingest_gh)
 
+    mcp = commands.add_parser(
+        "mcp",
+        parents=[common],
+        help="serve the read-only factory board to a chat over stdio MCP",
+    )
+    mcp.set_defaults(command=_mcp)
+
     return parser
 
 
@@ -263,6 +271,13 @@ def _ingest_gh(args: argparse.Namespace, home: Path) -> int:
         args.repo_id, args.issue_number, refresh=args.refresh, hstack_home=home
     )
     print(spec_path)
+    return 0
+
+
+def _mcp(args: argparse.Namespace, home: Path) -> int:
+    store = SqliteRunStore(home.resolve(), read_only=True)
+    with contextlib.suppress(KeyboardInterrupt):
+        serve(store, _version(), sys.stdin.buffer, sys.stdout)
     return 0
 
 
