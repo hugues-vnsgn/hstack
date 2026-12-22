@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from rig import TOO_DEEP
+from rig import KEPT, ODD, TOO_DEEP
 
 from factory import drivers as drivers_module
 from factory import sandbox as sandbox_module
@@ -764,6 +764,50 @@ def test_claude_output_nested_too_deeply_is_a_failed_attempt(
     assert (saved["status"], saved["reason"]) == ("failed", result.reason)
 
 
+SPLIT_SECRET = "ghp_Split\x00Secret\ud83d0123456789"
+
+
+@pytest.mark.parametrize(
+    ("run", "reason"),
+    [
+        (
+            {"stderr": "nul \x00byte, whole \U0001f389", "exit": 2},
+            "claude exited 2 without one result object: nul byte, whole \U0001f389",
+        ),
+        (
+            {"stdout": _claude_json(is_error=True, result=ODD)},
+            f"claude failed (exit 0, subtype success): {KEPT}",
+        ),
+        (
+            {"stdout": _claude_json(is_error=True, subtype="odd\ud83d", result=SPLIT_SECRET)},
+            "claude failed (exit 0, subtype odd): [REDACTED]",
+        ),
+    ],
+    ids=["stderr", "result", "split-secret"],
+)
+def test_claude_failure_reason_loses_only_its_odd_characters(
+    tmp_path: Path, claude: Stub, home: Path, run: dict[str, Any], reason: str
+) -> None:
+    claude.set(run=run)
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert (result.status, result.reason) == ("failed", reason)
+
+
+def test_odd_characters_do_not_fail_a_good_claude_answer(
+    tmp_path: Path, claude: Stub, home: Path
+) -> None:
+    denials = [{"tool_name": "Ba\x00sh", "tool_input": {"file_path": "a\ud83d.txt"}}, "Wri\ud83dte"]
+    answer = _claude_json(session_id="sess\x00-1\ud83d", permission_denials=denials)
+    claude.set(run={"stdout": answer.replace('"done"', '"do\x00ne"') + "\n\x00\n"})
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert (result.status, result.session_id) == ("done", "sess-1")
+    assert result.denials == ("Bash a.txt", "Write")
+
+
 def test_claude_records_child_while_running(tmp_path: Path, claude: Stub, home: Path) -> None:
     record = tmp_path / "attempt" / "claude.child"
     claude.set(run={"stdout": _claude_json(), "probe": str(record)})
@@ -1103,6 +1147,66 @@ def test_agy_output_nested_too_deeply_is_a_failed_attempt(
     reviewed = _run_agy(tmp_path, agy, home)
     assert (built.status, reviewed.status, reviewed.verdict) == ("failed", "failed", None)
     assert reason in built.reason and reason in reviewed.reason
+
+
+@pytest.mark.parametrize(
+    ("run", "reason"),
+    [
+        (
+            {"stderr": "nul \x00byte, whole \U0001f389", "exit": 2},
+            "agy exited 2 without JSON: nul byte, whole \U0001f389",
+        ),
+        (
+            {"stdout": _agy_stream(_agy_result(None, status="ERROR", error=ODD)), "exit": 2},
+            f"agy exited 2: {KEPT}",
+        ),
+    ],
+    ids=["stderr", "error"],
+)
+def test_agy_failure_reason_loses_only_its_odd_characters(
+    tmp_path: Path, agy: Stub, home: Path, run: dict[str, Any], reason: str
+) -> None:
+    agy.set(run=run, usage=_usage({"gemini-5h": 1.0}, {"claude-5h": 1.0}))
+    built = AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    reviewed = _run_agy(tmp_path, agy, home)
+    assert (built.status, built.reason) == ("failed", reason)
+    assert (reviewed.status, reviewed.reason) == ("failed", reason)
+
+
+@pytest.mark.parametrize("verdict", ["PASS", "FAIL"])
+def test_agy_verdict_survives_odd_characters(
+    tmp_path: Path, agy: Stub, home: Path, verdict: str
+) -> None:
+    severity = "blocking" if verdict == "FAIL" else "non-blocking"
+    finding = {"severity": f"{severity}\ud83d", "path": "src/\x00a.ts", "line": 12, "message": ODD}
+    answer = {"verdict": f"{verdict}\ud83d", "findings": [finding]}
+    stream = _agy_stream(_agy_result(answer, conversation_id="conv\x00-9", response="raw nul"))
+    agy.set(run={"stdout": stream.replace("raw nul", "raw \x00")})
+    result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (result.status, result.verdict, result.session_id) == ("done", verdict, "conv-9")
+    assert result.findings == (VerifierFinding(severity, "src/a.ts", KEPT, 12),)
+
+
+def test_an_odd_key_never_replaces_an_agy_verdict(tmp_path: Path, agy: Stub, home: Path) -> None:
+    answer = {"verdict": "FAIL", "findings": [], "verdict\x00": "PASS"}
+    agy.set(run={"stdout": _agy_stream(_agy_result(answer))})
+    result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (result.status, result.verdict) == ("failed", None)
+
+
+def test_agy_denials_and_quota_lose_their_odd_characters(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    denied = _agy_result(PASS, denied_actions=[{"action": "run\x00_command"}, "wri\ud83dte"])
+    agy.set(run={"stdout": _agy_stream(denied)}, usage=_usage({"gemini\ud83d-5h": 0.0}))
+    exhausted = _run_agy(tmp_path, agy, home)
+    refused = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert exhausted.status == "blocked"
+    assert exhausted.reason.startswith("agy quota exhausted: gemini-5h at 0%")
+    assert (refused.status, refused.denials) == ("denied", ("run_command", "write"))
+    assert refused.reason == "agy plan mode denied: run_command, write"
 
 
 def test_agy_quota_error_during_run_blocks(tmp_path: Path, agy: Stub, home: Path) -> None:

@@ -14,6 +14,8 @@ from typing import Any
 import pytest
 from rig import (
     GITHUB_URL,
+    KEPT,
+    ODD,
     PR_URL,
     TOKEN,
     BuilderAction,
@@ -32,7 +34,13 @@ from rig import (
 from factory import sandbox
 from factory.clone import CloneError, push_branch
 from factory.config import load_work_item_spec
-from factory.drivers import BuilderRequest, VerifierRequest
+from factory.drivers import (
+    AgyBuilderDriver,
+    AgyVerifierDriver,
+    BuilderRequest,
+    ClaudeBuilderDriver,
+    VerifierRequest,
+)
 from factory.engine import (
     EngineError,
     build_builder_brief,
@@ -335,6 +343,15 @@ def test_failed_setup_on_base_blocks_the_baseline(rig: Rig) -> None:
     assert builder.requests == []
 
 
+def test_a_nul_byte_in_failed_setup_output_blocks_the_baseline(rig: Rig) -> None:
+    (rig.forge.toolchain / "sh").write_text("#!/bin/sh\nprintf 'bad\\0byte'\nexit 7\n")
+    (rig.forge.toolchain / "sh").chmod(0o755)
+    record = run(rig, StubBuilder([]))
+    assert record.state is S.BLOCKED_BASELINE
+    assert record.block_reason is not None
+    assert record.block_reason.endswith(f"exit 7 on {record.base_sha}: badbyte")
+
+
 @pytest.mark.parametrize(
     ("action", "attempt_status", "state"),
     [
@@ -575,6 +592,29 @@ def test_diff_gate_blocks_before_tier1_touches_head(
     assert rule in record.block_reason
 
 
+def test_a_protected_file_name_that_is_not_utf8_blocks_the_diff_gate(rig: Rig) -> None:
+    name = b"config/raw\xff.txt"
+    blob = git(rig.upstream, "rev-parse", "HEAD:src/app.txt")
+    subprocess.run(
+        ["git", "update-index", "-z", "--index-info"],
+        cwd=rig.upstream,
+        input=f"100644 {blob}\t".encode() + name + b"\0",
+        check=True,
+    )
+    git(rig.upstream, "commit", "-q", "--no-verify", "-m", "add a name that is not UTF-8")
+    git(rig.origin, "fetch", "-q", str(rig.upstream), "+HEAD:refs/heads/main")
+
+    def delete_it(request: BuilderRequest) -> BuilderResult:
+        # macOS never wrote the file, because its disk refuses the name.
+        with contextlib.suppress(OSError):
+            os.unlink(os.fsencode(request.cwd) + b"/" + name)
+        return edit(GOOD)(request)
+
+    record = run(rig, StubBuilder([delete_it]))
+    assert record.state is S.BLOCKED_DIFF_GATE
+    assert record.block_reason == "protected_path config/raw\ufffd.txt: path is protected"
+
+
 def test_new_test_files_pass_the_diff_gate(rig: Rig) -> None:
     action = edit(GOOD, ("tests/greeting.test.txt", "new\n"))
     record = run(rig, StubBuilder([action]), StubVerifier([review()]))
@@ -764,6 +804,153 @@ def test_pass_with_only_non_blocking_findings_verifies(rig: Rig) -> None:
 def test_done_review_without_a_verdict_fails_closed(rig: Rig) -> None:
     record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review(None)]))
     assert record.state is S.BLOCKED_VERIFIER_UNAVAILABLE
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        "printf 'FAILED tests/a\\0b.py::test_one\\n'",
+        "mkdir -p app/build/test-results/test\n"
+        "echo '<?xml version=\"1.0\" encoding=\"nope-8\"?><testsuite/>'"
+        " > app/build/test-results/test/TEST-Greeting.xml\n"
+        "echo '* What went wrong:'\n"
+        "echo \"Execution failed for task ':app:test'.\"\n"
+        "echo '> There were failing tests.'",
+    ],
+    ids=["nul-byte-in-a-test-path", "gradle-report-with-an-unknown-encoding"],
+)
+def test_odd_test_tool_output_gets_a_fix_round(rig: Rig, script: str) -> None:
+    check = f"grep -q BROKEN src/app.txt || exit 0\n{script}\nexit 1\n"
+    rig.push_upstream("check.sh", check, "print odd test output")
+    record = run(rig, StubBuilder([edit(BAD), edit(GOOD)]), StubVerifier([review()]))
+    assert (record.state, record.fix_rounds_used) == (S.VERIFIED, 1)
+
+
+CLI_STUB = """\
+#!{python} -I
+import json
+import sys
+from pathlib import Path
+
+if sys.argv[1] == "usage":
+    sys.exit(1)
+answers = Path(__file__).with_suffix(".json")
+answer, *rest = json.loads(answers.read_text())
+answers.write_text(json.dumps(rest))
+if "app" in answer:
+    Path("src/app.txt").write_text(answer["app"])
+sys.stdout.write(answer.get("stdout", ""))
+sys.stderr.write(answer.get("stderr", ""))
+sys.exit(answer.get("exit", 0))
+"""
+
+
+def claude_says(**fields: object) -> str:
+    return json.dumps({"type": "result", "subtype": "success", "result": "ok"} | fields)
+
+
+def agy_says(**fields: object) -> str:
+    plan = {"expanded_commands": [{"name": "plan", "type": "system"}]}
+    result = {"status": "SUCCESS"} | fields
+    return "\n".join(
+        json.dumps(event)
+        for event in ({"event": "init", "init": plan}, {"event": "result", "result": result})
+    )
+
+
+def verdict_says(verdict: str, *findings: dict[str, object]) -> dict[str, Any]:
+    return {"stdout": agy_says(structured_output={"verdict": verdict, "findings": findings})}
+
+
+def run_clis(
+    rig: Rig, built_by: str, builds: list[dict[str, Any]], *reviews: dict[str, Any]
+) -> RunRecord:
+    home = rig.tmp / "worker-home"
+    token = home / ".gemini/antigravity-cli/antigravity-oauth-token"
+    token.parent.mkdir(parents=True)
+    token.write_text("{}")
+    rig.write_repo_config(builder_driver=built_by)
+    binaries = []
+    for name, answers in (("builder", builds), ("verifier", reviews)):
+        stub = rig.tmp / name
+        stub.write_text(CLI_STUB.format(python=sys.executable))
+        stub.chmod(0o755)
+        stub.with_suffix(".json").write_text(json.dumps(answers))
+        binaries.append(str(stub))
+    driver = ClaudeBuilderDriver if built_by == "claude" else AgyBuilderDriver
+    return run_work_item(
+        rig.spec(),
+        hstack_home=rig.home,
+        builder_driver=driver(binary=binaries[0], home_dir=home),
+        verifier_driver=AgyVerifierDriver(binary=binaries[1], home_dir=home),
+    )
+
+
+@pytest.mark.parametrize(
+    ("built_by", "answer", "reason"),
+    [
+        (
+            "claude",
+            {"stderr": "bad\x00byte", "exit": 2},
+            "claude exited 2 without one result object: badbyte",
+        ),
+        (
+            "claude",
+            {"stdout": claude_says(is_error=True, result="half \ud83d, whole \U0001f389")},
+            "claude failed (exit 0, subtype success): half , whole \U0001f389",
+        ),
+        ("agy", {"stderr": "bad\x00byte", "exit": 2}, "agy exited 2 without JSON: badbyte"),
+        (
+            "agy",
+            {"stdout": agy_says(status="ERROR", error="half \ud83d, whole \U0001f389"), "exit": 2},
+            "agy exited 2: half , whole \U0001f389",
+        ),
+    ],
+    ids=["claude-stderr", "claude-result", "agy-stderr", "agy-error"],
+)
+def test_odd_characters_from_a_failed_builder_end_the_run_with_a_readable_reason(
+    rig: Rig, built_by: str, answer: dict[str, Any], reason: str
+) -> None:
+    record = run_clis(rig, built_by, [answer])
+    assert (record.state, record.block_reason) == (S.FAILED_WORKER, f"builder failed: {reason}")
+
+
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [
+        ({"stderr": "bad\x00byte", "exit": 2}, "agy exited 2 without JSON: badbyte"),
+        (
+            {"stdout": agy_says(status="ERROR", error="half \ud83d, whole \U0001f389"), "exit": 2},
+            "agy exited 2: half , whole \U0001f389",
+        ),
+    ],
+    ids=["stderr", "error"],
+)
+def test_odd_characters_from_a_failed_verifier_end_the_run_with_a_readable_reason(
+    rig: Rig, answer: dict[str, Any], reason: str
+) -> None:
+    record = run_clis(rig, "claude", [{"app": GOOD[1], "stdout": claude_says()}], answer)
+    assert record.state is S.BLOCKED_VERIFIER_UNAVAILABLE
+    assert record.block_reason == f"verifier failed: {reason}"
+
+
+@pytest.mark.parametrize("built_by", ["claude", "agy"])
+def test_a_finding_with_odd_characters_still_reaches_the_fix_round(
+    rig: Rig, built_by: str
+) -> None:
+    finding = {"severity": "blocking", "path": "src/app.txt", "line": 1, "message": ODD}
+    done = claude_says() if built_by == "claude" else agy_says()
+    record = run_clis(
+        rig,
+        built_by,
+        [{"app": HALF[1], "stdout": done}, {"app": GOOD[1], "stdout": done}],
+        verdict_says("FAIL", finding),
+        verdict_says("PASS"),
+    )
+    assert (record.state, record.fix_rounds_used) == (S.VERIFIED, 1)
+    _, fix = (a for a in rig.store.get_attempts(record.run_id) if a.role == "builder")
+    brief = (Path(fix.artifact_dir) / "brief.md").read_text(encoding="utf-8")
+    assert f"[blocking] `src/app.txt:1` {KEPT}" in brief
 
 
 def test_publish_refuses_a_wrong_sha_and_an_unverified_run(rig: Rig) -> None:
