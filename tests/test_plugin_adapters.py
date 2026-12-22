@@ -51,13 +51,22 @@ def test_the_folder_holds_exactly_six_files() -> None:
     [
         ("host.md", 1300),
         ("workers.md", 1350),
-        ("hosts/orca.md", 2300),
         ("hosts/antigravity.md", 1000),
         ("hosts/cursor.md", 350),
     ],
 )
 def test_a_page_stays_short(page: str, limit: int) -> None:
     assert words((ADAPTERS / page).read_text(encoding="utf-8")) <= limit
+
+
+def test_the_orca_page_stays_inside_the_limits_that_claude_and_antigravity_document() -> None:
+    """Both docs keep a skill body under 500 lines, and Antigravity cuts one at 24,000 bytes.
+
+    https://code.claude.com/docs/en/skills and https://antigravity.google/docs/skills/
+    """
+    page = ORCA.read_bytes()
+    assert len(page.splitlines()) < 500
+    assert len(page) <= 24_000
 
 
 def test_a_session_in_an_orca_pane_reads_little_before_its_first_dispatch() -> None:
