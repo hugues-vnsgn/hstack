@@ -11,8 +11,11 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from bisect import bisect_left, bisect_right
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
+from functools import partial
+from itertools import accumulate
 from pathlib import Path
 from types import MappingProxyType
 from typing import IO, Any, Literal, Protocol
@@ -92,7 +95,12 @@ _FINDING_KEYS = frozenset({"severity", "path", "line", "message"})
 _PLAN_COMMAND = {"name": "plan", "type": "system"}
 _TOOL_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _PATH_KEYS = ("file_path", "path", "Path")
-_ODD_CHARACTERS = re.compile(r"[\x00\ud800-\udfff]")
+_ODD = re.compile(r"[\x00\ud800-\udfff\ufffd]")
+# The same characters as JSON escapes. Group 1 is what stays: an escaped backslash or a whole emoji.
+_ODD_ESCAPE = re.compile(
+    r"(\\\\|\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2})"
+    r"|\\u(?:0000|[dD][89a-fA-F][0-9a-fA-F]{2})"
+)
 _MASK = "[REDACTED]"
 _QUOTES = ('\\"', '"', "'")
 _UNMASKED = r"""(?!(?:\\"|["'])?(?:\[REDACTED\]|(?:bearer|basic)\s))"""
@@ -205,53 +213,56 @@ def _masked(prefix: str, value: str) -> str:
     return f"{prefix}{quote}{_MASK}{quote}"
 
 
-def _mask_values(pattern: re.Pattern[str], text: str) -> str:
+Edit = tuple[int, int, str]
+
+
+def _value_edits(pattern: re.Pattern[str], text: str) -> Iterator[Edit]:
     values = _Values(text)
-    parts: list[str] = []
-    pos = 0
     matches = pattern.finditer(text)
     while (match := next(matches, None)) is not None:
-        prefix, value = match.groups()
-        parts += (text[pos : match.start()], _masked(prefix, value))
-        pos = match.end()
+        value, end = match[1], match.end()
         if value in ("{", "[") or (value[0] in "{[" and not _paired(value)):
-            pos = values.end(match.start(2))
-            matches = pattern.finditer(text, pos)
-    return "".join(parts) + text[pos:]
+            end = values.end(match.start(1))
+            matches = pattern.finditer(text, end)
+        yield match.start(), end, _masked(text[match.start() : match.start(1)], value)
 
 
-_Replacement = str | Callable[[re.Pattern[str], str], str]
-_SECRET_PATTERNS: tuple[tuple[re.Pattern[str], _Replacement], ...] = (
+_NAMED = (
+    r"(?:token|secret|password|passwd|api[_-]?key"
+    r"|access[_-]?key|client[_-]?secret|authorization)\b(?:\\\"|[\"'])?\s*[:=]\s*"
+    rf"{_UNMASKED}{_SECRET_VALUE}"
+)
+_TOKEN = (
+    r"gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|sk-[A-Za-z0-9_-]{8,}"
+    r"|AIza[0-9A-Za-z_-]{10,}|AKIA[0-9A-Z]{8,}|xox[baprs]-[A-Za-z0-9-]{8,}"
+)
+_BEARER = r"(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"
+_KEY_BLOCK = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.DOTALL
+)
+_URL_LOGIN = re.compile(r"(://)[^/\s:@]+:[^/\s@]+@")
+_FLAG = re.compile(
+    r"(?i)--(?:[a-z0-9]+-)*(?:token|secret|password|passwd|api-key)\b(?:=|\s+)"
+    rf"{_UNMASKED}{_SECRET_VALUE}"
+)
+# Each row is a pattern, its form for text without odd characters, and the mask, or None for a
+# value. The second form needs no word boundary, because an odd character can stand there. Its JSON
+# web token takes the dots loosely, so that one long run is read only once.
+_SECRETS: tuple[tuple[re.Pattern[str], re.Pattern[str], str | None], ...] = (
+    (_KEY_BLOCK, _KEY_BLOCK, _MASK),
+    (_URL_LOGIN, _URL_LOGIN, rf"\1{_MASK}@"),
+    (re.compile(rf"(?i)\b{_BEARER}"), re.compile(rf"(?i){_BEARER}"), rf"\1 {_MASK}"),
     (
-        re.compile(
-            r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)",
-            re.DOTALL,
-        ),
-        _MASK,
+        re.compile(rf"(?i)\b(?:[a-z0-9_]*[_-])?{_NAMED}"),
+        re.compile(rf"(?i){_NAMED}"),
+        None,
     ),
-    (re.compile(r"(://)[^/\s:@]+:[^/\s@]+@"), rf"\1{_MASK}@"),
-    (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"), rf"\1 {_MASK}"),
+    (_FLAG, _FLAG, None),
     (
         re.compile(
-            r"(?i)(\b(?:[a-z0-9_]*[_-])?(?:token|secret|password|passwd|api[_-]?key"
-            r"|access[_-]?key|client[_-]?secret|authorization)\b(?:\\\"|[\"'])?\s*[:=]\s*)"
-            rf"{_UNMASKED}{_SECRET_VALUE}"
+            rf"\b(?:{_TOKEN}|eyJ[A-Za-z0-9_-]{{8,}}\.[A-Za-z0-9_-]{{8,}}(?:\.[A-Za-z0-9_-]+)?)"
         ),
-        _mask_values,
-    ),
-    (
-        re.compile(
-            r"(?i)(--(?:[a-z0-9]+-)*(?:token|secret|password|passwd|api-key)\b(?:=|\s+))"
-            rf"{_UNMASKED}{_SECRET_VALUE}"
-        ),
-        _mask_values,
-    ),
-    (
-        re.compile(
-            r"\b(?:gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|sk-[A-Za-z0-9_-]{8,}"
-            r"|AIza[0-9A-Za-z_-]{10,}|AKIA[0-9A-Z]{8,}|xox[baprs]-[A-Za-z0-9-]{8,}"
-            r"|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+)?)"
-        ),
+        re.compile(rf"{_TOKEN}|eyJ[A-Za-z0-9_.-]{{8,}}"),
         _MASK,
     ),
 )
@@ -353,12 +364,46 @@ def build_worker_env(
     }
 
 
+def replace_odd(text: str) -> str:
+    """Put U+FFFD for each NUL byte and each half of an emoji, which cannot be stored or sent."""
+    return _ODD.sub("\ufffd", text)
+
+
+def edits_across_odd(text: str, find: Callable[[str], Iterable[Edit]]) -> Iterator[Edit]:
+    """Yield what `find` sees only when the odd characters in the middle of it are gone."""
+    pieces = _ODD.split(text)
+    gaps = list(accumulate(map(len, pieces[:-1])))
+    for start, end, new in find("".join(pieces)):
+        before, after = bisect_right(gaps, start), bisect_left(gaps, end)
+        if before < after:
+            yield start + before, end + after, new
+
+
+def apply_edits(text: str, edits: Iterable[Edit]) -> str:
+    parts: list[str] = []
+    pos = 0
+    for start, end, new in sorted(edits):
+        if start >= pos:
+            parts += (text[pos:start], new)
+        pos = max(pos, end)
+    return "".join(parts) + text[pos:]
+
+
+def _secret_edits(pattern: re.Pattern[str], mask: str | None, text: str) -> Iterator[Edit]:
+    if mask is None:
+        yield from _value_edits(pattern, text)
+        return
+    for match in pattern.finditer(text):
+        yield match.start(), match.end(), match.expand(mask)
+
+
 def redact_secrets(text: str) -> str:
-    for pattern, replacement in _SECRET_PATTERNS:
-        if isinstance(replacement, str):
-            text = pattern.sub(replacement, text)
-        else:
-            text = replacement(pattern, text)
+    odd = _ODD.search(text) is not None
+    for pattern, across, mask in _SECRETS:
+        edits = list(_secret_edits(pattern, mask, text))
+        if odd:
+            edits += edits_across_odd(text, partial(_secret_edits, across, mask))
+        text = apply_edits(text, edits)
     return text
 
 
@@ -467,30 +512,12 @@ def parse_json(
     return value
 
 
-def _clean(text: str) -> str:
-    return _ODD_CHARACTERS.sub("", text)
-
-
-# JSON escapes can still hold odd characters after the raw text is clean. Keys stay as they are, so
-# an odd key never replaces a real one.
-def _clean_values(event: dict[str, object]) -> dict[str, object]:
-    containers: list[Any] = [event]
-    for container in containers:
-        items = container.items() if isinstance(container, dict) else enumerate(container)
-        for key, value in items:
-            if isinstance(value, str):
-                container[key] = _clean(value)
-            elif isinstance(value, dict | list):
-                containers.append(value)
-    return event
-
-
 def _json_object(line: str | bytes) -> dict[str, object] | None:
     try:
         value = parse_json(line)
     except ValueError:
         return None
-    return _clean_values(value) if isinstance(value, dict) else None
+    return value if isinstance(value, dict) else None
 
 
 def _tool_calls(event: Mapping[str, object]) -> list[tuple[object, object]]:
@@ -512,7 +539,7 @@ def _activity(line: bytes) -> str | None:
         if isinstance(name, str) and _TOOL_NAME.fullmatch(name):
             given = tool_input if isinstance(tool_input, dict) else {}
             path = next((p for key in _PATH_KEYS if isinstance(p := given.get(key), str)), "")
-            text = "".join(filter(str.isprintable, f"{name} {path}"))
+            text = "".join(ch if ch.isprintable() else "\ufffd" for ch in f"{name} {path}")
             return redact_secrets(text).strip()[:ACTIVITY_LIMIT]
     return None
 
@@ -591,8 +618,11 @@ def _run_process(
         pump.join(timeout=max(0.0, drain_deadline - time.monotonic()))
     return _Exit(
         code=code,
-        stdout=_clean(b"".join(out).decode("utf-8", errors="replace")),
-        stderr=_clean(b"".join(err).decode("utf-8", errors="replace")),
+        stdout=_ODD_ESCAPE.sub(
+            lambda match: match[1] or "\ufffd",
+            replace_odd(b"".join(out).decode("utf-8", errors="replace")),
+        ),
+        stderr=replace_odd(b"".join(err).decode("utf-8", errors="replace")),
         duration_s=time.monotonic() - started,
     )
 
@@ -660,7 +690,7 @@ def _json_objects(text: str) -> list[dict[str, object]]:
             index = len(text) if newline < 0 else newline + 1
             continue
         if isinstance(value, dict):
-            found.append(_clean_values(value))
+            found.append(value)
     return found
 
 
@@ -687,7 +717,7 @@ def _denial(item: object, keys: Sequence[str]) -> str:
         return redact_secrets(str(item))
     name = next((item[key] for key in keys if isinstance(item.get(key), str)), None)
     if name is None:
-        return redact_secrets(json.dumps(item, sort_keys=True))
+        return redact_secrets(json.dumps(item, sort_keys=True, ensure_ascii=False))
     tool_input = item.get("tool_input")
     target = tool_input.get("file_path") if isinstance(tool_input, dict) else None
     return redact_secrets(f"{name} {target}" if isinstance(target, str) else name)
@@ -715,9 +745,12 @@ def _tail(text: str, limit: int = 300) -> str:
 
 
 def _save(artifact_dir: Path, result: BuilderResult | VerifierResult) -> None:
+    def masked(fields: list[tuple[str, Any]]) -> dict[str, Any]:
+        return {k: redact_secrets(v) if isinstance(v, str) else v for k, v in fields}
+
     _write_atomic(
         artifact_dir / "result.json",
-        json.dumps(asdict(result), indent=2, default=str) + "\n",
+        json.dumps(asdict(result, dict_factory=masked), indent=2, default=str) + "\n",
     )
 
 

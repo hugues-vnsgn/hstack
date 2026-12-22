@@ -15,7 +15,7 @@ from pathlib import Path, PurePosixPath
 from typing import IO, Any
 from urllib.parse import unquote
 
-from factory.drivers import parse_json, redact_secrets
+from factory.drivers import parse_json, redact_secrets, replace_odd
 from factory.sandbox import safe_profile_path, sandbox_argv
 from factory.types import (
     VALID_SANDBOX_ALLOW,
@@ -381,8 +381,8 @@ def run_sandboxed_command(
     return CommandResult(
         command=command,
         exit_code=done.exit_code,
-        stdout=done.stdout.decode("utf-8", errors="replace"),
-        stderr=done.stderr.decode("utf-8", errors="replace"),
+        stdout=replace_odd(done.stdout.decode("utf-8", errors="replace")),
+        stderr=replace_odd(done.stderr.decode("utf-8", errors="replace")),
         duration_s=done.duration_s,
         timed_out=done.timed_out,
     )
