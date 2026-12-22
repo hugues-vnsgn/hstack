@@ -47,13 +47,13 @@ go on with step 1's sets.
 
 | Family | Vendor | Route in a pane | Route in a bot |
 |---|---|---|---|
-| `claude-*` | Anthropic | The host's agent tool, when step 1 detected the id there | `worker-start --agent claude`, per [In an Orca bot chat](../../../adapters/hosts/orca.md#in-an-orca-bot-chat) |
-| `gemini-4-*` | Google | `agy` through the [headless lane](../../../adapters/hosts/orca.md#start-a-one-shot-worker), per [Call Gemini through agy](../../../adapters/hosts/antigravity.md#call-gemini-through-agy) | `worker-start --agent antigravity`, per the same section |
+| `claude-*` | Anthropic | The host's agent tool, when step 1 detected the id there. In Google Antigravity, the `claude CLI` route of [Antigravity model roles](antigravity-models.md#what-to-detect) | `worker-start --agent claude`, per [In an Orca bot chat](../../../adapters/hosts/orca.md#in-an-orca-bot-chat) |
+| `gemini-4-*` | Google | In Google Antigravity, `invoke_subagent` when step 1 detected the id there. Otherwise `agy` through the [headless lane](../../../adapters/hosts/orca.md#start-a-one-shot-worker), per [Call Gemini through agy](../../../adapters/hosts/antigravity.md#call-gemini-through-agy) | `worker-start --agent antigravity`, per the same section |
 
 A route runs here when something detected it and this session can start it. A
-pane starts `claude-*` on its agent tool and `gemini-4-*` through `agy` in the
-headless lane. That lane runs `agy`, so in a pane a `gemini-4-*` alternative that
-only Orca lists is unverified. A bot starts every worker through `worker-start`.
+pane starts each family as the table says, never through `orca --agent`. The
+headless lane runs `agy`, so in a pane a `gemini-4-*` alternative that only Orca
+lists is unverified. A bot starts every worker through `worker-start`.
 There only an Orca route runs, and an alternative that only `agy` lists does not.
 In a bot, a `gemini-4-*` alternative has the route `orca --agent antigravity`
 only when Orca lists it at that effort and, when `agy models` runs without error

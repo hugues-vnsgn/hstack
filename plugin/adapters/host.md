@@ -1,6 +1,6 @@
 # Host contract
 
-How to run hStack's skills, first written for Cursor, on your host.
+How to run hStack's Cursor-first skills on your host.
 
 Read this page once per session, and again after compaction. "Read the host contract" in a skill means that read. Then read each page that fits:
 
@@ -13,7 +13,7 @@ Read this page once per session, and again after compaction. "Read the host cont
 
 ## What this page can change
 
-- The skill keeps its phases, gates, panel sizes, fallbacks and stop rules. This page only translates tools and limits you. A limit can block a step, but never turns a skipped gate into a pass.
+- The skill keeps its phases, gates, panel sizes, fallbacks and stop rules. This page only translates tools and limits you.
 - Nothing here grants permission. The user decides on runs and edits in their project, network sends, installs, credentials, system settings, pushes, PRs, merges and releases.
 - Without permission or a capability, hold that step and continue independent work. Do not scan user settings.
 - Follow the project's own PR policy.
@@ -66,7 +66,7 @@ Native: the host has it. Substitute: use what the list names. Skip: write the [s
 | Cursor feature | Claude Code | Codex | Cursor | Antigravity |
 |---|---|---|---|---|
 | `AskQuestion` | Native: `AskUserQuestion` | Native | Native | Native: `ask_question` |
-| Todo list | Native: `TodoWrite` | Substitute | Native | Substitute |
+| Todo list | Native: `TodoWrite`, if offered | Substitute | Native | Substitute |
 | Files, search, Git | Native | Native | Native | Native: [other names](hosts/antigravity.md#tool-names) |
 | Built-in PR tool | Substitute | Substitute | Substitute | Substitute |
 | "Control skill", `cursor-team-kit` | Substitute | Substitute | Substitute | Substitute |
@@ -104,7 +104,7 @@ A skill's "agent store" is this folder. Use the one the operator named or the pr
 
 ## Read before you act
 
-Read the whole file first, and again after compaction if you still need it. Read none just because it is listed.
+Read the whole file, again after compaction if you still need it, and only when its row applies.
 
 | Before you | Read |
 |---|---|

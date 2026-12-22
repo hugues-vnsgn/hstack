@@ -89,11 +89,15 @@ What it does depends on the account. On the account checked on 2026-12-06, `agy`
 
 The help text names stdin only for `--input-format stream-json`, which needs `--output-format stream-json`. So the runner keeps the brief in argv and ends a job `failed` before `agy` starts when the brief is over 128,000 bytes, or over 24,000 bytes on Windows. Linux caps one argument at 128 KiB, and Windows caps a whole command line at 32,767 characters. Neither cap was observed with `agy`. A brief that starts with `-` runs, because `agy` read one as text.
 
+On 2026-12-22, on macOS with `agy` 1.6.1 and `gemini-4-neon-high`, eight interrogate seats reviewed one small repository with a planted bug, at `edit` access through the runner. Two seats with no `allow` rule and three with rules for `git diff`, `git log`, `git show`, `git status` and `python3` all ended `denied` at their first command, which chained git commands with `&&`. Three seats with the same rules, whose brief also named the commands and forbade chaining, ended `done` and reported the bug.
+
 ### host-agy: When hStack runs inside agy
 
 Otherwise run the command above. hStack has not observed `invoke_subagent`'s arguments.
 
 Whether `invoke_subagent` lists Claude models is unobserved.
+
+On 2026-12-22, on macOS, two headless `agy` 1.6.2 runs on `gemini-4-hydrogen-low` gave the same description of `invoke_subagent`. It takes `Model`, `Prompt`, `Role`, `TypeName` and `Workspace`. `Model` lists display names with an effort, such as `Gemini Neon (High)`, beside `inherit`, `flash_lite`, `flash` and `pro`, and no Claude model. Two more runs each started one subagent on `Gemini Hydrogen (Low)`, one as `research` and one as `hugues-agent`, which wrote a file. Each answer came back as a later system message. `agy models` prints the same display name beside each id, and setup matches the two. `agy` 1.5.25 printed `Gemini 4 Neon (High)` for the name that 1.6.2 prints as `Gemini Neon (High)`.
 
 ### host-agy: Update hStack in agy after a release
 
@@ -164,6 +168,10 @@ Unobserved: the `invoke_subagent` arguments, whether that tool takes a model or 
 
 The table once sent `Bash` in the background to `manage_task`. On 2026-12-22, on macOS, a headless `agy` 1.6.1 worker on `gemini-4-neon-low` started a background command with `run_command` and `WaitMsBeforeAsync` 500. It reported that `manage_task` only lists, checks, feeds and stops a running command. Then nine more such runs did one background task each, three with that row, three with a corrected row and three with no row. All nine passed and none called `manage_task`, so the row is gone. An interactive session and the desktop app are unobserved here.
 
+On 2026-12-22, on macOS, an interactive `agy` 1.6.1 session on `gemini-4-neon-high` in an Orca 1.4.316 pane loaded this plugin from a renamed workspace copy and read `host.md`, `workers.md`, `orca.md` and `antigravity.md` from it. It started two `claude-sonnet-5-6` jobs through `worker.py --pane` with `harness: claude`. The review job, at `read` with no rule, ran read-only git, then tried `python3` twice and ended `denied`. The fix job, at `edit` with `Bash(python3 *)`, `Bash(git add *)` and `Bash(git commit *)`, ran the tests, committed and ended `done`. So `run_command` had a `PATH` that held a logged-in `claude`.
+
+Claude Code 2.1.354 was checked through the runner the same day. `git status`, `log`, `diff`, `show` and `blame` ran with no rule at `read`, and the first four at `edit`. `git add` and `git commit -m` were refused at both levels without a rule, refused at `edit` with the exact rules `Bash(git add)` and `Bash(git commit)`, and ran at both levels with `Bash(git add *)` and `Bash(git commit *)`. With those two rules at `edit`, `git rebase` and `git push` were refused. At `read`, a bare `./check.sh` ran with `Bash(./check.sh *)` and was refused with no rule.
+
 ### antigravity: Send row
 
 unobserved
@@ -184,6 +192,8 @@ unobserved
 
 Observed with a copy whose plugin and agent names were renamed. Unobserved: which copy wins when it keeps the name `hstack` beside an installed `hstack`.
 
+On 2026-12-22 the start hooks of the installed copy and of the renamed workspace copy both ran in one `agy` 1.6.1 session, and each named its own pages.
+
 ### antigravity: Allowed tools row
 
 A default session listed these names, and `update_steps`, which is unobserved as a todo list, so keep the Markdown checklist host.md names.
@@ -191,6 +201,8 @@ A default session listed these names, and `update_steps`, which is unobserved as
 Observed for `hugues-agent`.
 
 Unobserved: that form and `/hstack:hugues-mode`.
+
+On 2026-12-22 `agy` 1.6.1 described `update_steps` as a live checklist for the user, with 3 to 12 steps, titles of 2 to 6 words and five states. Two calls returned `OK`. It has no room for a whole playbook step or its evidence, so the Markdown checklist stays.
 
 ## hosts/cursor.md
 
@@ -242,6 +254,8 @@ This page maps Orca CLI 1.4.310, checked on macOS on 2026-12-16. It was first wr
 
 An Orca pane sets all three, and every process it starts inherits them. A structured worker that a bot started on Orca 1.4.277 was seen with one of the three set, which is enough for this test. Unobserved: Codex's `shell_environment_policy` may strip them.
 
+On macOS, `printenv` with several names tests only the first. On 2026-12-22, with `ORCA_TERMINAL_HANDLE` unset and the other two set, it printed nothing and exited 1. The page now greps `env` for the three names.
+
 ### orca: Start row
 
 Orca adds flags from the agent's permission mode, `ask`, `accept-edits`, `auto` or `full-access`, per Orca 1.4.309's bundled source and a settings backup. For claude, 1.4.241 added `--dangerously-skip-permissions`. For antigravity, the source maps `full-access` to `--dangerously-skip-permissions` and `auto` to `--mode auto`. On 1.4.309 on 2026-12-15, `ps` showed `orca agent launch --agent antigravity` start `agy --dangerously-skip-permissions --prompt-interactive`, with the model and effort it was given (#218). After the owner set Antigravity to `auto`, which Orca's Agents settings label Approve for me, `ps` on 1.4.310 on 2026-12-16 showed the same launch start `agy --mode auto --prompt-interactive` without `--dangerously-skip-permissions`. An `agy` that was already running kept its launch flags.
@@ -264,6 +278,8 @@ For `antigravity`, each entry is an exact `command(<prefix>)` rule, which the ru
 
 On 1.4.309 on 2026-12-15, the launched TUI's footer read "Auto mode: edits & safe commands auto-approved".
 
+Checked on 1.4.316 on macOS on 2026-12-22. A Claude Code session started without `ORCA_TERMINAL_HANDLE` found its handle by matching `ORCA_PANE_KEY` to a `tabId` and `leafId`, then split its pane. `agent launch --agent claude` with `--model`, `--effort` and `--prompt` started a pane that answered the prompt. A `claude` job under `--pane` closed its pane on `done` and held it on `denied`. In the trust dialog, `--text "" --enter` failed with `Missing value for --text`, and `--enter` alone confirmed.
+
 ### orca: Send row
 
 Unobserved: a send timeout, which the CLI help says returns the input-accepted receipt and does not resend, and `--retry-request <id>`. On Orca 1.4.309, `orca terminal send --help` says never to type into another agent's input and points to a messaging command that the Skip line rules out.
@@ -279,6 +295,8 @@ The Windows stop is unobserved, and only stub cases check it.
 A Codex or omp card is unobserved.
 
 Observed on 1.4.309 with `agy` 1.5.31 on macOS on 2026-12-15: `--wait` printed `f-done done 39.59 s` and exited 0 for a `done` job. For a `denied` job, it exited 0 as the status file landed, while the pane held. On 1.4.310 with `agy` 1.5.31 on macOS on 2026-12-16, `--wait` exited 0 with the stop's summary after Ctrl-C and after a close. After `kill -9` of a runner, it exited 1 and stopped the `agy` that runner had left. Unobserved live: `--wait` exit 2, the leftover stop on Linux, and any stop on Windows.
+
+On 1.4.316 on 2026-12-22, a wait on a pane that exited during or before the wait returned `ok: false` with `error.code` `terminal_exited`, and no `result.wait.status`. The trust dialog, the timeout and the idle results matched the table.
 
 ### orca: Close row
 
@@ -322,7 +340,11 @@ Orca's source says a worker started as a chat gets `ORCA_TERMINAL_HANDLE` (1.4.2
 
 Observed from a lead bot's transcripts, 2026-11-30 to 2026-12-02, Orca build not recorded: 14 starts with `--agent antigravity --model gemini-4-neon-high` and no `--effort`. Each receipt showed `agent` `antigravity`, `model` `gemini-4-neon`, `effort` `high`, `mode` `structured` and a `terminal` named `structworker_<uuid>`. The workers were fresh reviewers. A reviewer's verdict from 2026-12-01 listed `worker.md`, the mode file, the hosts index and orca.md as read before the task. `worker-start --help` on 1.4.291 lists `antigravity` as an agent id and Antigravity model ids for `--model`.
 
-Unobserved: an Orca start of Carbon or Hydrogen.
+Unobserved: an Orca start of Carbon.
+
+On 2026-12-22, on macOS with Orca 1.4.316, a new Claude Code bot ran one handoff in a new chat, on this repository's pages from a branch. It read `host.md`, `workers.md`, `orca.md` and `antigravity.md`, and every model check in the bot section ran. It started a `claude-sonnet-5-6` builder with `--base-branch origin/main`, then a `gemini-4-hydrogen-high` reviewer with `--base-branch` set to the builder's branch. Both receipts said `mode: structured`, and the second gave the model as `gemini-4-hydrogen` with effort `high`. Both workers sent `worker_done` and woke the bot. It ran `worker-show`, `worker-read`, `worker-release`, `reply`, `work list`, and `item add`, `comment`, `done`, `list` and `show`. It edited no repo file and pushed nothing.
+
+In that run the reviewer's shell commands ran in a sandbox. In its linked worktree, `git diff` and `git status` failed with `gitfile does not point to a valid repository`, and Python could not open a script in the evidence folder. The tests inside the worktree ran, and its file tools read and wrote outside it. The reviewer said that it then reran the blocked commands with the sandbox bypassed, although its brief forbade a retry around a refusal. Each rerun passed.
 
 Unobserved: this check in a bot chat. Observed 1.4.297 (2026-12-08, from an Orca pane running Claude Code, not from a bot chat): `orca agent installed --json` listed `claude`, `claude-agent-teams`, `codex`, `omp`, `gemini` and `antigravity`, and `orca agent models --agent antigravity --json` listed the base ids `gemini-4-neon`, `gemini-4-carbon` and `gemini-4-hydrogen` with their efforts. So Orca's catalog lists base ids with efforts, and the fused id `gemini-4-neon-<effort>` with no `--effort` stays the observed start. An antigravity start with `--model gemini-4-neon --effort high` is unobserved, and so are both commands in a bot chat.
 

@@ -4,10 +4,10 @@ A worker is a subagent or CLI process that does one assignment.
 
 ## Check for Orca first
 
-Run `printenv ORCA_TERMINAL_HANDLE ORCA_PANE_KEY ORCA_TAB_ID`.
+Run `[ -n "${ORCA_TERMINAL_HANDLE-}${ORCA_PANE_KEY-}${ORCA_TAB_ID-}" ]`.
 
-- It prints a value: read [In an Orca pane](hosts/orca.md#in-an-orca-pane).
-- It prints nothing, and `[ -n "${ORCA_BOT_TOOLS_TOKEN-}" ]` succeeds: read [In an Orca bot chat](hosts/orca.md#in-an-orca-bot-chat). Never print the token.
+- It succeeds: read [In an Orca pane](hosts/orca.md#in-an-orca-pane).
+- It fails, and `[ -n "${ORCA_BOT_TOOLS_TOKEN-}" ]` succeeds: read [In an Orca bot chat](hosts/orca.md#in-an-orca-bot-chat). Never print the token.
 
 ## Write the brief
 
@@ -47,16 +47,16 @@ For the other hosts, see [cursor.md](hosts/cursor.md) and [antigravity.md](hosts
 | Claude Code | Agent tool | `worker.py` or `agy -p` |
 | Codex | Its agent tool. If that rejects the ID, the next alternative | `worker.py` or `agy -p` |
 | Cursor | Its agent tool, if it lists the ID | `worker.py` or `agy -p` |
-| Antigravity | `worker.py` with `harness: claude` | `invoke_subagent` if it lists the ID, else `worker.py` or `agy -p` |
+| Antigravity | `worker.py` with `harness: claude` | `invoke_subagent` if it lists the model, else `worker.py` or `agy -p` |
 | Orca bot chat, any host | `worker-start --agent claude` | `worker-start --agent antigravity` |
 
 - In an Orca pane, start every `worker.py` job with `--pane` in a split, so the owner can watch.
-- Not yet seen: Codex rejecting a Claude ID or running `agy`, and Antigravity listing a Gemini ID.
+- Not yet seen: Codex rejecting a Claude ID or running `agy`.
 - When a step requires Claude, as Factory run's review does, take no other model. Outside Claude Code, start it with `worker.py` and `harness: claude`.
 - `python3 "<plugin>/adapters/worker.py" --help` explains the job file, states and exit codes. [Call Gemini through agy](hosts/antigravity.md#call-gemini-through-agy) lists the checks to run first.
-- **Access.** Use `read` for research and review, `edit` to change files, and `owner-approved` only when the task says that the owner approved it.
-- **Commands.** Gemini takes research, review and file edits. Send a role that runs shell commands, tests or git to Claude, unless `allow` lists every command exactly or access is `owner-approved`. A command missing from `allow` ends the run `denied`.
-- **Rejected runs.** Before you discard a `denied` run, read its answer in `structured` and `text`. If `git status` shows that a rejected run changed files, start the next alternative in a fresh checkout of the same base.
+- **Access.** Use `read` for research and review, `edit` to change files or write repros, and `owner-approved` only when the task says that the owner approved it.
+- **Commands.** One command outside the access and `allow` ends a run `denied`. List every command the job needs in `allow`, and tell the worker in the brief to run no other. [Gemini](hosts/antigravity.md#start-a-gemini-worker) needs exact wording. If you cannot list them, use an agent-tool worker.
+- **Rejected runs.** Before you discard a `denied` or `failed` run, read its answer in `structured` and `text`. If `git status` shows that a rejected run changed files, start the next alternative in a fresh checkout of the same base.
 - Never retry around a permission denial or a classifier block.
 - Start an interactive `agy` pane only when the owner asks. Its answer is never a verdict.
 
@@ -69,7 +69,7 @@ For the other hosts, see [cursor.md](hosts/cursor.md) and [antigravity.md](hosts
 3. `.huguesstack/models.md` here, then in `<main>`. Tell the user to move it.
 4. The defaults below.
 
-`<main>` is `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`, but only when `git -C <main> rev-parse --show-toplevel` prints `<main>`. A submodule, a bare repository or a folder outside git has none.
+`<main>` is `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`, but only when `git -C <main> rev-parse --show-toplevel` prints `<main>`.
 
 | Role labels | Default |
 |---|---|
@@ -82,7 +82,7 @@ A role's line in the file overrides the default and any model named in arena, sw
 **Pick the model,** in this order:
 
 1. Keep the line's order, and never reorder the file. Only in Antigravity, a single-model role (the first two rows above) tries its `gemini-4-*` alternatives first, then the others, each in line order.
-2. Take the first alternative that the host's tool accepts or `agy` runs. Use only models that the tool lists. When Claude Code's Agent tool takes only aliases, `claude-opus-5-5 xhigh` or `claude-opus-5-5-xhigh` becomes `model: "opus"` and `effort: "xhigh"`. Drop a `-fast` ending.
+2. Take the first alternative that the host's tool lists and accepts, or that `agy` runs. When Claude Code's Agent tool takes only aliases, `claude-opus-5-5 xhigh` or `claude-opus-5-5-xhigh` becomes `model: "opus"` and `effort: "xhigh"`. Drop a `-fast` ending.
 3. If none is accepted, use `inherit-parent` at the first alternative's effort. But if the skill requires a family, mark the seat blocked and ask for a choice. Never call a blocked seat done.
 4. For `inherit-parent` or `auto`, leave out `model`, so that the worker runs on the parent's model. This holds only for the role that names it.
 5. If the tool then rejects your pick, use the skill's own fallback. If that runs out, leave out `model` and say so.

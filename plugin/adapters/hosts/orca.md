@@ -5,7 +5,7 @@ Orca runs coding agents in terminal panes and bot chats. Read only the section t
 - **[In an Orca pane](#in-an-orca-pane):** `ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY` or `ORCA_TAB_ID` is set. This holds for a worker that a bot started too, and when the token below is also set.
 - **[In an Orca bot chat](#in-an-orca-bot-chat):** none of those is set, and `[ -n "${ORCA_BOT_TOOLS_TOKEN-}" ]` succeeds. Never print, echo or log that token, because it is the key to Orca's bot tools.
 
-The pane commands were checked on Orca CLI 1.4.310 and the bot commands on 1.4.281, except those that a section lists as not yet seen. On another version, treat a command as unobserved until you have checked it. Pass `--json` to every `orca` command and read the result.
+The commands were checked on Orca CLI 1.4.316, and a bot's `send`, `item set` and `item link` on 1.4.281, except those that a section lists as not yet seen. On another version, check a command first. Pass `--json` to every `orca` command and read the result.
 
 ## In an Orca pane
 
@@ -17,19 +17,20 @@ hStack uses Orca only to run panes. Its playbooks dispatch, verify and record th
 - `orca worktree list`, `show` and `current`, to read only. Never run `orca worktree create` or `orca repo add`. Make checkouts with `git worktree add`.
 - Send to and close only panes that this run created. An observer only lists and reads.
 - Do not use `orca emulator`. The `orca-emulator` and `orca-emulator-android` skills are not installed.
-- Not yet seen: `agent launch` with `--model`, `--effort` and `--prompt` for an agent other than `antigravity`, any Codex pane, and a `claude` job under `--pane`.
+- Not yet seen: any Codex pane.
 
-Skipped in Orca: Runs, Tasks, Dispatches, inboxes, `worker_done`, heartbeats and the `orchestration` skill. If asked for one, say that hStack skips it by design, and do the work in a pane. One exception: a worker that a bot dispatched sends the `worker_done` that its dispatch asks for.
+Skipped in Orca: Runs, Tasks, Dispatches, inboxes, `worker_done`, heartbeats and the `orchestration` skill. If asked for one, say that hStack skips it by design, and do the work in a pane. One exception: send `worker_done` when your dispatch asks for it.
 
 ### Start a one-shot worker
 
 This is the headless lane. Use it for every job that [the route table](../workers.md#pick-the-route) gives to `worker.py`. It has no trust dialog and needs no send.
 
 1. Write the brief and a `job.json`. `worker.py --help` lists the fields. Before every launch, rewrite the file or change its `id`.
-2. Run `orca terminal split --terminal "$ORCA_TERMINAL_HANDLE" --json --command "python3 '<plugin>/adapters/worker.py' --pane '<job.json>'; exit"`. The pane opens beside yours. Record `result.split.handle`.
-3. From your own shell, in the background if you can, run `python3 "<plugin>/adapters/worker.py" --wait <job.json>`. Do not wait for the pane to exit.
-4. On exit 0, read `<out_dir>/<id>.status.json`. That file is the verdict. The pane shows only progress.
-5. On exit 1, the worker is lost. If its pane is still open, read the runner's error there before you report the loss. On Windows, also look for a CLI left running.
+2. Find your own handle. It is `$ORCA_TERMINAL_HANDLE`, or if that is unset, the one that `orca terminal list --json` shows for `ORCA_PANE_KEY`, a `tabId:leafId`. If you find none, run the job in your own shell without `--pane`, and say so.
+3. Run `orca terminal split --terminal <your handle> --json --command "python3 '<plugin>/adapters/worker.py' --pane '<job.json>'; exit"`. Record `result.split.handle`.
+4. From your own shell, in the background if you can, run `python3 "<plugin>/adapters/worker.py" --wait <job.json>`. Do not wait for the pane to exit.
+5. On exit 0, read `<out_dir>/<id>.status.json`. That file is the verdict. The pane shows only progress.
+6. On exit 1, the worker is lost. If its pane is still open, read the runner's error there before you report the loss. On Windows, also look for a CLI left running.
 
 The pane closes itself on `done`. After any other result it is held open for the owner. Do not close a held pane or send to it. Name its handle in your report, and say that Enter closes it.
 
@@ -45,14 +46,13 @@ Use this lane when the worker needs more than one turn.
 
 Then:
 
-1. In a folder that it does not trust yet, Claude Code shows a dialog with "No, exit" selected. Wait until a read shows "Yes, I trust this folder" or a wait reports `agent-trust-workspace`. Then send `--text $'\e[A'`, and after it `--text "" --enter`.
+1. In a folder that it does not trust yet, Claude Code shows a dialog with "No, exit" selected. Wait until a read shows "Yes, I trust this folder" or a wait reports `agent-trust-workspace`. Then send `--text $'\e[A'`, and after it `--enter` alone.
 2. Start the prompt with `/hstack:hugues-mode`, or `$hugues-mode` in Codex.
 3. Take the model, the effort and the `hugues-mode/SKILL.md` it read from its transcript, such as `message.model`.
-4. In your evidence store, record its handle, worktree path, DONE time, verdict SHA and closure. Also record `worktreeId` from `orca terminal list --json`. The create reply leaves it empty, and it names Orca's active workspace, not your `cd` folder.
+4. In your evidence store, record its handle, worktree path, DONE time, verdict SHA and closure. Also record `worktreeId` from `orca terminal list --json`. It names Orca's active workspace, not your `cd` folder.
 
 ### Send, read and wait
 
-- A handle looks like `term_<uuid>`. `orca terminal list --json` maps a `tabId:leafId` pane ID to it.
 - **Send:** `orca terminal send --terminal <handle> --text <text> --enter --wait-submit 20`. The turn has started when `result.send.prompt.stages` contains `turn_started`.
 - **Read:** `orca terminal read --terminal <handle> --cursor <n>`, where `<n>` is the last `nextCursor`. `--screen` reads the visible frame and takes no cursor.
 - **Wait:** `orca terminal wait --terminal <handle> --for tui-idle --timeout-ms <ms>`. Stop at the first of these and report which: DONE in the status file that the brief names, this wait, or its timeout.
@@ -60,7 +60,7 @@ Then:
 | Wait result | Meaning |
 |---|---|
 | `ok: false`, `error.code: "timeout"` | Timed out |
-| `result.wait.status` is `exited` | Lost worker, unless DONE is written. Check this first. |
+| `error.code: "terminal_exited"`, or `result.wait.status` is `exited` | Lost worker, unless DONE is written. Check this first. |
 | `result.wait.blockedReason: "agent-trust-workspace"` | Trust dialog |
 | `result.wait.satisfied: true` | Idle, which is not DONE |
 
@@ -70,17 +70,17 @@ Then:
 
 - After DONE and its evidence, run `orca terminal close --terminal <handle>`, never with `--all` or `--tab`. A plain pane returns `result.close.ptyKilled: true`, and its processes die. An `agent launch` pane may return `tab_not_found` while its process dies. Confirm with `orca terminal list --json`, then log the close.
 - Close a round's panes before the next round opens any, except held headless panes.
-- A worker is lost when a call that was running as the pane closed returns `terminal_handle_stale`, a send returns `terminal_not_writable`, or a read or wait reports status `exited` before DONE. Confirm that the handle is gone from the list, never use it again, and report the loss.
+- A worker is lost when a call that was running as the pane closed returns `terminal_handle_stale`, a send returns `terminal_not_writable`, a wait returns `terminal_exited`, or a read or wait reports status `exited` before DONE. Confirm that the handle is gone from the list, never use it again, and report the loss.
 
 ## In an Orca bot chat
 
-You are the coordinator. You run hugues-mode in this chat, and Orca carries messages and wakes you. Orca never decides that work is done.
+You are the coordinator. You run hugues-mode in this chat, and Orca carries messages and wakes you.
 
 ### What you are
 
 - You have no terminal and no worktree. Your folder under `~/.orca/bots/` holds `bot.json`, `SOUL.md` and `MEMORY.md`, and it is not a repo.
 - A lead bot serves one project. Its SOUL names the one repo where it may start workers.
-- You may read repos. Never edit a repo file, release prep included. Every change, of any size, goes to a worker. One task gets one worker and one worktree.
+- You may read repos. Never edit a repo file, release prep included. Every change, of any size, goes to a worker. One task gets one builder and one worktree.
 - `CLAUDE_PLUGIN_ROOT` is unset in your shell. Take paths from the session-start message.
 
 ### What you may run
@@ -88,11 +88,11 @@ You are the coordinator. You run hugues-mode in this chat, and Orca carries mess
 - `orca orchestration worker-start`, `worker-show`, `worker-read`, `worker-release`, `send` and `reply`.
 - `orca bot item add`, `set`, `comment`, `done`, `link`, `list` and `show`, and `orca bot work list`.
 - `orca worktree rm`, only as [Finish](#finish) says.
-- Not yet seen from a bot: a send to a finished worker, a reply to a question, `worktree rm`, a merge, a release, the model checks below, and a Carbon or Hydrogen start.
+- Not yet seen from a bot: a send to a finished worker, a reply to a question, `worktree rm`, a merge, a release and a Carbon start.
 
 Never run `worker-stop`, `worker-abandon`, `orca repo add` or `orca project setup-update`. The owner sets the worktree folder once with `--worktree-base-path`.
 
-Skipped in Orca bot: Orca Runs, task DAGs, decision gates, the coordinator loop, `bot create`, `bot new-chat`, automations and `orca artifacts`. `worker-start` makes its own Run and Task, so never run `run-create`, `task-create` or `task-update`. If asked for one, say that hStack skips it by design, and use the commands above. Group rooms are not covered.
+Skipped here: Runs, task DAGs, decision gates, the coordinator loop, `bot create`, `bot new-chat`, automations and `orca artifacts`. `worker-start` makes its own Run and Task, so never run `run-create`, `task-create` or `task-update`. If asked for one, say that hStack skips it by design, and use the commands above. Group rooms are not covered.
 
 Never ask for, accept or type a password or token. If a sign-in fails, stop and say so.
 
@@ -102,6 +102,7 @@ Never ask for, accept or type a password or token. If a sign-in fails, stop and 
 2. Write the brief to a file, per [workers.md](../workers.md#write-the-brief). Also put in it:
    - the branch name, which the target repo's rules decide;
    - a ban, in words, on Gmail, Google Drive, Google Calendar and Slack tools, because hStack cannot block them;
+   - for a Gemini worker, the diff as a file. Its sandbox can block git, and commands on files outside its worktree. It uses its file tools for those files, and never bypasses the sandbox;
    - a request to list, in the evidence report, the files it read before the task: `worker.md`, the mode file and its host page.
 3. Take the model and effort from the role's line in the target repo's `.hstack/models.md`. A model named in chat holds for that job only. A lasting change goes in that file, never in bot memory.
 4. Check that the alternative can run:
@@ -123,7 +124,7 @@ End your turn after you start workers. Never poll, watch or sleep, because a mes
 - **`[Orca: Item N is In progress but nothing is running for it: ...]`** means compare again, not a finding.
 - **`worker_done`** is a message, not proof. Work is done when its evidence is in the folder and the independent check passed.
 - **A question:** answer with `orca orchestration reply --id <message_id> --body-file <path>` when the task or the owner's instructions give the answer. Otherwise ask the owner.
-- **A lost worker** arrives as an `escalation` with a stop reason, or shows `exited` or `lost`. Read `liveness`, because an exited worker can still show state `ready`. If the cause has changed, retry once with a send to the same dispatch, without `--item`. This is the one exception to using a fresh worker. After a second loss, start nothing more, set the item to needs-you and report the work as lost.
+- **A lost worker** arrives as an `escalation` with a stop reason, or shows `exited` or `lost`. Read `liveness`, because an exited worker can still show state `ready`. If the cause has changed, retry once with a send to the same dispatch, without `--item`. Only here do you reuse a worker. After a second loss, start nothing more, set the item to needs-you and report the work as lost.
 
 ### Send and read
 
@@ -133,14 +134,14 @@ End your turn after you start workers. Never poll, watch or sleep, because a mes
 
 ### Check the work
 
-- Read the evidence report first. If it does not list `worker.md`, the mode file and the host page, report that gap. The list is the worker's own claim, and `worker_done` does not show that hStack loaded.
-- Give the work to a second, fresh worker that did not write it and runs on another vendor's model. Take the first `interrogate reviewers` seat whose first alternative that `worker-start` can run is from the other vendor, at that seat's model and effort. If there is none, take the first seat that names a model, not `inherit-parent`, and that can run.
+- Read the evidence report first. If it does not list `worker.md`, the mode file and the host page, report that gap. The list is only the worker's claim.
+- Give the work to a second, fresh worker that did not write it and runs on another vendor's model. Start it with `--base-branch <the builder's branch>`. Take the first `interrogate reviewers` seat whose first alternative that `worker-start` can run is from the other vendor, at that seat's model and effort. If there is none, take the first seat that names a model, not `inherit-parent`, and that can run.
 - Record the vendor of the builder and of the reviewer in the evidence folder.
 
 ### Report
 
 - The evidence folder is the record. An item holds a status and a pointer to that folder, and it proves nothing. Put a worker's result on its item with `orca bot item comment <n> --text-file <path>`, not in chat.
-- Ask a blocking question on the item: `orca bot item set <n> --status needs-you --comment <context> --ask <question> --option <label> --recommended <n>`. Give the options and a recommended one. In chat, only point at the item. The answer comes back as item mail.
+- Ask a blocking question on the item: `orca bot item set <n> --status needs-you --comment <context> --ask <question> --option <label> --recommended <n>`. In chat, only point at the item. The answer comes back as item mail.
 - Comment on items first and write the report last, because only your last message stays in view. Report as one HTML file, saved in the folder that `ORCA_CHAT_SCRATCH_DIR` names and shown with `::orca-visual`, as your SOUL says.
 
 ### Publish
@@ -153,4 +154,4 @@ End your turn after you start workers. Never poll, watch or sleep, because a mes
 ### Finish
 
 - When the evidence is recorded and nobody will use the worker's chat, run `orca orchestration worker-release --dispatch <id>`. Release only workers that this bot started.
-- After a merge, and only when the owner says so: `orca worktree rm --worktree id:<repo-id>::<path> --delete-branch`, never with `--force`. Report a refusal. If the result does not show that the branch is gone, report that too.
+- After a merge, and only when the owner says so: `orca worktree rm --worktree id:<repo-id>::<path> --delete-branch`, never with `--force`. Report a refusal. Report it too when the branch is not shown as gone.
