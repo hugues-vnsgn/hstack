@@ -113,8 +113,11 @@ Write short declarative sentences with no long dash and no colon as a connector.
 Match the task to a playbook and open its steps at `playbooks/<title>.md`, with the title in kebab case. Copy its steps into the todolist tool first.
 
 A step includes its numbered line and all continuation text. Copy the whole step.
-Mark each item when its step fires, done with an evidence pointer or `skip: <reason>`.
+Mark each item when its step fires, `- [x] 1. <step> evidence: <path or commit>` or `- [-] 1. <step> skip: <reason>`.
 Never bulk-mark at the end.
+
+The evidence of a cleanup or review step (deslop, no-comments, prove-it-works) is a file that names what it inspected, such as the diff range, and the findings. A one-line verdict does not count.
+`scripts/check_records.py` checks the marks and the evidence when the [host contract](../../adapters/host.md#tools) asks for `checklist.md`.
 
 Large, cross-cutting, or unattended work, or a task no playbook fits, routes to the **figure-it-out** skill.
 
