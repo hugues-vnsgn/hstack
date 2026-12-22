@@ -564,6 +564,12 @@ def test_inspect_pr_and_check_pr_checks_enforce_clean_env_and_redaction(
     assert "[REDACTED]" in str(caught.value)
 
 
+def test_inspect_pr_refuses_json_nested_too_deeply(site: Site) -> None:
+    site.forge.plan(pr_view={"stdout": '{"number":' * 100_000})
+    with pytest.raises(SafeOutputError, match="malformed JSON"):
+        inspect_pr("acme/widgets", 42, TOKEN, toolchain_path=site.forge.toolchain)
+
+
 def test_merge_pr_happy_path_idempotent_merged_closed_checks_and_drift(site: Site) -> None:
     opened = replace(site.run, state=RunState.PR_OPENED, pr_number=42, pr_url=PR_URL)
     site.forge.plan(
