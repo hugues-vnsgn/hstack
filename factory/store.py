@@ -1003,6 +1003,24 @@ class RepoLock:
     def is_held(self) -> bool:
         return self._fd is not None
 
+    def is_busy(self) -> bool:
+        _refuse_symlink(self.path.parent)
+        try:
+            fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        except FileNotFoundError:
+            return False
+        except OSError as exc:
+            raise StoreError(f"cannot open repo lock {self.path}: {exc}") from exc
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        except OSError as exc:
+            raise StoreError(f"cannot query repo lock {self.path}: {exc}") from exc
+        finally:
+            os.close(fd)
+        return False
+
     def acquire(self) -> Self:
         if self._fd is not None:
             raise StoreError(f"repo lock {self.path} is already held")

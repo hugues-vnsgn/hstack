@@ -329,9 +329,10 @@ def _watch(home: Path) -> None:
 
 
 def _board_table(shown: Board) -> str:
-    rows = [("RUN", "STATE", "WORK ITEM", "LIVE", "ATTEMPT", "AGE", "LAST ACTIVITY")]
+    rows = [("RUN", "STATE", "WORK ITEM", "BUSY", "LIVE", "ATTEMPT", "AGE", "LAST ACTIVITY")]
     for run in shown["runs"]:
         attempt = run["attempt"]
+        busy = "yes" if run["repo_busy"] else "no"
         live = number = age = activity = "-"
         if attempt is not None:
             number = f"{attempt['attempt_id']} {attempt['role']}"
@@ -339,7 +340,7 @@ def _board_table(shown: Board) -> str:
             age = "-" if attempt["age_s"] is None else f"{attempt['age_s']:.0f}s"
             activity = _printable(attempt["last_activity"] or "-")
         rows.append(
-            (run["run_id"], run["state"], run["work_item_id"], live, number, age, activity)
+            (run["run_id"], run["state"], run["work_item_id"], busy, live, number, age, activity)
         )
     widths = [max(map(len, column)) for column in zip(*rows, strict=True)]
     lines = [

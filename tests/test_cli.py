@@ -15,7 +15,7 @@ from test_store import make_attempt, running
 from factory import cli, engine, sandbox
 from factory.cli import main
 from factory.engine import run_work_item
-from factory.store import utc_now
+from factory.store import acquire_repo_lock, utc_now
 from factory.types import RunRecord, RunState, WorkerBeat
 
 GOOD = ("src/app.txt", "hello world\n")
@@ -280,25 +280,28 @@ def test_status_json_prints_the_board_or_one_run(
     run_id = seed_live_run(rig, "Edit src/app.txt")
     assert run_cli("status", "--json", "--home", home) == 0
     (shown,) = json.loads(capsys.readouterr().out)["runs"]
-    assert (shown["run_id"], shown["state"], shown["next"]) == (run_id, "EXECUTING", None)
+    resume = f"hstack resume {run_id}"
+    assert (shown["run_id"], shown["state"], shown["next"]) == (run_id, "EXECUTING", resume)
     assert shown["attempt"]["liveness"] == "live"
 
     assert run_cli("status", run_id, "--json", "--home", home) == 0
     detail = json.loads(capsys.readouterr().out)
-    assert (detail["branch_name"], detail["next"]) == ("hstack/wi-1-stop", None)
+    assert (detail["branch_name"], detail["next"]) == ("hstack/wi-1-stop", resume)
     assert detail["attempts"][0]["last_activity"] == "Edit src/app.txt"
 
     assert run_cli("status", "ghost", "--json", "--home", home) == 1
     assert "hstack: no run ghost in" in capsys.readouterr().err
 
 
-def test_status_never_tells_the_owner_to_resume_a_live_run(
+def test_status_never_tells_the_owner_to_resume_while_the_engine_works(
     rig: Rig, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    run_id = seed_live_run(rig, "Edit src/app.txt")
-    assert run_cli("status", run_id, "--home", str(rig.home)) == 0
-    assert "resume" not in capsys.readouterr().out
-    rig.store.beat_attempt(run_id, 1, WorkerBeat(dead_pid(), None))
+    run_id = seed_run(rig, RunState.BASELINE_CHECKING, block_reason="")
+    with acquire_repo_lock(rig.home, "widgets"):
+        assert run_cli("status", run_id, "--home", str(rig.home)) == 0
+        assert "resume" not in capsys.readouterr().out
+        assert run_cli("resume", run_id, "--home", str(rig.home)) == 1
+        assert "is locked by another run" in capsys.readouterr().err
     assert run_cli("status", run_id, "--home", str(rig.home)) == 0
     assert next_line(capsys.readouterr().out) == f"next        hstack resume {run_id}"
 
@@ -340,10 +343,10 @@ def test_watch_redraws_the_live_column_until_ctrl_c(
     assert "\x1b" not in shown
     _, header, first, _, again, second = shown.splitlines()
     for titles in (header, again):
-        assert " ".join(titles.split()) == "RUN STATE WORK ITEM LIVE ATTEMPT AGE LAST ACTIVITY"
-    assert first.split()[:6] == [run_id, "EXECUTING", "wi-1", "live", "1", "builder"]
+        assert " ".join(titles.split()) == "RUN STATE WORK ITEM BUSY LIVE ATTEMPT AGE LAST ACTIVITY"
+    assert first.split()[:7] == [run_id, "EXECUTING", "wi-1", "no", "live", "1", "builder"]
     assert first.endswith("Edit [2Jsrc/app.txt")
-    assert second.split()[3] == "stale"
+    assert second.split()[4] == "stale"
     assert second.endswith("Read notes.md")
 
 

@@ -1622,9 +1622,28 @@ def test_a_repo_lock_held_by_another_process_fails_fast_until_released(tmp_path:
 def test_a_repo_lock_dies_with_its_holder(tmp_path: Path) -> None:
     home = tmp_path / "home"
     child = _hold(home)
+    assert RepoLock(home, "widgets").is_busy()
     child.kill()
     child.wait(timeout=10)
+    assert not RepoLock(home, "widgets").is_busy()
     assert _try_lock(home) == "acquired"
+
+
+def test_asking_whether_a_repo_is_busy_leaves_no_trace(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    lock = RepoLock(home, "widgets")
+    assert not lock.is_busy()
+    assert not home.exists()
+    with lock:
+        assert RepoLock(home, "widgets").is_busy()
+        assert not RepoLock(home, "gadgets").is_busy()
+        assert _try_lock(home) == "locked"
+    assert not lock.is_busy()
+    assert _try_lock(home) == "acquired"
+    lock.path.unlink()
+    lock.path.symlink_to(tmp_path / "elsewhere")
+    with pytest.raises(StoreError, match="cannot open repo lock"):
+        lock.is_busy()
 
 
 def test_a_repo_lock_is_exclusive_in_one_process_and_freed_on_error(tmp_path: Path) -> None:

@@ -10,7 +10,7 @@ from rig import TOKEN
 from test_store import PR_URL, SHA_B, make_attempt, make_run, running
 
 from factory.board import board, events_since, pid_alive, run_detail
-from factory.store import SqliteRunStore
+from factory.store import RepoLock, SqliteRunStore
 from factory.types import RunState, WorkerBeat
 
 STARTED = datetime(2026, 12, 18, 10, 1, tzinfo=UTC)
@@ -39,7 +39,9 @@ def test_the_board_shows_a_live_run_with_its_latest_attempt(ledger: SqliteRunSto
     ledger.record_event("run0001", "gate_result")
     beat_at = beat(ledger, "Edit src/app.txt")
     now = beat_at + timedelta(seconds=4)
-    assert board(ledger, now, lambda pid: pid == 4242) == {
+    with RepoLock(ledger.home, "widgets"):
+        shown = board(ledger, now, lambda pid: pid == 4242)
+    assert shown == {
         "generated_at": now.isoformat(),
         "events_cursor": 1,
         "runs": [
@@ -49,6 +51,7 @@ def test_the_board_shows_a_live_run_with_its_latest_attempt(ledger: SqliteRunSto
                 "work_item_id": "wi-1",
                 "state": "EXECUTING",
                 "pr_url": None,
+                "repo_busy": True,
                 "next": None,
                 "attempt": {
                     "attempt_id": 1,
@@ -79,10 +82,43 @@ def test_a_running_attempt_goes_stale_when_its_beat_ages_or_its_pid_dies(
     (run,) = board(ledger, now, lambda _: alive)["runs"]
     assert run["attempt"] is not None
     assert run["attempt"]["liveness"] == expected
-    assert run["next"] == (None if expected == "live" else "hstack resume run0001")
     detail = run_detail(ledger, "run0001", now, lambda _: alive)
     assert detail["attempts"][0]["liveness"] == expected
-    assert detail["next"] == run["next"]
+
+
+@pytest.mark.parametrize(
+    ("state", "command"),
+    [
+        (S.BASELINE_CHECKING, "hstack resume run0001"),
+        (S.EXECUTING, "hstack resume run0001"),
+        (S.TIER1_CHECKING, "hstack resume run0001"),
+        (S.VERIFIED, f"hstack publish run0001 --sha {SHA_B}"),
+    ],
+)
+def test_a_run_has_no_next_command_while_its_repo_is_busy(
+    ledger: SqliteRunStore, state: RunState, command: str
+) -> None:
+    ledger.create_run(replace(make_run(), state=state, head_sha=SHA_B))
+
+    def shown() -> tuple[bool, str | None]:
+        (run,) = board(ledger, STARTED, lambda _: True)["runs"]
+        detail = run_detail(ledger, "run0001", STARTED, lambda _: True)
+        assert (detail["repo_busy"], detail["next"]) == (run["repo_busy"], run["next"])
+        return run["repo_busy"], run["next"]
+
+    with RepoLock(ledger.home, "widgets"):
+        assert shown() == (True, None)
+    with RepoLock(ledger.home, "gadgets"):
+        assert shown() == (False, command)
+
+
+def test_a_final_run_keeps_its_advice_while_its_repo_is_busy(ledger: SqliteRunStore) -> None:
+    ledger.create_run(replace(make_run(), state=S.FAILED_WORKER))
+    with RepoLock(ledger.home, "widgets"):
+        detail = run_detail(ledger, "run0001", STARTED, lambda _: True)
+    assert detail["repo_busy"]
+    assert detail["next"] is not None
+    assert detail["next"].startswith("this run is final. Read the blocker")
 
 
 @pytest.mark.parametrize(("age_s", "expected"), [(30, "live"), (31, "stale")])

@@ -14,7 +14,7 @@ import pytest
 from rig import TOKEN
 from test_store import make_attempt, make_run, running
 
-from factory.store import SqliteRunStore
+from factory.store import SqliteRunStore, acquire_repo_lock
 from factory.types import RunState, WorkerBeat
 
 MODERN = "2026-07-28"
@@ -161,9 +161,23 @@ def test_every_tool_answers_and_leaves_the_ledger_alone(
     assert page["events_cursor"] == shown["events_cursor"]
 
 
-def liveness(client: Client) -> tuple[str, str | None]:
+def shown_run(client: Client) -> Any:
     (run,) = client.call("board", META)["structuredContent"]["runs"]
-    return run["attempt"]["liveness"], run["next"]
+    return run
+
+
+def liveness(client: Client) -> str:
+    return str(shown_run(client)["attempt"]["liveness"])
+
+
+def test_the_board_sees_an_engine_in_another_process(
+    client: Client, ledger: SqliteRunStore
+) -> None:
+    with acquire_repo_lock(ledger.home, "widgets"):
+        run = shown_run(client)
+        assert (run["repo_busy"], run["next"]) == (True, None)
+    run = shown_run(client)
+    assert (run["repo_busy"], run["next"]) == (False, "hstack resume run0001")
 
 
 def test_a_live_attempt_goes_stale_when_its_worker_dies(
@@ -171,20 +185,20 @@ def test_a_live_attempt_goes_stale_when_its_worker_dies(
 ) -> None:
     worker = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)
     ledger.beat_attempt("run0001", 1, WorkerBeat(worker.pid, None))
-    assert liveness(client) == ("live", None)
+    assert liveness(client) == "live"
     worker.kill()
     worker.communicate()
-    assert liveness(client) == ("stale", "hstack resume run0001")
+    assert liveness(client) == "stale"
 
 
 def test_a_live_attempt_goes_stale_when_its_beat_ages(
     client: Client, ledger: SqliteRunStore
 ) -> None:
-    assert liveness(client) == ("live", None)
+    assert liveness(client) == "live"
     old = (datetime.now(UTC) - timedelta(seconds=31)).isoformat()
     with closing(sqlite3.connect(ledger.path, isolation_level=None)) as db:
         db.execute("UPDATE attempts SET heartbeat_at = ?", (old,))
-    assert liveness(client) == ("stale", "hstack resume run0001")
+    assert liveness(client) == "stale"
 
 
 def request(method: str, params: object, request_id: object = 7) -> bytes:
@@ -240,10 +254,13 @@ def test_a_bad_message_gets_its_error_and_the_server_goes_on(
 
 def test_an_unknown_protocol_version_names_the_supported_ones(client: Client) -> None:
     for method in ("server/discover", "tools/list"):
-        error = client.ask(method, _meta=META | {VERSION: "1900-01-01"})["error"]
-        assert error["code"] == -32022
-        assert error["data"]["requested"] == "1900-01-01"
-        assert MODERN in error["data"]["supported"]
+        for meta in (META | {VERSION: "1900-01-01"}, {VERSION: "1900-01-01"}):
+            error = client.ask(method, _meta=meta)["error"]
+            assert error["code"] == -32022
+            assert error["data"]["requested"] == "1900-01-01"
+            assert MODERN in error["data"]["supported"]
+        for incomplete in (META | {VERSION: 7}, {VERSION: MODERN}):
+            assert client.ask(method, _meta=incomplete)["error"]["code"] == -32602
 
 
 def test_notifications_get_no_reply(client: Client) -> None:

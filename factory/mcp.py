@@ -44,8 +44,10 @@ _TOOLS = [
         "board",
         "Show every hStack factory run that can still move, with its latest attempt. liveness is "
         "live when the worker gave a sign of life in the last 30 seconds, stale when the ledger "
-        "says running but the worker looks dead, and null when the attempt is not running. next "
-        "is the owner's next command. Pass events_cursor to events_since to follow from now on.",
+        "says running but the worker looks dead, and null when the attempt is not running. "
+        "repo_busy is true while an hstack command works in the run's repo, which also covers "
+        "the checks between attempts. next is the owner's next command, and null while the "
+        "repo is busy. Pass events_cursor to events_since to follow from now on.",
     ),
     _tool(
         "run_detail",
@@ -132,15 +134,15 @@ def _is_modern(method: str, meta: dict[str, object]) -> bool:
     if method != "server/discover" and meta.get(_VERSION_KEY, LEGACY[0]) in LEGACY:
         return False
     version = meta.get(_VERSION_KEY)
-    if not isinstance(version, str) or not isinstance(meta.get(_CAPABILITIES_KEY), dict):
-        raise _RpcError(_INVALID_PARAMS, f"_meta needs {_VERSION_KEY} and {_CAPABILITIES_KEY}")
-    if version != MODERN:
+    if isinstance(version, str) and version != MODERN:
         raise _RpcError(
             _UNSUPPORTED_VERSION,
             "Unsupported protocol version",
             supported=_SUPPORTED,
             requested=version,
         )
+    if not isinstance(version, str) or not isinstance(meta.get(_CAPABILITIES_KEY), dict):
+        raise _RpcError(_INVALID_PARAMS, f"_meta needs {_VERSION_KEY} and {_CAPABILITIES_KEY}")
     return True
 
 

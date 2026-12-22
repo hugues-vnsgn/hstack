@@ -3,11 +3,10 @@ import os
 import shlex
 from collections.abc import Callable, Mapping
 from datetime import datetime
-from pathlib import Path
 from typing import Any, Literal, TypedDict, cast
 
 from factory.drivers import redact_secrets
-from factory.store import SqliteRunStore, StoreError
+from factory.store import RepoLock, SqliteRunStore, StoreError
 from factory.types import (
     VALID_TRANSITIONS,
     AttemptLiveness,
@@ -74,6 +73,7 @@ class RunView(TypedDict):
     work_item_id: str
     state: str
     pr_url: str | None
+    repo_busy: bool
     next: str | None
     attempt: AttemptView | None
 
@@ -100,6 +100,7 @@ class RunDetail(TypedDict):
     pr_url: str | None
     attempts: list[AttemptDetail]
     pr_draft_title: str | None
+    repo_busy: bool
     next: str | None
 
 
@@ -127,6 +128,7 @@ def board(store: SqliteRunStore, now: datetime, alive: PidCheck) -> Board:
         attempts = store.get_attempts(run.run_id)
         seen = store.get_liveness(run.run_id)
         latest = _attempt_view(run, attempts[-1], seen, now, alive) if attempts else None
+        busy = RepoLock(store.home, run.repo_id).is_busy()
         runs.append(
             {
                 "run_id": run.run_id,
@@ -134,7 +136,8 @@ def board(store: SqliteRunStore, now: datetime, alive: PidCheck) -> Board:
                 "work_item_id": run.work_item_id,
                 "state": str(run.state),
                 "pr_url": run.pr_url,
-                "next": _next_step(store, run, latest),
+                "repo_busy": busy,
+                "next": _next_step(store, run, busy),
                 "attempt": latest,
             }
         )
@@ -159,6 +162,7 @@ def run_detail(store: SqliteRunStore, run_id: str, now: datetime, alive: PidChec
     if run.state is RunState.VERIFIED and run.head_sha:
         with contextlib.suppress(StoreError):
             title, _ = store.load_pr_draft(run_id)
+    busy = RepoLock(store.home, run.repo_id).is_busy()
     return _redacted(
         RunDetail(
             run_id=run.run_id,
@@ -176,7 +180,8 @@ def run_detail(store: SqliteRunStore, run_id: str, now: datetime, alive: PidChec
             pr_url=run.pr_url,
             attempts=attempts,
             pr_draft_title=title,
-            next=_next_step(store, run, attempts[-1] if attempts else None),
+            repo_busy=busy,
+            next=_next_step(store, run, busy),
         )
     )
 
@@ -226,13 +231,13 @@ def _inside_clone(activity: str | None, clone_path: str) -> str | None:
     return f"{tool}{space}{path.removeprefix(f'{clone_path}/')}"
 
 
-def _next_step(store: SqliteRunStore, run: RunRecord, latest: AttemptView | None) -> str | None:
-    if latest is not None and latest["liveness"] == "live":
+def _next_step(store: SqliteRunStore, run: RunRecord, busy: bool) -> str | None:
+    if busy and VALID_TRANSITIONS[run.state]:
         return None
-    return _next_hint(run, store.runs_dir / run.run_id / "attempts")
+    return _next_hint(store, run)
 
 
-def _next_hint(run: RunRecord, attempts: Path) -> str | None:
+def _next_hint(store: SqliteRunStore, run: RunRecord) -> str | None:
     if run.pending_action is not None:
         return f"hstack resume {run.run_id}"
     if run.state is RunState.VERIFIED and run.head_sha:
@@ -252,7 +257,9 @@ def _next_hint(run: RunRecord, attempts: Path) -> str | None:
     if final_step is None:
         return None
     return "this run is final. " + final_step.format(
-        base=run.base_branch, spec=shlex.quote(run.spec_path), attempts=f"{attempts}/"
+        base=run.base_branch,
+        spec=shlex.quote(run.spec_path),
+        attempts=f"{store.runs_dir / run.run_id / 'attempts'}/",
     )
 
 
