@@ -27,8 +27,8 @@ tasks stay where they are.
 After the owner merges, run `git worktree remove <path>`, then `git branch -d <branch>`.
 Both refuse when work would be lost; on a refusal, stop and report it to the owner.
 
-`docs/planning/` and the local `private/planning-snapshots` branch hold the owner's
-private planning. They exist only in the primary checkout and stay on this machine.
+The local `private/planning-snapshots` branch holds the owner's old private planning. It
+stays on this machine.
 
 ## Publishing
 
@@ -38,4 +38,5 @@ the playbook's gates. A merge of a PR that touches `factory/`, `tests/`, `.githu
 `plugin/` needs the owner's go-ahead for that task. For such a merge, an autopilot grant
 counts only for the task it names, and a grant for a whole run does not cover it.
 
-Before a skills release, check pstack for updates as [PSTACK.md](PSTACK.md) says.
+Before a skills release, check pstack for updates as [PSTACK.md](PSTACK.md) says. After a
+release, delete that line's older notes from `docs/`. The GitHub release keeps them.
