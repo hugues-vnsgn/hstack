@@ -67,6 +67,24 @@ def test_a_claude_job_passes_its_allow_rules_turns_and_plugin_dir(rig: WorkerRig
     assert edit["--allowedTools"] == rule
 
 
+@pytest.mark.parametrize(
+    ("harness", "flag", "name"),
+    [("antigravity", "--json-schema", "schema.json"), ("claude", "--plugin-dir", "plugin")],
+)
+def test_the_cli_finds_a_relative_path_of_the_job_from_the_runners_folder(
+    rig: WorkerRig, harness: str, flag: str, name: str
+) -> None:
+    fields = {"brief": "brief.md", "schema_path": "schema.json", "cwd": "ws", "out_dir": "out"}
+    path = rig.write_job(rig.job(harness, plugin_dir="plugin", **fields))
+    rig.plan(agy_result() if harness == "antigravity" else claude_result())
+    assert rig.start(path, cwd=rig.root).wait(timeout=10) == 0
+    assert rig.status()["state"] == "done"
+    [call] = rig.calls()
+    given = options(call["argv"])[flag]
+    assert given
+    assert Path(call["cwd"], given) == rig.root / name
+
+
 def test_trim_claude_false_keeps_the_users_settings_and_mcp_servers(rig: WorkerRig) -> None:
     rig.run(rig.job(trim_claude=False), claude_result())
     flags = options(rig.calls()[0]["argv"])

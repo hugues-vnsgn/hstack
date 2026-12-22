@@ -26,6 +26,7 @@ from typing import Callable, NamedTuple, Optional, TypedDict
 STATES = ("done", "blocked", "denied", "failed", "timeout")
 EFFORTS = ("low", "medium", "high", "xhigh")
 REQUIRED = ("id", "harness", "brief", "cwd", "model", "effort", "access", "schema_path", "out_dir")
+PATHS = ("brief", "cwd", "schema_path", "out_dir", "plugin_dir")
 FLAGS = ("trim_claude", "skip_quota_check")
 DEFAULTS = {"timeout_s": 600, "max_turns": 12}
 GRACE_S = 30
@@ -342,7 +343,7 @@ def check_job(job: object) -> Job:
     wrong = [key for key in FLAGS if not isinstance(job.get(key, False), bool)]
     if wrong:
         raise ValueError("job needs true or false in " + ", ".join(wrong))
-    return job
+    return {**job, **{key: str(Path(job[key]).absolute()) for key in PATHS if job.get(key)}}
 
 
 def has_output_target(raw: object) -> bool:
@@ -1061,7 +1062,7 @@ def help_text() -> str:
         "effort": f"{', '.join(EFFORTS)}.",
         "access": f"{', '.join(CLAUDE_ACCESS)}. See Access levels.",
         "schema_path": (
-            "Absolute path of the JSON schema for the answer. Its `status` is done or blocked, with a `summary`. For "
+            "Path of the JSON schema for the answer. Its `status` is done or blocked, with a `summary`. For "
             f"{edits} access it may add `files_changed`, the paths the job created or changed, relative to cwd. Tell "
             "the worker to leave out a file it deleted."),
         "out_dir": "Absolute path of the folder for the result files. --wait refuses a relative one.",
@@ -1141,7 +1142,8 @@ def help_text() -> str:
         "Usage:\n  worker.py [--pane] <job.json>\n  worker.py --wait <job.json>\n"
         "  worker.py --check-quota <agy model id>\n  worker.py --help",
         help_section("Commands", commands, commands),
-        help_section("Job fields, a JSON object", Job.__annotations__, fields),
+        help_section("Job fields, a JSON object", Job.__annotations__, fields,
+                     "A relative path starts at the folder the runner was started in, not at cwd."),
         "Smallest file for schema_path\n" + SMALLEST_SCHEMA,
         help_section("Access levels, with the flags each CLI gets", CLAUDE_ACCESS, access),
         help_section("States", STATES, states),
