@@ -73,8 +73,8 @@ A role with no alternative that runs here runs on `inherit-parent`, as the role
 rules say.
 
 ```
-feature, refactoring: claude-opus-5-5 xhigh on the agent tool. Fallback: gemini-4-neon xhigh through agy.
-interrogate reviewers, seat 3: gemini-4-neon high through agy. Fallback: claude-opus-5-5 high on the agent tool.
+feature, refactoring: claude-opus-5-6 xhigh on the agent tool. Fallback: gemini-4-neon xhigh through agy.
+interrogate reviewers, seat 3: gemini-4-neon high through agy. Fallback: claude-opus-5-6 high on the agent tool.
 ```
 
 In a bot, name the route as `orca --agent claude` or `orca --agent antigravity`.

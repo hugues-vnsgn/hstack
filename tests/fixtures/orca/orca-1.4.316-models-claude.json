@@ -6,10 +6,10 @@
     "origin": "probe",
     "models": [
       {
-        "id": "claude-opus-5-5",
-        "resolvedModel": "claude-opus-5-5",
-        "label": "Opus 5.5",
-        "description": "Opus 5.5 · Best for everyday, complex tasks",
+        "id": "claude-opus-5-6",
+        "resolvedModel": "claude-opus-5-6",
+        "label": "Opus 5.6",
+        "description": "Opus 5.6 · For complex work and everyday tasks",
         "isDefault": true,
         "efforts": [
           {
@@ -33,7 +33,6 @@
             "label": "Max"
           }
         ],
-        "supportsFastMode": true,
         "supportsAutoMode": true,
         "chatEfforts": [
           {
@@ -41,14 +40,14 @@
             "label": "Ultracode"
           }
         ],
-        "defaultEffort": "high",
-        "declaredDefaultEffort": "high"
+        "defaultEffort": "xhigh",
+        "declaredDefaultEffort": "xhigh"
       },
       {
         "id": "claude-fable-5-2",
         "resolvedModel": "claude-fable-5-2",
         "label": "Fable 5.2",
-        "description": "Fable 5.2 · Most capable for your hardest and longest-running tasks",
+        "description": "Fable 5.2 · For your toughest challenges",
         "isDefault": false,
         "efforts": [
           {
@@ -82,10 +81,10 @@
         ]
       },
       {
-        "id": "claude-sonnet-5-5",
-        "resolvedModel": "claude-sonnet-5-5",
-        "label": "Sonnet 5.5",
-        "description": "Sonnet 5.5 · Efficient for routine tasks",
+        "id": "claude-sonnet-5-6",
+        "resolvedModel": "claude-sonnet-5-6",
+        "label": "Sonnet 5.6",
+        "description": "Sonnet 5.6 · Most efficient for simpler tasks",
         "isDefault": false,
         "efforts": [
           {
@@ -155,9 +154,9 @@
       },
       {
         "id": "opus",
-        "resolvedModel": "claude-opus-5-5",
+        "resolvedModel": "claude-opus-5-6",
         "label": "Opus",
-        "description": "Opus 5.5 · Best for everyday, complex tasks",
+        "description": "Opus 5.6 · For complex work and everyday tasks",
         "isDefault": false,
         "efforts": [
           {
@@ -181,7 +180,6 @@
             "label": "Max"
           }
         ],
-        "supportsFastMode": true,
         "supportsAutoMode": true,
         "chatEfforts": [
           {
@@ -189,14 +187,14 @@
             "label": "Ultracode"
           }
         ],
-        "defaultEffort": "high",
-        "declaredDefaultEffort": "high"
+        "defaultEffort": "xhigh",
+        "declaredDefaultEffort": "xhigh"
       },
       {
-        "id": "claude-fable-5-2[1m]",
+        "id": "fable",
         "resolvedModel": "claude-fable-5-2",
         "label": "Fable",
-        "description": "Fable 5.2 · Most capable for your hardest and longest-running tasks",
+        "description": "Fable 5.2 · For your toughest challenges",
         "isDefault": false,
         "efforts": [
           {
@@ -231,9 +229,9 @@
       },
       {
         "id": "sonnet",
-        "resolvedModel": "claude-sonnet-5-5",
+        "resolvedModel": "claude-sonnet-5-6",
         "label": "Sonnet",
-        "description": "Sonnet 5.5 · Efficient for routine tasks",
+        "description": "Sonnet 5.6 · Most efficient for simpler tasks",
         "isDefault": false,
         "efforts": [
           {
@@ -305,7 +303,7 @@
     "fastModeSupport": {
       "supported": true
     },
-    "fetchedAt": 1797033332682,
+    "fetchedAt": 1797935313513,
     "listingNamesConfiguredModel": true,
     "modelsDifferByWorkspace": true
   },

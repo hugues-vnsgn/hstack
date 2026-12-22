@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -13,7 +14,7 @@ AGY_MODELS = (FIXTURES / "agy/agy-1.5.25-models.txt").read_text(encoding="utf-8"
 AGY_HYDROGEN_ONLY = (FIXTURES / "agy/agy-1.5.29-models.txt").read_text(encoding="utf-8")
 AGY_USAGE = (FIXTURES / "agy/agy-1.5.28-usage.json").read_text(encoding="utf-8")
 ORCA_INSTALLED = (FIXTURES / "orca/orca-1.4.306-agent-installed.json").read_text(encoding="utf-8")
-ORCA_CLAUDE = (FIXTURES / "orca/orca-1.4.306-models-claude.json").read_text(encoding="utf-8")
+ORCA_CLAUDE = (FIXTURES / "orca/orca-1.4.316-models-claude.json").read_text(encoding="utf-8")
 ORCA_AGY = (FIXTURES / "orca/orca-1.4.306-models-antigravity.json").read_text(encoding="utf-8")
 
 EFFORTS = ["low", "medium", "high", "xhigh", "max"]
@@ -25,7 +26,7 @@ GEMINI = {
 BUILDERS = ["feature, refactoring", "bug-fix", "perf-issue", "hillclimb"]
 REVIEWS = ["interrogate reviewers", "arena cross-judge pool"]
 EVERY_PAIR = [(builder, line) for builder in BUILDERS for line in REVIEWS]
-BUILDER_LINES = "".join(f"{role}: claude-opus-5-5 xhigh\n" for role in BUILDERS)
+BUILDER_LINES = "".join(f"{role}: claude-opus-5-6 xhigh\n" for role in BUILDERS)
 TOKEN = "SENTINEL-bot-token-5e1d"
 WHERE = {
     "plain": {},
@@ -87,7 +88,7 @@ class DetectRig:
         self,
         roles: str | None = None,
         where: str = "plain",
-        parent: str | None = "claude-opus-5-5",
+        parent: str | None = "claude-opus-5-6",
         agent_tool: str = "opus,sonnet,haiku,fable",
         host: str | None = None,
         extra: tuple[str, ...] = (),
@@ -146,15 +147,15 @@ def test_each_source_lists_its_models_and_no_command_sends_a_prompt(rig: DetectR
     rig.stub("codex", models="codex-model")
     full = rig.full("", "pane")
     assert source(full, "the agent tool")["models"] == {
-        f"claude-{name}": EFFORTS for name in ("opus-5-5", "sonnet-5-5", "haiku-5-5", "fable-5-2")
+        f"claude-{name}": EFFORTS for name in ("opus-5-6", "sonnet-5-6", "haiku-5-5", "fable-5-2")
     }
     assert source(full, "agy")["models"] == GEMINI
     assert source(full, "orca --agent antigravity")["models"] == GEMINI
     assert sorted(source(full, "orca --agent claude")["models"]) == [
         "claude-fable-5-2",
         "claude-haiku-5-5",
-        "claude-opus-5-5",
-        "claude-sonnet-5-5",
+        "claude-opus-5-6",
+        "claude-sonnet-5-6",
     ]
     installed = [agent["id"] for agent in full["orca"]["agents"]]
     assert installed == ["claude", "codex", "gemini", "antigravity"]
@@ -215,7 +216,7 @@ def test_a_missing_or_failing_cli_finds_nothing_and_says_why(rig: DetectRig) -> 
     ("env", "opus", "sonnet"),
     [
         ({}, True, True),
-        ({"ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5-5"}, True, True),
+        ({"ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5-6"}, True, True),
         ({"ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-4-1"}, False, True),
         ({"CLAUDE_CODE_USE_BEDROCK": "1"}, False, False),
         ({"CLAUDE_CODE_USE_VERTEX": "1"}, False, False),
@@ -226,12 +227,26 @@ def test_an_alias_counts_for_its_model_unless_the_environment_names_another(
     rig: DetectRig, env: dict[str, str], opus: bool, sonnet: bool
 ) -> None:
     tool = source(rig.full("", **env), "the agent tool")
-    assert ("claude-opus-5-5" in tool["models"], "claude-sonnet-5-5" in tool["models"]) == (
+    assert ("claude-opus-5-6" in tool["models"], "claude-sonnet-5-6" in tool["models"]) == (
         opus,
         sonnet,
     )
     assert bool(tool["notes"]) is not (opus and sonnet)
     assert all(any(name in note for name in env) for note in tool["notes"])
+
+
+def test_the_plugin_names_no_claude_model_that_setup_does_not_detect(rig: DetectRig) -> None:
+    current = set(source(rig.full(""), "the agent tool")["models"])
+    named = re.compile(r"\b(?:claude-)?(opus|sonnet|haiku|fable)[- ](\d+(?:[-.]\d+)*)", re.I)
+    stale = [
+        f"{page.relative_to(ROOT)}: {match[0]}"
+        for page in sorted((ROOT / "plugin").rglob("*.md"))
+        for line in page.read_text(encoding="utf-8").split("## What was observed")[0].splitlines()
+        if "# defaults: " not in line
+        for match in named.finditer(line)
+        if f"claude-{match[1]}-{match[2]}".lower().replace(".", "-") not in current
+    ]
+    assert stale == [], "move these to the models in ALIASES in detect.py"
 
 
 def test_without_a_models_file_it_shows_the_defaults_setup_writes(rig: DetectRig) -> None:
@@ -243,14 +258,14 @@ def test_without_a_models_file_it_shows_the_defaults_setup_writes(rig: DetectRig
         "arena cross-judge pool": 2,
         "interrogate reviewers": 3,
     }
-    assert runs(full, "bug-fix") == ("claude-opus-5-5 xhigh", "the agent tool", "")
+    assert runs(full, "bug-fix") == ("claude-opus-5-6 xhigh", "the agent tool", "")
     assert runs(full, "interrogate reviewers", 3) == ("gemini-4-neon high", "agy", "")
 
 
 def test_it_shows_the_projects_models_file_or_the_one_it_is_given(rig: DetectRig) -> None:
     (rig.cwd / ".hstack").mkdir()
-    (rig.cwd / ".hstack/models.md").write_text("# a comment\nhillclimb: claude-opus-5-5 low\n")
-    (rig.cwd / "other.md").write_text("bug-fix: claude-opus-5-5 low\n")
+    (rig.cwd / ".hstack/models.md").write_text("# a comment\nhillclimb: claude-opus-5-6 low\n")
+    (rig.cwd / "other.md").write_text("bug-fix: claude-opus-5-6 low\n")
     assert list(rig.full()["roles"]) == ["hillclimb"]
     given = rig.text(extra=("--json", "--roles", "other.md"))
     assert list(json.loads(given)["roles"]) == ["bug-fix"]
@@ -259,29 +274,29 @@ def test_it_shows_the_projects_models_file_or_the_one_it_is_given(rig: DetectRig
 def test_a_role_runs_its_first_alternative_that_starts_here(rig: DetectRig) -> None:
     rig.agy(models=AGY_HYDROGEN_ONLY)
     roles = (
-        "bug-fix: claude-opus-5-5 xhigh or gemini-4-neon xhigh\n"
-        "swarm workers: gemini-4-hydrogen high or claude-opus-5-5 high\n"
+        "bug-fix: claude-opus-5-6 xhigh or gemini-4-neon xhigh\n"
+        "swarm workers: gemini-4-hydrogen high or claude-opus-5-6 high\n"
         "perf-issue: gemini-4-carbon xhigh or gemini-4-neon xhigh\n"
     )
     full = rig.full(roles)
-    assert runs(full, "bug-fix") == ("claude-opus-5-5 xhigh", "the agent tool", "")
+    assert runs(full, "bug-fix") == ("claude-opus-5-6 xhigh", "the agent tool", "")
     assert seat(full, "bug-fix")["fallbacks"][0]["reason"] == "not detected"
     assert runs(full, "swarm workers") == ("gemini-4-hydrogen high", "agy", "")
     assert runs(full, "perf-issue") == ("inherit-parent xhigh", "the parent model", "")
     assert (
         "swarm workers: gemini-4-hydrogen high through agy. "
-        "Fallback: claude-opus-5-5 high on the agent tool.\n"
+        "Fallback: claude-opus-5-6 high on the agent tool.\n"
     ) in rig.text(roles)
 
 
 def test_an_alternative_that_cannot_start_says_which_source_falls_short(rig: DetectRig) -> None:
     rig.agy()
     rig.orca()
-    full = rig.full("arena runners: gemini-4-carbon xhigh or claude-opus-5-5 high\n", "pane")
+    full = rig.full("arena runners: gemini-4-carbon xhigh or claude-opus-5-6 high\n", "pane")
     reason = seat(full, "arena runners")["fallbacks"][0]["reason"]
     assert "not offered at xhigh: agy offers low, medium, high" in reason
     rig.agy(models="")
-    roles = "interrogate reviewers: gemini-4-neon high or claude-opus-5-5 high\n"
+    roles = "interrogate reviewers: gemini-4-neon high or claude-opus-5-6 high\n"
     full = rig.full(roles, "pane")
     assert runs(full, "interrogate reviewers")[1] == "the agent tool"
     reason = seat(full, "interrogate reviewers")["fallbacks"][0]["reason"]
@@ -289,7 +304,7 @@ def test_an_alternative_that_cannot_start_says_which_source_falls_short(rig: Det
 
 
 def test_a_bot_starts_workers_only_through_orca(rig: DetectRig) -> None:
-    roles = "interrogate reviewers: gemini-4-neon high or claude-opus-5-5 high\n"
+    roles = "interrogate reviewers: gemini-4-neon high or claude-opus-5-6 high\n"
     rig.agy()
     rig.orca(agents=("claude",))
     full = rig.full(roles, "bot")
@@ -310,18 +325,18 @@ def test_in_a_bot_a_model_agy_does_not_list_has_no_route(rig: DetectRig) -> None
     assert {(line["route"], line["reason"]) for line in unlisted} == {(None, UNLISTED)}
     assert flags(full) == EVERY_PAIR
     offers = {flag["offer"]["value"] for flag in full["flags"]}
-    assert offers == {"gemini-4-hydrogen high or claude-opus-5-5 high"}
+    assert offers == {"gemini-4-hydrogen high or claude-opus-5-6 high"}
     text = rig.text(where="bot")
     assert f"  - gemini-4-neon at low, medium, high, xhigh: {UNLISTED}\n" in text
     assert (
-        "interrogate reviewers, seat 3: claude-opus-5-5 high through orca --agent claude. "
+        "interrogate reviewers, seat 3: claude-opus-5-6 high through orca --agent claude. "
         f"Fallback: gemini-4-neon high, no route here ({UNLISTED}).\n"
     ) in text
 
 
 def test_in_a_bot_orcas_list_stands_unverified_when_agy_cannot_be_read(rig: DetectRig) -> None:
     rig.orca()
-    text = rig.text("interrogate reviewers: gemini-4-neon high or claude-opus-5-5 high\n", "bot")
+    text = rig.text("interrogate reviewers: gemini-4-neon high or claude-opus-5-6 high\n", "bot")
     assert (
         "interrogate reviewers, seat 1: gemini-4-neon high through orca --agent antigravity "
         "(unverified: agy models unreadable)."
@@ -338,7 +353,7 @@ def test_the_defaults_pass_when_both_vendors_run_here(rig: DetectRig) -> None:
 @pytest.mark.parametrize(
     ("models", "agent_tool", "parent", "vendor"),
     [
-        ("", "opus,fable", "claude-opus-5-5", "Anthropic"),
+        ("", "opus,fable", "claude-opus-5-6", "Anthropic"),
         (AGY_MODELS, "", "gemini-4-neon", "Google"),
     ],
 )
@@ -356,20 +371,20 @@ def test_the_defaults_flag_every_pair_when_one_vendor_runs_here(
 
 def test_each_review_line_needs_its_own_seat_on_another_vendor(rig: DetectRig) -> None:
     rig.agy(usage=AGY_USAGE)
-    mixed = "claude-opus-5-5 high, gemini-4-neon high"
-    alike = "claude-opus-5-5 high, claude-fable-5-2 high"
+    mixed = "claude-opus-5-6 high, gemini-4-neon high"
+    alike = "claude-opus-5-6 high, claude-fable-5-2 high"
     roles = BUILDER_LINES + f"interrogate reviewers: {mixed}\narena cross-judge pool: {alike}\n"
     full = rig.full(roles)
     assert flags(full) == [(builder, "arena cross-judge pool") for builder in BUILDERS]
     assert all(flag["offer"] is None for flag in full["flags"])
 
-    offered = "claude-opus-5-5 high or gemini-4-hydrogen high, claude-fable-5-2 high"
+    offered = "claude-opus-5-6 high or gemini-4-hydrogen high, claude-fable-5-2 high"
     roles = BUILDER_LINES + f"interrogate reviewers: {offered}\narena cross-judge pool: {mixed}\n"
     full = rig.full(roles)
     assert flags(full) == [(builder, "interrogate reviewers") for builder in BUILDERS]
     assert full["flags"][0]["same"] == [1, 2]
     assert (
-        "Offer: seat 1 becomes `gemini-4-hydrogen high or claude-opus-5-5 high`. " + QUOTA
+        "Offer: seat 1 becomes `gemini-4-hydrogen high or claude-opus-5-6 high`. " + QUOTA
     ) in rig.text(roles)
 
 
@@ -386,7 +401,7 @@ def test_a_seat_that_inherits_the_parent_counts_for_no_vendor(rig: DetectRig) ->
 def test_a_builder_that_inherits_the_parent_takes_the_parents_vendor(rig: DetectRig) -> None:
     rig.agy()
     roles = (
-        "feature, refactoring: inherit-parent xhigh\ninterrogate reviewers: claude-opus-5-5 high\n"
+        "feature, refactoring: inherit-parent xhigh\ninterrogate reviewers: claude-opus-5-6 high\n"
     )
     assert flags(rig.full(roles)) == [("feature, refactoring", "interrogate reviewers")]
     assert flags(rig.full(roles, parent="gemini-4-neon")) == []
@@ -399,13 +414,13 @@ def test_a_builder_that_inherits_the_parent_takes_the_parents_vendor(rig: Detect
 def test_a_flag_shows_its_line_and_offer_and_a_missing_line_is_not_checked(rig: DetectRig) -> None:
     rig.agy()
     text = rig.text(
-        "bug-fix: claude-opus-5-5 xhigh\n"
-        "interrogate reviewers: claude-opus-5-5 high or gemini-4-neon high\n"
+        "bug-fix: claude-opus-5-6 xhigh\n"
+        "interrogate reviewers: claude-opus-5-6 high or gemini-4-neon high\n"
     )
     assert (
         "- `interrogate reviewers`: no seat runs on another vendor than bug-fix (Anthropic). "
         "Seats on that vendor: 1. Offer: seat 1 becomes `gemini-4-neon high or "
-        "claude-opus-5-5 high`."
+        "claude-opus-5-6 high`."
     ) in text
     assert "arena cross-judge pool" not in text
 
@@ -413,8 +428,8 @@ def test_a_flag_shows_its_line_and_offer_and_a_missing_line_is_not_checked(rig: 
 def test_second_vendor_seats_show_the_quota_that_agy_reports_once(rig: DetectRig) -> None:
     rig.agy(usage=AGY_USAGE)
     roles = (
-        "swarm workers: gemini-4-hydrogen high or claude-opus-5-5 high\n"
-        "interrogate reviewers: claude-opus-5-5 high, gemini-4-neon high, inherit-parent high\n"
+        "swarm workers: gemini-4-hydrogen high or claude-opus-5-6 high\n"
+        "interrogate reviewers: claude-opus-5-6 high, gemini-4-neon high, inherit-parent high\n"
     )
     full = rig.full(roles)
     assert rig.calls().count(READ_USAGE) == 1
@@ -453,7 +468,7 @@ def test_the_text_report_has_four_sections_and_leaves_no_bytecode_in_the_plugin(
 ) -> None:
     before = set((ROOT / "plugin").rglob("__pycache__"))
     rig.agy(usage=AGY_USAGE)
-    text = rig.text("interrogate reviewers: gemini-4-neon high, claude-opus-5-5 high\n")
+    text = rig.text("interrogate reviewers: gemini-4-neon high, claude-opus-5-6 high\n")
     assert QUOTA in text
     assert [line for line in text.splitlines() if line.startswith("## ")] == [
         "## CLIs found",
@@ -488,7 +503,7 @@ def test_in_antigravity_builders_run_gemini_first_and_claude_goes_to_the_claude_
     assert "- host: Antigravity\n" in text
     assert f"- claude CLI (runs here): claude at {rig.bin / 'claude'}." in text
     assert (
-        "bug-fix: gemini-4-neon xhigh through agy. Fallback: claude-opus-5-5 xhigh through "
+        "bug-fix: gemini-4-neon xhigh through agy. Fallback: claude-opus-5-6 xhigh through "
         f"claude CLI ({UNVERIFIED_CLI}).\n"
     ) in text
 
@@ -506,14 +521,14 @@ def test_in_antigravity_without_the_claude_cli_no_claude_model_runs(rig: DetectR
 def test_in_antigravity_the_agent_tool_starts_only_gemini_models(rig: DetectRig) -> None:
     rig.agy()
     roles = (
-        "bug-fix: claude-opus-5-5 xhigh or gemini-4-neon xhigh\nhillclimb: claude-opus-5-5 high\n"
+        "bug-fix: claude-opus-5-6 xhigh or gemini-4-neon xhigh\nhillclimb: claude-opus-5-6 high\n"
     )
     full = antigravity(rig, roles, agent_tool="opus,gemini-4-neon")
     assert runs(full, "bug-fix") == ("gemini-4-neon xhigh", "the agent tool", "")
     assert runs(full, "hillclimb") == ("inherit-parent high", "the parent model", "")
     tool = source(full, "the agent tool")
     assert list(tool["models"]) == ["gemini-4-neon"]
-    assert any("claude-opus-5-5 is not counted" in note for note in tool["notes"])
+    assert any("claude-opus-5-6 is not counted" in note for note in tool["notes"])
     rig.stub("claude")
     assert runs(antigravity(rig, roles, agent_tool="opus"), "hillclimb")[1] == "claude CLI"
 
@@ -538,9 +553,9 @@ def test_in_antigravity_orcas_claude_list_verifies_a_claude_cli_model(rig: Detec
     rig.agy()
     rig.orca()
     rig.stub("claude")
-    roles = "swarm workers: claude-opus-5-5 high\nhillclimb: claude-opus-4-1 high\n"
+    roles = "swarm workers: claude-opus-5-6 high\nhillclimb: claude-opus-4-1 high\n"
     full = antigravity(rig, roles, where="pane")
-    assert runs(full, "swarm workers") == ("claude-opus-5-5 high", "claude CLI", "")
+    assert runs(full, "swarm workers") == ("claude-opus-5-6 high", "claude CLI", "")
     assert runs(full, "hillclimb") == ("claude-opus-4-1 high", "claude CLI", UNVERIFIED_CLI)
     full = antigravity(rig, roles, where="bot")
     assert runs(full, "swarm workers")[1] == "orca --agent claude"

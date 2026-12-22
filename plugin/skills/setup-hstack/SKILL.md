@@ -14,12 +14,12 @@ Write `.hstack/models.md` at the project root: the model-role file every hStack 
 
 ## Role values
 
-A role value is one or more alternatives joined by ` or `, such as `claude-opus-5-5 high or gemini-4-hydrogen high`. Each alternative is a model and an effort.
+A role value is one or more alternatives joined by ` or `, such as `claude-opus-5-6 high or gemini-4-hydrogen high`. Each alternative is a model and an effort.
 
-- The model is `inherit-parent` or a real slug: a full Claude model ID such as `claude-opus-5-5` or `claude-sonnet-5-5`, or a Gemini model, `gemini-4-neon`, `gemini-4-carbon` or `gemini-4-hydrogen`, which run only through `agy` per [Call Gemini through agy](../../adapters/hosts/antigravity.md#call-gemini-through-agy). Full IDs pin the version an alias can drift from. When Claude Code's Agent tool accepts only aliases for `model`, pass the ID's alias: `claude-haiku-5-5` is `haiku`, `claude-sonnet-5-5` is `sonnet`, `claude-opus-5-5` is `opus`, and `claude-fable-5-2` is `fable`. `inherit-parent` leaves `model` unset, so the worker runs on the parent chat model. It is valid on every host.
+- The model is `inherit-parent` or a real slug: a full Claude model ID such as `claude-opus-5-6` or `claude-sonnet-5-6`, or a Gemini model, `gemini-4-neon`, `gemini-4-carbon` or `gemini-4-hydrogen`, which run only through `agy` per [Call Gemini through agy](../../adapters/hosts/antigravity.md#call-gemini-through-agy). Full IDs pin the version an alias can drift from. When Claude Code's Agent tool accepts only aliases for `model`, pass the ID's alias: `claude-haiku-5-5` is `haiku`, `claude-sonnet-5-6` is `sonnet`, `claude-opus-5-6` is `opus`, and `claude-fable-5-2` is `fable`. `inherit-parent` leaves `model` unset, so the worker runs on the parent chat model. It is valid on every host.
 - The effort is the last token, on the ladder `xhigh` > `high` > `medium` > `low`. It sets the agent tool's effort. No role runs above `xhigh`, so setup never writes `max`.
 - A host runs the first alternative its agent tool accepts or `agy` runs, so one file serves every host: a single-model role lists the current host's model first and the other hosts' alternatives after it. With no such alternative, the role runs on `inherit-parent` at the first alternative's effort.
-- A panel role (arena runners, interrogate reviewers) holds a comma-separated list, and one subagent runs per entry, `inherit-parent` entries included, so the list length sets the count. Give each seat a model for every host and alternate which comes first, to use distinct available models where possible: `claude-fable-5-2 high or gemini-4-carbon high, gemini-4-neon high or claude-opus-5-5 high` runs Fable against Neon in Claude Code with `agy`, and Fable against Opus without it. Distinct models give model diversity; a repeated model gives process independence.
+- A panel role (arena runners, interrogate reviewers) holds a comma-separated list, and one subagent runs per entry, `inherit-parent` entries included, so the list length sets the count. Give each seat a model for every host and alternate which comes first, to use distinct available models where possible: `claude-fable-5-2 high or gemini-4-carbon high, gemini-4-neon high or claude-opus-5-6 high` runs Fable against Neon in Claude Code with `agy`, and Fable against Opus without it. Distinct models give model diversity; a repeated model gives process independence.
 - `arena cross-judge pool` is also a list, but Arena runs one judge. It tries values from another vendor than the parent's first, then values whose model differs from the parent's, in list order, so order it by preference. An `inherit-parent` value never judges. `swarm workers` is the default model for every worker unless a race or comparison assigns another model per arm.
 
 ## Model tiers
@@ -28,8 +28,8 @@ Step 5 gives each role a tier. When a vendor's model list changes, keep the tier
 
 | Tier | Claude | Gemini through `agy` | Effort | Roles |
 |---|---|---|---|---|
-| Primary | `claude-opus-5-5` | `gemini-4-neon` | `xhigh` | Code delegates, judgment and prose |
-| Light | `claude-opus-5-5` | `gemini-4-hydrogen` | `high` | Swarm workers, trivial mechanical edits, verification, the cross-judge, one seat in each panel |
+| Primary | `claude-opus-5-6` | `gemini-4-neon` | `xhigh` | Code delegates, judgment and prose |
+| Light | `claude-opus-5-6` | `gemini-4-hydrogen` | `high` | Swarm workers, trivial mechanical edits, verification, the cross-judge, one seat in each panel |
 | Fable seat | `claude-fable-5-2` | `gemini-4-carbon` | `high` | One seat in each panel, never a single-model role |
 
 A role's effort moves off its tier default only through the budget in step 3 and the router's match-the-model rule. The Claude models accept `low` through `max`, and `agy` offers Neon and Hydrogen at `low` through `xhigh` and Carbon at `low` through `high`. No role runs above `xhigh`.
@@ -52,7 +52,12 @@ When an `ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY`, `ORCA_TAB_ID` or `ORCA_BOT_TOOL
 
 The starting role values are the file shape shown in step 5 below. If `.hstack/models.md` already exists, read it and treat its `# budget` line and its role values as the current choices. If `.hstack/models.md` is absent and `.huguesstack/models.md` exists, read the legacy file and tell the user to move it. Treat its values as the current choices. Otherwise start from those values. A line whose role is not in step 5 is from a retired role. Drop it without asking. The retired roles include `hardest tasks`, `how explorer`, `how explainer`, `why investigators`, `why synthesizer`, `architect runners`, `reflect tooling` and `reflect judgment, divergent, synthesizer`.
 
-A file with neither a `# defaults: 3` nor a `# defaults: 4` line comes from an older setup. Before step 3, read its `# budget: unlimited` line as `large`, because no role runs above `xhigh`. Do not ask about this or about the dropped roles. Mention both changes once in step 6.
+A file without a `# defaults: 5` line comes from an older setup. In that file only, make these changes before step 3, without asking:
+
+- `claude-opus-5-5` becomes `claude-opus-5-6` and `claude-sonnet-5-5` becomes `claude-sonnet-5-6`, each at its effort. They are the old defaults. In a file with `# defaults: 5`, treat them like any other model.
+- `# budget: unlimited` becomes `large`, because no role runs above `xhigh`.
+
+Mention these changes and the dropped roles once in step 6.
 
 ### 3. Budget, map, and confirm
 
@@ -62,7 +67,7 @@ A file with neither a `# defaults: 3` nor a `# defaults: 4` line comes from an o
 - `medium — high reasoning`
 - `small — medium reasoning`
 
-**(b) Apply it.** Build the working table from the step 5 values, and on a re-run keep the models or list of any role whose models differ from its step 5 value. Each role has a target effort, which is its step 5 effort moved by the budget. `large` keeps it, `medium` lowers it one step, and `small` lowers it two steps, on the ladder `xhigh` > `high` > `medium` > `low`. A target at the bottom of the ladder stays there. Set the effort of every alternative in the role, panel and `inherit-parent` entries included, to the role's target. If the agent tool does not accept that effort for that model, use its highest accepted effort below the target, else mark the role as needing a choice. So `medium` turns `claude-opus-5-5 xhigh or gemini-4-neon xhigh` into `claude-opus-5-5 high or gemini-4-neon high` and `claude-opus-5-5 high or gemini-4-hydrogen high` into `claude-opus-5-5 medium or gemini-4-hydrogen medium`. Carbon has no `xhigh`, so a `gemini-4-carbon` alternative at an `xhigh` target is written at `high`.
+**(b) Apply it.** Build the working table from the step 5 values, and on a re-run keep the models or list of any role whose models differ from its step 5 value. Each role has a target effort, which is its step 5 effort moved by the budget. `large` keeps it, `medium` lowers it one step, and `small` lowers it two steps, on the ladder `xhigh` > `high` > `medium` > `low`. A target at the bottom of the ladder stays there. Set the effort of every alternative in the role, panel and `inherit-parent` entries included, to the role's target. If the agent tool does not accept that effort for that model, use its highest accepted effort below the target, else mark the role as needing a choice. So `medium` turns `claude-opus-5-6 xhigh or gemini-4-neon xhigh` into `claude-opus-5-6 high or gemini-4-neon high` and `claude-opus-5-6 high or gemini-4-hydrogen high` into `claude-opus-5-6 medium or gemini-4-hydrogen medium`. Carbon has no `xhigh`, so a `gemini-4-carbon` alternative at an `xhigh` target is written at `high`.
 
 **(c) Show the roles and confirm.** Show every role with its value, marking any current-host slug not in the detected set as needing a choice. A role that also lists a detected current-host alternative needs no choice: drop the undetected one, say so, and the role runs the next. Also list each line step 2 dropped. Pipe the working table, in the step 5 shape, to the script with step 1's `--agent-tool`, `--efforts` and `--parent` values and `--roles -`, and show its **Roles** and **Same-vendor check** sections. Without them, the script cannot tell which models the agent tool runs. **Roles** gives one line per role or panel seat: the alternative that runs here and its route, then each fallback with its route or the reason it has none. **Same-vendor check** names each builder role that has no seat on another vendor in `interrogate reviewers` or in `arena cross-judge pool`. When two vendors run here and a seat of that line holds an alternative from the other vendor that runs here, the section offers that seat with that alternative first. A flag never blocks the write. Ask whether to accept as-is or change specific roles, offering the detected models at `xhigh` or below plus `inherit-parent` as the options. Prefer AskQuestion over free text.
 
@@ -78,27 +83,27 @@ In Antigravity, read [Antigravity model roles](references/antigravity-models.md)
 
 Write `.hstack/models.md` in the current worktree when it already exists there, or when there is no `<main>`. Otherwise write `<main>/.hstack/models.md`, so that the next read finds it. [Workers and models](../../adapters/workers.md#model-defaults-and-role-labels) defines `<main>`. Write only after the user confirms, and only where you have write access.
 
-Give the file the `# defaults: 4` line, a `# budget` line naming the chosen label and the effort that label names, and one line per role, using the role labels in [workers and models](../../adapters/workers.md#model-defaults-and-role-labels). Overwrite the whole file so re-runs stay idempotent. Setup writes only `.hstack/`; it never writes or deletes `.huguesstack/`. Shape:
+Give the file the `# defaults: 5` line, a `# budget` line naming the chosen label and the effort that label names, and one line per role, using the role labels in [workers and models](../../adapters/workers.md#model-defaults-and-role-labels). Overwrite the whole file so re-runs stay idempotent. Setup writes only `.hstack/`; it never writes or deletes `.huguesstack/`. Shape:
 
 ```
 # hStack model roles. One line per role. Delete a line to fall back to the skill default.
 # Value: alternatives joined by ` or `, each `<model> <effort>`. Claude models are full IDs; Claude Code passes the alias when its agent tool accepts only aliases. A host runs the first one its agent tool accepts or `agy` runs. The `gemini-4-*` models never run on the agent tool of Claude Code, Codex or Cursor. Panel seats alternate which vendor's model comes first. `inherit-parent` leaves the agent tool's `model` unset. Each comma-separated panel entry runs one subagent.
-# defaults: 4
+# defaults: 5
 # budget: large (xhigh)
-feature, refactoring: claude-opus-5-5 xhigh or gemini-4-neon xhigh
-bug-fix: claude-opus-5-5 xhigh or gemini-4-neon xhigh
-perf-issue: claude-opus-5-5 xhigh or gemini-4-neon xhigh
-hillclimb: claude-opus-5-5 xhigh or gemini-4-neon xhigh
-judgment and prose: claude-opus-5-5 xhigh or gemini-4-neon xhigh
-arena runners: claude-fable-5-2 high or claude-opus-5-5 high or gemini-4-carbon high, claude-opus-5-5 high or gemini-4-hydrogen high, gemini-4-neon high or claude-opus-5-5 high
-arena cross-judge pool: claude-opus-5-5 high or gemini-4-hydrogen high, gemini-4-neon high or claude-opus-5-5 high
-swarm workers: claude-opus-5-5 high or gemini-4-hydrogen high
-interrogate reviewers: claude-fable-5-2 high or claude-opus-5-5 high or gemini-4-carbon high, claude-opus-5-5 high or gemini-4-hydrogen high, gemini-4-neon high or claude-opus-5-5 high
+feature, refactoring: claude-opus-5-6 xhigh or gemini-4-neon xhigh
+bug-fix: claude-opus-5-6 xhigh or gemini-4-neon xhigh
+perf-issue: claude-opus-5-6 xhigh or gemini-4-neon xhigh
+hillclimb: claude-opus-5-6 xhigh or gemini-4-neon xhigh
+judgment and prose: claude-opus-5-6 xhigh or gemini-4-neon xhigh
+arena runners: claude-fable-5-2 high or claude-opus-5-6 high or gemini-4-carbon high, claude-opus-5-6 high or gemini-4-hydrogen high, gemini-4-neon high or claude-opus-5-6 high
+arena cross-judge pool: claude-opus-5-6 high or gemini-4-hydrogen high, gemini-4-neon high or claude-opus-5-6 high
+swarm workers: claude-opus-5-6 high or gemini-4-hydrogen high
+interrogate reviewers: claude-fable-5-2 high or claude-opus-5-6 high or gemini-4-carbon high, claude-opus-5-6 high or gemini-4-hydrogen high, gemini-4-neon high or claude-opus-5-6 high
 ```
 
 ### 6. Confirm
 
-Tell the user the file was written and that each skill reads it at its next role selection. Re-running this skill updates it. If step 2 read `unlimited` as `large` or dropped a retired role, say so once. Name the alternatives step 4 left unverified. Re-running setup on the other host, or after installing `agy`, confirms them. Run the script again with step 1's `--agent-tool`, `--efforts` and `--parent` values and `--roles .hstack/models.md`, and show its **Review and second-vendor seats** section. It names each review seat and each seat that runs on another vendor than `--parent`, with its route. A seat on `agy` or Orca's `antigravity` agent also shows the Gemini Models quota that `agy usage` reports, with each reset time. To keep a seat on one vendor, put that vendor's alternative first or delete the other one.
+Tell the user the file was written and that each skill reads it at its next role selection. Re-running this skill updates it. If step 2 changed a model or the budget or dropped a retired role, say so once. Name the alternatives step 4 left unverified. Re-running setup on the other host, or after installing `agy`, confirms them. Run the script again with step 1's `--agent-tool`, `--efforts` and `--parent` values and `--roles .hstack/models.md`, and show its **Review and second-vendor seats** section. It names each review seat and each seat that runs on another vendor than `--parent`, with its route. A seat on `agy` or Orca's `antigravity` agent also shows the Gemini Models quota that `agy usage` reports, with each reset time. To keep a seat on one vendor, put that vendor's alternative first or delete the other one.
 
 ### 7. Offer a verification skill (optional)
 

@@ -45,7 +45,7 @@ For both kinds:
 
 ## Plugin root and bundled scripts
 
-`<plugin>` is the folder that holds `skills/` in the absolute path of the `hugues-mode/SKILL.md` you loaded. Claude Code shows that path as the skill's base directory, Codex in its skills list.
+`<plugin>` is the folder that holds `skills/` in the absolute path of the hStack SKILL.md you loaded. Claude Code shows that path as the skill's base directory, Codex in its skills list.
 
 - Keep `<plugin>` for the whole run, even when it is a maintainer's checkout. Never swap in a newer or cached copy.
 - Run a bundled script by its quoted absolute path, with the same arguments, from the project's directory. Plans, stores and logs resolve against that directory.
