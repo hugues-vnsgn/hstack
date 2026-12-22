@@ -212,6 +212,7 @@ def test_a_step_may_speak_of_skip_and_evidence(folder: Path) -> None:
     ("mark", "step", "own"),
     [
         ("x", "Run it.\n\n   Write evidence: a.log", "evidence: a.log"),
+        ("x", "Run it. Write evidence:a.log", "evidence: a.log"),
         ("-", "Run it.\n\n   Write skip: when it did not run", "skip: no device"),
         ("-", "Run it. skip: when it did not run", "skip: no device"),
     ],

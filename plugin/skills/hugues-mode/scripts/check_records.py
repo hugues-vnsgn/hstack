@@ -12,8 +12,13 @@ import sys
 HEADER = ['Verdict', 'Commit', 'Builder', 'Reviewer', 'hStack']
 WORDS = ['PASS', 'PASS+NOTES', 'FAIL']
 TRUNKS = ['origin/HEAD', 'origin/main', 'origin/master', 'main', 'master']
-ITEM = re.compile(r'\s*[-*+] \[([^\]]*)\](?:\s+|$)(?:([0-9]{1,6})\.(?:\s+|$))?(.*)')
+ITEM = re.compile(r'[-*+] \[([^\]]*)\](?:\s+|$)(?:([0-9]{1,6})\.(?:\s+|$))?(.*)')
 ENDING = re.compile(r'(?<!\S)(evidence|skip):', re.IGNORECASE)
+# An ending stops at a blank line or a code block. Closing words may follow.
+AFTER = re.compile(r'\n\s*(?:\n|```|~~~)')
+PLACEHOLDER = re.compile(r'<[^<>]*>')
+CODE = re.compile(r'^(([`~])\2{2,})(?!\2)[^`\n]*$.*?^ {0,3}\1\2*[ \t]*$', re.MULTILINE | re.DOTALL)
+HEADING = re.compile(r'\n#{1,6} ')
 STEP = re.compile(r'([0-9]{1,6})\. (.*)')
 SENTENCE = re.compile(r'.*?[.?!](?=[*_`)"\']*(?:\s|$))|.*')
 COMMIT = re.compile(r'[0-9a-f]{7,64}')
@@ -45,9 +50,14 @@ def find_commit(repo, name):
     return ask_git(repo, 'rev-parse', '--verify', '--quiet', name + '^{commit}')
 
 
+def lines_of(text):
+    """The lines, with each code block at the left margin indented, because only a line at the margin opens a step."""
+    return CODE.sub(lambda code: ' ' + code[0].replace('\n', '\n '), text).split('\n')
+
+
 def read_items(text):
     items = []
-    for line, content in enumerate(text.split('\n'), 1):
+    for line, content in enumerate(lines_of(text), 1):
         found = ITEM.match(content)
         if found:
             mark, number, step = found.groups()
@@ -72,20 +82,32 @@ def pointer_problem(pointer, folder, repo):
     return None if find_commit(repo, pointer) else f'the repository holds no commit {pointer}'
 
 
-def item_problems(item, folder, repo, final):
-    endings = list(ENDING.finditer(item.text))
-    kinds = [ending[1].lower() for ending in endings]
-    # A step copied whole may hold blank lines, but its ending stops at the first one.
-    value = one_line(re.split(r'\n\s*\n', item.text[endings[-1].end():])[0]) if endings else ''
+def own_words(text, step):
+    """What follows the part of the text that copies the playbook's step."""
+    end = 0
+    for word, copied in zip(re.finditer(r'\S+', text), step.split()):
+        if word[0] != copied:
+            break
+        # The next word tells whether this is the playbook's "skip:" or the item's own.
+        if not ENDING.fullmatch(word[0]):
+            end = word.end()
+    return text[end:]
+
+
+def item_problems(item, folder, repo, final, step):
+    text = own_words(HEADING.split(item.text)[0], step)
+    kind, value = '', ''
+    for ending in ENDING.finditer(text):
+        kind, value = ending[1].lower(), one_line(AFTER.split(text[ending.end():])[0])
     if item.mark == 'x':
-        if 'skip' in kinds:
+        if kind == 'skip':
             return ['a done step has a skip reason, mark it [-] if it did not run']
         pointers = [pointer.strip() for pointer in value.split(',') if pointer.strip()]
         if not pointers:
             return ['done without evidence, end the step with "evidence: <path or commit>"']
         return list(filter(None, (pointer_problem(pointer, folder, repo) for pointer in pointers)))
     if item.mark == '-':
-        if kinds[-1:] == ['skip'] and value:
+        if kind == 'skip' and re.search(r'\w', PLACEHOLDER.sub('', value)):
             return []
         return ['skipped without a reason, end the step with "skip: <reason>"']
     if item.mark == ' ':
@@ -93,7 +115,7 @@ def item_problems(item, folder, repo, final):
     return [f'unknown mark [{item.mark}], use [x], [-] or [ ]']
 
 
-def checklist_problems(items, folder, repo, final):
+def checklist_problems(items, folder, repo, final, steps):
     if not items:
         yield 1, 'no step found, write each one as "- [ ] 1. <step>"'
     expected = 1
@@ -103,14 +125,14 @@ def checklist_problems(items, folder, repo, final):
         elif item.number != expected:
             yield item.line, f'step {item.number} stands where step {expected} belongs'
         expected = (item.number or expected) + 1
-        for problem in item_problems(item, folder, repo, final):
+        for problem in item_problems(item, folder, repo, final, steps.get(item.number, '')):
             yield item.line, problem
 
 
 def read_steps(text):
     steps = {}
     number = None
-    for content in text.split('\n'):
+    for content in lines_of(text):
         found = STEP.match(content)
         if found:
             number = int(found[1])
@@ -141,7 +163,7 @@ def check_checklist(folder, repo, final, steps):
     if not path.is_file():
         return [], [(path, 1, 'the file is missing')]
     items = read_items(read(path))
-    found = [*checklist_problems(items, folder, repo, final), *playbook_problems(items, steps)]
+    found = [*checklist_problems(items, folder, repo, final, steps), *playbook_problems(items, steps)]
     return items, [(path, *problem) for problem in sorted(found, key=lambda problem: problem[0])]
 
 
@@ -230,9 +252,10 @@ def main():
     try:
         if args.repo and ask_git(args.repo, 'rev-parse', '--git-dir') is None:
             parser.error(f'not a git repository: {args.repo}')
+        for name in filter(None, (args.head, args.trunk, args.parent)):
+            if args.head and not find_commit(args.repo, name):
+                parser.error(f'the repository holds no commit {name}')
         head = find_commit(args.repo, args.head) if args.head else None
-        if args.head and head is None:
-            parser.error(f'the repository holds no commit {args.head}')
         steps = read_steps(read(args.playbook)) if args.playbook else {}
         if args.playbook and not steps:
             parser.error(f'no numbered steps in {args.playbook}')
@@ -244,10 +267,8 @@ def main():
             covers = verdicts[-1:]
             if not covers or covers[0].commit != head:
                 trunk = args.trunk or next((name for name in TRUNKS if find_commit(args.repo, name)), None)
-                if trunk is None or not find_commit(args.repo, trunk):
+                if trunk is None:
                     parser.error('no trunk found, name it with --trunk')
-                if args.parent and not find_commit(args.repo, args.parent):
-                    parser.error(f'the repository holds no commit {args.parent}')
                 covers = covering(args.repo, [trunk, args.parent] if args.parent else [trunk], head, verdicts)
             if not covers:
                 last = paths[-1] if paths else args.folder / 'verdict-1.md'
