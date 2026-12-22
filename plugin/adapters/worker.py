@@ -26,6 +26,7 @@ from typing import Callable, NamedTuple, Optional, TypedDict
 STATES = ("done", "blocked", "denied", "failed", "timeout")
 EFFORTS = ("low", "medium", "high", "xhigh")
 REQUIRED = ("id", "harness", "brief", "cwd", "model", "effort", "access", "schema_path", "out_dir")
+PATHS = ("brief", "cwd", "schema_path", "out_dir", "plugin_dir")
 FLAGS = ("trim_claude", "skip_quota_check")
 DEFAULTS = {"timeout_s": 600, "max_turns": 12}
 GRACE_S = 30
@@ -313,6 +314,22 @@ def classify(p: Parsed, code: int) -> tuple:
     return "failed", "structured_output has no done or blocked status"
 
 
+def names_a_file(job_id: str) -> bool:
+    return job_id.isprintable() and Path(job_id).name == job_id
+
+
+def check_id(job_id: str) -> None:
+    if not names_a_file(job_id):
+        raise ValueError(f"id {job_id!r} must be one file name of printable characters, with no path separator")
+
+
+def read_job(path: Path) -> object:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(raw, dict):
+        raw.update({key: os.path.expanduser(raw[key]) for key in PATHS if isinstance(raw.get(key), str)})
+    return raw
+
+
 def check_job(job: object) -> Job:
     if not isinstance(job, dict):
         raise ValueError("job is not a JSON object")
@@ -322,6 +339,7 @@ def check_job(job: object) -> Job:
     blank = [key for key in REQUIRED if not isinstance(job[key], str) or not job[key]]
     if blank:
         raise ValueError("job needs a non-empty string in " + ", ".join(blank))
+    check_id(job["id"])
     if job["harness"] not in HARNESS:
         raise ValueError("unknown harness " + job["harness"])
     if job["access"] not in CLAUDE_ACCESS:
@@ -342,11 +360,12 @@ def check_job(job: object) -> Job:
     wrong = [key for key in FLAGS if not isinstance(job.get(key, False), bool)]
     if wrong:
         raise ValueError("job needs true or false in " + ", ".join(wrong))
-    return job
+    return {**job, **{key: str(Path(job[key]).absolute()) for key in PATHS if job.get(key)}}
 
 
 def has_output_target(raw: object) -> bool:
-    return isinstance(raw, dict) and all(isinstance(raw.get(key), str) and raw[key] for key in ("id", "out_dir"))
+    return (isinstance(raw, dict) and all(isinstance(raw.get(key), str) and raw[key] for key in ("id", "out_dir"))
+            and names_a_file(raw["id"]))
 
 
 def write_failure(raw: object, error: BaseException, started: float) -> Optional[Result]:
@@ -589,6 +608,7 @@ def check_wait_job(raw: object) -> None:
     blank = [key for key in ("id", "out_dir") if not isinstance(raw[key], str) or not raw[key]]
     if blank:
         raise ValueError("job needs a non-empty string in " + ", ".join(blank))
+    check_id(raw["id"])
     if not Path(raw["out_dir"]).is_absolute():
         raise ValueError(f"--wait needs an absolute out_dir, got {raw['out_dir']!r}: "
                          "the runner and the waiter resolve a relative one against their own cwd")
@@ -710,6 +730,20 @@ def shown_answer(text: str) -> str:
     return value["summary"] if isinstance(value, dict) and isinstance(value.get("summary"), str) else text
 
 
+def show(line: str, stream: object) -> None:
+    """Print a line. A terminal that is gone or cannot encode it never changes how the run ends."""
+    if stream is None:
+        return
+    encoding = getattr(stream, "encoding", None) or "utf-8"
+    try:
+        print(line.encode(encoding, "backslashreplace").decode(encoding), file=stream, flush=True)
+    except OSError:
+        # Python flushes the unwritten rest at exit, and exits 120 if that fails too.
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, stream.fileno())
+        os.close(devnull)
+
+
 class Progress:
     def __init__(self, out: object, cwd: str):
         self.out = out
@@ -720,13 +754,6 @@ class Progress:
         self.unindexed_tool_active = False
         self.lock = threading.Lock()
         self.closed = False
-
-    def emit_line(self, line: str) -> None:
-        try:
-            self.out.write(line + "\n")
-            self.out.flush()
-        except (OSError, ValueError):
-            pass
 
     def feed(self, chunk: str) -> None:
         with self.lock:
@@ -744,7 +771,7 @@ class Progress:
                 self.handle_line(self.pending)
                 self.pending = ""
             if self.answer:
-                self.emit_line(shown_answer(self.answer).rstrip("\n"))
+                show(shown_answer(self.answer).rstrip("\n"), self.out)
 
     def handle_line(self, raw_line: str) -> None:
         stripped = raw_line.strip()
@@ -774,7 +801,7 @@ class Progress:
                 self.unindexed_tool_active = state == "ACTIVE"
             formatted = format_tool_step(step, self.cwd)
             if formatted:
-                self.emit_line(formatted)
+                show(formatted, self.out)
         elif step_type == "agent_response":
             delta = step.get("text_delta")
             if isinstance(delta, str):
@@ -794,7 +821,7 @@ def is_tty(stream: object) -> bool:
 def hold_pane() -> None:
     try:
         if is_tty(sys.stdin):
-            print(PANE_HOLD, flush=True)
+            show(PANE_HOLD, sys.stdout)
             try:
                 sys.stdin.readline()
             except (EOFError, OSError):
@@ -948,7 +975,7 @@ def run_job(job: Job, out: Optional[object] = None) -> Result:
     progress = Progress(out, job["cwd"]) if out is not None and agy else None
     if agy and not (blocked or refused):
         if progress is not None:
-            progress.emit_line(f"[{job['id']}] {agy_model(job)} ({job['access']})")
+            show(f"[{job['id']}] {agy_model(job)} ({job['access']})", out)
         quota = ({"check": "skipped", "available": True}
                  if job.get("skip_quota_check") else check_quota(agy_model(job)))
         result["quota_check"] = quota["check"]
@@ -965,13 +992,18 @@ def run_job(job: Job, out: Optional[object] = None) -> Result:
     return result
 
 
+def print_summary(result: Result) -> None:
+    reason = " ".join(result.get("reason", "").split())[:120]
+    show(f"{result['id']} {result['state']} {result['duration_s']} s {reason}", sys.stdout)
+
+
 def run_file(path: str, out: Optional[object]) -> Optional[Result]:
     started = time.monotonic()
     raw = None
     lock = None
     stopped = None
     try:
-        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        raw = read_job(Path(path))
         if has_output_target(raw):
             lock = acquire_lock(Path(raw["out_dir"]), raw["id"])
         result = run_job(check_job(raw), out=out)
@@ -979,18 +1011,18 @@ def run_file(path: str, out: Optional[object]) -> Optional[Result]:
         if isinstance(error, Stopped):
             stopped = error
         else:
-            print("worker.py: " + str(error), file=sys.stderr, flush=True)
+            show(f"worker.py: {error}", sys.stderr)
         result = None
         if lock is not None:
             try:
                 result = write_failure(raw, error, started)
             except OSError as unwritable:
-                print("worker.py: " + str(unwritable), file=sys.stderr, flush=True)
+                show(f"worker.py: {unwritable}", sys.stderr)
     finally:
         if lock is not None:
             lock.release(unlink=True)
     if result is not None:
-        print(result["id"], result["state"], f"{result['duration_s']} s", result.get("reason", "")[:120], flush=True)
+        print_summary(result)
     if stopped is not None:
         raise stopped
     return result
@@ -1036,7 +1068,7 @@ def help_text() -> str:
             "changed shape, and unknown-model when no quota group fits the id. Neither blocks a start."),
     }
     fields = {
-        "id": "Names the files of this run in out_dir.",
+        "id": "Names the files of this run in out_dir, so it is one file name.",
         "harness": f"{' or '.join(HARNESS)}.",
         "brief": (
             f"Path of the prompt file. Over {AGY_BRIEF_LIMIT:,} bytes, the limit on this OS, an antigravity job ends "
@@ -1049,7 +1081,7 @@ def help_text() -> str:
         "effort": f"{', '.join(EFFORTS)}.",
         "access": f"{', '.join(CLAUDE_ACCESS)}. See Access levels.",
         "schema_path": (
-            "Absolute path of the JSON schema for the answer. Its `status` is done or blocked, with a `summary`. For "
+            "Path of the JSON schema for the answer. Its `status` is done or blocked, with a `summary`. For "
             f"{edits} access it may add `files_changed`, the paths the job created or changed, relative to cwd. Tell "
             "the worker to leave out a file it deleted."),
         "out_dir": "Absolute path of the folder for the result files. --wait refuses a relative one.",
@@ -1058,8 +1090,9 @@ def help_text() -> str:
             "seconds."),
         "max_turns": f"Optional, default {DEFAULTS['max_turns']}. Turn limit of a claude job.",
         "allow": (
-            "Optional, default none. List of allow rules added to the access level, in the harness's own syntax: "
-            "`Bash(git status)` for claude, an exact `command(<prefix>)` for antigravity."),
+            "Optional, default none. List of allow rules added to the access level, in the harness's own syntax. For "
+            "claude, `Bash(git commit *)`: without the * a rule matches only that exact command. claude needs no rule "
+            "for git status, log, diff or show. For antigravity, `command(git commit)`: a command prefix, with no *."),
         "plugin_dir": "Optional. Folder a claude job loads with --plugin-dir, trimmed or not.",
         "skip_quota_check": (
             "Optional, default false. An antigravity job first checks its model's quota pool. An empty bucket ends the "
@@ -1129,7 +1162,8 @@ def help_text() -> str:
         "Usage:\n  worker.py [--pane] <job.json>\n  worker.py --wait <job.json>\n"
         "  worker.py --check-quota <agy model id>\n  worker.py --help",
         help_section("Commands", commands, commands),
-        help_section("Job fields, a JSON object", Job.__annotations__, fields),
+        help_section("Job fields, a JSON object", Job.__annotations__, fields,
+                     "A relative path starts at the folder the runner was started in, not at cwd."),
         "Smallest file for schema_path\n" + SMALLEST_SCHEMA,
         help_section("Access levels, with the flags each CLI gets", CLAUDE_ACCESS, access),
         help_section("States", STATES, states),
@@ -1148,26 +1182,26 @@ def help_text() -> str:
 def main(argv: Optional[list] = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args in (["--help"], ["-h"]):
-        print(help_text())
+        show(help_text(), sys.stdout)
         return 0
     if len(args) == 2 and args[0] == "--check-quota":
-        print(json.dumps(check_quota(args[1]), indent=2))
+        show(json.dumps(check_quota(args[1]), indent=2), sys.stdout)
         return 0
     if len(args) == 2 and args[0] == "--wait":
         try:
             job_path = Path(args[1])
-            raw = json.loads(job_path.read_text(encoding="utf-8"))
+            raw = read_job(job_path)
             job_mtime = job_path.stat().st_mtime
             check_wait_job(raw)
         except (OSError, ValueError) as error:
-            print("worker.py: " + str(error), file=sys.stderr, flush=True)
+            show(f"worker.py: {error}", sys.stderr)
             return 2
         try:
             result = wait_job(raw, job_mtime=job_mtime)
         except (OSError, ValueError, RuntimeError) as error:
-            print("worker.py: " + str(error), file=sys.stderr, flush=True)
+            show(f"worker.py: {error}", sys.stderr)
             return 1
-        print(result["id"], result["state"], f"{result['duration_s']} s", result.get("reason", "")[:120], flush=True)
+        print_summary(result)
         return 0
     pane = args[:1] == ["--pane"]
     if pane:
@@ -1178,8 +1212,8 @@ def main(argv: Optional[list] = None) -> int:
         if len(args) == 1:
             result = run_file(args[0], sys.stdout if pane else None)
         else:
-            print("usage: worker.py [--pane] <job.json> | worker.py --wait <job.json> | "
-                  "worker.py --check-quota <agy model id>", file=sys.stderr)
+            show("usage: worker.py [--pane] <job.json> | worker.py --wait <job.json> | "
+                 "worker.py --check-quota <agy model id>", sys.stderr)
             result = None
     except Stopped as stopped:
         if pane and stopped.name == "SIGINT":

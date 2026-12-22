@@ -749,9 +749,9 @@ def test_claude_timeout_kills_the_process_group(tmp_path: Path, claude: Stub, ho
     claude.set(run={"grandchild": True, "sleep": 30})
     started = time.monotonic()
     result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
-        _claude_request(tmp_path, timeout_s=1)
+        _claude_request(tmp_path, timeout_s=2)
     )
-    assert time.monotonic() - started < 1 + 2 * DRAIN_S
+    assert time.monotonic() - started < 2 + 2 * DRAIN_S
     assert (result.status, result.budget_exceeded, result.quota_exhausted) == (
         "timeout",
         False,
@@ -1059,8 +1059,8 @@ def test_agy_failure_without_stderr_reports_the_result_error(
 def test_agy_timeout_kills_the_process_group(tmp_path: Path, agy: Stub, home: Path) -> None:
     agy.set(run={"grandchild": True, "sleep": 30})
     started = time.monotonic()
-    result = _run_agy(tmp_path, agy, home, timeout_s=1, skip_quota_check=True)
-    assert time.monotonic() - started < 1 + 2 * DRAIN_S
+    result = _run_agy(tmp_path, agy, home, timeout_s=2, skip_quota_check=True)
+    assert time.monotonic() - started < 2 + 2 * DRAIN_S
     assert (result.status, result.verdict) == ("timeout", None)
     assert _wait_dead(int(agy.grandchild.read_text()))
     assert not (tmp_path / "review" / "agy.child").exists()
@@ -2317,10 +2317,10 @@ def test_beats_do_not_move_the_total_timeout(tmp_path: Path, claude: Stub, home:
     beats: list[WorkerBeat] = []
     claude.set(run={"grandchild": True, "sleep": 30})
     result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
-        _claude_request(tmp_path, timeout_s=1, on_beat=beats.append)
+        _claude_request(tmp_path, timeout_s=2, on_beat=beats.append)
     )
     assert result.status == "timeout"
-    assert 1 <= result.duration_s < 1 + 2 * DRAIN_S
+    assert 2 <= result.duration_s < 2 + 2 * DRAIN_S
     assert len(beats) > 5
     assert _wait_dead(int(claude.grandchild.read_text()))
 

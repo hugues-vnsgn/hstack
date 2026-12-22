@@ -67,6 +67,37 @@ def test_a_claude_job_passes_its_allow_rules_turns_and_plugin_dir(rig: WorkerRig
     assert edit["--allowedTools"] == rule
 
 
+def test_a_job_and_its_wait_read_a_tilde_as_the_home_folder(rig: WorkerRig) -> None:
+    paths = {"brief": "brief.md", "cwd": "ws", "schema_path": "schema.json", "out_dir": "out"}
+    fields = {key: f"~/{name}" for key, name in {**paths, "plugin_dir": "plugin"}.items()}
+    rig.plan(claude_result())
+    path = rig.write_job(rig.job(**fields))
+    done, waited = rig.cli(path), rig.cli("--wait", path)
+    assert (done.code, done.err) == (0, "")
+    assert waited == done
+    assert rig.status()["state"] == "done"
+    [call] = rig.calls()
+    assert options(call["argv"])["--plugin-dir"] == str(rig.root / "plugin")
+
+
+@pytest.mark.parametrize(
+    ("harness", "flag", "name"),
+    [("antigravity", "--json-schema", "schema.json"), ("claude", "--plugin-dir", "plugin")],
+)
+def test_the_cli_finds_a_relative_path_of_the_job_from_the_runners_folder(
+    rig: WorkerRig, harness: str, flag: str, name: str
+) -> None:
+    fields = {"brief": "brief.md", "schema_path": "schema.json", "cwd": "ws", "out_dir": "out"}
+    path = rig.write_job(rig.job(harness, plugin_dir="plugin", **fields))
+    rig.plan(agy_result() if harness == "antigravity" else claude_result())
+    assert rig.start(path, cwd=rig.root).wait(timeout=10) == 0
+    assert rig.status()["state"] == "done"
+    [call] = rig.calls()
+    given = options(call["argv"])[flag]
+    assert given
+    assert Path(call["cwd"], given) == rig.root / name
+
+
 def test_trim_claude_false_keeps_the_users_settings_and_mcp_servers(rig: WorkerRig) -> None:
     rig.run(rig.job(trim_claude=False), claude_result())
     flags = options(rig.calls()[0]["argv"])
@@ -361,18 +392,49 @@ def test_a_run_prints_one_line_with_the_id_state_seconds_and_cut_reason(rig: Wor
     assert rig.status()["reason"] == "x" * 200
 
 
-def test_known_bug_a_reason_with_a_line_break_prints_as_two_lines(rig: WorkerRig) -> None:
-    rig.plan(claude_result(structured_output={"status": "done", "summary": "one\ntwo"}))
-    assert rig.cli(rig.write_job(rig.job())).out.endswith(" s one\ntwo\n")
+def test_a_reason_of_several_lines_prints_as_one_in_a_run_and_in_a_wait(rig: WorkerRig) -> None:
+    summary = "one\ntwo\r\n\n  three\u2028four"
+    rig.plan(claude_result(structured_output={"status": "done", "summary": summary}))
+    path = rig.write_job(rig.job())
+    done, waited = rig.cli(path), rig.cli("--wait", path)
+    assert done.out == f"job-1 done {rig.status()['duration_s']} s one two three four\n"
+    assert waited == done
+    assert rig.status()["reason"] == summary
 
 
-def test_known_bug_a_done_run_exits_1_when_its_terminal_cannot_encode_the_reason(
-    rig: WorkerRig,
+@pytest.mark.parametrize(
+    ("encoding", "summary", "printed"),
+    [("ascii", "a → b", "a \\u2192 b"), ("utf-8", "a \ud800 b", "a \\ud800 b")],
+)
+def test_a_character_the_terminal_cannot_encode_prints_as_its_escape(
+    rig: WorkerRig, encoding: str, summary: str, printed: str
 ) -> None:
-    rig.plan(claude_result(structured_output={"status": "done", "summary": "a → b"}))
-    done = rig.cli(rig.write_job(rig.job()), env={"PYTHONIOENCODING": "ascii"})
-    assert done.code == 1
-    assert (rig.status()["state"], rig.status()["reason"]) == ("done", "a → b")
+    rig.plan(claude_result(structured_output={"status": "done", "summary": summary}))
+    path = rig.write_job(rig.job())
+    env = {"PYTHONIOENCODING": encoding}
+    done, waited = rig.cli(path, env=env), rig.cli("--wait", path, env=env)
+    assert (done.code, done.err) == (0, "")
+    assert done.out.endswith(f" s {printed}\n")
+    assert waited == done
+    assert rig.status()["reason"] == summary
+
+
+@pytest.mark.parametrize(
+    ("result", "state"), [({}, "done"), ({"usage": 5}, "failed")], ids=["done", "unexpected shape"]
+)
+def test_a_run_and_a_wait_whose_terminal_is_gone_still_report_the_result(
+    rig: WorkerRig, result: dict[str, Any], state: str
+) -> None:
+    rig.plan(claude_result(**result), hold_last_line=True)
+    path = rig.write_job(rig.job())
+    runner, waiter = rig.start(path), rig.start("--wait", path)
+    for process in (runner, waiter):
+        assert process.stdout and process.stderr
+        process.stdout.close()
+        process.stderr.close()
+    (rig.root / "release").touch()
+    assert (runner.wait(timeout=10), waiter.wait(timeout=10)) == (0, 0)
+    assert rig.status()["state"] == state
 
 
 def test_stdout_that_is_not_json_fails_and_is_kept(rig: WorkerRig) -> None:
@@ -453,11 +515,13 @@ def test_a_bad_job_that_names_an_id_and_out_dir_ends_failed_and_starts_no_cli(
         ("[]", "not a JSON object"),
         ({"id": ...}, "missing id"),
         ({"id": 7}, "id"),
+        ({"id": "../job-1"}, "one file name"),
+        ({"id": "job-1\njob-2 done"}, "one file name"),
         ({"out_dir": ...}, "missing out_dir"),
         ({"out_dir": None}, "out_dir"),
     ],
 )
-def test_a_job_without_an_id_or_out_dir_exits_2_and_writes_nothing(
+def test_a_job_without_a_usable_id_or_out_dir_exits_2_and_writes_nothing(
     rig: WorkerRig, job: Any, message: str
 ) -> None:
     text = job if isinstance(job, str) else rig.job(**job)
@@ -465,7 +529,9 @@ def test_a_job_without_an_id_or_out_dir_exits_2_and_writes_nothing(
     assert (done.code, done.out) == (2, "")
     assert done.err.startswith("worker.py: ")
     assert message in done.err
+    assert done.err.count("\n") == 1
     assert (rig.files(), rig.calls()) == ([], [])
+    assert not list(rig.root.rglob("*.status.json"))
 
 
 def test_an_out_dir_that_is_a_file_exits_2(rig: WorkerRig) -> None:

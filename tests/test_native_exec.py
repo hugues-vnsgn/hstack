@@ -1387,6 +1387,31 @@ class NativeExecutionStore(NativeExecutionFixture):
                 self.assertEqual(store.exists(), code == 0)
                 self.assertEqual(process.stdout == "", code == 2)
 
+    def test_a_relative_store_is_refused_before_execution(self) -> None:
+        request = self.request(
+            body="from pathlib import Path\nPath('ran').touch()\n", operation="build"
+        )
+        ran = self.consumer / "ran"
+        for store, code in [(Path("evidence"), 2), (self.area / "evidence", 0)]:
+            with self.subTest(store=store):
+                self.store = store
+                argv = self.helper_argv("swiftpm", request)
+                process = subprocess.run(
+                    argv, cwd=self.area, capture_output=True, text=True, timeout=20
+                )
+                self.assertEqual(process.returncode, code, process.stderr)
+                self.assertEqual(ran.exists(), code == 0)
+                self.assertEqual((self.area / "evidence").exists(), code == 0)
+
+    def test_a_request_without_a_timeout_gets_900_seconds(self) -> None:
+        for stated, expected in [({}, 900), ({"timeout_seconds": 7}, 7)]:
+            with self.subTest(stated=stated):
+                request = self.request(operation="build")
+                del request["timeout_seconds"]
+                _, attempt = self.result("swiftpm", request | stated)
+                record = json.loads((attempt / "invocation.json").read_text())
+                self.assertEqual(record["timeout_seconds"], expected)
+
 
 class NativeExecutionSlow(NativeExecutionFixture):
     slow_git: subprocess.Popen[bytes]

@@ -1,6 +1,6 @@
 # Host contract
 
-How to run hStack's skills, first written for Cursor, on your host.
+How to run hStack's Cursor-first skills on your host.
 
 Read this page once per session, and again after compaction. "Read the host contract" in a skill means that read. Then read each page that fits:
 
@@ -13,7 +13,7 @@ Read this page once per session, and again after compaction. "Read the host cont
 
 ## What this page can change
 
-- The skill keeps its phases, gates, panel sizes, fallbacks and stop rules. This page only translates tools and limits you. A limit can block a step, but never turns a skipped gate into a pass.
+- The skill keeps its phases, gates, panel sizes, fallbacks and stop rules. This page only translates tools and limits you.
 - Nothing here grants permission. The user decides on runs and edits in their project, network sends, installs, credentials, system settings, pushes, PRs, merges and releases.
 - Without permission or a capability, hold that step and continue independent work. Do not scan user settings.
 - Follow the project's own PR policy.
@@ -42,7 +42,6 @@ For both kinds:
 - Read a reference only when the phase needs it. Never follow links recursively or load linked skills early.
 - Resolve a relative path from the file that names it or from the mode's folder, never from the project's directory.
 - When figure-it-out needs a principle, use the loaded mode or read that principle's SKILL.md. Never restart task routing.
-- Upstream's `poteto-` names are `hugues-` here, `Comment Sicko` is `hugues-comment-sicko`, and its setup skill is `setup-hstack`.
 
 ## Plugin root and bundled scripts
 
@@ -66,7 +65,7 @@ Native: the host has it. Substitute: use what the list names. Skip: write the [s
 | Cursor feature | Claude Code | Codex | Cursor | Antigravity |
 |---|---|---|---|---|
 | `AskQuestion` | Native: `AskUserQuestion` | Native | Native | Native: `ask_question` |
-| Todo list | Native: `TodoWrite` | Substitute | Native | Substitute |
+| Todo list | Native: `TodoWrite`, else substitute | Substitute | Native | Substitute |
 | Files, search, Git | Native | Native | Native | Native: [other names](hosts/antigravity.md#tool-names) |
 | Built-in PR tool | Substitute | Substitute | Substitute | Substitute |
 | "Control skill", `cursor-team-kit` | Substitute | Substitute | Substitute | Substitute |
@@ -104,7 +103,7 @@ A skill's "agent store" is this folder. Use the one the operator named or the pr
 
 ## Read before you act
 
-Read the whole file first, and again after compaction if you still need it. Read none just because it is listed.
+Read the whole file, again after compaction if you still need it, and only when its row applies.
 
 | Before you | Read |
 |---|---|

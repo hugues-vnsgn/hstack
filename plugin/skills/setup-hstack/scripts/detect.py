@@ -68,9 +68,18 @@ def run(argv: list) -> tuple:
     return done.stdout, ""
 
 
-def agent_tool(models: list, efforts: Optional[list], env) -> dict:
-    found, notes = {}, []
+def by_model(pairs) -> dict:
+    models: dict = {}
+    for model, effort in pairs:
+        models.setdefault(model, []).append(effort)
+    return {model: sorted(efforts, key=EFFORTS.index) for model, efforts in models.items()}
+
+
+def agent_tool(models: list, efforts: Optional[list], env, labels: dict) -> dict:
+    found, notes = by_model(labels[name] for name in models if name in labels), []
     for name in models:
+        if name in labels:
+            continue
         model = ALIASES.get(name, name)
         if name in ALIASES:
             family = name.upper()
@@ -86,15 +95,16 @@ def agent_tool(models: list, efforts: Optional[list], env) -> dict:
     return {"route": AGENT_TOOL, "models": found, "error": "", "notes": notes}
 
 
-def agy() -> dict:
+def agy() -> tuple:
+    """agy's source, and the (model, effort) behind each name that Antigravity's own agent tool lists."""
     out, error = run(["agy", "models"])
-    models: dict = {}
+    labels = {}
     for line in (out or "").splitlines():
-        match = AGY_ID.match(line.split("\t", 1)[0].strip())
+        name, _, label = line.partition("\t")
+        match = AGY_ID.match(name.strip())
         if match:
-            models.setdefault(match[1], []).append(match[2])
-    models = {model: sorted(efforts, key=EFFORTS.index) for model, efforts in models.items()}
-    return {"route": AGY, "models": models, "error": error, "notes": []}
+            labels[label.strip() or name] = match.groups()
+    return {"route": AGY, "models": by_model(labels.values()), "error": error, "notes": []}, labels
 
 
 def orca_json(argv: list) -> tuple:
@@ -152,7 +162,8 @@ def other_clis() -> list:
 def detect(models: list, efforts: Optional[list], env=None, host: Optional[str] = None) -> dict:
     env = os.environ if env is None else env
     where = context(env)
-    sources = [agent_tool(models, efforts, env), agy()]
+    local, labels = agy()
+    sources = [agent_tool(models, efforts, env, labels if host else {}), local]
     if host:
         if where != "bot":
             host_filter(sources[0], host)

@@ -31,7 +31,7 @@ number. The hooks and the native build and test helpers are unchanged.
   empty MCP server list inline, so the runner writes no temporary file and no
   signal can leave one behind. A `claude` job gets its brief on stdin, so `ps`
   no longer shows it. An `antigravity` job keeps the brief as the `-p`
-  argument, and [host-agy.md](../plugin/adapters/hosts/antigravity.md#start-a-worker-1)
+  argument, and [host-agy.md](../plugin/adapters/hosts/antigravity.md#start-a-gemini-worker)
   says why. When the CLI exits while a process it started still holds stdout,
   the runner reads the pipe for 2 s more and keeps the CLI's exit code and
   result. Before, it reported `timeout`. The

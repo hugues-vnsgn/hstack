@@ -178,7 +178,7 @@ See [docs/FACTORY.md](docs/FACTORY.md) for the full operator guide.
 ./scripts/check-all.sh
 ```
 
-`check-all.sh` runs `scripts/check_whitespace.py`, `ruff check factory tests`, `mypy --strict factory tests`, and `pytest tests` using an external `UV_PROJECT_ENVIRONMENT`.
+`check-all.sh` runs `scripts/check_whitespace.py`, `ruff check factory tests`, `mypy --strict factory tests`, and `pytest tests` on up to six cores at once, using an external `UV_PROJECT_ENVIRONMENT`.
 
 ## License
 
