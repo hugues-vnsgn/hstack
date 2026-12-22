@@ -1881,7 +1881,8 @@ def _gate_diff(ctx: _Run) -> RunRecord:
     )
     if not gate.passed:
         listed = "; ".join(f"{v.rule} {v.path or '(diff)'}: {v.detail}" for v in gate.violations)
-        return _transition(ctx.store, run, RunState.BLOCKED_DIFF_GATE, reason=listed)
+        reason = os.fsencode(listed).decode("utf-8", errors="replace")
+        return _transition(ctx.store, run, RunState.BLOCKED_DIFF_GATE, reason=reason)
     return _transition(ctx.store, run, RunState.TIER1_CHECKING)
 
 

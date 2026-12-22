@@ -165,6 +165,7 @@ def _run_git(
 
 
 def _tail(output: str, token: str | None = None) -> str:
+    output = output.replace("\x00", "")
     if token:
         output = output.replace(token, "[REDACTED]")
     return redact_secrets(output).strip()[-_TAIL_CHARS:]

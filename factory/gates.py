@@ -414,7 +414,7 @@ def _has_failed_testcase(report: Path) -> bool:
         return True
     try:
         suite = ET.parse(report).getroot()
-    except (ET.ParseError, OSError):
+    except (ET.ParseError, OSError, LookupError, ValueError):
         return True
     return any(
         case.find("failure") is not None or case.find("error") is not None
@@ -454,6 +454,8 @@ def parse_failed_test_files(output: str, repo_dir: Path) -> tuple[str, ...]:
     candidates += [(m.group(1), False) for m in _PYTEST_FAILED_RE.finditer(text)]
     found: dict[str, None] = {}
     for raw, needs_test_name in candidates:
+        if "\x00" in raw:
+            continue
         resolved = (root / raw).resolve()
         if not resolved.is_relative_to(root) or not resolved.is_file():
             continue

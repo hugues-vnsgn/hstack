@@ -92,6 +92,7 @@ _FINDING_KEYS = frozenset({"severity", "path", "line", "message"})
 _PLAN_COMMAND = {"name": "plan", "type": "system"}
 _TOOL_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _PATH_KEYS = ("file_path", "path", "Path")
+_ODD_CHARACTERS = re.compile(r"[\x00\ud800-\udfff]")
 _MASK = "[REDACTED]"
 _QUOTES = ('\\"', '"', "'")
 _UNMASKED = r"""(?!(?:\\"|["'])?(?:\[REDACTED\]|(?:bearer|basic)\s))"""
@@ -466,12 +467,30 @@ def parse_json(
     return value
 
 
+def _clean(text: str) -> str:
+    return _ODD_CHARACTERS.sub("", text)
+
+
+# JSON escapes can still hold odd characters after the raw text is clean. Keys stay as they are, so
+# an odd key never replaces a real one.
+def _clean_values(event: dict[str, object]) -> dict[str, object]:
+    containers: list[Any] = [event]
+    for container in containers:
+        items = container.items() if isinstance(container, dict) else enumerate(container)
+        for key, value in items:
+            if isinstance(value, str):
+                container[key] = _clean(value)
+            elif isinstance(value, dict | list):
+                containers.append(value)
+    return event
+
+
 def _json_object(line: str | bytes) -> dict[str, object] | None:
     try:
         value = parse_json(line)
     except ValueError:
         return None
-    return value if isinstance(value, dict) else None
+    return _clean_values(value) if isinstance(value, dict) else None
 
 
 def _tool_calls(event: Mapping[str, object]) -> list[tuple[object, object]]:
@@ -572,8 +591,8 @@ def _run_process(
         pump.join(timeout=max(0.0, drain_deadline - time.monotonic()))
     return _Exit(
         code=code,
-        stdout=b"".join(out).decode("utf-8", errors="replace"),
-        stderr=b"".join(err).decode("utf-8", errors="replace"),
+        stdout=_clean(b"".join(out).decode("utf-8", errors="replace")),
+        stderr=_clean(b"".join(err).decode("utf-8", errors="replace")),
         duration_s=time.monotonic() - started,
     )
 
@@ -641,7 +660,7 @@ def _json_objects(text: str) -> list[dict[str, object]]:
             index = len(text) if newline < 0 else newline + 1
             continue
         if isinstance(value, dict):
-            found.append(value)
+            found.append(_clean_values(value))
     return found
 
 
