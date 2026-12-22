@@ -34,7 +34,7 @@ Load mobile guidance only for an explicitly selected mobile task: Swift/iOS, Kot
 
 - If the skill is unavailable, disabled, denied or unknown, stop the step that needs it. Never read the file instead, even when a skill tells you to.
 - If only the user can start a skill, give the exact command and wait.
-- A printed command or a file on disk proves neither that a skill ran nor that you may use it.
+- A printed command or a file proves neither that a skill ran nor that you may use it.
 
 For both kinds:
 
@@ -76,19 +76,19 @@ Native: the host has it. Substitute: use what the list names. Skip: write the [s
 | Cursor Automations | Skip | Skip | Skip | Skip |
 
 - **`AskQuestion`:** with no question tool, as in Claude Code's `-p` mode, write the question in your report and hold the step that needs the answer.
-- **Todo list:** the substitute is `checklist.md` in the [evidence store](#evidence-store). A run that uses workers or ends in a PR keeps that file on every host. Name it in your reply.
+- **Todo list:** the substitute is `checklist.md` in the [evidence store](#evidence-store). A run that uses workers or ends in a PR keeps it on every host. Name it in your reply.
 - **Search:** if Claude Code lacks `Grep` or `Glob`, use `rg`, else `grep` and `find`.
 - **PR tool:** run the step's forge command, such as `gh pr create`. Write no skip line.
 - **Control skill:** `control-cli` for a CLI or TUI, `control-ui` for a browser, Electron or web UI. On iOS or Android, invoke the repo's simulator-driving skill, such as `test-ios` or `test-android`, else use XCTest or UiAutomator through the [native helper](../skills/hugues-mode/references/native-execution.md).
-- **`/loop`** runs in this local session. The substitute is to wait in it. Never use a cloud schedule for work that needs local devices. Outside Claude Code, scheduling between turns stays a gap (#34 item 6).
+- **`/loop`** runs in this local session. The substitute is to wait in it. Never use a cloud schedule for work that needs local devices. Outside Claude Code, scheduling between turns stays a gap.
 - **Bugbot** means any installed review bot, per [Publication](../skills/hugues-mode/references/host-notes.md#publication).
 - **Cloud agent:** use a local worktree worker, only where the skill permits local execution. Skip a step that needs the cloud agent itself.
 - **Cursor Automations** covers routines, `update_state` calls, `api2.cursor.sh/automations` webhooks, routine wakes and `SendToUser` secret requests.
-- **Anything else missing,** such as a driver, runtime, dependency or forge API: hold the operation, keep its gate and report the gap. Never run a race's arms one after another.
+- **Anything else missing,** such as a driver or forge API: hold the operation, keep its gate and report the gap. Never run a race's arms one after another.
 
 ## Skip a step
 
-Write one plain line, with no bullet or bold: `Skipped in <host>: <step>. <reason>.`
+Write one line, with no bullet or bold: `Skipped in <host>: <step>. <reason>.`
 
 - Keep the playbook's text. Do not ask the user to choose, offer an alternative or retry.
 - Hold a step that needs the skipped output, and name the placeholder. Continue the others.
@@ -99,13 +99,13 @@ Write one plain line, with no bullet or bold: `Skipped in <host>: <step>. <reaso
 A skill's "agent store" is this folder. Use the one the operator named or the program already recorded, else `~/hstack-evidence/<date>-<task>/`.
 
 - Resolve it once to an absolute path. Put it in briefs, helpers and pickup notes. On resume, keep that folder.
-- `checklist.md` holds the steps, marked per [Playbooks](../skills/hugues-mode/SKILL.md#playbooks). Beside it, each review gets a `verdict-<n>.md` that starts with these lines, in order: `Verdict:` (`PASS`, `PASS+NOTES` or `FAIL`), `Commit:` (full SHA), `Builder:` and `Reviewer:` (vendor and model), `hStack:` (version).
+- `checklist.md` holds the steps, marked per [Playbooks](../skills/hugues-mode/SKILL.md#playbooks). A worker keeps one only if it may write here. For each review, the main agent writes a `verdict-<n>.md` that starts with these lines, in order: `Verdict:` (`PASS`, `PASS+NOTES` or `FAIL`), `Commit:` (full SHA), `Builder:` and `Reviewer:` (vendor and model), `hStack:` (version).
 - Plans go in its `docs/`, unless a plan or log path is given. Pass `log.sh` the complete log-file path.
 - Keep all state outside the plugin. This rule gives no access to another program's state.
 
 ## Read before you act
 
-Read the whole file, again after compaction if you still need it, and only when its row applies.
+Read the whole file, again after compaction if still needed, and only when its row applies.
 
 | Before you | Read |
 |---|---|

@@ -6,7 +6,7 @@ Never drive, push to, rebase, retarget or merge a PR that `hstack publish` opene
 
 Work from a git worktree off trunk, and keep unrelated work out of it. Rebase into small, landable commits. Run `/deslop` over the diff before commit.
 
-Run `scripts/check_records.py <folder> --repo <worktree>` twice: with `--final` on a worker's own folder before you accept its work, and without it on the run's evidence store before you open the PR. Add `--playbook <file>` when the checklist copies a playbook with numbered steps. Fix each line it prints.
+Before you open the PR, run `scripts/check_records.py "<evidence store>" --repo "<worktree>"`. Add `--playbook "<file>"` when the checklist copies a playbook with numbered steps. Fix each line it prints.
 
 Title: `type(scope): subject`, naming a real symbol when one carries the change. Body: a one-minute briefing under 40 lines with these `##` headings in order, dropping empty ones: `## Why`, `## What changed`, `## Scope`, `## Tradeoffs` (only rejected alternatives a reviewer would otherwise ask about), `## Blast Radius`, `## Verification`.
 

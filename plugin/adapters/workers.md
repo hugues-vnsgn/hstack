@@ -1,6 +1,6 @@
 # Workers and models
 
-A worker is a subagent or CLI process that does one assignment.
+A worker is a subagent or CLI process that does one assignment and never passes it on.
 
 ## Check for Orca first
 
@@ -20,12 +20,13 @@ Give every worker, general-purpose ones included:
 
 Also:
 
-- On Claude Code, a subagent cannot write a report file. Ask for findings in its final message and write the file yourself. Logs, screenshots and build output are not affected.
-- A `hugues-agent` loads the mode before it works. On Codex, it selects the mode in the catalog and reads the whole SKILL.md.
-- A general-purpose worker also gets source, adapter and fixture paths. Tell it to use the mode's SKILL.md as reference and not to run the mode.
-- A worker does its assignment itself and never passes it on. Resume an old worker only where hugues-mode allows it.
+- On Claude Code, a subagent's Write tool can refuse a report file. Ask for findings in its final message and write the file yourself. Logs and screenshots are not affected.
+- Only a worker that may write to the evidence store keeps a `checklist.md`, on Claude Code through its shell. If it kept one, run the `check_records.py` command in [worker.md](../skills/hugues-mode/worker.md) on its folder before you accept its work. It must pass.
+- You write every `verdict-<n>.md` from the reviewer's answer. A read-only worker writes no file.
+- On Codex, a `hugues-agent` selects the mode in the catalog and reads the whole SKILL.md.
+- A general-purpose worker gets source, adapter and fixture paths. Tell it to read the mode's SKILL.md as reference, never to run it.
 - Make each checkout with `git worktree add`, except in an Orca bot chat.
-- If the host cannot give a phase the isolation or parallelism it needs, mark the phase blocked.
+- If the host cannot give a phase the isolation or parallelism it needs, mark it blocked.
 
 ## Pick the agent
 
@@ -38,7 +39,7 @@ Also:
 For the other hosts, see [cursor.md](hosts/cursor.md) and [antigravity.md](hosts/antigravity.md).
 
 - Never replace a skill's own worker with `hugues-agent`. Fill the placeholders in its prompt file. Keep its read-only setting, model, worker count, order and isolation.
-- Agent mode gives a worker the host's tools. It grants no permission to write to or query outside sources. Report a missing tool as a gap.
+- Agent mode gives a worker the host's tools, but no permission to write to or query outside sources. Report a missing tool as a gap.
 
 ## Pick the route
 
@@ -50,11 +51,11 @@ For the other hosts, see [cursor.md](hosts/cursor.md) and [antigravity.md](hosts
 | Antigravity | `worker.py` with `harness: claude` | `invoke_subagent`, `worker.py` or `agy -p`, as [antigravity.md](hosts/antigravity.md#start-a-worker) says |
 | Orca bot chat, any host | `worker-start --agent claude` | `worker-start --agent antigravity` |
 
-- In an Orca pane, start every `worker.py` job with `--pane` in a split, so the owner can watch.
+- In an Orca pane, start every `worker.py` job with `--pane` in a split.
 - Not yet seen: Codex rejecting a Claude ID or running `agy`.
 - When a step requires Claude, as Factory run's review does, take no other model. Outside Claude Code, start it with `worker.py` and `harness: claude`.
 - `python3 "<plugin>/adapters/worker.py" --help` explains the job file, states and exit codes. [Call Gemini through agy](hosts/antigravity.md#call-gemini-through-agy) lists the checks to run first.
-- **Access.** Use `read` for research and review, `edit` to change files or write repros, and `owner-approved` only when the task says that the owner approved it.
+- **Access.** Use `read` for research and review, `edit` to change files or write repros, and `owner-approved` only when the task says the owner approved it.
 - **Commands.** One command outside the access and `allow` ends a run `denied`. List every command the job needs in `allow`, and tell the worker in the brief to run no other. [Gemini](hosts/antigravity.md#start-a-gemini-worker) needs exact wording. If you cannot list them, use an agent-tool worker.
 - **Rejected runs.** Before you discard a `denied` or `failed` run, read its answer in `structured` and `text`. If `git status` shows that a rejected run changed files, start the next alternative in a fresh checkout of the same base.
 - Never retry around a permission denial or a classifier block.
@@ -62,7 +63,7 @@ For the other hosts, see [cursor.md](hosts/cursor.md) and [antigravity.md](hosts
 
 ## Model defaults and role labels
 
-**Find the models file** before you pick any role's model. Read the first that exists:
+**Find the models file** before you pick a model. Read the first that exists:
 
 1. `.hstack/models.md` in this worktree.
 2. `<main>/.hstack/models.md`, for a linked worktree.
@@ -81,10 +82,10 @@ A role's line in the file overrides the default and any model named in arena, sw
 
 **Pick the model,** in this order:
 
-1. Keep the line's order, and never reorder the file. Only in Antigravity, a single-model role (the first two rows above) tries its `gemini-4-*` alternatives first, then the others, each in line order.
+1. Keep the line's order, and never reorder the file. Only in Antigravity, a single-model role (the first two rows above) tries its `gemini-4-*` alternatives first, then the others.
 2. Take the first alternative that the host's tool lists and accepts, or that `agy` runs. When Claude Code's Agent tool takes only aliases, `claude-opus-5-6 xhigh` or `claude-opus-5-6-xhigh` becomes `model: "opus"` and `effort: "xhigh"`. Drop a `-fast` ending.
 3. If none is accepted, use `inherit-parent` at the first alternative's effort. But if the skill requires a family, mark the seat blocked and ask for a choice. Never call a blocked seat done.
-4. For `inherit-parent` or `auto`, leave out `model`, so that the worker runs on the parent's model. This holds only for the role that names it.
+4. For `inherit-parent` or `auto`, leave out `model`. This holds only for the role that names it.
 5. If the tool then rejects your pick, use the skill's own fallback. If that runs out, leave out `model` and say so.
 
 A model is rejected when an error calls it invalid or omits it from the valid list. Never pass it again, and skip any fallback that names it.
@@ -100,7 +101,7 @@ A model is rejected when an error calls it invalid or omits it from the valid li
 
 **On every call,** pass an explicit model and effort, `run_in_background: true` (also to steer or resume), agent mode, and file paths instead of pasted text.
 
-**The Workers line** in your report names, for each role, the requested and actual family, model and effort, the route, the models file, and the reason for each skipped alternative and lowered effort.
+**The Workers line** names, for each role, the requested and actual family, model and effort, the route, the models file, and the reason for each skipped alternative and lowered effort.
 
 ## Subagent fields
 

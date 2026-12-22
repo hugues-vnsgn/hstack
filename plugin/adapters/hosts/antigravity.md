@@ -19,7 +19,7 @@ Follow [host.md](../host.md) with the tool names below. `/hugues-mode` starts a 
 | `AskUserQuestion` | `ask_question` |
 | Agent tool | `invoke_subagent` |
 | `WebSearch`, `WebFetch` | `search_web` |
-| Todo list | A Markdown checklist, because `update_steps` holds only 12 short titles |
+| Todo list | `checklist.md`, because `update_steps` holds only 12 short titles |
 
 A step that needs something only Claude Code has, such as its Skill tool, gets the skip line.
 
@@ -81,7 +81,7 @@ If either fails, take the next alternative and say so on the Workers line, as in
 | Result | Meaning |
 |---|---|
 | `SUCCESS` with `denied_actions`, or `auto-denied` on stderr | Denied |
-| `SUCCESS` with a `response` and no denial | The worker's final message. Write evidence files yourself. |
+| `SUCCESS` with a `response` and no denial | The worker's final message. Write evidence files yourself, `verdict-<n>.md` included. |
 | `SUCCESS` with an empty `response` and no denial | Failed |
 | Another `status`, a non-zero exit or no JSON | Failed. `ERROR` with `num_turns` 0 means that `agy` refused the call. |
 
