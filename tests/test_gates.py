@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 import pytest
+from rig import TOO_DEEP
 
 from factory import sandbox
 from factory.gates import (
@@ -449,7 +450,7 @@ def test_allowed_protected_paths_match_exact_case(
 
 @pytest.mark.parametrize(
     "bad",
-    ["{not json", "[1, 2]", '"string"', pytest.param('{"a":' * 100_000, id="nested-too-deeply")],
+    ["{not json", "[1, 2]", '"string"', pytest.param(TOO_DEEP, id="nested-too-deeply")],
 )
 @pytest.mark.parametrize("allowed", [(), ("package.json",)], ids=["plain", "allowed"])
 def test_invalid_package_json_fails_closed(

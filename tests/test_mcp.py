@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from rig import TOKEN
+from rig import TOKEN, TOO_DEEP
 from test_store import make_attempt, make_run, running
 
 from factory.store import SqliteRunStore, acquire_repo_lock
@@ -216,6 +216,7 @@ def tool(name: object, arguments: object) -> bytes:
         (b"{not json", -32700, None),
         (b"\xff\xfe\xfa", -32700, None),
         (b"[" * 200_000, -32700, None),
+        (tool("TOO_DEEP", {}).replace(b'"TOO_DEEP"', TOO_DEEP.encode()), -32700, None),
         (b"[]", -32600, None),
         (b'"ping"', -32600, None),
         (b'{"id":7,"method":"ping"}', -32600, None),

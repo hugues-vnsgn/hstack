@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from rig import TOO_DEEP
 
 from factory import drivers as drivers_module
 from factory import sandbox as sandbox_module
@@ -735,7 +736,6 @@ def test_claude_stream_without_one_result_reads_quota_only_from_plain_lines(
 
 
 NEVER_CLOSED = '{"a":' * 100_000
-TOO_DEEP = NEVER_CLOSED + "1" + "}" * 100_000
 
 
 def _with_too_deep(text: str) -> str:
@@ -2116,7 +2116,7 @@ def test_agy_refresh_during_the_quota_check_survives_a_failed_run(
         ({"writes": [[f"$HOME/{AGY_TOKEN}", ""]]}, TOKEN),
         ({"writes": _refresh('{"access_token": "trunc')}, TOKEN),
         ({"writes": _refresh('["access_token"]')}, TOKEN),
-        ({"writes": _refresh("[" * 60_000)}, TOKEN),
+        ({"writes": _refresh('{"a":' * 10_000 + "1" + "}" * 10_000)}, TOKEN),
         ({"links": [[f"$HOME/{AGY_TOKEN}", "{secret}"]]}, TOKEN),
         ({"hardlinks": [[f"$HOME/{AGY_TOKEN}", "{secret}"]]}, TOKEN),
         ({"writes": _refresh(json.dumps({"a": "x" * 65528}))}, TOKEN),
