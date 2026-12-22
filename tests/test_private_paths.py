@@ -49,6 +49,7 @@ PRIVATE = [
     "C:/Users/someone/spec.md",
     "~/notes/spec.md",
     "~/.ssh",
+    "**~/notes/**",
     "$HOME/notes",
     "${HOME}/notes",
     "/tmp/probe",

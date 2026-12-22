@@ -6,7 +6,14 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from factory.clone import CloneError, branch_sha, push_branch, read_origin_url, require_branch
+from factory.clone import (
+    CloneError,
+    branch_sha,
+    commit_messages,
+    push_branch,
+    read_origin_url,
+    require_branch,
+)
 from factory.drivers import redact_secrets
 from factory.private_paths import hide_private_paths
 from factory.store import pr_draft_problem
@@ -123,12 +130,18 @@ def verify_publish_preconditions(
         require_branch(run.base_branch, toolchain)
         mirror_sha = branch_sha(cp_mirror, run.branch_name, toolchain_path=toolchain)
         origin_url = read_origin_url(cp_mirror, toolchain_path=toolchain)
+        messages = commit_messages(cp_mirror, run.base_sha, head_sha, toolchain_path=toolchain)
     except CloneError as exc:
         raise SafeOutputError(f"refusing to publish run {run.run_id}: {exc}") from exc
     if mirror_sha != head_sha:
         raise SafeOutputError(
             f"mirror refs/heads/{run.branch_name} is {mirror_sha}, not {head_sha}; "
             "refusing to publish a drifted branch"
+        )
+    if hide_private_paths(messages, hstack_home) != messages:
+        raise SafeOutputError(
+            f"run {run.run_id} commit message holds a private path; refusing to publish. "
+            f"Run `hstack close {run.run_id}`, fix the spec and start a new run"
         )
     return parse_github_repo(origin_url)
 
@@ -139,8 +152,9 @@ def _check_draft(run: RunRecord, title: str, body: str, hstack_home: Path | None
         raise SafeOutputError(f"run {run.run_id} PR draft {problem}; refusing to publish")
     if hide_private_paths(title, hstack_home) != title:
         raise SafeOutputError(
-            f"run {run.run_id} PR draft title holds a private path; refusing to publish. The "
-            "commit message holds the title too, so fix the spec and start a new run"
+            f"run {run.run_id} PR draft title holds a private path; refusing to publish. Remove "
+            "the path from the run's pr-draft.json. If the spec holds it too, run "
+            f"`hstack close {run.run_id}`, fix the spec and start a new run"
         )
     for number, line in enumerate(body.splitlines(), 1):
         if (hidden := hide_private_paths(line, hstack_home)) != line:

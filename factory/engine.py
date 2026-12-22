@@ -1058,14 +1058,12 @@ def _reconcile_pending_push(
         )
         return runs.get_run(run.run_id)
     title, body = runs.load_pr_draft(run.run_id)
-    verify_publish_preconditions(run, repo, mirror, head_sha, title, body, hstack_home=home)
-    _write(
-        runs,
-        run.run_id,
-        "push",
-        head_sha,
-        lambda: push_verified_branch(run, repo, mirror, head_sha, owner_repo, token),
-    )
+
+    def push() -> None:
+        verify_publish_preconditions(run, repo, mirror, head_sha, title, body, hstack_home=home)
+        push_verified_branch(run, repo, mirror, head_sha, owner_repo, token)
+
+    _write(runs, run.run_id, "push", head_sha, push)
     run = runs.clear_pending_action(
         run.run_id,
         event_kind="safe_output_done",
@@ -1210,7 +1208,11 @@ def _resume_pipeline(
 ) -> RunRecord:
     repo = resolve_repo_config(run.repo_id, home)
     spec = _reload_pinned_spec(run)
-    _refuse_private_spec(spec, home)
+    _refuse_private_spec(
+        spec,
+        home,
+        f". This run keeps the old spec, so run `hstack close {run.run_id}` and start a new run",
+    )
     _check_allowed_failing_base_commands(spec, repo)
     base_failures = (
         _load_baseline_failures(runs, run, spec)
@@ -2313,12 +2315,12 @@ def private_spec_text(
     return None
 
 
-def _refuse_private_spec(spec: WorkItemSpec, home: Path) -> None:
+def _refuse_private_spec(spec: WorkItemSpec, home: Path, advice: str = "") -> None:
     text = spec.spec_path.read_text(encoding="utf-8")
     body_starts_at = len(text.splitlines()) - len(spec.body.splitlines()) + 1
     problem = private_spec_text(spec, home, body_starts_at=body_starts_at)
     if problem is not None:
-        raise EngineError(f"{spec.spec_path}: {problem}")
+        raise EngineError(f"{spec.spec_path}: {problem}{advice}")
 
 
 def _finding_line(finding: VerifierFinding) -> str:
