@@ -1071,8 +1071,10 @@ def help_text() -> str:
             "seconds."),
         "max_turns": f"Optional, default {DEFAULTS['max_turns']}. Turn limit of a claude job.",
         "allow": (
-            "Optional, default none. List of allow rules added to the access level, in the harness's own syntax: "
-            "`Bash(git status)` for claude, an exact `command(<prefix>)` for antigravity."),
+            "Optional, default none. List of allow rules added to the access level, in the harness's own syntax. For "
+            "claude, `Bash(git commit *)`: without the * a rule matches only that exact command. claude at read access "
+            "needs no rule for git status, log, diff, show or blame. For antigravity, `command(git commit)`: a command "
+            "prefix, with no *."),
         "plugin_dir": "Optional. Folder a claude job loads with --plugin-dir, trimmed or not.",
         "skip_quota_check": (
             "Optional, default false. An antigravity job first checks its model's quota pool. An empty bucket ends the "

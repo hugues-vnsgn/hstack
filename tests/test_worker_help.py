@@ -44,6 +44,11 @@ def test_help_describes_every_job_field_the_code_reads(worker: Any) -> None:
     assert "default 12" in fields["max_turns"]
 
 
+def test_help_shows_an_allow_rule_for_each_cli_that_matches_a_command_with_arguments() -> None:
+    rules = re.findall(r"`(\w+\(.+?\))`", help_rows("Job fields")["allow"])
+    assert rules == ["Bash(git commit *)", "command(git commit)"]
+
+
 def test_the_schema_that_help_shows_asks_for_an_answer_the_runner_accepts(worker: Any) -> None:
     _, _, rest = worker.help_text().partition("\nSmallest file for schema_path\n")
     schema = json.loads(rest.split("\n\n")[0])
