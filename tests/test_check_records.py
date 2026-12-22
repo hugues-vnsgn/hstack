@@ -11,7 +11,7 @@ MODE = Path(__file__).resolve().parent.parent / "plugin/skills/hugues-mode"
 SCRIPT = MODE / "scripts/check_records.py"
 PLAYBOOKS = MODE / "playbooks"
 FEATURE = PLAYBOOKS / "feature.md"
-NUMBERED = re.compile(r"(?m)^[0-9]+\. .+$")
+WHOLE_STEP = re.compile(r"(?m)^[0-9]+\. .+(?:\n(?:[ \t].*)?)*")
 SHA = "0123456789abcdef0123456789abcdef01234567"
 FILE = "".join(f"line {number}\n" for number in range(1, 21))
 
@@ -127,6 +127,44 @@ def test_an_item_may_run_over_several_lines(folder: Path) -> None:
     assert "1 done, 1 skipped, 0 open" in accepted(folder, "--final")
 
 
+def test_a_nested_checkbox_is_text_of_its_step(folder: Path) -> None:
+    checklist(
+        folder,
+        "- [x] 1. Write the checkpoint as todo items:",
+        "  - [x] Blocking first steps. n/a: one file",
+        "\t- [ ] 2. Independent workstreams.",
+        "  evidence: a.log",
+        "- [x] 2. Build it. evidence: b.log",
+    )
+    assert "2 done, 0 skipped, 0 open" in accepted(folder, "--final")
+
+
+@pytest.mark.parametrize("fence", ["```", "~~~~"])
+def test_a_code_block_at_the_left_margin_is_text(folder: Path, fence: str) -> None:
+    block = [f"{fence}markdown", "- [ ] 1. Example", "1. Example", "7. Example", fence]
+    playbook = folder / "playbook.md"
+    playbook.write_text("\n".join(["1. Explain.", *block, "2. Build.", "", *block]), "utf-8")
+    checklist(
+        folder,
+        "- [x] 1. Explain.",
+        *block,
+        "evidence: a.log",
+        "- [x] 2. Build. evidence: b.log",
+        *block,
+    )
+    assert "2 done, 0 skipped, 0 open" in accepted(folder, "--final", "--playbook", playbook)
+
+
+def test_a_code_block_without_an_end_hides_no_step(folder: Path) -> None:
+    checklist(folder, "- [x] 1. Trace it. evidence: a.log", "```", "- [x] 2. Fix it.")
+    assert places(refused(folder)) == ["checklist.md:4"]
+
+
+def test_a_section_after_the_steps_ends_no_step(folder: Path) -> None:
+    checklist(folder, "- [x] 1. Trace it.", "", "## Notes", "", "Its evidence: a.log")
+    assert places(refused(folder)) == ["checklist.md:2"]
+
+
 def test_a_script_that_ticks_every_box_is_refused_on_every_line(folder: Path) -> None:
     checklist(folder, *(f"- [ ] {number}. Step." for number in range(1, 5)))
     path = folder / "checklist.md"
@@ -141,9 +179,13 @@ def test_a_script_that_ticks_every_box_is_refused_on_every_line(folder: Path) ->
         "- [x] 1. Trace it. evidence:",
         "- [x] 1. Trace it. evidence: ,",
         "- [x] 1. Trace it. skip: not needed",
-        "- [x] 1. Trace it. skip: not needed evidence: a.log",
+        "- [x] 1. Trace it. evidence: a.log skip: not needed",
+        "- [x] 1. Trace it. evidence: <path or commit>",
+        "- [x] 1. Trace it. evidence: a\0b.log",
         "- [-] 1. Trace it.",
         "- [-] 1. Trace it. skip:",
+        "- [-] 1. Trace it. skip: <reason>",
+        "- [-] 1. End a skipped step with `skip:` or skip: `<reason>`.",
         "- [-] 1. Trace it. evidence: a.log",
         "- [X] 1. Trace it. evidence: a.log",
         "- [done] 1. Trace it. evidence: a.log",
@@ -155,6 +197,35 @@ def test_a_script_that_ticks_every_box_is_refused_on_every_line(folder: Path) ->
 def test_a_step_with_a_wrong_mark_ending_or_number_is_refused(folder: Path, item: str) -> None:
     checklist(folder, item)
     assert places(refused(folder)) == ["checklist.md:2"]
+
+
+def test_a_step_may_speak_of_skip_and_evidence(folder: Path) -> None:
+    checklist(
+        folder,
+        "- [x] 1. Check that a skipped step ends with skip: <reason>. evidence: a.log",
+        "- [-] 2. Check that a done step ends with evidence: <path>. skip: none is done",
+    )
+    accepted(folder)
+
+
+@pytest.mark.parametrize(
+    ("mark", "step", "own"),
+    [
+        ("x", "Run it.\n\n   Write evidence: a.log", "evidence: a.log"),
+        ("-", "Run it.\n\n   Write skip: when it did not run", "skip: no device"),
+        ("-", "Run it. skip: when it did not run", "skip: no device"),
+    ],
+)
+def test_the_words_of_a_playbook_step_are_not_its_ending(
+    folder: Path, mark: str, step: str, own: str
+) -> None:
+    playbook = folder / "playbook.md"
+    playbook.write_text(f"1. {step}\n", encoding="utf-8")
+    checklist(folder, f"- [{mark}] 1. {step}")
+    assert places(refused(folder, "--playbook", playbook)) == ["checklist.md:2"]
+    for copied in (step, "Run it."):
+        checklist(folder, f"- [{mark}] 1. {copied} {own}")
+        accepted(folder, "--playbook", playbook)
 
 
 @pytest.mark.parametrize("numbers", [[1, 3, 4], [1, 1, 2], [1, 2, 2]])
@@ -209,20 +280,23 @@ def test_final_refuses_each_open_step(folder: Path) -> None:
     assert places(refused(folder, "--final")) == ["checklist.md:2", "checklist.md:4"]
 
 
+def whole_steps(playbook: Path) -> list[str]:
+    return [step.rstrip() for step in WHOLE_STEP.findall(playbook.read_text(encoding="utf-8"))]
+
+
 def feature(**changed: str) -> list[str]:
-    steps = NUMBERED.findall(FEATURE.read_text(encoding="utf-8"))
+    steps = whole_steps(FEATURE)
     items = {f"s{n}": f"- [x] {step} evidence: a.log" for n, step in enumerate(steps, 1)}
     return list((items | changed).values())
 
 
 @pytest.mark.parametrize(
     "playbook",
-    [path for path in sorted(PLAYBOOKS.glob("*.md")) if NUMBERED.search(path.read_text("utf-8"))],
+    [path for path in sorted(PLAYBOOKS.glob("*.md")) if whole_steps(path)],
     ids=lambda path: path.stem,
 )
 def test_the_copied_steps_of_a_shipped_playbook_pass(folder: Path, playbook: Path) -> None:
-    steps = NUMBERED.findall(playbook.read_text(encoding="utf-8"))
-    checklist(folder, *(f"- [x] {step} evidence: a.log" for step in steps))
+    checklist(folder, *(f"- [x] {step} evidence: a.log" for step in whole_steps(playbook)))
     accepted(folder, "--final", "--playbook", playbook)
 
 
@@ -235,13 +309,13 @@ def test_a_reworded_or_missing_playbook_step_is_refused(folder: Path) -> None:
     checklist(folder, *feature(s2="- [x] 2. Think about it. evidence: a.log")[:-1])
     accepted(folder)
     problems = refused(folder, "--playbook", FEATURE)
-    assert sorted(places(problems)) == ["checklist.md:3", "checklist.md:8"]
+    assert sorted(places(problems)) == ["checklist.md:13", "checklist.md:3"]
     assert any("`architect` for the shape" in problem for problem in problems)
     assert any("Run **Opening a PR**" in problem for problem in problems)
 
 
 def test_a_skip_is_refused_only_where_the_playbook_forbids_it(folder: Path) -> None:
-    fourth = NUMBERED.findall(FEATURE.read_text(encoding="utf-8"))[3]
+    fourth = whole_steps(FEATURE)[3]
     checklist(
         folder,
         *feature(
@@ -249,7 +323,7 @@ def test_a_skip_is_refused_only_where_the_playbook_forbids_it(folder: Path) -> N
             s4=f"- [-] {fourth} skip: small change",
         ),
     )
-    assert places(refused(folder, "--playbook", FEATURE)) == ["checklist.md:5"]
+    assert places(refused(folder, "--playbook", FEATURE)) == ["checklist.md:9"]
 
 
 GOOD = [f"Commit: {SHA}", "Builder: Acme one", "Reviewer: Other two", "hStack: 1.2.3"]
@@ -410,6 +484,7 @@ def test_every_problem_is_reported_at_once_and_no_file_changes(folder: Path) -> 
 
 
 def test_a_wrong_call_exits_2(folder: Path, repo: Path) -> None:
+    verdict(folder, sha=git(repo, "rev-parse", "HEAD"))
     calls: list[tuple[str | Path, ...]] = [
         (folder / "gone",),
         (folder, "--head", SHA),
