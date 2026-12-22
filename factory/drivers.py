@@ -79,7 +79,7 @@ _AGY_TOKEN = Path(".gemini/antigravity-cli/antigravity-oauth-token")
 _TOKEN_LIMIT = 65536
 _JSON_DEPTH_LIMIT = 1000
 _SYSTEM_PATH = ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
-_BUDGET_SUBTYPES = frozenset({"error_max_budget_usd", "error_max_turns"})
+_BUDGET_SUBTYPES = ("error_max_budget_usd", "error_max_turns")
 _BUDGET_RE = re.compile(r"(?i)max[_ -]?budget|budget (?:limit )?(?:exceeded|reached)")
 _PS_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"}
 _QUOTA_RE = re.compile(
@@ -87,7 +87,7 @@ _QUOTA_RE = re.compile(
     r"|quota (?:exceeded|exhausted|reached)"
     r"|(?:out of|insufficient|exceeded your(?: current)?) quota)(?![\w-]*\.\w)"
 )
-_SEVERITIES = frozenset({"blocking", "non-blocking"})
+_SEVERITIES = ("blocking", "non-blocking")
 _FINDING_KEYS = frozenset({"severity", "path", "line", "message"})
 _PLAN_COMMAND = {"name": "plan", "type": "system"}
 _TOOL_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -640,9 +640,13 @@ def _int(value: object) -> int | None:
 
 
 def _float(value: object) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, int | float):
         return None
-    return float(value)
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    return number if math.isfinite(number) else None
 
 
 def _str(value: object) -> str | None:
