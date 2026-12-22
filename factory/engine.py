@@ -1769,6 +1769,13 @@ def _build(ctx: _Run) -> RunRecord:
                     head_sha=run.head_sha,
                     detail={"gate": "builder", "passed": False, "refused_tools": list(tools)},
                 )
+                reset_worker_clone(
+                    Path(run.clone_path),
+                    ctx.cp_mirror,
+                    run.head_sha or run.base_sha,
+                    run.branch_name,
+                    toolchain_path=repo.toolchain_path,
+                )
                 return run
     detail = {"status": result.status, "denials": list(result.denials)}
     if stop is not None:
