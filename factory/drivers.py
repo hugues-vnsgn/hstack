@@ -820,7 +820,8 @@ def _claude_command(binary: str, request: BuilderRequest) -> list[str]:
         "--effort",
         request.effort,
         "--output-format",
-        "json",
+        "stream-json",
+        "--verbose",
         "--no-session-persistence",
         "--max-turns",
         str(request.max_turns),
@@ -838,18 +839,20 @@ def _claude_command(binary: str, request: BuilderRequest) -> list[str]:
     ]
 
 
-def _claude_result(stdout: str) -> dict[str, object] | None:
-    try:
-        value = json.loads(stdout)
-    except ValueError:
-        return None
-    return value if isinstance(value, dict) and value.get("type") == "result" else None
+def _parse_claude_stream(stdout: str) -> tuple[dict[str, object] | None, str]:
+    lines = [line for line in stdout.split("\n") if line.strip()]
+    events = [_json_object(line) for line in lines]
+    results = [event for event in events if event and event.get("type") == "result"]
+    plain = [line for line in lines if not line.lstrip().startswith("{")]
+    only = results[0] if len(results) == 1 and None not in events else None
+    return only, "\n".join(plain)
 
 
 def _classify_claude(
     code: int | None, stdout: str, stderr: str, duration_s: float, artifact_dir: Path
 ) -> BuilderResult:
-    data = _claude_result(stdout) if code is not None else None
+    final, plain = _parse_claude_stream(stdout)
+    data = final if code is not None else None
     denials = _denials((data or {}).get("permission_denials"), ("tool_name",))
 
     def result(
@@ -877,7 +880,7 @@ def _classify_claude(
     if code is None:
         return result("timeout", f"claude did not exit within {duration_s:.1f}s")
     if data is None:
-        output = f"{stdout}\n{stderr}"
+        output = f"{plain}\n{stderr}"
         if code != 0 and _QUOTA_RE.search(output):
             return result("blocked", f"claude quota: {_tail(output)}", quota_exhausted=True)
         detail = _tail(output)

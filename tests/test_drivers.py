@@ -510,7 +510,8 @@ def test_claude_argv_is_exact_and_brief_goes_on_stdin(
         "--effort",
         "high",
         "--output-format",
-        "json",
+        "stream-json",
+        "--verbose",
         "--no-session-persistence",
         "--max-turns",
         "12",
@@ -679,6 +680,56 @@ def test_claude_failures_are_classified(
     )
     saved = json.loads((tmp_path / "attempt" / "result.json").read_text())
     assert saved["status"] == status
+
+
+CLAUDE_EVENTS = "".join(
+    json.dumps(event, ensure_ascii=False) + "\n"
+    for event in (
+        {"type": "system", "subtype": "init", "session_id": "sess-1"},
+        {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed"}},
+        {
+            "type": "user",
+            "message": {
+                "content": [{"type": "tool_result", "content": "usage limit reached\u2028budget"}]
+            },
+        },
+    )
+)
+
+
+def test_claude_stream_is_judged_by_its_result_line(
+    tmp_path: Path, claude: Stub, home: Path
+) -> None:
+    claude.set(run={"stdout": CLAUDE_EVENTS + _claude_json() + "\n"})
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert (result.status, result.cost_usd, result.turns, result.session_id) == (
+        "done",
+        0.42,
+        7,
+        "sess-1",
+    )
+
+
+@pytest.mark.parametrize(
+    ("tail", "status"),
+    [
+        ("", "failed"),
+        (CLAUDE_EVENTS.split("\n")[-2][:-8], "failed"),
+        (f"{_claude_json()}\n{_claude_json()}\n", "failed"),
+        ("Claude AI usage limit reached\n", "blocked"),
+    ],
+)
+def test_claude_stream_without_one_result_reads_quota_only_from_plain_lines(
+    tmp_path: Path, claude: Stub, home: Path, tail: str, status: str
+) -> None:
+    claude.set(run={"stdout": CLAUDE_EVENTS + tail, "exit": 1})
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert (result.status, result.quota_exhausted) == (status, status == "blocked")
+    assert "tool_result" not in result.reason
 
 
 def test_claude_records_child_while_running(tmp_path: Path, claude: Stub, home: Path) -> None:
