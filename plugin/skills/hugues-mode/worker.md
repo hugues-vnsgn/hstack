@@ -19,7 +19,7 @@ You are working for the operator. The operator is the person this whole run work
 
 These rules are for a change that alters behavior. Any other change, such as a renamed internal function, needs neither, and no note.
 
-- **Open it once.** The builder starts the changed app or command and reaches the changed screen or path. A build or a green test run does not count. If the builder may not use a device, whoever owns it opens the app before review starts. If nobody can, name the gap, and in mobile work hold.
+- **Open it once.** The builder starts the changed app or command and reaches the changed screen or path. A build or a green test run does not count. Use the real service where that is safe, else say that the run used a fake. If the builder may not use a device, whoever owns it opens the app before review starts. If nobody can, name the gap, and in mobile work hold.
 - **List what the fake leaves out.** For each outside service that the change touches and the tests fake, say how the fake differs from the real one: delay, offline, stale reply, partial reply, duplicate, refusal. Test each difference that could affect the change, or name it as a gap.
 - Put both results in your report, and under `## Verification` in the PR.
 - **When you review,** check both, look for a difference that the list misses, and report each miss as a gap.
