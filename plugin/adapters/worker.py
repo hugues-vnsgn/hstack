@@ -314,6 +314,15 @@ def classify(p: Parsed, code: int) -> tuple:
     return "failed", "structured_output has no done or blocked status"
 
 
+def names_a_file(job_id: str) -> bool:
+    return job_id.isprintable() and Path(job_id).name == job_id
+
+
+def check_id(job_id: str) -> None:
+    if not names_a_file(job_id):
+        raise ValueError(f"id {job_id!r} must be one file name, with no path separator or line break")
+
+
 def check_job(job: object) -> Job:
     if not isinstance(job, dict):
         raise ValueError("job is not a JSON object")
@@ -323,6 +332,7 @@ def check_job(job: object) -> Job:
     blank = [key for key in REQUIRED if not isinstance(job[key], str) or not job[key]]
     if blank:
         raise ValueError("job needs a non-empty string in " + ", ".join(blank))
+    check_id(job["id"])
     if job["harness"] not in HARNESS:
         raise ValueError("unknown harness " + job["harness"])
     if job["access"] not in CLAUDE_ACCESS:
@@ -347,7 +357,8 @@ def check_job(job: object) -> Job:
 
 
 def has_output_target(raw: object) -> bool:
-    return isinstance(raw, dict) and all(isinstance(raw.get(key), str) and raw[key] for key in ("id", "out_dir"))
+    return (isinstance(raw, dict) and all(isinstance(raw.get(key), str) and raw[key] for key in ("id", "out_dir"))
+            and names_a_file(raw["id"]))
 
 
 def write_failure(raw: object, error: BaseException, started: float) -> Optional[Result]:
@@ -590,6 +601,7 @@ def check_wait_job(raw: object) -> None:
     blank = [key for key in ("id", "out_dir") if not isinstance(raw[key], str) or not raw[key]]
     if blank:
         raise ValueError("job needs a non-empty string in " + ", ".join(blank))
+    check_id(raw["id"])
     if not Path(raw["out_dir"]).is_absolute():
         raise ValueError(f"--wait needs an absolute out_dir, got {raw['out_dir']!r}: "
                          "the runner and the waiter resolve a relative one against their own cwd")
@@ -1049,7 +1061,7 @@ def help_text() -> str:
             "changed shape, and unknown-model when no quota group fits the id. Neither blocks a start."),
     }
     fields = {
-        "id": "Names the files of this run in out_dir.",
+        "id": "Names the files of this run in out_dir, so it is one file name.",
         "harness": f"{' or '.join(HARNESS)}.",
         "brief": (
             f"Path of the prompt file. Over {AGY_BRIEF_LIMIT:,} bytes, the limit on this OS, an antigravity job ends "
@@ -1072,9 +1084,8 @@ def help_text() -> str:
         "max_turns": f"Optional, default {DEFAULTS['max_turns']}. Turn limit of a claude job.",
         "allow": (
             "Optional, default none. List of allow rules added to the access level, in the harness's own syntax. For "
-            "claude, `Bash(git commit *)`: without the * a rule matches only that exact command. claude at read access "
-            "needs no rule for git status, log, diff, show or blame. For antigravity, `command(git commit)`: a command "
-            "prefix, with no *."),
+            "claude, `Bash(git commit *)`: without the * a rule matches only that exact command. claude needs no rule "
+            "for git status, log, diff or show. For antigravity, `command(git commit)`: a command prefix, with no *."),
         "plugin_dir": "Optional. Folder a claude job loads with --plugin-dir, trimmed or not.",
         "skip_quota_check": (
             "Optional, default false. An antigravity job first checks its model's quota pool. An empty bucket ends the "
@@ -1164,10 +1175,10 @@ def help_text() -> str:
 def main(argv: Optional[list] = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args in (["--help"], ["-h"]):
-        print(help_text())
+        show(help_text(), sys.stdout)
         return 0
     if len(args) == 2 and args[0] == "--check-quota":
-        print(json.dumps(check_quota(args[1]), indent=2))
+        show(json.dumps(check_quota(args[1]), indent=2), sys.stdout)
         return 0
     if len(args) == 2 and args[0] == "--wait":
         try:

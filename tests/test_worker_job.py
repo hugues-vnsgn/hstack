@@ -502,11 +502,13 @@ def test_a_bad_job_that_names_an_id_and_out_dir_ends_failed_and_starts_no_cli(
         ("[]", "not a JSON object"),
         ({"id": ...}, "missing id"),
         ({"id": 7}, "id"),
+        ({"id": "../job-1"}, "one file name"),
+        ({"id": "job-1\njob-2 done"}, "one file name"),
         ({"out_dir": ...}, "missing out_dir"),
         ({"out_dir": None}, "out_dir"),
     ],
 )
-def test_a_job_without_an_id_or_out_dir_exits_2_and_writes_nothing(
+def test_a_job_without_a_usable_id_or_out_dir_exits_2_and_writes_nothing(
     rig: WorkerRig, job: Any, message: str
 ) -> None:
     text = job if isinstance(job, str) else rig.job(**job)
@@ -514,7 +516,9 @@ def test_a_job_without_an_id_or_out_dir_exits_2_and_writes_nothing(
     assert (done.code, done.out) == (2, "")
     assert done.err.startswith("worker.py: ")
     assert message in done.err
+    assert done.err.count("\n") == 1
     assert (rig.files(), rig.calls()) == ([], [])
+    assert not list(rig.root.rglob("*.status.json"))
 
 
 def test_an_out_dir_that_is_a_file_exits_2(rig: WorkerRig) -> None:

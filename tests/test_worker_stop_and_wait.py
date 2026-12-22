@@ -281,6 +281,8 @@ def test_a_status_file_from_an_earlier_run_never_answers_for_this_one(rig: Worke
         ("[]", "not a JSON object"),
         ({"id": ...}, "missing id"),
         ({"id": 7}, "id"),
+        ({"id": "../job-1"}, "one file name"),
+        ({"id": "job-1\njob-2 done"}, "one file name"),
         ({"out_dir": ...}, "missing out_dir"),
         ({"out_dir": "out"}, "absolute out_dir"),
         ({"timeout_s": 0}, "timeout_s"),
@@ -291,6 +293,7 @@ def test_wait_on_a_job_it_cannot_follow_exits_2(rig: WorkerRig, job: Any, messag
     waited = rig.cli("--wait", rig.write_job(text))
     assert (waited.code, waited.out) == (2, "")
     assert message in waited.err
+    assert waited.err.count("\n") == 1
 
 
 def test_wait_on_a_missing_job_file_exits_2(rig: WorkerRig) -> None:
