@@ -320,7 +320,14 @@ def names_a_file(job_id: str) -> bool:
 
 def check_id(job_id: str) -> None:
     if not names_a_file(job_id):
-        raise ValueError(f"id {job_id!r} must be one file name, with no path separator or line break")
+        raise ValueError(f"id {job_id!r} must be one file name of printable characters, with no path separator")
+
+
+def read_job(path: Path) -> object:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(raw, dict):
+        raw.update({key: os.path.expanduser(raw[key]) for key in PATHS if isinstance(raw.get(key), str)})
+    return raw
 
 
 def check_job(job: object) -> Job:
@@ -996,7 +1003,7 @@ def run_file(path: str, out: Optional[object]) -> Optional[Result]:
     lock = None
     stopped = None
     try:
-        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        raw = read_job(Path(path))
         if has_output_target(raw):
             lock = acquire_lock(Path(raw["out_dir"]), raw["id"])
         result = run_job(check_job(raw), out=out)
@@ -1183,7 +1190,7 @@ def main(argv: Optional[list] = None) -> int:
     if len(args) == 2 and args[0] == "--wait":
         try:
             job_path = Path(args[1])
-            raw = json.loads(job_path.read_text(encoding="utf-8"))
+            raw = read_job(job_path)
             job_mtime = job_path.stat().st_mtime
             check_wait_job(raw)
         except (OSError, ValueError) as error:

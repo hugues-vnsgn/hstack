@@ -67,6 +67,19 @@ def test_a_claude_job_passes_its_allow_rules_turns_and_plugin_dir(rig: WorkerRig
     assert edit["--allowedTools"] == rule
 
 
+def test_a_job_and_its_wait_read_a_tilde_as_the_home_folder(rig: WorkerRig) -> None:
+    paths = {"brief": "brief.md", "cwd": "ws", "schema_path": "schema.json", "out_dir": "out"}
+    fields = {key: f"~/{name}" for key, name in {**paths, "plugin_dir": "plugin"}.items()}
+    rig.plan(claude_result())
+    path = rig.write_job(rig.job(**fields))
+    done, waited = rig.cli(path), rig.cli("--wait", path)
+    assert (done.code, done.err) == (0, "")
+    assert waited == done
+    assert rig.status()["state"] == "done"
+    [call] = rig.calls()
+    assert options(call["argv"])["--plugin-dir"] == str(rig.root / "plugin")
+
+
 @pytest.mark.parametrize(
     ("harness", "flag", "name"),
     [("antigravity", "--json-schema", "schema.json"), ("claude", "--plugin-dir", "plugin")],
