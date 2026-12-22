@@ -14,7 +14,8 @@ venv_key=$(pwd -P | cksum | awk '{print $1}')
 export UV_PROJECT_ENVIRONMENT="${UV_PROJECT_ENVIRONMENT:-${XDG_CACHE_HOME:-$HOME/.cache}/hstack-factory-venv-$venv_key}"
 run uv run --locked --group dev ruff check factory tests
 run uv run --locked --group dev mypy --strict factory tests
-run uv run --locked --group dev pytest tests
+# One worker per core, at most 6, because several checkouts run this at once on one machine.
+run uv run --locked --group dev pytest tests -n auto --maxprocesses 6 --dist worksteal
 if [ -n "$failed" ]; then
   echo "FAILED:$failed" >&2
   exit 1
