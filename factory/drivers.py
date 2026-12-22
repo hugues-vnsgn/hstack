@@ -11,11 +11,8 @@ import subprocess
 import tempfile
 import threading
 import time
-from bisect import bisect_left, bisect_right
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
-from functools import partial
-from itertools import accumulate
 from pathlib import Path
 from types import MappingProxyType
 from typing import IO, Any, Literal, Protocol
@@ -95,7 +92,7 @@ _FINDING_KEYS = frozenset({"severity", "path", "line", "message"})
 _PLAN_COMMAND = {"name": "plan", "type": "system"}
 _TOOL_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _PATH_KEYS = ("file_path", "path", "Path")
-_ODD = re.compile(r"[\x00\ud800-\udfff\ufffd]")
+_ODD = re.compile(r"[\x00\ud800-\udfff]")
 # The same characters as JSON escapes. Group 1 is what stays: an escaped backslash or a whole emoji.
 _ODD_ESCAPE = re.compile(
     r"(\\\\|\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2})"
@@ -213,56 +210,53 @@ def _masked(prefix: str, value: str) -> str:
     return f"{prefix}{quote}{_MASK}{quote}"
 
 
-Edit = tuple[int, int, str]
-
-
-def _value_edits(pattern: re.Pattern[str], text: str) -> Iterator[Edit]:
+def _mask_values(pattern: re.Pattern[str], text: str) -> str:
     values = _Values(text)
+    parts: list[str] = []
+    pos = 0
     matches = pattern.finditer(text)
     while (match := next(matches, None)) is not None:
-        value, end = match[1], match.end()
+        prefix, value = match.groups()
+        parts += (text[pos : match.start()], _masked(prefix, value))
+        pos = match.end()
         if value in ("{", "[") or (value[0] in "{[" and not _paired(value)):
-            end = values.end(match.start(1))
-            matches = pattern.finditer(text, end)
-        yield match.start(), end, _masked(text[match.start() : match.start(1)], value)
+            pos = values.end(match.start(2))
+            matches = pattern.finditer(text, pos)
+    return "".join(parts) + text[pos:]
 
 
-_NAMED = (
-    r"(?:token|secret|password|passwd|api[_-]?key"
-    r"|access[_-]?key|client[_-]?secret|authorization)\b(?:\\\"|[\"'])?\s*[:=]\s*"
-    rf"{_UNMASKED}{_SECRET_VALUE}"
-)
-_TOKEN = (
-    r"gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|sk-[A-Za-z0-9_-]{8,}"
-    r"|AIza[0-9A-Za-z_-]{10,}|AKIA[0-9A-Z]{8,}|xox[baprs]-[A-Za-z0-9-]{8,}"
-)
-_BEARER = r"(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"
-_KEY_BLOCK = re.compile(
-    r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.DOTALL
-)
-_URL_LOGIN = re.compile(r"(://)[^/\s:@]+:[^/\s@]+@")
-_FLAG = re.compile(
-    r"(?i)--(?:[a-z0-9]+-)*(?:token|secret|password|passwd|api-key)\b(?:=|\s+)"
-    rf"{_UNMASKED}{_SECRET_VALUE}"
-)
-# Each row is a pattern, its form for text without odd characters, and the mask, or None for a
-# value. The second form needs no word boundary, because an odd character can stand there. Its JSON
-# web token takes the dots loosely, so that one long run is read only once.
-_SECRETS: tuple[tuple[re.Pattern[str], re.Pattern[str], str | None], ...] = (
-    (_KEY_BLOCK, _KEY_BLOCK, _MASK),
-    (_URL_LOGIN, _URL_LOGIN, rf"\1{_MASK}@"),
-    (re.compile(rf"(?i)\b{_BEARER}"), re.compile(rf"(?i){_BEARER}"), rf"\1 {_MASK}"),
-    (
-        re.compile(rf"(?i)\b(?:[a-z0-9_]*[_-])?{_NAMED}"),
-        re.compile(rf"(?i){_NAMED}"),
-        None,
-    ),
-    (_FLAG, _FLAG, None),
+_Replacement = str | Callable[[re.Pattern[str], str], str]
+_SECRET_PATTERNS: tuple[tuple[re.Pattern[str], _Replacement], ...] = (
     (
         re.compile(
-            rf"\b(?:{_TOKEN}|eyJ[A-Za-z0-9_-]{{8,}}\.[A-Za-z0-9_-]{{8,}}(?:\.[A-Za-z0-9_-]+)?)"
+            r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)",
+            re.DOTALL,
         ),
-        re.compile(rf"{_TOKEN}|eyJ[A-Za-z0-9_.-]{{8,}}"),
+        _MASK,
+    ),
+    (re.compile(r"(://)[^/\s:@]+:[^/\s@]+@"), rf"\1{_MASK}@"),
+    (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"), rf"\1 {_MASK}"),
+    (
+        re.compile(
+            r"(?i)(\b(?:[a-z0-9_]*[_-])?(?:token|secret|password|passwd|api[_-]?key"
+            r"|access[_-]?key|client[_-]?secret|authorization)\b(?:\\\"|[\"'])?\s*[:=]\s*)"
+            rf"{_UNMASKED}{_SECRET_VALUE}"
+        ),
+        _mask_values,
+    ),
+    (
+        re.compile(
+            r"(?i)(--(?:[a-z0-9]+-)*(?:token|secret|password|passwd|api-key)\b(?:=|\s+))"
+            rf"{_UNMASKED}{_SECRET_VALUE}"
+        ),
+        _mask_values,
+    ),
+    (
+        re.compile(
+            r"\b(?:gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|sk-[A-Za-z0-9_-]{8,}"
+            r"|AIza[0-9A-Za-z_-]{10,}|AKIA[0-9A-Z]{8,}|xox[baprs]-[A-Za-z0-9-]{8,}"
+            r"|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+)?)"
+        ),
         _MASK,
     ),
 )
@@ -369,42 +363,24 @@ def replace_odd(text: str) -> str:
     return _ODD.sub("\ufffd", text)
 
 
-def edits_across_odd(text: str, find: Callable[[str], Iterable[Edit]]) -> Iterator[Edit]:
-    """Yield what `find` sees only when the odd characters in the middle of it are gone."""
-    pieces = _ODD.split(text)
-    gaps = list(accumulate(map(len, pieces[:-1])))
-    for start, end, new in find("".join(pieces)):
-        before, after = bisect_right(gaps, start), bisect_left(gaps, end)
-        if before < after:
-            yield start + before, end + after, new
-
-
-def apply_edits(text: str, edits: Iterable[Edit]) -> str:
-    parts: list[str] = []
-    pos = 0
-    for start, end, new in sorted(edits):
-        if start >= pos:
-            parts += (text[pos:start], new)
-        pos = max(pos, end)
-    return "".join(parts) + text[pos:]
-
-
-def _secret_edits(pattern: re.Pattern[str], mask: str | None, text: str) -> Iterator[Edit]:
-    if mask is None:
-        yield from _value_edits(pattern, text)
-        return
-    for match in pattern.finditer(text):
-        yield match.start(), match.end(), match.expand(mask)
+def _mask(text: str) -> str:
+    for pattern, replacement in _SECRET_PATTERNS:
+        if isinstance(replacement, str):
+            text = pattern.sub(replacement, text)
+        else:
+            text = replacement(pattern, text)
+    return text
 
 
 def redact_secrets(text: str) -> str:
-    odd = _ODD.search(text) is not None
-    for pattern, across, mask in _SECRETS:
-        edits = list(_secret_edits(pattern, mask, text))
-        if odd:
-            edits += edits_across_odd(text, partial(_secret_edits, across, mask))
-        text = apply_edits(text, edits)
-    return text
+    text = replace_odd(text)
+    masked = _mask(text)
+    joined = text.replace("\ufffd", "")
+    if joined == text:
+        return masked
+    # An odd character can split a secret. When only the joined text shows it whole, hide it all.
+    seen = _mask(joined)
+    return masked if seen in (joined, masked.replace("\ufffd", "")) else _MASK
 
 
 def _write_atomic(path: Path, data: str | bytes) -> None:

@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 from typing import Literal, overload
 
 from factory.config import SLUG, default_hstack_home
-from factory.drivers import redact_secrets, replace_odd
+from factory.drivers import redact_secrets
 from factory.gates import expand_env, run_process_group
 from factory.types import RepoConfig, SetupConfig
 
@@ -165,7 +165,6 @@ def _run_git(
 
 
 def _tail(output: str, token: str | None = None) -> str:
-    output = replace_odd(output)
     if token:
         output = output.replace(token, "[REDACTED]")
     return redact_secrets(output).strip()[-_TAIL_CHARS:]

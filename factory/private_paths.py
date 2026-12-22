@@ -1,10 +1,8 @@
 import os
 import re
-from collections.abc import Iterator
 from pathlib import Path
 
 from factory.config import default_hstack_home
-from factory.drivers import Edit, apply_edits, edits_across_odd
 
 # A web address or a path after a placeholder, such as `<repo>/tmp/x`, is never a local path.
 _KEEP = r"""(?P<keep>(?:(?i:https?)://|<[\w.-]+>/)[^\s"'`<>()\[\]{}|,;*]*)"""
@@ -46,12 +44,16 @@ def hide_private_paths(text: str, hstack_home: Path | None = None) -> str:
     )
     pattern = re.compile(rf"{_KEEP}|(?:{private}){_REST}")
 
-    def edits(seen: str) -> Iterator[Edit]:
-        for match in pattern.finditer(seen):
-            if match["keep"] is None:
-                yield match.start(), match.end(), "[path]"
+    def hide(seen: str) -> str:
+        return pattern.sub(lambda match: match["keep"] or "[path]", seen)
 
-    return apply_edits(text, [*edits(text), *edits_across_odd(text, edits)])
+    hidden = hide(text)
+    if "\ufffd" not in hidden:
+        return hidden
+    # An odd character can split a path.
+    joined = hidden.replace("\ufffd", "")
+    again = hide(joined)
+    return hidden if again == joined else again
 
 
 def _spellings(path: Path) -> list[str]:

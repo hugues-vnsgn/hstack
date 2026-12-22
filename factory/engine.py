@@ -2340,7 +2340,7 @@ def _finding_line(finding: VerifierFinding) -> str:
 
 
 def _clean(text: str) -> str:
-    lines = redact_secrets(replace_odd(text)).splitlines()
+    lines = redact_secrets(text).splitlines()
     return "\n".join(line for line in lines if not _CO_AUTHORED.match(line))
 
 
@@ -2365,7 +2365,7 @@ def _base_failures_section(base_failures: Sequence[AllowedBaseFailure]) -> list[
     ]
     for failure in base_failures:
         command = _inline_code(_one_line(failure.command))
-        tail = redact_secrets(replace_odd(failure.output_tail)).strip() or "(no output)"
+        tail = redact_secrets(failure.output_tail).strip() or "(no output)"
         lines += [
             "",
             f"### {command}",

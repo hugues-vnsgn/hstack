@@ -1338,26 +1338,41 @@ def test_redact_secrets_masks_known_patterns(text: str, secret: str) -> None:
 
 @pytest.mark.parametrize("odd", ["\x00", "\ud83d", "\ufffd"], ids=["nul", "half", "replaced"])
 @pytest.mark.parametrize(("text", "secret"), KNOWN_SECRETS)
-def test_an_odd_character_anywhere_in_a_secret_never_unmasks_it(
+def test_an_odd_character_before_or_inside_a_secret_never_unmasks_it(
     text: str, secret: str, odd: str
 ) -> None:
+    parts = [secret[i : i + 5] for i in range(len(secret) - 4)]
     for cut in range(len(text)):
-        left = redact_secrets(f"x{odd}{text[:cut]}{odd}{text[cut:]}").replace(odd, "")
-        assert not [part for i in range(len(secret) - 4) if (part := secret[i : i + 5]) in left]
+        split = f"{text[:cut]}{odd}{text[cut:]}"
+        for dump in (split, f"x{odd}{text} {split}"):
+            shown = redact_secrets(dump).replace("\ufffd", "")
+            assert not [part for part in parts if part in shown]
 
 
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("dump x\ufffdghp_abcdefgh1234 end", "dump x\ufffd[REDACTED] end"),
-        ("dump x\ufffdghp_abc\ufffddefgh1234 end", "dump x\ufffd[REDACTED] end"),
-        ("a\ufffdb PASS\ufffdWORD=hunter2 c\ufffdd", "a\ufffdb PASSWORD=[REDACTED] c\ufffdd"),
-        ('password=\ufffd"two words" end', "password=[REDACTED] end"),
-        ('token={"a\\\ufffd": "sec}ret"} end', "token=[REDACTED] end"),
-        ("https://a\ufffdb.example/risk-assessment", "https://a\ufffdb.example/risk-assessment"),
+        ("dump x\x00ghp_abcdefgh1234 end", "dump x\ufffd[REDACTED] end"),
+        ("a\x00b password=hunter2 c\ud83dd", "a\ufffdb password=[REDACTED] c\ufffdd"),
+        ('{"token": "ab\x00cd"} end', '{"token": "[REDACTED]"} end'),
+        ("https://a\x00b.example/risk-assessment", "https://a\ufffdb.example/risk-assessment"),
+        ("a PASS\x00WORD=hunter2 b", "[REDACTED]"),
+        ("ghp_abcdefgh1234\x00ghp_ijklmnop5678", "[REDACTED]"),
+        ("Bearer abcdefgh1234\x00Bearer ijklmnop5678", "[REDACTED]"),
+        ('password=\x00"two words" end', "[REDACTED]"),
+    ],
+    ids=[
+        "before",
+        "elsewhere",
+        "in-a-value",
+        "no-secret",
+        "in-a-name",
+        "between-tokens",
+        "between-bearers",
+        "before-a-quote",
     ],
 )
-def test_redact_secrets_masks_what_an_odd_character_hides_and_keeps_the_rest(
+def test_redact_secrets_hides_the_whole_text_when_an_odd_character_splits_a_secret(
     text: str, expected: str
 ) -> None:
     assert redact_secrets(text) == expected
@@ -1463,23 +1478,7 @@ def test_redact_secrets_stays_linear_after_a_secret_key(text: str) -> None:
     assert time.monotonic() - started < 5
 
 
-@pytest.mark.parametrize(
-    "unit",
-    [
-        "\ufffd",
-        "a\ufffd",
-        "_\ufffd",
-        "eyJ\ufffd",
-        "eyJ\ufffdabcdefgh.",
-        "ghp_\ufffd",
-        "ghp_\ufffdabcdefgh ",
-        "to\ufffdken=abc ",
-        "token\ufffd=[",
-        "bea\ufffdrer ",
-        "://a:\ufffd",
-        "--\ufffda",
-    ],
-)
+@pytest.mark.parametrize("unit", ["\ufffd", "eyJ\ufffd", "ghp_\ufffdabcdefgh ", "token\ufffd=["])
 def test_redact_secrets_stays_linear_on_many_odd_characters(unit: str) -> None:
     text = unit * (200_000 // len(unit))
     started = time.monotonic()

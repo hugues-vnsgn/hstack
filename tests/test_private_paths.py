@@ -265,7 +265,7 @@ def test_an_odd_character_does_not_show_a_private_path_in_the_draft(rig: Rig) ->
     )
     record = run(rig, write_spec(rig), finding)
     _, body = rig.store.load_pr_draft(record.run_id)
-    assert "  - [nit] `[path]:3` x\ufffd[path], https://a.example/\ufffdc" in body
+    assert "  - [nit] `[path]:3` x[path], https://a.example/c" in body
 
 
 def test_an_override_reason_shows_a_placeholder_in_the_draft(rig: Rig) -> None:
