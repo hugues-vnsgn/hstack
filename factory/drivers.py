@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
-from typing import IO, Literal, Protocol
+from typing import IO, Any, Literal, Protocol
 
 from factory.sandbox import build_worker_profile, sandbox_argv
 from factory.types import (
@@ -77,8 +77,9 @@ _AGY_QUOTA_GROUPS: Mapping[Vendor, str] = MappingProxyType(
 _AGY_BUILDER_SETTINGS_JSON = '{"permissions":{"deny":["command(*)"]}}'
 _AGY_TOKEN = Path(".gemini/antigravity-cli/antigravity-oauth-token")
 _TOKEN_LIMIT = 65536
+_JSON_DEPTH_LIMIT = 1000
 _SYSTEM_PATH = ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
-_BUDGET_SUBTYPES = frozenset({"error_max_budget_usd", "error_max_turns"})
+_BUDGET_SUBTYPES = ("error_max_budget_usd", "error_max_turns")
 _BUDGET_RE = re.compile(r"(?i)max[_ -]?budget|budget (?:limit )?(?:exceeded|reached)")
 _PS_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"}
 _QUOTA_RE = re.compile(
@@ -86,7 +87,7 @@ _QUOTA_RE = re.compile(
     r"|quota (?:exceeded|exhausted|reached)"
     r"|(?:out of|insufficient|exceeded your(?: current)?) quota)(?![\w-]*\.\w)"
 )
-_SEVERITIES = frozenset({"blocking", "non-blocking"})
+_SEVERITIES = ("blocking", "non-blocking")
 _FINDING_KEYS = frozenset({"severity", "path", "line", "message"})
 _PLAN_COMMAND = {"name": "plan", "type": "system"}
 _TOOL_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -439,10 +440,36 @@ def _stop_signals() -> Iterator[None]:
             signal.signal(signum, signal.SIG_DFL)
 
 
+# Python 3.14 and later parse JSON too deep for str() or json.dumps() to print.
+def _refuse_deep(value: object) -> None:
+    level = [value]
+    for _ in range(_JSON_DEPTH_LIMIT):
+        level = [
+            child
+            for item in level
+            if isinstance(item, dict | list)
+            for child in (item.values() if isinstance(item, dict) else item)
+        ]
+        if not level:
+            return
+    raise ValueError("JSON is nested too deeply")
+
+
+def parse_json(
+    text: str | bytes, object_pairs_hook: Callable[[list[tuple[str, Any]]], Any] | None = None
+) -> Any:
+    try:
+        value = json.loads(text, object_pairs_hook=object_pairs_hook)
+    except RecursionError:
+        raise ValueError("JSON is nested too deeply") from None
+    _refuse_deep(value)
+    return value
+
+
 def _json_object(line: str | bytes) -> dict[str, object] | None:
     try:
-        value = json.loads(line)
-    except (ValueError, RecursionError):
+        value = parse_json(line)
+    except ValueError:
         return None
     return value if isinstance(value, dict) else None
 
@@ -608,7 +635,8 @@ def _json_objects(text: str) -> list[dict[str, object]]:
             continue
         try:
             value, index = decoder.raw_decode(text, index)
-        except ValueError:
+            _refuse_deep(value)
+        except (ValueError, RecursionError):
             newline = text.find("\n", index)
             index = len(text) if newline < 0 else newline + 1
             continue
@@ -622,9 +650,13 @@ def _int(value: object) -> int | None:
 
 
 def _float(value: object) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, int | float):
         return None
-    return float(value)
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    return number if math.isfinite(number) else None
 
 
 def _str(value: object) -> str | None:
@@ -703,7 +735,7 @@ def _refreshed_token(home: Path) -> bytes | None:
 
 def _is_json_object(data: bytes) -> bool:
     try:
-        return isinstance(json.loads(data.decode("utf-8")), dict)
+        return isinstance(parse_json(data.decode("utf-8")), dict)
     except (UnicodeDecodeError, ValueError):
         return False
 

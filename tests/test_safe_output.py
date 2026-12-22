@@ -8,7 +8,18 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from rig import GITHUB_URL, PR_URL, REAL_GIT, TOKEN, Forge, commit_all, git, make_forge, write
+from rig import (
+    GITHUB_URL,
+    PR_URL,
+    REAL_GIT,
+    TOKEN,
+    TOO_DEEP,
+    Forge,
+    commit_all,
+    git,
+    make_forge,
+    write,
+)
 
 from factory.clone import CloneError, push_branch
 from factory.safe_output import (
@@ -562,6 +573,12 @@ def test_inspect_pr_and_check_pr_checks_enforce_clean_env_and_redaction(
         check_pr_checks("acme/widgets", 42, OPAQUE_TOKEN, toolchain_path=site.forge.toolchain)
     assert OPAQUE_TOKEN[-KEPT:] not in str(caught.value)
     assert "[REDACTED]" in str(caught.value)
+
+
+def test_inspect_pr_refuses_json_nested_too_deeply(site: Site) -> None:
+    site.forge.plan(pr_view={"stdout": f'{{"number":{TOO_DEEP}}}'})
+    with pytest.raises(SafeOutputError, match="malformed JSON"):
+        inspect_pr("acme/widgets", 42, TOKEN, toolchain_path=site.forge.toolchain)
 
 
 def test_merge_pr_happy_path_idempotent_merged_closed_checks_and_drift(site: Site) -> None:

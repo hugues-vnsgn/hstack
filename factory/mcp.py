@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import BinaryIO, TextIO
 
 from factory.board import EVENT_PAGE, board, events_since, pid_alive, run_detail
-from factory.drivers import redact_secrets
+from factory.drivers import parse_json, redact_secrets
 from factory.store import SqliteRunStore, StoreError
 
 MODERN = "2026-07-28"
@@ -79,8 +79,8 @@ def serve(store: SqliteRunStore, server_version: str, stdin: BinaryIO, stdout: T
 
 def _reply(store: SqliteRunStore, server_version: str, line: bytes) -> dict[str, object] | None:
     try:
-        message = json.loads(line)
-    except (ValueError, RecursionError):
+        message = parse_json(line)
+    except ValueError:
         return {"id": None, "error": _RpcError(_PARSE_ERROR, "not valid JSON").error}
     match message:
         case {"jsonrpc": "2.0", "method": str(method), "id": str() | int() as request_id} if (

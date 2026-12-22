@@ -33,6 +33,8 @@ TOKEN = "gho_RigToken0123456789abcdefXYZ"
 GITHUB_URL = "https://github.com/acme/widgets.git"
 PR_URL = "https://github.com/acme/widgets/pull/42"
 REAL_GIT = shutil.which("git") or "/usr/bin/git"
+# Python 3.13 cannot parse this depth. Python 3.14 and 3.15 can.
+TOO_DEEP = '{"a":' * 50_000 + "1" + "}" * 50_000
 
 FAKE_GH = Path(__file__).with_name("fake_gh.py")
 GH_STUB = """#!/bin/sh

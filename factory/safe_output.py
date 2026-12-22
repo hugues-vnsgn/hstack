@@ -1,4 +1,3 @@
-import json
 import os
 import re
 import shutil
@@ -14,7 +13,7 @@ from factory.clone import (
     read_origin_url,
     require_branch,
 )
-from factory.drivers import redact_secrets
+from factory.drivers import parse_json, redact_secrets
 from factory.private_paths import hide_private_paths
 from factory.store import pr_draft_problem
 from factory.types import (
@@ -570,7 +569,7 @@ def _require_token(token: str) -> str:
 def _parse_gh_json(stdout: bytes, what: str, token: str) -> object:
     text = stdout.decode("utf-8", errors="replace")
     try:
-        return json.loads(text)
+        return parse_json(text)
     except ValueError:
         raise SafeOutputError(
             f"{what} returned malformed JSON: {_scrub(text, token).strip()[-_TAIL_CHARS:]}"

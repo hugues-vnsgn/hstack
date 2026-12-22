@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from rig import TOO_DEEP
 
 from factory import drivers as drivers_module
 from factory import sandbox as sandbox_module
@@ -546,6 +547,7 @@ def test_claude_brief_larger_than_a_pipe_buffer_arrives_whole(
     [
         ({"total_cost_usd": float("nan")}, None, 7),
         ({"total_cost_usd": -0.5, "num_turns": -2}, None, None),
+        ({"total_cost_usd": 10**400}, None, 7),
         ({"total_cost_usd": 0, "num_turns": 0}, 0.0, 0),
     ],
 )
@@ -643,6 +645,7 @@ def test_claude_denials_on_clean_exit_still_return_done(
         ({"stdout": _claude_json(), "exit": 2}, "failed", False, False),
         ({"stdout": _claude_json(is_error=True, result="boom")}, "failed", False, False),
         ({"stdout": _claude_json(subtype="error_during_execution")}, "failed", False, False),
+        ({"stdout": _claude_json(subtype=["success"])}, "failed", False, False),
         ({"stdout": _claude_json() + " trailing"}, "failed", False, False),
         ({"stdout": "warming up\n" + _claude_json()}, "failed", False, False),
         ({"stdout": _claude_json(permission_denials="Bash")}, "failed", False, False),
@@ -730,6 +733,35 @@ def test_claude_stream_without_one_result_reads_quota_only_from_plain_lines(
     )
     assert (result.status, result.quota_exhausted) == (status, status == "blocked")
     assert "tool_result" not in result.reason
+
+
+NEVER_CLOSED = '{"a":' * 100_000
+
+
+def _with_too_deep(text: str) -> str:
+    return text.replace('"TOO_DEEP"', TOO_DEEP)
+
+
+@pytest.mark.parametrize(
+    "stdout",
+    [
+        NEVER_CLOSED,
+        _with_too_deep(_claude_json(is_error=True, result="TOO_DEEP")),
+        _with_too_deep(_claude_json(permission_denials=["TOO_DEEP"])),
+    ],
+    ids=["never-closed", "in-the-result", "in-a-denial"],
+)
+def test_claude_output_nested_too_deeply_is_a_failed_attempt(
+    tmp_path: Path, claude: Stub, home: Path, stdout: str
+) -> None:
+    claude.set(run={"stdout": stdout})
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert result.status == "failed"
+    assert "claude exited 0 without one result object" in result.reason
+    saved = json.loads((tmp_path / "attempt" / "result.json").read_text())
+    assert (saved["status"], saved["reason"]) == ("failed", result.reason)
 
 
 def test_claude_records_child_while_running(tmp_path: Path, claude: Stub, home: Path) -> None:
@@ -973,6 +1005,11 @@ def test_agy_exhausted_quota_blocks_before_running(
     [
         {"exit": 1, "stderr": "not logged in"},
         {"stdout": "garbage"},
+        {"stdout": NEVER_CLOSED},
+        _usage({"gemini-5h": 10**400}),
+        {"stdout": _with_too_deep(json.dumps({"command": {"data": {"groups": [
+            {"name": "Gemini Models", "buckets": [{"id": "TOO_DEEP", "remaining_fraction": 0}]}
+        ]}}}))},
         {"stdout": json.dumps({"command": {"data": {"groups": []}}})},
         {"stdout": json.dumps({"command": {"data": {"groups": [
             {"name": "Gemini Models", "buckets": [{"id": "g", "remaining_fraction": False}]}
@@ -1011,6 +1048,7 @@ def _failing(**fields: Any) -> dict[str, Any]:
         {"stdout": _agy_stream(_agy_result(_failing(line="3")))},
         {"stdout": _agy_stream(_agy_result(_failing(path=3)))},
         {"stdout": _agy_stream(_agy_result(_failing(severity="major")))},
+        {"stdout": _agy_stream(_agy_result(_failing(severity=["blocking"])))},
         {"stdout": _agy_stream(_agy_result(_failing(extra="x")))},
         {"stdout": _agy_stream(
             _agy_result({"verdict": "FAIL", "findings": [{"severity": "blocking", "path": "a"}]})
@@ -1038,6 +1076,33 @@ def test_agy_bad_output_fails_closed(
     agy.set(run=run)
     result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
     assert (result.status, result.verdict, result.findings) == ("failed", None, ())
+
+
+@pytest.mark.parametrize(
+    ("stdout", "reason"),
+    [
+        (NEVER_CLOSED, "agy exited 0 without JSON"),
+        (
+            _with_too_deep(_agy_stream(_agy_result(PASS, status="ERROR", error="TOO_DEEP"))),
+            "agy stream ended without a result event",
+        ),
+        (
+            _with_too_deep(_agy_stream(_agy_result(PASS, denied_actions=["TOO_DEEP"]))),
+            "agy stream ended without a result event",
+        ),
+    ],
+    ids=["never-closed", "in-the-error", "in-a-denial"],
+)
+def test_agy_output_nested_too_deeply_is_a_failed_attempt(
+    tmp_path: Path, agy: Stub, home: Path, stdout: str, reason: str
+) -> None:
+    agy.set(run={"stdout": stdout}, usage=_usage({"gemini-5h": 1.0}, {"claude-5h": 1.0}))
+    built = AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    reviewed = _run_agy(tmp_path, agy, home)
+    assert (built.status, reviewed.status, reviewed.verdict) == ("failed", "failed", None)
+    assert reason in built.reason and reason in reviewed.reason
 
 
 def test_agy_quota_error_during_run_blocks(tmp_path: Path, agy: Stub, home: Path) -> None:
@@ -2051,6 +2116,7 @@ def test_agy_refresh_during_the_quota_check_survives_a_failed_run(
         ({"writes": [[f"$HOME/{AGY_TOKEN}", ""]]}, TOKEN),
         ({"writes": _refresh('{"access_token": "trunc')}, TOKEN),
         ({"writes": _refresh('["access_token"]')}, TOKEN),
+        ({"writes": _refresh('{"a":' * 10_000 + "1" + "}" * 10_000)}, TOKEN),
         ({"links": [[f"$HOME/{AGY_TOKEN}", "{secret}"]]}, TOKEN),
         ({"hardlinks": [[f"$HOME/{AGY_TOKEN}", "{secret}"]]}, TOKEN),
         ({"writes": _refresh(json.dumps({"a": "x" * 65528}))}, TOKEN),
@@ -2063,6 +2129,7 @@ def test_agy_refresh_during_the_quota_check_survives_a_failed_run(
         "emptied",
         "not-json",
         "json-array",
+        "nested-too-deeply",
         "symlinked",
         "hardlinked",
         "oversized",
