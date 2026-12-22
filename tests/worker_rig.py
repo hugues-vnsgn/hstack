@@ -1,10 +1,12 @@
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -97,6 +99,20 @@ def options(argv: list[str]) -> dict[str, str | None]:
             following = argv[index + 1 : index + 2]
             found[arg] = following[0] if following and not following[0].startswith("-") else None
     return found
+
+
+@cache
+def help_text() -> str:
+    argv = [sys.executable, "-B", str(WORKER), "--help"]
+    return subprocess.run(argv, capture_output=True, encoding="utf-8", check=True).stdout
+
+
+def help_rows(section: str) -> dict[str, str]:
+    """The names a section of `worker.py --help` lists, each with its description."""
+    _, found, rest = help_text().partition(f"\n{section}")
+    assert found, f"--help has no section {section}"
+    rows = re.findall(r"^  (\S+) +(.+(?:\n {4,}.+)*)", rest.split("\n\n")[0], re.M)
+    return {name: " ".join(text.split()) for name, text in rows}
 
 
 def alive(pid: int) -> bool:
@@ -218,7 +234,10 @@ class WorkerRig:
         return self.status(job["id"])
 
     def status(self, job_id: str = "job-1") -> dict[str, Any]:
+        """The status file, whose keys and state `worker.py --help` must describe."""
         status: dict[str, Any] = json.loads((self.out_dir / f"{job_id}.status.json").read_text())
+        assert status.keys() <= help_rows("Status file").keys()
+        assert status["state"] in help_rows("States")
         return status
 
     def files(self) -> list[str]:

@@ -18,6 +18,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import textwrap
 import threading
 import time
 from typing import Callable, NamedTuple, Optional, TypedDict
@@ -26,6 +27,7 @@ STATES = ("done", "blocked", "denied", "failed", "timeout")
 EFFORTS = ("low", "medium", "high", "xhigh")
 REQUIRED = ("id", "harness", "brief", "cwd", "model", "effort", "access", "schema_path", "out_dir")
 FLAGS = ("trim_claude", "skip_quota_check")
+DEFAULTS = {"timeout_s": 600, "max_turns": 12}
 GRACE_S = 30
 DRAIN_S = 2
 POLL_S = 1
@@ -36,6 +38,7 @@ CHILD_START_SLACK_S = 2
 EMPTY_MCP = '{"mcpServers":{}}'
 AGY_BRIEF_LIMIT = 128_000 if os.name == "posix" else 24_000
 EDIT_ACCESS = ("edit", "owner-approved")
+PANE_HOLD = "This pane stays open so you can read the run. Press Enter to close it."
 NEW_PROCESS_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200)
 STOP_SIGNALS = tuple(getattr(signal, name) for name in ("SIGTERM", "SIGHUP", "SIGINT") if hasattr(signal, name))
 QUOTA_GROUPS = (("gemini-", "Gemini Models"), ("claude-", "Claude and GPT models"), ("gpt-", "Claude and GPT models"))
@@ -327,7 +330,7 @@ def check_job(job: object) -> Job:
         raise ValueError("unknown effort " + job["effort"])
     if model_effort(job["model"]) not in (None, job["effort"]):
         raise ValueError(f"model {job['model']} does not run at effort {job['effort']}")
-    job = {"timeout_s": 600, "max_turns": 12, **job, "allow": [] if job.get("allow") is None else job["allow"]}
+    job = {**DEFAULTS, **job, "allow": [] if job.get("allow") is None else job["allow"]}
     if isinstance(job["timeout_s"], bool) or not isinstance(job["timeout_s"], (int, float)) or job["timeout_s"] <= 0:
         raise ValueError("timeout_s must be a positive number")
     if isinstance(job["max_turns"], bool) or not isinstance(job["max_turns"], int) or job["max_turns"] <= 0:
@@ -589,7 +592,7 @@ def check_wait_job(raw: object) -> None:
     if not Path(raw["out_dir"]).is_absolute():
         raise ValueError(f"--wait needs an absolute out_dir, got {raw['out_dir']!r}: "
                          "the runner and the waiter resolve a relative one against their own cwd")
-    timeout_s = raw.get("timeout_s", 600)
+    timeout_s = raw.get("timeout_s", DEFAULTS["timeout_s"])
     if isinstance(timeout_s, bool) or not isinstance(timeout_s, (int, float)) or timeout_s <= 0:
         raise ValueError("timeout_s must be a positive number")
 
@@ -791,7 +794,7 @@ def is_tty(stream: object) -> bool:
 def hold_pane() -> None:
     try:
         if is_tty(sys.stdin):
-            print("This pane stays open so you can read the run. Press Enter to close it.", flush=True)
+            print(PANE_HOLD, flush=True)
             try:
                 sys.stdin.readline()
             except (EOFError, OSError):
@@ -993,8 +996,153 @@ def run_file(path: str, out: Optional[object]) -> Optional[Result]:
     return result
 
 
+def help_section(title: str, names: object, about: dict, note: str = "") -> str:
+    names = list(names)
+    width = max(len(name) for name in names) + 4
+    rows = [textwrap.fill(about[name], 100, initial_indent=f"  {name}".ljust(width), subsequent_indent=" " * width,
+                          break_long_words=False, break_on_hyphens=False) for name in names]
+    return "\n".join([title, *([textwrap.fill(note, 100)] if note else []), *rows])
+
+
+def access_flags(access: str) -> str:
+    flags, tools = CLAUDE_ACCESS[access]
+    claude = [*flags, *(["--allowedTools", ",".join(tools)] if tools else [])]
+    return f"claude: {' '.join(claude)}; antigravity: {' '.join(AGY_ACCESS[access])}."
+
+
+def help_text() -> str:
+    edits = " or ".join(EDIT_ACCESS)
+    commands = {
+        "<job.json>": "Run the job, write its status file last and print one summary line.",
+        "--pane": (
+            "The same run in a terminal pane, started as `worker.py --pane <job.json>; exit`. An antigravity job "
+            "prints `[<id>] <model> (<access>)`, a `[tool] <name> <detail>` line per tool step and the answer at the "
+            "end. A claude job prints no progress. On done the runner exits, and `; exit` closes the pane. On any "
+            f"other result, a bad job file included, it prints `{PANE_HOLD}` and holds until Enter or a signal. "
+            "Ctrl-C stops the run, writes its status file and holds. SIGTERM or SIGHUP stops the run and writes its "
+            "status file without a hold. Without --pane the runner never holds."),
+        "--wait": (
+            "Wait in another shell for this job's status file. A status file older than the job file does not count. "
+            "There is no deadline while the runner holds its lock. After a runner's SIGKILL on macOS or Linux, --wait "
+            "stops the CLI it left, named in <out_dir>/<id>.child, and the `lost runner` line says so."),
+        "--check-quota": (
+            "Print model, available, group, buckets, check and reason as JSON, and run no job. available is false only "
+            "when check is exhausted, which means a bucket is empty. check is unreadable when `agy usage` fails or "
+            "changed shape, and unknown-model when no quota group fits the id. Neither blocks a start."),
+    }
+    fields = {
+        "id": "Names the files of this run in out_dir.",
+        "harness": f"{' or '.join(HARNESS)}.",
+        "brief": (
+            f"Path of the prompt file. Over {AGY_BRIEF_LIMIT:,} bytes, the limit on this OS, an antigravity job ends "
+            "failed before agy starts."),
+        "cwd": "Folder the CLI runs in.",
+        "model": (
+            "Model id for the harness. A claude-* model with harness antigravity ends blocked before agy starts, and "
+            "the reason names the Claude CLI route."),
+        "effort": f"{', '.join(EFFORTS)}.",
+        "access": f"{', '.join(CLAUDE_ACCESS)}. See Access levels.",
+        "schema_path": (
+            "Absolute path of the JSON schema for the answer. Its `status` is done or blocked, with a `summary`. For "
+            f"{edits} access it may add `files_changed`, the paths the job created or changed, relative to cwd. Tell "
+            "the worker to leave out a file it deleted."),
+        "out_dir": "Absolute path of the folder for the result files. --wait refuses a relative one.",
+        "timeout_s": (
+            f"Optional, default {DEFAULTS['timeout_s']}. Seconds for the run. The deadline is timeout_s plus {GRACE_S} "
+            "seconds."),
+        "max_turns": f"Optional, default {DEFAULTS['max_turns']}. Turn limit of a claude job.",
+        "allow": (
+            "Optional, default none. List of allow rules added to the access level, in the harness's own syntax: "
+            "`Bash(git status)` for claude, an exact `command(<prefix>)` for antigravity."),
+        "plugin_dir": "Optional. Folder a claude job loads with --plugin-dir, trimmed or not.",
+        "skip_quota_check": (
+            "Optional, default false. An antigravity job first checks its model's quota pool. An empty bucket ends the "
+            "job blocked, naming the bucket and its reset. An unreadable check never blocks. true skips the check."),
+        "trim_claude": (
+            "Optional, default true. A claude job loads no user settings, plugins, hooks or MCP servers, and still "
+            "loads the project's settings. false keeps the full setup. The runner never passes --bare."),
+    }
+    access = {
+        "read": access_flags("read"),
+        "edit": access_flags("edit"),
+        "owner-approved": access_flags("owner-approved") + " Only when the task states that the owner approved it.",
+    }
+    states = {
+        "done": "The worker answered done.",
+        "blocked": "The worker answered blocked, or the runner did not start agy: empty quota or a claude-* model.",
+        "denied": "A tool was denied, even when the worker answered done or agy reported SUCCESS.",
+        "failed": (
+            "The CLI did not start, exited non-zero even after a done answer, reported an error or gave no usable "
+            f"answer. Or an {edits} job answered done with a files_changed path that is missing under cwd or outside "
+            "it. Or a signal stopped the run. Any other error, such as a bad job field, also ends here, with the "
+            "exception's type and message in reason."),
+        "timeout": (
+            f"The CLI had not exited at the deadline, timeout_s plus {GRACE_S} seconds, so the runner stopped it and "
+            "its whole process group."),
+    }
+    status = {
+        "id": "From the job.",
+        "harness": "From the job.",
+        "model": "From the job.",
+        "effort": "From the job.",
+        "access": "From the job.",
+        "argv_flags": "The CLI's flags without their values. Only when the CLI started.",
+        "state": f"{', '.join(STATES)}.",
+        "reason": "The worker's summary, or why the run ended in this state.",
+        "structured": "The answer that follows the schema.",
+        "text": "The answer as text.",
+        "denials": "The denied tools.",
+        "usage": "input, output, cache_read, cache_create, cost_usd and turns.",
+        "session": "The CLI's session id.",
+        "exit": "The CLI's exit code, or null when it did not start or was stopped.",
+        "duration_s": "Seconds the job took.",
+        "quota_check": "Antigravity only: ok, exhausted, unreadable, unknown-model or skipped.",
+        "signal": "Name of the signal. Only after a stop by signal.",
+    }
+    files = {
+        "<id>.raw.json": (
+            "The CLI's raw stdout. For antigravity it holds one JSON event per line, and the last is the result event."),
+        "<id>.stderr.txt": "The CLI's raw stderr.",
+    }
+    run_exits = {
+        "0": "The status file is written, whatever its state.",
+        "2": (
+            "No status file is written: bad command line, a job file with no readable id and out_dir, an out_dir that "
+            "cannot be written, or another live runner with this id."),
+        **{str(128 + signum): f"{signum.name} stopped the run." for signum in STOP_SIGNALS},
+    }
+    wait_exits = {
+        "0": "This run's status file exists. --wait prints the summary line. Read the file for the state.",
+        "1": (
+            "`lost runner ...`: the runner exited without a status file, or did not start within "
+            f"{WAIT_START_S:g} seconds."),
+        "2": "The job file is unreadable, or it has no usable id, a relative out_dir or a bad timeout_s.",
+    }
+    return "\n\n".join([
+        "Run one headless Claude Code or Antigravity worker and write its result to <out_dir>/<id>.status.json.",
+        "Usage:\n  worker.py [--pane] <job.json>\n  worker.py --wait <job.json>\n"
+        "  worker.py --check-quota <agy model id>\n  worker.py --help",
+        help_section("Commands", commands, commands),
+        help_section("Job fields, a JSON object", Job.__annotations__, fields),
+        help_section("Access levels, with the flags each CLI gets", CLAUDE_ACCESS, access),
+        help_section("States", STATES, states),
+        help_section("Status file, <out_dir>/<id>.status.json, written last", Result.__annotations__, status,
+                     "structured, text, denials, usage and session appear only when the runner could read the CLI's "
+                     "output."),
+        help_section("Beside the status file", files, files),
+        help_section("Exit codes of a run", run_exits, run_exits,
+                     "A signal stops the CLI's process group too. The status file then says failed, with exit null, a "
+                     "signal key and a reason that starts with `stopped by`."),
+        help_section("Exit codes of --wait", wait_exits, wait_exits),
+        "--check-quota and --help exit 0.",
+    ])
+
+
 def main(argv: Optional[list] = None) -> int:
     args = sys.argv[1:] if argv is None else argv
+    if args in (["--help"], ["-h"]):
+        print(help_text())
+        return 0
     if len(args) == 2 and args[0] == "--check-quota":
         print(json.dumps(check_quota(args[1]), indent=2))
         return 0
