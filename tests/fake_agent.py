@@ -40,9 +40,8 @@ def main(root: Path, name: str, args: list[str]) -> int:
     if "mkdir" in plan:
         Path(plan["mkdir"]).mkdir()
     record(root, name, args, stdin)
-    if "become_sleep" in plan:
-        native = str(root / "native" / name)
-        os.execv(native, [native, str(plan["become_sleep"])])
+    if "become" in plan:
+        os.execv(plan["become"][0], plan["become"])
     lines = plan.get("stdout", "").splitlines(keepends=True)
     held = lines[-1:] if plan.get("hold_last_line") else []
     sys.stdout.write("".join(lines[: len(lines) - len(held)]))

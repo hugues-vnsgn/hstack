@@ -187,7 +187,7 @@ def test_wait_exits_1_when_no_runner_starts(rig: WorkerRig) -> None:
 def test_wait_on_a_killed_runner_exits_1_and_kills_the_cli_it_left_behind(
     rig: WorkerRig, waiting_already: bool
 ) -> None:
-    rig.plan(become_sleep=30, child=30)
+    rig.plan(become=rig.idle("agy", 30), child=30)
     runner, path = start_until_the_cli_runs(rig, rig.job("antigravity"))
     waiter = rig.start("--wait", path) if waiting_already else None
     time.sleep(0.3)
@@ -209,7 +209,7 @@ def test_wait_on_a_killed_runner_exits_1_and_kills_the_cli_it_left_behind(
 
 
 def lose_a_runner_and_its_cli(rig: WorkerRig) -> tuple[str, int]:
-    rig.plan(become_sleep=30)
+    rig.plan(become=rig.idle("agy", 30))
     runner, path = start_until_the_cli_runs(rig, rig.job("antigravity"))
     runner.kill()
     runner.wait(timeout=5)
@@ -236,12 +236,14 @@ def test_wait_never_kills_a_process_that_only_reuses_the_lost_clis_pid(
 ) -> None:
     path, _ = lose_a_runner_and_its_cli(rig)
     record = rig.out_dir / "job-1.child"
-    with subprocess.Popen([rig.native / name, "30"], start_new_session=True) as other:
+    with subprocess.Popen(rig.idle(name, 30), start_new_session=True) as other:
         fields = {"pid": other.pid, "started": time.time() - age_s}
         record.write_text(json.dumps(json.loads(record.read_text()) | fields))
-        assert rig.cli("--wait", path).code == 1
+        waited = rig.cli("--wait", path)
         survived = other.poll() is None
         other.kill()
+    assert waited.code == 1
+    assert ("stopped its leftover agy" in waited.err) is killed
     assert survived is not killed
 
 

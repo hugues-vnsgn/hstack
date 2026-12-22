@@ -149,7 +149,8 @@ class WorkerRig:
         for name in ("claude", "agy"):
             # macOS spends about 0.3 s checking each new executable, so the stubs are links.
             (self.bin / name).symlink_to(TESTS / "fake_agent.sh")
-            (self.native / name).symlink_to("/bin/sleep")
+            (self.native / name).symlink_to("/bin/bash")
+        os.mkfifo(self.root / "silent")
         self.brief = self.root / "brief.md"
         self.brief.write_text(BRIEF)
         self.schema = self.root / "schema.json"
@@ -168,6 +169,11 @@ class WorkerRig:
     def plan(self, stdout: str | Mapping[str, Any] = "", **fields: Any) -> None:
         text = stdout if isinstance(stdout, str) else json.dumps(stdout)
         (self.root / "plan.json").write_text(json.dumps({"stdout": text, **fields}))
+
+    def idle(self, name: str, seconds: int) -> list[str]:
+        """A process that ps calls `name`. A renamed sleep exits at once where uutils ships it."""
+        wait = 'read -t "$0" <> "$1"'
+        return [str(self.native / name), "-c", wait, str(seconds), str(self.root / "silent")]
 
     def job(self, harness: str = "claude", **fields: Any) -> dict[str, Any]:
         """A job with every required field. A field set to ... is left out."""
