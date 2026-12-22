@@ -398,6 +398,17 @@ def diff_commits(
     ).stdout
 
 
+def commit_messages(
+    cp_mirror: Path, base_sha: str, head_sha: str, *, toolchain_path: Path | None = None
+) -> str:
+    _require_sha(base_sha)
+    _require_sha(head_sha)
+    return _git(
+        [_git_dir(cp_mirror), "log", "--format=%B", f"{base_sha}..{head_sha}", "--"],
+        toolchain_path=toolchain_path,
+    ).stdout
+
+
 def remote_branch_sha(
     cp_mirror: Path,
     branch_name: str,

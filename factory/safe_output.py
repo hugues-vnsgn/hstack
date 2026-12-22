@@ -6,8 +6,16 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from factory.clone import CloneError, branch_sha, push_branch, read_origin_url, require_branch
+from factory.clone import (
+    CloneError,
+    branch_sha,
+    commit_messages,
+    push_branch,
+    read_origin_url,
+    require_branch,
+)
 from factory.drivers import redact_secrets
+from factory.private_paths import hide_private_paths
 from factory.store import pr_draft_problem
 from factory.types import (
     GITHUB_LOGIN,
@@ -108,20 +116,21 @@ def verify_publish_preconditions(
     expected_sha: str,
     pr_title: str,
     pr_body: str,
+    *,
+    hstack_home: Path | None = None,
 ) -> str:
     head_sha = check_publishable(run, expected_sha)
     if run.repo_id != repo_cfg.repo_id:
         raise SafeOutputError(
             f"run {run.run_id} belongs to repo {run.repo_id}, not {repo_cfg.repo_id}"
         )
-    problem = pr_draft_problem(pr_title, pr_body)
-    if problem is not None:
-        raise SafeOutputError(f"run {run.run_id} PR draft {problem}; refusing to publish")
+    _check_draft(run, pr_title, pr_body, hstack_home)
     toolchain = repo_cfg.toolchain_path
     try:
         require_branch(run.base_branch, toolchain)
         mirror_sha = branch_sha(cp_mirror, run.branch_name, toolchain_path=toolchain)
         origin_url = read_origin_url(cp_mirror, toolchain_path=toolchain)
+        messages = commit_messages(cp_mirror, run.base_sha, head_sha, toolchain_path=toolchain)
     except CloneError as exc:
         raise SafeOutputError(f"refusing to publish run {run.run_id}: {exc}") from exc
     if mirror_sha != head_sha:
@@ -129,7 +138,30 @@ def verify_publish_preconditions(
             f"mirror refs/heads/{run.branch_name} is {mirror_sha}, not {head_sha}; "
             "refusing to publish a drifted branch"
         )
+    if hide_private_paths(messages, hstack_home) != messages:
+        raise SafeOutputError(
+            f"run {run.run_id} commit message holds a private path; refusing to publish. "
+            f"Run `hstack close {run.run_id}`, fix the spec and start a new run"
+        )
     return parse_github_repo(origin_url)
+
+
+def _check_draft(run: RunRecord, title: str, body: str, hstack_home: Path | None) -> None:
+    problem = pr_draft_problem(title, body)
+    if problem is not None:
+        raise SafeOutputError(f"run {run.run_id} PR draft {problem}; refusing to publish")
+    if hide_private_paths(title, hstack_home) != title:
+        raise SafeOutputError(
+            f"run {run.run_id} PR draft title holds a private path; refusing to publish. Remove "
+            "the path from the run's pr-draft.json. If the spec holds it too, run "
+            f"`hstack close {run.run_id}`, fix the spec and start a new run"
+        )
+    for number, line in enumerate(body.splitlines(), 1):
+        if (hidden := hide_private_paths(line, hstack_home)) != line:
+            raise SafeOutputError(
+                f"run {run.run_id} PR draft body line {number} holds a private path: {hidden!r}; "
+                "refusing to publish. Remove the path from the run's pr-draft.json"
+            )
 
 
 def push_verified_branch(
@@ -170,6 +202,7 @@ def open_verified_pr(
     token: str,
     *,
     gh_bin: str = "gh",
+    hstack_home: Path | None = None,
 ) -> PublishResult:
     head_sha = check_publishable(run, expected_sha)
     _check_repo(run, repo_cfg)
@@ -177,9 +210,7 @@ def open_verified_pr(
     _require_token(token)
     _require_branch(run.base_branch, repo_cfg.toolchain_path)
     _require_branch(run.branch_name, repo_cfg.toolchain_path)
-    problem = pr_draft_problem(pr_title, pr_body)
-    if problem is not None:
-        raise SafeOutputError(f"run {run.run_id} PR draft {problem}; refusing to publish")
+    _check_draft(run, pr_title, pr_body, hstack_home)
     with tempfile.TemporaryDirectory(prefix="hstack-pr-") as scratch:
         body_file = Path(scratch) / "body.md"
         fd = os.open(body_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -221,16 +252,25 @@ def publish_run(
     pr_body: str,
     *,
     gh_bin: str = "gh",
+    hstack_home: Path | None = None,
 ) -> PublishResult:
     owner_repo = verify_publish_preconditions(
-        run, repo_cfg, cp_mirror, expected_sha, pr_title, pr_body
+        run, repo_cfg, cp_mirror, expected_sha, pr_title, pr_body, hstack_home=hstack_home
     )
     token = read_forge_token(
         repo_cfg.forge_account, gh_bin=gh_bin, toolchain_path=repo_cfg.toolchain_path
     )
     push_verified_branch(run, repo_cfg, cp_mirror, expected_sha, owner_repo, token)
     return open_verified_pr(
-        run, repo_cfg, expected_sha, owner_repo, pr_title, pr_body, token, gh_bin=gh_bin
+        run,
+        repo_cfg,
+        expected_sha,
+        owner_repo,
+        pr_title,
+        pr_body,
+        token,
+        gh_bin=gh_bin,
+        hstack_home=hstack_home,
     )
 
 

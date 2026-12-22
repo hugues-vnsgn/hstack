@@ -11,6 +11,7 @@ from factory.config import (
     parse_work_item_spec_bytes,
     resolve_repo_config,
 )
+from factory.engine import private_spec_text
 from factory.safe_output import fetch_github_issue, parse_github_repo, read_forge_token
 from factory.types import (
     GITHUB_LOGIN,
@@ -46,7 +47,7 @@ def ingest_github_issue(
     issue = fetch_github_issue(
         owner_repo, issue_number, token, toolchain_path=repo_cfg.toolchain_path
     )
-    work_item_id, content = _render_spec(issue, repo_cfg, owner_repo)
+    work_item_id, content = _render_spec(issue, repo_cfg, owner_repo, home)
     spec_path = home / "specs" / repo_cfg.repo_id / f"{work_item_id}.md"
     _write_spec(spec_path, content, issue.number, refresh=refresh)
     return spec_path
@@ -105,7 +106,9 @@ def _validate_issue(issue: GitHubIssue, repo_cfg: RepoConfig, owner_repo: str) -
         raise IngestError(_c0_error(issue.number, "body", bad_body_c0))
 
 
-def _render_spec(issue: GitHubIssue, repo_cfg: RepoConfig, owner_repo: str) -> tuple[str, bytes]:
+def _render_spec(
+    issue: GitHubIssue, repo_cfg: RepoConfig, owner_repo: str, home: Path
+) -> tuple[str, bytes]:
     _validate_issue(issue, repo_cfg, owner_repo)
     work_item_id = _work_item_id(issue.number, issue.title)
     frontmatter = "\n".join(
@@ -141,6 +144,9 @@ def _render_spec(issue: GitHubIssue, repo_cfg: RepoConfig, owner_repo: str) -> t
         raise IngestError(
             f"issue #{issue.number} did not round-trip identically through the frontmatter parser"
         )
+    problem = private_spec_text(parsed, home)
+    if problem is not None:
+        raise IngestError(f"issue #{issue.number}: {problem}")
     return work_item_id, content
 
 

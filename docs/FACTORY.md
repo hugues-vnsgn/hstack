@@ -90,6 +90,22 @@ If `base_branch` is omitted, the Control Plane uses `default_base_branch` from t
 
 When a test command fails and its output names a failed test file, Tier 1 runs the same command once more, unchanged, and the second result decides. A second problem in that command, such as low coverage or a lint step in `npm test`, still fails Tier 1. The rerun has the same sandbox, environment and timeout. The test commands are `npm test`, `npm run test`, `npm run test:*`, `tsx --test`, `node --test`, `pytest`, `python -m pytest`, `gradlew` and `gradle`. Any other command gets no rerun, and neither does a command that timed out.
 
+### Keep private paths out of the spec
+
+The title of a spec goes into the commit message and the PR title. The first paragraph of the body, up to 8 lines, goes into the PR's `## Why`. Neither may hold a private path. `hstack run` checks both before it fetches the base, and `hstack resume` checks them before it continues the pipeline. `hstack ingest gh` checks the issue before it writes a spec. Each one refuses with a message that names the title or the line. Name a path inside the repo instead, or move the detail to a later paragraph, which is not copied. A run that `hstack resume` refuses keeps its old spec, so close it with `hstack close` and start a new run.
+
+A private path is one of these:
+
+- A path in any user's home folder: `/Users/<name>`, `/home/<name>`, `/root`, `C:\Users\<name>`, `~/<path>` or `$HOME/<path>`.
+- A path in the hStack home.
+- A path in a system temporary folder: `/tmp`, `/private/tmp`, `/var/folders`, `/private/var/folders` or the value of `TMPDIR`.
+
+Repo paths such as `src/cli.ts`, globs such as `**/home/page*.tsx`, `http` and `https` URLs, and words such as `/homepage` pass. So does a bare `/tmp` or `~/`, because it names nothing private. An app route such as `/home/settings` looks the same as a home folder and is refused. Write it without the first slash. An import such as `~/components/button` is refused too. One limit: a path in bold or italic that ends with a slash or uses underscores, as in `**/Users/<name>/notes/**` or `_/Users/<name>/notes_`, passes unseen, because it looks like a glob or a repo path.
+
+The rest of the PR draft comes from the run, not from the spec: verifier findings, an override reason and Tier 1 text. The Control Plane replaces a private path there with `[path]`. The local ledger and the attempt files keep the original text.
+
+`hstack publish` checks the title, every line of the draft and the run's commit messages again before it pushes, and refuses if one of them holds a private path. `hstack resume` does the same before it pushes for an interrupted publish. An older or edited draft cannot pass. A refused run stays in `VERIFIED`. Remove the path from `runs/<run_id>/pr-draft.json` in the hStack home and publish again. If the commit message holds the path, run `hstack close`, fix the spec and start a new run.
+
 ### Fix a red base
 
 A Tier 1 failure on the base stops a run at `BLOCKED_BASELINE`. To run a work item that turns a red Tier 1 command green, list that command in `allowed_failing_base_commands`:
@@ -232,11 +248,11 @@ Only the owner runs `hstack override-verifier`. A builder or coding agent never 
 
 All ten commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
 
-- `hstack ingest gh <repo_id> <issue_number> [--refresh]` resolves `<owner>/<repo>` from the configured repo's `origin` remote, fetches the issue once with `gh api`, checks the fail-closed intake trust gate (trusted author, `open` state, not a pull request, valid single-line round-trippable title, non-empty body up to 64 KiB UTF-8, and no NUL or disallowed C0 control characters), writes `<hstack_home>/specs/<repo_id>/gh-<n>-<slug>.md` atomically, and prints the absolute spec path. Identical existing bytes exit 0 without rewriting. Changed bytes refuse unless `--refresh` is set. If the issue was retitled and `specs/<repo_id>/` already holds another `gh-<n>.md` or `gh-<n>-*.md` spec, the command names that file and refuses, even with `--refresh`. Delete the old spec first.
+- `hstack ingest gh <repo_id> <issue_number> [--refresh]` resolves `<owner>/<repo>` from the configured repo's `origin` remote, fetches the issue once with `gh api`, checks the fail-closed intake trust gate (trusted author, `open` state, not a pull request, valid single-line round-trippable title, non-empty body up to 64 KiB UTF-8, and no NUL or disallowed C0 control characters), refuses a [private path](#keep-private-paths-out-of-the-spec) in the title or the first paragraph, writes `<hstack_home>/specs/<repo_id>/gh-<n>-<slug>.md` atomically, and prints the absolute spec path. Identical existing bytes exit 0 without rewriting. Changed bytes refuse unless `--refresh` is set. If the issue was retitled and `specs/<repo_id>/` already holds another `gh-<n>.md` or `gh-<n>-*.md` spec, the command names that file and refuses, even with `--refresh`. Delete the old spec first.
 - `hstack doctor [--repo <repo_id>]` checks repo configs, required CLIs (`claude` and/or `agy` depending on configured drivers, or both when no repo config is present), `agy` per-vendor quota groups, `gh auth token --user <forge_account>`, macOS `sandbox-exec` default-deny enforcement, and WAL SQLite ledger health.
 - `hstack run <spec.md>` runs the local pipeline (`INTAKE -> BASELINE_CHECKING -> EXECUTING -> DIFF_GATE -> TIER1_CHECKING -> TIER3_REVIEWING -> VERIFIED`) inside a fresh clone and sandboxed depth-1 checkout. It stops locally at `VERIFIED` and never pushes.
 - `hstack status [<run_id>]` lists runs newest-first or prints one run's state, head SHA, PR link, attempts, draft title, and next command. `--json` and `--watch` show the [Factory Board](#factory-board) instead. Existing M1 `runs/*/status.json` files auto-import idempotently into `~/.hstack/ledger.db`.
-- `hstack publish <run_id> --sha <head_sha>` verifies preconditions, brackets `git push` and `gh pr create` with persisted `pending_action` intents, and transitions `VERIFIED -> PR_OPENED`.
+- `hstack publish <run_id> --sha <head_sha>` verifies preconditions, refuses a draft or a commit message that holds a [private path](#keep-private-paths-out-of-the-spec), brackets `git push` and `gh pr create` with persisted `pending_action` intents, and transitions `VERIFIED -> PR_OPENED`.
 - `hstack resume <run_id>` reaps any orphaned worker process group, reconciles pending `push`, `pr_create`, or `pr_merge` actions against GitHub (`git ls-remote`, `gh pr list --state=all`, `gh pr view`), reconciles `PR_OPENED` drift, merges, or closes, and resumes quota-blocked, verifier-unavailable, or mid-run crashed states.
 - `hstack override-verifier <run_id> --sha <head_sha> --reason <text>` is the owner's command. A builder or coding agent never runs it. It records a single-line human override when a run is `BLOCKED_VERIFIER_UNAVAILABLE`, verifies pinned `spec_sha256`, writes an override PR draft, and transitions the run to `VERIFIED` with `override_sha` set.
 - `hstack merge <run_id> --sha <head_sha>` requires `PR_OPENED`, a passing Tier-3 verdict or matching `override_sha`, matching live `headRefOid` (transitioning to `BLOCKED_PR_DRIFTED` on mismatch, even if already merged), passing `gh pr checks`, and runs `gh pr merge --squash --match-head-commit=<head_sha>`.
