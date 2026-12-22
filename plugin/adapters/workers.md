@@ -32,7 +32,7 @@ Also:
 | Role | Claude Code | Codex |
 |---|---|---|
 | `hugues-agent` | `subagent_type: "hstack:hugues-agent"` | A fresh worker that follows `<plugin>/agents/hugues-agent.md` |
-| `Comment Sicko` | The registered `hugues-comment-sicko` | A fresh worker that follows `<plugin>/agents/hugues-comment-sicko.md`, never a generic one |
+| `hugues-comment-sicko` | `subagent_type: "hstack:hugues-comment-sicko"` | A fresh worker that follows `<plugin>/agents/hugues-comment-sicko.md`, never a generic one |
 | A skill's own worker | The type that the skill names | A fresh worker with the skill's prompt |
 
 For the other hosts, see [cursor.md](hosts/cursor.md) and [antigravity.md](hosts/antigravity.md).

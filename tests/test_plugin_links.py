@@ -163,3 +163,15 @@ def test_a_broken_reference_is_reported_and_a_good_page_is_not(
 def test_a_path_in_a_script_is_checked(tmp_path: Path) -> None:
     (tmp_path / "hook.sh").write_text('page="${PLUGIN_ROOT}/adapters/hosts/gone.md"\n')
     assert broken(tmp_path) == ["hook.sh:1: adapters/hosts/gone.md"]
+
+
+def test_a_skill_names_only_agents_that_the_plugin_ships() -> None:
+    """A host starts an agent by its registered name, so a skill must not use a nickname."""
+    shipped = {path.stem for path in (PLUGIN / "agents").glob("*.md")}
+    named = {
+        (path.relative_to(PLUGIN).as_posix(), name)
+        for path in (PLUGIN / "skills").rglob("*.md")
+        for name in re.findall(r'subagent_type: "([^"]+)"', path.read_text(encoding="utf-8"))
+    }
+    assert named
+    assert {(page, name) for page, name in named if name not in shipped} == set()
