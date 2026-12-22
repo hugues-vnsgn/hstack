@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
-NATIVE_EXEC = ROOT / "plugin/adapters/native_exec.py"
+NATIVE_EXEC = ROOT / "plugin/skills/hugues-mode/scripts/native_exec.py"
 NATIVE = ROOT / "tests/fixtures/native-execution"
 
 type Request = dict[str, Any]

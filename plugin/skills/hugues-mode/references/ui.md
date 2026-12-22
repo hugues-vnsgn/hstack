@@ -10,7 +10,7 @@ gates and proof, and this page adds no phase, gate or authority.
 Apply this page only when the change or the review touches how UI moves, how it
 answers touch, pointer or keyboard input, or how it looks outside its happy
 path. For all other work, do not load it. Native mobile work still follows
-[mobile applicability](mobile.md#applicability). This page adds references to
+[mobile applicability](../../../adapters/mobile.md#applicability). This page adds references to
 that route and replaces nothing in it.
 
 It also applies when a Prototype run compares directions for one piece of UI,
@@ -24,21 +24,21 @@ still needs observed proof on both hosts.
 
 ## Which reference
 
-Read [UI motion](../skills/hugues-mode/references/ui-motion.md) first for any
+Read [UI motion](ui-motion.md) first for any
 motion or gesture need. Then read only the rows the platform and the phase need.
 Load a Swift or Kotlin reference after its baseline, through
-[mobile language scope](host-mobile-languages.md).
+[mobile language scope](../../../adapters/host-mobile-languages.md).
 
 | Need | Read |
 | --- | --- |
-| Whether to animate, easing, duration, interruption, choreography, gestures, reduced motion, removal, jank, review rubric | [UI motion](../skills/hugues-mode/references/ui-motion.md) |
-| Web syntax: CSS, WAAPI, Motion, per-frame writes, web jank | [Web motion](../skills/hugues-mode/references/ui-motion-web.md) |
-| SwiftUI springs, drag release, Reduce Motion | [SwiftUI](../skills/swift-best-practices/references/swiftui.md) |
-| Compose springs, drag release, animation scale | [Android Compose](../skills/kotlin-best-practices/references/android-compose.md) |
-| Native review of motion, touch and keyboard | [Mobile review lens](../skills/hugues-mode/references/mobile-review.md), its Motion, touch and keyboard row |
-| Long, short, missing and hostile values, the empty, one and huge states, text size, right-to-left, pseudo-locales, and content that moves | [Worst-case data](../skills/hugues-mode/references/ui-worst-case.md) |
-| A Prototype run comparing directions for one piece of UI: the variants, the switcher, the hand-off table, the pick | [UI variants](../skills/hugues-mode/references/ui-variants.md) |
-| The user corrects UI work or asks to capture UI taste: corrections, silent edits, reverts or a variant pick, proposed as rules for the consumer's `DESIGN.md` that wait for approval. Never an automatic end-of-run step | [UI taste](../skills/hugues-mode/references/ui-taste.md) |
+| Whether to animate, easing, duration, interruption, choreography, gestures, reduced motion, removal, jank, review rubric | [UI motion](ui-motion.md) |
+| Web syntax: CSS, WAAPI, Motion, per-frame writes, web jank | [Web motion](ui-motion-web.md) |
+| SwiftUI springs, drag release, Reduce Motion | [SwiftUI](../../swift-best-practices/references/swiftui.md) |
+| Compose springs, drag release, animation scale | [Android Compose](../../kotlin-best-practices/references/android-compose.md) |
+| Native review of motion, touch and keyboard | [Mobile review lens](mobile-review.md), its Motion, touch and keyboard row |
+| Long, short, missing and hostile values, the empty, one and huge states, text size, right-to-left, pseudo-locales, and content that moves | [Worst-case data](ui-worst-case.md) |
+| A Prototype run comparing directions for one piece of UI: the variants, the switcher, the hand-off table, the pick | [UI variants](ui-variants.md) |
+| The user corrects UI work or asks to capture UI taste: corrections, silent edits, reverts or a variant pick, proposed as rules for the consumer's `DESIGN.md` that wait for approval. Never an automatic end-of-run step | [UI taste](ui-taste.md) |
 
 ## Evidence
 

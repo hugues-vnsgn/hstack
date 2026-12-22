@@ -797,7 +797,7 @@ def run(invocation, store):
     if not store.is_absolute():
         raise ValueError('store must be absolute and outside consumer and installed plugin')
     store = store.resolve()
-    plugin = Path(__file__).resolve().parents[1]
+    plugin = Path(__file__).resolve().parents[3]
     if store.is_relative_to(invocation.cwd) or store.is_relative_to(plugin):
         raise ValueError('store must be outside consumer and installed plugin')
     store.mkdir(parents=True, exist_ok=True)

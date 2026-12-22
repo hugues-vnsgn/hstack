@@ -9,7 +9,7 @@ stays at upstream 0.15.48 (`9e278fe4`) with 554 ledger rows. The 64 skills, the
 22 generic playbooks, the four mobile playbooks and the two agents are unchanged
 in number. The router gains one routing line.
 
-- **UI adapter.** A new page, [`plugin/adapters/ui.md`](../plugin/adapters/ui.md),
+- **UI adapter.** A new page, [`plugin/adapters/ui.md`](../plugin/skills/hugues-mode/references/ui.md),
   that the router reaches for UI motion, gestures, variants or worst-case states
   on the web, SwiftUI or Compose. It adds guidance only: no playbook, phase or
   gate. ADR 0008 records
@@ -32,7 +32,7 @@ in number. The router gains one routing line.
     automatic end-of-run step.
 
   The rules are adapted from emilkowalski/skills at `f2a50de` under MIT; the
-  notice is [`ui-LICENSE`](../plugin/adapters/ui-LICENSE). Source errors were
+  notice is [`ui-LICENSE`](../plugin/skills/hugues-mode/references/ui-LICENSE). Source errors were
   corrected rather than copied. A Motion `{type: "spring", duration}` spring
   ignores gesture velocity, so the web reference uses `visualDuration` with
   `bounce`. Motion reports velocity in px/s while Vaul's dismiss threshold is

@@ -84,7 +84,7 @@ number.
   run gets the same check. A run with a counted failure stays `failed`, and a
   skipped XCTest case does not trigger it. On the same package, the default,
   `limited`, `strict` and an unrecognized mode all failed. The
-  [execution contract](../plugin/adapters/native-execution.md) says that a
+  [execution contract](../plugin/skills/hugues-mode/references/native-execution.md) says that a
   passing XCTest run under explicit `none` is not established.
 - **User guide covers 0.5.12 (#191).** The guide gains a section on UI motion,
   gestures and edge states, the Swift availability rule and the concurrency

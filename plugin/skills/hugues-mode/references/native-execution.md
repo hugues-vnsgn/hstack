@@ -25,13 +25,13 @@ prerequisite. Consumer authority and native tool restrictions still apply.
 The Python standard-library helper has four entrypoints:
 
 ```sh
-python3 "<plugin>/adapters/native_exec.py" xcodebuild --request /task/xcode.json --store /task/evidence
-python3 "<plugin>/adapters/native_exec.py" swiftpm --request /task/package.json --store /task/evidence
-python3 "<plugin>/adapters/native_exec.py" gradle --request /task/gradle.json --store /task/evidence
-python3 "<plugin>/adapters/native_exec.py" adb-instrument --request /task/instrument.json --store /task/evidence
+python3 "<plugin>/skills/hugues-mode/scripts/native_exec.py" xcodebuild --request /task/xcode.json --store /task/evidence
+python3 "<plugin>/skills/hugues-mode/scripts/native_exec.py" swiftpm --request /task/package.json --store /task/evidence
+python3 "<plugin>/skills/hugues-mode/scripts/native_exec.py" gradle --request /task/gradle.json --store /task/evidence
+python3 "<plugin>/skills/hugues-mode/scripts/native_exec.py" adb-instrument --request /task/instrument.json --store /task/evidence
 ```
 
-Resolve `<plugin>` from the loaded mode path through [workflow tools](host-workflow-tools.md).
+Resolve `<plugin>` from the loaded mode path through [workflow tools](../../../adapters/host-workflow-tools.md).
 Use the established absolute task evidence store outside consumer and plugin.
 The request is execution context, not a replacement native-report format:
 
@@ -60,7 +60,7 @@ timeout is 900 seconds; allowed values are greater than zero and at most 86,400.
 | Tool | Identity and native report contract |
 |---|---|
 | `xcodebuild` | One `-project` or `-workspace`, explicit `-scheme` and `-destination`. Set `target.scheme` and `target.destination` to the exact argv values. Tests need `id=<device>` in the destination and `-resultBundlePath` equal to the single report path. Keep `-only-testing` selections in argv. Metadata, dependency-resolution, enumeration and dry-run modes cannot satisfy a build or test check. |
-| `swiftpm` | `target.package` must match `--package-path` or `cwd`. XCTest needs `--parallel` to write xunit and `--verbose` to expose terminal case results for skip accounting on the observed Swift 6.4 toolchain. Tests need `--xunit-output` equal to the single report path. Keep configuration, triple, framework flags and filters in argv. Set `cwd` directly; `-C` and `--chdir` directory overrides are rejected. For `swift test` the helper sets `SWIFT_TESTING_XCTEST_INTEROP_MODE=complete` unless `env` names a mode, because on Swift 6.4.2 (observed 2026-12-03) an `XCTFail` inside a Swift Testing `@Test` in a package below `swift-tools-version` 6.4 otherwise passes with warnings and exit 0. A run with no counted failure is incomplete, not passed, when its output shows an XCTest interop warning in any mode, when the mode is `none` or unrecognized and Swift Testing ran tests, or when the mode is `none` and an XCTest case ran. |
+| `swiftpm` | `target.package` must match `--package-path` or `cwd`. XCTest needs `--parallel` to write xunit and `--verbose` to expose terminal case results for skip accounting. Tests need `--xunit-output` equal to the single report path. Keep configuration, triple, framework flags and filters in argv. Set `cwd` directly; `-C` and `--chdir` directory overrides are rejected. For `swift test` the helper sets `SWIFT_TESTING_XCTEST_INTEROP_MODE=complete` unless `env` names a mode. A run with no counted failure is incomplete, not passed, when its output shows an XCTest interop warning in any mode, when the mode is `none` or unrecognized and Swift Testing ran tests, or when the mode is `none` and an XCTest case ran. |
 | `gradle` | Use the consumer root's `gradlew`. `target.task` is an explicit fully qualified argv task. `target.report_dir` and the single report path name that task's native output root, established from consumer configuration. Preserve variant, source set and supported filters. Set `cwd` directly; `-p` and `--project-dir` directory overrides are rejected. |
 
 `adb-instrument` accepts only a test request with no external `reports`:
@@ -133,9 +133,8 @@ The ADB association records the selected command serial; the raw protocol does
 not independently attest device identity.
 
 Xcode retains original `.xcresult` and queries the selected toolchain's modern
-`xcresulttool get test-results summary --schema-version 0.4.0`. The observed
-Xcode 27 schema requires `expectedFailures`. Those tests count as executed,
-while `failedTests` counts unexpected failures. Counts must be consistent and
+`xcresulttool get test-results summary --schema-version 0.4.0`. Expected failures
+count as executed, while `failedTests` counts unexpected failures. Counts must be consistent and
 reported device IDs and `Test - <scheme>` title must match. Failure diagnostics
 include the test name. Inspection uses the request's `timeout_seconds`, with the
 same 900-second default. Inspection argv, exit and raw output are saved separately,
@@ -158,8 +157,7 @@ An XML report set over 32 MiB in aggregate is retained but unsupported for
 interpretation.
 
 Swift Testing's XCTest interop mode decides what an `XCTFail` or `XCTAssert*`
-inside a `@Test` does. On Swift 6.4.2 (Xcode 27.2), observed 2026-12-03, `complete`
-fails the test and `strict` stops the process with a fatal error. `limited`, the
+inside a `@Test` does. `complete` fails the test and `strict` stops the process with a fatal error. `limited`, the
 default for a package below `swift-tools-version` 6.4, turns the failure into
 warnings, passes the test and exits 0. `none` records nothing. Neither report
 shows the downgrade: the Swift Testing sibling lists the case with no `failure`.
@@ -177,11 +175,8 @@ ignored. The tree format shows a known issue like a warning, so it reads as
 incomplete there. In the second case, the mode is `none` or unrecognized, which
 print nothing to detect, and the Swift Testing report lists a test that ran. The
 helper counts that from the report, not from the console total. In the third case, the
-mode is exactly `none` and the XCTest report lists a case that ran. On Swift 6.4.2
-(Xcode 27.2), observed 2026-12-04, a failing Swift Testing `#expect` inside an XCTest
-case under `none` left that case passed in the XCTest report, printed no warning and
-exited 0. It did so with and without `--disable-swift-testing`. The same package failed
-under the default, `limited`, `strict` and an unrecognized mode. Nothing in the output or
+mode is exactly `none` and the XCTest report lists a case that ran. There a
+failing Swift Testing `#expect` inside an XCTest case can pass, and nothing in the output or
 the reports separates that run from a correct pass. Under explicit `none`, a passing
 XCTest run is therefore not established. Use `complete` or `strict`.
 
@@ -192,9 +187,7 @@ For `swift test` the invocation record also carries `helper_env` and
 `swift_tools_version`. The version is the declaration on the first non-blank line of
 the base `Package.swift`, or null; a `Package@swift-*.swift` manifest that the
 toolchain prefers is not read. Toolchains older than 6.4 are unobserved: there the
-mode may be ignored and a downgraded failure invisible. An `xcodebuild test` run of
-the same package failed with exit 65 and one failed test in its result bundle, so the
-Xcode lane was not affected there; an Xcode project with its own settings is unobserved.
+mode may be ignored and a downgraded failure invisible.
 
 Gradle needs per-testcase XML and the matching `> Task :module:task` execution
 record. Select the supported plain console option when needed. Cached,
@@ -202,10 +195,8 @@ up-to-date, skipped and no-source task results cannot establish fresh execution.
 Unknown native formats remain unsupported. JVM filtering does not imply that
 instrumentation or Kotlin/Native tasks support the same filter.
 
-Gradle connected tests such as `connectedDebugAndroidTest` remain an unobserved
-gap on this machine. The UTP host component
-`android-test-plugin-host-additional-test-output` is missing. The direct ADB
-instrumentation observation does not establish that the Gradle connected path works.
+A direct ADB instrumentation run does not establish that the Gradle connected path,
+such as `connectedDebugAndroidTest`, works.
 
 `adb-instrument` derives test results from retained `-r` status bundles, not
 ADB's process exit code. Per-test `-1` and `-2` statuses establish failures.
@@ -215,8 +206,7 @@ Crashes, runner errors, duplicate or unfinished results, unknown protocol states
 and zero started tests cannot pass. Failure evidence survives incomplete protocol
 output. A device/transport error without native failure evidence is incomplete,
 even when ADB exits nonzero. Raw output stays in `stdout.log`; `reports.json` has
-no external reports. Ignored `-3` and assumption-failure `-4` bundles are covered
-by constructed parser tests. An on-device `@Ignore` run remains unobserved.
+no external reports.
 
 XML commonly lacks platform/device identity. The discovered task/report mapping
 and fresh command associate these reports; they do not prove an emulator or

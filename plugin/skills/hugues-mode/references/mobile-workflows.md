@@ -17,44 +17,44 @@ verification-skill authoring, review, investigation, prototype, then implementat
 A language or target keyword alone is not implementation authority. First select
 the core action playbook and retain its complete procedure. Native Swift or Kotlin
 implementation uses that playbook. Shared KMP boundary implementation adds
-[kmp-bridge-change](../skills/hugues-mode/playbooks/kmp-bridge-change.md);
-CMP rendering implementation adds [cmp-two-target-change](../skills/hugues-mode/playbooks/cmp-two-target-change.md).
+[kmp-bridge-change](../playbooks/kmp-bridge-change.md);
+CMP rendering implementation adds [cmp-two-target-change](../playbooks/cmp-two-target-change.md).
 These extensions compose target requirements into the selected core phases;
 they never replace core todos or implementation gates. Feature work with multiple
 valid shapes completes the mandatory implementation arena before target proof,
 even when no function boundary changes. Design-only arena does not satisfy it.
-Build/toolchain diagnosis uses [build-doctor](../skills/hugues-mode/playbooks/build-doctor.md).
-Existing-recipe proof uses [mobile-proof](../skills/hugues-mode/playbooks/mobile-proof.md).
+Build/toolchain diagnosis uses [build-doctor](../playbooks/build-doctor.md).
+Existing-recipe proof uses [mobile-proof](../playbooks/mobile-proof.md).
 These four are explicit extension routes. Large, cross-cutting, unmatched and
 standing-program work still follows the core fallback before a narrow mobile
 route. Add applicable target proof as a phase in that designed workflow.
 
 ## Language, review and diagnosis guidance
 
-Before reading or editing Swift or Kotlin source, apply [mobile language scope](host-mobile-languages.md).
+Before reading or editing Swift or Kotlin source, apply [mobile language scope](../../../adapters/host-mobile-languages.md).
 The bundled baselines and their conditional references supply essential guidance.
 Personal expert skills are optional supplements, reached through native controls.
 The consumer's required verification recipe remains required.
 
-At the selected action's existing review phase, read the [mobile review lens](../skills/hugues-mode/references/mobile-review.md)
+At the selected action's existing review phase, read the [mobile review lens](mobile-review.md)
 and give it to the independent reviewer. Carry each applicable risk into proof as
 covered with evidence or as a named gap. This adds no phase or review panel.
-For mobile Runtime forensics, read [native forensics](../skills/hugues-mode/references/mobile-forensics.md)
+For mobile Runtime forensics, read [native forensics](mobile-forensics.md)
 before capture and translate the existing steps on the matching runtime.
 
 ## Evidence and scope
 
 For mobile multi-phase plans, before step 4 of the selected
-[multi-phase plan](../skills/hugues-mode/playbooks/multi-phase-plan.md) writes
-each PR's live box, read [mobile lanes](../skills/hugues-mode/references/mobile-lanes.md)
-and the [mobile review lens](../skills/hugues-mode/references/mobile-review.md).
+[multi-phase plan](../playbooks/multi-phase-plan.md) writes
+each PR's live box, read [mobile lanes](mobile-lanes.md)
+and the [mobile review lens](mobile-review.md).
 A mobile PR's live box holds ten lanes at the PR head. That count is a mobile
 adaptation, since the shared plan no longer fixes one. Choose scenarios within
 those ten lanes and carry applicable risks into their actions and pass predicates.
 
-Read [mobile lanes](../skills/hugues-mode/references/mobile-lanes.md),
-[evidence guide](../skills/hugues-mode/references/evidence-guide.md), and
-[jev drive](../skills/hugues-mode/references/jev-drive.md) at the relevant proof
+Read [mobile lanes](mobile-lanes.md),
+[evidence guide](evidence-guide.md), and
+[jev drive](jev-drive.md) at the relevant proof
 phase. Establish language, native/shared ownership, exact target identity and
 runner from independent source reads and the request. Preserve unknown components
 instead of guessing. A build does not prove behavior; one target does not prove
@@ -74,7 +74,7 @@ The regression worker reads only the `tdd` SKILL.md, the matching language basel
 at absolute installed paths, the native execution adapter at its absolute installed
 path, and the files named in its brief. It does not load
 the full mode or principles. The production worker is unchanged.
-Include `<plugin>/adapters/native-execution.md` as an absolute installed path in the brief.
+Include `<plugin>/skills/hugues-mode/references/native-execution.md` as an absolute installed path in the brief.
 Any build or test command the regression worker runs goes through the native helper.
 Put this contract in the regression brief. It overrides transitive skill reads
 and TDD's production-edit steps.
@@ -112,10 +112,10 @@ whole-map maintenance cycle.
 Honor the consumer's existing `.claude/skills` or `.agents/skills` layout and
 use supported native invocation for consumer and external skills; never substitute
 direct body reads for unavailable or denied invocation of those. A bundled user-only
-skill is read as [host.md](host.md) says. A user may explicitly
+skill is read as [host.md](../../../adapters/host.md) says. A user may explicitly
 request a bounded one-journey diagnostic. Label that as the bounded-mobile
 extension and report unvisited features. Use the authored
-[bounded-mobile template](../skills/create-verification-skill/references/project-skill-template.md)
+[bounded-mobile template](../../create-verification-skill/references/project-skill-template.md)
 only for that explicit opt-in. It cannot replace or satisfy the core
 generator/maintenance contract. Screenshots/logs remain local unless their
 transmission is explicitly authorized; apply the Jev/TypeSafe authority rules.

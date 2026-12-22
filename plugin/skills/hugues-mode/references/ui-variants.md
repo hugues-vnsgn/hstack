@@ -72,7 +72,7 @@ Flip through every variant yourself on the matching surface before showing any:
 the switcher reaches each one, each renders, each control responds, and the
 console or log is clean. Screenshot each one as the playbook's verify step says.
 A still screenshot shows layout, not feel, so record motion as the
-[UI adapter's evidence](../../../adapters/ui.md#evidence) section says.
+[UI adapter's evidence](ui.md#evidence) section says.
 
 ## Hand-off
 

@@ -40,6 +40,6 @@ Generic Kotlin or `.kts` scripts load the Kotlin baseline without Android or KMP
 assumptions. Kotlin DSL does not establish an app's implementation language.
 
 This selection does not choose an action playbook or grant execution authority.
-For explicit mobile tasks, [mobile workflows](mobile-workflows.md) still applies.
+For explicit mobile tasks, [mobile workflows](../skills/hugues-mode/references/mobile-workflows.md) still applies.
 Consumer and external skills retain native invocation controls. Personal expert
 skills can supplement this guidance. Their absence does not block this baseline.

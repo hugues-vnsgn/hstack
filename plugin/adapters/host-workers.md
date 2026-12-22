@@ -48,7 +48,7 @@ fallback for it. Inline briefs remain with their owner.
 General-purpose native workers receive absolute source,
 adapter and fixture paths, scope and success predicate, without a mode persona.
 The mobile regression worker is a general-purpose native worker without a mode persona.
-Its reading list is limited by [mobile workflows](mobile-workflows.md).
+Its reading list is limited by [mobile workflows](../skills/hugues-mode/references/mobile-workflows.md).
 A worker spawned with the coordinator's turns, `fork_turns: "all"` or the equivalent,
 is not fresh for either the regression or production role.
 Agent mode preserves available tool access; it never grants permission to write
