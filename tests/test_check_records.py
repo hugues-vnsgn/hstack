@@ -184,6 +184,17 @@ def test_evidence_must_exist_and_hold_something(folder: Path) -> None:
     accepted(folder)
 
 
+@pytest.mark.parametrize("pointer", ["checklist.md", "sub/../checklist.md", ".", "..", "{folder}"])
+def test_a_record_is_not_its_own_evidence(folder: Path, pointer: str) -> None:
+    (folder / "sub").mkdir()
+    (folder / "sub/one.log").touch()
+    verdict(folder)
+    checklist(folder, "- [x] 1. Trace it. evidence: verdict-1.md, sub")
+    accepted(folder)
+    checklist(folder, f"- [x] 1. Trace it. evidence: a.log, {pointer.format(folder=folder)}")
+    assert places(refused(folder)) == ["checklist.md:2"]
+
+
 def test_a_commit_counts_only_when_the_repository_holds_it(folder: Path, repo: Path) -> None:
     checklist(folder, f"- [x] 1. Build it. evidence: {git(repo, 'rev-parse', 'HEAD')}")
     accepted(folder, "--repo", repo)
@@ -281,6 +292,34 @@ def test_head_needs_a_passing_verdict_for_that_commit(folder: Path, repo: Path) 
     accepted(folder, *against)
 
 
+def test_the_verdict_with_the_highest_number_decides(folder: Path, repo: Path) -> None:
+    older = commit(repo, "app.py", FILE + "new\n")
+    head = commit(repo, "app.py", FILE + "newer\n")
+    against = ("--repo", repo, "--head", head)
+    verdict(folder, 9, head)
+    verdict(folder, 10, head, "FAIL")
+    assert places(refused(folder, *against)) == ["verdict-10.md:1"]
+    verdict(folder, 11, head)
+    accepted(folder, *against)
+    verdict(folder, 12, older, "FAIL")
+    accepted(folder, *against)
+
+
+def test_a_newer_fail_follows_the_same_patch_through_a_rebase(folder: Path, repo: Path) -> None:
+    reviewed = commit(repo, "app.py", FILE + "new\n")
+    head = rebase_onto_new_trunk(repo)
+    verdict(folder, 1, head)
+    verdict(folder, 2, reviewed, "FAIL")
+    assert places(refused(folder, "--repo", repo, "--head", head)) == ["verdict-2.md:1"]
+
+
+@pytest.mark.parametrize("name", ["verdict-final.md", "verdict-02.md", "verdict-2-again.md"])
+def test_a_verdict_file_without_a_plain_number_is_refused(folder: Path, name: str) -> None:
+    verdict(folder)
+    (folder / "verdict-1.md").rename(folder / name)
+    assert places(refused(folder)) == [f"{name}:1"]
+
+
 def rebase_onto_new_trunk(repo: Path) -> str:
     git(repo, "checkout", "-q", "main")
     commit(repo, "app.py", "earlier line\n" + FILE)
@@ -322,16 +361,36 @@ def test_the_caller_can_name_the_trunk(folder: Path, repo: Path) -> None:
     accepted(folder, *against, "--trunk", "develop")
 
 
-def test_a_stacked_change_keeps_its_verdict_when_its_parent_lands(folder: Path, repo: Path) -> None:
-    before = git(repo, "rev-parse", "main")
+def land_parent(repo: Path) -> tuple[str, str]:
+    """The parent and the child as reviewed. `work` then holds the child alone, on a newer trunk."""
     parent = commit(repo, "parent.py", "parent\n")
-    verdict(folder, sha=commit(repo, "child.py", "child\n"))
+    child = commit(repo, "child.py", "child\n")
     git(repo, "checkout", "-q", "main")
     git(repo, "merge", "-q", "--squash", parent)
     git(repo, "commit", "-qm", "parent, squashed")
+    commit(repo, "other.py", "another change\n")
     git(repo, "checkout", "-q", "work")
     git(repo, "rebase", "-q", "--onto", "main", parent)
-    accepted(folder, "--repo", repo, "--head", "HEAD", "--trunk", before)
+    return parent, child
+
+
+def test_a_stacked_change_keeps_its_verdict_when_its_parent_lands(folder: Path, repo: Path) -> None:
+    parent, child = land_parent(repo)
+    verdict(folder, sha=child)
+    against = ("--repo", repo, "--head", "HEAD")
+    assert "--parent" in refused(folder, *against)[0]
+    accepted(folder, *against, "--parent", parent)
+    commit(repo, "child.py", "changed child\n")
+    assert len(refused(folder, *against, "--parent", parent)) == 1
+
+
+def test_a_newer_fail_on_the_rebased_child_still_decides(folder: Path, repo: Path) -> None:
+    parent, child = land_parent(repo)
+    verdict(folder, 1, child)
+    verdict(folder, 2, git(repo, "rev-parse", "HEAD"), "FAIL")
+    head = rebase_onto_new_trunk(repo)
+    problems = refused(folder, "--repo", repo, "--head", head, "--parent", parent)
+    assert places(problems) == ["verdict-2.md:1"]
 
 
 def test_every_problem_is_reported_at_once_and_no_file_changes(folder: Path) -> None:
@@ -357,6 +416,7 @@ def test_a_wrong_call_exits_2(folder: Path, repo: Path) -> None:
         (folder, "--repo", folder),
         (folder, "--repo", repo, "--head", SHA),
         (folder, "--repo", repo, "--head", "HEAD", "--trunk", "gone"),
+        (folder, "--repo", repo, "--head", "HEAD", "--parent", "gone"),
         (folder, "--playbook", folder / "gone.md"),
         (folder, "--playbook", PLAYBOOKS / "opening-a-pr.md"),
     ]
