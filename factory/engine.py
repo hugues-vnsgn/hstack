@@ -59,6 +59,7 @@ from factory.gates import (
     run_sandboxed_command,
     run_tier1,
 )
+from factory.private_paths import hide_private_paths
 from factory.safe_output import (
     SHA,
     PrDriftedError,
@@ -233,6 +234,7 @@ def build_pr_draft(
     *,
     base_failures: Sequence[AllowedBaseFailure] = (),
     holdouts: Mapping[str, str] = _NO_HOLDOUTS,
+    hstack_home: Path | None = None,
 ) -> tuple[str, str]:
     head = _require_head(run)
     findings = [_finding_line(finding) for finding in verifier_result.findings]
@@ -244,7 +246,14 @@ def build_pr_draft(
         *findings,
     ]
     return _format_pr_draft(
-        spec, run, head, tier1_summary, tier3_lines, base_failures=base_failures, holdouts=holdouts
+        spec,
+        run,
+        head,
+        tier1_summary,
+        tier3_lines,
+        base_failures=base_failures,
+        holdouts=holdouts,
+        hstack_home=hstack_home,
     )
 
 
@@ -256,6 +265,7 @@ def build_override_pr_draft(
     *,
     base_failures: Sequence[AllowedBaseFailure] = (),
     holdouts: Mapping[str, str] = _NO_HOLDOUTS,
+    hstack_home: Path | None = None,
 ) -> tuple[str, str]:
     head = _require_head(run)
     note = _one_line(reason) or "human override recorded"
@@ -263,7 +273,14 @@ def build_override_pr_draft(
         f"- Tier 3 cross-vendor review bypassed by human override at `{head}`: {note}.",
     ]
     return _format_pr_draft(
-        spec, run, head, tier1_summary, tier3_lines, base_failures=base_failures, holdouts=holdouts
+        spec,
+        run,
+        head,
+        tier1_summary,
+        tier3_lines,
+        base_failures=base_failures,
+        holdouts=holdouts,
+        hstack_home=hstack_home,
     )
 
 
@@ -276,6 +293,7 @@ def _format_pr_draft(
     *,
     base_failures: Sequence[AllowedBaseFailure],
     holdouts: Mapping[str, str],
+    hstack_home: Path | None,
 ) -> tuple[str, str]:
     rounds = run.fix_rounds_used
     tier1_head = (_clean(tier1_summary).strip().splitlines() or ["Tier 1 not recorded"])[0]
@@ -293,10 +311,6 @@ def _format_pr_draft(
             f"Every Tier 1 command passed on head `{head}`."
         )
     lines = [
-        "## Why",
-        "",
-        *why_lines,
-        "",
         "## What changed",
         "",
         f"hStack run `{run.run_id}` committed `{head}` on `{run.branch_name}` from "
@@ -316,7 +330,9 @@ def _format_pr_draft(
         ),
         *tier3_lines,
     ]
-    return _title(spec), "\n".join(lines) + "\n"
+    why = "\n".join(["## Why", "", *why_lines])
+    rest = hide_private_paths("\n".join(lines), hstack_home)
+    return _title(spec), f"{why}\n\n{rest}\n"
 
 
 def run_work_item(
@@ -330,6 +346,7 @@ def run_work_item(
 ) -> RunRecord:
     home = (hstack_home or default_hstack_home()).expanduser().resolve()
     spec, repo = load_spec_and_repo(spec_path, home)
+    _refuse_private_spec(spec, home)
     _check_allowed_failing_base_commands(spec, repo)
     pins = _pin_holdouts(home, spec)
     builder, verifier = _drivers(repo, builder_driver, verifier_driver)
@@ -394,7 +411,9 @@ def publish_verified_run(
         repo = resolve_repo_config(run.repo_id, home)
         title, body = runs.load_pr_draft(run_id)
         mirror = cp_mirror_path(run.repo_id, home)
-        owner_repo = verify_publish_preconditions(run, repo, mirror, expected_sha, title, body)
+        owner_repo = verify_publish_preconditions(
+            run, repo, mirror, expected_sha, title, body, hstack_home=home
+        )
         token = read_forge_token(
             repo.forge_account, gh_bin=gh_bin, toolchain_path=repo.toolchain_path
         )
@@ -415,7 +434,7 @@ def publish_verified_run(
             detail={"branch": run.branch_name},
         )
         return _create_pr_with_intent(
-            runs, run, repo, expected_sha, owner_repo, title, body, token, gh_bin=gh_bin
+            runs, run, repo, expected_sha, owner_repo, title, body, token, home=home, gh_bin=gh_bin
         )
 
 
@@ -455,7 +474,13 @@ def override_verifier(
                 f"{expected_sha}; refusing to override verifier"
             )
         title, body = build_override_pr_draft(
-            spec, run, tier1_summary, reason, base_failures=base_failures, holdouts=pins
+            spec,
+            run,
+            tier1_summary,
+            reason,
+            base_failures=base_failures,
+            holdouts=pins,
+            hstack_home=home,
         )
         runs.save_pr_draft(run_id, title, body)
         runs.record_event(
@@ -842,6 +867,7 @@ def _create_pr_with_intent(
     body: str,
     token: str,
     *,
+    home: Path,
     gh_bin: str,
     set_intent: bool = True,
 ) -> PublishResult:
@@ -855,7 +881,15 @@ def _create_pr_with_intent(
         "pr_create",
         expected_sha,
         lambda: open_verified_pr(
-            run, repo, expected_sha, owner_repo, title, body, token, gh_bin=gh_bin
+            run,
+            repo,
+            expected_sha,
+            owner_repo,
+            title,
+            body,
+            token,
+            gh_bin=gh_bin,
+            hstack_home=home,
         ),
     )
     runs.clear_pending_action(
@@ -946,14 +980,16 @@ def _reconcile_pending_action(
             raise EngineError(
                 f"run {run.run_id} has pending_action='push' in invalid state {run.state}"
             )
-        return _reconcile_pending_push(runs, run, repo, mirror, owner_repo, head_sha, token, gh_bin)
+        return _reconcile_pending_push(
+            runs, run, repo, mirror, owner_repo, head_sha, token, home, gh_bin
+        )
     if action == "pr_create":
         if run.state is not RunState.VERIFIED:
             raise EngineError(
                 f"run {run.run_id} has pending_action='pr_create' in invalid state {run.state}"
             )
         return _reconcile_pending_pr_create(
-            runs, run, repo, mirror, owner_repo, head_sha, token, gh_bin
+            runs, run, repo, mirror, owner_repo, head_sha, token, home, gh_bin
         )
     if run.state is not RunState.PR_OPENED or run.pr_number is None:
         raise EngineError(
@@ -970,6 +1006,7 @@ def _reconcile_pending_push(
     owner_repo: str,
     head_sha: str,
     token: str,
+    home: Path,
     gh_bin: str,
 ) -> RunRecord:
     remote_url = f"https://github.com/{owner_repo}.git"
@@ -1017,11 +1054,11 @@ def _reconcile_pending_push(
             detail={"branch": run.branch_name, "reconciled": True},
         )
         _create_pr_with_intent(
-            runs, run, repo, head_sha, owner_repo, title, body, token, gh_bin=gh_bin
+            runs, run, repo, head_sha, owner_repo, title, body, token, home=home, gh_bin=gh_bin
         )
         return runs.get_run(run.run_id)
     title, body = runs.load_pr_draft(run.run_id)
-    verify_publish_preconditions(run, repo, mirror, head_sha, title, body)
+    verify_publish_preconditions(run, repo, mirror, head_sha, title, body, hstack_home=home)
     _write(
         runs,
         run.run_id,
@@ -1036,7 +1073,7 @@ def _reconcile_pending_push(
         detail={"branch": run.branch_name},
     )
     _create_pr_with_intent(
-        runs, run, repo, head_sha, owner_repo, title, body, token, gh_bin=gh_bin
+        runs, run, repo, head_sha, owner_repo, title, body, token, home=home, gh_bin=gh_bin
     )
     return runs.get_run(run.run_id)
 
@@ -1049,6 +1086,7 @@ def _reconcile_pending_pr_create(
     owner_repo: str,
     head_sha: str,
     token: str,
+    home: Path,
     gh_bin: str,
 ) -> RunRecord:
     info = find_pr_for_branch(
@@ -1097,6 +1135,7 @@ def _reconcile_pending_pr_create(
         title,
         body,
         token,
+        home=home,
         gh_bin=gh_bin,
         set_intent=False,
     )
@@ -1171,6 +1210,7 @@ def _resume_pipeline(
 ) -> RunRecord:
     repo = resolve_repo_config(run.repo_id, home)
     spec = _reload_pinned_spec(run)
+    _refuse_private_spec(spec, home)
     _check_allowed_failing_base_commands(spec, repo)
     base_failures = (
         _load_baseline_failures(runs, run, spec)
@@ -1972,6 +2012,7 @@ def _finish_existing_verdict(
         recovered,
         base_failures=ctx.base_failures,
         holdouts=ctx.holdout_pins,
+        hstack_home=ctx.home,
     )
     ctx.store.save_pr_draft(run.run_id, title, body)
     return _transition(
@@ -2079,6 +2120,7 @@ def _review(ctx: _Run) -> RunRecord:
         result,
         base_failures=ctx.base_failures,
         holdouts=ctx.holdout_pins,
+        hstack_home=ctx.home,
     )
     ctx.store.save_pr_draft(run.run_id, title, body)
     return _transition(ctx.store, run, RunState.VERIFIED, detail={"verdict": verdict})
@@ -2250,6 +2292,33 @@ def _why(body: str) -> list[str]:
         elif paragraph:
             break
     return paragraph[:_WHY_MAX_LINES] or ["See the work item spec."]
+
+
+def private_spec_text(
+    spec: WorkItemSpec, hstack_home: Path, *, body_starts_at: int = 1
+) -> str | None:
+    copied = [("title", _title(spec)), *(("", line) for line in _why(_clean(spec.body)))]
+    for where, text in copied:
+        hidden = hide_private_paths(text, hstack_home)
+        if hidden == text:
+            continue
+        if not where:
+            numbered = enumerate(spec.body.splitlines(), body_starts_at)
+            line = next((n for n, raw in numbered if _clean(raw).strip() == text.strip()), None)
+            where = "first paragraph" if line is None else f"line {line}"
+        return (
+            f"{where} holds a private path, and hStack would publish it: {hidden!r}. Name a path "
+            "inside the repo instead, or move the detail below the first paragraph"
+        )
+    return None
+
+
+def _refuse_private_spec(spec: WorkItemSpec, home: Path) -> None:
+    text = spec.spec_path.read_text(encoding="utf-8")
+    body_starts_at = len(text.splitlines()) - len(spec.body.splitlines()) + 1
+    problem = private_spec_text(spec, home, body_starts_at=body_starts_at)
+    if problem is not None:
+        raise EngineError(f"{spec.spec_path}: {problem}")
 
 
 def _finding_line(finding: VerifierFinding) -> str:
