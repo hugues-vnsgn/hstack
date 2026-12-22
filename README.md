@@ -15,39 +15,39 @@ Install the skills in each host you use, such as Claude Code or Codex. Install t
 
 ### Install the skills
 
-Pin each host to a release tag. A host that follows `main` with no ref gets skills changes that no release has checked. Each command carries a label. Observed means that it ran on the maintainer's Mac. Every command that names `v0.6.0` is unobserved until that tag exists.
+Pin each host to a release tag. A host that follows `main` with no ref gets skills changes that no release has checked. Each command carries a label. Observed means that it ran on the maintainer's Mac.
 
 #### Claude Code
 
-Add the pinned marketplace, then install the plugin. Unobserved.
+Add the pinned marketplace, then install the plugin. Observed on 2026-12-21: the host listed `hstack` at 0.6.0 with 67 skills.
 
 ```sh
 claude plugin marketplace add hugues-vnsgn/hstack#v0.6.0
 claude plugin install hstack@hstack
 ```
 
-If an `hstack` marketplace is already configured, run `claude plugin marketplace remove hstack` first. Claude Code's documentation says that removing a marketplace uninstalls its plugins, so run both commands above after the remove. Then restart Claude Code and start a new session. Unobserved.
+If an `hstack` marketplace is already configured, run `claude plugin marketplace remove hstack` first. The remove also uninstalls the plugin, so run both commands above after it. Then restart Claude Code and start a new session. Observed on 2026-12-21, and a new session loaded `hugues-mode` from 0.6.0 on 2026-12-22.
 
 #### Codex
 
-Add the pinned marketplace, then add the plugin. Unobserved.
+Add the pinned marketplace, then add the plugin. Observed on 2026-12-21: Codex cached `hstack` 0.6.0 with 67 skills. A Codex session that uses a 0.6.0 skill is unobserved.
 
 ```sh
 codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.6.0
 codex plugin add hstack@hstack
 ```
 
-Keep the `--ref`. A Codex marketplace entry without a ref follows `main`. If an `hstack` entry exists, run `codex plugin marketplace remove hstack` first, then both commands above. Unobserved with `v0.6.0`.
+Keep the `--ref`. A Codex marketplace entry without a ref follows `main`. If an `hstack` entry exists, run `codex plugin marketplace remove hstack` first, then both commands above. Observed on 2026-12-21.
 
 #### Google Antigravity
 
-Install the release from GitHub. Unobserved.
+Install the release from GitHub. Observed on 2026-12-21.
 
 ```sh
 agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.6.0/plugin
 ```
 
-If `agy plugin list` shows `hstack`, run `agy plugin uninstall hstack` before the install. Whether an install from GitHub replaces an installed copy is unobserved. After the install, `agy plugin list` must show `hstack` at 0.6.0 with `Source: antigravity`. Unobserved. To install from a checkout instead, follow [the plugin README](plugin/README.md#install).
+The install replaces an installed copy in place, so you do not need to uninstall it first. Observed on 2026-12-21 from 0.5.18. After the install, `agy plugin list` must show `hstack` at 0.6.0 with `Source: antigravity`. Observed on 2026-12-22 with `agy` 1.6.1. To install from a checkout instead, follow [the plugin README](plugin/README.md#install).
 
 #### Cursor
 
