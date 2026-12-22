@@ -59,18 +59,20 @@ Select an action route from intent even while evidence is missing: a toolchain d
 
 Apply [the host contract's language rows](../../../adapters/host.md#read-before-you-act) before source reads and load only the references the affected behavior requires. These baselines ship with hStack. Personal expert skills such as `ios-tdd-practitioner`, `kmp-*`, `compose-multiplatform-ui` and `tdd-kmp` are optional supplements, reached through native invocation controls. Their absence does not block bundled guidance. The consumer's required verification recipe stays required.
 
-## Scenario choices within ten lanes
+## Size the live lanes to the change
 
-A mobile PR's live box holds ten lanes at the PR head. That count is the mobile
-adaptation of step 4 of the selected multi-phase plan, which no longer fixes one.
-Choose concrete scenarios
-from the [mobile review lens](mobile-review.md) within those lanes. For affected
-behavior, include restoration after owner recreation or process loss, cancellation
-during navigation, callback delivery to UI, release on disposal, offline failure
-and retry, and accessibility or enlarged text. Give each scenario an action and
-an expected state on an identified target. A lane can cover several related risks.
-An inapplicable risk needs a reason, while an applicable unrun risk remains a gap.
-This selection changes neither lane cardinality nor other hStack gates.
+A mobile PR's live box, from step 4 of the [multi-phase plan](../playbooks/multi-phase-plan.md),
+holds one lane at the PR head for each risk row of the [mobile review lens](mobile-review.md)
+that applies to the change. No lane count is fixed.
+
+- One lane can cover several related risks. Each lane names its risk, its action, its expected state and its identified target.
+- Give a reason for each risk that plausibly touches the change but does not apply. A risk that applies but was not run stays a named gap.
+- A change that reaches the app has at least one lane on each affected platform. If no risk row applies, that lane drives the changed path. A result on one platform never covers the other, so a risk on both needs a lane or a named gap on each.
+- A change that cannot reach the built app, such as a docs edit, runs no device lane. Mark its live box `n/a: <reason>`.
+- The speed lane takes the perf box's measurement. Run it only when startup, a list or a query changes, and state its time limit in the plan. A measurement that is unfinished at the limit is a named gap. For any other change, mark the perf box `n/a: <reason>`.
+- Step 4 wants the unit, live and perf boxes checked. In the two cases above, `n/a: <reason>` settles the box, but never report it as a pass that ran. A missing device or tool is a gap, not `n/a`.
+
+This sizing changes no other gate. For a change that reaches the app, the required lanes above and the regression, target-identity and interop rules still apply.
 
 For changes spanning domains, select every affected lane. A linked framework is build proof; it does not prove a native caller ran. JVM tests do not establish iOS behavior. A simulator screenshot does not establish physical-device performance.
 

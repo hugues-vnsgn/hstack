@@ -29,5 +29,6 @@ final report. Preserve separate Android and iOS outcomes for shared changes.
 
 Use existing cheap test seams for state and cancellation. Keep native lifecycle,
 threading and UI claims tied to matching runtime observations. Tool or target
-unavailability remains a named gap. This lens changes scenario selection inside
-the mobile ten-lane rule. It creates no new phase, lane-count policy or panel.
+unavailability remains a named gap. In a multi-phase plan, the rows
+that apply set the live lanes, by [the lane sizing rule](mobile-lanes.md#size-the-live-lanes-to-the-change).
+This lens creates no new phase or panel.
