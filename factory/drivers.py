@@ -19,6 +19,7 @@ from typing import IO, Literal, Protocol
 
 from factory.sandbox import build_worker_profile, sandbox_argv
 from factory.types import (
+    ACTIVITY_LIMIT,
     VALID_EFFORTS,
     AttemptStatus,
     BuilderResult,
@@ -28,6 +29,7 @@ from factory.types import (
     VerdictValue,
     VerifierFinding,
     VerifierResult,
+    WorkerBeat,
     driver_supports_vendor,
 )
 from factory.types import vendor as model_vendor
@@ -36,6 +38,7 @@ WORKER_ENV_KEYS: frozenset[str] = frozenset(
     {"PATH", "HOME", "USER", "TMPDIR", "LANG", "LC_ALL", "TERM", "HINDSIGHT_DISABLE_HOOKS"}
 )
 DRAIN_S = 2.0
+HEARTBEAT_S = 10.0
 CHILD_START_SLACK_S = 2.0
 QUOTA_TIMEOUT_S = 30.0
 AGY_BRIEF_LIMIT = 128_000
@@ -86,6 +89,8 @@ _QUOTA_RE = re.compile(
 _SEVERITIES = frozenset({"blocking", "non-blocking"})
 _FINDING_KEYS = frozenset({"severity", "path", "line", "message"})
 _PLAN_COMMAND = {"name": "plan", "type": "system"}
+_TOOL_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
+_PATH_KEYS = ("file_path", "path", "Path")
 _MASK = "[REDACTED]"
 _QUOTES = ('\\"', '"', "'")
 _UNMASKED = r"""(?!(?:\\"|["'])?(?:\[REDACTED\]|(?:bearer|basic)\s))"""
@@ -254,6 +259,9 @@ class DriverError(RuntimeError):
     pass
 
 
+OnBeat = Callable[[WorkerBeat], None]
+
+
 @dataclass(frozen=True, slots=True)
 class BuilderRequest:
     brief: str
@@ -264,6 +272,7 @@ class BuilderRequest:
     max_budget_usd: float
     timeout_s: int
     artifact_dir: Path
+    on_beat: OnBeat | None = None
 
     def __post_init__(self) -> None:
         _check_common(self.brief, self.effort, self.timeout_s)
@@ -284,6 +293,7 @@ class VerifierRequest:
     timeout_s: int
     artifact_dir: Path
     skip_quota_check: bool = False
+    on_beat: OnBeat | None = None
 
     def __post_init__(self) -> None:
         _check_common(self.brief, self.effort, self.timeout_s)
@@ -429,6 +439,58 @@ def _stop_signals() -> Iterator[None]:
             signal.signal(signum, signal.SIG_DFL)
 
 
+def _json_object(line: str | bytes) -> dict[str, object] | None:
+    try:
+        value = json.loads(line)
+    except (ValueError, RecursionError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _tool_calls(event: Mapping[str, object]) -> list[tuple[object, object]]:
+    step = event.get("step_update")
+    if isinstance(step, dict):
+        info = step.get("tool_info")
+        return [(step.get("tool_name"), info.get("parameters") if isinstance(info, dict) else None)]
+    message = event.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    return [
+        (block.get("name"), block.get("input"))
+        for block in (content if isinstance(content, list) else ())
+        if isinstance(block, dict) and block.get("type") == "tool_use"
+    ]
+
+
+def _activity(line: bytes) -> str | None:
+    for name, tool_input in reversed(_tool_calls(_json_object(line) or {})):
+        if isinstance(name, str) and _TOOL_NAME.fullmatch(name):
+            given = tool_input if isinstance(tool_input, dict) else {}
+            path = next((p for key in _PATH_KEYS if isinstance(p := given.get(key), str)), "")
+            text = "".join(filter(str.isprintable, f"{name} {path}"))
+            return redact_secrets(text).strip()[:ACTIVITY_LIMIT]
+    return None
+
+
+class _ActivityFeed:
+    def __init__(self, chunks: list[bytes]) -> None:
+        self._chunks = chunks
+        self._read = 0
+        self._partial: list[bytes] = []
+        self._latest: str | None = None
+
+    def latest(self) -> str | None:
+        new = self._chunks[self._read :]
+        self._read += len(new)
+        complete, newline, rest = b"".join(new).rpartition(b"\n")
+        if newline:
+            lines = b"".join([*self._partial, complete]).split(b"\n")
+            self._partial.clear()
+            found = (activity for line in reversed(lines) if (activity := _activity(line)))
+            self._latest = next(found, self._latest)
+        self._partial.append(rest)
+        return self._latest
+
+
 def _run_process(
     argv: Sequence[str],
     *,
@@ -437,6 +499,7 @@ def _run_process(
     timeout_s: float,
     stdin_data: bytes | None = None,
     record: tuple[Path, str] | None = None,
+    on_beat: OnBeat | None = None,
 ) -> _Exit:
     started = time.monotonic()
     with _stop_signals():
@@ -463,8 +526,14 @@ def _run_process(
             if record is not None:
                 child = {"pid": proc.pid, "cli": record[1], "started": time.time()}
                 _write_atomic(record[0], json.dumps(child) + "\n")
-            with contextlib.suppress(subprocess.TimeoutExpired):
-                code = proc.wait(timeout=timeout_s)
+            deadline = time.monotonic() + timeout_s
+            feed = _ActivityFeed(out)
+            while code is None and (remaining := deadline - time.monotonic()) > 0:
+                if on_beat is not None:
+                    on_beat(WorkerBeat(proc.pid, feed.latest()))
+                    remaining = min(HEARTBEAT_S, deadline - time.monotonic())
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    code = proc.wait(timeout=remaining)
         finally:
             _kill_group(proc)
             with contextlib.suppress(subprocess.TimeoutExpired):
@@ -726,6 +795,7 @@ def _execute(
     cwd: Path,
     timeout_s: float,
     stdin_data: bytes | None = None,
+    on_beat: OnBeat | None,
 ) -> _Exit:
     run = _run_process(
         sandbox_argv(attempt.profile, argv),
@@ -734,6 +804,7 @@ def _execute(
         timeout_s=timeout_s,
         stdin_data=stdin_data,
         record=(attempt.artifact_dir / f"{attempt.cli}.child", Path(argv[0]).name),
+        on_beat=on_beat,
     )
     _write_atomic(attempt.artifact_dir / "raw.json", redact_secrets(run.stdout))
     _write_atomic(attempt.artifact_dir / "stderr.txt", redact_secrets(run.stderr))
@@ -864,6 +935,7 @@ class ClaudeBuilderDriver:
                 cwd=request.cwd,
                 timeout_s=request.timeout_s,
                 stdin_data=request.brief.encode("utf-8"),
+                on_beat=request.on_beat,
             )
         except (OSError, ValueError) as exc:
             result = BuilderResult(
@@ -1149,6 +1221,7 @@ class AgyBuilderDriver:
                     _agy_builder_command(resolved, request, model_id),
                     cwd=request.cwd,
                     timeout_s=request.timeout_s,
+                    on_beat=request.on_beat,
                 )
             except (OSError, ValueError) as exc:
                 return stopped("failed", f"could not start {self.binary}: {exc}")
@@ -1350,6 +1423,7 @@ class AgyVerifierDriver:
                     _agy_command(resolved, request, model_id, schema_path),
                     cwd=request.cwd,
                     timeout_s=request.timeout_s,
+                    on_beat=request.on_beat,
                 )
             except (OSError, ValueError) as exc:
                 return stopped("failed", f"could not start {self.binary}: {exc}")
