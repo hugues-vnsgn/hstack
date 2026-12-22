@@ -46,11 +46,11 @@ before capture and translate the existing steps on the matching runtime.
 
 For mobile multi-phase plans, before step 4 of the selected
 [multi-phase plan](../playbooks/multi-phase-plan.md) writes
-each PR's live box, read [mobile lanes](mobile-lanes.md)
+each PR's live and perf boxes, read [mobile lanes](mobile-lanes.md)
 and the [mobile review lens](mobile-review.md).
-A mobile PR's live box holds ten lanes at the PR head. That count is a mobile
-adaptation, since the shared plan no longer fixes one. Choose scenarios within
-those ten lanes and carry applicable risks into their actions and pass predicates.
+Choose the lanes, and decide whether the speed lane runs, by
+[the lane sizing rule](mobile-lanes.md#size-the-live-lanes-to-the-change).
+Carry each applicable risk into its lane's action and pass predicate.
 
 Read [mobile lanes](mobile-lanes.md),
 [evidence guide](evidence-guide.md), and
