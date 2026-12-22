@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
-from typing import IO, Literal, Protocol
+from typing import IO, Any, Literal, Protocol
 
 from factory.sandbox import build_worker_profile, sandbox_argv
 from factory.types import (
@@ -455,11 +455,21 @@ def _refuse_deep(value: object) -> None:
     raise ValueError("JSON is nested too deeply")
 
 
+def parse_json(
+    text: str | bytes, object_pairs_hook: Callable[[list[tuple[str, Any]]], Any] | None = None
+) -> Any:
+    try:
+        value = json.loads(text, object_pairs_hook=object_pairs_hook)
+    except RecursionError:
+        raise ValueError("JSON is nested too deeply") from None
+    _refuse_deep(value)
+    return value
+
+
 def _json_object(line: str | bytes) -> dict[str, object] | None:
     try:
-        value = json.loads(line)
-        _refuse_deep(value)
-    except (ValueError, RecursionError):
+        value = parse_json(line)
+    except ValueError:
         return None
     return value if isinstance(value, dict) else None
 
@@ -725,8 +735,8 @@ def _refreshed_token(home: Path) -> bytes | None:
 
 def _is_json_object(data: bytes) -> bool:
     try:
-        return isinstance(json.loads(data.decode("utf-8")), dict)
-    except (UnicodeDecodeError, ValueError, RecursionError):
+        return isinstance(parse_json(data.decode("utf-8")), dict)
+    except (UnicodeDecodeError, ValueError):
         return False
 
 

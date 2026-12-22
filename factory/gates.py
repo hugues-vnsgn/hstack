@@ -1,5 +1,4 @@
 import contextlib
-import json
 import os
 import re
 import shlex
@@ -16,7 +15,7 @@ from pathlib import Path, PurePosixPath
 from typing import IO, Any
 from urllib.parse import unquote
 
-from factory.drivers import redact_secrets
+from factory.drivers import parse_json, redact_secrets
 from factory.sandbox import safe_profile_path, sandbox_argv
 from factory.types import (
     VALID_SANDBOX_ALLOW,
@@ -100,8 +99,8 @@ def _read_json_object(repo_dir: Path, sha: str, path: str) -> dict[str, Any] | N
     if proc.returncode != 0:
         return None
     try:
-        value = json.loads(proc.stdout, object_pairs_hook=_unique_keys)
-    except (UnicodeDecodeError, ValueError, RecursionError):
+        value = parse_json(proc.stdout, object_pairs_hook=_unique_keys)
+    except (UnicodeDecodeError, ValueError):
         return None
     return value if isinstance(value, dict) else None
 
