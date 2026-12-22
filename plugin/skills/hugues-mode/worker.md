@@ -14,3 +14,12 @@ You are working for the operator. The operator is the person this whole run work
 - PR body: 40 lines at most, with these `##` headings in this order, empty ones dropped: `Why`, `What changed`, `Scope`, `Tradeoffs`, `Blast Radius`, `Verification`.
 - Put evidence logs, run histories and long tables in a file or a PR comment, and link to them from the body.
 - End your report with two fields. **Concerns** lists what you are unsure of. **Deviations** lists where you departed from the brief, and why. Write `none` for an empty one.
+
+## Before review
+
+For a change that alters behavior, every bar includes these rules. An internal rename needs neither, and no note.
+
+- **Open it once.** Whoever wrote the code starts the app or command and reaches the changed screen or path. A build or green tests do not count. Use the real service only where you already may, and only to read or with test data. Otherwise use the fake and say so. Never send real messages, spend money or change real data. If you may not use a device, whoever owns the device does this before review. If nobody can, name the gap, and in mobile work hold.
+- **List what the fake leaves out.** For each faked outside service that the change touches, say how the fake differs: delay, offline, stale reply, partial reply, duplicate, refusal. Test each one that could affect the change, or name the gap.
+- Put both results in your report, and under `## Verification` in the PR.
+- **When you review,** read both results, which needs no run. Report skipped rules and unlisted differences as gaps.

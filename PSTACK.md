@@ -45,6 +45,7 @@ Do this when the owner says "check pstack", and before each skills release.
 | 0.15.50 | Shorter text in `statechart` | Take | Same. |
 | Any | Test folder of `statechart` (`scripts/test/`) | My way | Left out, with its `test` script and `fast-check`: every user would install 443 files that hStack never runs. |
 | Any | Marks in the Playbooks section of `hugues-mode`, and the `check_records.py` lines in its `opening-a-pr`, `shipping` and `autopilot-full` playbooks | My way | One fixed format for done and skipped steps, so that `check_records.py` can refuse a step without evidence, and a merge that no passing verdict covers. |
+| Any | The lines on [Before review](plugin/skills/hugues-mode/worker.md#before-review) in its `feature`, `bug-fix`, `shipping` and `autopilot-full` playbooks and in `interrogate`, which now also reports gaps. The one in `bug-fix` replaces its sentence on unit tests. | My way | Bugs passed the tests and a review, because nobody had opened the app, or because the fake left out something that the real service does. |
 | Any | Cursor automations (`automations/`) | Skip | They only work in Cursor. |
 | Any | README, guide, harness pages, manifests and logo | Skip | hStack has its own README, manifests, host pages and help skill. |
 | Any | `worktree-audit.sh` | Skip | The worktree cleanup playbook has hStack's own checks. |

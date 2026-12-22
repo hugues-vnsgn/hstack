@@ -310,7 +310,7 @@ def test_a_reworded_or_missing_playbook_step_is_refused(folder: Path) -> None:
     checklist(folder, *feature(s2="- [x] 2. Think about it. evidence: a.log")[:-1])
     accepted(folder)
     problems = refused(folder, "--playbook", FEATURE)
-    assert sorted(places(problems)) == ["checklist.md:13", "checklist.md:3"]
+    assert sorted(places(problems)) == ["checklist.md:14", "checklist.md:3"]
     assert any("`architect` for the shape" in problem for problem in problems)
     assert any("Run **Opening a PR**" in problem for problem in problems)
 
