@@ -8,7 +8,7 @@ Be scientific. Every shipped line traces to runtime evidence. Belt-and-suspender
 2. Binary-search the cause. Form the candidate hypotheses, then rule them out until one survives. Seed them with a trace of the affected subsystem and the **why** skill for regression history. Each pass, take the split that cuts the most remaining problem space, get runtime evidence, eliminate. When program state is unclear, add instrumentation or logging and read it as the code runs. Don't guess. Drive a long or stubborn hunt with Cursor's `/loop` command. Confirm the surviving *mechanism* with runtime evidence before step 3's `architect` or an `interrogate` fan-out.
 3. Plan the fix. If it crosses a function boundary, `architect` first. Delegate implementation to a subagent using your configured bug-fix model (default `claude-opus-5-6 xhigh or gemini-4-neon xhigh`) with a specific scope.
 4. Verify on the same surface. The original repro now passes. "Inconclusive" or wrong-surface is not a pass. Flag it.
-   Open the fixed screen or path once and list what each fake leaves out, per [Before review](../worker.md#before-review).
+   Your check here is the run that opens the fixed screen or path, per [Before review](../worker.md#before-review). Say so in the step 3 brief, so that the worker does not open it too. Whoever wrote the fix lists what each fake leaves out.
 5. Stage the commits so the failing repro lands before the fix in git history. See the **tdd** skill for the failing-test-first cadence when the bug has a cheap local test path. Skip it when the test would be expensive, integration-heavy, or unclear.
    This is the canonical **sequence-verifiable-units** principle skill, the failing test first and the fix on top.
 
