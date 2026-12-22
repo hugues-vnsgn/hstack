@@ -546,6 +546,7 @@ def test_claude_brief_larger_than_a_pipe_buffer_arrives_whole(
     [
         ({"total_cost_usd": float("nan")}, None, 7),
         ({"total_cost_usd": -0.5, "num_turns": -2}, None, None),
+        ({"total_cost_usd": 10**400}, None, 7),
         ({"total_cost_usd": 0, "num_turns": 0}, 0.0, 0),
     ],
 )
@@ -643,6 +644,7 @@ def test_claude_denials_on_clean_exit_still_return_done(
         ({"stdout": _claude_json(), "exit": 2}, "failed", False, False),
         ({"stdout": _claude_json(is_error=True, result="boom")}, "failed", False, False),
         ({"stdout": _claude_json(subtype="error_during_execution")}, "failed", False, False),
+        ({"stdout": _claude_json(subtype=["success"])}, "failed", False, False),
         ({"stdout": _claude_json() + " trailing"}, "failed", False, False),
         ({"stdout": "warming up\n" + _claude_json()}, "failed", False, False),
         ({"stdout": _claude_json(permission_denials="Bash")}, "failed", False, False),
@@ -1004,6 +1006,7 @@ def test_agy_exhausted_quota_blocks_before_running(
         {"exit": 1, "stderr": "not logged in"},
         {"stdout": "garbage"},
         {"stdout": NEVER_CLOSED},
+        _usage({"gemini-5h": 10**400}),
         {"stdout": _with_too_deep(json.dumps({"command": {"data": {"groups": [
             {"name": "Gemini Models", "buckets": [{"id": "TOO_DEEP", "remaining_fraction": 0}]}
         ]}}}))},
@@ -1045,6 +1048,7 @@ def _failing(**fields: Any) -> dict[str, Any]:
         {"stdout": _agy_stream(_agy_result(_failing(line="3")))},
         {"stdout": _agy_stream(_agy_result(_failing(path=3)))},
         {"stdout": _agy_stream(_agy_result(_failing(severity="major")))},
+        {"stdout": _agy_stream(_agy_result(_failing(severity=["blocking"])))},
         {"stdout": _agy_stream(_agy_result(_failing(extra="x")))},
         {"stdout": _agy_stream(
             _agy_result({"verdict": "FAIL", "findings": [{"severity": "blocking", "path": "a"}]})
