@@ -374,6 +374,133 @@ def test_builder_without_a_diff_is_a_failed_worker(rig: Rig, action: BuilderActi
     assert (attempt.status, attempt.head_sha) == ("done", None)
 
 
+def test_a_denied_builder_without_a_diff_gets_one_retry_in_the_same_run(rig: Rig) -> None:
+    builder = StubBuilder([edit(denials=("Write src/private/plan.md", "Bash")), edit(GOOD)])
+    record = run(rig, builder, StubVerifier([review()]))
+    assert record.state is S.VERIFIED
+    assert record.fix_rounds_used == 0
+    assert path_of(rig, record.run_id) == [*TO_REVIEW, S.VERIFIED]
+    assert rig.setup_shas() == [record.base_sha]
+    first, second = builder.requests
+    assert "## Refused tools" not in first.brief
+    assert second.brief.startswith(first.brief)
+    added = second.brief.removeprefix(first.brief)
+    assert "refused a call to: Write, Bash." in added
+    assert "stays refused" in added
+    assert "Do the work without it" in added
+    assert "private" not in added
+    same = replace(second, brief=first.brief, artifact_dir=first.artifact_dir)
+    assert replace(same, on_beat=None) == replace(first, on_beat=None)
+    assert [r.artifact_dir.name for r in builder.requests] == ["builder-1", "builder-2"]
+    attempts = [a for a in rig.store.get_attempts(record.run_id) if a.role == "builder"]
+    assert [(a.status, a.head_sha) for a in attempts] == [
+        ("done", None),
+        ("done", record.head_sha),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("denials", "reason"),
+    [
+        (("command",), "builder left no diff after a denied command"),
+        (("Write src/private/plan.md",), "builder left no diff after a denied Write"),
+        (("Write(src/private/plan.md)",), "builder left no diff after a denied Write"),
+        (('{"target": "src/private/plan.md"}',), "builder left no diff after a denied tool"),
+        (("src/private/plan.md",), "builder left no diff after a denied tool"),
+    ],
+)
+def test_a_builder_denied_twice_stops_and_names_only_the_tool(
+    rig: Rig, denials: tuple[str, ...], reason: str
+) -> None:
+    builder = StubBuilder([edit(denials=denials), edit(denials=denials)])
+    record = run(rig, builder)
+    assert (record.state, record.block_reason) == (S.FAILED_WORKER, reason)
+    assert "private" not in builder.requests[1].brief
+    attempts = rig.store.get_attempts(record.run_id)
+    assert [(a.role, a.status, a.head_sha) for a in attempts] == [("builder", "done", None)] * 2
+
+
+def test_a_retry_without_a_diff_or_a_denial_names_the_tool_of_the_first_attempt(rig: Rig) -> None:
+    record = run(rig, StubBuilder([edit(denials=("read_file",)), edit()]))
+    assert record.state is S.FAILED_WORKER
+    assert record.block_reason == "builder left no diff after a denied read_file"
+
+
+def test_each_build_round_gets_its_own_retry_and_keeps_its_feedback(rig: Rig) -> None:
+    denied = edit(denials=("Bash",))
+    builder = StubBuilder([denied, edit(BAD), denied, edit(GOOD)])
+    record = run(rig, builder, StubVerifier([review()]))
+    assert record.state is S.VERIFIED
+    assert record.fix_rounds_used == 1
+    assert len(rig.store.get_attempts(record.run_id)) == 5
+    fix, retry = builder.requests[2:]
+    assert "src/app.txt is BROKEN" in fix.brief
+    assert "## Refused tools" not in fix.brief
+    assert "src/app.txt is BROKEN" in retry.brief
+    assert "refused a call to: Bash." in retry.brief
+
+
+def test_a_fix_round_denied_twice_trips_the_breaker_and_names_only_the_tool(rig: Rig) -> None:
+    denied = edit(denials=("Edit src/private/plan.md",))
+    record = run(rig, StubBuilder([edit(BAD), denied, denied]))
+    assert record.state is S.BLOCKED_CIRCUIT_BREAKER
+    assert record.fix_rounds_used == 1
+    assert record.block_reason == "fix round produced no new commit after a denied Edit"
+
+
+@pytest.mark.parametrize("crash", ["between", "during"])
+@pytest.mark.parametrize("fix_round", [False, True])
+def test_a_crash_around_the_retry_does_not_grant_another_one(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch, crash: str, fix_round: bool
+) -> None:
+    denied = edit(denials=("Write src/private/plan.md",))
+    before: list[BuilderAction] = [edit(BAD), denied] if fix_round else [denied]
+    start_attempt = SqliteRunStore.start_attempt
+
+    def start(store: SqliteRunStore, attempt: AttemptRecord) -> AttemptRecord:
+        if crash == "between" and len(store.get_attempts(attempt.run_id)) == len(before):
+            raise KeyboardInterrupt
+        return start_attempt(store, attempt)
+
+    def die(request: BuilderRequest) -> BuilderResult:
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(SqliteRunStore, "start_attempt", start)
+        with pytest.raises(KeyboardInterrupt):
+            run(rig, StubBuilder([*before, die]))
+    (crashed,) = rig.store.list_runs()
+    assert crashed.state is S.EXECUTING
+
+    builder = StubBuilder([denied])
+    resumed = resume_run(
+        crashed.run_id,
+        hstack_home=rig.home,
+        builder_driver=builder,
+        verifier_driver=StubVerifier([]),
+    )
+
+    assert resumed.state is (S.BLOCKED_CIRCUIT_BREAKER if fix_round else S.FAILED_WORKER)
+    assert str(resumed.block_reason).endswith(" after a denied Write")
+    (retry,) = builder.requests
+    assert "refused a call to: Write." in retry.brief
+    assert ("src/app.txt is BROKEN" in retry.brief) is fix_round
+
+
+def test_a_quota_stop_on_the_retry_does_not_grant_another_one(rig: Rig) -> None:
+    denied = edit(denials=("Bash",))
+    blocked = run(rig, StubBuilder([denied, edit(status="blocked", quota_exhausted=True)]))
+    assert blocked.state is S.BLOCKED_BUILDER_QUOTA
+    resumed = resume_run(
+        blocked.run_id,
+        hstack_home=rig.home,
+        builder_driver=StubBuilder([denied]),
+        verifier_driver=StubVerifier([]),
+    )
+    assert resumed.state is S.FAILED_WORKER
+    assert resumed.block_reason == "builder left no diff after a denied Bash"
+
+
 def test_builder_attempt_is_recorded_when_the_commit_fails(rig: Rig) -> None:
     def wander(request: BuilderRequest) -> BuilderResult:
         git(request.cwd, "checkout", "-q", "-b", "elsewhere")
