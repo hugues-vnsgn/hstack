@@ -10,7 +10,7 @@ import sys
 
 
 HEADER = ['Verdict', 'Commit', 'Builder', 'Reviewer', 'hStack']
-PASSING = ['PASS', 'PASS+NOTES']
+WORDS = ['PASS', 'PASS+NOTES', 'FAIL']
 TRUNKS = ['origin/HEAD', 'origin/main', 'origin/master', 'main', 'master']
 ITEM = re.compile(r'\s*[-*+] \[([^\]]*)\](?:\s+|$)(?:([0-9]{1,6})\.(?:\s+|$))?(.*)')
 ENDING = re.compile(r'(?<!\S)(evidence|skip):', re.IGNORECASE)
@@ -18,8 +18,10 @@ STEP = re.compile(r'([0-9]{1,6})\. (.*)')
 SENTENCE = re.compile(r'.*?[.?!](?=[*_`)"\']*(?:\s|$))|.*')
 COMMIT = re.compile(r'[0-9a-f]{7,64}')
 FULL_SHA = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
+VERDICT_FILE = re.compile(r'verdict-([1-9][0-9]*)\.md')
 
 Item = namedtuple('Item', 'line mark number text')
+Verdict = namedtuple('Verdict', 'path word commit')
 
 
 def read(path):
@@ -58,6 +60,9 @@ def read_items(text):
 def pointer_problem(pointer, folder, repo):
     path = os.path.join(folder, pointer)
     if os.path.exists(path):
+        record = [folder / 'checklist.md', folder, *folder.resolve().parents]
+        if any(os.path.samefile(path, own) for own in record):
+            return f'the checklist or a folder that holds it is not evidence: {pointer}'
         held = os.listdir(path) if os.path.isdir(path) else os.path.getsize(path)
         return None if held else f'evidence is empty: {pointer}'
     if not COMMIT.fullmatch(pointer):
@@ -158,24 +163,31 @@ def header_problems(header):
     if list(header) != [key for key in HEADER if key in header]:
         yield 1, f'the header lines must be in this order: {", ".join(HEADER)}'
     line, word = header.get('Verdict', (1, ''))
-    if word and word not in [*PASSING, 'FAIL']:
+    if word and word not in WORDS:
         yield line, f'unknown verdict {word}, use PASS, PASS+NOTES or FAIL'
     line, sha = header.get('Commit', (1, ''))
     if sha and not FULL_SHA.fullmatch(sha):
         yield line, f'"Commit:" needs one full SHA, not {sha}'
 
 
+def verdict_number(path):
+    found = VERDICT_FILE.fullmatch(path.name)
+    return int(found[1]) if found else 0
+
+
 def check_verdicts(folder):
-    paths = sorted(folder.glob('verdict-*.md'), key=lambda path: (len(path.name), path.name))
-    passed = []
+    paths = sorted(folder.glob('verdict-*.md'), key=lambda path: (verdict_number(path), path.name))
+    verdicts = []
     problems = []
     for path in paths:
         header = read_header(read(path))
         found = list(header_problems(header))
+        if not verdict_number(path):
+            found.append((1, 'name the file verdict-<n>.md, with n from 1, because the highest number decides'))
         problems += [(path, *problem) for problem in found]
-        if not found and header['Verdict'][1] in PASSING:
-            passed.append(header['Commit'][1])
-    return paths, passed, problems
+        if not found:
+            verdicts.append(Verdict(path, header['Verdict'][1], header['Commit'][1]))
+    return paths, verdicts, problems
 
 
 def patch_id(repo, trunk, commit):
@@ -187,19 +199,22 @@ def patch_id(repo, trunk, commit):
     return git(repo, 'patch-id', '--verbatim', data=patch).split()[:1]
 
 
-def has_same_patch(repo, trunk, head, commits):
-    patch = patch_id(repo, trunk, head)
-    return bool(patch) and any(patch_id(repo, trunk, commit) == patch for commit in commits)
+def covering(repo, bases, head, verdicts):
+    patch = patch_id(repo, bases[0], head)
+    return [verdict for verdict in verdicts if verdict.commit == head
+            or patch and any(patch_id(repo, base, verdict.commit) == patch for base in bases)]
 
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path, help='the folder that holds checklist.md')
     parser.add_argument('--repo', help='checkout that holds the commits')
-    parser.add_argument('--head', help='refuse unless a passing verdict covers this commit, by SHA or by git patch-id')
+    parser.add_argument('--head', help='refuse unless the newest verdict that covers this commit, by SHA or by git patch-id, passes')
     parser.add_argument('--trunk', help=(
-        'patches start at the merge base with this ref (default: the first of ' + ', '.join(TRUNKS) + '). '
-        'After the parent of a stacked change lands, name the trunk commit before that merge'))
+        'patches start at the merge base with this ref (default: the first of ' + ', '.join(TRUNKS) + ')'))
+    parser.add_argument('--parent', help=(
+        'after the parent of a stacked change lands, the parent commit that the newest verdict was stacked on: '
+        'the patch of a verdict may also start at the merge base with it'))
     parser.add_argument('--final', action='store_true', help='refuse open steps')
     parser.add_argument('--playbook', type=Path, help='refuse steps that differ from the numbered steps of this file')
     return parser, parser.parse_args()
@@ -223,15 +238,22 @@ def main():
             parser.error(f'no numbered steps in {args.playbook}')
 
         items, problems = check_checklist(args.folder, args.repo, args.final, steps)
-        verdicts, passed, found = check_verdicts(args.folder)
+        paths, verdicts, found = check_verdicts(args.folder)
         problems += found
-        if head and head not in passed:
-            trunk = args.trunk or next((name for name in TRUNKS if find_commit(args.repo, name)), None)
-            if trunk is None or not find_commit(args.repo, trunk):
-                parser.error('no trunk found, name it with --trunk')
-            if not has_same_patch(args.repo, trunk, head, passed):
-                last = verdicts[-1] if verdicts else args.folder / 'verdict-1.md'
-                problems.append((last, 1, f'no PASS or PASS+NOTES verdict covers {head}, for a stacked change see --trunk in --help'))
+        if head:
+            covers = verdicts[-1:]
+            if not covers or covers[0].commit != head:
+                trunk = args.trunk or next((name for name in TRUNKS if find_commit(args.repo, name)), None)
+                if trunk is None or not find_commit(args.repo, trunk):
+                    parser.error('no trunk found, name it with --trunk')
+                if args.parent and not find_commit(args.repo, args.parent):
+                    parser.error(f'the repository holds no commit {args.parent}')
+                covers = covering(args.repo, [trunk, args.parent] if args.parent else [trunk], head, verdicts)
+            if not covers:
+                last = paths[-1] if paths else args.folder / 'verdict-1.md'
+                problems.append((last, 1, f'no verdict covers {head}, for a stacked change whose parent landed see --parent in --help'))
+            elif covers[-1].word == 'FAIL':
+                problems.append((covers[-1].path, 1, f'the newest verdict that covers {head} is FAIL'))
     except (OSError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
 
@@ -241,7 +263,7 @@ def main():
         return 1
     done, skipped, still_open = ([item.mark for item in items].count(mark) for mark in 'x- ')
     covered = f'; {head} covered' if head else ''
-    print(f'OK: steps {done} done, {skipped} skipped, {still_open} open; verdicts {len(verdicts)}{covered}')
+    print(f'OK: steps {done} done, {skipped} skipped, {still_open} open; verdicts {len(paths)}{covered}')
     return 0
 
 
