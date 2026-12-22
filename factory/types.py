@@ -40,6 +40,7 @@ DRIVER_VENDORS: Mapping[DriverName, frozenset[Vendor]] = MappingProxyType(
 VALID_DRIVERS: frozenset[str] = frozenset(get_args(DriverName))
 VALID_EFFORTS: frozenset[str] = frozenset(get_args(EffortLevel))
 VALID_SANDBOX_ALLOW: frozenset[str] = frozenset(get_args(SandboxAllow))
+ACTIVITY_LIMIT = 200
 
 GITHUB_LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")
 _ISSUE_URL = re.compile(
@@ -356,6 +357,19 @@ class AttemptRecord:
     artifact_dir: str
     started_at: str
     finished_at: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class WorkerBeat:
+    pid: int
+    last_activity: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class AttemptLiveness:
+    pid: int | None
+    heartbeat_at: str | None
+    last_activity: str | None
 
 
 @dataclass(frozen=True, slots=True)

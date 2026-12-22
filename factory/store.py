@@ -20,7 +20,9 @@ from typing import Any, Literal, Protocol, Self, get_args, get_origin, get_type_
 
 from factory.config import SLUG
 from factory.types import (
+    ACTIVITY_LIMIT,
     DRIVER_VENDORS,
+    AttemptLiveness,
     AttemptRecord,
     AttemptRole,
     AttemptStatus,
@@ -32,6 +34,7 @@ from factory.types import (
     RunState,
     Vendor,
     VerdictValue,
+    WorkerBeat,
     can_transition,
     driver_supports_vendor,
 )
@@ -43,7 +46,7 @@ LOCK_FILE = ".lock"
 FORMAT_VERSION = 1
 LEDGER_FILE = "ledger.db"
 LOCKS_DIR = "locks"
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 BUSY_TIMEOUT_MS = 5000
 
 SafeOutputOutcome = Literal["safe_output_done", "safe_output_failed"]
@@ -153,7 +156,11 @@ class RunStore(Protocol):
         finished_at: str,
     ) -> AttemptRecord: ...
 
+    def beat_attempt(self, run_id: str, attempt_id: int, beat: WorkerBeat) -> None: ...
+
     def get_attempts(self, run_id: str) -> tuple[AttemptRecord, ...]: ...
+
+    def get_liveness(self, run_id: str) -> Mapping[int, AttemptLiveness]: ...
 
     def has_passing_verdict(self, run_id: str, head_sha: str) -> bool: ...
 
@@ -330,6 +337,12 @@ class _StoreBase(abc.ABC):
             )
 
         return self._mutate_attempt(run_id, attempt_id, finish)
+
+    def beat_attempt(self, run_id: str, attempt_id: int, beat: WorkerBeat) -> None:
+        return
+
+    def get_liveness(self, run_id: str) -> Mapping[int, AttemptLiveness]:
+        return {}
 
     def record_event(
         self,
@@ -584,7 +597,16 @@ _ATTEMPTS_INDEXES_AND_TRIGGERS = (
 )
 
 
-def _attempts_ddl(driver_check: str, *, table: str = "attempts") -> str:
+_LIVENESS_COLUMNS = f"""
+    pid INTEGER CHECK (pid IS NULL OR pid >= 1),
+    heartbeat_at TEXT CHECK (heartbeat_at IS NULL OR {_filled("heartbeat_at")}),
+    last_activity TEXT CHECK (
+        last_activity IS NULL
+        OR (length(last_activity) <= {ACTIVITY_LIMIT} AND {_no_nul("last_activity")})
+    ),"""
+
+
+def _attempts_ddl(driver_check: str, liveness: str = "", *, table: str = "attempts") -> str:
     return f"""CREATE TABLE {table} (
     attempt_id INTEGER NOT NULL CHECK (attempt_id >= 1),
     run_id TEXT NOT NULL REFERENCES runs (run_id) ON DELETE RESTRICT,
@@ -604,7 +626,7 @@ def _attempts_ddl(driver_check: str, *, table: str = "attempts") -> str:
     duration_s REAL CHECK (duration_s IS NULL OR (duration_s >= 0.0 AND duration_s < 9e999)),
     artifact_dir TEXT NOT NULL CHECK ({_filled("artifact_dir")}),
     started_at TEXT NOT NULL CHECK ({_filled("started_at")}),
-    finished_at TEXT CHECK (finished_at IS NULL OR {_filled("finished_at")}),
+    finished_at TEXT CHECK (finished_at IS NULL OR {_filled("finished_at")}),{liveness}
     CHECK ({driver_check}),
     CHECK ((status = 'running') = (finished_at IS NULL))
 ) STRICT"""
@@ -620,7 +642,7 @@ CREATE TRIGGER trg_run_vendor BEFORE UPDATE OF builder_vendor, verifier_vendor O
 END"""
 
 
-def _build_schema(driver_check: str) -> tuple[str, ...]:
+def _build_schema(attempts_ddl: str) -> tuple[str, ...]:
     return (
         f"""CREATE TABLE runs (
     run_id TEXT NOT NULL PRIMARY KEY CHECK (
@@ -652,7 +674,7 @@ def _build_schema(driver_check: str) -> tuple[str, ...]:
     created_at TEXT NOT NULL CHECK ({_filled("created_at")}),
     updated_at TEXT NOT NULL CHECK ({_filled("updated_at")})
 ) STRICT""",
-        _attempts_ddl(driver_check),
+        attempts_ddl,
         f"""CREATE TABLE events (
     event_id INTEGER NOT NULL CHECK (event_id >= 1),
     run_id TEXT NOT NULL REFERENCES runs (run_id) ON DELETE RESTRICT,
@@ -675,8 +697,11 @@ def _build_schema(driver_check: str) -> tuple[str, ...]:
     )
 
 
-_SCHEMA_V1 = _build_schema(_V1_DRIVER_PAIRS)
-_SCHEMA = _build_schema(_DRIVER_PAIRS)
+_SCHEMAS: Mapping[int, tuple[str, ...]] = {
+    1: _build_schema(_attempts_ddl(_V1_DRIVER_PAIRS)),
+    2: _build_schema(_attempts_ddl(_DRIVER_PAIRS)),
+    SCHEMA_VERSION: _build_schema(_attempts_ddl(_DRIVER_PAIRS, _LIVENESS_COLUMNS)),
+}
 _RUN_FIELDS = tuple(field.name for field in fields(RunRecord))
 _ATTEMPT_FIELDS = tuple(field.name for field in fields(AttemptRecord))
 _EVENT_COLUMNS = (
@@ -710,6 +735,14 @@ _UPDATE_RUN = (
 _UPDATE_ATTEMPT = (
     f"UPDATE attempts SET {', '.join(f'{name} = ?' for name in _ATTEMPT_FIELDS[2:])}"
     " WHERE run_id = ? AND attempt_id = ?"
+)
+_BEAT_ATTEMPT = (
+    "UPDATE attempts SET pid = ?, heartbeat_at = ?, last_activity = ?"
+    " WHERE run_id = ? AND attempt_id = ? AND status = 'running'"
+)
+_SELECT_LIVENESS = (
+    "SELECT attempt_id, pid, heartbeat_at, last_activity FROM attempts"
+    " WHERE run_id = ? ORDER BY attempt_id"
 )
 _LAST_ATTEMPT = "SELECT COALESCE(MAX(attempt_id), 0) FROM attempts WHERE run_id = ?"
 _LAST_EVENT = "SELECT COALESCE(MAX(event_id), 0) FROM events WHERE run_id = ?"
@@ -760,6 +793,17 @@ class SqliteRunStore(_StoreBase):
                 f"{_SELECT_ATTEMPTS} WHERE run_id = ? ORDER BY attempt_id", (run_id,)
             ).fetchall()
         return tuple(self._attempt_row(row, run) for row in rows)
+
+    def beat_attempt(self, run_id: str, attempt_id: int, beat: WorkerBeat) -> None:
+        with self._open_run(run_id, write=True) as (db, _):
+            db.execute(
+                _BEAT_ATTEMPT, (beat.pid, utc_now(), beat.last_activity, run_id, attempt_id)
+            )
+
+    def get_liveness(self, run_id: str) -> Mapping[int, AttemptLiveness]:
+        with self._open_run(run_id) as (db, _):
+            rows = db.execute(_SELECT_LIVENESS, (run_id,)).fetchall()
+        return {attempt_id: AttemptLiveness(*seen) for attempt_id, *seen in rows}
 
     def has_passing_verdict(self, run_id: str, head_sha: str) -> bool:
         with self._open_run(run_id) as (db, _):
@@ -875,7 +919,7 @@ class SqliteRunStore(_StoreBase):
             with contextlib.closing(sqlite3.connect(temporary, isolation_level=None)) as db:
                 db.execute("PRAGMA journal_mode = DELETE")
                 with _immediate(db):
-                    for statement in _SCHEMA:
+                    for statement in _SCHEMAS[SCHEMA_VERSION]:
                         db.execute(statement)
                     db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
                 db.execute("PRAGMA journal_mode = WAL")
@@ -992,7 +1036,7 @@ def _present(path: Path) -> bool:
     return True
 
 
-def _migrate_v1_to_v2(db: sqlite3.Connection, path: Path) -> None:
+def _migrate(db: sqlite3.Connection, path: Path) -> None:
     db.execute("PRAGMA foreign_keys = OFF")
     try:
         db.execute("PRAGMA legacy_alter_table = OFF")
@@ -1000,30 +1044,30 @@ def _migrate_v1_to_v2(db: sqlite3.Connection, path: Path) -> None:
             (version,) = db.execute("PRAGMA user_version").fetchone()
             if version == SCHEMA_VERSION:
                 return
-            if version != 1:
+            if version not in _SCHEMAS:
                 raise StoreError(
                     f"ledger {path} has schema version {version}; this hStack reads version "
                     f"{SCHEMA_VERSION} only"
                 )
-            if _schema(db) != _expected_schema(1):
-                raise StoreError(f"ledger {path} does not hold the version 1 schema")
+            if _schema(db) != _expected_schema(version):
+                raise StoreError(f"ledger {path} does not hold the version {version} schema")
             columns = ", ".join(_ATTEMPT_FIELDS)
-            db.execute(_attempts_ddl(_DRIVER_PAIRS, table="attempts_v2"))
+            db.execute(_attempts_ddl(_DRIVER_PAIRS, table="attempts_copy"))
             db.execute(
-                f"INSERT INTO attempts_v2 (rowid, {columns})"
+                f"INSERT INTO attempts_copy (rowid, {columns})"
                 f" SELECT rowid, {columns} FROM attempts ORDER BY rowid"
             )
             db.execute("DROP TABLE attempts")
-            db.execute(_attempts_ddl(_DRIVER_PAIRS))
+            db.execute(_attempts_ddl(_DRIVER_PAIRS, _LIVENESS_COLUMNS))
             db.execute(
                 f"INSERT INTO attempts (rowid, {columns})"
-                f" SELECT rowid, {columns} FROM attempts_v2 ORDER BY rowid"
+                f" SELECT rowid, {columns} FROM attempts_copy ORDER BY rowid"
             )
-            db.execute("DROP TABLE attempts_v2")
+            db.execute("DROP TABLE attempts_copy")
             for statement in _ATTEMPTS_INDEXES_AND_TRIGGERS:
                 db.execute(statement)
             if db.execute("PRAGMA foreign_key_check").fetchall():
-                raise StoreError(f"ledger {path} failed foreign key check after v2 migration")
+                raise StoreError(f"ledger {path} failed foreign key check after migration")
             db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     finally:
         db.execute("PRAGMA foreign_keys = ON")
@@ -1033,8 +1077,8 @@ def _prepare(db: sqlite3.Connection, path: Path) -> None:
     db.execute("PRAGMA foreign_keys = ON")
     db.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
     (version,) = db.execute("PRAGMA user_version").fetchone()
-    if version == 1:
-        _migrate_v1_to_v2(db, path)
+    if version in _SCHEMAS and version != SCHEMA_VERSION:
+        _migrate(db, path)
         (version,) = db.execute("PRAGMA user_version").fetchone()
     if version != SCHEMA_VERSION:
         raise StoreError(
@@ -1072,10 +1116,9 @@ def _schema(db: sqlite3.Connection) -> frozenset[tuple[object, ...]]:
 
 @cache
 def _expected_schema(version: int = SCHEMA_VERSION) -> frozenset[tuple[object, ...]]:
-    statements = _SCHEMA_V1 if version == 1 else _SCHEMA
     db = sqlite3.connect(":memory:")
     try:
-        for statement in statements:
+        for statement in _SCHEMAS[version]:
             db.execute(statement)
         return _schema(db)
     finally:

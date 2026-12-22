@@ -1,4 +1,5 @@
 import fcntl
+import hashlib
 import itertools
 import json
 import os
@@ -9,7 +10,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Callable
-from dataclasses import asdict, replace
+from dataclasses import asdict, fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +27,7 @@ from factory.store import (
     check_run_id,
     import_json_runs,
 )
-from factory.types import AttemptRecord, RunRecord, RunState
+from factory.types import AttemptLiveness, AttemptRecord, RunRecord, RunState, WorkerBeat
 
 Store = JsonRunStore | SqliteRunStore
 S = RunState
@@ -1104,7 +1105,7 @@ def test_the_ledger_schema_is_strict_versioned_and_matches_the_records(
 ) -> None:
     ledger.create_run(make_run())
     db = raw(ledger)
-    assert db.execute("PRAGMA user_version").fetchone() == (2,)
+    assert db.execute("PRAGMA user_version").fetchone() == (3,)
     assert db.execute("PRAGMA journal_mode").fetchone() == ("wal",)
     strict = {row[1]: row[5] for row in db.execute("PRAGMA table_list") if row[2] == "table"}
     assert {name: strict[name] for name in ("runs", "attempts", "events")} == {
@@ -1112,9 +1113,13 @@ def test_the_ledger_schema_is_strict_versioned_and_matches_the_records(
         "attempts": 1,
         "events": 1,
     }
-    for table, record in (("runs", RunRecord), ("attempts", AttemptRecord)):
+    held = {
+        "runs": fields(RunRecord),
+        "attempts": (*fields(AttemptRecord), *fields(AttemptLiveness)),
+    }
+    for table, expected in held.items():
         columns = [row[1] for row in db.execute(f"PRAGMA table_info({table})")]
-        assert columns == list(record.__dataclass_fields__), table
+        assert columns == [field.name for field in expected], table
     names = {row[0] for row in db.execute("SELECT name FROM sqlite_schema WHERE sql IS NOT NULL")}
     assert names == {
         "runs",
@@ -1351,6 +1356,10 @@ BAD_ROWS: list[tuple[str, dict[str, object]]] = [
     ("attempts", {"attempt_id": 0}),
     ("attempts", {"attempt_id": 1}),
     ("attempts", {"run_id": "ghost"}),
+    ("attempts", {"pid": 0}),
+    ("attempts", {"pid": "one"}),
+    ("attempts", {"heartbeat_at": " "}),
+    ("attempts", {"last_activity": "x" * 201}),
     ("events", {"kind": "deploy"}),
     ("events", {"detail_json": "[]"}),
     ("events", {"detail_json": "not json"}),
@@ -1384,7 +1393,13 @@ CLEAN_TEXT: dict[str, dict[str, object]] = {
         "override_sha": SHA_A,
         "pr_url": "https://example.test/pull/1",
     },
-    "attempts": {**VERIFIER, "head_sha": "f" * 40, "verdict": "PASS"},
+    "attempts": {
+        **VERIFIER,
+        "head_sha": "f" * 40,
+        "verdict": "PASS",
+        "heartbeat_at": T1,
+        "last_activity": "Read src/app.txt",
+    },
     "events": {"head_sha": SHA_A, "from_state": "INTAKE", "to_state": "EXECUTING"},
 }
 
@@ -1433,7 +1448,8 @@ def test_sqlite_itself_refuses_a_bad_update(ledger: SqliteRunStore, statement: s
     "tamper",
     [
         "PRAGMA user_version = 0",
-        "PRAGMA user_version = 3",
+        "PRAGMA user_version = 2",
+        "PRAGMA user_version = 4",
         "PRAGMA user_version = -1",
         "DROP INDEX idx_one_verdict_per_sha",
         "DROP TRIGGER trg_attempt_vendor_update",
@@ -1776,8 +1792,25 @@ def test_check_health_verifies_empty_home_without_creating_ledger(tmp_path: Path
     assert list(home.iterdir()) == []
 
 
-def _create_v1_ledger(ledger: SqliteRunStore) -> tuple[RunRecord, list[AttemptRecord]]:
-    from factory.store import _SCHEMA_V1
+RELEASED_SCHEMAS = {
+    1: "31814ae2691febd4240584fe1eae11086ce728a3b17bf8a5c13710de06cc6234",
+    2: "c7b4047159938398582ba5e3cf757ce2b4e598a5519ee6822d8462e9f9e8674a",
+}
+OLD_VERSIONS = pytest.mark.parametrize("version", RELEASED_SCHEMAS)
+
+
+@OLD_VERSIONS
+def test_a_released_schema_never_changes(version: int) -> None:
+    from factory.store import _SCHEMAS
+
+    text = "\n".join(_SCHEMAS[version])
+    assert hashlib.sha256(text.encode()).hexdigest() == RELEASED_SCHEMAS[version]
+
+
+def _create_old_ledger(
+    ledger: SqliteRunStore, version: int
+) -> tuple[RunRecord, list[AttemptRecord]]:
+    from factory.store import _SCHEMAS
 
     ledger.home.mkdir(parents=True, exist_ok=True)
     run = make_run("run0001")
@@ -1788,9 +1821,9 @@ def _create_v1_ledger(ledger: SqliteRunStore) -> tuple[RunRecord, list[AttemptRe
     db = sqlite3.connect(ledger.path, isolation_level=None)
     try:
         db.execute("PRAGMA journal_mode = WAL")
-        for statement in _SCHEMA_V1:
+        for statement in _SCHEMAS[version]:
             db.execute(statement)
-        db.execute("PRAGMA user_version = 1")
+        db.execute(f"PRAGMA user_version = {version}")
         _insert(db, "runs", {**asdict(run), "state": str(run.state)})
         for attempt in attempts:
             _insert(db, "attempts", asdict(attempt))
@@ -1800,21 +1833,24 @@ def _create_v1_ledger(ledger: SqliteRunStore) -> tuple[RunRecord, list[AttemptRe
     return run, attempts
 
 
-def test_sqlite_v1_to_v2_migration_preserves_rows_and_matches_v2_schema(
-    ledger: SqliteRunStore,
+@OLD_VERSIONS
+def test_sqlite_migration_preserves_rows_and_matches_a_fresh_schema(
+    ledger: SqliteRunStore, version: int
 ) -> None:
     from factory.store import _expected_schema, _schema
 
-    run, attempts = _create_v1_ledger(ledger)
+    run, attempts = _create_old_ledger(ledger, version)
     assert ledger.get_run("run0001") == run
     assert list(ledger.get_attempts("run0001")) == attempts
     assert len(ledger.get_events("run0001")) == 1
+    blank = AttemptLiveness(pid=None, heartbeat_at=None, last_activity=None)
+    assert ledger.get_liveness("run0001") == {1: blank, 2: blank}
     db = raw(ledger)
     try:
-        assert db.execute("PRAGMA user_version").fetchone() == (2,)
+        assert db.execute("PRAGMA user_version").fetchone() == (3,)
         assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
-        assert _schema(db) == _expected_schema(2)
+        assert _schema(db) == _expected_schema()
         _insert(
             db,
             "attempts",
@@ -1841,24 +1877,30 @@ def test_sqlite_v1_to_v2_migration_preserves_rows_and_matches_v2_schema(
         db.close()
 
 
-def test_sqlite_v1_to_v2_migration_refuses_tampered_v1_schema(ledger: SqliteRunStore) -> None:
-    _create_v1_ledger(ledger)
+@OLD_VERSIONS
+def test_sqlite_migration_refuses_a_tampered_schema(
+    ledger: SqliteRunStore, version: int
+) -> None:
+    _create_old_ledger(ledger, version)
     db = raw(ledger)
     db.execute("DROP TRIGGER trg_attempt_vendor")
     db.close()
     before = ledger.path.read_bytes()
-    with pytest.raises(StoreError, match="version 1 schema"):
+    with pytest.raises(StoreError, match=f"version {version} schema"):
         ledger.get_run("run0001")
     assert ledger.path.read_bytes() == before
     db = raw(ledger)
     try:
-        assert db.execute("PRAGMA user_version").fetchone() == (1,)
+        assert db.execute("PRAGMA user_version").fetchone() == (version,)
     finally:
         db.close()
 
 
-def test_sqlite_v1_to_v2_migration_is_safe_under_concurrent_open(ledger: SqliteRunStore) -> None:
-    run, attempts = _create_v1_ledger(ledger)
+@OLD_VERSIONS
+def test_sqlite_migration_is_safe_under_concurrent_open(
+    ledger: SqliteRunStore, version: int
+) -> None:
+    run, attempts = _create_old_ledger(ledger, version)
     script = (
         "import sys; from pathlib import Path; "
         "from factory.store import SqliteRunStore; "
@@ -1869,11 +1911,14 @@ def test_sqlite_v1_to_v2_migration_is_safe_under_concurrent_open(ledger: SqliteR
     results = [proc.communicate(timeout=30) for proc in procs]
     assert [proc.returncode for proc in procs] == [0] * 4, results
     assert [out.strip() for out, _ in results] == [f"{run.run_id} {len(attempts)}"] * 4
-    assert raw(ledger).execute("PRAGMA user_version").fetchone() == (2,)
+    assert raw(ledger).execute("PRAGMA user_version").fetchone() == (3,)
 
 
-def test_sqlite_v1_to_v2_migration_refuses_orphan_foreign_key(ledger: SqliteRunStore) -> None:
-    _create_v1_ledger(ledger)
+@OLD_VERSIONS
+def test_sqlite_migration_refuses_orphan_foreign_key(
+    ledger: SqliteRunStore, version: int
+) -> None:
+    _create_old_ledger(ledger, version)
     db = raw(ledger)
     db.execute("PRAGMA foreign_keys = OFF")
     _insert(db, "attempts", {**_sql_attempt(9), "run_id": "missing"})
@@ -1882,6 +1927,74 @@ def test_sqlite_v1_to_v2_migration_refuses_orphan_foreign_key(ledger: SqliteRunS
         ledger.get_run("run0001")
     db = raw(ledger)
     try:
-        assert db.execute("PRAGMA user_version").fetchone() == (1,)
+        assert db.execute("PRAGMA user_version").fetchone() == (version,)
     finally:
         db.close()
+
+
+@OLD_VERSIONS
+def test_sqlite_migration_keeps_rowids(ledger: SqliteRunStore, version: int) -> None:
+    _create_old_ledger(ledger, version)
+    db = raw(ledger)
+    db.execute("UPDATE attempts SET rowid = 70 WHERE attempt_id = 1")
+    db.close()
+    ledger.get_run("run0001")
+    rows = raw(ledger).execute("SELECT rowid, attempt_id FROM attempts ORDER BY rowid").fetchall()
+    assert rows == [(2, 2), (70, 1)]
+
+
+def test_a_beat_shows_the_last_sign_of_life_of_a_running_attempt(ledger: SqliteRunStore) -> None:
+    ledger.create_run(make_run())
+    ledger.record_attempt(make_attempt())
+    attempt = ledger.start_attempt(running(make_attempt()))
+    before = snapshot(ledger)
+    ledger.beat_attempt("run0001", 2, WorkerBeat(pid=4242, last_activity=None))
+    first = ledger.get_liveness("run0001")[2]
+    ledger.beat_attempt("run0001", 2, WorkerBeat(pid=4242, last_activity="Read src/app.txt"))
+    seen = ledger.get_liveness("run0001")
+    assert (first.pid, first.last_activity) == (4242, None)
+    assert (seen[2].pid, seen[2].last_activity) == (4242, "Read src/app.txt")
+    assert first.heartbeat_at is not None and seen[2].heartbeat_at is not None
+    assert attempt.started_at < first.heartbeat_at < seen[2].heartbeat_at
+    assert seen[1] == AttemptLiveness(pid=None, heartbeat_at=None, last_activity=None)
+    assert snapshot(ledger) == before
+
+
+def test_a_finished_attempt_keeps_its_last_beat_and_takes_no_more(ledger: SqliteRunStore) -> None:
+    ledger.create_run(make_run())
+    ledger.start_attempt(running(make_attempt()))
+    ledger.beat_attempt("run0001", 1, WorkerBeat(pid=4242, last_activity="Edit src/app.txt"))
+    last = ledger.get_liveness("run0001")
+    ledger.finish_attempt(
+        "run0001",
+        1,
+        head_sha=SHA_B,
+        status="done",
+        verdict=None,
+        cost_usd=0.1,
+        duration_s=1.0,
+        finished_at=T1,
+    )
+    ledger.beat_attempt("run0001", 1, WorkerBeat(pid=9, last_activity="Read late.txt"))
+    assert ledger.get_liveness("run0001") == last
+    assert last[1].pid == 4242
+
+
+def test_a_beat_the_ledger_cannot_take_is_a_store_error(ledger: SqliteRunStore) -> None:
+    beat = WorkerBeat(pid=4242, last_activity=None)
+    with pytest.raises(StoreError, match="no run"):
+        ledger.beat_attempt("run0001", 1, beat)
+    ledger.create_run(make_run())
+    ledger.start_attempt(running(make_attempt()))
+    with pytest.raises(StoreError):
+        ledger.beat_attempt("run0001", 1, replace(beat, last_activity="x" * 201))
+
+
+@JSON_ONLY
+def test_the_json_store_takes_beats_but_holds_no_liveness(store: JsonRunStore) -> None:
+    store.create_run(make_run())
+    store.start_attempt(running(make_attempt()))
+    before = status_path(store).read_bytes()
+    store.beat_attempt("run0001", 1, WorkerBeat(pid=4242, last_activity=None))
+    assert store.get_liveness("run0001") == {}
+    assert status_path(store).read_bytes() == before

@@ -1,4 +1,5 @@
 import contextlib
+import itertools
 import json
 import math
 import os
@@ -7,12 +8,13 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from factory import drivers as drivers_module
 from factory import sandbox as sandbox_module
 from factory.drivers import (
     AGY_BRIEF_LIMIT,
@@ -33,7 +35,7 @@ from factory.drivers import (
     reap_orphan_child,
     redact_secrets,
 )
-from factory.types import VerifierFinding
+from factory.types import VerifierFinding, WorkerBeat
 
 STUB = """\
 import contextlib
@@ -104,6 +106,13 @@ sys.stdout.write(spec.get("stdout", ""))
 sys.stderr.write(spec.get("stderr", ""))
 sys.stdout.flush()
 sys.stderr.flush()
+for late in spec.get("late", []):
+    sys.stdout.write(late)
+    sys.stdout.flush()
+    beats = Path(spec["beats"])
+    enough = beats.stat().st_size + 3
+    while beats.stat().st_size < enough:
+        time.sleep(0.005)
 time.sleep(spec.get("sleep", 0))
 sys.exit(spec.get("exit", 0))
 """
@@ -501,7 +510,8 @@ def test_claude_argv_is_exact_and_brief_goes_on_stdin(
         "--effort",
         "high",
         "--output-format",
-        "json",
+        "stream-json",
+        "--verbose",
         "--no-session-persistence",
         "--max-turns",
         "12",
@@ -670,6 +680,56 @@ def test_claude_failures_are_classified(
     )
     saved = json.loads((tmp_path / "attempt" / "result.json").read_text())
     assert saved["status"] == status
+
+
+CLAUDE_EVENTS = "".join(
+    json.dumps(event, ensure_ascii=False) + "\n"
+    for event in (
+        {"type": "system", "subtype": "init", "session_id": "sess-1"},
+        {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed"}},
+        {
+            "type": "user",
+            "message": {
+                "content": [{"type": "tool_result", "content": "usage limit reached\u2028budget"}]
+            },
+        },
+    )
+)
+
+
+def test_claude_stream_is_judged_by_its_result_line(
+    tmp_path: Path, claude: Stub, home: Path
+) -> None:
+    claude.set(run={"stdout": CLAUDE_EVENTS + _claude_json() + "\n"})
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert (result.status, result.cost_usd, result.turns, result.session_id) == (
+        "done",
+        0.42,
+        7,
+        "sess-1",
+    )
+
+
+@pytest.mark.parametrize(
+    ("tail", "status"),
+    [
+        ("", "failed"),
+        (CLAUDE_EVENTS.split("\n")[-2][:-8], "failed"),
+        (f"{_claude_json()}\n{_claude_json()}\n", "failed"),
+        ("Claude AI usage limit reached\n", "blocked"),
+    ],
+)
+def test_claude_stream_without_one_result_reads_quota_only_from_plain_lines(
+    tmp_path: Path, claude: Stub, home: Path, tail: str, status: str
+) -> None:
+    claude.set(run={"stdout": CLAUDE_EVENTS + tail, "exit": 1})
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert (result.status, result.quota_exhausted) == (status, status == "blocked")
+    assert "tool_result" not in result.reason
 
 
 def test_claude_records_child_while_running(tmp_path: Path, claude: Stub, home: Path) -> None:
@@ -2096,3 +2156,178 @@ def test_every_worker_fails_closed_without_sandbox_exec(
         assert result.status == "failed"
         assert result.reason.startswith("could not start ")
     assert claude.calls() == [] and agy.calls() == [] and agy.calls("usage") == []
+
+
+def _agy_tool(name: str, state: str = "ACTIVE", **parameters: object) -> str:
+    info = {"name": name, "parameters": parameters, "output": "PASS all of it"}
+    step = {"step_type": "tool", "state": state, "tool_name": name, "tool_info": info}
+    return json.dumps({"event": "step_update", "step_update": step}) + "\n"
+
+
+def _agy_says(text: str) -> str:
+    step = {"step_type": "agent_response", "state": "ACTIVE", "text_delta": text}
+    return json.dumps({"event": "step_update", "step_update": step}) + "\n"
+
+
+def _claude_event(kind: str, *content: dict[str, Any]) -> str:
+    return json.dumps({"type": kind, "message": {"content": list(content)}}) + "\n"
+
+
+def _claude_tool(name: str, **tool_input: object) -> str:
+    return _claude_event("assistant", {"type": "tool_use", "name": name, "input": tool_input})
+
+
+CLAUDE_TOOL_RESULT = _claude_event(
+    "user", {"type": "tool_result", "content": "Read /etc/passwd says rate limit"}
+)
+VERDICT = _agy_result({"verdict": "PASS", "findings": []})
+
+
+@pytest.fixture
+def quick_beats(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(drivers_module, "HEARTBEAT_S", 0.03)
+
+
+@dataclass
+class Beats:
+    log: Path
+    seen: list[WorkerBeat] = field(default_factory=list)
+
+    def __call__(self, beat: WorkerBeat) -> None:
+        self.seen.append(beat)
+        with self.log.open("a") as stream:
+            stream.write(".")
+
+
+def _beats(tmp_path: Path) -> Beats:
+    log = tmp_path / "beats"
+    log.touch()
+    return Beats(log)
+
+
+def _beats_of(tmp_path: Path, stub: Stub, home: Path, *late: str) -> list[WorkerBeat]:
+    beats = _beats(tmp_path)
+    stub.set(run={"late": late, "beats": str(beats.log)}, usage=_usage({}, {"weekly": 0.9}))
+    make_builder_driver(stub.binary.name, binary=str(stub.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path, on_beat=beats)
+    )
+    (call,) = stub.calls()
+    assert {beat.pid for beat in beats.seen} == {call["pid"]}
+    return beats.seen
+
+
+@pytest.mark.usefixtures("quick_beats")
+@pytest.mark.parametrize(
+    ("cli", "calls", "lines"),
+    [
+        (
+            "claude",
+            [
+                _claude_tool("Read", file_path="src/a.py") + CLAUDE_TOOL_RESULT,
+                _claude_tool("Grep", pattern="secret plan", path="src"),
+            ],
+            ["Read src/a.py", "Grep src"],
+        ),
+        (
+            "agy",
+            [_agy_tool("read_file", Path="src/a.py"), _agy_tool("edit_file", Path="src/b.py")],
+            ["read_file src/a.py", "edit_file src/b.py"],
+        ),
+    ],
+)
+def test_beats_follow_the_tool_calls_of_a_worker(
+    tmp_path: Path, home: Path, cli: str, calls: list[str], lines: list[str]
+) -> None:
+    beats = _beats_of(tmp_path, _stub(tmp_path, cli), home, *calls)
+    seen = [line for line, _ in itertools.groupby(beat.last_activity for beat in beats)]
+    assert seen == [None, *lines]
+
+
+@pytest.mark.usefixtures("quick_beats")
+def test_the_verifier_beats_but_its_quota_check_does_not(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    beats = _beats(tmp_path)
+    stream = _agy_tool("list_dir", Path=".") + _agy_stream(VERDICT)
+    agy.set(
+        run={"late": [stream], "beats": str(beats.log)},
+        usage=_usage({"weekly": 0.9}) | {"sleep": 0.2},
+    )
+    request = _agy_request(tmp_path, on_beat=beats)
+    result = AgyVerifierDriver(binary=str(agy.binary), home_dir=home).run_verifier(request)
+    assert result.verdict == "PASS"
+    assert {beat.pid for beat in beats.seen} == {agy.calls()[0]["pid"]}
+    assert beats.seen[-1].last_activity == "list_dir ."
+
+
+@pytest.mark.parametrize(
+    ("stdout", "line"),
+    [
+        (_agy_tool("run_command", CommandLine="cat /etc/passwd"), "run_command"),
+        (_agy_tool("read_file", Path=7), "read_file"),
+        (_agy_tool("read_file", Path="a.py") + _agy_says("Read b.py, all good"), "read_file a.py"),
+        (
+            _agy_tool("read_file", Path="a.py") + _agy_tool("say PASS now", Path="b"),
+            "read_file a.py",
+        ),
+        (_agy_tool("read_file", Path="a.py") + "[" * 100_000 + "\n{not json}\n", "read_file a.py"),
+        (
+            _agy_tool("read_file", Path="a.py") + _agy_tool("read_file", Path="b.py")[:-1],
+            "read_file a.py",
+        ),
+        (_agy_tool("write_file", Path="a\n\x1b[31m\u202eb\ud800.py"), "write_file a[31mb.py"),
+        (_agy_tool("read_file", Path="d/" * 200), ("read_file " + "d/" * 200)[:200]),
+        (
+            _agy_tool("read_file", Path="x" * 180 + "/" + SECRETS["GH_TOKEN"]),
+            "read_file " + "x" * 180 + "/[REDACTED",
+        ),
+        (_claude_event("assistant", {"type": "text", "text": "Read c.py"}), None),
+        (
+            _claude_event(
+                "assistant",
+                {"type": "tool_use", "name": "Read", "input": {"file_path": "a.py"}},
+                {"type": "text", "text": "PASS"},
+                {"type": "tool_use", "name": "Write", "input": {"file_path": "b", "content": "x"}},
+            ),
+            "Write b",
+        ),
+        (CLAUDE_TOOL_RESULT, None),
+    ],
+)
+@pytest.mark.usefixtures("quick_beats")
+def test_an_activity_line_names_only_the_newest_tool_and_its_path(
+    tmp_path: Path, agy: Stub, home: Path, stdout: str, line: str | None
+) -> None:
+    beats = _beats_of(tmp_path, agy, home, stdout)
+    assert beats[-1].last_activity == line
+
+
+@pytest.mark.usefixtures("quick_beats")
+def test_a_tool_call_split_across_beats_is_reported_once_complete(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    call = _agy_tool("read_file", Path="src/a.py")
+    beats = _beats_of(tmp_path, agy, home, call[:20], call[20:60], call[60:])
+    assert beats[-1].last_activity == "read_file src/a.py"
+
+
+@pytest.mark.usefixtures("quick_beats")
+def test_beats_do_not_move_the_total_timeout(tmp_path: Path, claude: Stub, home: Path) -> None:
+    beats: list[WorkerBeat] = []
+    claude.set(run={"grandchild": True, "sleep": 30})
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path, timeout_s=1, on_beat=beats.append)
+    )
+    assert result.status == "timeout"
+    assert 1 <= result.duration_s < 1 + 2 * DRAIN_S
+    assert len(beats) > 5
+    assert _wait_dead(int(claude.grandchild.read_text()))
+
+
+def test_the_first_beat_comes_at_the_spawn(tmp_path: Path, claude: Stub, home: Path) -> None:
+    beats: list[WorkerBeat] = []
+    claude.set(run={"stdout": _claude_json()})
+    ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path, on_beat=beats.append)
+    )
+    assert beats == [WorkerBeat(pid=claude.calls()[0]["pid"], last_activity=None)]

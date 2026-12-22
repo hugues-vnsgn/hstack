@@ -67,6 +67,7 @@ from factory.types import (
     RunState,
     VerifierFinding,
     VerifierResult,
+    WorkerBeat,
     can_transition,
 )
 
@@ -988,6 +989,50 @@ def _install_doctor_stubs(
     )
     agy.chmod(0o755)
     return claude, agy
+
+
+def test_worker_beats_land_on_their_own_running_attempt(rig: Rig) -> None:
+    def beating_builder(request: BuilderRequest) -> BuilderResult:
+        assert request.on_beat is not None
+        request.on_beat(WorkerBeat(pid=11, last_activity="Edit src/app.txt"))
+        return edit(GOOD)(request)
+
+    def beating_verifier(request: VerifierRequest) -> VerifierResult:
+        assert request.on_beat is not None
+        request.on_beat(WorkerBeat(pid=22, last_activity=None))
+        return review("PASS")(request)
+
+    record = run(rig, StubBuilder([beating_builder]), StubVerifier([beating_verifier]))
+    assert record.state is S.VERIFIED
+    seen = rig.store.get_liveness(record.run_id)
+    assert [(beat.pid, beat.last_activity) for beat in seen.values()] == [
+        (11, "Edit src/app.txt"),
+        (22, None),
+    ]
+
+
+def test_a_beat_the_store_refuses_does_not_stop_the_run(rig: Rig) -> None:
+    refused: list[str] = []
+
+    class Refusing(SqliteRunStore):
+        def beat_attempt(self, run_id: str, attempt_id: int, beat: WorkerBeat) -> None:
+            refused.append(run_id)
+            raise StoreError("ledger is locked")
+
+    def beating_builder(request: BuilderRequest) -> BuilderResult:
+        assert request.on_beat is not None
+        request.on_beat(WorkerBeat(pid=11, last_activity=None))
+        return edit(GOOD)(request)
+
+    record = run_work_item(
+        rig.spec(base_branch="main"),
+        hstack_home=rig.home,
+        store=Refusing(rig.home),
+        builder_driver=StubBuilder([beating_builder]),
+        verifier_driver=StubVerifier([review("PASS")]),
+    )
+    assert record.state is S.VERIFIED
+    assert refused == [record.run_id]
 
 
 def test_attempts_start_running_before_spawn_and_finish_failed_on_exception(rig: Rig) -> None:
