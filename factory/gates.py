@@ -401,30 +401,6 @@ _GRADLE_FAILURE_RE = re.compile(
     re.MULTILINE,
 )
 _GRADLE_TEST_FAILURE = "> There were failing tests."
-_GRADLE_REPORT_RE = re.compile(r"((?:[\w.-]+/)*)build/test-results/([\w-]+)/TEST-([\w$.]+)\.xml")
-_GRADLE_VALUE_FLAGS = frozenset(
-    {
-        "-b",
-        "--build-file",
-        "-c",
-        "--settings-file",
-        "-g",
-        "--gradle-user-home",
-        "-I",
-        "--init-script",
-        "-p",
-        "--project-dir",
-        "-x",
-        "--exclude-task",
-        "--configuration-cache-problems",
-        "--console",
-        "--include-build",
-        "--max-workers",
-        "--priority",
-        "--project-cache-dir",
-        "--warning-mode",
-    }
-)
 
 
 def _looks_like_test(rel: str) -> bool:
@@ -497,49 +473,18 @@ def _is_npm_test(args: tuple[str, ...]) -> bool:
     )
 
 
-def _rerun_command(
-    tier1_dir: Path, command: tuple[str, ...], files: tuple[str, ...]
-) -> tuple[str, ...] | None:
-    if not command or not files:
-        return None
-    safe = tuple(f"./{path}" if path.startswith("-") else path for path in files)
+def _allows_flake_rerun(command: tuple[str, ...], failed: tuple[str, ...]) -> bool:
+    if not failed:
+        return False
     name, args = Path(command[0]).name, command[1:]
-    if name == "npm" and _is_npm_test(args):
-        tsx = tier1_dir / "node_modules" / ".bin" / "tsx"
-        return (str(tsx), "--test", *safe) if tsx.is_file() else None
-    if name in ("tsx", "node") and "--test" in args:
-        return (command[0], "--test", *safe)
-    if name == "pytest":
-        return (command[0], "--", *safe)
-    if name.startswith("python") and args[:2] == ("-m", "pytest"):
-        return (command[0], "-m", "pytest", "--", *safe)
     if name in ("gradlew", "gradle"):
-        return _gradle_rerun(command, files)
-    return None
-
-
-def _gradle_rerun(command: tuple[str, ...], reports: tuple[str, ...]) -> tuple[str, ...] | None:
-    classes: dict[str, list[str]] = {}
-    for report in reports:
-        match = _GRADLE_REPORT_RE.fullmatch(report)
-        if match is None:
-            return None
-        project = match[1].rstrip("/").replace("/", ":")
-        task = f":{project}:{match[2]}" if project else f":{match[2]}"
-        classes.setdefault(task, []).append(match[3])
-    args = command[1:]
-    if any(arg in ("--fail-fast", "--tests") or arg.startswith("--tests=") for arg in args):
-        return None
-    rerun = [command[0]]
-    value = False
-    for arg in args:
-        rerun.append(arg)
-        if value or arg.startswith("-"):
-            value = not value and arg in _GRADLE_VALUE_FLAGS
-            continue
-        for name in classes.pop(arg, ()):
-            rerun += ["--tests", name]
-    return None if classes else tuple(rerun)
+        return all(PurePosixPath(f).match("build/test-results/*/TEST-*.xml") for f in failed)
+    return (
+        (name == "npm" and _is_npm_test(args))
+        or (name in ("tsx", "node") and "--test" in args)
+        or name == "pytest"
+        or (name.startswith("python") and args[:2] == ("-m", "pytest"))
+    )
 
 
 def _describe(result: CommandResult) -> str:
@@ -595,14 +540,13 @@ def run_tier1(
                 if result.timed_out
                 else parse_failed_test_files(result.stdout + result.stderr, tier1_dir)
             )
-            rerun = _rerun_command(tier1_dir, command, failed) if failed else None
-            if rerun is None:
+            if not _allows_flake_rerun(command, failed):
                 lines.append(f"no flake rerun possible; output tail:\n{_tail(result)}")
                 return _tier1_result(False, results, reruns, lines, base_failures)
             reruns.update(dict.fromkeys(failed))
-            retry = run_sandboxed_command(rerun, tier1_dir, profile_path, env, timeout_s)
+            retry = run_sandboxed_command(command, tier1_dir, profile_path, env, timeout_s)
             results.append(retry)
-            lines.append(f"1x flake rerun of {', '.join(failed)}: {_describe(retry)}")
+            lines.append(f"1x flake rerun after {', '.join(failed)} failed: {_describe(retry)}")
             if retry.exit_code != 0:
                 lines.append(f"flake rerun failed; output tail:\n{_tail(retry)}")
                 return _tier1_result(False, results, reruns, lines, base_failures)

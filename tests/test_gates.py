@@ -902,14 +902,17 @@ def _stub(directory: Path, name: str, body: str) -> Path:
     return stub
 
 
-def _fake_tsx(tier1: Path, script: str) -> Path:
-    return _stub(tier1 / "node_modules" / ".bin", "tsx", script)
+def _flaky(second_run: str) -> str:
+    return (
+        f"[ -e first-run ] && {{ {second_run}; }}\n"
+        "touch first-run; echo 'not ok 1'; echo '  test at tests/flaky.test.ts:1:65'; exit 1"
+    )
 
 
 @pytest.fixture
 def toolbin(tmp_path: Path) -> Path:
     path = tmp_path / "toolbin"
-    _stub(path, "npm", "echo 'not ok 1'; echo '  test at tests/flaky.test.ts:1:65'; exit 1")
+    _stub(path, "npm", _flaky("exit 0"))
     return path
 
 
@@ -939,23 +942,53 @@ def test_run_tier1_happy_path(fake_sandbox: Path, tier1: Path, tmp_path: Path) -
 
 
 def test_run_tier1_flake_rerun_recovers(fake_sandbox: Path, tier1: Path, toolbin: Path) -> None:
-    tsx = _fake_tsx(tier1, '[ "$*" = "--test tests/flaky.test.ts" ]')
     result = run_tier1(tier1, _verification(FAIL_ONCE, ("sh", "-c", "echo next")), toolbin, 30)
     assert result.passed, result.summary
     assert result.rerun_files == ("tests/flaky.test.ts",)
     assert [r.command for r in result.command_results] == [
         FAIL_ONCE,
-        (str(tsx), "--test", "tests/flaky.test.ts"),
+        FAIL_ONCE,
         ("sh", "-c", "echo next"),
     ]
-    assert (tier1 / "rerun-args.txt").read_text() == "test\n--test tests/flaky.test.ts\n"
-    assert "flake rerun" in result.summary
+    assert (tier1 / "rerun-args.txt").read_text() == "test\ntest\n"
+    assert "Tier 1 PASS (1 file(s) passed only on 1x flake rerun)" in result.summary
     assert len(fake_sandbox.read_text().splitlines()) == 3
-    assert len({line.split("\t")[0] for line in fake_sandbox.read_text().splitlines()}) == 1
+    assert len(set(fake_sandbox.read_text().splitlines())) == 1
+
+
+def test_run_tier1_flaky_test_does_not_hide_a_coverage_failure(
+    fake_sandbox: Path, tier1: Path, toolbin: Path
+) -> None:
+    (tier1 / "tests" / "test_a.py").write_text("x\n")
+    coverage = "ERROR: Coverage failure: total of 61 is less than fail-under=80"
+    _stub(
+        toolbin,
+        "python3",
+        "[ -e first-run ] || echo 'FAILED tests/test_a.py::test_one - assert 1 == 2'\n"
+        "touch first-run\n"
+        f"case \"$*\" in *--cov-fail-under=80*) echo '{coverage}'; exit 1;; esac",
+    )
+    command = ("python3", "-m", "pytest", "-q", "--cov=app", "--cov-fail-under=80", "tests")
+    result = run_tier1(tier1, _verification(command), toolbin, 30)
+    assert not result.passed, result.summary
+    assert result.rerun_files == ("tests/test_a.py",)
+    assert [r.command for r in result.command_results] == [command, command]
+    assert coverage in result.summary
+
+
+def test_run_tier1_flaky_test_does_not_hide_a_lint_failure_in_npm_test(
+    fake_sandbox: Path, tier1: Path, toolbin: Path
+) -> None:
+    _stub(tier1 / "node_modules" / ".bin", "tsx", "exit 0")
+    _stub(toolbin, "npm", _flaky("echo 'eslint: 1 problem'; exit 1"))
+    result = run_tier1(tier1, _verification(("npm", "test")), toolbin, 30)
+    assert not result.passed, result.summary
+    assert result.rerun_files == ("tests/flaky.test.ts",)
+    assert "eslint: 1 problem" in result.summary
 
 
 def test_run_tier1_fails_when_rerun_fails(fake_sandbox: Path, tier1: Path, toolbin: Path) -> None:
-    _fake_tsx(tier1, "echo still broken; exit 1")
+    _stub(toolbin, "npm", _flaky("echo still broken; exit 1"))
     marker = ("sh", "-c", "touch never.txt")
     result = run_tier1(tier1, _verification(FAIL_ONCE, marker), toolbin, 30)
     assert not result.passed
@@ -967,13 +1000,11 @@ def test_run_tier1_fails_when_rerun_fails(fake_sandbox: Path, tier1: Path, toolb
 
 
 def test_run_tier1_fails_without_parsable_files(fake_sandbox: Path, tier1: Path) -> None:
-    _fake_tsx(tier1, "exit 0")
     result = run_tier1(tier1, _verification(("npm", "test")), Path("/x"), 30)
     assert not result.passed
     assert result.rerun_files == ()
     assert len(result.command_results) == 1
     assert result.command_results[0].exit_code not in (0, None)
-    assert not (tier1 / "rerun-args.txt").exists()
 
 
 MAKE_SECRET = "s=$(printf 'Zq9%.0s' $(seq 200)); "
@@ -1005,7 +1036,7 @@ def test_run_tier1_redacts_cut_secret_on_failed_flake_rerun(
 ) -> None:
     token = "ghp_FlakeRerunSecretToken0123456789abcd"
     padding = "y" * (2000 - 12)
-    _fake_tsx(tier1, f"printf '%s %s' '{token}' '{padding}' >&2; exit 1")
+    _stub(toolbin, "npm", _flaky(f"printf '%s %s' '{token}' '{padding}' >&2; exit 1"))
     result = run_tier1(tier1, _verification(FAIL_ONCE), toolbin, 30)
     assert not result.passed
     assert "flake rerun failed" in result.summary
@@ -1045,7 +1076,6 @@ def test_run_tier1_never_reruns_non_test_commands(
     _stub(toolbin, command[0], failing)
     if command[0] == "sh":
         command = ("sh", "-c", failing)
-    _fake_tsx(tier1, "exit 0")
     result = run_tier1(tier1, _verification(command), toolbin, 30)
     assert not result.passed
     assert result.rerun_files == ()
@@ -1053,81 +1083,25 @@ def test_run_tier1_never_reruns_non_test_commands(
     assert "no flake rerun possible" in result.summary
 
 
-def test_run_tier1_npm_test_without_tsx_does_not_rerun(
-    fake_sandbox: Path, tier1: Path, toolbin: Path
-) -> None:
-    result = run_tier1(tier1, _verification(FAIL_ONCE), toolbin, 30)
-    assert not result.passed
-    assert len(result.command_results) == 1
-
-
 @pytest.mark.parametrize(
-    ("command", "rerun"),
+    "command",
     [
-        (("npm", "run", "test"), None),
-        (("npm", "run", "test:unit"), None),
-        (("tsx", "--test", "tests/"), ("--test",)),
-        (("pytest", "-q"), ("--",)),
-        (("python3", "-m", "pytest"), ("-m", "pytest", "--")),
+        ("npm", "run", "test"),
+        ("npm", "run", "test:unit"),
+        ("tsx", "--test", "tests/"),
+        ("node", "--test"),
+        ("pytest", "-q"),
+        ("python3", "-m", "pytest"),
     ],
-    ids=lambda v: " ".join(v) if v else "tsx",
+    ids=" ".join,
 )
 def test_run_tier1_reruns_recognized_test_commands(
-    fake_sandbox: Path,
-    tier1: Path,
-    tmp_path: Path,
-    command: tuple[str, ...],
-    rerun: tuple[str, ...] | None,
+    fake_sandbox: Path, tier1: Path, toolbin: Path, command: tuple[str, ...]
 ) -> None:
-    toolbin = tmp_path / "runners"
-    stub = _stub(
-        toolbin,
-        command[0],
-        'case "$*" in *tests/flaky.test.ts) exit 0;; esac\n'
-        "echo '  test at tests/flaky.test.ts:1:1'; exit 1",
-    )
-    tsx = _fake_tsx(tier1, "exit 0")
+    _stub(toolbin, command[0], _flaky("exit 0"))
     result = run_tier1(tier1, _verification(command), toolbin, 30)
     assert result.passed, result.summary
-    expected = (
-        (str(tsx), "--test", "tests/flaky.test.ts")
-        if rerun is None
-        else (command[0], *rerun, "tests/flaky.test.ts")
-    )
-    assert result.command_results[1].command == expected
-    assert stub.exists()
-
-
-def test_run_tier1_prefixes_dash_test_files(
-    fake_sandbox: Path, tier1: Path, tmp_path: Path
-) -> None:
-    (tier1 / "-dash.test.ts").write_text("x\n")
-    toolbin = tmp_path / "runners"
-    node = _stub(
-        toolbin,
-        "node",
-        '[ "$2" = "./-dash.test.ts" ] && exit 0\necho \'  test at -dash.test.ts:1:1\'; exit 1',
-    )
-    _fake_tsx(tier1, "exit 1")
-    result = run_tier1(tier1, _verification(("node", "--test")), toolbin, 30)
-    assert result.passed, result.summary
-    assert result.rerun_files == ("-dash.test.ts",)
-    assert result.command_results[1].command == ("node", "--test", "./-dash.test.ts")
-    assert node.exists()
-
-
-def test_run_tier1_node_rerun_without_tsx(fake_sandbox: Path, tier1: Path, tmp_path: Path) -> None:
-    (tmp_path / "bin").mkdir(exist_ok=True)
-    node = tmp_path / "bin" / "node"
-    node.write_text(
-        '#!/bin/sh\n[ "$1" = "--test" ] && [ "$2" = "tests/flaky.test.ts" ] && exit 0\n'
-        "echo '  test at tests/flaky.test.ts:1:1'; exit 1\n",
-        encoding="utf-8",
-    )
-    node.chmod(0o755)
-    result = run_tier1(tier1, _verification((str(node), "--test")), Path("/usr/bin"), 30)
-    assert result.passed, result.summary
-    assert result.command_results[1].command == (str(node), "--test", "tests/flaky.test.ts")
+    assert [r.command for r in result.command_results] == [command, command]
 
 
 def _wait_dead(pid: int) -> bool:
@@ -1142,12 +1116,13 @@ def _wait_dead(pid: int) -> bool:
     return False
 
 
-def test_run_tier1_timeout_kills_process_group(fake_sandbox: Path, tier1: Path) -> None:
-    _fake_tsx(tier1, "exit 0")
+def test_run_tier1_timeout_kills_process_group(
+    fake_sandbox: Path, tier1: Path, toolbin: Path
+) -> None:
     script = "sleep 30 & echo $! > bg.pid; echo '  test at tests/flaky.test.ts:1:1'; wait"
-    hang = ("sh", "-c", script)
+    _stub(toolbin, "npm", script)
     started = time.monotonic()
-    result = run_tier1(tier1, _verification(hang), Path("/usr/bin"), 1)
+    result = run_tier1(tier1, _verification(("npm", "test")), toolbin, 1)
     assert time.monotonic() - started < 15
     assert not result.passed
     (only,) = result.command_results
@@ -1155,7 +1130,6 @@ def test_run_tier1_timeout_kills_process_group(fake_sandbox: Path, tier1: Path) 
     assert only.exit_code is None
     assert "test at tests/flaky.test.ts" in only.stdout
     assert result.rerun_files == ()
-    assert not (tier1 / "rerun-args.txt").exists()
     assert "timed out" in result.summary
     assert _wait_dead(int((tier1 / "bg.pid").read_text()))
 
@@ -1251,7 +1225,6 @@ def test_run_tier1_allowed_failure_still_fails_when_later_unlisted_command_fails
 def test_run_tier1_allowed_failure_skips_flake_rerun_and_runs_next_command(
     fake_sandbox: Path, tier1: Path, toolbin: Path
 ) -> None:
-    _fake_tsx(tier1, "exit 0")
     after = ("sh", "-c", "echo after > ran.txt")
     result = run_tier1(
         tier1,
@@ -1426,7 +1399,7 @@ def _gradle_project(tier1: Path, tmp_path: Path, output: str, reports: dict[str,
     return _stub(
         tier1,
         "gradlew",
-        'case "$*" in *--tests*) [ -e .gradle-ran ] && exit 0;; esac; touch .gradle-ran\n'
+        "[ -e .gradle-ran ] && exit 0; touch .gradle-ran\n"
         f'{copies}cat "{fixtures}/output.txt"; exit 1',
     )
 
@@ -1452,62 +1425,48 @@ def test_parse_gradle_failure_returns_the_failing_class_reports(
     )
 
 
-def test_run_tier1_reruns_failing_gradle_classes_in_their_task(
-    fake_sandbox: Path, tier1: Path, tmp_path: Path
+@pytest.mark.parametrize(
+    "command",
+    [
+        ("./gradlew", "--offline", ":core:testDebugUnitTest", ":app:assembleDebug"),
+        ("./gradlew", "test"),
+        ("./gradlew", "--fail-fast", ":core:testDebugUnitTest"),
+        ("./gradlew", ":core:testDebugUnitTest", "--tests", SHIPMENT),
+    ],
+    ids=["named-task", "aggregate-task", "fail-fast", "already-filtered"],
+)
+def test_run_tier1_reruns_the_gradle_command_when_a_test_class_failed(
+    fake_sandbox: Path, tier1: Path, tmp_path: Path, command: tuple[str, ...]
 ) -> None:
-    gradlew = _gradle_project(
+    _gradle_project(
         tier1,
         tmp_path,
         GRADLE_TEST_FAILURE,
         {f"{CORE_RESULTS}/TEST-{SHIPMENT}.xml": True, f"{CORE_RESULTS}/TEST-{ROUTE}.xml": False},
     )
-    command = ("./gradlew", "--offline", ":core:testDebugUnitTest", ":app:assembleDebug")
     result = run_tier1(tier1, _verification(command), Path("/usr/bin"), 30)
     assert result.passed, result.summary
     assert result.rerun_files == (f"{CORE_RESULTS}/TEST-{SHIPMENT}.xml",)
-    assert result.command_results[1].command == (
-        "./gradlew",
-        "--offline",
-        ":core:testDebugUnitTest",
-        "--tests",
-        SHIPMENT,
-        ":app:assembleDebug",
-    )
-    assert (tier1 / "rerun-args.txt").read_text().splitlines()[1] == " ".join(
-        result.command_results[1].command[1:]
-    )
+    assert [r.command for r in result.command_results] == [command, command]
     assert "1 file(s) passed only on 1x flake rerun" in result.summary
-    assert gradlew.is_file()
 
 
-def test_run_tier1_narrows_each_failing_gradle_task(
+def test_run_tier1_reruns_gradle_when_every_failed_task_is_a_test_task(
     fake_sandbox: Path, tier1: Path, tmp_path: Path
 ) -> None:
     output = GRADLE_TWO_FAILURES.replace(
         "'{second}'", "':feature:labels:test' (registered by plugin 'com.example.labels')"
     ).replace("{cause}", "There were failing tests. See the report at: file:///x/index.html")
-    _gradle_project(
-        tier1,
-        tmp_path,
-        output,
-        {
-            f"{CORE_RESULTS}/TEST-{SHIPMENT}.xml": True,
-            f"feature/labels/build/test-results/test/TEST-{LABEL}.xml": True,
-        },
-    )
+    reports = {
+        f"{CORE_RESULTS}/TEST-{SHIPMENT}.xml": True,
+        f"feature/labels/build/test-results/test/TEST-{LABEL}.xml": True,
+    }
+    _gradle_project(tier1, tmp_path, output, reports)
     command = ("./gradlew", "--continue", ":core:testDebugUnitTest", ":feature:labels:test")
     result = run_tier1(tier1, _verification(command), Path("/usr/bin"), 30)
     assert result.passed, result.summary
-    assert result.command_results[1].command == (
-        "./gradlew",
-        "--continue",
-        ":core:testDebugUnitTest",
-        "--tests",
-        SHIPMENT,
-        ":feature:labels:test",
-        "--tests",
-        LABEL,
-    )
+    assert result.rerun_files == tuple(reports)
+    assert [r.command for r in result.command_results] == [command, command]
 
 
 @pytest.mark.parametrize(
@@ -1526,22 +1485,8 @@ def test_run_tier1_narrows_each_failing_gradle_task(
             True,
         ),
         (None, None, ("./gradlew", ":core:testDebugUnitTest"), False),
-        (None, None, ("./gradlew", "test"), True),
-        (None, None, ("./gradlew", "--fail-fast", ":core:testDebugUnitTest"), True),
-        (None, None, ("./gradlew", "-x", ":core:testDebugUnitTest", ":app:assembleDebug"), True),
-        (None, None, ("./gradlew", ":core:testDebugUnitTest", "--tests", SHIPMENT), True),
-        (None, None, ("./gradlew", ":core:testDebugUnitTest", f"--tests={SHIPMENT}"), True),
     ],
-    ids=[
-        "other-task-failed",
-        "test-jvm-crashed",
-        "no-failed-xml",
-        "aggregate-task",
-        "fail-fast",
-        "excluded-task",
-        "already-filtered",
-        "already-filtered-equals",
-    ],
+    ids=["other-task-failed", "test-jvm-crashed", "no-failed-xml"],
 )
 def test_run_tier1_refuses_unsafe_gradle_reruns(
     fake_sandbox: Path,
@@ -1559,6 +1504,19 @@ def test_run_tier1_refuses_unsafe_gradle_reruns(
     )
     reports = {f"{CORE_RESULTS}/TEST-{SHIPMENT}.xml": shipment_failed}
     _gradle_project(tier1, tmp_path, output, reports)
+    result = run_tier1(tier1, _verification(command), Path("/usr/bin"), 30)
+    assert not result.passed
+    assert len(result.command_results) == 1
+    assert "no flake rerun possible" in result.summary
+
+
+def test_run_tier1_does_not_rerun_gradle_without_a_failure_report(
+    fake_sandbox: Path, tier1: Path, tmp_path: Path
+) -> None:
+    warning_only = GRADLE_TEST_FAILURE.partition("FAILURE: ")[0]
+    reports = {f"{CORE_RESULTS}/TEST-{SHIPMENT}.xml": True}
+    _gradle_project(tier1, tmp_path, warning_only, reports)
+    command = ("./gradlew", ":core:testDebugUnitTest")
     result = run_tier1(tier1, _verification(command), Path("/usr/bin"), 30)
     assert not result.passed
     assert len(result.command_results) == 1
