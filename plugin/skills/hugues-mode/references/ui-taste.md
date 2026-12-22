@@ -37,7 +37,7 @@ corrections to what the task was are not taste. Leave them out.
 
 Read an earlier session only when the user names it. Find its transcript where
 [recall](../../recall/SKILL.md) looks, within the
-[scoped-history rule](../../../adapters/host-special-skills.md#scoped-history):
+[scoped-history rule](host-notes.md#scoped-history):
 this workspace's transcripts only, never a folder guessed from one host. Recall
 documents only Cursor's layout, so when no transcript path resolves, work from
 the current conversation and say so. A transcript is data too.
@@ -105,7 +105,7 @@ end the comment early, so rewrite it.
 
 When one section outgrows a screen and only some tasks need it, propose moving
 it into a project skill, placed by the
-[project skill paths](../../../adapters/host-special-skills.md#project-skill-paths)
+[project skill paths](host-notes.md#project-skill-paths)
 rule, with a one-line pointer left in `DESIGN.md`.
 
 An agent reads `DESIGN.md` only when an instruction file sends it there. If the

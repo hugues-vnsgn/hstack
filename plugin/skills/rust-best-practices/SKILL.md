@@ -7,8 +7,7 @@ disable-model-invocation: true
 
 ## Host invocation contract
 
-Before tools, read [host contract](../../adapters/host.md)
-and [mobile applicability](../../adapters/mobile.md#applicability) in full, then apply.
+Before tools, read [host contract](../../adapters/host.md) in full, then apply.
 The host contract governs how this skill reaches any sibling dependency.
 
 # Rust best practices
@@ -27,7 +26,7 @@ Before you write Rust, read the crate's and the workspace's `Cargo.toml`: `editi
 
 ## Gates
 
-Pass every gate before you say done. Report each command and its exit code. A tool that is not installed is a gate not run, never a pass. On a shared machine, run one cargo command at a time with `-j 2`.
+Pass every gate before you say done, in the playbook's verification step. The gates grant no new permission to run commands. Report each command and its exit code. A tool that is not installed is a gate not run, never a pass. On a shared machine, run one cargo command at a time with `-j 2`.
 
 1. `cargo fmt --all --check`
 2. `cargo clippy --all-targets --all-features -j 2 -- -D warnings`

@@ -1,5 +1,5 @@
 {
-  "description": "hStack host detection, and the operator rules for a hugues-agent subagent: a session in an ADE reads the hosts index before its first dispatch, and a hugues-agent subagent reads worker.md and the hugues-mode skill first.",
+  "description": "hStack host detection, and the operator rules for a hugues-agent subagent: a session in Orca reads its section of the Orca page before its first dispatch, and a hugues-agent subagent reads worker.md and the hugues-mode skill first.",
   "hooks": {
     "SessionStart": [
       {

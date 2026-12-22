@@ -1,0 +1,85 @@
+"""Keep plugin/adapters/ small, undated and answered for every host."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+ADAPTERS = Path(__file__).resolve().parent.parent / "plugin/adapters"
+HOST = ADAPTERS / "host.md"
+WORKERS = ADAPTERS / "workers.md"
+ORCA = ADAPTERS / "hosts/orca.md"
+PANE = "In an Orca pane"
+HOSTS = ["Claude Code", "Codex", "Cursor", "Antigravity"]
+
+
+def words(text: str) -> int:
+    """Words with a letter or a digit, so table bars and list marks are free."""
+    return sum(any(map(str.isalnum, word)) for word in text.split())
+
+
+def sections(page: Path) -> dict[str, str]:
+    """The text under each `##` heading, with the text before the first one under ``."""
+    parts = re.split(r"(?m)^## (.+)$", page.read_text(encoding="utf-8"))
+    return {"": parts[0], **dict(zip(parts[1::2], parts[2::2], strict=True))}
+
+
+def tool_table() -> list[dict[str, str]]:
+    lines = [line for line in sections(HOST)["Tools"].splitlines() if line.startswith("|")]
+    header, _, *rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in lines]
+    return [dict(zip(header, row, strict=True)) for row in rows]
+
+
+def test_the_folder_holds_exactly_six_files() -> None:
+    found = {
+        path.relative_to(ADAPTERS).as_posix()
+        for path in ADAPTERS.rglob("*")
+        if path.is_file() and "__pycache__" not in path.parts
+    }
+    assert found == {
+        "host.md",
+        "workers.md",
+        "worker.py",
+        "hosts/antigravity.md",
+        "hosts/cursor.md",
+        "hosts/orca.md",
+    }
+
+
+@pytest.mark.parametrize(
+    ("page", "limit"),
+    [
+        ("host.md", 1300),
+        ("workers.md", 1350),
+        ("hosts/orca.md", 2300),
+        ("hosts/antigravity.md", 1000),
+        ("hosts/cursor.md", 350),
+    ],
+)
+def test_a_page_stays_short(page: str, limit: int) -> None:
+    assert words((ADAPTERS / page).read_text(encoding="utf-8")) <= limit
+
+
+def test_a_session_in_an_orca_pane_reads_little_before_its_first_dispatch() -> None:
+    orca = sections(ORCA)
+    assert words(orca[PANE]) <= 1000
+    pages = [HOST.read_text(encoding="utf-8"), WORKERS.read_text(encoding="utf-8")]
+    assert sum(map(words, [*pages, orca[""], orca[PANE]])) <= 3750
+
+
+@pytest.mark.parametrize("page", sorted(ADAPTERS.rglob("*.md")), ids=lambda page: page.name)
+def test_a_page_carries_no_date(page: Path) -> None:
+    """Dated evidence belongs in docs/HOST-EVIDENCE.md, which no agent loads."""
+    dates = re.findall(r"\b20\d\d-\d\d-\d\d\b", page.read_text(encoding="utf-8"))
+    assert dates == []
+
+
+def test_the_tool_table_answers_every_host_in_every_row() -> None:
+    table = tool_table()
+    assert len(table) >= 9
+    for row in table:
+        feature, *hosts = row
+        assert hosts == HOSTS
+        for host in hosts:
+            answer = r"(Native|Substitute|Skip)\b"
+            assert re.match(answer, row[host]), f"{row[feature]}, {host}: {row[host]!r}"

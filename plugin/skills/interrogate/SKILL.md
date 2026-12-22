@@ -6,8 +6,7 @@ disable-model-invocation: true
 
 ## Host invocation contract
 
-Before tools, read [host contract](../../adapters/host.md)
-and [mobile applicability](../../adapters/mobile.md#applicability) in full, then apply.
+Before tools, read [host contract](../../adapters/host.md) in full, then apply.
 The host contract governs how this skill reaches any sibling dependency.
 
 # Interrogate
@@ -20,7 +19,7 @@ The scope is what the user names. Otherwise it is the branch diff from its merge
 
 ## Fan out
 
-Run Phase A steps 3 and 4 and Phase B of the **arena** skill, with four changes. Read the `interrogate reviewers` line in `.hstack/models.md` in place of `arena runners`. A `gemini-4-neon`, `gemini-4-carbon` or `gemini-4-hydrogen` alternative runs through `agy` per [Gemini 4 Neon through agy](../../adapters/host-agy.md). If `.hstack/models.md` is absent and `.huguesstack/models.md` exists, read the legacy file and tell the user to move it. Copy the scope's uncommitted changes into each worktree. Spawn each adversary as `generalPurpose`. In place of the arena task and rationale, give each adversary the scope, the intent, and this brief:
+Run Phase A steps 3 and 4 and Phase B of the **arena** skill, with four changes. Read the `interrogate reviewers` line in `.hstack/models.md` in place of `arena runners`. A `gemini-4-neon`, `gemini-4-carbon` or `gemini-4-hydrogen` alternative runs through `agy` per [Call Gemini through agy](../../adapters/hosts/antigravity.md#call-gemini-through-agy). If `.hstack/models.md` is absent and `.huguesstack/models.md` exists, read the legacy file and tell the user to move it. Copy the scope's uncommitted changes into each worktree. Spawn each adversary as `generalPurpose`. In place of the arena task and rationale, give each adversary the scope, the intent, and this brief:
 
 > Break this change. Prove each finding with a run against the real code, such as a failing test, a repro script, or command output that shows the wrong behavior. For a design or plan, run a prototype or probe the current tree. Keep repros in your own worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run. That covers style, naming, structure, and risks that need a future change to matter. No findings is a valid result.
 
@@ -28,7 +27,7 @@ Add the language baselines to each brief: absolute installed paths matching the
 languages in the scope, or `none`, each read in full before the first source read. Use
 `<plugin>/skills/swift-best-practices/SKILL.md` for Swift and
 `<plugin>/skills/kotlin-best-practices/SKILL.md` for Kotlin. Resolve `<plugin>`
-from the loaded mode path through [workflow tools](../../adapters/host-workflow-tools.md).
+from the loaded mode path through [the host contract](../../adapters/host.md#plugin-root-and-bundled-scripts).
 Include both paths for mixed-language work. When the caller names a review lens, such as the
 mobile review lens, add it to each brief too.
 

@@ -13,7 +13,7 @@ generic playbooks, the four mobile playbooks and the two agents are unchanged in
 number.
 
 - **Neon runs only through `agy` (#187).** A new page,
-  [`plugin/adapters/host-agy.md`](../plugin/adapters/host-agy.md), says how.
+  [`plugin/adapters/host-agy.md`](../plugin/adapters/hosts/antigravity.md#call-gemini-through-agy), says how.
   `agy models` detects `gemini-4-neon-<effort>` without sending a prompt.
   `agy -p "$(cat <brief>)" --model gemini-4-neon-<effort> --mode <mode> --output-format json`
   runs a worker from its checkout, with `--mode plan` for read-only roles and
@@ -84,7 +84,7 @@ number.
   run gets the same check. A run with a counted failure stays `failed`, and a
   skipped XCTest case does not trigger it. On the same package, the default,
   `limited`, `strict` and an unrecognized mode all failed. The
-  [execution contract](../plugin/adapters/native-execution.md) says that a
+  [execution contract](../plugin/skills/hugues-mode/references/native-execution.md) says that a
   passing XCTest run under explicit `none` is not established.
 - **User guide covers 0.5.12 (#191).** The guide gains a section on UI motion,
   gestures and edge states, the Swift availability rule and the concurrency

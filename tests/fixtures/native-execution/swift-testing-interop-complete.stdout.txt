@@ -1,0 +1,14 @@
+◇ Test run started.
+↳ Swift Standard Library Version: 6.4
+↳ Swift Compiler Version: 6.4.2
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+↳ OS Version: 27.2.1 (26B131)
+◇ Test interopFailure() started.
+✘ Test interopFailure() recorded an issue at T.swift:4:1: Issue recorded
+⚠︎ Test interopFailure() recorded a warning at T.swift:4:1: An API was misused
+↳ Replace XCTest API such as 'XCTAssert' with a Swift Testing equivalent such as '#expect'.
+✘ Test interopFailure() failed after 0.001 seconds with 2 issues (including 1 warning).
+✘ Test run with 1 test in 0 suites failed after 0.001 seconds with 2 issues (including 1 warning).
+Note: Some test targets reported failures:
+  - LibTests (Swift Testing)

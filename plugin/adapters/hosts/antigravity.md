@@ -1,18 +1,92 @@
 # Google Antigravity
 
-You are running in Google Antigravity, in the `agy` CLI or the Antigravity desktop app. Read this page before the first tool call, then follow [host.md](../host.md) and translate each Claude Code tool it names through the Allowed tools row.
+Google Antigravity is the `agy` CLI and a desktop app. This page has two readers:
 
-This page maps `agy` 1.5.27, observed on Windows on 2026-12-10 from a renamed copy of the plugin loaded from a workspace's `.agents/plugins/` folder. The desktop app is unobserved, and so is every other `agy` version.
+- Your session runs in Antigravity: read [Run hStack inside Antigravity](#run-hstack-inside-antigravity) before your first tool call.
+- You are on any host and a role names a `gemini-4-*` model: read [Call Gemini through agy](#call-gemini-through-agy).
 
-| Row | Mechanics |
+## Run hStack inside Antigravity
+
+Follow [host.md](../host.md) with the tool names below. `/hugues-mode` starts a run.
+
+### Tool names
+
+| Claude Code | Antigravity |
 |---|---|
-| Detect | The session-start context says "This session runs in Google Antigravity". hStack's root `hooks.json` runs `sh ./hooks/host-detect.sh antigravity` from the plugin root. The hook names each file by its absolute path under `PLUGIN_ROOT`. Outside Orca, it names this page. In an Orca pane, where `ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY` or `ORCA_TAB_ID` is set, it names this page and the [Orca page](orca.md). In an Orca bot chat, where `ORCA_BOT_TOOLS_TOKEN` is set and none of those three is, it names this page and the [Orca bot page](orca-bot.md). It also names the hugues-mode skill, to read first for any code task. A pane that also has the token gets the Orca page, with no bot page and no skill. Observed: the hook ran through `cmd /c` on Windows and its message reached the model, when it still named the hosts index. Unobserved: a live Antigravity session reading the updated direct-page hook output, and a Windows machine without `sh` on `PATH`, where the hook runs nothing and the session reads no page. |
-| Sessions and worktrees | Make each worker's checkout with `git worktree add`, as on every host. The CLI and the desktop app share `~/.gemini/config/plugins/`, so one install serves both, per Antigravity's documentation. A native install reads `.antigravity-plugin/plugin.json`, the root `hooks.json` and `agents.json`. A copy that `agy plugin import claude` converted from the Claude Code install runs no hStack hook and gives both agents a read-only tool set, so `agy plugin list` showing `Source: claude-code` for `hstack` means reinstall. |
-| Start | A worker is a subagent through `invoke_subagent`, `hugues-agent` for a code delegate, or the `agy -p` command in [host-agy.md](../host-agy.md#start-a-worker) run through `run_command`, which takes a model id. Both start only `gemini-4-*` ids. A single-model role tries its `gemini-4-*` alternatives first, and panels keep their order, per [Workers and models](../host-workers.md#native-workers-and-role-models). A `claude-*` alternative starts only through the Claude Code CLI, never through Antigravity's Claude models. Write a `job.json` with `harness: claude` and run `python3 <root>/adapters/worker.py <job.json>` through `run_command`. `<root>` is the directory above `skills/` in the path of the `hugues-mode/SKILL.md` you read, `~/.gemini/config/plugins/hstack` for an Antigravity install. The job fields are those of the headless lane on the [Orca page](orca.md). Set `plugin_dir` to `<root>`, so the worker loads hStack. A read or review role uses `access: read`. A role that runs tests or git uses `edit` with an exact `allow` rule per command, such as `Bash(git status)`, or `owner-approved` only when the owner states it. A code delegate raises `max_turns` and `timeout_s` above the runner's defaults of 12 turns and 600 s. When `claude` is not on `PATH`, the ` or ` rule takes the next alternative. The runner ends a `harness: antigravity` job whose model starts with `claude-` as `blocked` before `agy` starts, and the reason names the Claude Code CLI route. Unobserved: the `invoke_subagent` arguments, whether that tool takes a model or an effort, and whether it lists Claude models. Also unobserved: whether `run_command` inherits a `PATH` that holds `claude` and its login, whether `agy`'s own permissions allow `python3 worker.py` in an interactive session, long `run_command` calls, background starts through `manage_task`, whether `claude -p --plugin-dir ~/.gemini/config/plugins/hstack` loads cleanly, and a coordinator that follows these rules. |
-| Send | unobserved |
-| Read | A `-p` worker prints one JSON object, read per [host-agy.md](../host-agy.md#read-the-result). A `worker.py` job writes `<out_dir>/<id>.status.json` last and exits 0 whenever it writes that file, whatever its `state`, so read the file per the Read and Wait rows of the [Orca page](orca.md), not the exit code or the one line it prints. unobserved: how a subagent's result returns. |
-| Wait | unobserved |
-| Close | unobserved |
-| Load a PR head | A copy of the head's `plugin/` folder in the workspace's `.agents/plugins/<name>/` loads for a session started in that workspace, with its hook and agents. Observed with a copy whose plugin and agent names were renamed. Unobserved: which copy wins when it keeps the name `hstack` beside an installed `hstack`. |
-| Allowed tools | `Read`, `Glob` and `Grep` map to `read_file`, or `rg` through `run_command`. `Edit` maps to `edit_file`, `Write` to `write_file`, `Bash` to `run_command` and a background command to `manage_task`. `AskUserQuestion` maps to `ask_question`, the agent tool to `invoke_subagent`, and `WebSearch` and `WebFetch` to `search_web`. A default session listed these names, and `update_steps`, which is unobserved as a todo list, so keep the Markdown checklist [host.md](../host.md) names. `hugues-agent` and `hugues-comment-sicko` load from `antigravity-agents/` with `read_file`, `edit_file`, `write_file`, `run_command`, `manage_task` and `search_web`. Observed for `hugues-agent`. Type `/hugues-mode` to start a run. Unobserved: that form and `/hstack:hugues-mode`. |
-| Skip line | Skipped in Antigravity: <step>. <reason>. A step that needs a Claude Code-only mechanism, such as Claude Code's Skill tool or `--plugin-dir`, takes the line. |
+| `Read`, `Glob`, `Grep` | `read_file`, or `rg` through `run_command` |
+| `Edit`, `Write` | `edit_file`, `write_file` |
+| `Bash` | `run_command` |
+| `AskUserQuestion` | `ask_question` |
+| Agent tool | `invoke_subagent` |
+| `WebSearch`, `WebFetch` | `search_web` |
+| Todo list | A Markdown checklist, because `update_steps` is not known to be a todo list |
+
+A step that needs something only Claude Code has, such as its Skill tool or `--plugin-dir`, gets the skip line.
+
+### Start a worker
+
+- **Gemini:** use `invoke_subagent` when its schema lists the model id, with `hugues-agent` for a code delegate. Otherwise use `worker.py` or `agy -p` through `run_command`. `hugues-agent` and `hugues-comment-sicko` can read, edit and write files, run commands and search the web.
+- **Claude:** never pass a `claude-*` id to `invoke_subagent` or to `agy --model`, because that spends a quota that hStack does not use. Write a `job.json` with `harness: claude`, and run `python3 "<plugin>/adapters/worker.py" <job.json>` through `run_command`. In an Orca pane, run it with `--pane` [in a split](orca.md#start-a-one-shot-worker). In an Orca bot chat, use `worker-start --agent claude` instead. If `claude` is not on `PATH`, take the next alternative.
+
+For that Claude job:
+
+- Set `plugin_dir` to `<plugin>`, so that the worker loads hStack. For an installed copy, that is `~/.gemini/config/plugins/hstack`.
+- Use `access: read` to read or review. To run tests or git, use `edit` with one exact `allow` rule per command, such as `Bash(git status)`. Use `owner-approved` only when the owner says so.
+- For a code delegate, raise `max_turns` above 12 and `timeout_s` above 600.
+- Judge the run by its status file, not by the exit code or the printed line.
+
+Not yet seen: an Antigravity session that runs this Claude job. How to message, wait on or close a subagent is unobserved, and so is how its result returns. Do not rely on these.
+
+### Load a PR head
+
+Copy the head's `plugin/` folder to `.agents/plugins/<name>/` in a workspace. In the copy, change the plugin name in `.antigravity-plugin/plugin.json` and the agent names in `antigravity-agents/`, because it is unobserved which copy wins when both are named `hstack`. Then start a session there.
+
+## Call Gemini through agy
+
+`gemini-4-neon`, `gemini-4-carbon` and `gemini-4-hydrogen` run only through `agy`, never through another host's agent tool. An Orca bot chat starts them with `worker-start`, which also runs `agy`.
+
+### Check that agy can run it
+
+1. Run `command -v agy`, then `agy models`. The list must hold `<model>-<effort>`, such as `gemini-4-neon-xhigh`. Neon and Hydrogen have `low` to `xhigh`. Carbon stops at `high`.
+2. Run `python3 "<plugin>/adapters/worker.py" --check-quota <model>-<effort>`. If it prints `"available": false`, a quota bucket is empty.
+
+If either fails, take the role's next alternative. A missing `agy` never fails the run. On the Workers line, name what you skipped and why, such as `skipped gemini-4-neon xhigh: gemini-5h at 0%, resets <time>`, or `no reset shown`.
+
+### Start a worker
+
+`worker.py` sets the flags below and checks the quota itself. In an Orca pane, run it with `--pane` and never call `agy -p` directly. Elsewhere you can. Write the brief to a file and run this from the worker's checkout, in the background if you can:
+
+`agy -p "$(cat <brief>)" --model gemini-4-neon-<effort> --mode <mode> --output-format json`
+
+- **Effort:** it is part of the model id. Never pass `--effort`, because `agy` rejects one that differs.
+- **Read-only role,** such as arena's cross-judge: pass `--mode plan`. Say "do not edit files" in the brief, then run `git status` in the worker's checkout.
+- **Role that edits files or runs commands,** such as an arena runner, an interrogate reviewer or a code delegate: pass `--mode accept-edits`. It still denies every command that you did not allow.
+- **Commands:** allow each one as `command(<prefix>)`, with `--settings '{"permissions":{"allow":["command(git status)"]}}'`, inline or as a file path. A rule is narrow: this one does not allow `git log`. `Bash(...)` rules, `run_command(...)` rules and settings files inside the repository do nothing.
+- **`hugues-agent` role:** add `--agent hugues-agent`, which needs hStack installed in `agy`. A `worker.py` job needs no `--agent`, because its brief names the mode file. Other roles pass no `--agent`.
+- **Never pass `--mode auto`,** because its effect depends on the account.
+- **Never pass `--add-dir` to `agy`,** because commands then run in that folder, not in the checkout.
+- **Other permission flags:** pass none. Add `--dangerously-skip-permissions` only when the task says that the owner approved it.
+- **Time:** give the shell call the longest timeout the host allows. Leave `--print-timeout` at 0.
+- **Privacy:** other users on the machine can read the brief in `ps`, with `worker.py` too.
+
+### Read the result
+
+`agy -p` prints one JSON object with `status`, `response`, `usage` and `conversation_id`.
+
+| Result | Meaning |
+|---|---|
+| `SUCCESS` with `denied_actions`, or `auto-denied` on stderr | Denied |
+| `SUCCESS` with a `response` and no denial | The worker's final message. Write any evidence file from it yourself. |
+| `SUCCESS` with an empty `response` and no denial | Failed |
+| Another `status`, a non-zero exit or no JSON | Failed. `ERROR` with `num_turns` 0 means that `agy` refused the call, for example for an unknown model or agent. |
+
+Denied and failed runs are rejected alternatives. Read any answer first, name the error on the Workers line and take the next alternative. If the run changed files, follow the rule for rejected runs in [workers.md](../workers.md#pick-the-route).
+
+## Update hStack in agy after a release
+
+The CLI and the desktop app share one copy, in `~/.gemini/config/plugins/hstack/`. It stays on the old version until you reinstall it.
+
+1. Run `agy plugin list`. It shows a line such as `hstack (enabled, 0.6.0)` and a `Source:` line.
+2. If that line says `Source: claude-code`, run `agy plugin uninstall hstack`. It marks a converted copy, which runs no hook and whose agents cannot edit.
+3. Run `agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v<version>/plugin`.
+4. Run `agy plugin list` again. It must show `<version>` and `Source: antigravity`.

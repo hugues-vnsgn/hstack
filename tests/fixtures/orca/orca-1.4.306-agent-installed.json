@@ -1,0 +1,41 @@
+{
+  "id": "c75367c7-dd62-4ffd-a867-66192661cd9b",
+  "ok": true,
+  "result": {
+    "agents": [
+      {
+        "id": "claude",
+        "name": "Claude",
+        "default": true
+      },
+      {
+        "id": "claude-agent-teams",
+        "name": "Claude Agent Teams",
+        "default": false
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "default": false
+      },
+      {
+        "id": "omp",
+        "name": "OMP",
+        "default": false
+      },
+      {
+        "id": "gemini",
+        "name": "Gemini",
+        "default": false
+      },
+      {
+        "id": "antigravity",
+        "name": "Antigravity",
+        "default": false
+      }
+    ]
+  },
+  "_meta": {
+    "runtimeId": "01a937c0-36ea-4b45-bd04-d4f3a9e63be1"
+  }
+}

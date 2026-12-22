@@ -11,7 +11,7 @@ Swift and Kotlin guidance and the agents are unchanged.
   tools and runs no script. The `orch` helper and its tests are gone, so
   Orchestrate needs no Bun setup. Program state lives in the Project store under
   `orchestrate/<project-slug>/`, and its `notes.md` tracker lives under the agent
-  store. The [workflow tools adapter](../plugin/adapters/host-workflow-tools.md)
+  store. The [workflow tools adapter](../plugin/adapters/host.md#evidence-store)
   maps both onto the agent store.
 - **interrogate keeps only the findings a run proves.** Adversaries try to break
   the change, and only a finding that a rerun proves survives. Upstream's four

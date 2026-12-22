@@ -36,7 +36,7 @@ unchanged.
   reset time. An unreadable usage check never blocks. `skip_quota_check: true`
   turns the check off for one job.
   `python3 <plugin>/adapters/worker.py --check-quota <model id>` prints the
-  verdict as JSON. [host-agy.md](../plugin/adapters/host-agy.md) records the
+  verdict as JSON. [host-agy.md](../plugin/adapters/hosts/antigravity.md#call-gemini-through-agy) records the
   `agy usage` schema and the Workers line wording.
 - **The `SubagentStart` hook (#201).** In Claude Code,
   `plugin/hooks/subagent-start.sh` runs when an `hstack:hugues-agent` or
@@ -63,7 +63,7 @@ unchanged.
   `gh pr merge --match-head-commit <sha>`. A run started by a handoff, a
   schedule, an event or a webhook never pushes, opens a PR, merges or releases.
   Release-prep edits run in a worker's own worktree, because the bot edits no
-  repo file. The [Orca bot page](../plugin/adapters/hosts/orca-bot.md), the
+  repo file. The [Orca bot page](../plugin/adapters/hosts/orca.md#in-an-orca-bot-chat), the
   [bot kit](orca-bots.md), the README and
   ADR 0007 carry
   the rule.

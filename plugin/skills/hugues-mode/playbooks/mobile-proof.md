@@ -5,7 +5,7 @@ source: Conceptual adaptation of hstack-alpha (retired predecessor; GitHub osxsy
 Select the changed domain's proof and report what actually ran.
 
 Run Xcode, SwiftPM and consumer Gradle build/test commands through the
-[native execution helpers](../../../adapters/native-execution.md). Preserve the
+[native execution helpers](../references/native-execution.md). Preserve the
 recipe's explicit command and selectors, and inspect actual counts and native
 reports. Zero selected tests, stale artifacts or a different target cannot pass.
 During iteration use focused checks; final proof still covers the required

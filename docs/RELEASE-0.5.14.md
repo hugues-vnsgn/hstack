@@ -15,7 +15,7 @@ playbooks and the two agents are unchanged in number.
   keep `.hstack/` out of git, so a linked worktree had no `.hstack/models.md`.
   The helpers a worker started then ran on the built-in defaults instead of the
   owner's roles. This was seen on 2026-12-08 in a project lead bot's workers.
-  The [workers adapter](../plugin/adapters/host-workers.md) now finds the main
+  The [workers adapter](../plugin/adapters/workers.md) now finds the main
   checkout with a guarded `git rev-parse` check. A linked worktree without its
   own file reads the main checkout's file, then the legacy files, then the
   defaults. Setup writes where the next read looks. A submodule or a bare

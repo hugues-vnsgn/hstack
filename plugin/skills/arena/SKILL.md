@@ -6,8 +6,7 @@ disable-model-invocation: true
 
 ## Host invocation contract
 
-Before tools, read [host contract](../../adapters/host.md)
-and [mobile applicability](../../adapters/mobile.md#applicability) in full, then apply.
+Before tools, read [host contract](../../adapters/host.md) in full, then apply.
 The host contract governs how this skill reaches any sibling dependency.
 
 # Arena
@@ -20,7 +19,7 @@ Every candidate gets the same prompt, so the prompt is the contract.
 
 1. State the artifact each candidate is producing.
 2. Derive the rubric, 3-6 concrete gradeable criteria for what success looks like on *this* task. It is the picker's tool in Phase D. Candidates only see the task.
-3. Pick the runners from the `arena runners` line in `.hstack/models.md`, one seat per entry, by default `claude-fable-5-2 high`, `claude-opus-5-5 high`, and `gemini-4-neon high`. If `.hstack/models.md` is absent and `.huguesstack/models.md` exists, read the legacy file and tell the user to move it. A `gemini-4-neon`, `gemini-4-carbon` or `gemini-4-hydrogen` alternative runs through `agy` per [Gemini 4 Neon through agy](../../adapters/host-agy.md). An `inherit-parent` entry is the parent model, so omit `model` and spawn `generalPurpose`. Pass each entry's effort as the agent tool's effort setting. If the agent tool rejects an entry, run that seat on `inherit-parent` at the entry's effort and say so. Spawn more for multiple design directions, and repeat one model when the work is generation-bound, not judgment-sensitive. Pick each subagent's reasoning level for the job, per [workers and models](../../adapters/host-workers.md#model-defaults-and-role-labels).
+3. Pick the runners from the `arena runners` line in `.hstack/models.md`, one seat per entry, by default `claude-fable-5-2 high`, `claude-opus-5-5 high`, and `gemini-4-neon high`. If `.hstack/models.md` is absent and `.huguesstack/models.md` exists, read the legacy file and tell the user to move it. A `gemini-4-neon`, `gemini-4-carbon` or `gemini-4-hydrogen` alternative runs through `agy` per [Call Gemini through agy](../../adapters/hosts/antigravity.md#call-gemini-through-agy). An `inherit-parent` entry is the parent model, so omit `model` and spawn `generalPurpose`. Pass each entry's effort as the agent tool's effort setting. If the agent tool rejects an entry, run that seat on `inherit-parent` at the entry's effort and say so. Spawn more for multiple design directions, and repeat one model when the work is generation-bound, not judgment-sensitive. Pick each subagent's reasoning level for the job, per [workers and models](../../adapters/workers.md#model-defaults-and-role-labels).
 4. Give each candidate its own output location (a git worktree where possible, otherwise `/tmp/arena-<slug>/candidate-<n>/`), per the **separate-before-serializing-shared-state** principle skill.
 
 ## Phase B: Fan out

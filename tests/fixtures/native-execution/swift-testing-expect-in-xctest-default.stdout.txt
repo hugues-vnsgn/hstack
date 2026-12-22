@@ -1,0 +1,25 @@
+[1/1] Testing LibTests.XCTestSide/testExpectInsideXCTest
+Test Suite 'Selected tests' started at 2026-12-04 15:24:26.048.
+Test Suite 'LibTests.xctest' started at 2026-12-04 15:24:26.049.
+Test Suite 'XCTestSide' started at 2026-12-04 15:24:26.049.
+Test Case '-[LibTests.XCTestSide testExpectInsideXCTest]' started.
+/private/tmp/issue-180-capture/pkg/Tests/LibTests/T.swift:7: error: -[LibTests.XCTestSide testExpectInsideXCTest] : Expectation failed: lib() == 2: expect failure inside an XCTest case
+lib() == 2 → false
+lib() → 1
+Test Case '-[LibTests.XCTestSide testExpectInsideXCTest]' failed (0.001 seconds).
+Test Suite 'XCTestSide' failed at 2026-12-04 15:24:26.050.
+	 Executed 1 test, with 1 failure (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'LibTests.xctest' failed at 2026-12-04 15:24:26.050.
+	 Executed 1 test, with 1 failure (0 unexpected) in 0.001 (0.002) seconds
+Test Suite 'Selected tests' failed at 2026-12-04 15:24:26.050.
+	 Executed 1 test, with 1 failure (0 unexpected) in 0.001 (0.002) seconds
+
+◇ Test run started.
+↳ Swift Standard Library Version: 6.4
+↳ Swift Compiler Version: 6.4.2
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+↳ OS Version: 27.2.1 (26B131)
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+Note: Some test targets reported failures:
+  - LibTests (XCTest)

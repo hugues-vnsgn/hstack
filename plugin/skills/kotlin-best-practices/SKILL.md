@@ -7,15 +7,15 @@ disable-model-invocation: true
 
 ## Host invocation contract
 
-Before tools, read [host contract](../../adapters/host.md)
-and [mobile applicability](../../adapters/mobile.md#applicability) in full, then apply.
+Before tools, read [host contract](../../adapters/host.md) in full, then apply.
 The host contract governs how this skill reaches any sibling dependency.
 
 # Kotlin best practices
 
 Read this body before Kotlin source or scripts. Inspect the consumer's Kotlin,
 coroutines and Gradle plugin versions, language and API settings, source sets and
-declared targets. Load platform guidance from declarations and configuration.
+declared targets. Load platform guidance from declarations and configuration: use source sets,
+imports, plugins and native entry points together.
 Kotlin DSL build scripts establish build logic, not Android application code.
 Keep script changes within the wrapper and plugin APIs that the repository uses.
 
@@ -34,14 +34,16 @@ The coroutine ownership and main-safety recommendations follow
 Their Android scope examples apply only to Android. Check API availability and
 experimental annotations against the consumer's dependency versions.
 
-Load only the applicable references.
+Load only the applicable references. Android source in a KMP module needs the
+Android reference only when the change affects Android lifecycle or UI behavior.
 
 - Android lifecycle or Android Compose UI requires [Android Compose](references/android-compose.md).
 - Multiplatform source sets or contracts require [KMP boundaries](references/kmp.md).
-- Kotlin/Native, cinterop or exported Swift callers require [native interop](references/native-interop.md).
+- Kotlin/Native, cinterop or exported Swift callers require [native interop](references/native-interop.md). So does CMP on iOS when the change affects the exported boundary.
 - Compose Multiplatform UI or native wrappers require [CMP](references/cmp.md).
 
-Common Kotlin without UI requires no Compose reference. A Kotlin build script
+Common Kotlin without UI requires no Compose reference. A generic Kotlin file or
+`.kts` script needs only this body, with no Android or KMP assumption. A Kotlin build script
 requires no platform reference unless its actual task changes that platform's
 behavior. Consumer verification recipes and affected native target proof remain
 part of the selected action.

@@ -7,8 +7,7 @@ disable-model-invocation: true
 
 ## Host invocation contract
 
-Before tools, read [host contract](../../adapters/host.md)
-and [mobile applicability](../../adapters/mobile.md#applicability) in full, then apply.
+Before tools, read [host contract](../../adapters/host.md) in full, then apply.
 The host contract governs how this skill reaches any sibling dependency.
 
 # SQL best practices
@@ -16,7 +15,8 @@ The host contract governs how this skill reaches any sibling dependency.
 **Safety line.** Never run schema or data changes against a shared, staging or
 production database. Explore one only through a read-only role. Every change
 runs first in a throwaway database: one you started, or a local dev database
-the project marks as disposable.
+the project marks as disposable. This skill grants no database access. The
+user decides on credentials, shared databases and production.
 
 Name the engine, its major version and the migration tool before writing SQL.
 Read them from config: the ORM's provider or dialect, the connection URL,

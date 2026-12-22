@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="2" failures="0" skipped="0" time="0.001127125">
+    <testcase classname="LibTests" name="passingAssert()" time="0.000141708" />
+    <testcase classname="LibTests" name="knownIssueXCT()" time="0.000953917" />
+  </testsuite>
+</testsuites>

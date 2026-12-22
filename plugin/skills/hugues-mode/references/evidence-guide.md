@@ -21,7 +21,7 @@ For runtime proof, capture the action sequence and resulting state, not just a f
 ## Build/test helper attempts and artifact identity
 
 Run selected Xcode, SwiftPM and consumer Gradle checks through the
-[native helpers](../../../adapters/native-execution.md). Keep the bounded summary,
+[native helpers](native-execution.md). Keep the bounded summary,
 invocation, raw logs, native copies and report manifest for every attempt.
 Unknown counts stay unknown; zero selected tests cannot pass. Keep failed RED,
 GREEN and retry attempts separate, even after a later pass. If automated testing
