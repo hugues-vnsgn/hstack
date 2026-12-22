@@ -31,6 +31,8 @@ from the loaded mode path through [the host contract](../../adapters/host.md#plu
 Include both paths for mixed-language work. When the caller names a review lens, such as the
 mobile review lens, add it to each brief too.
 
+Each adversary also does the reviewer's part of [Before review](../hugues-mode/worker.md#before-review). Report what was not done as a gap beside the findings.
+
 ## Verify
 
 Verify each finding per arena Phase F by rerunning its command. Keep a finding when the output shows the failure and the failure breaks the intent. Drop the rest. Merge findings that share a root cause.
