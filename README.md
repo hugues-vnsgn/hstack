@@ -93,7 +93,7 @@ toolchain_path = "/opt/homebrew/bin"
 
 [drivers]
 builder_driver = "agy"
-builder_model = "claude-opus-5-5"
+builder_model = "claude-opus-5-6"
 builder_effort = "high"
 verifier_driver = "agy"
 verifier_model = "gemini-4-neon"

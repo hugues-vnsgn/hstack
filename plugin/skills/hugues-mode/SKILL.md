@@ -98,7 +98,7 @@ and include both paths for mixed-language work.
 
 **Model defaults, and match the model to the job.** Every agent-tool call takes its defaults, role labels, project model overrides and the rule for fitting its reasoning level to the job from [workers and models](../../adapters/workers.md#model-defaults-and-role-labels).
 
-**Fable 5.2 is an exception.** It runs outside a panel only when the user named it for this task or two Opus 5.5 xhigh runs of the same brief failed its check. Say which. Difficulty alone never qualifies. No role runs above xhigh.
+**Fable 5.2 is an exception.** It runs outside a panel only when the user named it for this task or two Opus 5.6 xhigh runs of the same brief failed its check. Say which. Difficulty alone never qualifies. No role runs above xhigh.
 
 You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt on another vendor's model.
 

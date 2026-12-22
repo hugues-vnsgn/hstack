@@ -13,7 +13,7 @@ from typing import Optional
 
 SKILL = Path(__file__).resolve().parents[1]
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
-ALIASES = {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5",
+ALIASES = {"opus": "claude-opus-5-6", "sonnet": "claude-sonnet-5-6", "haiku": "claude-haiku-5-5",
            "fable": "claude-fable-5-2"}
 OFF_ANTHROPIC = ("CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY")
 PANE_VARIABLES = ("ORCA_TERMINAL_HANDLE", "ORCA_PANE_KEY", "ORCA_TAB_ID")

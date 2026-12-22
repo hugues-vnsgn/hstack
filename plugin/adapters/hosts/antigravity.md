@@ -26,24 +26,25 @@ A step that needs something only Claude Code has, such as its Skill tool, gets t
 ### Start a worker
 
 - **Gemini:** use `invoke_subagent` when its `Model` list names the model and effort, as in `Gemini Neon (High)`. Its `TypeName` is `hugues-agent` for a code delegate or `hugues-comment-sicko` for Comment Sicko. Both can edit files and run commands. Otherwise, and for any other role, [start it through agy](#start-a-gemini-worker).
-- **Claude:** never pass a `claude-*` id to `invoke_subagent` or to `agy --model`, which spends a quota that hStack does not use. Write a `job.json` with `harness: claude`, and run `python3 "<plugin>/adapters/worker.py" <job.json>` through `run_command`, with `--pane` in an Orca pane. If `claude` is not on `PATH`, take the next alternative.
+- **Claude:** never pass a `claude-*` id to `invoke_subagent` or to `agy --model`, which spends a quota that hStack does not use. Write a `job.json` with `harness: claude` and run `python3 "<plugin>/adapters/worker.py" <job.json>` through `run_command`, or [in a split](orca.md#start-a-one-shot-worker) in an Orca pane.
+- **Sandbox:** `run_command`'s sandbox hides `claude`, blocks `orca`, and keeps `worker.py` from files outside the workspace. As the coordinator, run all three with `BypassSandbox: true`. If Antigravity refuses, hold the step. If `claude` is still missing, take the next alternative.
 
-For that Claude job, whose fields `worker.py --help` lists:
+For that Claude job (`worker.py --help` lists its fields):
 
-- Set `plugin_dir` to `<plugin>`, such as `~/.gemini/config/plugins/hstack`, so that the worker loads hStack.
+- Set `plugin_dir` to `<plugin>`, so that the worker loads hStack.
 - Use `access: read` to review or run tests, and `edit` to change files.
-- Git commands that only read, such as `status`, `log`, `diff` and `show`, need no rule.
-- To run tests or commit, add one `allow` rule per command, ending in ` *`, such as `Bash(pytest *)` and `Bash(git commit *)`. Without the `*`, `git commit -m` is refused.
-- Name the allowed commands in the brief. One other command, or a variable in front, ends the run denied.
+- Git commands that only read, such as `log` and `diff`, need no rule.
+- To run tests or commit, add an `allow` rule per command, ending in ` *`, such as `Bash(pytest *)`, `Bash(git add *)` and `Bash(git commit *)`. Without the `*`, `git commit -m` is refused.
+- Name the allowed commands in the brief. Any other, or a variable in front, ends the run denied.
 - Never allow a rebase or a push.
-- For a code delegate, raise `max_turns` above 12 and `timeout_s` above 600.
-- Judge the run by its status file, not by its exit code.
+- Set `max_turns` to 20 or more, because a small review took 13. For a code delegate, also raise `timeout_s` above 600.
+- Judge the run by its status file, not its exit code.
 
-A subagent's answer arrives as a later message. How to message or close one is unobserved.
+A subagent's answer arrives as a later message. Messaging or closing one is unobserved.
 
 ### Load a PR head
 
-Copy the head's `plugin/` folder to `.agents/plugins/<name>/` in a workspace. In the copy, change the plugin name in `.antigravity-plugin/plugin.json` and the agent names in `antigravity-agents/`, because which of two `hstack` copies wins is unobserved. Then start a session there. The installed copy's start hook runs too, so say in your prompt which copy to follow.
+Copy the head's `plugin/` folder to `.agents/plugins/<name>/` in a workspace. There, change the plugin name in `.antigravity-plugin/plugin.json` and the agent names in `antigravity-agents/`, because which of two `hstack` copies wins is unobserved. Start a session there and say which copy to follow, because the installed copy's start hook runs too.
 
 ## Call Gemini through agy
 
@@ -52,24 +53,24 @@ Copy the head's `plugin/` folder to `.agents/plugins/<name>/` in a workspace. In
 ### Check that agy can run it
 
 1. Run `command -v agy`, then `agy models`. The list must hold `<model>-<effort>`, such as `gemini-4-neon-xhigh`. Carbon stops at `high`.
-2. Run `python3 "<plugin>/adapters/worker.py" --check-quota <model>-<effort>`. If it prints `"available": false`, a quota bucket is empty.
+2. Before `agy -p` or a batch, run `python3 "<plugin>/adapters/worker.py" --check-quota <model>-<effort>`. `"available": false` means an empty quota bucket. A single `worker.py` job checks this itself.
 
-If either fails, take the role's next alternative and name the skipped one and its reason on the Workers line, such as `skipped gemini-4-neon xhigh: gemini-5h at 0%, resets <time>`.
+If either fails, take the next alternative and say so on the Workers line, as in `skipped gemini-4-neon xhigh: gemini-5h at 0%, resets <time>`.
 
 ### Start a Gemini worker
 
-`worker.py` sets these flags and checks the quota itself. In an Orca pane, use only `worker.py`, with `--pane` [in a split](orca.md#start-a-one-shot-worker). Elsewhere you can also write the brief to a file and run this in the worker's checkout, in the background if possible:
+`worker.py` sets these flags. In an Orca pane, use only this, with `--pane` [in a split](orca.md#start-a-one-shot-worker). Elsewhere you can also write the brief to a file and run this in the worker's checkout, in the background if possible:
 
 `agy -p "$(cat <brief>)" --model gemini-4-neon-<effort> --mode <mode> --output-format json`
 
 - **Effort** is part of the model id. Never pass `agy` an `--effort`.
-- **Read-only role,** such as arena's cross-judge: `access: read`, which is `--mode plan`. Say "do not edit files" in the brief, then run `git status` in the worker's checkout.
-- **Role that edits files or writes repros,** such as an arena runner, an interrogate reviewer or a code delegate: `access: edit`, which is `--mode accept-edits`.
+- **Read-only role,** such as arena's cross-judge: `access: read`, which is `--mode plan`. Say "do not edit files" in the brief, then check `git status` there.
+- **Role that edits files or writes repros,** such as an arena runner, interrogate reviewer or code delegate: `access: edit`, which is `--mode accept-edits`.
 - **Commands:** allow each one as `command(<prefix>)`, in a job's `allow` or with `--settings '{"permissions":{"allow":["command(git status)"]}}'`. This rule does not allow `git log`. `Bash(...)` rules, `run_command(...)` rules and settings files inside the repository do nothing.
-- **Name those commands in the brief too.** Without this line, Gemini chains commands and the run ends denied: `Run only commands that start with <each prefix>, one per call, with no cd, &&, ;, pipe, redirect or variable in front. Use your file tools for files. Any other command ends your run.`
+- **Name those commands in the brief too.** Without this line, Gemini chains commands and is denied: `Run only commands that start with <each prefix>, one per call, with no cd, &&, ;, pipe, redirect or variable in front. Use your file tools for files. Any other command ends your run.`
 - **`hugues-agent` role:** add `--agent hugues-agent`, which needs hStack installed in `agy`. A `worker.py` job and any other role pass none.
-- **Never pass `--add-dir` to `agy`,** because commands then run in that folder, not in the checkout.
-- **Other permission flags:** pass none, not even `--mode auto`, whose effect depends on the account. Add `--dangerously-skip-permissions` only when the task says that the owner approved it.
+- **Never pass `--add-dir` to `agy`,** because commands then run in that folder.
+- **Other permission flags:** pass none, not even `--mode auto`, whose effect depends on the account. Add `--dangerously-skip-permissions` only when the task says the owner approved it.
 - **Time:** give the shell call the host's longest timeout. Without `worker.py`, leave `--print-timeout` at 0.
 - **Privacy:** other users on the machine can read the brief in `ps`.
 
@@ -80,17 +81,17 @@ If either fails, take the role's next alternative and name the skipped one and i
 | Result | Meaning |
 |---|---|
 | `SUCCESS` with `denied_actions`, or `auto-denied` on stderr | Denied |
-| `SUCCESS` with a `response` and no denial | The worker's final message. Write any evidence file from it yourself. |
+| `SUCCESS` with a `response` and no denial | The worker's final message. Write evidence files yourself. |
 | `SUCCESS` with an empty `response` and no denial | Failed |
 | Another `status`, a non-zero exit or no JSON | Failed. `ERROR` with `num_turns` 0 means that `agy` refused the call. |
 
-For a denied or failed run, follow the rule for [rejected runs](../workers.md#pick-the-route), name the error on the Workers line and take the next alternative.
+For a denied or failed run, follow [rejected runs](../workers.md#pick-the-route), name the error on the Workers line and take the next alternative.
 
 ## Update hStack in agy after a release
 
 The CLI and the desktop app share one copy, in `~/.gemini/config/plugins/hstack/`. It stays old until you reinstall it.
 
 1. Run `agy plugin list`. It shows a line such as `hstack (enabled, 0.6.0)` and a `Source:` line.
-2. If that line says `Source: claude-code`, run `agy plugin uninstall hstack`. That copy is converted: it runs no hook, and its agents cannot edit.
+2. If that line says `Source: claude-code`, run `agy plugin uninstall hstack`. That converted copy runs no hook, and its agents cannot edit.
 3. Run `agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v<version>/plugin`.
 4. Run `agy plugin list` again. It must show `<version>` and `Source: antigravity`.

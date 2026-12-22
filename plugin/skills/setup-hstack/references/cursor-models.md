@@ -20,14 +20,14 @@ Keep the Claude and Gemini 4 alternatives of the role's tier after the detected
 id, so the same file still serves the other hosts:
 
 ```
-judgment and prose: claude-opus-5-5 xhigh or gemini-4-neon xhigh
+judgment and prose: claude-opus-5-6 xhigh or gemini-4-neon xhigh
 ```
 
 When Cursor's detected id differs from the Claude ids, put Cursor's first,
 because a host runs the first alternative its agent tool accepts:
 
 ```
-judgment and prose: <cursor-id> xhigh or claude-opus-5-5 xhigh or gemini-4-neon xhigh
+judgment and prose: <cursor-id> xhigh or claude-opus-5-6 xhigh or gemini-4-neon xhigh
 ```
 
 A Claude id that Cursor's agent tool does not accept is an alternative it

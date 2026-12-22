@@ -13,7 +13,7 @@ Run `[ -n "${ORCA_TERMINAL_HANDLE-}${ORCA_PANE_KEY-}${ORCA_TAB_ID-}" ]`.
 
 Give every worker, general-purpose ones included:
 
-1. A first line that says `Read <path>/worker.md before anything else.`, where `<path>` is the loaded mode's folder. Only the mobile regression worker goes without it, because [mobile workflows](../skills/hugues-mode/references/mobile-workflows.md) closes its reading list.
+1. A first line that says `Read <path>/worker.md before anything else.`, where `<path>` is the absolute path of `<plugin>/skills/hugues-mode`. Only the mobile regression worker goes without it, because [mobile workflows](../skills/hugues-mode/references/mobile-workflows.md) closes its reading list.
 2. Absolute paths to the mode's SKILL.md, the skills folder, [host.md](host.md), the models file you read, and mobile workflows when it applies.
 3. The exact base and head, the scope it may write, the check that proves success, and where evidence goes.
 4. The absolute path of each language skill its files need, and the SQL skill's safety line.
@@ -22,7 +22,7 @@ Also:
 
 - On Claude Code, a subagent cannot write a report file. Ask for findings in its final message and write the file yourself. Logs, screenshots and build output are not affected.
 - A `hugues-agent` loads the mode before it works. On Codex, it selects the mode in the catalog and reads the whole SKILL.md.
-- A general-purpose worker gets source, adapter and fixture paths, but no mode persona.
+- A general-purpose worker also gets source, adapter and fixture paths. Tell it to use the mode's SKILL.md as reference and not to run the mode.
 - A worker does its assignment itself and never passes it on. Resume an old worker only where hugues-mode allows it.
 - Make each checkout with `git worktree add`, except in an Orca bot chat.
 - If the host cannot give a phase the isolation or parallelism it needs, mark the phase blocked.
@@ -73,16 +73,16 @@ For the other hosts, see [cursor.md](hosts/cursor.md) and [antigravity.md](hosts
 
 | Role labels | Default |
 |---|---|
-| `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `judgment and prose` | `claude-opus-5-5 xhigh or gemini-4-neon xhigh` |
-| `swarm workers`, also for mechanical edits and all verification | `claude-opus-5-5 high or gemini-4-hydrogen high` |
-| `arena runners`, `interrogate reviewers` | `claude-fable-5-2 high or claude-opus-5-5 high or gemini-4-carbon high`, `claude-opus-5-5 high or gemini-4-hydrogen high`, `gemini-4-neon high or claude-opus-5-5 high` |
+| `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `judgment and prose` | `claude-opus-5-6 xhigh or gemini-4-neon xhigh` |
+| `swarm workers`, also for mechanical edits and all verification | `claude-opus-5-6 high or gemini-4-hydrogen high` |
+| `arena runners`, `interrogate reviewers` | `claude-fable-5-2 high or claude-opus-5-6 high or gemini-4-carbon high`, `claude-opus-5-6 high or gemini-4-hydrogen high`, `gemini-4-neon high or claude-opus-5-6 high` |
 
-A role's line in the file overrides the default and any model named in arena, swarm or interrogate. If the file has no `# defaults: 4` line, honor it, and tell the user once per session to rerun `/setup-hstack`.
+A role's line in the file overrides the default and any model named in arena, swarm or interrogate. If the file has no `# defaults: 5` line, read `claude-opus-5-5` as `claude-opus-5-6` and `claude-sonnet-5-5` as `claude-sonnet-5-6`, honor the rest, and tell the user once per session to rerun `/setup-hstack`.
 
 **Pick the model,** in this order:
 
 1. Keep the line's order, and never reorder the file. Only in Antigravity, a single-model role (the first two rows above) tries its `gemini-4-*` alternatives first, then the others, each in line order.
-2. Take the first alternative that the host's tool lists and accepts, or that `agy` runs. When Claude Code's Agent tool takes only aliases, `claude-opus-5-5 xhigh` or `claude-opus-5-5-xhigh` becomes `model: "opus"` and `effort: "xhigh"`. Drop a `-fast` ending.
+2. Take the first alternative that the host's tool lists and accepts, or that `agy` runs. When Claude Code's Agent tool takes only aliases, `claude-opus-5-6 xhigh` or `claude-opus-5-6-xhigh` becomes `model: "opus"` and `effort: "xhigh"`. Drop a `-fast` ending.
 3. If none is accepted, use `inherit-parent` at the first alternative's effort. But if the skill requires a family, mark the seat blocked and ask for a choice. Never call a blocked seat done.
 4. For `inherit-parent` or `auto`, leave out `model`, so that the worker runs on the parent's model. This holds only for the role that names it.
 5. If the tool then rejects your pick, use the skill's own fallback. If that runs out, leave out `model` and say so.
