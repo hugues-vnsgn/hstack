@@ -269,7 +269,7 @@ One repository publishes two release lines. Maintainers trigger `.github/workflo
 - **`line: skills`** releases `plugin/` under tag prefix `v`. It checks that the seven version fields in the five plugin and marketplace manifests equal `version`, that `docs/RELEASE-<version>.md` exists and is non-empty, and that tag `v<version>` does not exist on `origin`. It pushes the annotated tag `v<version>` and publishes the release with `--latest=false`, so the factory release keeps GitHub's latest label.
 - **`line: factory`** releases `factory/` under tag prefix `factory-v`. It checks that `pyproject.toml` matches `version`, accepting the PEP 440 equivalent for `alpha`, `beta`, and `rc` prereleases such as `0.1.0-beta.2`. It also checks that `docs/RELEASE-factory-<version>.md` exists and is non-empty, and that tag `factory-v<version>` does not exist on `origin`. It pushes the annotated tag `factory-v<version>` and publishes the release.
 
-Observed on 2026-12-21: the `skills` line released `v0.6.0`. Unobserved: a run of the `factory` line.
+Observed on 2026-12-21: the `skills` line released `v0.6.0`, and the `factory` line released `factory-v0.2.0`.
 
 ## Known limits
 
@@ -281,3 +281,4 @@ Observed on 2026-12-21: the `skills` line released `v0.6.0`. Unobserved: a run o
 - No `anti_ouroboros` toggle ships, per ADR-0007, and a repo config that sets the key is refused.
 - The hStack skills ship from `plugin/` on the skills release line. Guides that a run hands to a builder or verifier are deferred, and no builder or verifier brief copies skill text.
 - Additional drivers are held by owner ruling until a run needs one.
+- `hstack status` prints a one-shot table with no watch mode, no JSON output and no worker liveness. An attempt shown as `running` can belong to a worker that already exited. Run `hstack resume <run_id>` to reconcile it.
