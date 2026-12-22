@@ -21,6 +21,7 @@ from rig import (
     review,
 )
 
+from factory.cli import main
 from factory.drivers import BuilderRequest
 from factory.engine import (
     merge_verified_run,
@@ -219,6 +220,36 @@ def test_a_control_plane_killed_mid_build_resumes_on_a_clean_clone(
     assert not record.exists()
     attempts = [(a.role, a.status) for a in rig.store.get_attempts(run_id)]
     assert attempts == [("builder", "failed"), ("builder", "done"), ("verifier", "done")]
+
+
+def test_close_waits_for_a_live_engine_then_kills_the_worker_a_dead_one_left(
+    rig: Rig, orphans: list[int], capsys: pytest.CaptureFixture[str]
+) -> None:
+    sleeper(rig, "claude", f"echo partial > {PARTIAL}")
+    proc = control_plane(rig, "run", str(rig.spec()))
+    wait_for(
+        lambda: list(rig.home.glob("runs/*/attempts/builder-1/claude.child"))
+        and list(rig.home.glob(f"work/*/{PARTIAL}")),
+        proc,
+    )
+    (record,) = rig.home.glob("runs/*/attempts/builder-1/claude.child")
+    (partial,) = rig.home.glob(f"work/*/{PARTIAL}")
+    run_id = record.parents[2].name
+    pid = orphan(record, orphans)
+    argv = ["close", run_id, "--reason", "not needed", "--home", str(rig.home)]
+
+    assert main(argv) == 1
+    assert "is locked by another run" in capsys.readouterr().err
+    assert alive(pid)
+    kill(proc)
+    assert alive(pid)
+
+    assert main(argv) == 0
+    wait_for(lambda: not alive(pid))
+    closed = rig.store.get_run(run_id)
+    assert (closed.state, closed.block_reason) == (S.ABORTED, "closed by the owner: not needed")
+    assert [a.status for a in rig.store.get_attempts(run_id)] == ["failed"]
+    assert partial.exists()
 
 
 def test_a_control_plane_killed_mid_review_reaps_agy_and_reviews_again(

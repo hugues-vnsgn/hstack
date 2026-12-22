@@ -45,7 +45,8 @@ _FINAL_STEPS = {
     "new work item and hstack run it",
     RunState.FAILED_WORKER: "Read the blocker and the last builder attempt in {attempts}. "
     "Fix the cause, then hstack run {spec}",
-    RunState.ABORTED: "Its PR was closed without merging. To try again, hstack run {spec}",
+    RunState.ABORTED: "It ended without a merge, and the blocker names the cause. "
+    "To try again, hstack run {spec}",
 }
 
 

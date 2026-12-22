@@ -147,7 +147,7 @@ hstack merge <run_id> --sha <head_sha>
 
 ## Commands
 
-All nine commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
+All ten commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
 
 - `hstack doctor [--repo <repo_id>]` checks repo configs, required CLIs (`claude` and/or `agy`), `agy` quota groups, `gh auth token --user <forge_account>`, macOS `sandbox-exec`, and SQLite ledger health.
 - `hstack run <spec.md>` runs `INTAKE -> BASELINE_CHECKING -> EXECUTING -> DIFF_GATE -> TIER1_CHECKING -> TIER3_REVIEWING -> VERIFIED` in a fresh clone and sandboxed depth-1 checkout, then stops locally without pushing.
@@ -157,6 +157,7 @@ All nine commands accept `--home <dir>` before or after the subcommand (default 
 - `hstack resume <run_id>` reaps orphaned worker process groups, reconciles pending `push`, `pr_create`, or `pr_merge` actions against GitHub, reconciles `PR_OPENED` drift, merges, or closes, and resumes eligible blocked or crashed runs.
 - `hstack override-verifier <run_id> --sha <head_sha> --reason <text>` is the owner's command. A builder or coding agent never runs it. It records a single-line human override when a run is `BLOCKED_VERIFIER_UNAVAILABLE`, verifies pinned `spec_sha256`, writes an override PR draft, and transitions the run to `VERIFIED`.
 - `hstack merge <run_id> --sha <head_sha>` requires `PR_OPENED`, a passing Tier-3 verdict or matching `override_sha`, matching live `headRefOid`, and passing `gh pr checks`, then runs `gh pr merge --squash --match-head-commit=<head_sha>`.
+- `hstack close <run_id> --reason "<text>"` ends a run that the owner will not publish. An agent runs it only on the owner's go-ahead. It moves the run to `ABORTED`, which takes the run off the Factory Board, and deletes nothing.
 - `hstack ingest gh <repo_id> <issue_number> [--refresh]` fetches one GitHub issue from the configured repo's `origin`, checks the intake trust gate, writes a work item spec under `<hstack_home>/specs/<repo_id>/`, and prints its path.
 
 ## Security and isolation invariants
