@@ -1,11 +1,15 @@
 import argparse
+import contextlib
+import json
 import re
-import shlex
 import sys
+import time
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
+from factory.board import Board, board, pid_alive, run_detail
 from factory.clone import CloneError
 from factory.config import SLUG, ConfigError, default_hstack_home
 from factory.drivers import DriverError, redact_secrets
@@ -21,8 +25,8 @@ from factory.engine import (
 )
 from factory.ingest import IngestError, ingest_github_issue
 from factory.safe_output import SHA, SafeOutputError
-from factory.store import RunStore, StoreError, check_run_id
-from factory.types import RunRecord, RunState
+from factory.store import SqliteRunStore, StoreError, check_run_id
+from factory.types import RunState
 
 _ERRORS = (
     ConfigError,
@@ -38,38 +42,15 @@ _ERRORS = (
 _ISSUE_NUMBER = re.compile(r"[1-9][0-9]{0,9}")
 _HOME_HELP = "hStack home directory (default: $HSTACK_HOME or ~/.hstack)"
 _RESUMED_OK_STATES = frozenset({RunState.VERIFIED, RunState.PR_OPENED, RunState.MERGED})
-_IN_PROGRESS_STATES = frozenset(
-    {
-        RunState.INTAKE,
-        RunState.BASELINE_CHECKING,
-        RunState.EXECUTING,
-        RunState.DIFF_GATE,
-        RunState.TIER1_CHECKING,
-        RunState.TIER3_REVIEWING,
-    }
-)
-_FINAL_STEPS = {
-    RunState.BLOCKED_BASELINE: "Read the blocker. Fix the failing [setup] command, or make "
-    'Tier 1 green on {base} (see "Fix a red base" in docs/FACTORY.md), then hstack run {spec}',
-    RunState.BLOCKED_DIFF_GATE: "Read the blocker for each broken rule and path, and the "
-    "builder attempts in {attempts}. Narrow the work item, or for a protected-path rule "
-    "list an intended path in allowed_protected_paths, then hstack run {spec}",
-    RunState.BLOCKED_CIRCUIT_BREAKER: "Read the blocker and the attempts in {attempts}. "
-    "Split or clarify the work item, or raise [budgets] in the repo config if the builder ran "
-    "out of budget or time, then hstack run {spec}",
-    RunState.BLOCKED_PR_DRIFTED: "The PR head no longer matches head_sha, so hstack merge "
-    "refuses it. Read the blocker and check the PR on GitHub. For more changes, write a "
-    "new work item and hstack run it",
-    RunState.FAILED_WORKER: "Read the blocker and the last builder attempt in {attempts}. "
-    "Fix the cause, then hstack run {spec}",
-    RunState.ABORTED: "Its PR was closed without merging. To try again, hstack run {spec}",
-}
+_WATCH_S = 2
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     try:
         args = parser.parse_args(argv)
+        if getattr(args, "watch", False) and args.run_id is not None:
+            parser.error("status --watch shows every active run and takes no run id")
     except SystemExit as exc:
         return exc.code if isinstance(exc.code, int) else 2
     home: Path = (args.home or default_hstack_home()).expanduser()
@@ -97,6 +78,9 @@ def _parser() -> argparse.ArgumentParser:
 
     status = commands.add_parser("status", parents=[common], help="show runs, or one run")
     status.add_argument("run_id", nargs="?", type=_run_id, help="run to show in detail")
+    view = status.add_mutually_exclusive_group()
+    view.add_argument("--json", action="store_true", help="print the board, or one run, as JSON")
+    view.add_argument("--watch", action="store_true", help="redraw the active runs until Ctrl-C")
     status.set_defaults(command=_status)
 
     publish = commands.add_parser(
@@ -210,14 +194,26 @@ def _reason(value: str) -> str:
 
 def _run(args: argparse.Namespace, home: Path) -> int:
     run = run_work_item(args.spec, hstack_home=home)
-    _show(open_store(home), run, home)
+    _show(home, run.run_id)
     return 0 if run.state is RunState.VERIFIED else 1
 
 
 def _status(args: argparse.Namespace, home: Path) -> int:
+    if args.watch:
+        _watch(home)
+        return 0
+    if args.json:
+        reader, now = SqliteRunStore(home.resolve(), read_only=True), datetime.now(UTC)
+        shown = (
+            board(reader, now, pid_alive)
+            if args.run_id is None
+            else run_detail(reader, args.run_id, now, pid_alive)
+        )
+        print(json.dumps(shown, indent=2))
+        return 0
     store = open_store(home)
     if args.run_id is not None:
-        _show(store, store.get_run(args.run_id), home)
+        _show(home, args.run_id)
         return 0
     runs = store.list_runs()
     if not runs:
@@ -246,13 +242,13 @@ def _doctor(args: argparse.Namespace, home: Path) -> int:
 
 def _resume(args: argparse.Namespace, home: Path) -> int:
     run = resume_run(args.run_id, hstack_home=home)
-    _show(open_store(home), run, home)
+    _show(home, run.run_id)
     return 0 if run.state in _RESUMED_OK_STATES else 1
 
 
 def _override_verifier(args: argparse.Namespace, home: Path) -> int:
     run = override_verifier(args.run_id, args.sha, args.reason, hstack_home=home)
-    _show(open_store(home), run, home)
+    _show(home, run.run_id)
     return 0 if run.state is RunState.VERIFIED else 1
 
 
@@ -270,65 +266,73 @@ def _ingest_gh(args: argparse.Namespace, home: Path) -> int:
     return 0
 
 
-def _next_hint(run: RunRecord, attempts: Path) -> str | None:
-    if run.pending_action is not None:
-        return f"hstack resume {run.run_id}"
-    if run.state is RunState.VERIFIED and run.head_sha:
-        return f"hstack publish {run.run_id} --sha {run.head_sha}"
-    if run.state is RunState.PR_OPENED and run.head_sha:
-        return f"hstack merge {run.run_id} --sha {run.head_sha}"
-    if run.state is RunState.BLOCKED_BUILDER_QUOTA or run.state in _IN_PROGRESS_STATES:
-        return f"hstack resume {run.run_id}"
-    if run.state is RunState.BLOCKED_VERIFIER_UNAVAILABLE:
-        if not run.head_sha:
-            return f"hstack resume {run.run_id}"
-        return (
-            f"hstack resume {run.run_id} (owner only: hstack override-verifier "
-            f'{run.run_id} --sha {run.head_sha} --reason "<text>")'
-        )
-    final_step = _FINAL_STEPS.get(run.state)
-    if final_step is None:
-        return None
-    return "this run is final. " + final_step.format(
-        base=run.base_branch, spec=shlex.quote(run.spec_path), attempts=f"{attempts}/"
-    )
-
-
-def _show(store: RunStore, run: RunRecord, home: Path) -> None:
+def _show(home: Path, run_id: str) -> None:
+    store = SqliteRunStore(home.resolve())
+    run = run_detail(store, run_id, datetime.now(UTC), pid_alive)
     rows = [
-        ("run", run.run_id),
-        ("state", str(run.state)),
-        ("work item", f"{run.work_item_id} in {run.repo_id}"),
-        ("base", f"{run.base_branch} @ {run.base_sha}"),
-        ("branch", run.branch_name),
-        ("head_sha", run.head_sha or "-"),
-        ("fix rounds", str(run.fix_rounds_used)),
+        ("run", run["run_id"]),
+        ("state", run["state"]),
+        ("work item", f"{run['work_item_id']} in {run['repo_id']}"),
+        ("base", f"{run['base_branch']} @ {run['base_sha']}"),
+        ("branch", run["branch_name"]),
+        ("head_sha", run["head_sha"] or "-"),
+        ("fix rounds", str(run["fix_rounds_used"])),
     ]
-    if run.pending_action:
-        rows.append(("pending", run.pending_action))
-    if run.override_sha:
-        rows.append(("override", run.override_sha))
-    if run.block_reason:
-        rows.append(("blocker", run.block_reason))
-    if run.pr_url:
-        rows.append(("pr", run.pr_url))
+    if run["pending_action"]:
+        rows.append(("pending", run["pending_action"]))
+    if run["override_sha"]:
+        rows.append(("override", run["override_sha"]))
+    if run["block_reason"]:
+        rows.append(("blocker", run["block_reason"]))
+    if run["pr_url"]:
+        rows.append(("pr", run["pr_url"]))
     for label, value in rows:
-        print(f"{label:<11} {value}")
-    attempts = store.get_attempts(run.run_id)
-    if attempts:
+        print(f"{label:<11} {_printable(value)}")
+    if run["attempts"]:
         print("attempts")
-    for attempt in attempts:
-        verdict = f" {attempt.verdict}" if attempt.verdict else ""
-        print(
-            f"  {attempt.attempt_id:>2} {attempt.role:<8} {attempt.model} {attempt.effort} "
-            f"{attempt.status}{verdict} at {attempt.head_sha}"
+    for attempt in run["attempts"]:
+        verdict = f" {attempt['verdict']}" if attempt["verdict"] else ""
+        line = (
+            f"  {attempt['attempt_id']:>2} {attempt['role']:<8} {attempt['model']} "
+            f"{attempt['effort']} {attempt['status']}{verdict} at {attempt['head_sha']}"
         )
-    if run.state is RunState.VERIFIED and run.head_sha:
-        try:
-            title, _ = store.load_pr_draft(run.run_id)
-        except StoreError:
-            title = "(missing)"
-        print(f"{'pr draft':<11} {title}")
-    hint = _next_hint(run, home.resolve() / "runs" / run.run_id / "attempts")
-    if hint:
-        print(f"{'next':<11} {hint}")
+        print(_printable(line))
+    if run["state"] == RunState.VERIFIED and run["head_sha"]:
+        print(f"{'pr draft':<11} {_printable(run['pr_draft_title'] or '(missing)')}")
+    if run["next"]:
+        print(f"{'next':<11} {_printable(run['next'])}")
+
+
+def _watch(home: Path) -> None:
+    store = SqliteRunStore(home.resolve(), read_only=True)
+    clear = "\x1b[H\x1b[2J" if sys.stdout.isatty() else ""
+    with contextlib.suppress(KeyboardInterrupt):
+        while True:
+            frame = _board_table(board(store, datetime.now(UTC), pid_alive))
+            print(f"{clear}{frame}", flush=True)
+            time.sleep(_WATCH_S)
+
+
+def _board_table(shown: Board) -> str:
+    rows = [("RUN", "STATE", "WORK ITEM", "LIVE", "ATTEMPT", "AGE", "LAST ACTIVITY")]
+    for run in shown["runs"]:
+        attempt = run["attempt"]
+        live = number = age = activity = "-"
+        if attempt is not None:
+            number = f"{attempt['attempt_id']} {attempt['role']}"
+            live = attempt["liveness"] or "-"
+            age = "-" if attempt["age_s"] is None else f"{attempt['age_s']:.0f}s"
+            activity = _printable(attempt["last_activity"] or "-")
+        rows.append(
+            (run["run_id"], run["state"], run["work_item_id"], live, number, age, activity)
+        )
+    widths = [max(map(len, column)) for column in zip(*rows, strict=True)]
+    lines = [
+        "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip()
+        for row in rows
+    ]
+    return "\n".join([f"active runs at {shown['generated_at']} (Ctrl-C stops)", *lines])
+
+
+def _printable(text: str) -> str:
+    return "".join(filter(str.isprintable, " ".join(text.splitlines())))
