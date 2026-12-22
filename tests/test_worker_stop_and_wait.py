@@ -350,7 +350,7 @@ def test_simulated_windows_stop_runs_taskkill_on_the_tree_and_kills_the_cli_if_t
         stub.chmod(0o755)
     monkeypatch.setenv("PATH", str(rig.bin))
     monkeypatch.setattr(worker, "os", WindowsOs())
-    monkeypatch.setattr(worker, "GRACE_S", 0.5)
+    monkeypatch.setattr(worker, "GRACE_S", 2)
     with subprocess.Popen(["/bin/sleep", "30"]) as process:
         worker.stop(process)
         if falls_back:
