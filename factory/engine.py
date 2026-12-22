@@ -1449,6 +1449,14 @@ def _last_tier1_summary(store: RunStore, run_id: str, head_sha: str) -> str:
     return ""
 
 
+def _fix_round_cause(store: RunStore, run_id: str) -> str:
+    for event in reversed(store.get_events(run_id)):
+        detail = event.get("detail")
+        if isinstance(detail, dict) and "fix_round" in detail:
+            return str(detail.get("failure"))
+    raise EngineError(f"run {run_id} has no recorded fix round")
+
+
 def _last_failure_feedback(store: RunStore, run_id: str, head_sha: str | None) -> str | None:
     for event in reversed(store.get_events(run_id)):
         detail = event.get("detail")
@@ -1827,11 +1835,12 @@ def _build(ctx: _Run) -> RunRecord:
     if outcome.head_sha is None:
         first = run.fix_rounds_used == 0
         reason = "builder left no diff" if first else "fix round produced no new commit"
+        reason = f"{reason} after a denied {', '.join(tools)}" if tools else reason
         return _transition(
             ctx.store,
             run,
             RunState.FAILED_WORKER if first else RunState.BLOCKED_CIRCUIT_BREAKER,
-            reason=f"{reason} after a denied {', '.join(tools)}" if tools else reason,
+            reason=reason if first else f"{reason} ({_fix_round_cause(ctx.store, run.run_id)})",
             detail=detail,
         )
     return _transition(

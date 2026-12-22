@@ -226,6 +226,19 @@ def test_holdout_failures_count_toward_the_circuit_breaker(rig: Rig) -> None:
     assert leaks(rig, builder, StubVerifier([])) == []
 
 
+def test_a_fix_round_that_changes_nothing_still_tells_the_owner_which_set_is_red(rig: Rig) -> None:
+    make_set(rig)
+    builder = StubBuilder([edit(HALF), edit()])
+
+    record = start(rig, builder)
+
+    assert record.state is S.BLOCKED_CIRCUIT_BREAKER
+    assert record.block_reason == (
+        f"fix round produced no new commit (Holdout set {SET} is red)"
+    )
+    assert leaks(rig, builder, StubVerifier([])) == []
+
+
 def test_a_holdout_set_edited_mid_run_fails_closed(rig: Rig) -> None:
     root = make_set(rig)
 

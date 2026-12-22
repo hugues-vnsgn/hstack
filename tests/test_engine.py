@@ -454,7 +454,9 @@ def test_a_fix_round_denied_twice_trips_the_breaker_and_names_only_the_tool(rig:
     record = run(rig, StubBuilder([edit(BAD), denied, denied]))
     assert record.state is S.BLOCKED_CIRCUIT_BREAKER
     assert record.fix_rounds_used == 1
-    assert record.block_reason == "fix round produced no new commit after a denied Edit"
+    assert record.block_reason == (
+        "fix round produced no new commit after a denied Edit (Tier 1 is red)"
+    )
 
 
 @pytest.mark.parametrize("crash", ["between", "during"])
@@ -490,7 +492,11 @@ def test_a_crash_around_the_retry_does_not_grant_another_one(
     )
 
     assert resumed.state is (S.BLOCKED_CIRCUIT_BREAKER if fix_round else S.FAILED_WORKER)
-    assert str(resumed.block_reason).endswith(" after a denied Write")
+    assert resumed.block_reason == (
+        "fix round produced no new commit after a denied Write (Tier 1 is red)"
+        if fix_round
+        else "builder left no diff after a denied Write"
+    )
     (retry,) = builder.requests
     assert "refused a call to: Write." in retry.brief
     assert ("src/app.txt is BROKEN" in retry.brief) is fix_round
@@ -681,7 +687,7 @@ def test_fix_round_without_a_new_commit_trips_the_breaker(rig: Rig) -> None:
     record = run(rig, builder)
     assert record.state is S.BLOCKED_CIRCUIT_BREAKER
     assert record.fix_rounds_used == 1
-    assert record.block_reason == "fix round produced no new commit"
+    assert record.block_reason == "fix round produced no new commit (Tier 1 is red)"
     assert path_of(rig, record.run_id)[-2:] == [S.EXECUTING, S.BLOCKED_CIRCUIT_BREAKER]
     assert [a.head_sha for a in rig.store.get_attempts(record.run_id)] == [record.head_sha, None]
 
