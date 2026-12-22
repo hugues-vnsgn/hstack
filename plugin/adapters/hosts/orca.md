@@ -29,7 +29,7 @@ This is the headless lane. Use it for every job that [the route table](../worker
 2. Find your own handle. It is `$ORCA_TERMINAL_HANDLE`, or if that is unset, the one that `orca terminal list --json` shows for `ORCA_PANE_KEY`, a `tabId:leafId`. If you find none, run the job in your own shell without `--pane`, and say so.
 3. Run `orca terminal split --terminal <your handle> --json --command "python3 '<plugin>/adapters/worker.py' --pane '<job.json>'; exit"`. Record `result.split.handle`.
 4. From your own shell, in the background if you can, run `python3 "<plugin>/adapters/worker.py" --wait <job.json>`. Do not wait for the pane to exit.
-5. On exit 0, read `<out_dir>/<id>.status.json`. That file is the verdict. The pane shows only progress.
+5. On exit 0, read `<out_dir>/<id>.status.json`. That file is the verdict.
 6. On exit 1, the worker is lost. If its pane is still open, read the runner's error there before you report the loss. On Windows, also look for a CLI left running.
 
 The pane closes itself on `done`. After any other result it is held open for the owner. Do not close a held pane or send to it. Name its handle in your report, and say that Enter closes it.
@@ -70,7 +70,7 @@ Then:
 
 - After DONE and its evidence, run `orca terminal close --terminal <handle>`, never with `--all` or `--tab`. A plain pane returns `result.close.ptyKilled: true`, and its processes die. An `agent launch` pane may return `tab_not_found` while its process dies. Confirm with `orca terminal list --json`, then log the close.
 - Close a round's panes before the next round opens any, except held headless panes.
-- A worker is lost when a call that was running as the pane closed returns `terminal_handle_stale`, a send returns `terminal_not_writable`, a wait returns `terminal_exited`, or a read or wait reports status `exited` before DONE. Confirm that the handle is gone from the list, never use it again, and report the loss.
+- A worker is lost when a send returns `terminal_not_writable`, a wait returns `terminal_exited` or `terminal_handle_stale`, or a read or wait reports status `exited` before DONE. Confirm that the handle is gone from the list, never use it again, and report the loss.
 
 ## In an Orca bot chat
 
@@ -100,7 +100,7 @@ Never ask for, accept or type a password or token. If a sign-in fails, stop and 
 
 1. Make the item: `orca bot item add --title <t> --done-means <t>`.
 2. Write the brief to a file, per [workers.md](../workers.md#write-the-brief). Also put in it:
-   - the branch name, which the target repo's rules decide;
+   - the branch name, if the target repo's rules set one;
    - a ban, in words, on Gmail, Google Drive, Google Calendar and Slack tools, because hStack cannot block them;
    - for a Gemini worker, the diff as a file. Its sandbox can block git, and commands on files outside its worktree. It uses its file tools for those files, and never bypasses the sandbox;
    - a request to list, in the evidence report, the files it read before the task: `worker.md`, the mode file and its host page.
@@ -113,7 +113,7 @@ Never ask for, accept or type a password or token. If a sign-in fails, stop and 
 
    If a check fails, take the next alternative. Report the one you skipped and why, with an empty bucket's name and reset.
 5. Run `orca orchestration worker-start --spec-file <brief> --agent claude --model <id> --effort <level> --item <n> --worktree new-child --repo id:<repo> --base-branch origin/main --name <slug> --json`. For Gemini, use `--agent antigravity --model gemini-4-<name>-<effort>` and no `--effort`. Add no permission flag.
-6. Record the receipt's `mode` in the evidence folder. `terminal` and `structured` are both fine, and no option chooses it.
+6. Record the receipt's `mode`, model and effort in the evidence folder. Mode `terminal` or `structured` is fine, and no option chooses it.
 
 Run at most 4 workers. An arena pair counts as 2. Queue the rest.
 
@@ -130,7 +130,7 @@ End your turn after you start workers. Never poll, watch or sleep, because a mes
 
 - **Send:** `orca orchestration send --to dispatch:<id> --subject <text> --body-file <path>`. Pass multiline text with a file flag, never a heredoc, which can hang the shell. A finished or closed worker gets it as a follow-up Task and answers with `worker_done`. For an exited worker, leave out `--item <n>`, or Orca refuses.
 - **State:** `orca orchestration worker-show --dispatch <id>` gives `state`, `stage`, `liveness` and `activity`.
-- **Output:** `orca orchestration worker-read --dispatch <id> --cursor <n>` works even after a release.
+- **Output:** `orca orchestration worker-read --dispatch <id> --limit 200` works even after a release. Without `--limit`, it returns only the last part.
 
 ### Check the work
 
@@ -154,4 +154,4 @@ End your turn after you start workers. Never poll, watch or sleep, because a mes
 ### Finish
 
 - When the evidence is recorded and nobody will use the worker's chat, run `orca orchestration worker-release --dispatch <id>`. Release only workers that this bot started.
-- After a merge, and only when the owner says so: `orca worktree rm --worktree id:<repo-id>::<path> --delete-branch`, never with `--force`. Report a refusal. Report it too when the branch is not shown as gone.
+- After a merge, and only when the owner says so: `orca worktree rm --worktree id:<repo-id>::<path> --delete-branch`, never with `--force`. Report a refusal, and a branch that is not shown as gone.

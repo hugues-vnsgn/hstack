@@ -66,7 +66,7 @@ Native: the host has it. Substitute: use what the list names. Skip: write the [s
 | Cursor feature | Claude Code | Codex | Cursor | Antigravity |
 |---|---|---|---|---|
 | `AskQuestion` | Native: `AskUserQuestion` | Native | Native | Native: `ask_question` |
-| Todo list | Native: `TodoWrite`, if offered | Substitute | Native | Substitute |
+| Todo list | Native: `TodoWrite`, else substitute | Substitute | Native | Substitute |
 | Files, search, Git | Native | Native | Native | Native: [other names](hosts/antigravity.md#tool-names) |
 | Built-in PR tool | Substitute | Substitute | Substitute | Substitute |
 | "Control skill", `cursor-team-kit` | Substitute | Substitute | Substitute | Substitute |

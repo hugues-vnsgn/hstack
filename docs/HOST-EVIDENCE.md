@@ -170,7 +170,7 @@ The table once sent `Bash` in the background to `manage_task`. On 2026-12-22, on
 
 On 2026-12-22, on macOS, an interactive `agy` 1.6.1 session on `gemini-4-neon-high` in an Orca 1.4.316 pane loaded this plugin from a renamed workspace copy and read `host.md`, `workers.md`, `orca.md` and `antigravity.md` from it. It started two `claude-sonnet-5-6` jobs through `worker.py --pane` with `harness: claude`. The review job, at `read` with no rule, ran read-only git, then tried `python3` twice and ended `denied`. The fix job, at `edit` with `Bash(python3 *)`, `Bash(git add *)` and `Bash(git commit *)`, ran the tests, committed and ended `done`. So `run_command` had a `PATH` that held a logged-in `claude`.
 
-Claude Code 2.1.354 was checked through the runner the same day. `git status`, `log`, `diff`, `show` and `blame` ran with no rule at `read`, and the first four at `edit`. `git add` and `git commit -m` were refused at both levels without a rule, refused at `edit` with the exact rules `Bash(git add)` and `Bash(git commit)`, and ran at both levels with `Bash(git add *)` and `Bash(git commit *)`. With those two rules at `edit`, `git rebase` and `git push` were refused. At `read`, a bare `./check.sh` ran with `Bash(./check.sh *)` and was refused with no rule.
+Claude Code 2.1.354 was checked through the runner the same day. `git status`, `log`, `diff`, `show` and `blame` ran with no rule at `read`, and the first four at `edit`. `git add` and `git commit -m` were refused at both levels without a rule, refused at `edit` with the exact rules `Bash(git add)` and `Bash(git commit)`, and ran at both levels with `Bash(git add *)` and `Bash(git commit *)`. With those two rules at `edit`, `git rebase` and `git push` were refused. At `read`, a bare `./check.sh` ran with `Bash(./check.sh *)` and was refused with no rule. With `Bash(python3 *)`, `python3 hello.py` ran, and `X=1 python3 hello.py` was refused in two of two jobs.
 
 ### antigravity: Send row
 
@@ -254,7 +254,7 @@ This page maps Orca CLI 1.4.310, checked on macOS on 2026-12-16. It was first wr
 
 An Orca pane sets all three, and every process it starts inherits them. A structured worker that a bot started on Orca 1.4.277 was seen with one of the three set, which is enough for this test. Unobserved: Codex's `shell_environment_policy` may strip them.
 
-On macOS, `printenv` with several names tests only the first. On 2026-12-22, with `ORCA_TERMINAL_HANDLE` unset and the other two set, it printed nothing and exited 1. The page now greps `env` for the three names.
+On macOS, `printenv` with several names tests only the first. On 2026-12-22, with `ORCA_TERMINAL_HANDLE` unset and the other two set, it printed nothing and exited 1. The page now tests whether any of the three is set.
 
 ### orca: Start row
 
@@ -278,7 +278,7 @@ For `antigravity`, each entry is an exact `command(<prefix>)` rule, which the ru
 
 On 1.4.309 on 2026-12-15, the launched TUI's footer read "Auto mode: edits & safe commands auto-approved".
 
-Checked on 1.4.316 on macOS on 2026-12-22. A Claude Code session started without `ORCA_TERMINAL_HANDLE` found its handle by matching `ORCA_PANE_KEY` to a `tabId` and `leafId`, then split its pane. `agent launch --agent claude` with `--model`, `--effort` and `--prompt` started a pane that answered the prompt. A `claude` job under `--pane` closed its pane on `done` and held it on `denied`. In the trust dialog, `--text "" --enter` failed with `Missing value for --text`, and `--enter` alone confirmed.
+Checked on 1.4.316 on macOS on 2026-12-22. A Claude Code session started without `ORCA_TERMINAL_HANDLE` found its handle by matching `ORCA_PANE_KEY` to a `tabId` and `leafId`, then split its pane. `agent launch --agent claude` with `--model`, `--effort` and `--prompt` started a pane that answered the prompt. A `claude` job under `--pane` closed its pane on `done`, and two held theirs on `denied`. In the trust dialog, `--text "" --enter` failed with `Missing value for --text`, and `--enter` alone confirmed.
 
 ### orca: Send row
 
@@ -295,6 +295,8 @@ The Windows stop is unobserved, and only stub cases check it.
 A Codex or omp card is unobserved.
 
 Observed on 1.4.309 with `agy` 1.5.31 on macOS on 2026-12-15: `--wait` printed `f-done done 39.59 s` and exited 0 for a `done` job. For a `denied` job, it exited 0 as the status file landed, while the pane held. On 1.4.310 with `agy` 1.5.31 on macOS on 2026-12-16, `--wait` exited 0 with the stop's summary after Ctrl-C and after a close. After `kill -9` of a runner, it exited 1 and stopped the `agy` that runner had left. Unobserved live: `--wait` exit 2, the leftover stop on Linux, and any stop on Windows.
+
+These also ran on 1.4.316 on 2026-12-22: `worktree list`, `show` and `current`, the `path:`, `branch:` and `name:` selectors, `selector_not_found` for an unknown path, `send --enter --wait-submit 20` with a `turn_started` stage, `read --cursor`, and `agent launch --agent antigravity`. A send to a closed pane returned `terminal_not_writable`, and a read of it returned status `exited`. Closing a pane during a wait gave `terminal_exited`, not `terminal_handle_stale`. Closing two `agent launch` panes returned `ptyKilled: true`, not `tab_not_found`.
 
 On 1.4.316 on 2026-12-22, a wait on a pane that exited during or before the wait returned `ok: false` with `error.code` `terminal_exited`, and no `result.wait.status`. The trust dialog, the timeout and the idle results matched the table.
 
@@ -345,6 +347,8 @@ Unobserved: an Orca start of Carbon.
 On 2026-12-22, on macOS with Orca 1.4.316, a new Claude Code bot ran one handoff in a new chat, on this repository's pages from a branch. It read `host.md`, `workers.md`, `orca.md` and `antigravity.md`, and every model check in the bot section ran. It started a `claude-sonnet-5-6` builder with `--base-branch origin/main`, then a `gemini-4-hydrogen-high` reviewer with `--base-branch` set to the builder's branch. Both receipts said `mode: structured`, and the second gave the model as `gemini-4-hydrogen` with effort `high`. Both workers sent `worker_done` and woke the bot. It ran `worker-show`, `worker-read`, `worker-release`, `reply`, `work list`, and `item add`, `comment`, `done`, `list` and `show`. It edited no repo file and pushed nothing.
 
 In that run the reviewer's shell commands ran in a sandbox. In its linked worktree, `git diff` and `git status` failed with `gitfile does not point to a valid repository`, and Python could not open a script in the evidence folder. The tests inside the worktree ran, and its file tools read and wrote outside it. The reviewer said that it then reran the blocked commands with the sandbox bypassed, although its brief forbade a retry around a refusal. Each rerun passed.
+
+A second handoff the same day asked the same bot to have that commit reviewed again, after the bot page changed. The brief gave the diff as a file and banned a sandbox bypass. The reviewer, on `gemini-4-hydrogen-high`, ran nine commands and no git, bypassed nothing, wrote its report with its file tools, and sent `worker_done` from inside the sandbox. The sandbox blocked none of them, so what a worker does under this rule when it is blocked is still unobserved. Two test runs came back with a note about sandbox errors and their full output. `worker-read` returned the last 40 of 45 messages by default, and all of them with `--limit 200`. Orca set `autoReleaseAt` to about three minutes after `worker_done`.
 
 Unobserved: this check in a bot chat. Observed 1.4.297 (2026-12-08, from an Orca pane running Claude Code, not from a bot chat): `orca agent installed --json` listed `claude`, `claude-agent-teams`, `codex`, `omp`, `gemini` and `antigravity`, and `orca agent models --agent antigravity --json` listed the base ids `gemini-4-neon`, `gemini-4-carbon` and `gemini-4-hydrogen` with their efforts. So Orca's catalog lists base ids with efforts, and the fused id `gemini-4-neon-<effort>` with no `--effort` stays the observed start. An antigravity start with `--model gemini-4-neon --effort high` is unobserved, and so are both commands in a bot chat.
 

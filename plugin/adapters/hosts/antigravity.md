@@ -21,12 +21,12 @@ Follow [host.md](../host.md) with the tool names below. `/hugues-mode` starts a 
 | `WebSearch`, `WebFetch` | `search_web` |
 | Todo list | A Markdown checklist, because `update_steps` holds only 12 short titles |
 
-A step that needs something only Claude Code has, such as its Skill tool or `--plugin-dir`, gets the skip line.
+A step that needs something only Claude Code has, such as its Skill tool, gets the skip line.
 
 ### Start a worker
 
-- **Gemini:** use `invoke_subagent` when its `Model` list names the model and effort, as in `Gemini Neon (High)`, with `hugues-agent` for a code delegate or `hugues-comment-sicko` for Comment Sicko. Both can edit files and run commands. Otherwise [start it through agy](#start-a-gemini-worker).
-- **Claude:** never pass a `claude-*` id to `invoke_subagent` or to `agy --model`, which spends a quota that hStack does not use. Write a `job.json` with `harness: claude`, and run `python3 "<plugin>/adapters/worker.py" <job.json>` through `run_command`. If `claude` is not on `PATH`, take the next alternative.
+- **Gemini:** use `invoke_subagent` when its `Model` list names the model and effort, as in `Gemini Neon (High)`. Its `TypeName` is `hugues-agent` for a code delegate, `hugues-comment-sicko` for Comment Sicko, or `research` for a read-only role. The first two can edit files and run commands. Otherwise, and for any other role, [start it through agy](#start-a-gemini-worker).
+- **Claude:** never pass a `claude-*` id to `invoke_subagent` or to `agy --model`, which spends a quota that hStack does not use. Write a `job.json` with `harness: claude`, and run `python3 "<plugin>/adapters/worker.py" <job.json>` through `run_command`, with `--pane` in an Orca pane. If `claude` is not on `PATH`, take the next alternative.
 
 For that Claude job, whose fields `worker.py --help` lists:
 
@@ -35,7 +35,7 @@ For that Claude job, whose fields `worker.py --help` lists:
 - Git commands that only read, such as `status`, `log`, `diff` and `show`, need no rule.
 - To run tests or commit, add one `allow` rule per command, ending in ` *`, such as `Bash(pytest *)` and `Bash(git commit *)`. Without the `*`, `git commit -m` is refused.
 - Name the allowed commands in the brief. One other command, or a variable in front, ends the run denied.
-- Never allow a rebase or a push. They stay with you.
+- Never allow a rebase or a push.
 - For a code delegate, raise `max_turns` above 12 and `timeout_s` above 600.
 - Judge the run by its status file, not by its exit code.
 
@@ -54,11 +54,11 @@ Copy the head's `plugin/` folder to `.agents/plugins/<name>/` in a workspace. In
 1. Run `command -v agy`, then `agy models`. The list must hold `<model>-<effort>`, such as `gemini-4-neon-xhigh`. Carbon stops at `high`.
 2. Run `python3 "<plugin>/adapters/worker.py" --check-quota <model>-<effort>`. If it prints `"available": false`, a quota bucket is empty.
 
-If either fails, take the role's next alternative and name the skipped one and its reason on the Workers line, such as `skipped gemini-4-neon xhigh: gemini-5h at 0%, resets <time>`. A missing `agy` never fails the run.
+If either fails, take the role's next alternative and name the skipped one and its reason on the Workers line, such as `skipped gemini-4-neon xhigh: gemini-5h at 0%, resets <time>`.
 
 ### Start a Gemini worker
 
-`worker.py` sets these flags and checks the quota itself. In an Orca pane, use only `worker.py`, with `--pane` [in a split](orca.md#start-a-one-shot-worker). Elsewhere you can also write the brief to a file and run this in the worker's checkout, in the background if possible:
+`worker.py` sets these flags and checks the quota itself. In an Orca pane, use only `worker.py`, with `--pane` [in a split](orca.md#start-a-one-shot-worker). Elsewhere you can also write the brief to a file and run this in the worker's checkout:
 
 `agy -p "$(cat <brief>)" --model gemini-4-neon-<effort> --mode <mode> --output-format json`
 
