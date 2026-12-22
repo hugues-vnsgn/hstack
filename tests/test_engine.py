@@ -440,6 +440,15 @@ def test_each_build_round_gets_its_own_retry_and_keeps_its_feedback(rig: Rig) ->
     assert "refused a call to: Bash." in retry.brief
 
 
+def test_a_retry_keeps_the_committed_work_that_the_denied_attempt_reverted(rig: Rig) -> None:
+    revert = edit(("src/app.txt", "hello\n"), ("NOTES.md", None), denials=("Bash",))
+    builder = StubBuilder([edit(BAD, ("NOTES.md", "round one\n")), revert, edit(GOOD)])
+    record = run(rig, builder, StubVerifier([review()]))
+    assert record.state is S.VERIFIED
+    assert git(rig.mirror, "show", f"{record.head_sha}:NOTES.md") == "round one"
+    assert git(rig.mirror, "show", f"{record.head_sha}:src/app.txt") == "hello world"
+
+
 def test_a_fix_round_denied_twice_trips_the_breaker_and_names_only_the_tool(rig: Rig) -> None:
     denied = edit(denials=("Edit src/private/plan.md",))
     record = run(rig, StubBuilder([edit(BAD), denied, denied]))
