@@ -1597,13 +1597,14 @@ def test_reap_orphan_child_kills_entire_process_group_including_grandchild(tmp_p
         ],
         start_new_session=True,
     )
+    started = time.time()
     try:
         deadline = time.monotonic() + 5
         while not grandchild_pid_file.exists() or not grandchild_pid_file.read_text().strip():
             assert time.monotonic() < deadline
             time.sleep(0.02)
         grandchild_pid = int(grandchild_pid_file.read_text().strip())
-        record = _record(tmp_path / "claude.child", proc.pid, "sh", time.time())
+        record = _record(tmp_path / "claude.child", proc.pid, "sh", started)
         assert "stopped" in reap_orphan_child(record)
         assert proc.wait(timeout=3) == -signal.SIGKILL
         assert _wait_dead(grandchild_pid)
