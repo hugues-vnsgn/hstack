@@ -1174,6 +1174,7 @@ def test_resume_reaps_orphan_builder_wipes_dirty_clone_and_verifies(rig: Rig) ->
         ["/bin/sh", "-c", f'sleep 30 & echo "$!" > "{grandchild_pid_file}"; wait'],
         start_new_session=True,
     )
+    started = time.time()
     try:
         deadline = time.monotonic() + 5
         while not grandchild_pid_file.exists() or not grandchild_pid_file.read_text().strip():
@@ -1187,7 +1188,7 @@ def test_resume_reaps_orphan_builder_wipes_dirty_clone_and_verifies(rig: Rig) ->
             write(request.cwd, "src/app.txt.tmp.9999", "leftover temp\n")
             (request.cwd / ".git" / "index.lock").write_text("stale\n", encoding="utf-8")
             (request.artifact_dir / "claude.child").write_text(
-                json.dumps({"pid": orphan.pid, "cli": "sh", "started": time.time()}) + "\n",
+                json.dumps({"pid": orphan.pid, "cli": "sh", "started": started}) + "\n",
                 encoding="utf-8",
             )
             raise SystemExit(137)
