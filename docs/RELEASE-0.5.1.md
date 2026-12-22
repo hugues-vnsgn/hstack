@@ -39,7 +39,7 @@ Before using `watch-pr` or `orch` from a newly installed copy, prepare its Bun d
 cd "<plugin>/skills/hugues-mode/scripts" && bun install --frozen-lockfile && bun "<plugin>/skills/hugues-mode/scripts/watch-pr/watch-pr" --help
 ```
 
-Standard roots are `~/.claude/plugins/cache/hstack/hstack/0.5.1` and `~/.codex/plugins/cache/hstack/hstack/0.5.1`. A custom loaded root takes precedence. Require exit 0 and inspect `node_modules/commander/package.json` and `node_modules/.poteto-mode-tools-install-key`. The key must equal SHA-256 of `package.json`, a NUL byte and `bun.lock`, in that order. The help call lets the bootstrap write that key. A standalone frozen install does not write it. If setup lacks authority or the directory is not writable, hold the dependent step and report the expanded command. This setup does not widen the consumer sandbox.
+Standard roots are `~/.claude/plugins/cache/hstack/hstack/0.5.1` and `~/.codex/plugins/cache/hstack/hstack/0.5.1`. A custom loaded root takes precedence. Require exit 0 and inspect `node_modules/commander/package.json` and the key file in `node_modules/` whose name ends in `-mode-tools-install-key`. The key must equal SHA-256 of `package.json`, a NUL byte and `bun.lock`, in that order. The help call lets the bootstrap write that key. A standalone frozen install does not write it. If setup lacks authority or the directory is not writable, hold the dependent step and report the expanded command. This setup does not widen the consumer sandbox.
 
 For upgrades from 0.4.x, also follow [0.5.0's settings and plan migration](RELEASE-0.5.0.md#upgrade-from-04x). Preserve unrelated settings and evidence. Reconcile changed bindings explicitly. Do not rewrite hashes to hide unexpected drift.
 

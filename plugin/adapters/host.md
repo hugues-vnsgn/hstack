@@ -42,7 +42,6 @@ For both kinds:
 - Read a reference only when the phase needs it. Never follow links recursively or load linked skills early.
 - Resolve a relative path from the file that names it or from the mode's folder, never from the project's directory.
 - When figure-it-out needs a principle, use the loaded mode or read that principle's SKILL.md. Never restart task routing.
-- Upstream's `poteto-` names are `hugues-` here, `Comment Sicko` is `hugues-comment-sicko`, and its setup skill is `setup-hstack`.
 
 ## Plugin root and bundled scripts
 

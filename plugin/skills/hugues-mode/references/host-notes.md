@@ -20,7 +20,7 @@ Start Codex with `codex --add-dir <evidence store> --add-dir <worktree root>`, s
    ```
 
 2. Run it only when the owner approves an install for that copy.
-3. Check that it exits 0, and that `node_modules/commander/package.json` and `node_modules/.poteto-mode-tools-install-key` exist.
+3. Check that it exits 0, and that `node_modules/commander/package.json` and `node_modules/.hugues-mode-tools-install-key` exist.
 4. Run later `watch-pr` calls from the project's directory.
 
 If the dependencies or the key are missing and you cannot write there or may not install, hold the step. Report the expanded command, its folder and the approval it needs. Do not retry the helper or skip the step silently. If Bun itself is missing, report that as a separate gap.
