@@ -37,7 +37,7 @@ def hide_private_paths(text: str, hstack_home: Path | None = None) -> str:
         ]
     )
     return re.sub(
-        rf"{_KEEP}|(?:{private}){_REST}", lambda match: match["keep"] or "<path>", text
+        rf"{_KEEP}|(?:{private}){_REST}", lambda match: match["keep"] or "[path]", text
     )
 
 

@@ -102,7 +102,7 @@ A private path is one of these:
 
 Repo paths such as `src/cli.ts`, `http` and `https` URLs, and words such as `/homepage` pass. So does a bare `/tmp` or `~/`, because it names nothing private. An app route such as `/home/settings` looks the same as a home folder and is refused. Write it without the first slash. An import such as `~/components/button` is refused too.
 
-The rest of the PR draft comes from the run, not from the spec: verifier findings, an override reason and Tier 1 text. The Control Plane replaces a private path there with `<path>`. The local ledger and the attempt files keep the original text.
+The rest of the PR draft comes from the run, not from the spec: verifier findings, an override reason and Tier 1 text. The Control Plane replaces a private path there with `[path]`. The local ledger and the attempt files keep the original text.
 
 `hstack publish` checks the title and every line of the draft again before it pushes, and refuses a draft that holds a private path. An older or edited draft cannot pass.
 

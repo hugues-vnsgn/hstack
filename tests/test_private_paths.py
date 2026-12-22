@@ -170,7 +170,7 @@ def test_run_refuses_a_private_path_in_the_first_paragraph_and_names_the_line(ri
     number = lines.index("See /home/someone/notes.md for it.") + 1
     message = refused(rig, spec)
     assert f"{spec}: line {number} holds a private path" in message
-    assert "See <path> for it." in message
+    assert "See [path] for it." in message
 
 
 def test_text_that_is_not_copied_may_hold_a_private_path(rig: Rig) -> None:
@@ -234,7 +234,7 @@ def test_a_finding_shows_a_placeholder_in_the_draft_and_the_ledger_keeps_the_pat
     )
     record = run(rig, write_spec(rig), finding)
     _, body = rig.store.load_pr_draft(record.run_id)
-    assert "  - [non-blocking] `<path>:3` compare <path> with '<path> b.md', ok" in body
+    assert "  - [non-blocking] `[path]:3` compare [path] with '[path] b.md', ok" in body
     assert "someone" not in body and str(rig.home) not in body
     assert "someone" in json.dumps(rig.store.get_events(record.run_id))
 
@@ -244,7 +244,7 @@ def test_an_override_reason_shows_a_placeholder_in_the_draft(rig: Rig) -> None:
     reason = "owner read /Users/someone/review.md"
     override_verifier(blocked.run_id, str(blocked.head_sha), reason, hstack_home=rig.home)
     _, body = rig.store.load_pr_draft(blocked.run_id)
-    assert "owner read <path>.\n" in body
+    assert "owner read [path].\n" in body
     assert reason in json.dumps(rig.store.get_events(blocked.run_id))
 
 
@@ -256,8 +256,8 @@ def test_tier1_text_shows_a_placeholder_in_the_draft(rig: Rig) -> None:
     _, body = build_pr_draft(
         spec, record, "Tier 1 PASS in /private/tmp/t1-x", result, base_failures=(failure,)
     )
-    assert "- Tier 1 PASS in <path>, run in a sandboxed" in body
-    assert "`sh <path> --all`" in body
+    assert "- Tier 1 PASS in [path], run in a sandboxed" in body
+    assert "`sh [path] --all`" in body
 
 
 @pytest.mark.parametrize(
@@ -288,7 +288,7 @@ def test_a_path_under_the_hstack_home_is_private_wherever_that_home_is(
     result = VerifierResult("done", "PASS", (), "ok", 1.0, (), None, Path("/x"))
     tier1 = "Tier 1 PASS in /srv/hstack/work/x and /srv/hstack-docs/x"
     title, body = build_pr_draft(load_work_item_spec(rig.spec()), record, tier1, result)
-    assert "- Tier 1 PASS in <path> and /srv/hstack-docs/x, run" in body
+    assert "- Tier 1 PASS in [path] and /srv/hstack-docs/x, run" in body
     repo = resolve_repo_config("widgets", rig.home)
     with pytest.raises(SafeOutputError, match="body line 1 holds a private path"):
         verify_publish_preconditions(
