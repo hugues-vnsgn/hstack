@@ -24,9 +24,9 @@ and the two agents are unchanged in number.
 - **The Google Antigravity page (#199).** The new
   [Google Antigravity page](../plugin/adapters/hosts/antigravity.md) maps
   Claude Code's tools to Antigravity's. The
-  [hosts index](../plugin/adapters/hosts/README.md) lists it under Agents, and
+  [hosts index](../plugin/adapters/host.md) lists it under Agents, and
   the hook sends every Antigravity session to the index.
-  [host-agy.md](../plugin/adapters/host-agy.md) now names `invoke_subagent` as
+  [host-agy.md](../plugin/adapters/hosts/antigravity.md#call-gemini-through-agy) now names `invoke_subagent` as
   `agy`'s own agent tool.
 - **Marketplace fields (#199).** The Antigravity manifest sets the
   `displayName` to `hStack`, the `logo` to `assets/logo.svg` and three

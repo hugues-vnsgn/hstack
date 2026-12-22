@@ -31,7 +31,7 @@ python3 "<plugin>/skills/hugues-mode/scripts/native_exec.py" gradle --request /t
 python3 "<plugin>/skills/hugues-mode/scripts/native_exec.py" adb-instrument --request /task/instrument.json --store /task/evidence
 ```
 
-Resolve `<plugin>` from the loaded mode path through [workflow tools](../../../adapters/host-workflow-tools.md).
+Resolve `<plugin>` from the loaded mode path through [the host contract](../../../adapters/host.md#plugin-root-and-bundled-scripts).
 Use the established absolute task evidence store outside consumer and plugin.
 The request is execution context, not a replacement native-report format:
 

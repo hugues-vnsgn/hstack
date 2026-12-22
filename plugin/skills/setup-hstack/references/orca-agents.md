@@ -47,8 +47,8 @@ go on with step 1's sets.
 
 | Family | Vendor | Route in a pane | Route in a bot |
 |---|---|---|---|
-| `claude-*` | Anthropic | The host's agent tool, when step 1 detected the id there | `worker-start --agent claude`, per the Orca bot page |
-| `gemini-4-*` | Google | `agy` through the headless lane in the Start row of the Orca pane page, per [Gemini 4 Neon through agy](../../../adapters/host-agy.md) | `worker-start --agent antigravity`, per the Orca bot page |
+| `claude-*` | Anthropic | The host's agent tool, when step 1 detected the id there | `worker-start --agent claude`, per [In an Orca bot chat](../../../adapters/hosts/orca.md#in-an-orca-bot-chat) |
+| `gemini-4-*` | Google | `agy` through the [headless lane](../../../adapters/hosts/orca.md#start-a-one-shot-worker), per [Call Gemini through agy](../../../adapters/hosts/antigravity.md#call-gemini-through-agy) | `worker-start --agent antigravity`, per the same section |
 
 A route runs here when something detected it and this session can start it. A
 pane starts `claude-*` on its agent tool and `gemini-4-*` through `agy` in the
@@ -91,7 +91,7 @@ Take the vendor of each builder role: `feature, refactoring`, `bug-fix`,
 here. An `inherit-parent` builder has the vendor of the parent chat's model. Take
 the vendor of each seat of `interrogate reviewers` and each value of `arena
 cross-judge pool` the same way. An `inherit-parent` seat counts for no vendor,
-because its model depends on the session, and the Orca bot page skips it for the
+because its model depends on the session, and the bot chat section skips it for the
 check. A seat with no alternative that runs here is an `inherit-parent` seat.
 
 Flag a builder role for `interrogate reviewers` when no seat of that line is on
@@ -145,7 +145,7 @@ Unobserved:
 - Any `orca agent` command from a bot chat, and whether a bot's list matches a pane's.
 - Orca's help says an agent turned off in Settings, under Agents, is left out of `orca agent installed --json`. That behavior is unobserved.
 - The claim in Orca's help that a query sends no task prompt. It is Orca's statement.
-- An antigravity start with `--model gemini-4-neon --effort high`. The observed start uses `--model gemini-4-neon-high` and no `--effort`, as the Orca bot page says.
+- An antigravity start with `--model gemini-4-neon --effort high`. The observed start uses `--model gemini-4-neon-high` and no `--effort`, as the bot chat section of the Orca page says.
 - Orca starts of `gemini-4-carbon` and `gemini-4-hydrogen`, and Orca starts of `gemini-4-neon` at an effort other than `high`.
 - The step 3c display, the same-vendor check and the step 6 text in a setup run, in a pane or a bot. Only the script's output above was seen.
 - Whether an antigravity start through Orca draws on the Gemini Models quota that `agy usage` shows.

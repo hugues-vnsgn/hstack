@@ -35,7 +35,7 @@ and test helpers and the agents are unchanged.
   set and never print it. In a bot chat the hook names the mode file beside the
   hosts index, and ADR 0007 gives the reason. A session with the token and a pane
   variable is still a pane.
-- **The Orca bot page.** [`orca-bot.md`](../plugin/adapters/hosts/orca-bot.md)
+- **The Orca bot page.** [`orca-bot.md`](../plugin/adapters/hosts/orca.md#in-an-orca-bot-chat)
   says how a lead bot starts workers with Orca's `worker-start`, ends its turn and
   is woken by their `worker_done` mail. That mail is transport and never proof:
   done needs the evidence folder and a check by a fresh worker that did not write

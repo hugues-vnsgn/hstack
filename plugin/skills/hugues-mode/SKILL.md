@@ -8,8 +8,7 @@ disable-model-invocation: true
 
 ## Host invocation contract
 
-Before tools, read [host contract](../../adapters/host.md)
-and [mobile applicability](../../adapters/mobile.md#applicability) in full, then apply.
+Before tools, read [host contract](../../adapters/host.md) in full, then apply.
 The host contract governs how this skill reaches any sibling dependency.
 
 Bundled skills live at `../<name>/SKILL.md` from this file, so put this file's absolute path in every `hugues-agent` prompt.
@@ -92,12 +91,12 @@ source must carry the absolute installed baseline paths and the instruction to
 read each baseline in full before the first source read. Use
 `<plugin>/skills/swift-best-practices/SKILL.md` for Swift and
 `<plugin>/skills/kotlin-best-practices/SKILL.md` for Kotlin. Resolve `<plugin>`
-from the loaded mode path through [workflow tools](../../adapters/host-workflow-tools.md),
+from the loaded mode path through [the host contract](../../adapters/host.md#plugin-root-and-bundled-scripts),
 and include both paths for mixed-language work.
 
-**Use `subagent_type: "hugues-agent"` for any subagent you spawn directly inside a playbook step.** The chat that receives `/hugues-mode` runs the playbook itself, so never spawn a `hugues-agent` to run it. Routed workflow skills (`interrogate`, `swarm`) set their own `subagent_type`. Respect it. The mobile regression worker uses the general-purpose exception in [workers and models](../../adapters/host-workers.md).
+**Use `subagent_type: "hugues-agent"` for any subagent you spawn directly inside a playbook step.** The chat that receives `/hugues-mode` runs the playbook itself, so never spawn a `hugues-agent` to run it. Routed workflow skills (`interrogate`, `swarm`) set their own `subagent_type`. Respect it. The mobile regression worker uses the general-purpose exception in [workers and models](../../adapters/workers.md).
 
-**Model defaults, and match the model to the job.** Every agent-tool call takes its defaults, role labels, project model overrides and the rule for fitting its reasoning level to the job from [workers and models](../../adapters/host-workers.md#model-defaults-and-role-labels).
+**Model defaults, and match the model to the job.** Every agent-tool call takes its defaults, role labels, project model overrides and the rule for fitting its reasoning level to the job from [workers and models](../../adapters/workers.md#model-defaults-and-role-labels).
 
 **Fable 5.2 is an exception.** It runs outside a panel only when the user named it for this task or two Opus 5.5 xhigh runs of the same brief failed its check. Say which. Difficulty alone never qualifies. No role runs above xhigh.
 
@@ -122,5 +121,5 @@ Large, cross-cutting, or unattended work, or a task no playbook fits, routes to 
 Investigation, Bug fix, Perf issue, Hillclimb, Runtime forensics, Trace forensics, Feature, Refactoring, Prototype, Visual parity, Authoring a skill, Eval, Babysit, Shipping, Factory run, Autonomous run, Autopilot-full, Autopilot-stack, Session pickup, Pause safely, Multi-phase plan, Worktree cleanup, Opening a PR.
 
 - **Factory route.** At intake, before you write any code, route a task to Factory run when it is one change that lands alone, a builder with no shell can make it, and its repo has `~/.hstack/repos/<repo_id>.toml`.
-- **Mobile routes.** `playbooks/build-doctor.md` (build or toolchain diagnosis), `playbooks/mobile-proof.md` (proof with an existing recipe), `playbooks/kmp-bridge-change.md` (shared KMP boundary) and `playbooks/cmp-two-target-change.md` (CMP rendering). The [mobile workflows adapter](references/mobile-workflows.md) says how one is chosen and keeps authority, and [mobile applicability](../../adapters/mobile.md#applicability) still gates loading it.
+- **Mobile routes.** `playbooks/build-doctor.md` (build or toolchain diagnosis), `playbooks/mobile-proof.md` (proof with an existing recipe), `playbooks/kmp-bridge-change.md` (shared KMP boundary) and `playbooks/cmp-two-target-change.md` (CMP rendering). The [mobile workflows adapter](references/mobile-workflows.md) says how one is chosen and keeps authority, and [mobile applicability](../../adapters/host.md#mobile-applicability) still gates loading it.
 - **UI route.** For UI motion, gestures, variants or worst-case states on any platform, read the [UI adapter](references/ui.md) inside the selected playbook. It adds no playbook, phase or gate.

@@ -13,7 +13,7 @@ generic playbooks, the four mobile playbooks and the two agents are unchanged in
 number.
 
 - **Neon runs only through `agy` (#187).** A new page,
-  [`plugin/adapters/host-agy.md`](../plugin/adapters/host-agy.md), says how.
+  [`plugin/adapters/host-agy.md`](../plugin/adapters/hosts/antigravity.md#call-gemini-through-agy), says how.
   `agy models` detects `gemini-4-neon-<effort>` without sending a prompt.
   `agy -p "$(cat <brief>)" --model gemini-4-neon-<effort> --mode <mode> --output-format json`
   runs a worker from its checkout, with `--mode plan` for read-only roles and

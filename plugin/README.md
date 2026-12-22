@@ -20,7 +20,7 @@ Type `/hugues-help` to ask what hStack can do in the current repository.
 
 ## What the hook does
 
-At session start, Antigravity runs `sh ./hooks/host-detect.sh antigravity` from the plugin folder. The script adds one message to the session. The message says that the session runs in Google Antigravity and names the Google Antigravity page to read before the first tool call. That page maps Claude Code's tool names to Antigravity's. In an Orca pane, the message also names the Orca page. In an Orca bot chat, it also names the Orca bot page and the `hugues-mode` skill. The hook changes no file and adds no step to a run.
+At session start, Antigravity runs `sh ./hooks/host-detect.sh antigravity` from the plugin folder. The script adds one message to the session. The message says that the session runs in Google Antigravity and names the Google Antigravity page to read before the first tool call. That page maps Claude Code's tool names to Antigravity's. In an Orca pane, the message also names the pane section of the Orca page. In an Orca bot chat, it names the bot chat section and the `hugues-mode` skill. The hook changes no file and adds no step to a run.
 
 ## Install
 
@@ -47,7 +47,7 @@ agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v<version>/plugin
 
 If `agy plugin list` shows `hstack` with `Source: claude-code`, that copy came from `agy plugin import claude` and runs no hStack hook. Run `agy plugin uninstall hstack`, then install as above.
 
-To update after an hStack release, follow [Update hStack in agy after a release](adapters/host-agy.md#update-hstack-in-agy-after-a-release).
+To update after an hStack release, follow [Update hStack in agy after a release](adapters/hosts/antigravity.md#update-hstack-in-agy-after-a-release).
 
 ## Status
 
@@ -56,6 +56,6 @@ On 2026-12-10, `agy` 1.5.27 on Windows validated this folder. It also loaded a r
 ## More
 
 - The [repository README](https://github.com/hugues-vnsgn/hstack#readme) covers every host, setup and the mobile adapter.
-- The [Google Antigravity page](adapters/hosts/antigravity.md) lists what hStack has observed in Antigravity and what it has not.
+- The [host evidence](https://github.com/hugues-vnsgn/hstack/blob/main/docs/HOST-EVIDENCE.md) lists what hStack has observed in Antigravity and on each other host, and what it has not.
 
 hStack is released under the MIT license.

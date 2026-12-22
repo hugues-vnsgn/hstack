@@ -6,8 +6,7 @@ disable-model-invocation: true
 
 ## Host invocation contract
 
-Before tools, read [host contract](../../adapters/host.md)
-and [mobile applicability](../../adapters/mobile.md#applicability) in full, then apply.
+Before tools, read [host contract](../../adapters/host.md) in full, then apply.
 The host contract governs how this skill reaches any sibling dependency.
 
 # Swarm
@@ -25,7 +24,7 @@ Open a todolist with one entry per phase before launching anything.
 
 1. State the done predicate and the artifact or report the swarm must return.
 2. Choose the shape. Partition into slices, race N workers on identical briefs, or mix both. For a race or mixed shape, declare `first pass`, `rank all`, or `best-of` before spawning.
-3. Pick the worker model and effort from the `swarm workers` line in `.hstack/models.md`. If `.hstack/models.md` is absent and `.huguesstack/models.md` exists, read the legacy file and tell the user to move it. If the file or that line is missing, use `claude-opus-5-5 high`. For `inherit-parent`, omit `model` so the workers run on the parent model. Pass the effort as the agent tool's effort setting. If the agent tool rejects a value, use `inherit-parent` at that effort and say so. For a model race, name each arm's model up front. Pick each subagent's reasoning level for the job, per [workers and models](../../adapters/host-workers.md#model-defaults-and-role-labels).
+3. Pick the worker model and effort from the `swarm workers` line in `.hstack/models.md`. If `.hstack/models.md` is absent and `.huguesstack/models.md` exists, read the legacy file and tell the user to move it. If the file or that line is missing, use `claude-opus-5-5 high`. For `inherit-parent`, omit `model` so the workers run on the parent model. Pass the effort as the agent tool's effort setting. If the agent tool rejects a value, use `inherit-parent` at that effort and say so. For a model race, name each arm's model up front. Pick each subagent's reasoning level for the job, per [workers and models](../../adapters/workers.md#model-defaults-and-role-labels).
 4. Give each worker its own writable output when it writes. When workers verify or measure commits, each brief names the exact SHAs. A measurement brief also names the method (sample count, what one sample is, order). The worker records both in its result.
 
 ## Phase B: Fan out

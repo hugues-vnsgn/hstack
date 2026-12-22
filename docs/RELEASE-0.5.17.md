@@ -31,7 +31,7 @@ number. The hooks and the native build and test helpers are unchanged.
   empty MCP server list inline, so the runner writes no temporary file and no
   signal can leave one behind. A `claude` job gets its brief on stdin, so `ps`
   no longer shows it. An `antigravity` job keeps the brief as the `-p`
-  argument, and [host-agy.md](../plugin/adapters/host-agy.md#start-a-worker)
+  argument, and [host-agy.md](../plugin/adapters/hosts/antigravity.md#start-a-worker-1)
   says why. When the CLI exits while a process it started still holds stdout,
   the runner reads the pipe for 2 s more and keeps the CLI's exit code and
   result. Before, it reported `timeout`. The
@@ -53,7 +53,7 @@ number. The hooks and the native build and test helpers are unchanged.
   `agy plugin uninstall hstack` when the list shows `hstack`. Then install from
   the `v<version>` tree and run `agy plugin list` again. A new host-agy.md
   section,
-  [Update hStack in agy after a release](../plugin/adapters/host-agy.md#update-hstack-in-agy-after-a-release),
+  [Update hStack in agy after a release](../plugin/adapters/hosts/antigravity.md#update-hstack-in-agy-after-a-release),
   gives the same steps. The
   [Google Antigravity page](../plugin/adapters/hosts/antigravity.md)'s Detect
   row names the files the hook prints in each case. The README's update line
@@ -218,7 +218,7 @@ since 0.5.16 and were not rerun.
   paths are covered only by the 33 stub-based cases in
   `tests/test_worker_runner.py`.
 - A release by an Orca bot through the Release workflow is unobserved. The
-  [Orca bot page](../plugin/adapters/hosts/orca-bot.md), the README, the user
+  [Orca bot page](../plugin/adapters/hosts/orca.md#in-an-orca-bot-chat), the README, the user
   guide and the test accounting still say that a merge or a release by a bot
   is unobserved, although the merges and the `gh` release above were observed.
   Those pages are left for a follow-up, because a test reads the Orca bot page
@@ -251,5 +251,5 @@ since 0.5.16 and were not rerun.
   unless this page says otherwise. The install from the `v0.5.16` tree and the
   update from 0.5.15 to 0.5.16 are no longer gaps. Both were observed on the
   maintainer's Mac on 2026-12-12, as the Observed lines above and
-  [host-agy.md](../plugin/adapters/host-agy.md#update-hstack-in-agy-after-a-release)
+  [host-agy.md](../plugin/adapters/hosts/antigravity.md#update-hstack-in-agy-after-a-release)
   record. The update in Cursor stays unobserved.

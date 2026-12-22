@@ -9,7 +9,7 @@ If `.hstack/models.md` is absent and `.huguesstack/models.md` exists, read the l
 ## When it applies
 
 It applies when the session-start context says "This session runs in Google
-Antigravity", as the Antigravity host page says. Then pass `--host antigravity`
+Antigravity". Then pass `--host antigravity`
 to every `scripts/detect.py` run in steps 1, 3c and 6, with step 1's other flags.
 
 ## Why setup keeps the file's order
@@ -17,7 +17,7 @@ to every `scripts/detect.py` run in steps 1, 3c and 6, with step 1's other flags
 Claude Code reads the same file and also runs `gemini-4-*` through `agy`. A
 Gemini-first line would start its builders on Neon. So setup writes the step 5
 shape unchanged, and Antigravity reads each single-model line Gemini first, per
-[Workers and models](../../../adapters/host-workers.md#native-workers-and-role-models).
+[Workers and models](../../../adapters/workers.md#model-defaults-and-role-labels).
 
 ## What to detect
 

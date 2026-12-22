@@ -7,8 +7,7 @@ disable-model-invocation: true
 
 ## Host invocation contract
 
-Before tools, read [host contract](../../adapters/host.md)
-and [mobile applicability](../../adapters/mobile.md#applicability) in full, then apply.
+Before tools, read [host contract](../../adapters/host.md) in full, then apply.
 The host contract governs how this skill reaches any sibling dependency.
 
 # Swift best practices
@@ -34,7 +33,8 @@ and [language guide](https://docs.swift.org/swift-book/LanguageGuide/Concurrency
 Check [nonisolated async defaults](https://docs.swift.org/latest/documentation/diagnostics/nonisolated-nonsending-by-default/)
 against the actual Swift version and enabled features before applying them.
 
-Load only the references the affected declarations require.
+Load only the references the affected declarations require. Combine them when
+one change mixes SwiftUI, UIKit and concurrency.
 
 - SwiftUI state, navigation or task lifetime requires [SwiftUI](references/swiftui.md).
 - UIKit controllers, delegates or SwiftUI native wrappers require [UIKit](references/uikit.md).

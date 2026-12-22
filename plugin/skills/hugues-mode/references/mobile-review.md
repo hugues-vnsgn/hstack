@@ -5,7 +5,7 @@ relative links to absolute installed paths from this file's directory.
 
 Apply this lens at the selected action's existing review phase. Load the
 language baseline before affected source and only the applicable platform or
-interop references through [mobile language scope](../../../adapters/host-mobile-languages.md).
+interop references through [the host contract's language rows](../../../adapters/host.md#read-before-you-act).
 Select risks from the changed behavior, ownership and targets. Record why a row
 is inapplicable when it plausibly touches the change.
 

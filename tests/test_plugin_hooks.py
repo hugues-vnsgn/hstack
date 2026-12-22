@@ -4,7 +4,7 @@ import json
 import os
 import re
 import subprocess
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -13,8 +13,6 @@ PLUGIN = Path(__file__).resolve().parent.parent / "plugin"
 MODE = PLUGIN / "skills/hugues-mode"
 HOSTS = PLUGIN / "adapters/hosts"
 ORCA = HOSTS / "orca.md"
-# The bot rules may stay on their own page or become a section of the Orca page.
-BOT = page if (page := HOSTS / "orca-bot.md").exists() else ORCA
 
 PANE_VARIABLES = ("ORCA_TERMINAL_HANDLE", "ORCA_PANE_KEY", "ORCA_TAB_ID")
 TOKEN = "bot-token-canary-3f9c71d2"
@@ -100,15 +98,6 @@ def _named(message: str, root: Path) -> set[Path]:
     return named
 
 
-def _with_index(named: set[Path]) -> Iterator[Path]:
-    """The named pages, and the pages linked from a named README index."""
-    for page in named:
-        yield page
-        if page.name == "README.md":
-            for link in re.findall(r"\]\(([\w./-]+)", page.read_text()):
-                yield (page.parent / link).resolve()
-
-
 @pytest.mark.parametrize("token", TOKENS)
 @pytest.mark.parametrize("pane", PANES)
 @pytest.mark.parametrize("host", ["claude", "antigravity"])
@@ -124,17 +113,16 @@ def test_a_session_is_told_to_read_the_page_of_its_own_host_and_ade(
     if host == "claude" and not in_pane and not in_bot_chat:
         assert output == ""
         return
-    named = _named(_message(host, output), root)
-    pages = set(_with_index(named))
+    message = _message(host, output)
+    named = _named(message, root)
     assert (HOSTS / "antigravity.md" in named) == (host == "antigravity")
     assert (MODE / "SKILL.md" in named) == in_bot_chat
-    if in_pane:
-        assert ORCA in pages
-    elif in_bot_chat:
-        assert BOT in pages
-        assert "bot chat" in BOT.read_text()
-    else:
-        assert not {ORCA, BOT} & pages
+    assert (ORCA in named) == (in_pane or in_bot_chat)
+    named_titles = [
+        title for title in re.findall(r"(?m)^## (.+)$", ORCA.read_text()) if title in message
+    ]
+    assert ("In an Orca pane" in named_titles) == in_pane
+    assert ("In an Orca bot chat" in named_titles) == in_bot_chat
 
 
 @pytest.mark.parametrize("token", TOKENS)
