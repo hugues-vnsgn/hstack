@@ -531,6 +531,7 @@ def test_in_antigravity_the_agent_tool_lists_a_gemini_model_by_its_display_name(
     }
     assert runs(full, "bug-fix")[1] == "the agent tool"
     assert runs(full, "hillclimb")[1] == "agy"
+    assert runs(rig.full(roles, agent_tool=listed), "bug-fix")[1] == "agy"
 
 
 def test_in_antigravity_orcas_claude_list_verifies_a_claude_cli_model(rig: DetectRig) -> None:

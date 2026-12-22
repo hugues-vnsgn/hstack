@@ -163,7 +163,7 @@ def detect(models: list, efforts: Optional[list], env=None, host: Optional[str] 
     env = os.environ if env is None else env
     where = context(env)
     local, labels = agy()
-    sources = [agent_tool(models, efforts, env, labels), local]
+    sources = [agent_tool(models, efforts, env, labels if host else {}), local]
     if host:
         if where != "bot":
             host_filter(sources[0], host)

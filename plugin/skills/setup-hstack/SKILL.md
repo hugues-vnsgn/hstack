@@ -82,7 +82,7 @@ Give the file the `# defaults: 4` line, a `# budget` line naming the chosen labe
 
 ```
 # hStack model roles. One line per role. Delete a line to fall back to the skill default.
-# Value: alternatives joined by ` or `, each `<model> <effort>`. Claude models are full IDs; Claude Code passes the alias when its agent tool accepts only aliases. A host runs the first one its agent tool accepts or `agy` runs. `gemini-4-neon`, `gemini-4-carbon` and `gemini-4-hydrogen` run only through `agy`. Panel seats alternate which vendor's model comes first. `inherit-parent` leaves the agent tool's `model` unset. Each comma-separated panel entry runs one subagent.
+# Value: alternatives joined by ` or `, each `<model> <effort>`. Claude models are full IDs; Claude Code passes the alias when its agent tool accepts only aliases. A host runs the first one its agent tool accepts or `agy` runs. The `gemini-4-*` models never run on the agent tool of Claude Code, Codex or Cursor. Panel seats alternate which vendor's model comes first. `inherit-parent` leaves the agent tool's `model` unset. Each comma-separated panel entry runs one subagent.
 # defaults: 4
 # budget: large (xhigh)
 feature, refactoring: claude-opus-5-5 xhigh or gemini-4-neon xhigh

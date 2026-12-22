@@ -33,7 +33,7 @@ judgment and prose: <cursor-id> xhigh or claude-opus-5-5 xhigh or gemini-4-neon 
 A Claude id that Cursor's agent tool does not accept is an alternative it
 cannot run, so the roles holding it land on the detected id. Say which roles
 that is. Never write a Gemini 4 id as the detected id, because
-the `gemini-4-*` models run only through `agy`, as
+Cursor's agent tool never runs the `gemini-4-*` models, as
 [Call Gemini through agy](../../../adapters/hosts/antigravity.md#call-gemini-through-agy) states.
 
 ## What a Cursor role value cannot say
