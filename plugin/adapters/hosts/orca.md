@@ -135,7 +135,7 @@ End your turn after you start workers. Never poll, watch or sleep, because a mes
 ### Check the work
 
 - Read the evidence report first. If it does not list `worker.md`, the mode file and the host page, report that gap. The list is only the worker's claim.
-- Give the work to a second, fresh worker that did not write it and runs on another vendor's model. Start it with `--base-branch <the builder's branch>`. Take the first `interrogate reviewers` seat whose first alternative that `worker-start` can run is from the other vendor, at that seat's model and effort. If there is none, take the first seat that names a model, not `inherit-parent`, and that can run.
+- Give the work to a second, fresh worker that did not write it and runs on another vendor's model. Start it with `--base-branch <the builder's branch>`. Take the first `interrogate reviewers` seat whose first alternative that `worker-start` can run is from the other vendor, at that seat's model and effort. If there is none, take the first seat that names a model, not `inherit-parent`, and that can run. Skip Fable and Carbon models, which sit only in panels, unless the user named one for this task.
 - Record the vendor of the builder and of the reviewer in the evidence folder.
 
 ### Report
