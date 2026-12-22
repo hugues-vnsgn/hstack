@@ -1449,6 +1449,14 @@ def _last_tier1_summary(store: RunStore, run_id: str, head_sha: str) -> str:
     return ""
 
 
+def _fix_round_cause(store: RunStore, run_id: str) -> str:
+    for event in reversed(store.get_events(run_id)):
+        detail = event.get("detail")
+        if isinstance(detail, dict) and "fix_round" in detail:
+            return str(detail.get("failure"))
+    raise EngineError(f"run {run_id} has no recorded fix round")
+
+
 def _last_failure_feedback(store: RunStore, run_id: str, head_sha: str | None) -> str | None:
     for event in reversed(store.get_events(run_id)):
         detail = event.get("detail")
@@ -1461,7 +1469,7 @@ def _last_failure_feedback(store: RunStore, run_id: str, head_sha: str | None) -
             summary = str(detail.get("summary") or "")
             return f"Tier 1 failed on `{head_sha}`.\n\n{_fenced(summary, 'text')}"
         if gate == "holdout" and detail.get("passed") is False:
-            return _holdout_feedback(str(detail.get("set")), str(head_sha))
+            return _holdout_feedback(str(head_sha))
         if gate == "tier3" and detail.get("verdict") == "FAIL":
             findings = _findings_from_event(detail.get("findings"))
             listed = "\n".join(_finding_line(finding) for finding in findings)
@@ -1827,11 +1835,12 @@ def _build(ctx: _Run) -> RunRecord:
     if outcome.head_sha is None:
         first = run.fix_rounds_used == 0
         reason = "builder left no diff" if first else "fix round produced no new commit"
+        reason = f"{reason} after a denied {', '.join(tools)}" if tools else reason
         return _transition(
             ctx.store,
             run,
             RunState.FAILED_WORKER if first else RunState.BLOCKED_CIRCUIT_BREAKER,
-            reason=f"{reason} after a denied {', '.join(tools)}" if tools else reason,
+            reason=reason if first else f"{reason} ({_fix_round_cause(ctx.store, run.run_id)})",
             detail=detail,
         )
     return _transition(
@@ -1894,7 +1903,7 @@ def _check_head(ctx: _Run) -> RunRecord:
         detail = {"gate": "holdout", "set": name, "sha256": pin, "passed": outcome == "pass"}
         ctx.store.record_event(ctx.record.run_id, "gate_result", head_sha=head, detail=detail)
         if outcome == "fail":
-            return _fix_round(ctx, _holdout_feedback(name, head), f"Holdout set {name} is red")
+            return _fix_round(ctx, _holdout_feedback(head), f"Holdout set {name} is red")
     ctx.tier1_summary = tier1.summary
     return _transition(ctx.store, ctx.record, RunState.TIER3_REVIEWING)
 
@@ -1967,10 +1976,10 @@ def _child_casefold(folder: Path, name: str) -> str | None:
     return next((entry for entry in os.listdir(folder) if entry.casefold() == folded), None)
 
 
-def _holdout_feedback(name: str, head: str) -> str:
+def _holdout_feedback(head: str) -> str:
     return (
-        f"Holdout set `{name}` failed on `{head}`. It is a hidden behavioral test set; "
-        "its tests and output are not shown. Make the change meet the spec."
+        f"A hidden behavioral test set failed on `{head}`. "
+        "Its tests and output are not shown. Make the change meet the spec."
     )
 
 

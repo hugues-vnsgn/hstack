@@ -46,7 +46,7 @@ from factory.types import (
 S = RunState
 GOOD = ("src/app.txt", "hello world\n")
 HALF = ("src/app.txt", "hello half world\n")
-SET = "behavior"
+SET = "shout-empty"
 HIDDEN = "tests/secret_case/xq_probe.sh"
 MARKER = "HOLDOUT-MARKER-7f3a"
 NAME_MARKER = "xq_probe"
@@ -102,6 +102,7 @@ def holdout_events(rig: Rig, run_id: str) -> list[object]:
 def leaks(rig: Rig, builder: StubBuilder, verifier: StubVerifier) -> list[str]:
     texts = {f"builder brief {i}": r.brief for i, r in enumerate(builder.requests)}
     texts |= {f"verifier brief {i}": r.brief for i, r in enumerate(verifier.requests)}
+    named = [f"{where} names the set" for where, text in texts.items() if SET in text]
     holdouts = rig.home / "holdouts"
     for path in rig.home.rglob("*"):
         if path.is_file() and not path.is_symlink() and not path.is_relative_to(holdouts):
@@ -109,7 +110,7 @@ def leaks(rig: Rig, builder: StubBuilder, verifier: StubVerifier) -> list[str]:
     for run in rig.store.list_runs():
         texts[f"events {run.run_id}"] = json.dumps(rig.store.get_events(run.run_id))
         texts[f"run {run.run_id}"] = repr(run)
-    return [where for where, text in texts.items() if MARKER in text or NAME_MARKER in text]
+    return named + [where for where, text in texts.items() if MARKER in text or NAME_MARKER in text]
 
 
 def test_a_passing_holdout_set_verifies_and_the_draft_names_only_set_head_and_hash(
@@ -151,7 +152,7 @@ def test_a_failing_holdout_set_gets_a_fix_round_that_carries_no_holdout_content(
     assert (record.state, record.fix_rounds_used) == (S.VERIFIED, 1)
     first_head = git(rig.mirror, "rev-parse", f"{record.head_sha}^")
     fix_brief = builder.requests[1].brief
-    assert f"Holdout set `{SET}` failed on `{first_head}`." in fix_brief
+    assert f"A hidden behavioral test set failed on `{first_head}`." in fix_brief
     assert "Tier 1 PASS" not in fix_brief
     pin = load_holdout_set(rig.home, "widgets", SET).sha256
     assert holdout_events(rig, record.run_id) == [
@@ -222,6 +223,19 @@ def test_holdout_failures_count_toward_the_circuit_breaker(rig: Rig) -> None:
 
     assert record.state is S.BLOCKED_CIRCUIT_BREAKER
     assert record.block_reason == f"Holdout set {SET} is red after 2 of 2 fix rounds"
+    assert leaks(rig, builder, StubVerifier([])) == []
+
+
+def test_a_fix_round_that_changes_nothing_still_tells_the_owner_which_set_is_red(rig: Rig) -> None:
+    make_set(rig)
+    builder = StubBuilder([edit(HALF), edit()])
+
+    record = start(rig, builder)
+
+    assert record.state is S.BLOCKED_CIRCUIT_BREAKER
+    assert record.block_reason == (
+        f"fix round produced no new commit (Holdout set {SET} is red)"
+    )
     assert leaks(rig, builder, StubVerifier([])) == []
 
 
@@ -444,7 +458,7 @@ def test_resume_keeps_the_pinned_hash(rig: Rig) -> None:
             verifier_driver=StubVerifier([]),
         )
     assert rig.store.get_run(record.run_id).state is S.TIER1_CHECKING
-    assert f"Holdout set `{SET}` failed on `" in fix_builder.requests[0].brief
+    assert "A hidden behavioral test set failed on `" in fix_builder.requests[0].brief
 
     (root / "files" / HIDDEN).write_bytes(original)
     verifier = StubVerifier([review("PASS")])
