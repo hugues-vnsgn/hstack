@@ -965,6 +965,11 @@ def run_job(job: Job, out: Optional[object] = None) -> Result:
     return result
 
 
+def print_summary(result: Result) -> None:
+    reason = " ".join(result.get("reason", "").split())[:120]
+    print(result["id"], result["state"], f"{result['duration_s']} s", reason, flush=True)
+
+
 def run_file(path: str, out: Optional[object]) -> Optional[Result]:
     started = time.monotonic()
     raw = None
@@ -990,7 +995,7 @@ def run_file(path: str, out: Optional[object]) -> Optional[Result]:
         if lock is not None:
             lock.release(unlink=True)
     if result is not None:
-        print(result["id"], result["state"], f"{result['duration_s']} s", result.get("reason", "")[:120], flush=True)
+        print_summary(result)
     if stopped is not None:
         raise stopped
     return result
@@ -1167,7 +1172,7 @@ def main(argv: Optional[list] = None) -> int:
         except (OSError, ValueError, RuntimeError) as error:
             print("worker.py: " + str(error), file=sys.stderr, flush=True)
             return 1
-        print(result["id"], result["state"], f"{result['duration_s']} s", result.get("reason", "")[:120], flush=True)
+        print_summary(result)
         return 0
     pane = args[:1] == ["--pane"]
     if pane:

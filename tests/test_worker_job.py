@@ -361,9 +361,14 @@ def test_a_run_prints_one_line_with_the_id_state_seconds_and_cut_reason(rig: Wor
     assert rig.status()["reason"] == "x" * 200
 
 
-def test_known_bug_a_reason_with_a_line_break_prints_as_two_lines(rig: WorkerRig) -> None:
-    rig.plan(claude_result(structured_output={"status": "done", "summary": "one\ntwo"}))
-    assert rig.cli(rig.write_job(rig.job())).out.endswith(" s one\ntwo\n")
+def test_a_reason_of_several_lines_prints_as_one_in_a_run_and_in_a_wait(rig: WorkerRig) -> None:
+    summary = "one\ntwo\r\n\n  three\u2028four"
+    rig.plan(claude_result(structured_output={"status": "done", "summary": summary}))
+    path = rig.write_job(rig.job())
+    done, waited = rig.cli(path), rig.cli("--wait", path)
+    assert done.out == f"job-1 done {rig.status()['duration_s']} s one two three four\n"
+    assert waited == done
+    assert rig.status()["reason"] == summary
 
 
 def test_known_bug_a_done_run_exits_1_when_its_terminal_cannot_encode_the_reason(
