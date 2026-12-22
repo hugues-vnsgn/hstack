@@ -54,7 +54,7 @@ Then:
 ### Send, read and wait
 
 - **Send:** `orca terminal send --terminal <handle> --text <text> --enter --wait-submit 20`. The turn has started when `result.send.prompt.stages` contains `turn_started`.
-- **Read:** `orca terminal read --terminal <handle> --cursor <n>`, where `<n>` is the last `nextCursor`. `--screen` reads the visible frame and takes no cursor.
+- **Read:** `orca terminal read --terminal <handle> --screen` reads the visible frame. `--cursor <n>`, the last `nextCursor`, reads on in a plain command's output, but returns nothing from Claude Code.
 - **Wait:** `orca terminal wait --terminal <handle> --for tui-idle --timeout-ms <ms>`. Stop at the first of these and report which: DONE in the status file that the brief names, this wait, or its timeout.
 
 | Wait result | Meaning |

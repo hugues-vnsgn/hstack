@@ -25,7 +25,7 @@ A step that needs something only Claude Code has, such as its Skill tool, gets t
 
 ### Start a worker
 
-- **Gemini:** use `invoke_subagent` when its `Model` list names the model and effort, as in `Gemini Neon (High)`. Its `TypeName` is `hugues-agent` for a code delegate, `hugues-comment-sicko` for Comment Sicko, or `research` for a read-only role. The first two can edit files and run commands. Otherwise, and for any other role, [start it through agy](#start-a-gemini-worker).
+- **Gemini:** use `invoke_subagent` when its `Model` list names the model and effort, as in `Gemini Neon (High)`. Its `TypeName` is `hugues-agent` for a code delegate or `hugues-comment-sicko` for Comment Sicko. Both can edit files and run commands. Otherwise, and for any other role, [start it through agy](#start-a-gemini-worker).
 - **Claude:** never pass a `claude-*` id to `invoke_subagent` or to `agy --model`, which spends a quota that hStack does not use. Write a `job.json` with `harness: claude`, and run `python3 "<plugin>/adapters/worker.py" <job.json>` through `run_command`, with `--pane` in an Orca pane. If `claude` is not on `PATH`, take the next alternative.
 
 For that Claude job, whose fields `worker.py --help` lists:
@@ -58,7 +58,7 @@ If either fails, take the role's next alternative and name the skipped one and i
 
 ### Start a Gemini worker
 
-`worker.py` sets these flags and checks the quota itself. In an Orca pane, use only `worker.py`, with `--pane` [in a split](orca.md#start-a-one-shot-worker). Elsewhere you can also write the brief to a file and run this in the worker's checkout:
+`worker.py` sets these flags and checks the quota itself. In an Orca pane, use only `worker.py`, with `--pane` [in a split](orca.md#start-a-one-shot-worker). Elsewhere you can also write the brief to a file and run this in the worker's checkout, in the background if possible:
 
 `agy -p "$(cat <brief>)" --model gemini-4-neon-<effort> --mode <mode> --output-format json`
 
