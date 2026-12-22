@@ -43,6 +43,7 @@ Do this when the owner says "check pstack", and before each skills release.
 | 0.15.51 | `no-prose` skill, stricter eval playbook, `reframe` example | Take | Came over with the whole update on 2026-12-11. |
 | 0.15.49 | Lean 4 proofs in `statechart` | Take | Same. |
 | 0.15.50 | Shorter text in `statechart` | Take | Same. |
+| Any | Test folder of `statechart` (`scripts/test/`) | My way | Left out, with its `test` script and `fast-check`: every user would install 443 files that hStack never runs. |
 | Any | Cursor automations (`automations/`) | Skip | They only work in Cursor. |
 | Any | README, guide, harness pages, manifests and logo | Skip | hStack has its own README, manifests, host pages and help skill. |
 | Any | `worktree-audit.sh` | Skip | The worktree cleanup playbook has hStack's own checks. |
