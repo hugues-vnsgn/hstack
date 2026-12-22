@@ -58,8 +58,11 @@ newest version.
   `plugin/skills/hugues-mode/references/host-notes.md`.
 - **Rerun `/setup-hstack` to move to Opus 5.6.** A `.hstack/models.md` from 0.6.0
   still works. hStack reads the Opus 5.5 and Sonnet 5.5 in it as 5.6, and reminds
-  you once per session to rerun setup. Setup then writes 5.6 into the file. After
-  that, a 5.5 that you choose stays.
+  you once per session to rerun setup. Setup then writes 5.6 and the line
+  `# defaults: 5` into the file. In a file with that line, nothing changes a 5.5
+  to 5.6. Claude Code cannot start Opus 5.5 from it, because its agent tool takes
+  only `opus`, which means 5.6. So setup there removes a 5.5 from a role that has
+  another model, and says so.
 
 ## Update
 
@@ -105,16 +108,18 @@ the Cursor window.
 
 ## Validation
 
-Every run below is from 2026-12-22 on macOS 27.2.1, with the plugin files of this
-release and a small test repository.
+Every run below is from 2026-12-22 on macOS 27.2.1, with a small test repository.
+The two setup runs used the plugin files of this release. After the other three
+runs, one sentence in `setup-hstack` and four lines of the Antigravity page got a
+clearer wording.
 
 | Host | What ran | What happened |
 |---|---|---|
 | Claude Code 2.1.354 | `/hstack:setup-hstack` on a models file from 0.6.0 | It wrote Opus 5.6 and Sonnet 5.6 in place of 5.5, and kept the budget and a custom role. |
-| Claude Code 2.1.354 | `/hstack:setup-hstack` on a newer file with Opus 5.5 chosen for one role | It kept that choice. |
+| Claude Code 2.1.354 | `/hstack:setup-hstack` on a file with `# defaults: 5` and Opus 5.5 in one role | It did not write 5.6 there. It removed the 5.5, which Claude Code cannot start, and left the role on Gemini 4 Neon. |
 | Claude Code 2.1.354 | `/hstack:no-comments` with a models file from 0.6.0 | It started `hugues-comment-sicko` on Opus 5.6, which removed four needless comments and no code. |
 | Claude Code 2.1.354 in an Orca pane | `/hstack:interrogate` with a Gemini 4 Neon reviewer through `worker.py` | The reviewer proved the planted bug. Nothing was refused. |
-| Antigravity 1.6.2 in an Orca pane | `hugues-mode` as coordinator on Gemini 4 Neon, with two Opus 5.6 workers through `worker.py` | One worker reviewed the change, the other fixed the bug and committed. Nothing was refused. |
+| Antigravity 1.6.2 in an Orca pane, with `--mode auto` | `hugues-mode` as coordinator on Gemini 4 Neon, with two Opus 5.6 workers through `worker.py` | One worker reviewed the change, the other fixed the bug and committed. Nothing was refused. |
 
 Orca was 1.4.316. The harnesses that ran in it are Claude Code and Antigravity.
 

@@ -54,7 +54,7 @@ The starting role values are the file shape shown in step 5 below. If `.hstack/m
 
 A file without a `# defaults: 5` line comes from an older setup. In that file only, make these changes before step 3, without asking:
 
-- `claude-opus-5-5` becomes `claude-opus-5-6` and `claude-sonnet-5-5` becomes `claude-sonnet-5-6`, each at its effort. They are the old defaults. In a file with `# defaults: 5` they are the user's choice and stay.
+- `claude-opus-5-5` becomes `claude-opus-5-6` and `claude-sonnet-5-5` becomes `claude-sonnet-5-6`, each at its effort. They are the old defaults. In a file with `# defaults: 5`, treat them like any other model.
 - `# budget: unlimited` becomes `large`, because no role runs above `xhigh`.
 
 Mention these changes and the dropped roles once in step 6.

@@ -1,6 +1,6 @@
 # Google Antigravity
 
-Google Antigravity is the `agy` CLI and a desktop app. Read the part that fits:
+This is the `agy` CLI and a desktop app. Read what fits:
 
 - Your session runs in Antigravity: read [Run hStack inside Antigravity](#run-hstack-inside-antigravity) before your first tool call.
 - A role names a `gemini-4-*` model, on any host: read [Call Gemini through agy](#call-gemini-through-agy).
@@ -31,9 +31,9 @@ A step that needs something only Claude Code has, such as its Skill tool, gets t
 
 For that Claude job (`worker.py --help` lists its fields):
 
-- Set `plugin_dir` to `<plugin>`, so that the worker loads hStack.
+- Set `plugin_dir` to `<plugin>`, so the worker loads hStack.
 - Use `access: read` to review or run tests, and `edit` to change files.
-- Git commands that only read, such as `log` and `diff`, need no rule.
+- `git status`, `log`, `diff` and `show` need no rule. Every other command does.
 - To run tests or commit, add an `allow` rule per command, ending in ` *`, such as `Bash(pytest *)`, `Bash(git add *)` and `Bash(git commit *)`. Without the `*`, `git commit -m` is refused.
 - Name the allowed commands in the brief. Any other, or a variable in front, ends the run denied.
 - Never allow a rebase or a push.
@@ -64,7 +64,7 @@ If either fails, take the next alternative and say so on the Workers line, as in
 `agy -p "$(cat <brief>)" --model gemini-4-neon-<effort> --mode <mode> --output-format json`
 
 - **Effort** is part of the model id. Never pass `agy` an `--effort`.
-- **Read-only role,** such as arena's cross-judge: `access: read`, which is `--mode plan`. Say "do not edit files" in the brief, then check `git status` there.
+- **Read-only role,** such as arena's cross-judge: `access: read`, which is `--mode plan`. Say "do not edit files" in the brief, then run `git status` in its checkout.
 - **Role that edits files or writes repros,** such as an arena runner, interrogate reviewer or code delegate: `access: edit`, which is `--mode accept-edits`.
 - **Commands:** allow each one as `command(<prefix>)`, in a job's `allow` or with `--settings '{"permissions":{"allow":["command(git status)"]}}'`. This rule does not allow `git log`. `Bash(...)` rules, `run_command(...)` rules and settings files inside the repository do nothing.
 - **Name those commands in the brief too.** Without this line, Gemini chains commands and is denied: `Run only commands that start with <each prefix>, one per call, with no cd, &&, ;, pipe, redirect or variable in front. Use your file tools for files. Any other command ends your run.`
