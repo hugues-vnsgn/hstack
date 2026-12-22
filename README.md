@@ -7,7 +7,7 @@ hStack ships two parts from this repository, each on its own release line.
 
 The Factory run playbook in `hugues-mode` joins the two parts. With it, a coding agent drives one factory work item from spec to merge, and the owner approves each write, publish and merge.
 
-Branch `legacy/0.5` is frozen at 0.5.18 as history and takes no new commits. The `docs/RELEASE-0.*.md` files on `main` are the release notes of the skills line.
+Branch `legacy/0.5` is frozen at 0.5.18 as history and takes no new commits. `docs/` keeps the notes of the newest skills release and the newest factory release. The [releases page](https://github.com/hugues-vnsgn/hstack/releases) has the older ones.
 
 ## Get hStack
 

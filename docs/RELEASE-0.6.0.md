@@ -226,5 +226,5 @@ These were observed on macOS before this release.
   `hstack` commands only inside code spans and fences.
 - The `hugues-help` guide links point at the 0.5.18 guide, which does not
   describe the Factory run playbook or the new release line.
-- The gaps listed in the [0.5.18 notes](RELEASE-0.5.18.md#known-gaps) carry
+- The gaps listed in the [0.5.18 notes](https://github.com/hugues-vnsgn/hstack/blob/v0.5.18/docs/RELEASE-0.5.18.md#known-gaps) carry
   over unless this page says otherwise.
