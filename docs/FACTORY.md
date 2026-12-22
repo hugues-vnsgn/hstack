@@ -223,8 +223,8 @@ Only `BLOCKED_BUILDER_QUOTA` and `BLOCKED_VERIFIER_UNAVAILABLE` have a way out. 
 
 Only the owner runs `hstack override-verifier`. A builder or coding agent never runs it.
 
-- **Observed.** On 2026-12-21, `hstack status` printed each `next` line above for a run seeded in each of the eight states on a scratch hStack home, and `hstack resume` refused each of the six final states. Tests seed a run in each state, check its `next` line through `hstack status`, and check that `hstack resume` refuses each final state.
-- **Unobserved.** These `next` lines on a run that a live pipeline blocked, the current wording of the `ABORTED` line, which changed after that check, and `hstack close` on a live run.
+- **Observed.** On 2026-12-21, `hstack status` printed each `next` line above for a run seeded in each of the eight states on a scratch hStack home, and `hstack resume` refused each of the six final states. Tests seed a run in each state, check its `next` line through `hstack status`, and check that `hstack resume` refuses each final state. On 2026-12-22, on a copy of a real ledger, `hstack close` ended a `VERIFIED` run and the run left the board. A second `hstack close` and a later `hstack publish` were both refused.
+- **Unobserved.** These `next` lines on a run that a live pipeline blocked, and `hstack close` on a run whose engine died during live work.
 
 ## Commands
 
@@ -262,8 +262,8 @@ claude mcp add --scope user hstack -- hstack mcp
 If a run is in `INTAKE`, `BASELINE_CHECKING`, `EXECUTING`, `DIFF_GATE`, `TIER1_CHECKING` or `TIER3_REVIEWING` and its repo is not busy, its engine has stopped. Run `hstack resume <run_id>`. If the owner will not publish the run, `hstack close` takes it off the board.
 
 - **Limits.** The repo lock covers a whole repo, so a stopped run also shows as busy while another run works in the same repo. A beat means the worker's process is running, not that it is getting anywhere, so a hung worker stays `live` until its timeout. The board never upgrades an older ledger. It tells you to run `hstack status` once.
-- **Observed.** On 2026-12-22 on macOS, with Claude Code 2.1.354, a chat and `--watch` both showed a live `claude` builder, and `--watch` showed its newest tool call. After a SIGKILL of the engine, both showed the attempt as `stale` once its last beat was 30 seconds old. `hstack resume` was refused while the engine ran. After the kill it started a second attempt, and the board showed the repo as busy through Tier 1.
-- **Unobserved.** `hstack mcp` in Codex or Antigravity, and a tool call from a live `agy` worker in `last_activity`.
+- **Observed.** On 2026-12-22 on macOS, with Claude Code 2.1.354, a chat and `--watch` both showed a live `claude` builder, and `--watch` showed its newest tool call. The board also showed the tool calls of a live `agy` builder. After a SIGKILL of the engine, both showed the attempt as `stale` once its last beat was 30 seconds old. `hstack resume` was refused while the engine ran. After the kill it started a second attempt, and the board showed the repo as busy through Tier 1.
+- **Unobserved.** `hstack mcp` in Codex or Antigravity.
 
 ## Isolation and safety properties
 
