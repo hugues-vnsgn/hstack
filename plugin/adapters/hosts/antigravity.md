@@ -16,7 +16,6 @@ Follow [host.md](../host.md) with the tool names below. `/hugues-mode` starts a 
 | `Read`, `Glob`, `Grep` | `read_file`, or `rg` through `run_command` |
 | `Edit`, `Write` | `edit_file`, `write_file` |
 | `Bash` | `run_command` |
-| `Bash` in the background | `manage_task` |
 | `AskUserQuestion` | `ask_question` |
 | Agent tool | `invoke_subagent` |
 | `WebSearch`, `WebFetch` | `search_web` |

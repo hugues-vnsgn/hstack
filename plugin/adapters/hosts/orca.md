@@ -88,7 +88,7 @@ You are the coordinator. You run hugues-mode in this chat, and Orca carries mess
 - `orca orchestration worker-start`, `worker-show`, `worker-read`, `worker-release`, `send` and `reply`.
 - `orca bot item add`, `set`, `comment`, `done`, `link`, `list` and `show`, and `orca bot work list`.
 - `orca worktree rm`, only as [Finish](#finish) says.
-- Not yet seen from a bot: a send to a finished worker, a reply to a question, `worktree rm`, a merge and a release.
+- Not yet seen from a bot: a send to a finished worker, a reply to a question, `worktree rm`, a merge, a release, the model checks below, and a Carbon or Hydrogen start.
 
 Never run `worker-stop`, `worker-abandon`, `orca repo add` or `orca project setup-update`. The owner sets the worktree folder once with `--worktree-base-path`.
 
@@ -120,7 +120,7 @@ Run at most 4 workers. An arena pair counts as 2. Queue the rest.
 
 End your turn after you start workers. Never poll, watch or sleep, because a message wakes you. On every wake, before you act, compare `orca bot work list` and `orca bot item list` with the evidence folder. Pick up finished work that nobody handled.
 
-- **`[Orca: Item N is In progress but nothing is running for it: ...]`** tells you to compare again. It is not a finding.
+- **`[Orca: Item N is In progress but nothing is running for it: ...]`** means compare again, not a finding.
 - **`worker_done`** is a message, not proof. Work is done when its evidence is in the folder and the independent check passed.
 - **A question:** answer with `orca orchestration reply --id <message_id> --body-file <path>` when the task or the owner's instructions give the answer. Otherwise ask the owner.
 - **A lost worker** arrives as an `escalation` with a stop reason, or shows `exited` or `lost`. Read `liveness`, because an exited worker can still show state `ready`. If the cause has changed, retry once with a send to the same dispatch, without `--item`. This is the one exception to using a fresh worker. After a second loss, start nothing more, set the item to needs-you and report the work as lost.

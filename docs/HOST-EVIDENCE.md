@@ -160,7 +160,9 @@ Observed: the hook ran through `cmd /c` on Windows and its message reached the m
 
 ### antigravity: Start row
 
-Unobserved: the `invoke_subagent` arguments, whether that tool takes a model or an effort, and whether it lists Claude models. Also unobserved: whether `run_command` inherits a `PATH` that holds `claude` and its login, whether `agy`'s own permissions allow `python3 worker.py` in an interactive session, long `run_command` calls, background starts through `manage_task`, whether `claude -p --plugin-dir ~/.gemini/config/plugins/hstack` loads cleanly, and a coordinator that follows these rules.
+Unobserved: the `invoke_subagent` arguments, whether that tool takes a model or an effort, and whether it lists Claude models. Also unobserved: whether `run_command` inherits a `PATH` that holds `claude` and its login, whether `agy`'s own permissions allow `python3 worker.py` in an interactive session, long `run_command` calls, whether `claude -p --plugin-dir ~/.gemini/config/plugins/hstack` loads cleanly, and a coordinator that follows these rules.
+
+The table once sent `Bash` in the background to `manage_task`. On 2026-12-22, on macOS, a headless `agy` 1.6.1 worker on `gemini-4-neon-low` started a background command with `run_command` and `WaitMsBeforeAsync` 500. It reported that `manage_task` only lists, checks, feeds and stops a running command. Then nine more such runs did one background task each, three with that row, three with a corrected row and three with no row. All nine passed and none called `manage_task`, so the row is gone. An interactive session and the desktop app are unobserved here.
 
 ### antigravity: Send row
 
