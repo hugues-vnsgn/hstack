@@ -23,7 +23,7 @@ shape unchanged, and Antigravity reads each single-model line Gemini first, per
 
 Run step 1 as written. The script then applies these rules.
 
-- The agent tool, `invoke_subagent`, starts only `gemini-4-*` ids. Pass the model values its schema lists to `--agent-tool`. When the schema offers no model choice, pass `--agent-tool ""`. A `claude-*` id it lists never counts for it.
+- The agent tool, `invoke_subagent`, starts only `gemini-4-*` ids. Pass the model values its schema lists to `--agent-tool` as they are, such as `Gemini Neon (High)`. The script finds each one's id in `agy models`. When the schema offers no model choice, pass `--agent-tool ""`. A `claude-*` id it lists never counts for it.
 - `agy` starts only `gemini-4-*` ids, read from `agy models` as step 1 says. A `claude-*` id that `agy models` lists never counts.
 - The `claude CLI` route starts every `claude-*` alternative, as a `worker.py` job with `harness: claude`. It exists when `command -v claude` finds `claude`. The script never runs `claude`.
 
@@ -48,15 +48,12 @@ start workers there.
 ## What stays unverified
 
 - A `claude-*` alternative on the `claude CLI` route. `claude` lists no models without a prompt. In an Orca pane, an id that `orca agent models --agent claude --json` lists at that effort counts as verified, per [Orca agents and routes](orca-agents.md).
-- Any id that `invoke_subagent` lists. Its schema is unobserved.
 - The other hosts' alternatives, as step 4 says.
 
 Name each one in step 6.
 
 ## What was observed
 
-Only `detect.py` runs with a stub `claude` on `PATH` have exercised these rules. Unobserved:
+In headless `agy` 1.6.2, `invoke_subagent` listed Gemini models by display name and effort, and no Claude model. Unobserved:
 
-- `invoke_subagent`'s schema, whether it takes a model, and whether it lists Claude models.
-- Whether `run_command` inherits a `PATH` that holds `claude`, with its login.
 - A setup run in Antigravity that applies these rules, in the CLI or the desktop app.

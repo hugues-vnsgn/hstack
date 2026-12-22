@@ -518,6 +518,21 @@ def test_in_antigravity_the_agent_tool_starts_only_gemini_models(rig: DetectRig)
     assert runs(antigravity(rig, roles, agent_tool="opus"), "hillclimb")[1] == "claude CLI"
 
 
+def test_in_antigravity_the_agent_tool_lists_a_gemini_model_by_its_display_name(
+    rig: DetectRig,
+) -> None:
+    rig.agy()
+    roles = "bug-fix: gemini-4-neon high\nhillclimb: gemini-4-neon medium\n"
+    listed = "inherit,flash,Gemini 4 Neon (High),Gemini 4 Neon (Low),Gemini 4 Carbon (High)"
+    full = antigravity(rig, roles, agent_tool=listed)
+    assert source(full, "the agent tool")["models"] == {
+        "gemini-4-neon": ["low", "high"],
+        "gemini-4-carbon": ["high"],
+    }
+    assert runs(full, "bug-fix")[1] == "the agent tool"
+    assert runs(full, "hillclimb")[1] == "agy"
+
+
 def test_in_antigravity_orcas_claude_list_verifies_a_claude_cli_model(rig: DetectRig) -> None:
     rig.agy()
     rig.orca()
