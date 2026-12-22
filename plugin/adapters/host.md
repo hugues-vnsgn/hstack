@@ -35,7 +35,7 @@ For a native-only skill, unavailable, disabled, denied or unknown invocation sto
 the dependent step.
 If user invocation is required, give the exact native command and wait.
 Printed commands do not prove native invocation.
-An available file or a successful binding check establishes no skill permission.
+An available file establishes no skill permission.
 Read owned references only as the phase needs. Base relative paths on the owning file or mode root, never consumer cwd. Never traverse links recursively or
 invoke linked skills eagerly. For native-only skills, this rule overrides inherited sibling reads; bundled
 user-only skills keep their scoped read above.
@@ -87,7 +87,7 @@ Retain loaded guidance and reread after compaction when needed. These are owned 
 | Before this action | Read in full |
 |---|---|
 | Worker dispatch, worker execution, role selection or setup-hstack | [Workers and models](host-workers.md) |
-| Installed planning or audit commands, workflow ticks, other installed helpers, Bun bootstrap, cloud/loop/forge operations | [Workflow tools](host-workflow-tools.md) |
+| Bundled scripts, playbook rereads on a loop tick, Bun bootstrap, cloud/loop/forge operations | [Workflow tools](host-workflow-tools.md) |
 | Transcript-dependent skills, optional integrations or consumer skill placement | [Special skills](host-special-skills.md) |
 | Reading or editing Swift or Kotlin files | [Mobile language scope](host-mobile-languages.md) |
 | Reading or editing TypeScript files | [TypeScript scope](host-typescript.md) |

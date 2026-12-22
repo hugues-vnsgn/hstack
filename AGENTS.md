@@ -2,9 +2,9 @@
 
 hStack ships two parts from this repository. `factory/` is the AI Software Factory Control
 Plane, a stdlib-only Python package that releases as `factory-v*`. `plugin/` holds the
-hStack skills, which release as `v*`. `tests/` covers the factory, the plugin's seal and
-the skills' references to `hstack` commands. Branch `legacy/0.5` is frozen history and
-takes no new commits. This file holds only what the checks cannot enforce.
+hStack skills, which release as `v*`. `tests/` covers the factory and the skills'
+references to `hstack` commands. Branch `legacy/0.5` is frozen history and takes no new
+commits. This file holds only what the checks cannot enforce.
 
 ## Checks
 
@@ -14,10 +14,6 @@ it fails, fix the cause it names.
 The checks are static and prove source and wiring only. A claim about host, CLI or
 mobile behavior in docs, release notes or a PR body needs *observed* evidence from that
 host, domain and target. Write anything unobserved as a gap.
-
-End every edit under `plugin/` with `python3 -I -B scripts/seal_plugin.py`, then run the
-checks. The seal test fails a plugin edit that skips the reseal. A reseal rewrites three
-seal files, so plugin PRs merge one at a time.
 
 ## Worktrees
 

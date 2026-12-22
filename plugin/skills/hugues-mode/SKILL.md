@@ -111,7 +111,7 @@ Write short declarative sentences with no long dash and no colon as a connector.
 
 ## Playbooks
 
-Match the task to a playbook and open its steps at `playbooks/<title>.md`, with the title in kebab case. Copy its steps into the todolist tool first. Bound `read-workflow` uses `skills/hugues-mode/playbooks/<name>.md`.
+Match the task to a playbook and open its steps at `playbooks/<title>.md`, with the title in kebab case. Copy its steps into the todolist tool first.
 
 A step includes its numbered line and all continuation text. Copy the whole step.
 Mark each item when its step fires, done with an evidence pointer or `skip: <reason>`.

@@ -1,4 +1,4 @@
-# Planning, cleanup and executable helpers
+# Playbook rereads and executable helpers
 
 ## Resolve bundled commands on every host
 
@@ -18,7 +18,6 @@ consumer plans, stores and log files against that directory.
 |---|---|
 | `scripts/watch-pr/watch-pr` in babysit and shipping, including `--queued-stack` | `bun "<plugin>/skills/hugues-mode/scripts/watch-pr/watch-pr" <same arguments>` |
 | `scripts/log.sh` in show-me-your-work | `bash "<plugin>/skills/show-me-your-work/scripts/log.sh" <same arguments>` |
-| Worktree-cleanup's upstream audit script | `worktree-audit` through the installed host tools below |
 
 The same rule covers a bundled script named from its owning skill directory.
 The example `scripts/snapshot.sh` in a decision-log row is consumer evidence,
@@ -55,19 +54,19 @@ wrapper, `swift build` / `swift test` for ModuleCache, and `git` index writes in
 Keep the resolved evidence store. A `/tmp` fallback is allowed only when the final message names it.
 Run commands directly. Never use a wrapper script that runs arbitrary arguments.
 
-## Planning and audit translations
+## Reread an owned playbook
 
-For executable operands in planning and cleanup, use the installed
-[host tools](host-tools.md) and [entrypoint](host_tools.py). Translate bundled
-`git show origin/main:skills/...` reads in a filled plan and in autopilot-full/stack to
-`read-workflow` using the program's saved installed-payload binding at every tick.
-Consumer-owned trunk reads stay on consumer Git. In worktree-cleanup step 1 use
-`worktree-audit` with explicit authorized native source inputs. Unknown activity
-coverage holds candidates; the separate active/pinned-chat gate remains required.
-The supported native hosts are Claude Code, Codex and Cursor. Each provider's
-sources are read only when the owner authorizes them, and one provider's source
-is never coverage for another.
-These are mechanical operand translations, not new execution or deletion scope.
+Every loop tick rereads its playbook. Use the host's file-read tool on the absolute
+path under `<plugin>`. Inherited text that reads one with
+`git show origin/main:skills/...` means this read, and a plan that you fill in names
+the absolute path. Consumer-owned trunk reads stay on consumer Git.
+
+Record the plugin manifest's `version` when the run starts. The Antigravity and Cursor
+install paths carry no version, so an update there replaces the files under a live run.
+If the version changed or the root is gone, stop and reconcile with the operator.
+Never move a live run to another copy.
+
+## Helpers that need setup
 
 Before Bun helpers, read [helper setup](host-helper-setup.md) in full.
 The bootstrap can install dependencies.
