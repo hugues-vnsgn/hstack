@@ -162,7 +162,7 @@ All ten commands accept `--home <dir>` before or after the subcommand (default `
 
 ## Security and isolation invariants
 
-- SQLite `STRICT` WAL ledger at `~/.hstack/ledger.db` with `SCHEMA_VERSION = 4`, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `0o600` file permissions, and an atomic, one-way migration from v1, v2 and v3.
+- SQLite `STRICT` WAL ledger at `~/.hstack/ledger.db` with `SCHEMA_VERSION = 4`, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `0o600` file permissions, and an atomic, one-way migration from v1, v2 and v3 that first keeps a copy of the old ledger. [Way back after an upgrade](docs/FACTORY.md#isolation-and-safety-properties) says how to restore it.
 - Per-repo `RepoLock` at `~/.hstack/locks/<repo_id>.lock` (`0o600`, `O_NOFOLLOW | O_CLOEXEC`, `fcntl.flock(LOCK_EX | LOCK_NB)`) that fails fast on contention.
 - Cross-vendor separation enforced by `DriversConfig`, SQLite `CHECK` constraints, and insert/update triggers requiring `builder_vendor != verifier_vendor`, unless the repo sets `allow_same_vendor_verifier = true`.
 - `AgyBuilderDriver` runs with `--mode accept-edits --settings '{"permissions":{"deny":["command(*)"]}}' --disable-slash-commands` so shell commands return a tool error instead of aborting the turn.

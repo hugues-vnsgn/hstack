@@ -21,12 +21,12 @@ from rig import (
     make_rig,
     review,
 )
-from test_store import make_attempt, running
+from test_store import _create_old_ledger, copies, make_attempt, running
 
 from factory import cli, engine, sandbox
 from factory.cli import main
 from factory.engine import run_work_item
-from factory.store import acquire_repo_lock, utc_now
+from factory.store import SqliteRunStore, acquire_repo_lock, utc_now
 from factory.types import VALID_TRANSITIONS, RunRecord, RunState, WorkerBeat
 
 GOOD = ("src/app.txt", "hello world\n")
@@ -148,6 +148,27 @@ def test_status_reads_hstack_home_from_the_environment(
     assert run_cli("status") == 0
     assert capsys.readouterr().out == f"no runs under {rig.home}\n"
     assert not (rig.home / "ledger.db").exists()
+
+
+def test_the_command_that_upgrades_the_ledger_says_so_once_on_stderr(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ledger = SqliteRunStore(tmp_path.resolve() / "home")
+    _create_old_ledger(ledger, 3)
+    status = ("status", "--home", str(ledger.home))
+    for board in (("--json",), ("run0001", "--json"), ("--watch",)):
+        assert run_cli(*status, *board) == 1
+    assert "upgraded" not in capsys.readouterr().err
+    assert copies(ledger) == {}
+
+    assert run_cli(*status, "run0001") == 0
+    first = capsys.readouterr()
+    assert first.err == (
+        f"hstack: upgraded ledger {ledger.path} from schema version 3 to 4; "
+        f"the old ledger is kept at {ledger.path}.v3-backup\n"
+    )
+    assert run_cli(*status, "run0001") == 0
+    assert capsys.readouterr() == (first.out, "")
 
 
 def test_a_blocked_run_exits_one_and_names_the_blocker(

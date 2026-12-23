@@ -1,6 +1,7 @@
 import argparse
 import contextlib
 import json
+import logging
 import re
 import sys
 import time
@@ -57,11 +58,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     except SystemExit as exc:
         return exc.code if isinstance(exc.code, int) else 2
     home: Path = (args.home or default_hstack_home()).expanduser()
+    notices = logging.StreamHandler()
+    notices.setFormatter(logging.Formatter("hstack: %(message)s"))
+    logging.getLogger("factory").addHandler(notices)
     try:
         code: int = args.command(args, home)
     except _ERRORS as exc:
         print(f"hstack: {redact_secrets(str(exc))}", file=sys.stderr)
         return 1
+    finally:
+        logging.getLogger("factory").removeHandler(notices)
     return code
 
 

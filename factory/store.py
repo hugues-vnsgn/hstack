@@ -1,7 +1,10 @@
 import abc
 import contextlib
 import fcntl
+import filecmp
+import itertools
 import json
+import logging
 import math
 import os
 import re
@@ -48,6 +51,8 @@ LEDGER_FILE = "ledger.db"
 LOCKS_DIR = "locks"
 SCHEMA_VERSION = 4
 BUSY_TIMEOUT_MS = 5000
+
+_LOG = logging.getLogger(__name__)
 
 SafeOutputOutcome = Literal["safe_output_done", "safe_output_failed"]
 
@@ -977,9 +982,7 @@ class SqliteRunStore(_StoreBase):
         except (OSError, sqlite3.Error) as exc:
             raise StoreError(f"cannot create ledger {self.path}: {exc}") from exc
         finally:
-            for path in (temporary, *_sidecars(temporary)):
-                with contextlib.suppress(FileNotFoundError):
-                    path.unlink()
+            _discard(temporary)
 
     @contextlib.contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -1090,6 +1093,11 @@ def _sidecars(path: Path) -> tuple[Path, ...]:
     return tuple(path.with_name(path.name + suffix) for suffix in ("-wal", "-shm", "-journal"))
 
 
+def _discard(path: Path) -> None:
+    for leftover in (path, *_sidecars(path)):
+        leftover.unlink(missing_ok=True)
+
+
 def _present(path: Path) -> bool:
     try:
         mode = path.lstat().st_mode
@@ -1118,6 +1126,39 @@ def _rebuild(
         db.execute(f"DROP TABLE {source}")
 
 
+def _keep_copy(ledger: Path, version: int) -> Path:
+    """Copy a ledger whose write lock the caller holds, and return the copy's path."""
+    name = f"{ledger.name}.v{version}-backup"
+    temporary = ledger.with_name(f".{name}.tmp")
+    try:
+        _discard(temporary)
+        os.close(os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+        with (
+            contextlib.closing(
+                sqlite3.connect(f"{ledger.absolute().as_uri()}?mode=ro", uri=True)
+            ) as source,
+            contextlib.closing(sqlite3.connect(temporary)) as target,
+        ):
+            source.backup(target)
+        for number in itertools.count(1):
+            copy = ledger.with_name(name if number == 1 else f"{name}-{number}")
+            with contextlib.suppress(FileExistsError):
+                os.link(temporary, copy)
+                break
+            if _present(copy) and filecmp.cmp(temporary, copy, shallow=False):
+                break
+        folder = os.open(ledger.parent, os.O_RDONLY)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)
+    except (OSError, sqlite3.Error) as exc:
+        raise StoreError(f"cannot copy ledger {ledger}, so it was not upgraded: {exc}") from exc
+    finally:
+        _discard(temporary)
+    return copy
+
+
 def _migrate(db: sqlite3.Connection, path: Path) -> None:
     db.execute("PRAGMA foreign_keys = OFF")
     try:
@@ -1133,6 +1174,7 @@ def _migrate(db: sqlite3.Connection, path: Path) -> None:
                 )
             if _schema(db) != _expected_schema(version):
                 raise StoreError(f"ledger {path} does not hold the version {version} schema")
+            copy = _keep_copy(path, version)
             _rebuild(
                 db,
                 "runs",
@@ -1155,6 +1197,13 @@ def _migrate(db: sqlite3.Connection, path: Path) -> None:
             db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     finally:
         db.execute("PRAGMA foreign_keys = ON")
+    _LOG.warning(
+        "upgraded ledger %s from schema version %s to %s; the old ledger is kept at %s",
+        path,
+        version,
+        SCHEMA_VERSION,
+        copy,
+    )
 
 
 def _prepare(db: sqlite3.Connection, path: Path, *, read_only: bool) -> None:
