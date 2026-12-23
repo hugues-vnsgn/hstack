@@ -165,7 +165,7 @@ def test_happy_path_stops_at_verified_and_publishes_on_request(rig: Rig) -> None
     assert commit.startswith("hStack Control Plane <hstack-control-plane@local>\nGreet the whole")
     assert "co-authored-by" not in commit.lower()
     assert rig.setup_shas() == [record.base_sha]
-    assert rig.tier1_shas() == [record.base_sha, record.head_sha]
+    assert rig.tier1_shas() == [record.head_sha]
     assert rig.forge.gh_verbs() == ["auth token"]
     assert {token for token, _ in rig.forge.git_calls()} == {"unset", TOKEN}
     assert list(rig.origin_branches()) == ["main"]
@@ -324,16 +324,25 @@ def test_cache_dirs_and_env_reach_the_base_and_head_tier1(rig: Rig) -> None:
     assert not (cache / "_home" / ".toolhome" / "used").exists()
 
 
-def test_red_baseline_blocks_before_the_builder_runs(rig: Rig) -> None:
+def test_a_red_base_found_after_a_red_head_stops_without_a_fix_round(rig: Rig) -> None:
     rig.push_upstream("src/app.txt", "BROKEN\n", "break main")
-    builder = StubBuilder([])
+    builder = StubBuilder([edit(BAD)])
     record = run(rig, builder)
     assert record.state is S.BLOCKED_BASELINE
-    assert path_of(rig, record.run_id) == [S.INTAKE, S.BASELINE_CHECKING, S.BLOCKED_BASELINE]
+    assert path_of(rig, record.run_id) == [*TO_REVIEW[:5], S.BLOCKED_BASELINE]
     assert record.block_reason == f"Tier 1 is red on {record.base_sha}"
-    assert builder.requests == []
-    assert rig.tier1_shas() == [record.base_sha]
-    assert not Path(record.clone_path).exists()
+    assert record.fix_rounds_used == 0
+    assert len(builder.requests) == 1
+    assert rig.tier1_shas() == [record.head_sha, record.base_sha]
+
+
+def test_a_green_base_is_checked_once_however_many_heads_are_red(rig: Rig) -> None:
+    heads = [edit(("src/app.txt", f"BROKEN {n}\n")) for n in range(3)]
+    record = run(rig, StubBuilder(heads))
+    assert record.state is S.BLOCKED_CIRCUIT_BREAKER
+    assert record.block_reason == "Tier 1 is red after 2 of 2 fix rounds"
+    first, second = (git(rig.mirror, "rev-parse", f"{record.head_sha}~{n}") for n in (2, 1))
+    assert rig.tier1_shas() == [first, record.base_sha, second, record.head_sha]
 
 
 def test_failed_setup_on_base_blocks_the_baseline(rig: Rig) -> None:
@@ -380,7 +389,7 @@ def test_builder_stops_are_never_committed(
     assert path_of(rig, record.run_id) == [*TO_REVIEW[:3], state]
     assert mirror_branches(rig) == ""
     assert git(Path(record.clone_path), "rev-parse", "HEAD") == record.base_sha
-    assert rig.tier1_shas() == [record.base_sha]
+    assert rig.tier1_shas() == []
     (attempt,) = rig.store.get_attempts(record.run_id)
     assert attempt.status == attempt_status
     assert attempt.head_sha is None
@@ -583,7 +592,7 @@ def test_diff_gate_blocks_before_tier1_touches_head(
     record = run(rig, StubBuilder([edit(GOOD, change)]), verifier)
     assert record.state is S.BLOCKED_DIFF_GATE
     assert path_of(rig, record.run_id) == [*TO_REVIEW[:4], S.BLOCKED_DIFF_GATE]
-    assert rig.tier1_shas() == [record.base_sha]
+    assert rig.tier1_shas() == []
     assert verifier.requests == []
     gate = next(
         event["detail"]
@@ -644,7 +653,7 @@ def test_red_tier1_gets_a_fix_round_with_feedback(rig: Rig) -> None:
     assert "src/app.txt is BROKEN" in second.brief
     assert second.artifact_dir.name == "builder-2"
     first_head = git(rig.mirror, "rev-parse", f"{record.head_sha}^")
-    assert rig.tier1_shas() == [record.base_sha, first_head, record.head_sha]
+    assert rig.tier1_shas() == [first_head, record.base_sha, record.head_sha]
     builds = [a.head_sha for a in rig.store.get_attempts(record.run_id) if a.role == "builder"]
     assert builds == [first_head, record.head_sha]
     assert rig.setup_shas() == [record.base_sha]
@@ -2687,6 +2696,20 @@ def _setup_red_lint_base(rig: Rig) -> None:
     rig.write_repo_config(tier1_commands=(("sh", "lint.sh"), ("sh", "check.sh")))
 
 
+def test_one_fix_round_sees_every_red_command_and_can_repair_them_all(rig: Rig) -> None:
+    write(rig.upstream, "lint.sh", LINT_SH)
+    rig.push_upstream("src/lint.txt", "clean\n", "add passing lint check")
+    rig.write_repo_config(tier1_commands=(("sh", "lint.sh"), ("sh", "check.sh")))
+    builder = StubBuilder([edit(BAD, ("src/lint.txt", "UNUSED_DISABLE\n")), edit(GOOD, FIX_LINT)])
+    record = run(rig, builder, StubVerifier([review("PASS")]))
+
+    assert (record.state, record.fix_rounds_used) == (S.VERIFIED, 1)
+    fix_brief = builder.requests[1].brief
+    assert "Unused eslint-disable directive near [REDACTED]" in fix_brief
+    assert "src/app.txt is BROKEN" in fix_brief
+    assert LEAKED not in fix_brief
+
+
 def test_red_base_listed_command_verifies_when_head_is_green(rig: Rig) -> None:
     _setup_red_lint_base(rig)
     builder = StubBuilder([edit(FIX_LINT)])
@@ -2750,6 +2773,7 @@ def test_red_base_listed_command_still_red_on_head_gets_fix_round_and_never_veri
     assert "## Red base checks" in recovering_builder.requests[1].brief
     assert "## Fix round" in recovering_builder.requests[1].brief
     assert "Unused eslint-disable directive" in recovering_builder.requests[1].brief
+    assert rig.tier1_shas().count(recovered.base_sha) == 2
 
     still_red_builder = StubBuilder(
         [edit(GOOD), edit(("src/app.txt", "hello 2\n")), edit(("src/app.txt", "hello 3\n"))]
@@ -2845,7 +2869,10 @@ def test_briefs_and_baseline_event_match_the_base_release_when_nothing_is_listed
     assert record.state is S.VERIFIED
     assert _digest(builder.requests[0].brief) == BASE_BUILDER_BRIEF
     assert "## Red base checks" not in verifier.requests[0].brief
-    (baseline,) = events_of(rig, record.run_id, "gate_result", "baseline_tier1")
+    assert events_of(rig, record.run_id, "gate_result", "baseline_tier1") == []
+
+    fixed = run(rig, StubBuilder([edit(BAD), edit(GOOD)]), StubVerifier([review("PASS")]))
+    (baseline,) = events_of(rig, fixed.run_id, "gate_result", "baseline_tier1")
     assert set(baseline["detail"]) == {"gate", "passed", "summary"}
 
 

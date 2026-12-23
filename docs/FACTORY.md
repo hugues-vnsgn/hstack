@@ -90,6 +90,12 @@ If `base_branch` is omitted, the Control Plane uses `default_base_branch` from t
 
 When a test command fails and its output names a failed test file, Tier 1 runs the same command once more, unchanged, and the second result decides. A second problem in that command, such as low coverage or a lint step in `npm test`, still fails Tier 1. The rerun has the same sandbox, environment and timeout. The test commands are `npm test`, `npm run test`, `npm run test:*`, `tsx --test`, `node --test`, `pytest`, `python -m pytest`, `gradlew` and `gradle`. Any other command gets no rerun, and neither does a command that timed out.
 
+Tier 1 runs every command even after one fails, and its report shows each failure, so one fix round can repair them all. A command that times out ends Tier 1, also when it is the rerun. A green Tier 1 takes as long as before. A red one takes longer, on the base too.
+
+For each failed command, the report keeps the last 2,000 characters of stdout and the last 2,000 of stderr, each under its own label, with secrets redacted before the cut. A rerun line names at most 10 failed test files and counts the rest. So the output in a report never passes 4,000 characters per configured command. The [red base](#fix-a-red-base) text is different: it still keeps the last 2,000 characters of both streams together, so long stderr can push the failing test's name out of it.
+
+Observed on 2026-12-23 on macOS with Rust 1.100, by calling `run_tier1` on a small workspace under the real Tier 1 profile. One report showed a `cargo fmt` diff, a `cargo clippy` error, and the name and assertion of a failing `cargo test` that also wrote 7,053 characters to stderr. Unobserved: a full `hstack run` where a live builder repairs several failures in one fix round.
+
 ### Review with the builder's vendor
 
 When only one vendor's models are available, a repo can let the builder's vendor review its own work. Set `allow_same_vendor_verifier = true`, and give the verifier one effort step more than the builder:
@@ -129,7 +135,7 @@ A private path is one of these:
 - A path in the hStack home.
 - A path in a system temporary folder: `/tmp`, `/private/tmp`, `/var/folders`, `/private/var/folders` or the value of `TMPDIR`.
 
-Repo paths such as `src/cli.ts`, globs such as `**/home/page*.tsx`, `http` and `https` URLs, and words such as `/homepage` pass. So does a bare `/tmp` or `~/`, because it names nothing private. An app route such as `/home/settings` looks the same as a home folder and is refused. Write it without the first slash. An import such as `~/components/button` is refused too. One limit: a path in bold or italic that ends with a slash or uses underscores, as in `**/Users/<name>/notes/**` or `_/Users/<name>/notes_`, passes unseen, because it looks like a glob or a repo path.
+Repo paths such as `src/cli.ts`, globs such as `**/home/page*.tsx`, `http` and `https` URLs, and words such as `/homepage` pass. So does a bare `/tmp` or `~/`, because it names nothing private. An app route such as `/home/settings` looks the same as a home folder and is refused. Write it without the first slash. An import such as `~/components/button` is refused too. After an `@`, `@/home/page` and `@/root/layout` pass as import aliases unless they point into your own home folder, but `@/Users/<name>` and `@/tmp/<path>` are refused. After a placeholder, as in `<repo>/tmp/x`, a path passes unless it is in your own home folder. An HTML tag such as `<br>`, or any name with its own closing tag, is not a placeholder. One limit: a path in bold or italic that ends with a slash or uses underscores, as in `**/Users/<name>/notes/**` or `_/Users/<name>/notes_`, passes unseen, because it looks like a glob or a repo path.
 
 The rest of the PR draft comes from the run, not from the spec: verifier findings, an override reason and Tier 1 text. The Control Plane replaces a private path there with `[path]`. The local ledger and the attempt files keep the original text.
 
@@ -137,7 +143,16 @@ The rest of the PR draft comes from the run, not from the spec: verifier finding
 
 ### Fix a red base
 
-A Tier 1 failure on the base stops a run at `BLOCKED_BASELINE`. To run a work item that turns a red Tier 1 command green, list that command in `allowed_failing_base_commands`:
+`hstack run` starts the builder without running Tier 1 on the base. The first time Tier 1 is red on a head, it runs once on `base_sha` before any fix round. A red base stops the run at `BLOCKED_BASELINE` and uses no fix round. A green base starts the fix round, and later red heads do not check the base again. A red holdout set or a failed review does not check it either.
+
+- **Cost.** On a red base, one builder attempt is spent before the run stops. A builder attempt that ends the run first, for example with no diff, hides the red base.
+- **A red base can go unseen.** When a head is green, nothing checks the base. A change that also repairs a red base can then reach `VERIFIED`, and neither the verifier nor the PR draft says that the base was red.
+- **Leftovers count.** The base check now runs after builder code. A server or System V object that a head left behind can turn a green base red, which stops the run.
+- **Resume.** If the engine stops during the base check, `hstack resume` keeps the recorded red head and runs only the base check again. A run that an older `hstack` started keeps its recorded base check.
+- **Observed.** On 2026-12-23 on macOS, scripted-builder runs on a toy repo in the real Tier 1 sandbox were killed after each ledger write and resumed. Each run on a red base ended in `BLOCKED_BASELINE` with no fix round, and each run on a green base ended in `VERIFIED`. Runs started by the older code and resumed by the new code ended the same way.
+- **Unobserved.** The new order with a live builder, and the time it saves on a real repo.
+
+To run a work item that turns a red Tier 1 command green, list that command in `allowed_failing_base_commands`. The builder's brief needs the output of that command, so Tier 1 then runs on the base before the builder starts:
 
 ```markdown
 ---
@@ -154,8 +169,8 @@ Fix the type errors that make `npm run typecheck` fail on `main`.
 - If an entry matches no configured Tier 1 command, `hstack run` and `hstack resume` fail closed. They raise `EngineError` with the entry's name before any worker starts.
 - On `base_sha`, a listed command may pass or fail. A listed failure gets no flake rerun and does not stop the baseline, so every later command still runs. Every unlisted command must still pass.
 - When a listed command fails on `base_sha`, the `baseline_tier1` gate event records it under `allowed_failures` with its redacted output tail. The builder brief and the verifier brief name the command and show that tail under `## Red base checks`. The PR draft `## Verification` section names the red base commands and states that every Tier 1 command passed on the head.
-- With nothing listed, the briefs, the PR draft, and the `baseline_tier1` gate event are unchanged.
-- `hstack resume` and the owner's `hstack override-verifier` reload the recorded base failures from the `baseline_tier1` gate event for a run past the baseline. They never rerun baseline Tier 1.
+- With nothing listed, the briefs and the PR draft carry no base section, and the run records a `baseline_tier1` gate event only when a red head made it check the base.
+- For a run with listed commands that is past the baseline, `hstack resume` and the owner's `hstack override-verifier` reload the recorded base failures from the `baseline_tier1` gate event. They do not rerun Tier 1 on the base.
 - The list applies only to `base_sha`. On every builder head, Tier 1 is unchanged. Every configured command must pass, flake reruns included. A head that is still red gets a fix round or stops at the circuit breaker.
 - `hstack ingest gh` writes fixed frontmatter, so an issue can never set `allowed_failing_base_commands` or `allowed_protected_paths`.
 
@@ -276,7 +291,7 @@ Only `BLOCKED_BUILDER_QUOTA` and `BLOCKED_VERIFIER_UNAVAILABLE` have a way out. 
 
 | State | What it means | Where to look | Next step |
 |---|---|---|---|
-| `BLOCKED_BASELINE` | `[setup]` failed on the base, or a Tier 1 command was red on `base_sha`. No builder ran. | The blocker. The run has no attempts. | Final. If `[setup]` failed, fix that command. If Tier 1 was red, make it green on the base branch, or use [Fix a red base](#fix-a-red-base). Then `hstack run <spec.md>`. |
+| `BLOCKED_BASELINE` | `[setup]` failed on the base, or a Tier 1 command was red on `base_sha`. The builder already ran once or more, unless `[setup]` failed or the spec lists `allowed_failing_base_commands`. | The blocker names the base commit. | Final. If `[setup]` failed, fix that command. If Tier 1 was red, make it green on the base branch, or use [Fix a red base](#fix-a-red-base). Then `hstack run <spec.md>`. |
 | `BLOCKED_BUILDER_QUOTA` | The builder reported its quota exhausted or its turn blocked. | The blocker and the builder attempt. | `hstack resume <run_id>`. Resume moves the run back to `EXECUTING` and starts the builder again. |
 | `BLOCKED_DIFF_GATE` | The builder's diff broke a Diff Gate rule, such as an edit to a protected path. | The blocker lists each rule and path. Read the builder attempts. | Final. Narrow the work item. For a protected-path rule, you can instead list an intended path in `allowed_protected_paths`. A lockfile change always fails. Then `hstack run <spec.md>`. |
 | `BLOCKED_CIRCUIT_BREAKER` | The builder hit its budget or timed out, a fix round made no new commit, Tier 1 or a holdout set or Tier 3 stayed red after `max_fix_rounds`, or the head shadowed a holdout path. | The blocker and every attempt. | Final. Split or clarify the work item, or raise `[budgets]` in the repo config if the builder ran out of budget or time, then `hstack run <spec.md>`. |
@@ -296,7 +311,7 @@ All ten commands accept `--home <dir>` before or after the subcommand (default `
 
 - `hstack ingest gh <repo_id> <issue_number> [--refresh]` resolves `<owner>/<repo>` from the configured repo's `origin` remote, fetches the issue once with `gh api`, checks the fail-closed intake trust gate (trusted author, `open` state, not a pull request, valid single-line round-trippable title, non-empty body up to 64 KiB UTF-8, and no NUL or disallowed C0 control characters), refuses a [private path](#keep-private-paths-out-of-the-spec) in the title or the first paragraph, writes `<hstack_home>/specs/<repo_id>/gh-<n>-<slug>.md` atomically, and prints the absolute spec path. Identical existing bytes exit 0 without rewriting. Changed bytes refuse unless `--refresh` is set. If the issue was retitled and `specs/<repo_id>/` already holds another `gh-<n>.md` or `gh-<n>-*.md` spec, the command names that file and refuses, even with `--refresh`. Delete the old spec first.
 - `hstack doctor [--repo <repo_id>]` checks repo configs, required CLIs (`claude` and/or `agy` depending on configured drivers, or both when no repo config is present), `agy` per-vendor quota groups, `gh auth token --user <forge_account>`, macOS `sandbox-exec` default-deny enforcement, and WAL SQLite ledger health.
-- `hstack run <spec.md>` runs the local pipeline (`INTAKE -> BASELINE_CHECKING -> EXECUTING -> DIFF_GATE -> TIER1_CHECKING -> TIER3_REVIEWING -> VERIFIED`) inside a fresh clone and sandboxed depth-1 checkout. It stops locally at `VERIFIED` and never pushes.
+- `hstack run <spec.md>` runs the local pipeline (`INTAKE -> BASELINE_CHECKING -> EXECUTING -> DIFF_GATE -> TIER1_CHECKING -> TIER3_REVIEWING -> VERIFIED`) inside a fresh clone and sandboxed depth-1 checkout. `BASELINE_CHECKING` runs `[setup]`, and Tier 1 runs on the base only [when its answer matters](#fix-a-red-base). It stops locally at `VERIFIED` and never pushes.
 - `hstack status [<run_id>]` lists runs newest-first or prints one run's state, head SHA, PR link, attempts, draft title, and next command. `--json` and `--watch` show the [Factory Board](#factory-board) instead. Existing M1 `runs/*/status.json` files auto-import idempotently into `~/.hstack/ledger.db`.
 - `hstack publish <run_id> --sha <head_sha>` verifies preconditions, refuses a draft or a commit message that holds a [private path](#keep-private-paths-out-of-the-spec), brackets `git push` and `gh pr create` with persisted `pending_action` intents, and transitions `VERIFIED -> PR_OPENED`.
 - `hstack resume <run_id>` reaps any orphaned worker process group, reconciles pending `push`, `pr_create`, or `pr_merge` actions against GitHub (`git ls-remote`, `gh pr list --state=all`, `gh pr view`), reconciles `PR_OPENED` drift, merges, or closes, and resumes quota-blocked, verifier-unavailable, or mid-run crashed states.

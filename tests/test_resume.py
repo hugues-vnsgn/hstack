@@ -21,6 +21,7 @@ from rig import (
     review,
 )
 
+from factory import engine
 from factory.cli import main
 from factory.drivers import BuilderRequest
 from factory.engine import (
@@ -35,6 +36,7 @@ from factory.types import BuilderResult, MergeResult, RunRecord, RunState
 
 S = RunState
 GOOD = ("src/app.txt", "hello world\n")
+BAD = ("src/app.txt", "hello BROKEN world\n")
 PARTIAL = "src/app.txt.tmp.4242"
 GROUPS = [{"name": "Gemini Models", "buckets": [{"id": "g", "remaining_fraction": 0.5}]}]
 USAGE = json.dumps({"command": {"data": {"groups": GROUPS}}})
@@ -220,6 +222,75 @@ def test_a_control_plane_killed_mid_build_resumes_on_a_clean_clone(
     assert not record.exists()
     attempts = [(a.role, a.status) for a in rig.store.get_attempts(run_id)]
     assert attempts == [("builder", "failed"), ("builder", "done"), ("verifier", "done")]
+
+
+def stopped_before_tier1(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> RunRecord:
+    def stop(*args: Any, **kwargs: Any) -> None:
+        raise SystemExit(137)
+
+    with monkeypatch.context() as patched, pytest.raises(SystemExit):
+        patched.setattr(engine, "run_tier1", stop)
+        run(rig, StubBuilder([edit(BAD)]))
+    (record,) = rig.store.list_runs()
+    assert (record.state, rig.tier1_shas()) == (S.TIER1_CHECKING, [])
+    return record
+
+
+@pytest.mark.parametrize("base", ["red", "green"])
+def test_a_kill_during_the_late_base_check_resumes_at_the_base_check(
+    rig: Rig, orphans: list[int], monkeypatch: pytest.MonkeyPatch, base: str
+) -> None:
+    hold, held = rig.tmp / "hold", rig.tmp / "held.pid"
+    red = "echo base is red >&2; exit 1" if base == "red" else ":"
+    check = f"""if ! grep -q world src/app.txt; then
+  if [ -f '{hold}' ]; then echo $$ > '{held}.tmp'; mv '{held}.tmp' '{held}'; sleep 300; fi
+  {red}
+fi
+"""
+    rig.push_upstream("check.sh", check + (rig.upstream / "check.sh").read_text(), "slow base")
+    record = stopped_before_tier1(rig, monkeypatch)
+    head = str(record.head_sha)
+    hold.touch()
+    proc = control_plane(rig, "resume", record.run_id)
+    wait_for(held.exists, proc)
+    orphans.append(int(held.read_text()))
+    kill(proc)
+    hold.unlink()
+
+    crashed = rig.store.get_run(record.run_id)
+    assert (crashed.state, crashed.fix_rounds_used) == (S.TIER1_CHECKING, 0)
+    assert rig.tier1_shas() == [head, record.base_sha]
+
+    builder = StubBuilder([edit(GOOD)])
+    resumed = resume(rig, record.run_id, builder)
+
+    assert rig.tier1_shas()[2] == record.base_sha
+    if base == "red":
+        assert (resumed.state, resumed.fix_rounds_used) == (S.BLOCKED_BASELINE, 0)
+        assert resumed.block_reason == f"Tier 1 is red on {record.base_sha}"
+        assert builder.requests == []
+        assert len(rig.tier1_shas()) == 3
+    else:
+        assert (resumed.state, resumed.fix_rounds_used) == (S.VERIFIED, 1)
+        assert "src/app.txt is BROKEN" in builder.requests[0].brief
+        assert rig.tier1_shas()[3:] == [resumed.head_sha]
+
+
+def test_resume_trusts_the_base_check_an_older_version_ran_before_the_builder(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record = stopped_before_tier1(rig, monkeypatch)
+    rig.store.record_event(
+        record.run_id,
+        "gate_result",
+        head_sha=record.base_sha,
+        detail={"gate": "baseline_tier1", "passed": True, "summary": "Tier 1 PASS"},
+    )
+
+    resumed = resume(rig, record.run_id, StubBuilder([edit(GOOD)]))
+
+    assert (resumed.state, resumed.fix_rounds_used) == (S.VERIFIED, 1)
+    assert rig.tier1_shas() == [record.head_sha, resumed.head_sha]
 
 
 def test_close_waits_for_a_live_engine_then_kills_the_worker_a_dead_one_left(
