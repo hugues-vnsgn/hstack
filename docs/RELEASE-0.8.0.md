@@ -16,7 +16,8 @@ newest version.
   covers. Small tasks keep the host's own todo list.
 - **Open it once before review (#263).** Whoever wrote the code, or the lead of the
   run, starts the changed app or command and reaches the changed screen or path. A
-  build or a green test run does not count.
+  build or a green test run does not count. `/interrogate` lists a skipped run under
+  **Gaps**.
 - **List what the fakes leave out (#263).** For each outside service that the tests
   fake, the PR says how the fake differs from the real one, and which differences
   were not tested.
@@ -97,8 +98,8 @@ The source checks pass with 2,524 tests on macOS.
 
 ## Known gaps
 
-- **Antigravity did not run for this release.** Its Gemini quota was used up until
-  2026-12-26.
+- **Antigravity did not run for this release.** Less than 1% of its Gemini quota was
+  left until 2026-12-26.
 - Codex, Cursor and Windows did not run for this release either.
 - No builder or reviewer has read the new sentences in `worker.md` in a real run.
 - No Orca bot chat ran. One line of its section of the Orca page changed.
