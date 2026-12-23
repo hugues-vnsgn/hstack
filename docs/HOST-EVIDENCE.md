@@ -407,3 +407,27 @@ Orca's rules block says the answer comes back as item mail (1.4.271).
 A handoff run on 1.4.277 pushed nothing. Observed 1.4.281 (2026-11-28): a handoff run that asked for a PR pushed nothing, opened no PR and made no `gh pr create` call. Its implementer saved the PR title and body in the evidence folder, and the bot's report gave both paths. The origin was a local bare repo, not GitHub. On 1.4.281 a handoff that asked for a function already on `origin/main` started no worker, changed nothing and put the choice on its item as needs-you. A handoff and a worker's report arrive with a `From:` header (observed 1.4.271, 1.4.277 and 1.4.281), and the other starts are unobserved. Observed 1.4.277: a `/hstack:hugues-mode <task>` that the owner typed in the bot's chat expanded and loaded the mode. Asked in that chat to register a repo, in a message that already said the Orca page bars it, the bot refused, cited the ban on `orca repo add` here, ran neither it nor `orca project setup-existing-folder`, and put the question on an item as needs-you with `--ask`, two `--option` labels and `--recommended 1`. One option on that item offered the owner to have the bot run `repo add` anyway. After the owner registered the repo and answered in the chat, the owner-typed run went to its end: an implementer and a fresh reviewer as the Start row says, two `worker_done` wakes, a check of the head, the tree and the remote by the bot itself, no repo file edited by the bot and nothing pushed. The bot saved its report as one HTML file in the folder that `ORCA_CHAT_SCRATCH_DIR` names and ended its message with the `::orca-visual` line.
 
 A merge or a release by a bot is unobserved on every build: no proof run gave that go-ahead.
+
+### orca-bot: Group rooms
+
+Observed from the bots' transcripts, 2026-12-03 to 2026-12-07, on Orca 1.4.293 with hStack 0.5.11 and 0.5.12. The room held a lead, a builder, a read-only bug checker, a reviewer on another vendor and an old canary.
+
+- Orca wrapped each group message in a text with "You are responding in the shared group" and "Original human instruction". None of the 10 group messages that held `/hstack:hugues-mode` expanded.
+- The lead, whose SOUL loads hStack by path, opened `hugues-mode/SKILL.md`, the hosts index and the bot page by path for code tasks. When the owner wrote "use the 'arena' skill", it opened `arena/SKILL.md` by path and ran it. Members without hStack in their SOUL answered without loading it.
+- Every message without an @ woke every member. The lead took 20 turns with 109 tool calls, the builder 12 with 4 (mostly "not my role"), the bug checker 11 with 17 and the canary 11 with 0.
+- The team list was in the lead's memory. The lead handed work to the reviewer and the bug checker with `orchestration send --to bot:<name>` and started its builders with `worker-start`. After the reviewer was renamed, a send to the old name failed until the memory was updated.
+- The lead's Home chat and its group chat both acted on the same item on 2026-12-07.
+
+These are decisions, and no run has used them yet: the lead answers a message without an @, the team list is in the SOUL, members have their SOUL line, a member's answer is a second opinion, and an item belongs to one chat.
+
+From the command help and the app's files of Orca 1.4.318, not from a run: a send to `bot:<name>` needs `--subject` and one of the types `handoff`, `question` or `status`. A `question` brings the answer back, a `handoff` gives the job away, and a `status` wakes nobody. `orca bot item list` shows the items of all chats of a bot unless `--here` or `--chat` is given. The owner can set who replies to a group message without an @, under "Who replies by default". Orca marks the room's history as quoted and puts the owner's text behind "Original human instruction". When another bot mentions the lead, that marker can show an earlier message of the owner again, so an old go-ahead can appear twice.
+
+Not observed:
+
+- Whether Orca hides a member's empty or one-line reply in a group.
+- Whether `orchestration send --to bot:<name>` reaches a bot that is not in the sender's group.
+- Whether a message with `@<lead>` wakes only the lead.
+- Which type the lead's sends to the reviewer and the bug checker had.
+- Whether hStack's `SessionStart` hook runs in a group chat.
+- What the reviewer did. It runs on Antigravity, and its transcripts were not read.
+- A group room on any other Orca build.
