@@ -38,6 +38,7 @@ Use the repo's installed browser tooling when possible. If the repo already has 
 import { chromium } from "playwright";
 
 const browser = await chromium.launch();
+// If the backend may be live, install the write guard here. See Live Backend.
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 await page.goto("http://127.0.0.1:<port>");
 await page.getByRole("button", { name: /submit/i }).click();
@@ -78,6 +79,36 @@ await browser.close();
 
 Replace `<app-root-selector>` with a stable marker from the current repo, such as a root app node, landmark, or product-specific `data-*` attribute.
 
+## Live Backend
+
+A local page can talk to a live backend. If this one does, or you cannot tell, follow these rules:
+
+- Every request that is not GET, HEAD or OPTIONS is a write until the server code proves otherwise. A name or a label is no proof.
+- A yes given in advance names each write by exact method and path, including the login request. A table that calls a write safe by inference is no yes. For GraphQL, RPC or a socket, one address carries every operation, so say so when you ask.
+- Install the write guard before the first navigation. It logs each write it sees and aborts those without a yes, in every context and page of the browser, also ones you open later. Use Chromium, because no other browser was tried.
+
+```javascript
+import guardWrites from "<skill dir>/scripts/guard-writes.cjs"; // <skill dir> holds this file
+
+const guard = await guardWrites(browser); // or a context or a page
+guard.allow("POST https://api.example.com/session"); // the full URL with its query, or "WS <socket URL>"
+console.log(guard.log);
+```
+
+A yes that comes mid-run is one more `guard.allow(...)`, and the log keeps its lines.
+
+**In Playwright MCP,** copy the file into the workspace, because MCP refuses files outside it. Call `browser_run_code_unsafe` with `filename` set to the copy before `browser_navigate`, then delete the copy. Later calls use `async (page) => page.context().writeGuard.allow("...")` and `async (page) => page.context().writeGuard.log`. Closing the browser drops the guard and its log, so read the log first and install the guard again. If your browser tool cannot run Playwright code, as in Chrome DevTools MCP, use your own Playwright script.
+
+**Read the log like this:**
+
+- `BLOCKED`: the browser confirmed that the write was stopped.
+- `ALLOWED`: it had a yes, and the guard let it through.
+- `MAYBE SENT`: the guard cannot know, so treat it as sent. This happens to the target of a redirect, to a request that a later `route()` handler took without `fallback()`, and to one still held when its page closed. Wait a second before you leave or close a page, so that its lines change to `BLOCKED`. A write sent just before a close can go out, even without a line.
+
+**The guard is blind to some writes,** and this list may be incomplete: a GET that writes, a socket from a worker, your own calls such as `context.request` or `curl`, a tab that was open before the guard, and an old service worker in a saved profile when the app opens a popup. If a tab is already open on the app, ask the user before you touch it. The guard also turns off service workers, shared workers, WebTransport and handlers that run as a page hides or unloads. It logs nothing for them, and you cannot check such a feature under it. It sends beacons and keepalive requests as plain fetches, so one sent as the page leaves can be lost even with a yes.
+
+**In the final status,** never write "no data was written". List every log line with its verdict, or write "the guard saw no write". Then name each blind spot that the app's source does not rule out. Replace a token or other secret in a URL with `***`. Without a guard, say that writes were not checked.
+
 ## Interaction Loop
 
 1. Capture a page snapshot or screenshot before acting.
@@ -110,7 +141,7 @@ When multiple app windows/tabs share a debug port:
 - Do not rely on stale element references after navigation or structural changes.
 - Avoid coordinate clicks unless a fresh screenshot was captured immediately before the click.
 - Keep test data local and disposable.
-- Before any action that may write to the server (save, submit, delete, approve, or typing into an existing record), stop and get a yes from the user, or from the coordinator if you are a worker.
+- Before any action that may write to the server (save, submit, delete, approve, or typing into an existing record), stop and get a yes from the user, or from the coordinator if you are a worker. [Live Backend](#live-backend) says what counts as a write and as a yes.
 - To log in, read credentials from the project's secret file (for example `.env`) without asking. Fill the form with code that never prints, returns or logs them, and never put them in tool arguments. If no secret file exists, ask the user to log in in the browser, then continue.
 - Do not store screenshots or heap snapshots from privacy-sensitive workspaces unless the user explicitly agrees.
 - Do not hard-code selectors, ports, or script paths from another repository. Discover the current repo's local app markers.
