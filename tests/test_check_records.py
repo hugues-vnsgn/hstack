@@ -3,6 +3,8 @@
 import re
 import subprocess
 import sys
+import textwrap
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -224,9 +226,8 @@ def test_the_words_of_a_playbook_step_are_not_its_ending(
     playbook.write_text(f"1. {step}\n", encoding="utf-8")
     checklist(folder, f"- [{mark}] 1. {step}")
     assert places(refused(folder, "--playbook", playbook)) == ["checklist.md:2"]
-    for copied in (step, "Run it."):
-        checklist(folder, f"- [{mark}] 1. {copied} {own}")
-        accepted(folder, "--playbook", playbook)
+    checklist(folder, f"- [{mark}] 1. {step} {own}")
+    accepted(folder, "--playbook", playbook)
 
 
 @pytest.mark.parametrize("numbers", [[1, 3, 4], [1, 1, 2], [1, 2, 2]])
@@ -285,20 +286,99 @@ def whole_steps(playbook: Path) -> list[str]:
     return [step.rstrip() for step in WHOLE_STEP.findall(playbook.read_text(encoding="utf-8"))]
 
 
+def rewrapped(step: str) -> str:
+    """The step as an agent may lay it out: other breaks, other indentation, ticked list items."""
+    lines = []
+    for line in step.split("\n"):
+        text = re.sub(r"^(\s+[-*]) ", r"\1 [x] ", line).strip()
+        lines += textwrap.wrap(text, 60, break_long_words=False, break_on_hyphens=False)
+    return "\n      ".join(lines)
+
+
+def without_a_middle_sentence(step: str) -> str:
+    sentences = re.split(r"(?<=[.?!])(\s+)", step)
+    middle = len(sentences) // 4 * 2
+    return "".join(sentences[:middle] + sentences[middle + 2 :]) if len(sentences) >= 5 else step
+
+
+def with_a_changed_word(step: str) -> str:
+    words = re.split(r"(\s+)", step)
+    words[(len(words) + 1) // 4 * 2] = "CHANGED"
+    return "".join(words)
+
+
+def without_the_last_line(step: str) -> str:
+    """A step of one line loses its last word instead."""
+    return step.rpartition("\n")[0].rstrip() or step.rpartition(" ")[0]
+
+
 def feature(**changed: str) -> list[str]:
     steps = whole_steps(FEATURE)
     items = {f"s{n}": f"- [x] {step} evidence: a.log" for n, step in enumerate(steps, 1)}
     return list((items | changed).values())
 
 
-@pytest.mark.parametrize(
+SHIPPED = pytest.mark.parametrize(
     "playbook",
     [path for path in sorted(PLAYBOOKS.glob("*.md")) if whole_steps(path)],
     ids=lambda path: path.stem,
 )
+
+
+@SHIPPED
 def test_the_copied_steps_of_a_shipped_playbook_pass(folder: Path, playbook: Path) -> None:
     checklist(folder, *(f"- [x] {step} evidence: a.log" for step in whole_steps(playbook)))
     accepted(folder, "--final", "--playbook", playbook)
+
+
+@SHIPPED
+def test_a_whole_copy_with_another_layout_passes(folder: Path, playbook: Path) -> None:
+    own = "My own words.\n  evidence: a.log"
+    checklist(folder, *(f"- [x] {rewrapped(step)} {own}" for step in whole_steps(playbook)))
+    accepted(folder, "--final", "--playbook", playbook)
+
+
+@SHIPPED
+@pytest.mark.parametrize(
+    "damage", [without_a_middle_sentence, with_a_changed_word, without_the_last_line]
+)
+def test_each_shipped_step_that_is_cut_or_changed_is_refused(
+    folder: Path, playbook: Path, damage: Callable[[str], str]
+) -> None:
+    steps = whole_steps(playbook)
+    copies = [damage(step) for step in steps]
+    damaged = [n for n, step in enumerate(steps) if copies[n] != step]
+    checklist(folder, *(f"- [x] {copy} evidence: a.log" for copy in copies))
+    problems = refused(folder, "--playbook", playbook)
+    assert [re.findall(r": step ([0-9]+) ", problem) for problem in problems] == [
+        [str(n + 1)] for n in damaged
+    ]
+
+
+def test_a_refused_step_shows_where_it_first_differs(folder: Path) -> None:
+    playbook = folder / "playbook.md"
+    playbook.write_text("1. Run it. Read the whole log.\n   Then stop.\n", encoding="utf-8")
+    for copied, before, wanted, found in [
+        ("Run it.", "Run it.", "Read the whole log. Then stop.", "evidence: a.log"),
+        ("Run it. Read the log. Then stop.", "Read the", "whole log. Then stop.", "log. Then"),
+        ("Do it.", "at its start", "Run it. Read the whole log.", "Do it. evidence: a.log"),
+    ]:
+        checklist(folder, f"- [x] 1. {copied} evidence: a.log")
+        [problem] = refused(folder, "--playbook", playbook)
+        assert problem.startswith("checklist.md:2: step 1 ")
+        assert all(words in problem for words in (before, wanted, found)), problem
+        assert "Copy the whole step" in problem
+    checklist(folder, "- [ ] 1. Run it.")
+    assert "Read the whole log." in refused(folder, "--playbook", playbook)[0]
+
+
+def test_a_playbook_may_hold_boxes_in_a_step(folder: Path) -> None:
+    playbook = folder / "playbook.md"
+    playbook.write_text("1. List them:\n   - [ ] First.\n   - [ ] Second.\n", encoding="utf-8")
+    checklist(folder, "- [x] 1. List them:\n   - [x] First.\n   - Second. evidence: a.log")
+    accepted(folder, "--final", "--playbook", playbook)
+    checklist(folder, "- [x] 1. List them:\n   - [x] First.\n   evidence: a.log")
+    assert places(refused(folder, "--playbook", playbook)) == ["checklist.md:2"]
 
 
 def test_extra_steps_after_the_playbook_pass(folder: Path) -> None:
