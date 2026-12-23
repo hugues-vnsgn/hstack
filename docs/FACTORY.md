@@ -217,6 +217,21 @@ On 2026-12-21 a full `hstack run` on a private Kotlin Multiplatform and Android 
 
 Unobserved: `hstack resume` on a Gradle repo, and a repo that compiles Kotlin in the Kotlin daemon rather than in-process.
 
+### PostgreSQL in Tier 1
+
+PostgreSQL needs System V shared memory and semaphores. A Tier 1 command that starts its own server needs two `sandbox_allow` entries:
+
+```toml
+sandbox_allow = ["localhost", "sysv_ipc"]
+```
+
+`sysv_ipc` adds exactly `(allow ipc-sysv-shm)` and `(allow ipc-sysv-sem)` to the profile. `localhost` lets the server listen on `127.0.0.1`. Create the data directory under `$TMPDIR`, and stop the server inside the same command. The entry has two costs:
+
+- **It is a cross-run covert channel.** System V objects belong to your user account, not to a run. A Tier 1 command can read, change or remove the segments and semaphores of another run, and of a PostgreSQL server that you run yourself.
+- **A killed PostgreSQL leaves its objects behind.** A server that ends without a clean stop, for example when Tier 1 times out, leaves its segment and semaphores until you remove them or restart the Mac. macOS allows only a small number of segments. List them with `ipcs -a` and remove yours with `ipcrm -m <id>` and `ipcrm -s <id>`. Check the owner and the creation time first, because your own server is in the same list.
+
+Observed on 2026-12-23 on macOS with PostgreSQL 18.7 from Homebrew, under the rendered Tier 1 profile. With both entries, `initdb` passed, and the server started, answered a query and stopped. Without `sysv_ipc`, `initdb` failed at `shmget` with `Operation not permitted`, and the refused call still left one empty segment. A server killed with `kill -9` left one segment and 11 semaphore sets. Unobserved: a full `hstack run` on a repo whose tests start PostgreSQL.
+
 ## Holdout suites
 
 A holdout set is a behavioral test suite the owner writes and no Execution Worker can read. It stops a builder from fitting its code to the tests it can see. A spec opts in with `holdouts: [<name>, ...]`, a list of lowercase slugs. Without the key, briefs, PR drafts and gate events are byte for byte what they were before holdouts existed. `hstack ingest gh` writes a fixed frontmatter and never sets the key.
@@ -247,7 +262,7 @@ commands = [["python3", "-m", "pytest", "-q", "tests/hidden"]]
 Holdout commands run builder code next to the holdout files, so these gaps remain:
 
 - **Harness files.** A builder that rewrites the test harness can fake a pass. List harness files such as `conftest.py`, `pytest.ini` and other test runner configs in `protected_paths`.
-- **Cross-run covert channels.** Code that runs during a holdout command can read the overlaid files. It can stash them where a later Tier 1 run of builder code fetches them and prints them into fix-round feedback. Three channels stay open. POSIX shared memory is one, because every Tier 1 profile allows `ipc-posix-shm*`. `/private/tmp` is another when the repo sets `private_tmp_write`. Loopback is the third when the repo sets `localhost`: it reaches any listener that runs at the same time, such as a Tier 1 command in another repo's run. A background child can no longer carry data from one command to a later one, because the Control Plane kills each command's process group when the command exits. A child that calls `setsid` to leave its group still can.
+- **Cross-run covert channels.** Code that runs during a holdout command can read the overlaid files. It can stash them where a later Tier 1 run of builder code fetches them and prints them into fix-round feedback. Four channels stay open. POSIX shared memory is one, because every Tier 1 profile allows `ipc-posix-shm*`. `/private/tmp` is another when the repo sets `private_tmp_write`. System V shared memory and semaphores are the third when the repo sets `sysv_ipc`: they outlive the command that made them. Loopback is the fourth when the repo sets `localhost`: it reaches any listener that runs at the same time, such as a Tier 1 command in another repo's run. A background child can no longer carry data from one command to a later one, because the Control Plane kills each command's process group when the command exits. A child that calls `setsid` to leave its group still can.
 - **Observed.** On 2026-12-21, a holdout set ran live on a public Node/TypeScript repo with both builder drivers, `agy` and `claude`. Each builder was denied a read of the set twice, by its own permission layer and by the kernel sandbox (a `file-read-metadata` deny on the holdouts root). The set ran in Tier 1 after `tier1_commands` and passed, and its marker reached no artifact, brief, clone or ledger row. An `agy` builder ends its turn at its first permission denial, so a builder that reaches outside its workspace leaves a partial or empty diff, which the Diff Gate catches.
 - **Observed on a Gradle repo.** On 2026-12-21, in the full run on the private Kotlin Multiplatform and Android repo, a holdout set ran one test class 5 times through Gradle in Tier 1 and passed. It ran with `[setup.env]` and a fresh copy of every `cache_dirs` entry. The set's overlay path and script name reached no file under the run directory, no ledger row of the run, and no file in the worker clone.
 - **Observed with a failing set.** On 2026-12-22 on macOS, a holdout set failed in a live run with a `claude` builder in a scratch repository. One fix round ran, the set failed again, and the run ended in `BLOCKED_CIRCUIT_BREAKER`. The feedback still named the set then, and the builder used the name to choose the case it changed.

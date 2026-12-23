@@ -132,6 +132,7 @@ def test_sandbox_allow_inventory() -> None:
         "private_tmp_write",
         "bin_ps_no_sandbox",
         "sqlite_jdbc_native_lib",
+        "sysv_ipc",
     } == VALID_SANDBOX_ALLOW
 
 

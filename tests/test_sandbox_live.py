@@ -66,8 +66,13 @@ esac
 
 @pytest.mark.parametrize(
     "allow",
-    [JEV_IOS_BRIDGE_ALLOW, ("localhost", "sqlite_jdbc_native_lib"), ()],
-    ids=["jev-ios-bridge", "gradle-sqlite", "zero-allow"],
+    [
+        JEV_IOS_BRIDGE_ALLOW,
+        ("localhost", "sqlite_jdbc_native_lib"),
+        ("localhost", "sysv_ipc"),
+        (),
+    ],
+    ids=["jev-ios-bridge", "gradle-sqlite", "postgresql", "zero-allow"],
 )
 def test_sandbox_hard_exit_gate(allow: tuple[SandboxAllow, ...]) -> None:
     checks = verify_sandbox_hard_gate(allow)
@@ -294,6 +299,32 @@ def test_worker_profiles_compile(tmp_path: Path, kind: DriverName) -> None:
         timeout=30,
     )
     assert done.returncode == 0, done.stderr
+
+
+@pytest.mark.parametrize("allow", [("sysv_ipc",), ("localhost",)], ids=["sysv", "localhost"])
+def test_sysv_ipc_opens_shared_memory_and_semaphores(
+    tmp_path: Path, allow: tuple[SandboxAllow, ...]
+) -> None:
+    tier1, sandbox_tmp = tmp_path / "tier1", tmp_path / "tmp"
+    tier1.mkdir()
+    sandbox_tmp.mkdir()
+    profile = tmp_path / "profile.sb"
+    profile.write_text(build_sandbox_profile(tier1, sandbox_tmp, allow), encoding="utf-8")
+    env = build_tier1_env(Path("/usr/bin"), sandbox_tmp)
+    # macOS keeps the object that a refused shmget or semget made, so only this side creates them.
+    for create, use, kind in (
+        ("shmget(0, 64, 01600)", 'shmread($ARGV[0], $b, 0, 64) or die "$!\\n"', "-m"),
+        ("semget(0, 1, 01600)", 'semctl($ARGV[0], 0, 5, 0) or die "$!\\n"', "-s"),
+    ):
+        made = subprocess.run(["/usr/bin/perl", "-e", f"print {create}"], capture_output=True)
+        ident = str(int(made.stdout))
+        try:
+            command = ("/usr/bin/perl", "-e", use, ident)
+            done = run_sandboxed_command(command, tier1, profile, env, 30)
+        finally:
+            subprocess.run(["/usr/bin/ipcrm", kind, ident], check=True)
+        assert (done.exit_code == 0) == ("sysv_ipc" in allow), done.stderr
+        assert (EPERM in done.stderr) == ("sysv_ipc" not in allow)
 
 
 @pytest.mark.parametrize("allow", [("sqlite_jdbc_native_lib",), ()], ids=["sqlite", "none"])

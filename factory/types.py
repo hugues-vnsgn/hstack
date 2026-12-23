@@ -22,6 +22,7 @@ SandboxAllow = Literal[
     "private_tmp_write",
     "bin_ps_no_sandbox",
     "sqlite_jdbc_native_lib",
+    "sysv_ipc",
 ]
 EventKind = Literal[
     "transition",
