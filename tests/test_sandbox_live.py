@@ -210,6 +210,37 @@ def test_worker_profile_confines_a_stub_cli_to_its_clone_and_attempt_dirs() -> N
         shutil.rmtree(root, ignore_errors=True)
 
 
+def test_a_live_read_only_workspace_refuses_every_write(tmp_path: Path) -> None:
+    checkout, tmp, home = (tmp_path / name for name in ("checkout", "tmp", "home"))
+    for folder in (checkout, tmp, home):
+        folder.mkdir()
+    (checkout / "in.txt").write_text("inside\n", encoding="utf-8")
+    profile = tmp_path / "worker.sb"
+    profile.write_text(
+        build_worker_profile(
+            "claude",
+            workspace_dir=checkout,
+            tmp_dir=tmp,
+            home_dir=home,
+            binaries=(Path("/bin/bash"), Path("/bin/cat"), Path("/bin/chmod"), Path("/bin/rm")),
+            read_only_workspace=True,
+        ),
+        encoding="utf-8",
+    )
+    env = {"PATH": "/usr/bin:/bin", "TMPDIR": str(tmp)}
+
+    def run(script: str) -> tuple[int | None, str, str]:
+        done = run_sandboxed_command(("/bin/bash", "-c", script), checkout, profile, env, 30)
+        return done.exit_code, done.stdout, done.stderr
+
+    assert run("cat in.txt && echo t > $TMPDIR/t") == (0, "inside\n", "")
+    for script in ("echo w > new.txt", "echo w > in.txt", "rm in.txt", "chmod 777 in.txt"):
+        code, _, err = run(script)
+        assert code != 0 and EPERM in err, script
+    assert [path.name for path in checkout.iterdir()] == ["in.txt"]
+    assert (checkout / "in.txt").read_text(encoding="utf-8") == "inside\n"
+
+
 def test_live_tier1_sandbox_reads_its_overlay_but_never_the_holdout_root() -> None:
     home = Path.home().resolve()
     root = home / f".hstack-test-{uuid.uuid4().hex}"

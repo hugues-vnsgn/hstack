@@ -26,6 +26,7 @@ from factory.drivers import (
     AgyVerifierDriver,
     BuilderRequest,
     ClaudeBuilderDriver,
+    ClaudeVerifierDriver,
     DriverError,
     VerifierRequest,
     agy_model_id,
@@ -440,7 +441,9 @@ def test_factories_enforce_phase_one_roles() -> None:
     with pytest.raises(DriverError):
         make_builder_driver("claude", vendor="google")
     with pytest.raises(DriverError):
-        make_verifier_driver("claude")
+        make_verifier_driver("claude", vendor="google")
+    with pytest.raises(DriverError):
+        make_verifier_driver("codex")
     with pytest.raises(DriverError):
         make_builder_driver("codex")
     builder = make_builder_driver("claude")
@@ -448,6 +451,7 @@ def test_factories_enforce_phase_one_roles() -> None:
     agy_google_builder = make_builder_driver("agy", vendor="google")
     verifier = make_verifier_driver("agy")
     agy_anthropic_verifier = make_verifier_driver("agy", vendor="anthropic")
+    claude_verifier = make_verifier_driver("claude")
     assert (builder.driver_name, builder.vendor) == ("claude", "anthropic")
     assert (agy_builder.driver_name, agy_builder.vendor) == ("agy", "anthropic")
     assert (agy_google_builder.driver_name, agy_google_builder.vendor) == ("agy", "google")
@@ -456,6 +460,7 @@ def test_factories_enforce_phase_one_roles() -> None:
         "agy",
         "anthropic",
     )
+    assert (claude_verifier.driver_name, claude_verifier.vendor) == ("claude", "anthropic")
     assert builder.vendor != verifier.vendor
     assert agy_builder.vendor != verifier.vendor
 
@@ -866,6 +871,101 @@ FAIL = {
     "verdict": "FAIL",
     "findings": [{"severity": "blocking", "path": "src/a.ts", "line": 12, "message": "bug"}],
 }
+
+
+def _claude_review(tmp_path: Path, claude: Stub, home: Path, **overrides: Any) -> Any:
+    fields = {"model": "claude-opus-5-6", "effort": "xhigh"} | overrides
+    driver = ClaudeVerifierDriver(binary=str(claude.binary), home_dir=home)
+    return driver.run_verifier(_agy_request(tmp_path, **fields))
+
+
+def test_claude_review_argv_has_read_tools_only_and_the_brief_goes_on_stdin(
+    tmp_path: Path, claude: Stub, home: Path, sandbox: Sandbox
+) -> None:
+    claude.set(run={"stdout": _claude_json(structured_output=PASS)})
+    result = _claude_review(tmp_path, claude, home, brief="/review this diff")
+    assert (result.status, result.verdict, result.findings) == ("done", "PASS", ())
+    (call,) = claude.calls()
+    assert call["argv"] == [
+        "-p",
+        "--model",
+        "claude-opus-5-6",
+        "--effort",
+        "xhigh",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--no-session-persistence",
+        "--max-turns",
+        "200",
+        "--tools",
+        "Read,Glob,Grep",
+        "--restricted",
+        "--strict-mcp-config",
+        "--mcp-config",
+        '{"mcpServers":{}}',
+        "--disable-slash-commands",
+        "--json-schema",
+        json.dumps(VERDICT_SCHEMA),
+    ]
+    assert call["stdin"] == "/review this diff"
+    clone = _clone(tmp_path).resolve()
+    (confined,) = sandbox.calls()
+    assert f'(allow file-read* (subpath "{clone}"))' in confined["text"]
+    saved = json.loads((tmp_path / "review" / "result.json").read_text())
+    assert (saved["verdict"], saved["session_id"]) == ("PASS", "sess-1")
+
+
+def test_claude_review_fail_carries_its_findings(tmp_path: Path, claude: Stub, home: Path) -> None:
+    claude.set(run={"stdout": _claude_json(structured_output=FAIL)})
+    result = _claude_review(tmp_path, claude, home)
+    assert (result.status, result.verdict) == ("done", "FAIL")
+    assert result.findings == (VerifierFinding("blocking", "src/a.ts", "bug", 12),)
+
+
+def test_claude_review_keeps_a_verdict_given_after_a_denied_read(
+    tmp_path: Path, claude: Stub, home: Path
+) -> None:
+    denials = [{"tool_name": "Read", "tool_input": {"file_path": "/etc/hosts"}}]
+    claude.set(run={"stdout": _claude_json(structured_output=PASS, permission_denials=denials)})
+    result = _claude_review(tmp_path, claude, home)
+    assert (result.status, result.verdict) == ("done", "PASS")
+    assert result.denials == ("Read /etc/hosts",)
+
+
+@pytest.mark.parametrize(
+    ("status", "run", "timeout_s"),
+    [
+        ("failed", {"stdout": _claude_json()}, 20),
+        ("failed", {"stdout": _claude_json(result=json.dumps(PASS))}, 20),
+        ("failed", {"stdout": _claude_json(structured_output="PASS")}, 20),
+        ("failed", {"stdout": _claude_json(structured_output={"verdict": "PASS"})}, 20),
+        ("failed", {"stdout": _claude_json(structured_output=PASS | {"note": "x"})}, 20),
+        ("failed", {"stdout": _claude_json(structured_output=FAIL | {"verdict": "PASS"})}, 20),
+        ("failed", {"stdout": _claude_json(structured_output=PASS, is_error=True)}, 20),
+        ("failed", {"stdout": _claude_json(structured_output=PASS), "exit": 1}, 20),
+        ("failed", {"stdout": _claude_json(structured_output=PASS) * 2}, 20),
+        ("failed", {"stdout": ""}, 20),
+        ("denied", {"stdout": _claude_json(permission_denials=[{"tool_name": "Bash"}])}, 20),
+        ("blocked", {"stdout": _claude_json(is_error=True, api_error_status=429)}, 20),
+        ("timeout", {"stdout": _claude_json(structured_output=PASS), "sleep": 30}, 1),
+    ],
+)
+def test_claude_review_without_one_clean_verdict_never_passes(
+    tmp_path: Path, claude: Stub, home: Path, status: str, run: dict[str, Any], timeout_s: int
+) -> None:
+    claude.set(run=run)
+    result = _claude_review(tmp_path, claude, home, timeout_s=timeout_s)
+    assert (result.status, result.verdict, result.findings) == (status, None, ())
+    assert result.reason
+
+
+def test_claude_review_that_cannot_start_fails_closed(tmp_path: Path, home: Path) -> None:
+    driver = ClaudeVerifierDriver(binary="no-such-claude", home_dir=home)
+    result = driver.run_verifier(_agy_request(tmp_path, model="claude-opus-5-6"))
+    assert (result.status, result.verdict) == ("failed", None)
+    with pytest.raises(DriverError):
+        driver.run_verifier(_agy_request(tmp_path))
 
 
 def test_agy_argv_is_exact_and_schema_is_written(tmp_path: Path, agy: Stub, home: Path) -> None:

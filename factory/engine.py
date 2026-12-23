@@ -113,6 +113,13 @@ from factory.types import (
 _WHY_MAX_LINES = 8
 _FINDINGS_MAX = 8
 _DEFAULT_VERIFIER_MODEL = "gemini-4-neon-high"
+_NO_TOOLS = "Do not run commands, edit files or call tools."
+_READ_CHECKOUT = (
+    "Your working directory is a read-only checkout of the project at this commit. Read any file "
+    "you need with your file-read and search tools, such as callers, types and existing tests. "
+    "Do not edit files, and do not run shell or git commands: a refused command ends your turn "
+    "without a verdict."
+)
 _NO_HOLDOUTS: Mapping[str, str] = MappingProxyType({})
 _BACKTICKS = re.compile(r"`+")
 _CO_AUTHORED = re.compile(r"\s*co-authored-by\s*:", re.IGNORECASE)
@@ -197,12 +204,13 @@ def build_verifier_brief(
     head_sha: str,
     *,
     base_failures: Sequence[AllowedBaseFailure] = (),
+    reads_checkout: bool = False,
 ) -> str:
     lines = [
         f"# Tier-3 review of commit {head_sha}",
         "",
         "You are the cross-vendor reviewer. Judge whether the diff below, at this commit only, "
-        "meets the spec. Do not run commands, edit files or call tools.",
+        f"meets the spec. {_READ_CHECKOUT if reads_checkout else _NO_TOOLS}",
         "",
         'Answer with JSON only: {"verdict": "PASS" or "FAIL", "findings": [{"severity": '
         '"blocking" or "non-blocking", "path": "<file>", "line": <integer or null>, '
@@ -2048,9 +2056,21 @@ def _review(ctx: _Run) -> RunRecord:
         return _finish_existing_verdict(ctx, run, head, existing)
     diff = diff_commits(ctx.cp_mirror, run.base_sha, head, toolchain_path=repo.toolchain_path)
     artifact_dir = _artifact_dir(ctx, "verifier")
+    reads_checkout = drivers.verifier_driver == "claude"
     with _attempt(ctx, "verifier", head, artifact_dir) as outcome:
         with tempfile.TemporaryDirectory(prefix="hstack-t3-") as review_cwd:
             review_dir = Path(review_cwd)
+            if reads_checkout:
+                review_dir = create_tier1_checkout(
+                    ctx.cp_mirror,
+                    head,
+                    review_dir / "checkout",
+                    None,
+                    (),
+                    toolchain_path=repo.toolchain_path,
+                )
+                shutil.rmtree(review_dir / ".git")
+            before = _entries(review_dir)
             result = ctx.verifier.run_verifier(
                 VerifierRequest(
                     brief=build_verifier_brief(
@@ -2059,6 +2079,7 @@ def _review(ctx: _Run) -> RunRecord:
                         ctx.tier1_summary,
                         head,
                         base_failures=ctx.base_failures,
+                        reads_checkout=reads_checkout,
                     ),
                     cwd=review_dir,
                     model=drivers.verifier_model,
@@ -2068,13 +2089,13 @@ def _review(ctx: _Run) -> RunRecord:
                     on_beat=outcome.on_beat,
                 )
             )
-            created = sorted(entry.name for entry in review_dir.iterdir())
-        if created:
+            changed = sorted({path.parts[0] for path, *_ in before ^ _entries(review_dir)})
+        if changed:
             result = replace(
                 result,
                 status="failed",
                 verdict=None,
-                reason=f"unexpected verifier write in clean review cwd: {', '.join(created)}",
+                reason=f"unexpected verifier write in clean review cwd: {', '.join(changed)}",
             )
         blocking = any(finding.severity == "blocking" for finding in result.findings)
         if result.status == "done" and result.verdict == "PASS" and blocking:
@@ -2135,6 +2156,14 @@ def _review(ctx: _Run) -> RunRecord:
     )
     ctx.store.save_pr_draft(run.run_id, title, body)
     return _transition(ctx.store, run, RunState.VERIFIED, detail={"verdict": verdict})
+
+
+def _entries(root: Path) -> frozenset[tuple[Path, int, int, int, int]]:
+    return frozenset(
+        (path.relative_to(root), info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        for path in root.rglob("*")
+        for info in (path.lstat(),)
+    )
 
 
 def _fix_round(ctx: _Run, feedback: str, failure: str) -> RunRecord:

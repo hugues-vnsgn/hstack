@@ -163,6 +163,23 @@ def test_claude_profile_adds_only_keychain_config_and_lock_paths_from_the_owner_
     assert "deny mach-lookup" not in profile
 
 
+def test_a_read_only_workspace_is_readable_and_never_writable(tmp_path: Path) -> None:
+    layout = _layout(tmp_path)
+    profile = build_worker_profile(
+        "claude",
+        workspace_dir=layout.clone,
+        tmp_dir=layout.tmp,
+        home_dir=layout.owner,
+        binaries=(layout.binary,),
+        read_only_workspace=True,
+    )
+    grants = {
+        (head, kind) for head, kind, path in _rules(profile) if path.is_relative_to(layout.clone)
+    }
+    assert grants == {("allow file-read*", "subpath")}
+    assert ("allow file-read* file-write*", "subpath", layout.tmp) in _rules(profile)
+
+
 @pytest.mark.parametrize("cli", ["agy", "claude"])
 def test_worker_profiles_never_name_cli_state_or_the_owner_home_tree(
     tmp_path: Path, cli: DriverName

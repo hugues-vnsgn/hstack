@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -826,23 +827,65 @@ def test_a_co_authored_by_title_is_stripped_from_the_commit_and_the_draft(rig: R
     assert "co-authored-by" not in body.lower()
 
 
-def test_claude_verifier_config_fails_closed_before_any_fetch(rig: Rig) -> None:
+def claude_reviews(rig: Rig) -> None:
     rig.write_repo_config(
         builder_driver="agy",
         builder_model="gemini-4-neon",
         verifier_driver="claude",
-        verifier_model="claude-opus-5-5",
+        verifier_model="claude-opus-5-6",
     )
-    builder = StubBuilder([], driver_name="agy", vendor="google")
-    verifier = StubVerifier([], driver_name="claude", vendor="anthropic")
-    with pytest.raises(
-        EngineError, match="Phase 1 verifies only with the cross-vendor agy driver"
-    ):
-        run_work_item(
-            rig.spec(), hstack_home=rig.home, builder_driver=builder, verifier_driver=verifier
-        )
-    assert rig.store.list_runs() == ()
-    assert "refs/remotes/origin/main" not in git(rig.mirror, "for-each-ref")
+
+
+def test_a_claude_verifier_reads_a_checkout_of_the_head_without_its_git_data(rig: Rig) -> None:
+    claude_reviews(rig)
+    seen: dict[str, str] = {}
+
+    def read_checkout(request: VerifierRequest) -> VerifierResult:
+        files = [path for path in request.cwd.rglob("*") if path.is_file()]
+        seen.update({str(p.relative_to(request.cwd)): p.read_text("utf-8") for p in files})
+        assert not (request.cwd / ".git").exists()
+        return review("PASS")(request)
+
+    builder = StubBuilder([edit(GOOD)], driver_name="agy", vendor="google")
+    verifier = StubVerifier([read_checkout], driver_name="claude", vendor="anthropic")
+    record = run(rig, builder, verifier)
+    assert record.state is S.VERIFIED
+    tracked = git(rig.mirror, "ls-tree", "-r", "--name-only", str(record.head_sha)).splitlines()
+    assert sorted(seen) == sorted(tracked)
+    assert seen[GOOD[0]] == GOOD[1]
+    (request,) = verifier.requests
+    assert not request.cwd.exists()
+    assert "read-only checkout of the project at this commit" in request.brief
+    assert "a refused command ends your turn without a verdict" in request.brief
+    assert "Do not run commands, edit files or call tools." not in request.brief
+
+
+@pytest.mark.parametrize(
+    "tamper",
+    [
+        lambda cwd: (cwd / "src" / "new.txt").write_text("x"),
+        lambda cwd: (cwd / "src" / "app.txt").write_text("hello world!"),
+        lambda cwd: (cwd / "src" / "app.txt").unlink(),
+        lambda cwd: (cwd / "src" / "app.txt").chmod(0o600),
+    ],
+    ids=["create", "rewrite", "delete", "chmod"],
+)
+def test_a_claude_verifier_that_changes_its_checkout_gives_no_verdict(
+    rig: Rig, tamper: Callable[[Path], object]
+) -> None:
+    claude_reviews(rig)
+
+    def act(request: VerifierRequest) -> VerifierResult:
+        tamper(request.cwd)
+        return review("PASS")(request)
+
+    builder = StubBuilder([edit(GOOD)], driver_name="agy", vendor="google")
+    verifier = StubVerifier([act], driver_name="claude", vendor="anthropic")
+    blocked = run(rig, builder, verifier)
+    assert blocked.state is S.BLOCKED_VERIFIER_UNAVAILABLE
+    assert "unexpected verifier write in clean review cwd: src" in str(blocked.block_reason)
+    (_, attempt) = rig.store.get_attempts(blocked.run_id)
+    assert (attempt.status, attempt.verdict) == ("failed", None)
 
 
 def test_dual_agy_cross_vendor_run_and_resume_record_distinct_vendors(rig: Rig) -> None:
