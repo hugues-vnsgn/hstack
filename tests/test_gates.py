@@ -948,6 +948,28 @@ def toolbin(tmp_path: Path) -> Path:
 FAIL_ONCE = ("npm", "test")
 
 
+CARGO_TEST_STDOUT = """
+running 2 tests
+test tests::adds_nothing ... ok
+test tests::adds_two_numbers ... FAILED
+
+failures:
+
+---- tests::adds_two_numbers stdout ----
+
+thread 'tests::adds_two_numbers' (4242) panicked at crates/domain/src/lib.rs:12:9:
+assertion `left == right` failed
+  left: 5
+ right: 4
+
+
+failures:
+    tests::adds_two_numbers
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
+"""
+
+
 def test_run_tier1_happy_path(fake_sandbox: Path, tier1: Path, tmp_path: Path) -> None:
     result = run_tier1(
         tier1,
@@ -1018,14 +1040,66 @@ def test_run_tier1_flaky_test_does_not_hide_a_lint_failure_in_npm_test(
 
 def test_run_tier1_fails_when_rerun_fails(fake_sandbox: Path, tier1: Path, toolbin: Path) -> None:
     _stub(toolbin, "npm", _flaky("echo still broken; exit 1"))
-    marker = ("sh", "-c", "touch never.txt")
-    result = run_tier1(tier1, _verification(FAIL_ONCE, marker), toolbin, 30)
+    lint = ("sh", "-c", "echo unused import; exit 1")
+    result = run_tier1(tier1, _verification(FAIL_ONCE, lint), toolbin, 30)
     assert not result.passed
     assert result.rerun_files == ("tests/flaky.test.ts",)
-    assert len(result.command_results) == 2
-    assert not (tier1 / "never.txt").exists()
+    assert [r.command for r in result.command_results] == [FAIL_ONCE, FAIL_ONCE, lint]
     assert result.summary.startswith("Tier 1 FAIL")
     assert "still broken" in result.summary
+    assert "unused import" in result.summary
+
+
+def test_run_tier1_reports_every_red_command(fake_sandbox: Path, tier1: Path) -> None:
+    commands = (
+        ("sh", "-c", "echo 'Diff in src/lib.rs:3'; exit 1"),
+        ("sh", "-c", "echo 'error: unused variable' >&2; exit 101"),
+        ("sh", "-c", "echo typecheck ok"),
+        ("sh", "-c", "echo 'test tests::adds ... FAILED'; exit 101"),
+    )
+    result = run_tier1(tier1, _verification(*commands), Path("/x"), 30)
+    assert not result.passed
+    assert [r.exit_code for r in result.command_results] == [1, 101, 0, 101]
+    assert result.summary.startswith("Tier 1 FAIL\n")
+    # Each text follows its own stream label. The command line above it shows the text in quotes.
+    for shown in (
+        "stdout:\nDiff in src/lib.rs:3\n",
+        "stderr:\nerror: unused variable\n",
+        "stdout:\ntest tests::adds ... FAILED",
+    ):
+        assert shown in result.summary
+
+
+def test_run_tier1_long_stderr_does_not_hide_the_failing_test_on_stdout(
+    fake_sandbox: Path, tier1: Path, tmp_path: Path
+) -> None:
+    (tier1 / "stdout.txt").write_text(CARGO_TEST_STDOUT)
+    warning = "warning: unused variable: `x`\n --> crates/domain/src/lib.rs:7:9\n"
+    rerun = "error: test failed, to rerun pass `-p domain --lib`"
+    (tier1 / "stderr.txt").write_text(warning * 60 + rerun + "\n")
+    _stub(tmp_path / "rust", "cargo", "cat stdout.txt; cat stderr.txt >&2; exit 101")
+    result = run_tier1(tier1, _verification(("cargo", "test")), tmp_path / "rust", 30)
+    assert not result.passed
+    assert "tests::adds_two_numbers" in result.summary
+    assert "assertion `left == right` failed" in result.summary
+    assert rerun in result.summary
+
+
+def test_run_tier1_report_is_bounded_whatever_the_commands_print(
+    fake_sandbox: Path, tier1: Path, toolbin: Path
+) -> None:
+    names = [f"tests/{'n' * 60}{i}.test.ts" for i in range(400)]
+    for name in names:
+        (tier1 / name).write_text("x\n")
+    (tier1 / "failed.txt").write_text("".join(f"\u2716 {name}\n" for name in names))
+    _stub(toolbin, "npm", "cat failed.txt; cat failed.txt >&2; exit 1")
+    lint = ("sh", "-c", "cat failed.txt; cat failed.txt >&2; exit 1")
+    result = run_tier1(tier1, _verification(FAIL_ONCE, lint), toolbin, 30)
+    assert not result.passed
+    assert len(result.rerun_files) == 400
+    assert "and 390 more" in result.summary
+    streams, first_ten_names, fixed_lines = 2 * 2 * 2000, 10 * 80, 1000
+    assert len(result.summary) < streams + first_ten_names + fixed_lines
 
 
 def test_run_tier1_fails_without_parsable_files(fake_sandbox: Path, tier1: Path) -> None:
@@ -1045,10 +1119,12 @@ FILLER = "printf 'x%.0s' $(seq 1900)"
     [
         f"{MAKE_SECRET}printf 'token=%s\\n' \"$s\"; {FILLER}; exit 1",
         f"{MAKE_SECRET}printf 'token=%s\\n' \"$s\" >&2; {FILLER} >&2; exit 1",
+        f"{MAKE_SECRET}printf 'token=%s\\n' \"$s\" | tee /dev/stderr; {FILLER} | tee /dev/stderr; "
+        "exit 1",
         f"{MAKE_SECRET}printf '{{\"api_key\": {{\"access\": \"%s\"}}, \"n\": 1}}' \"$s\"; exit 1",
         f"{MAKE_SECRET}printf 'password=%s' \"$s\"; exit 1",
     ],
-    ids=["cut-in-stdout", "cut-in-stderr", "nested-json", "short-output"],
+    ids=["cut-in-stdout", "cut-in-stderr", "cut-in-both", "nested-json", "short-output"],
 )
 def test_run_tier1_redacts_secrets_before_cutting_the_tail(
     fake_sandbox: Path, tier1: Path, script: str
@@ -1151,8 +1227,10 @@ def test_run_tier1_timeout_kills_process_group(
     script = "sleep 30 & echo $! > bg.pid; echo '  test at tests/flaky.test.ts:1:1'; wait"
     _stub(toolbin, "npm", script)
     started = time.monotonic()
-    result = run_tier1(tier1, _verification(("npm", "test")), toolbin, 1)
+    never = ("sh", "-c", "touch never.txt")
+    result = run_tier1(tier1, _verification(("npm", "test"), never), toolbin, 1)
     assert time.monotonic() - started < 15
+    assert not (tier1 / "never.txt").exists()
     assert not result.passed
     (only,) = result.command_results
     assert only.timed_out
@@ -1161,6 +1239,17 @@ def test_run_tier1_timeout_kills_process_group(
     assert result.rerun_files == ()
     assert "timed out" in result.summary
     assert _wait_dead(int((tier1 / "bg.pid").read_text()))
+
+
+def test_run_tier1_timeout_of_the_flake_rerun_ends_tier1(
+    fake_sandbox: Path, tier1: Path, toolbin: Path
+) -> None:
+    _stub(toolbin, "npm", _flaky("sleep 30"))
+    never = ("sh", "-c", "touch never.txt")
+    result = run_tier1(tier1, _verification(FAIL_ONCE, never), toolbin, 3)
+    assert not result.passed
+    assert [r.timed_out for r in result.command_results] == [False, True]
+    assert not (tier1 / "never.txt").exists()
 
 
 def test_run_tier1_kills_a_lingering_child_when_its_command_exits_0(

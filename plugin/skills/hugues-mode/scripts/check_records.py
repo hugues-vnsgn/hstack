@@ -18,6 +18,8 @@ ENDING = re.compile(r'(?<!\S)(evidence|skip):', re.IGNORECASE)
 AFTER = re.compile(r'\n\s*(?:\n|```|~~~)')
 PLACEHOLDER = re.compile(r'<[^<>]*>')
 CODE = re.compile(r'^(([`~])\2{2,})(?!\2)[^`\n]*$.*?^ {0,3}\1\2*[ \t]*$', re.MULTILINE | re.DOTALL)
+# Each copied list item may get its own box, as in "four todo items".
+INNER_BOX = re.compile(r'^([ \t]+[-*+]) \[[ x-]\](?= )', re.MULTILINE)
 HEADING = re.compile(r'\n#{1,6} ')
 STEP = re.compile(r'([0-9]{1,6})\. (.*)')
 SENTENCE = re.compile(r'.*?[.?!](?=[*_`)"\']*(?:\s|$))|.*')
@@ -52,7 +54,7 @@ def find_commit(repo, name):
 
 def lines_of(text):
     """The lines, with each code block at the left margin indented, because only a line at the margin opens a step."""
-    return CODE.sub(lambda code: ' ' + code[0].replace('\n', '\n '), text).split('\n')
+    return INNER_BOX.sub(r'\1', CODE.sub(lambda code: ' ' + code[0].replace('\n', '\n '), text)).split('\n')
 
 
 def read_items(text):
@@ -132,7 +134,8 @@ def checklist_problems(items, folder, repo, final, steps):
 def read_steps(text):
     steps = {}
     number = None
-    for content in lines_of(text):
+    # In Markdown, a code block at the left margin ends the step above it.
+    for content in INNER_BOX.sub(r'\1', CODE.sub('```', text)).split('\n'):
         found = STEP.match(content)
         if found:
             number = int(found[1])
@@ -144,16 +147,30 @@ def read_steps(text):
     return steps
 
 
+def copy_problem(text, step):
+    """Where the text first differs from the playbook's step. Own words may follow the whole step."""
+    copy, whole = text.split(), step.split()
+    same = next((at for at, word in enumerate(whole) if copy[at:at + 1] != [word]), None)
+    if same is None:
+        return None
+    after = f'after "{" ".join(whole[max(same - 4, 0):same])}"' if same else 'at its start'
+    wanted, found = (' '.join(words[same:same + 8]) for words in (whole, copy))
+    found = f'"{found}"' if found else 'nothing more'
+    return (f'differs from the playbook {after}: the playbook has "{wanted}", the checklist has {found}. '
+            'Copy the whole step again. Your own words and "evidence:" or "skip:" come after it')
+
+
 def playbook_problems(items, steps):
     by_number = {item.number: item for item in reversed(items)}
     for number, step in steps.items():
-        opening = SENTENCE.match(step)[0].rstrip('.?!:')
         item = by_number.get(number)
         if item is None:
+            opening = SENTENCE.match(step)[0].rstrip('.?!:')
             yield items[-1].line if items else 1, f'playbook step {number} is missing: {opening}'
             continue
-        if not one_line(item.text).startswith(one_line(opening)):
-            yield item.line, f'step {number} must open as in the playbook: {opening}'
+        problem = copy_problem(item.text, step)
+        if problem:
+            yield item.line, f'step {number} {problem}'
         if item.mark == '-' and 'no skip' in step.lower():
             yield item.line, f'the playbook allows no skip of step {number}'
 
