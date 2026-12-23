@@ -39,12 +39,10 @@ ODD = "nul \x00byte, half \ud83d, whole \U0001f389"
 KEPT = "nul \ufffdbyte, half \ufffd, whole \U0001f389"
 
 FAKE_GH = Path(__file__).with_name("fake_gh.py")
-GH_STUB = """#!/bin/sh
-exec '{python}' -I '{fake}' '{root}' "$@"
+GH_STUB = """exec '{python}' -I '{fake}' '{root}' "$@"
 """
 
-GIT_WRAPPER = """#!/bin/sh
-printf '%s\\t%s\\0' "${{GH_TOKEN-unset}}" "$*" >> '{log}'
+GIT_WRAPPER = """printf '%s\\t%s\\0' "${{GH_TOKEN-unset}}" "$*" >> '{log}'
 '{git}' "$@"
 code=$?
 case " $* " in
@@ -57,8 +55,7 @@ esac
 exit "$code"
 """
 
-SANDBOX_STUB = """#!/bin/sh
-[ "$1" = "-f" ] && [ "$3" = "--" ] || exit 99
+SANDBOX_STUB = """[ "$1" = "-f" ] && [ "$3" = "--" ] || exit 99
 case "$2" in */worker.sb) ;; *) git rev-parse HEAD >> '{log}' ;; esac
 shift 3
 exec "$@"
@@ -113,6 +110,26 @@ Users expect the whole world to be greeted.
 
 - [ ] src/app.txt says hello world.
 """
+
+
+def write_stub(path: Path, body: str) -> None:
+    """Make `path` a command that runs `body` in sh.
+
+    It links to one committed script, because macOS holds the first start of each new executable
+    until Apple's server answers, which takes about 0.3 s on an idle Mac. The script is read-only,
+    so a test that writes to `path` fails instead of changing every other stub.
+    """
+    stub = Path(__file__).with_name("stub.sh")
+    stub.chmod(0o555)
+    path.with_name(f"{path.name}.body").write_text(body, encoding="utf-8")
+    path.unlink(missing_ok=True)
+    path.symlink_to(stub)
+
+
+def write_python_stub(path: Path, code: str) -> None:
+    script = path.with_name(f"{path.name}.py")
+    script.write_text(code, encoding="utf-8")
+    write_stub(path, f"exec '{sys.executable}' -I '{script}' \"$@\"")
 
 
 def _env() -> dict[str, str]:
@@ -229,8 +246,7 @@ def make_forge(root: Path) -> Forge:
         "git": GIT_WRAPPER.format(log=forge.git_log, git=REAL_GIT, root=root),
     }
     for name, text in stubs.items():
-        (toolchain / name).write_text(text, encoding="utf-8")
-        (toolchain / name).chmod(0o755)
+        write_stub(toolchain / name, text)
     return forge
 
 
@@ -496,8 +512,7 @@ def make_rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Rig:
     ensure_cp_mirror(rig.config(), hstack_home=home)
     git(rig.mirror, "config", f"url.{origin}.insteadOf", GITHUB_URL)
     sandbox = tmp / "sandbox-exec"
-    sandbox.write_text(SANDBOX_STUB.format(log=rig.tier1_log), encoding="utf-8")
-    sandbox.chmod(0o755)
+    write_stub(sandbox, SANDBOX_STUB.format(log=rig.tier1_log))
     monkeypatch.setattr(sandbox_module, "SANDBOX_EXEC", str(sandbox))
     monkeypatch.delenv("GH_TOKEN", raising=False)
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)

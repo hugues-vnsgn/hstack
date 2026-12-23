@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 import pytest
-from rig import TOO_DEEP
+from rig import TOO_DEEP, write_stub
 
 from factory import sandbox
 from factory.gates import (
@@ -27,6 +27,7 @@ from factory.types import (
     DiffGateResult,
     SandboxAllow,
     SetupConfig,
+    Tier1Result,
     VerificationConfig,
 )
 
@@ -892,15 +893,13 @@ def fake_sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Pa
     log = tmp_path / "sandbox-calls.log"
     stub = tmp_path / "bin" / "sandbox-exec"
     stub.parent.mkdir()
-    stub.write_text(
-        "#!/bin/sh\n"
+    write_stub(
+        stub,
         '[ "$1" = "-f" ] && [ "$3" = "--" ] || exit 99\n'
         f"printf '%s\\t%s\\n' \"$2\" \"$TMPDIR\" >> '{log}'\n"
         "shift 3\n"
         'exec "$@"\n',
-        encoding="utf-8",
     )
-    stub.chmod(0o755)
     monkeypatch.setattr(sandbox, "SANDBOX_EXEC", str(stub))
     yield log
 
@@ -926,8 +925,7 @@ def tier1(tmp_path: Path) -> Path:
 def _stub(directory: Path, name: str, body: str) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     stub = directory / name
-    stub.write_text(f"#!/bin/sh\necho \"$@\" >> rerun-args.txt\n{body}\n", encoding="utf-8")
-    stub.chmod(0o755)
+    write_stub(stub, f'echo "$@" >> rerun-args.txt\n{body}\n')
     return stub
 
 
@@ -1221,15 +1219,31 @@ def _wait_dead(pid: int) -> bool:
     return False
 
 
+def _tier1_timeout(tier1: Path, toolbin: Path, reached: Path) -> Tier1Result:
+    """Raise the limit until the stub wrote `reached`, so a slow start is not the timeout.
+
+    A stub sleeps for the seconds in `late.txt`, so a limit that is applied far too long shows.
+    """
+    never = ("sh", "-c", "touch never.txt")
+    for limit_s in (1, 8, 64):
+        (tier1 / "first-run").unlink(missing_ok=True)
+        (tier1 / "late.txt").write_text(str(30 * limit_s))
+        result = run_tier1(tier1, _verification(FAIL_ONCE, never), toolbin, limit_s)
+        if reached.exists():
+            break
+    return result
+
+
 def test_run_tier1_timeout_kills_process_group(
     fake_sandbox: Path, tier1: Path, toolbin: Path
 ) -> None:
-    script = "sleep 30 & echo $! > bg.pid; echo '  test at tests/flaky.test.ts:1:1'; wait"
+    script = """echo '  test at tests/flaky.test.ts:1:1'
+(sleep "$(cat late.txt)"; touch outlived.txt) &
+echo $! > bg.tmp; mv bg.tmp bg.pid
+wait"""
     _stub(toolbin, "npm", script)
-    started = time.monotonic()
-    never = ("sh", "-c", "touch never.txt")
-    result = run_tier1(tier1, _verification(("npm", "test"), never), toolbin, 1)
-    assert time.monotonic() - started < 15
+    result = _tier1_timeout(tier1, toolbin, tier1 / "bg.pid")
+    assert not (tier1 / "outlived.txt").exists()
     assert not (tier1 / "never.txt").exists()
     assert not result.passed
     (only,) = result.command_results
@@ -1244,9 +1258,8 @@ def test_run_tier1_timeout_kills_process_group(
 def test_run_tier1_timeout_of_the_flake_rerun_ends_tier1(
     fake_sandbox: Path, tier1: Path, toolbin: Path
 ) -> None:
-    _stub(toolbin, "npm", _flaky("sleep 30"))
-    never = ("sh", "-c", "touch never.txt")
-    result = run_tier1(tier1, _verification(FAIL_ONCE, never), toolbin, 3)
+    _stub(toolbin, "npm", _flaky('touch rerun.txt; sleep "$(cat late.txt)"'))
+    result = _tier1_timeout(tier1, toolbin, tier1 / "rerun.txt")
     assert not result.passed
     assert [r.timed_out for r in result.command_results] == [False, True]
     assert not (tier1 / "never.txt").exists()
