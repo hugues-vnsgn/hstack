@@ -95,9 +95,9 @@ A model is rejected when an error calls it invalid or omits it from the valid li
 3. If the tool rejects your change, use the role's own value and say so. If it rejects that too, use the skill's fallback, or the next alternative when there is none.
 4. If the tool has no effort setting, the worker runs at the host's effort. Say so.
 
-**Run a panel.** Start one worker per entry, `inherit-parent` included. Report two runs of one model as separate processes, not as two families.
+**Run a panel.** Start one worker per entry, `inherit-parent` included. Report two runs of one model as separate processes, not two families.
 
-**On every call,** pass an explicit model and effort, `run_in_background: true` (also to steer or resume), agent mode, and file paths instead of pasted text.
+**On every call,** pass an explicit model and effort, `run_in_background: true` (also to steer or resume, `false` to block), agent mode, and paths, not pasted text.
 
 **The Workers line** names, for each role, the requested and actual family, model and effort, the route, the models file, and the reason for each skipped alternative and lowered effort.
 
