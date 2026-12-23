@@ -75,6 +75,7 @@ _VERIFICATION_KEYS = frozenset(
         "sandbox_allow",
     }
 )
+_VERIFICATION_OPTIONAL_KEYS = frozenset({"format_commands"})
 
 _SPEC_REQUIRED = frozenset({"id", "repo", "title"})
 _SPEC_KEYS = _SPEC_REQUIRED | {
@@ -331,7 +332,7 @@ def _setup(data: Mapping[str, object]) -> SetupConfig:
 
 
 def _verification(data: Mapping[str, object]) -> VerificationConfig:
-    table = _sub_table(data, "verification", _VERIFICATION_KEYS)
+    table = _sub_table(data, "verification", _VERIFICATION_KEYS, _VERIFICATION_OPTIONAL_KEYS)
     tier1_commands = _list(table["tier1_commands"], "tier1_commands", _command)
     if not tier1_commands:
         raise ConfigError("tier1_commands must list at least one command")
@@ -345,6 +346,7 @@ def _verification(data: Mapping[str, object]) -> VerificationConfig:
             table["protected_package_json_keys"], "protected_package_json_keys", _string
         ),
         sandbox_allow=_list(table["sandbox_allow"], "sandbox_allow", _sandbox_allow),
+        format_commands=_list(table.get("format_commands", []), "format_commands", _command),
     )
 
 

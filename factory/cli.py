@@ -329,6 +329,8 @@ def _show(home: Path, run_id: str) -> None:
         rows.append(("override", run["override_sha"]))
     if run["block_reason"]:
         rows.append(("blocker", run["block_reason"]))
+    if (fault := _formatter_fault(store, run_id)) is not None:
+        rows.append(("formatter", fault))
     if run["pr_url"]:
         rows.append(("pr", run["pr_url"]))
     for label, value in rows:
@@ -348,6 +350,15 @@ def _show(home: Path, run_id: str) -> None:
         print(f"{'pr draft':<11} {_printable(run['pr_draft_title'] or '(missing)')}")
     if run["next"]:
         print(f"{'next':<11} {_printable(run['next'])}")
+
+
+def _formatter_fault(store: SqliteRunStore, run_id: str) -> str | None:
+    for event in reversed(store.get_events(run_id)):
+        detail = event["detail"]
+        if isinstance(detail, dict) and detail.get("gate") == "format":
+            fault = str(detail["summary"]).partition("\n")[0]
+            return None if detail["passed"] else redact_secrets(fault)
+    return None
 
 
 def _watch(home: Path) -> None:
