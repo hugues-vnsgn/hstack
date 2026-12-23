@@ -54,9 +54,18 @@ def hide_private_paths(text: str, hstack_home: Path | None = None) -> str:
             rf"\$(?:HOME|\{{HOME\}}){_CHILD}",
         ]
     )
-    return re.sub(
-        rf"{keep}|(?:{private}){_REST}", lambda match: match["keep"] or "[path]", text
-    )
+    pattern = re.compile(rf"{keep}|(?:{private}){_REST}")
+
+    def hide(seen: str) -> str:
+        return pattern.sub(lambda match: match["keep"] or "[path]", seen)
+
+    hidden = hide(text)
+    if "\ufffd" not in hidden:
+        return hidden
+    # An odd character can split a path.
+    joined = hidden.replace("\ufffd", "")
+    again = hide(joined)
+    return hidden if again == joined else again
 
 
 def _spellings(path: Path) -> list[str]:
