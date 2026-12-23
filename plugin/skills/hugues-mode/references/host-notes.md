@@ -38,7 +38,7 @@ Every loop tick rereads its playbook, because a long run drifts from it.
 
 ## Project skill paths
 
-Where a skill names a `.cursor/skills` path in the project, use the folder that the project already uses for skills. If it has none, use `.claude/skills` on Claude Code and `.agents/skills` on Codex.
+Where a skill names a `.cursor/skills` path in the project, use the folder that the project already uses for skills. If it has none, use `.claude/skills` on Claude Code and `.agents/skills` on Codex and Antigravity. The personal `~/.cursor/skills` is `~/.claude/skills` on Claude Code, `~/.agents/skills` on Codex and `~/.gemini/config/skills` on Antigravity.
 
 - Find the project root from the project's instructions and layout.
 - Keep categories and the user's edits. An update changes the skill where it is and never moves it.
@@ -49,7 +49,16 @@ Where a skill names a `.cursor/skills` path in the project, use the folder that 
 
 ## Scoped history
 
-- Read only the transcripts supplied for the active workspace, never another project's history.
+Where a skill names `agent-transcripts/` or says that the system prompt gives the path, look here instead:
+
+| Host | Transcripts |
+|---|---|
+| Claude Code | `projects/<slug>/<session>.jsonl` in `$CLAUDE_CONFIG_DIR`, else in `~/.claude`. `<slug>` is the folder where the session started, with `-` for every character that is not a letter or digit, so each worktree has its own. Two folders can share a slug, so check `cwd` in the file. `$CLAUDE_CODE_SESSION_ID` is this session. Its subagents are in `<session>/subagents/`. |
+| Codex | `sessions/<year>/<month>/<day>/rollout-*.jsonl` in `$CODEX_HOME`, else in `~/.codex`, for all projects together. Many are there only as `rollout-*.jsonl.zst`, and some in both forms, so count each session once. Plain `rg` skips the compressed ones without a word, so search with `rg -z` and read with `zstd -dc`. Read past the first line only if it has this workspace as `payload.cwd`. The file name ends in the session id, and `$CODEX_THREAD_ID` should be the one of this session. A subagent has its own file, which names its parent in `payload.parent_thread_id`. |
+| Antigravity | `~/.gemini/antigravity-cli/brain/<conversation>/.system_generated/logs/transcript.jsonl`, or the same under `~/.gemini/antigravity/` for the desktop app. Long records are cut there and whole in `transcript_full.jsonl` beside it. `$ANTIGRAVITY_CONVERSATION_ID` is this chat. Where its subagents are is not known. No field names the workspace, so open only a chat whose id the user or this run gave you. |
+| Cursor | [Read past chats](../../../adapters/hosts/cursor.md#read-past-chats) |
+
+- Read only this workspace's transcripts, never another project's history.
 - Installing hStack grants none of these: reading personal transcripts, writing a personal mode, creating a bot or webhook, sending data, asking for credentials, exposing a server, or setting up Tailscale. Do each only when the user's current request covers it, and keep the skill's own confirmations.
 - Recall keeps its shortcut for a state capsule. For its handoff from habits to a skill, read automate-me's SKILL.md in full.
 - A digest is not a transcript. It does not prove an audit for show-me-your-work, and it is not the repeated evidence that automate-me needs.

@@ -23,7 +23,7 @@ Also:
 - On Claude Code, a subagent's Write tool can refuse a report file. Ask for findings in its final message and write it yourself.
 - Only a worker that may write to the evidence store keeps a `checklist.md`. If it kept one, [worker.md](../skills/hugues-mode/worker.md)'s `check_records.py` command must pass on its folder before you accept its work.
 - You write every `verdict-<n>.md` from the reviewer's answer.
-- On Codex, tell a `hugues-agent` to read [Codex](../skills/hugues-mode/references/host-notes.md#codex), then the mode, and to report the mode's path, line count and `##` headings. Until they match the SKILL.md you named, count no step as done. A prompt typed into Codex starts with `$hstack:hugues-mode`.
+- On Codex, tell a `hugues-agent` to read [Codex](../skills/hugues-mode/references/host-notes.md#codex), then the mode, and to report the mode's path, line count and `##` headings. Until they match the SKILL.md you named, count no step as done. A prompt typed into Codex starts with `$hstack:hugues-mode`. Not yet seen.
 - A general-purpose worker gets source, adapter and fixture paths. Tell it to read the mode's SKILL.md as reference, never to run it.
 - Outside an Orca bot chat, make each checkout with `git worktree add`, and after a verdict `git worktree remove` the reviewer's, without `--force`.
 - If the host cannot give a phase the isolation or parallelism it needs, mark it blocked.
@@ -109,7 +109,7 @@ Drop a Cursor field that has no row, and say so. Never drop `subagent_type`, `mo
 |---|---|
 | `readonly: true` | `general-purpose`, or `Explore` to find code. Say "do not edit files" in the brief, then run `git status` in its checkout. |
 | `readonly: false`, `generalPurpose` | `general-purpose` |
-| `environment: "cloud"` | `isolation: "worktree"`, only where the skill permits local execution. Name the branch in the brief. If AGENTS.md sets a worktree location, create the worktree there and omit `isolation`. |
+| `environment: "cloud"` | `isolation: "worktree"`. Name the branch in the brief. If AGENTS.md sets a worktree location, create the worktree there and omit `isolation`. |
 | `environment: "local"` | Omit it. |
 | `cloud_base_branch: <b>` | Name the checkout `<b>` in the brief. |
 | `run_in_background: true` | Pass it. |
