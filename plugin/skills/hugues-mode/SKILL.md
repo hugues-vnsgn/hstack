@@ -24,7 +24,7 @@ The remaining triggers live only here:
 - A fork you could settle by running something (behavior, timing, layout, output, perf) → prototype it per `playbooks/prototype.md` instead of asking. Reserve questions for a genuine product or preference call no experiment can settle, and interview the user on it until you reach a shared understanding.
 - Code → name the data shape first. Across a function boundary → **architect**. Fan-out → **swarm**. Bakeoff → **arena**. Contested design → **interrogate**.
 - Prose, your reply included → **unslop**. Docs, PR descriptions, commit messages → **technical-writing**.
-- Before commit → **deslop**. Before review → **no-comments**.
+- Before commit → **deslop**. Before review of your diff → **no-comments**.
 - A change that alters behavior → one fresh review before you open its PR or call it done, per [One review](playbooks/opening-a-pr.md#one-review). Three reviewers only in the cases it names. The chat that runs the playbook starts it, never a worker.
 - Waiting for a build, a test run or a worker → when nothing independent is left to do, end your turn. An open Claude Code session and an Orca bot chat wake you. On another host, in a worker, and in a one-shot run (`claude -p`, where `CLAUDE_CODE_ENTRYPOINT` is `sdk-cli`), wait in one blocking call instead. A one-shot run stops its workers ten minutes after your turn ends, and their work is lost. Do not poll, report status or reread files to pass the time, because each call reads your whole context again.
 - Shipping UI / IDE / CLI → `control-ui` or `control-cli`.
@@ -121,7 +121,7 @@ Never bulk-mark at the end.
 The evidence of a cleanup or review step (deslop, no-comments, prove-it-works) is a file that names what it inspected, such as the diff range, and the findings. A one-line verdict does not count.
 `scripts/check_records.py` checks the marks and the evidence when the [host contract](../../adapters/host.md#tools) asks for `checklist.md`.
 
-Large, cross-cutting, or unattended work, or a task no playbook fits, routes to the **figure-it-out** skill.
+Large, cross-cutting, or unattended work, a read-only audit against a checklist, rubric or spec, or a task no playbook fits, routes to the **figure-it-out** skill.
 
 Investigation, Bug fix, Perf issue, Hillclimb, Runtime forensics, Trace forensics, Feature, Refactoring, Prototype, Visual parity, Authoring a skill, Eval, Babysit, Shipping, Factory run, Autonomous run, Autopilot-full, Autopilot-stack, Session pickup, Pause safely, Multi-phase plan, Worktree cleanup, Opening a PR.
 
