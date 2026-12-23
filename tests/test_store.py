@@ -1972,6 +1972,7 @@ def test_sqlite_migration_is_safe_under_concurrent_open(
     ledger: SqliteRunStore, version: int
 ) -> None:
     run, attempts = _create_old_ledger(ledger, version)
+    before = content(ledger.path)
     script = (
         "import sys; from pathlib import Path; "
         "from factory.store import SqliteRunStore; "
@@ -1983,6 +1984,8 @@ def test_sqlite_migration_is_safe_under_concurrent_open(
     assert [proc.returncode for proc in procs] == [0] * 4, results
     assert [out.strip() for out, _ in results] == [f"{run.run_id} {len(attempts)}"] * 4
     assert raw(ledger).execute("PRAGMA user_version").fetchone() == (4,)
+    assert copies(ledger) == {f"ledger.db.v{version}-backup": before}
+    assert "".join(err for _, err in results).count("upgraded ledger") == 1
 
 
 @OLD_VERSIONS
@@ -2015,6 +2018,135 @@ def test_sqlite_migration_keeps_rowids(ledger: SqliteRunStore, version: int) -> 
     rows = db.execute("SELECT rowid, attempt_id FROM attempts ORDER BY rowid").fetchall()
     assert rows == [(2, 2), (70, 1)]
     assert db.execute("SELECT rowid, run_id FROM runs").fetchall() == [(50, "run0001")]
+
+
+Content = tuple[int, tuple[str, ...]]
+
+
+def content(path: Path, how: str = "mode=ro") -> Content:
+    db = sqlite3.connect(f"{path.as_uri()}?{how}", uri=True)
+    try:
+        (version,) = db.execute("PRAGMA user_version").fetchone()
+        return version, tuple(db.iterdump())
+    finally:
+        db.close()
+
+
+def copies(ledger: SqliteRunStore) -> dict[str, Content]:
+    return {path.name: content(path, "immutable=1") for path in ledger.home.glob("ledger.db.v*")}
+
+
+@OLD_VERSIONS
+def test_an_upgrade_first_keeps_a_private_copy_of_the_old_ledger(
+    ledger: SqliteRunStore, version: int
+) -> None:
+    _create_old_ledger(ledger, version)
+    writer = raw(ledger)
+    writer.execute("UPDATE runs SET fix_rounds_used = 2")
+    assert ledger.path.with_name("ledger.db-wal").stat().st_size > 0
+    before = content(ledger.path)
+    assert before[0] == version
+
+    ledger.list_runs()
+    writer.close()
+    assert content(ledger.path)[0] == 4
+    copy = ledger.home / f"ledger.db.v{version}-backup"
+    assert stat.S_IMODE(copy.stat().st_mode) == 0o600
+    assert copies(ledger) == {copy.name: before}
+
+
+def test_an_upgrade_never_overwrites_a_copy(ledger: SqliteRunStore) -> None:
+    _create_old_ledger(ledger, 3)
+    first = content(ledger.path)
+    ledger.list_runs()
+    copy = ledger.home / "ledger.db.v3-backup"
+    kept = copy.read_bytes()
+
+    ledger.path.write_bytes(kept)
+    ledger.list_runs()
+    assert copies(ledger) == {copy.name: first}
+
+    ledger.path.write_bytes(kept)
+    db = raw(ledger)
+    db.execute("UPDATE runs SET fix_rounds_used = 2")
+    db.close()
+    second = content(ledger.path)
+    ledger.list_runs()
+    assert copies(ledger) == {copy.name: first, f"{copy.name}-2": second}
+    assert copy.read_bytes() == kept
+
+
+def test_an_upgrade_does_not_start_when_the_copy_fails(ledger: SqliteRunStore) -> None:
+    _create_old_ledger(ledger, 3)
+    before = _files(ledger.home)
+    script = (
+        "import resource, sys; from pathlib import Path; "
+        "from factory.store import SqliteRunStore; "
+        "resource.setrlimit(resource.RLIMIT_FSIZE, (40000, 40000)); "
+        "SqliteRunStore(Path(sys.argv[1])).list_runs()"
+    )
+    _, err = python(script, str(ledger.home)).communicate(timeout=30)
+    assert "StoreError: cannot copy ledger" in err
+    assert _files(ledger.home) == before
+
+
+DIE_AT_STEP = """
+import os, signal, sqlite3, sys
+from pathlib import Path
+from factory.store import SqliteRunStore
+
+left = int(sys.argv[2])
+
+def step(name):
+    global left
+    left -= 1
+    if left == 0:
+        print(name, flush=True)
+        os.kill(os.getpid(), signal.SIGKILL)
+
+class Connection(sqlite3.Connection):
+    def execute(self, sql, *args):
+        step(sql.split("(")[0].strip())
+        return super().execute(sql, *args)
+
+    def backup(self, target):
+        super().backup(target, pages=4, progress=lambda *_: step("copying"))
+
+connect = sqlite3.connect
+sqlite3.connect = lambda *args, **kwargs: connect(*args, factory=Connection, **kwargs)
+sys.addaudithook(
+    lambda event, args: step(event) if event in ("open", "os.link", "os.remove") else None
+)
+SqliteRunStore(Path(sys.argv[1])).list_runs()
+"""
+
+
+@pytest.mark.parametrize("version", [2, 3])
+def test_a_kill_at_any_step_of_an_upgrade_leaves_a_ledger_the_next_command_recovers(
+    tmp_path: Path, version: int
+) -> None:
+    killed_at: list[str] = []
+    for step in itertools.count(1):
+        ledger = SqliteRunStore(tmp_path / str(step))
+        _create_old_ledger(ledger, version)
+        before = content(ledger.path)
+        child = python(DIE_AT_STEP, str(ledger.home), str(step))
+        out, err = child.communicate(timeout=30)
+        kept = {f"ledger.db.v{version}-backup": before}
+        if child.returncode == 0:
+            break
+        assert child.returncode == -signal.SIGKILL, err
+        killed_at.append(out.strip())
+        if content(ledger.path) != before:
+            assert content(ledger.path)[0] == 4
+            assert copies(ledger) == kept
+        assert copies(ledger) in ({}, kept)
+
+        assert len(ledger.list_runs()) == 1
+        assert content(ledger.path)[0] == 4
+        assert copies(ledger) == kept
+        assert list(ledger.home.glob(".*")) == []
+    assert {"copying", "os.link", "DROP TABLE runs", "COMMIT"} <= set(killed_at)
 
 
 def test_a_beat_shows_the_last_sign_of_life_of_a_running_attempt(ledger: SqliteRunStore) -> None:
@@ -2133,6 +2265,7 @@ def test_a_read_only_store_names_the_command_that_upgrades_an_old_ledger(
     with pytest.raises(StoreError, match=f"schema version {version}.*hstack status"):
         read_only(ledger).list_runs()
     assert ledger.path.read_bytes() == before
+    assert copies(ledger) == {}
     ledger.list_runs()
     assert len(read_only(ledger).list_runs()) == 1
 
