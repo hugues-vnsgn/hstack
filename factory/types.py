@@ -113,7 +113,13 @@ VALID_TRANSITIONS: Mapping[RunState, frozenset[RunState]] = MappingProxyType(
         ),
         _S.DIFF_GATE: frozenset({_S.TIER1_CHECKING, _S.BLOCKED_DIFF_GATE, _S.ABORTED}),
         _S.TIER1_CHECKING: frozenset(
-            {_S.TIER3_REVIEWING, _S.EXECUTING, _S.BLOCKED_CIRCUIT_BREAKER, _S.ABORTED}
+            {
+                _S.TIER3_REVIEWING,
+                _S.EXECUTING,
+                _S.BLOCKED_BASELINE,
+                _S.BLOCKED_CIRCUIT_BREAKER,
+                _S.ABORTED,
+            }
         ),
         _S.TIER3_REVIEWING: frozenset(
             {

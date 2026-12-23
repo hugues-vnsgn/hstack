@@ -1456,6 +1456,19 @@ def _load_baseline_failures(
     )
 
 
+def _last_tier1(store: RunStore, run_id: str, gate: str, sha: str) -> tuple[bool, str] | None:
+    for event in reversed(store.get_events(run_id)):
+        detail = event.get("detail")
+        if (
+            event.get("kind") == "gate_result"
+            and event.get("head_sha") == sha
+            and isinstance(detail, dict)
+            and detail.get("gate") == gate
+        ):
+            return detail.get("passed") is True, str(detail.get("summary") or "")
+    return None
+
+
 def _last_tier1_summary(store: RunStore, run_id: str, head_sha: str) -> str:
     for event in reversed(store.get_events(run_id)):
         detail = event.get("detail")
@@ -1768,6 +1781,29 @@ def _check_baseline(ctx: _Run) -> RunRecord:
         return _transition(
             ctx.store, run, RunState.BLOCKED_BASELINE, reason=f"[setup] failed on base: {failure}"
         )
+    if ctx.spec.allowed_failing_base_commands and (blocked := _check_base_tier1(ctx)) is not None:
+        return blocked
+    if ctx.resuming:
+        reset_worker_clone(
+            Path(run.clone_path),
+            ctx.cp_mirror,
+            run.base_sha,
+            run.branch_name,
+            toolchain_path=repo.toolchain_path,
+        )
+    else:
+        create_worker_clone(
+            ctx.cp_mirror,
+            run.base_sha,
+            Path(run.clone_path),
+            run.branch_name,
+            toolchain_path=repo.toolchain_path,
+        )
+    return _transition(ctx.store, run, RunState.EXECUTING)
+
+
+def _check_base_tier1(ctx: _Run) -> RunRecord | None:
+    run = ctx.record
     tier1 = _tier1(ctx, run.base_sha, allowed_failures=ctx.spec.allowed_failing_base_commands)
     _gate_event(
         ctx,
@@ -1786,23 +1822,7 @@ def _check_baseline(ctx: _Run) -> RunRecord:
             ctx.store, run, RunState.BLOCKED_BASELINE, reason=f"Tier 1 is red on {run.base_sha}"
         )
     ctx.base_failures = tier1.allowed_failures
-    if ctx.resuming:
-        reset_worker_clone(
-            Path(run.clone_path),
-            ctx.cp_mirror,
-            run.base_sha,
-            run.branch_name,
-            toolchain_path=repo.toolchain_path,
-        )
-    else:
-        create_worker_clone(
-            ctx.cp_mirror,
-            run.base_sha,
-            Path(run.clone_path),
-            run.branch_name,
-            toolchain_path=repo.toolchain_path,
-        )
-    return _transition(ctx.store, run, RunState.EXECUTING)
+    return None
 
 
 def _build(ctx: _Run) -> RunRecord:
@@ -1917,12 +1937,20 @@ def _gate_diff(ctx: _Run) -> RunRecord:
 
 
 def _check_head(ctx: _Run) -> RunRecord:
-    head = _require_head(ctx.record)
-    tier1 = _tier1(ctx, head)
-    _gate_event(ctx, "head_tier1", head, tier1.passed, tier1.summary)
-    if not tier1.passed:
+    run = ctx.record
+    head = _require_head(run)
+    # A recorded red head stays red, so a kill during the base check cannot buy it a second run.
+    passed, summary = _last_tier1(ctx.store, run.run_id, "head_tier1", head) or (True, "")
+    if passed:
+        tier1 = _tier1(ctx, head)
+        _gate_event(ctx, "head_tier1", head, tier1.passed, tier1.summary)
+        passed, summary = tier1.passed, tier1.summary
+    if not passed:
+        base = _last_tier1(ctx.store, run.run_id, "baseline_tier1", run.base_sha)
+        if (base is None or not base[0]) and (blocked := _check_base_tier1(ctx)) is not None:
+            return blocked
         return _fix_round(
-            ctx, f"Tier 1 failed on `{head}`.\n\n{_fenced(tier1.summary, 'text')}", "Tier 1 is red"
+            ctx, f"Tier 1 failed on `{head}`.\n\n{_fenced(summary, 'text')}", "Tier 1 is red"
         )
     for name, pin in ctx.holdout_pins.items():
         outcome = _holdout(ctx, head, name, pin)
@@ -1935,7 +1963,7 @@ def _check_head(ctx: _Run) -> RunRecord:
         ctx.store.record_event(ctx.record.run_id, "gate_result", head_sha=head, detail=detail)
         if outcome == "fail":
             return _fix_round(ctx, _holdout_feedback(head), f"Holdout set {name} is red")
-    ctx.tier1_summary = tier1.summary
+    ctx.tier1_summary = summary
     return _transition(ctx.store, ctx.record, RunState.TIER3_REVIEWING)
 
 
