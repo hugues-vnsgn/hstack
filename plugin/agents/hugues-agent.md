@@ -1,7 +1,6 @@
 ---
 name: hugues-agent
 description: Delegate subagent for code-writing and helper tasks spawned during a `/hugues-mode` run. Use for delegates, not as the runner for `/hugues-mode` itself. Spawn a fresh `hugues-agent` for each new task, and resume one only in the strict cases that hugues-mode's Subagents section names. Reads the `hugues-mode` skill's `SKILL.md` in full before any work, including its inline Principles index. Substituting a general-purpose agent skips that read and drifts.
-background: true
 model: inherit
 ---
 
