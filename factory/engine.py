@@ -100,6 +100,7 @@ from factory.types import (
     PrInfo,
     PublishResult,
     RepoConfig,
+    ReviewKind,
     RunRecord,
     RunState,
     Tier1Result,
@@ -114,6 +115,13 @@ from factory.types import (
 _WHY_MAX_LINES = 8
 _FINDINGS_MAX = 8
 _DEFAULT_VERIFIER_MODEL = "gemini-4-neon-high"
+_NO_TOOLS = "Do not run commands, edit files or call tools."
+_READ_CHECKOUT = (
+    "Your working directory is a read-only checkout of the project at this commit. Read any file "
+    "you need with your file-read and search tools, such as callers, types and existing tests. "
+    "Do not edit files, and do not run shell or git commands: a refused command ends your turn "
+    "without a verdict."
+)
 _NO_HOLDOUTS: Mapping[str, str] = MappingProxyType({})
 _BACKTICKS = re.compile(r"`+")
 _CO_AUTHORED = re.compile(r"\s*co-authored-by\s*:", re.IGNORECASE)
@@ -198,12 +206,14 @@ def build_verifier_brief(
     head_sha: str,
     *,
     base_failures: Sequence[AllowedBaseFailure] = (),
+    review: ReviewKind = "cross-vendor",
+    reads_checkout: bool = False,
 ) -> str:
     lines = [
         f"# Tier-3 review of commit {head_sha}",
         "",
-        "You are the cross-vendor reviewer. Judge whether the diff below, at this commit only, "
-        "meets the spec. Do not run commands, edit files or call tools.",
+        f"You are the {review} reviewer. Judge whether the diff below, at this commit only, "
+        f"meets the spec. {_READ_CHECKOUT if reads_checkout else _NO_TOOLS}",
         "",
         'Answer with JSON only: {"verdict": "PASS" or "FAIL", "findings": [{"severity": '
         '"blocking" or "non-blocking", "path": "<file>", "line": <integer or null>, '
@@ -241,11 +251,10 @@ def build_pr_draft(
     findings = [_finding_line(finding) for finding in verifier_result.findings]
     if len(findings) > _FINDINGS_MAX:
         findings[_FINDINGS_MAX:] = [f"  - and {len(findings) - _FINDINGS_MAX} more"]
-    tier3_lines = [
-        f"- Tier 3 cross-vendor review ({run.verifier_vendor}): "
-        f"{verifier_result.verdict} at `{head}`, {len(verifier_result.findings)} findings.",
-        *findings,
-    ]
+    counted = f"{verifier_result.verdict} at `{head}`, {len(verifier_result.findings)} findings."
+    if run.review == "same-vendor":
+        counted = f"advice only, {counted} No second vendor checked this change."
+    tier3_lines = [f"- Tier 3 {run.review} review ({run.verifier_vendor}): {counted}", *findings]
     return _format_pr_draft(
         spec,
         run,
@@ -271,7 +280,7 @@ def build_override_pr_draft(
     head = _require_head(run)
     note = _one_line(reason) or "human override recorded"
     tier3_lines = [
-        f"- Tier 3 cross-vendor review bypassed by human override at `{head}`: {note}.",
+        f"- Tier 3 {run.review} review bypassed by human override at `{head}`: {note}.",
     ]
     return _format_pr_draft(
         spec,
@@ -387,6 +396,7 @@ def run_work_item(
             pr_url=None,
             created_at=now,
             updated_at=now,
+            allow_same_vendor_verifier=repo.drivers.allow_same_vendor_verifier,
         )
         runs.create_run(record)
         ctx = _Run(runs, spec, repo, home, cp_mirror, builder, verifier, record, pins)
@@ -1208,6 +1218,7 @@ def _resume_pipeline(
     verifier_driver: VerifierDriver | None,
 ) -> RunRecord:
     repo = resolve_repo_config(run.repo_id, home)
+    _refuse_other_vendors(run, repo)
     spec = _reload_pinned_spec(run)
     _refuse_private_spec(
         spec,
@@ -1292,7 +1303,7 @@ def _resume_pipeline(
             toolchain_path=repo.toolchain_path,
         )
     feedback = (
-        _last_failure_feedback(runs, run.run_id, run.head_sha)
+        _last_failure_feedback(runs, run)
         if run.state is RunState.EXECUTING and run.fix_rounds_used > 0
         else None
     )
@@ -1320,6 +1331,17 @@ def _resume_pipeline(
     while (step := _STEPS.get(ctx.record.state)) is not None:
         ctx.record = step(ctx)
     return ctx.record
+
+
+def _refuse_other_vendors(run: RunRecord, repo: RepoConfig) -> None:
+    started = (run.builder_vendor, run.verifier_vendor)
+    now = (repo.drivers.builder_vendor, repo.drivers.verifier_vendor)
+    if now != started:
+        raise EngineError(
+            f"run {run.run_id} started with builder and verifier vendors {' and '.join(started)}, "
+            f"but the repo config now names {' and '.join(now)}; restore its [drivers], or run "
+            f"`hstack close {run.run_id}` and start a new run"
+        )
 
 
 def _reload_pinned_spec(run: RunRecord) -> WorkItemSpec:
@@ -1458,8 +1480,20 @@ def _fix_round_cause(store: RunStore, run_id: str) -> str:
     raise EngineError(f"run {run_id} has no recorded fix round")
 
 
-def _last_failure_feedback(store: RunStore, run_id: str, head_sha: str | None) -> str | None:
-    for event in reversed(store.get_events(run_id)):
+def _review_feedback(
+    run: RunRecord, head: str, findings: Sequence[VerifierFinding], reason: str
+) -> str:
+    listed = "\n".join(_finding_line(finding) for finding in findings)
+    return f"The {run.review} review returned FAIL on `{head}`.\n\n{listed or reason}"
+
+
+def _same_vendor_mark(run: RunRecord) -> dict[str, object]:
+    return {"review": run.review} if run.review == "same-vendor" else {}
+
+
+def _last_failure_feedback(store: RunStore, run: RunRecord) -> str | None:
+    head_sha = run.head_sha
+    for event in reversed(store.get_events(run.run_id)):
         detail = event.get("detail")
         if event.get("kind") != "gate_result" or not isinstance(detail, dict):
             continue
@@ -1473,12 +1507,8 @@ def _last_failure_feedback(store: RunStore, run_id: str, head_sha: str | None) -
             return _holdout_feedback(str(head_sha))
         if gate == "tier3" and detail.get("verdict") == "FAIL":
             findings = _findings_from_event(detail.get("findings"))
-            listed = "\n".join(_finding_line(finding) for finding in findings)
             reason = str(detail.get("reason") or "")
-            return (
-                f"The cross-vendor review returned FAIL on `{head_sha}`.\n\n"
-                f"{listed or reason}"
-            )
+            return _review_feedback(run, str(head_sha), findings, reason)
     return None
 
 
@@ -2001,12 +2031,8 @@ def _finish_existing_verdict(
             reason = str(detail.get("reason") or reason)
             break
     if existing.verdict == "FAIL":
-        listed = "\n".join(_finding_line(finding) for finding in findings)
-        return _fix_round(
-            ctx,
-            f"The cross-vendor review returned FAIL on `{head}`.\n\n{listed or reason}",
-            "Tier 3 review is FAIL",
-        )
+        feedback = _review_feedback(run, head, findings, reason)
+        return _fix_round(ctx, feedback, "Tier 3 review is FAIL")
     recovered = VerifierResult(
         status="done",
         verdict="PASS",
@@ -2028,7 +2054,10 @@ def _finish_existing_verdict(
     )
     ctx.store.save_pr_draft(run.run_id, title, body)
     return _transition(
-        ctx.store, run, RunState.VERIFIED, detail={"verdict": "PASS", "reconciled": True}
+        ctx.store,
+        run,
+        RunState.VERIFIED,
+        detail={"verdict": "PASS", "reconciled": True, **_same_vendor_mark(run)},
     )
 
 
@@ -2049,9 +2078,21 @@ def _review(ctx: _Run) -> RunRecord:
         return _finish_existing_verdict(ctx, run, head, existing)
     diff = diff_commits(ctx.cp_mirror, run.base_sha, head, toolchain_path=repo.toolchain_path)
     artifact_dir = _artifact_dir(ctx, "verifier")
+    reads_checkout = drivers.verifier_driver == "claude"
     with _attempt(ctx, "verifier", head, artifact_dir) as outcome:
         with tempfile.TemporaryDirectory(prefix="hstack-t3-") as review_cwd:
             review_dir = Path(review_cwd)
+            if reads_checkout:
+                review_dir = create_tier1_checkout(
+                    ctx.cp_mirror,
+                    head,
+                    review_dir / "checkout",
+                    None,
+                    (),
+                    toolchain_path=repo.toolchain_path,
+                )
+                shutil.rmtree(review_dir / ".git")
+            before = _entries(review_dir)
             result = ctx.verifier.run_verifier(
                 VerifierRequest(
                     brief=build_verifier_brief(
@@ -2060,6 +2101,8 @@ def _review(ctx: _Run) -> RunRecord:
                         ctx.tier1_summary,
                         head,
                         base_failures=ctx.base_failures,
+                        review=run.review,
+                        reads_checkout=reads_checkout,
                     ),
                     cwd=review_dir,
                     model=drivers.verifier_model,
@@ -2069,13 +2112,13 @@ def _review(ctx: _Run) -> RunRecord:
                     on_beat=outcome.on_beat,
                 )
             )
-            created = sorted(entry.name for entry in review_dir.iterdir())
-        if created:
+            changed = sorted({path.parts[0] for path, *_ in before ^ _entries(review_dir)})
+        if changed:
             result = replace(
                 result,
                 status="failed",
                 verdict=None,
-                reason=f"unexpected verifier write in clean review cwd: {', '.join(created)}",
+                reason=f"unexpected verifier write in clean review cwd: {', '.join(changed)}",
             )
         blocking = any(finding.severity == "blocking" for finding in result.findings)
         if result.status == "done" and result.verdict == "PASS" and blocking:
@@ -2110,6 +2153,7 @@ def _review(ctx: _Run) -> RunRecord:
                 )
                 for finding in result.findings
             ],
+            **_same_vendor_mark(run),
         },
     )
     if verdict is None:
@@ -2120,10 +2164,7 @@ def _review(ctx: _Run) -> RunRecord:
             reason=f"verifier {result.status}: {reason}",
         )
     if verdict == "FAIL":
-        listed = "\n".join(_finding_line(finding) for finding in result.findings)
-        feedback = (
-            f"The cross-vendor review returned FAIL on `{head}`.\n\n{listed or result.reason}"
-        )
+        feedback = _review_feedback(run, head, result.findings, result.reason)
         return _fix_round(ctx, feedback, "Tier 3 review is FAIL")
     title, body = build_pr_draft(
         ctx.spec,
@@ -2135,7 +2176,17 @@ def _review(ctx: _Run) -> RunRecord:
         hstack_home=ctx.home,
     )
     ctx.store.save_pr_draft(run.run_id, title, body)
-    return _transition(ctx.store, run, RunState.VERIFIED, detail={"verdict": verdict})
+    return _transition(
+        ctx.store, run, RunState.VERIFIED, detail={"verdict": verdict, **_same_vendor_mark(run)}
+    )
+
+
+def _entries(root: Path) -> frozenset[tuple[Path, int, int, int, int]]:
+    return frozenset(
+        (path.relative_to(root), info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        for path in root.rglob("*")
+        for info in (path.lstat(),)
+    )
 
 
 def _fix_round(ctx: _Run, feedback: str, failure: str) -> RunRecord:

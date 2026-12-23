@@ -46,7 +46,7 @@ LOCK_FILE = ".lock"
 FORMAT_VERSION = 1
 LEDGER_FILE = "ledger.db"
 LOCKS_DIR = "locks"
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 BUSY_TIMEOUT_MS = 5000
 
 SafeOutputOutcome = Literal["safe_output_done", "safe_output_failed"]
@@ -642,9 +642,18 @@ CREATE TRIGGER trg_run_vendor BEFORE UPDATE OF builder_vendor, verifier_vendor O
 END"""
 
 
-def _build_schema(attempts_ddl: str) -> tuple[str, ...]:
-    return (
-        f"""CREATE TABLE runs (
+_RUNS_INDEX = "CREATE INDEX idx_runs_created_at ON runs (created_at DESC, run_id DESC)"
+_CROSS_VENDOR_CHECK = "verifier_vendor != builder_vendor"
+_VENDOR_OPT_IN_CHECK = """(
+            verifier_vendor != builder_vendor OR allow_same_vendor_verifier = 1
+        )"""
+_VENDOR_OPT_IN_COLUMN = """,
+    allow_same_vendor_verifier INTEGER NOT NULL DEFAULT 0
+        CHECK (allow_same_vendor_verifier IN (0, 1))"""
+
+
+def _runs_ddl(vendor_check: str, opt_in: str = "", *, table: str = "runs") -> str:
+    return f"""CREATE TABLE {table} (
     run_id TEXT NOT NULL PRIMARY KEY CHECK (
         length(run_id) <= 64
         AND run_id GLOB '[A-Za-z0-9]*'
@@ -662,7 +671,7 @@ def _build_schema(attempts_ddl: str) -> tuple[str, ...]:
     head_sha TEXT CHECK (head_sha IS NULL OR {_filled("head_sha")}),
     builder_vendor TEXT NOT NULL CHECK (builder_vendor IN ({_VENDORS})),
     verifier_vendor TEXT NOT NULL CHECK (
-        verifier_vendor IN ({_VENDORS}) AND verifier_vendor != builder_vendor
+        verifier_vendor IN ({_VENDORS}) AND {vendor_check}
     ),
     state TEXT NOT NULL CHECK (state IN ({_STATES})),
     block_reason TEXT CHECK (block_reason IS NULL OR {_no_nul("block_reason")}),
@@ -672,8 +681,13 @@ def _build_schema(attempts_ddl: str) -> tuple[str, ...]:
     pr_number INTEGER CHECK (pr_number IS NULL OR pr_number >= 1),
     pr_url TEXT CHECK (pr_url IS NULL OR {_no_nul("pr_url")}),
     created_at TEXT NOT NULL CHECK ({_filled("created_at")}),
-    updated_at TEXT NOT NULL CHECK ({_filled("updated_at")})
-) STRICT""",
+    updated_at TEXT NOT NULL CHECK ({_filled("updated_at")}){opt_in}
+) STRICT"""
+
+
+def _build_schema(runs_ddl: str, attempts_ddl: str) -> tuple[str, ...]:
+    return (
+        runs_ddl,
         attempts_ddl,
         f"""CREATE TABLE events (
     event_id INTEGER NOT NULL CHECK (event_id >= 1),
@@ -687,7 +701,7 @@ def _build_schema(attempts_ddl: str) -> tuple[str, ...]:
     ),
     created_at TEXT NOT NULL CHECK ({_filled("created_at")})
 ) STRICT""",
-        "CREATE INDEX idx_runs_created_at ON runs (created_at DESC, run_id DESC)",
+        _RUNS_INDEX,
         _ATTEMPTS_INDEXES_AND_TRIGGERS[0],
         _ATTEMPTS_INDEXES_AND_TRIGGERS[1],
         "CREATE UNIQUE INDEX idx_events_run_id ON events (run_id, event_id)",
@@ -698,9 +712,15 @@ def _build_schema(attempts_ddl: str) -> tuple[str, ...]:
 
 
 _SCHEMAS: Mapping[int, tuple[str, ...]] = {
-    1: _build_schema(_attempts_ddl(_V1_DRIVER_PAIRS)),
-    2: _build_schema(_attempts_ddl(_DRIVER_PAIRS)),
-    SCHEMA_VERSION: _build_schema(_attempts_ddl(_DRIVER_PAIRS, _LIVENESS_COLUMNS)),
+    1: _build_schema(_runs_ddl(_CROSS_VENDOR_CHECK), _attempts_ddl(_V1_DRIVER_PAIRS)),
+    2: _build_schema(_runs_ddl(_CROSS_VENDOR_CHECK), _attempts_ddl(_DRIVER_PAIRS)),
+    3: _build_schema(
+        _runs_ddl(_CROSS_VENDOR_CHECK), _attempts_ddl(_DRIVER_PAIRS, _LIVENESS_COLUMNS)
+    ),
+    SCHEMA_VERSION: _build_schema(
+        _runs_ddl(_VENDOR_OPT_IN_CHECK, _VENDOR_OPT_IN_COLUMN),
+        _attempts_ddl(_DRIVER_PAIRS, _LIVENESS_COLUMNS),
+    ),
 }
 _RUN_FIELDS = tuple(field.name for field in fields(RunRecord))
 _ATTEMPT_FIELDS = tuple(field.name for field in fields(AttemptRecord))
@@ -1084,6 +1104,20 @@ def _present(path: Path) -> bool:
     return True
 
 
+def _rebuild(
+    db: sqlite3.Connection, table: str, ddl: Callable[[str], str], columns: Sequence[str]
+) -> None:
+    kept = ", ".join(columns)
+    copy = f"{table}_copy"
+    for source, target in ((table, copy), (copy, table)):
+        db.execute(ddl(target))
+        db.execute(
+            f"INSERT INTO {target} (rowid, {kept})"
+            f" SELECT rowid, {kept} FROM {source} ORDER BY rowid"
+        )
+        db.execute(f"DROP TABLE {source}")
+
+
 def _migrate(db: sqlite3.Connection, path: Path) -> None:
     db.execute("PRAGMA foreign_keys = OFF")
     try:
@@ -1099,21 +1133,23 @@ def _migrate(db: sqlite3.Connection, path: Path) -> None:
                 )
             if _schema(db) != _expected_schema(version):
                 raise StoreError(f"ledger {path} does not hold the version {version} schema")
-            columns = ", ".join(_ATTEMPT_FIELDS)
-            db.execute(_attempts_ddl(_DRIVER_PAIRS, table="attempts_copy"))
-            db.execute(
-                f"INSERT INTO attempts_copy (rowid, {columns})"
-                f" SELECT rowid, {columns} FROM attempts ORDER BY rowid"
+            _rebuild(
+                db,
+                "runs",
+                lambda table: _runs_ddl(_VENDOR_OPT_IN_CHECK, _VENDOR_OPT_IN_COLUMN, table=table),
+                [name for name in _RUN_FIELDS if name != "allow_same_vendor_verifier"],
             )
-            db.execute("DROP TABLE attempts")
-            db.execute(_attempts_ddl(_DRIVER_PAIRS, _LIVENESS_COLUMNS))
-            db.execute(
-                f"INSERT INTO attempts (rowid, {columns})"
-                f" SELECT rowid, {columns} FROM attempts_copy ORDER BY rowid"
-            )
-            db.execute("DROP TABLE attempts_copy")
-            for statement in _ATTEMPTS_INDEXES_AND_TRIGGERS:
-                db.execute(statement)
+            db.execute(_RUNS_INDEX)
+            db.execute(_RUN_VENDOR_TRIGGER)
+            if version < 3:
+                _rebuild(
+                    db,
+                    "attempts",
+                    lambda table: _attempts_ddl(_DRIVER_PAIRS, _LIVENESS_COLUMNS, table=table),
+                    _ATTEMPT_FIELDS,
+                )
+                for statement in _ATTEMPTS_INDEXES_AND_TRIGGERS:
+                    db.execute(statement)
             if db.execute("PRAGMA foreign_key_check").fetchall():
                 raise StoreError(f"ledger {path} failed foreign key check after migration")
             db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
@@ -1247,7 +1283,8 @@ def _decode(raw_doc: object, run_id: str, where: str) -> _Doc:
         or raw["format"] != FORMAT_VERSION
     ):
         raise StoreError(f"{where}: not a format {FORMAT_VERSION} hStack status file")
-    run = _run(raw["run"], f"{where}: run")
+    before_opt_in = {"allow_same_vendor_verifier": False}
+    run = _run(before_opt_in | _object(raw["run"], f"{where}: run"), f"{where}: run")
     if run.run_id != run_id:
         raise StoreError(f"{where}: holds run {run.run_id!r}, not {run_id!r}")
     attempts = tuple(
@@ -1369,6 +1406,8 @@ def _value(hint: object, value: object, where: str) -> object:
         if "\x00" in value:
             raise StoreError(f"{where} must not contain a NUL byte")
         return value
+    if hint is bool and isinstance(value, int) and value in (0, 1):
+        return bool(value)
     if hint is int and isinstance(value, int) and not isinstance(value, bool):
         return value
     if hint is float and isinstance(value, int | float) and not isinstance(value, bool):
@@ -1412,8 +1451,11 @@ def _run(raw: object, where: str) -> RunRecord:
         raise StoreError(f"{where}.fix_rounds_used must be >= 0")
     if run.pr_number is not None and run.pr_number < 1:
         raise StoreError(f"{where}.pr_number must be >= 1, got {run.pr_number}")
-    if run.builder_vendor == run.verifier_vendor:
-        raise StoreError(f"{where}: builder and verifier share vendor {run.builder_vendor!r}")
+    if run.review == "same-vendor" and not run.allow_same_vendor_verifier:
+        raise StoreError(
+            f"{where}: builder and verifier share vendor {run.builder_vendor!r} "
+            "without allow_same_vendor_verifier"
+        )
     return run
 
 

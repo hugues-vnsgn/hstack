@@ -9,7 +9,18 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from rig import PR_URL, TOKEN, Rig, StubBuilder, StubVerifier, edit, make_rig, review
+from rig import (
+    PR_URL,
+    TOKEN,
+    Rig,
+    StubBuilder,
+    StubVerifier,
+    claude_only,
+    claude_verifier,
+    edit,
+    make_rig,
+    review,
+)
 from test_store import make_attempt, running
 
 from factory import cli, engine, sandbox
@@ -97,11 +108,12 @@ def test_run_status_publish_and_merge_through_the_cli(
 
     assert run_cli("status", "--home", home) == 0
     listing = capsys.readouterr().out.splitlines()
-    assert listing[0].split() == ["RUN", "STATE", "WORK", "ITEM", "CREATED"]
-    assert listing[1].split()[:3] == [record.run_id, "VERIFIED", "wi-1"]
+    assert listing[0].split() == ["RUN", "STATE", "REVIEW", "WORK", "ITEM", "CREATED"]
+    assert listing[1].split()[:4] == [record.run_id, "VERIFIED", "cross-vendor", "wi-1"]
 
     assert run_cli("status", record.run_id, "--home", home) == 0
     detail = capsys.readouterr().out
+    assert "review      cross-vendor\n" in detail
     assert "   1 builder  claude-opus-5-5 high done at " in detail
     assert f"   2 verifier gemini-4-neon high done PASS at {record.head_sha}" in detail
     assert "pr draft    Greet the whole world\n" in detail
@@ -206,6 +218,24 @@ def seed_run(
         )
     )
     return run_id
+
+
+def test_status_shows_a_same_vendor_pass_as_advice(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    claude_only(rig)
+    use_drivers(monkeypatch, StubBuilder([edit(GOOD)]), claude_verifier(review()))
+    home = str(rig.home)
+    assert run_cli("run", str(rig.spec()), "--home", home) == 0
+    shown = capsys.readouterr().out
+    (record,) = rig.store.list_runs()
+    advice = "same-vendor, so a PASS is advice only: no second vendor checks this run"
+    assert f"review      {advice}\n" in shown
+    reviewed = "   2 verifier claude-opus-5-6 high done PASS (same-vendor, advice only) at "
+    assert f"{reviewed}{record.head_sha}\n" in shown
+    assert run_cli("status", "--home", home) == 0
+    listing = capsys.readouterr().out.splitlines()
+    assert listing[1].split()[:3] == [record.run_id, "VERIFIED", "same-vendor"]
 
 
 def next_line(shown: str) -> str:
@@ -427,10 +457,13 @@ def test_watch_redraws_the_live_column_until_ctrl_c(
     assert "\x1b" not in shown
     _, header, first, _, again, second = shown.splitlines()
     for titles in (header, again):
-        assert " ".join(titles.split()) == "RUN STATE WORK ITEM BUSY LIVE ATTEMPT AGE LAST ACTIVITY"
-    assert first.split()[:7] == [run_id, "EXECUTING", "wi-1", "no", "live", "1", "builder"]
+        assert " ".join(titles.split()) == (
+            "RUN STATE REVIEW WORK ITEM BUSY LIVE ATTEMPT AGE LAST ACTIVITY"
+        )
+    shown_run = [run_id, "EXECUTING", "cross-vendor", "wi-1", "no", "live", "1", "builder"]
+    assert first.split()[:8] == shown_run
     assert first.endswith("Edit [2Jsrc/app.txt")
-    assert second.split()[4] == "stale"
+    assert second.split()[5] == "stale"
     assert second.endswith("Read notes.md")
 
 
@@ -806,6 +839,7 @@ def test_real_drivers_run_the_toolchain_binaries_end_to_end(
 
     assert run_cli("--home", home, "status", record.run_id) == 0
     detail = capsys.readouterr().out
+    assert "review      cross-vendor\n" in detail
     assert "   1 builder  claude-opus-5-5 high done at " in detail
     assert f"   2 verifier gemini-4-neon high done PASS at {record.head_sha}" in detail
 

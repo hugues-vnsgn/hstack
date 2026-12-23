@@ -43,6 +43,8 @@ CHILD_START_SLACK_S = 2.0
 QUOTA_TIMEOUT_S = 30.0
 AGY_BRIEF_LIMIT = 128_000
 CLAUDE_TOOLS = "Read,Edit,Write,Glob,Grep"
+CLAUDE_REVIEW_TOOLS = "Read,Glob,Grep"
+CLAUDE_REVIEW_MAX_TURNS = 200
 EMPTY_MCP_CONFIG = '{"mcpServers":{}}'
 VERDICT_SCHEMA: Mapping[str, object] = {
     "type": "object",
@@ -860,7 +862,12 @@ def _resolve(binary: str, env: Mapping[str, str]) -> str:
 
 
 def _confine(
-    attempt: _Attempt, binary: str, cwd: Path, read_files: Sequence[Path] = ()
+    attempt: _Attempt,
+    binary: str,
+    cwd: Path,
+    read_files: Sequence[Path] = (),
+    *,
+    read_only_workspace: bool = False,
 ) -> str:
     resolved = _resolve(binary, attempt.env)
     profile = build_worker_profile(
@@ -870,6 +877,7 @@ def _confine(
         home_dir=Path(attempt.env["HOME"]),
         binaries=(Path(resolved),),
         read_files=read_files,
+        read_only_workspace=read_only_workspace,
     )
     _write_atomic(attempt.profile, profile)
     return resolved
@@ -1522,6 +1530,111 @@ class AgyVerifierDriver:
         return result
 
 
+def _claude_review_command(binary: str, request: VerifierRequest) -> list[str]:
+    return [
+        binary,
+        "-p",
+        "--model",
+        request.model,
+        "--effort",
+        request.effort,
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--no-session-persistence",
+        "--max-turns",
+        str(CLAUDE_REVIEW_MAX_TURNS),
+        "--tools",
+        CLAUDE_REVIEW_TOOLS,
+        "--restricted",
+        "--strict-mcp-config",
+        "--mcp-config",
+        EMPTY_MCP_CONFIG,
+        "--disable-slash-commands",
+        "--json-schema",
+        json.dumps(VERDICT_SCHEMA),
+    ]
+
+
+def _classify_claude_review(run: _Exit, artifact_dir: Path) -> VerifierResult:
+    ended = _classify_claude(run.code, run.stdout, run.stderr, run.duration_s, artifact_dir)
+    result = VerifierResult(
+        status=ended.status,
+        verdict=None,
+        findings=(),
+        reason=ended.reason,
+        duration_s=ended.duration_s,
+        denials=ended.denials,
+        session_id=ended.session_id,
+        artifact_dir=artifact_dir,
+    )
+    if ended.status != "done":
+        return result
+    final, _ = _parse_claude_stream(run.stdout)
+    answer = (final or {}).get("structured_output")
+    if answer is None and ended.denials:
+        denied = ", ".join(ended.denials)
+        return replace(result, status="denied", reason=f"claude gave no verdict, denied: {denied}")
+    try:
+        verdict, findings = _parse_verdict(answer)
+    except ValueError as exc:
+        return replace(result, status="failed", reason=redact_secrets(f"malformed verdict: {exc}"))
+    return replace(result, verdict=verdict, findings=findings, reason=f"claude verdict {verdict}")
+
+
+@dataclass(frozen=True, slots=True)
+class ClaudeVerifierDriver:
+    binary: str = "claude"
+    binary_dirs: tuple[Path, ...] = ()
+    toolchain_path: Path | None = None
+    home_dir: Path | None = None
+
+    @property
+    def driver_name(self) -> DriverName:
+        return "claude"
+
+    @property
+    def vendor(self) -> Vendor:
+        return "anthropic"
+
+    def run_verifier(self, request: VerifierRequest) -> VerifierResult:
+        _require_vendor(request.model, self.vendor, self.driver_name)
+        started = time.monotonic()
+        attempt = _open_attempt(
+            self.driver_name,
+            request.artifact_dir,
+            request.brief,
+            binary_dirs=self.binary_dirs,
+            toolchain_path=self.toolchain_path,
+            home_dir=self.home_dir,
+        )
+        try:
+            binary = _confine(attempt, self.binary, request.cwd, read_only_workspace=True)
+            run = _execute(
+                attempt,
+                _claude_review_command(binary, request),
+                cwd=request.cwd,
+                timeout_s=request.timeout_s,
+                stdin_data=request.brief.encode("utf-8"),
+                on_beat=request.on_beat,
+            )
+        except (OSError, ValueError) as exc:
+            result = VerifierResult(
+                status="failed",
+                verdict=None,
+                findings=(),
+                reason=redact_secrets(f"could not start {self.binary}: {exc}"),
+                duration_s=time.monotonic() - started,
+                denials=(),
+                session_id=None,
+                artifact_dir=request.artifact_dir,
+            )
+        else:
+            result = _classify_claude_review(run, request.artifact_dir)
+        _save(request.artifact_dir, result)
+        return result
+
+
 def make_builder_driver(
     driver_name: str,
     *,
@@ -1560,14 +1673,21 @@ def make_verifier_driver(
     toolchain_path: Path | None = None,
     home_dir: Path | None = None,
 ) -> VerifierDriver:
-    if driver_name != "agy":
-        raise DriverError(
-            f"Phase 1 verifies only with the cross-vendor agy driver, not {driver_name!r}"
+    if driver_name == "claude":
+        if vendor is not None and not driver_supports_vendor("claude", vendor):
+            raise DriverError(f"claude driver does not support vendor {vendor!r}")
+        return ClaudeVerifierDriver(
+            binary=binary or "claude",
+            binary_dirs=tuple(binary_dirs),
+            toolchain_path=toolchain_path,
+            home_dir=home_dir,
         )
-    return AgyVerifierDriver(
-        binary=binary or "agy",
-        binary_dirs=tuple(binary_dirs),
-        toolchain_path=toolchain_path,
-        home_dir=home_dir,
-        vendor=vendor or "google",
-    )
+    if driver_name == "agy":
+        return AgyVerifierDriver(
+            binary=binary or "agy",
+            binary_dirs=tuple(binary_dirs),
+            toolchain_path=toolchain_path,
+            home_dir=home_dir,
+            vendor=vendor or "google",
+        )
+    raise DriverError(f"unknown verifier driver {driver_name!r}")

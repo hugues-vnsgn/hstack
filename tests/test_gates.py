@@ -68,6 +68,7 @@ ALL_ALLOW: tuple[SandboxAllow, ...] = (
     "private_tmp_write",
     "bin_ps_no_sandbox",
     "sqlite_jdbc_native_lib",
+    "sysv_ipc",
 )
 TEST_BODY = "".join(f'test("case {i}", () => assert.equal({i}, {i}));\n' for i in range(20))
 PACKAGE = {"name": "app", "description": "d", "scripts": {"test": "tsx --test"}}
@@ -658,6 +659,13 @@ def test_combined_network_rule_is_never_emitted(home: Path, count: int) -> None:
     profile, _, _ = _profile(home, ALL_ALLOW[:count])
     assert "(allow network*" not in profile
     assert "(allow network " not in profile
+
+
+def test_sysv_ipc_adds_exactly_the_shared_memory_and_semaphore_rules(home: Path) -> None:
+    _, tier1, tmp = _profile(home)
+    plain = build_sandbox_profile(tier1, tmp, (), home_dir=home).splitlines()
+    opted_in = build_sandbox_profile(tier1, tmp, ("sysv_ipc",), home_dir=home).splitlines()
+    assert opted_in == [*plain, "(allow ipc-sysv-shm)", "(allow ipc-sysv-sem)"]
 
 
 def test_opt_in_toggles(home: Path) -> None:

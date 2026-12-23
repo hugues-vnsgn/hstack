@@ -83,7 +83,7 @@ builder_effort = "high"
 verifier_driver = "{verifier_driver}"
 verifier_model = "{verifier_model}"
 verifier_effort = "high"
-
+{opt_in}
 [budgets]
 max_fix_rounds = 2
 max_builder_turns = 30
@@ -415,6 +415,7 @@ class Rig:
         *,
         tier1_commands: tuple[tuple[str, ...], ...] = (("sh", "check.sh"),),
         extra_toml: str = "",
+        allow_same_vendor: bool = False,
         **drivers: str,
     ) -> None:
         values = {
@@ -433,6 +434,7 @@ class Rig:
             home=self.home,
             setup=setup,
             default_base=default_base,
+            opt_in="allow_same_vendor_verifier = true\n" if allow_same_vendor else "",
             tier1_commands=json.dumps([list(cmd) for cmd in tier1_commands]),
             **values,
         )
@@ -449,6 +451,16 @@ class Rig:
     def origin_branches(self) -> dict[str, str]:
         out = git(self.origin, "for-each-ref", "--format=%(refname:short) %(objectname)")
         return dict(line.split(" ") for line in out.splitlines())
+
+
+def claude_only(rig: Rig) -> None:
+    rig.write_repo_config(
+        verifier_driver="claude", verifier_model="claude-opus-5-6", allow_same_vendor=True
+    )
+
+
+def claude_verifier(*actions: Callable[[VerifierRequest], VerifierResult]) -> StubVerifier:
+    return StubVerifier(list(actions), driver_name="claude", vendor="anthropic")
 
 
 def make_rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Rig:

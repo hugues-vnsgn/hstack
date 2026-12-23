@@ -11,6 +11,7 @@ from factory.types import (
     VALID_TRANSITIONS,
     AttemptLiveness,
     AttemptRecord,
+    ReviewKind,
     RunRecord,
     RunState,
 )
@@ -73,6 +74,7 @@ class RunView(TypedDict):
     repo_id: str
     work_item_id: str
     state: str
+    review: ReviewKind
     pr_url: str | None
     repo_busy: bool
     next: str | None
@@ -88,6 +90,7 @@ class Board(TypedDict):
 class RunDetail(TypedDict):
     run_id: str
     state: str
+    review: ReviewKind
     work_item_id: str
     repo_id: str
     base_branch: str
@@ -136,6 +139,7 @@ def board(store: SqliteRunStore, now: datetime, alive: PidCheck) -> Board:
                 "repo_id": run.repo_id,
                 "work_item_id": run.work_item_id,
                 "state": str(run.state),
+                "review": run.review,
                 "pr_url": run.pr_url,
                 "repo_busy": busy,
                 "next": _next_step(store, run, busy),
@@ -168,6 +172,7 @@ def run_detail(store: SqliteRunStore, run_id: str, now: datetime, alive: PidChec
         RunDetail(
             run_id=run.run_id,
             state=str(run.state),
+            review=run.review,
             work_item_id=run.work_item_id,
             repo_id=run.repo_id,
             base_branch=run.base_branch,

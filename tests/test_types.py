@@ -63,6 +63,7 @@ RFC_EDGES = {
 def drivers(
     builder: tuple[DriverName, str] = ("claude", "claude-opus-5-5"),
     verifier: tuple[DriverName, str] = ("agy", "gemini-4-neon"),
+    allow_same_vendor_verifier: bool = False,
 ) -> DriversConfig:
     return DriversConfig(
         builder_driver=builder[0],
@@ -71,6 +72,7 @@ def drivers(
         verifier_driver=verifier[0],
         verifier_model=verifier[1],
         verifier_effort="high",
+        allow_same_vendor_verifier=allow_same_vendor_verifier,
     )
 
 
@@ -130,6 +132,7 @@ def test_sandbox_allow_inventory() -> None:
         "private_tmp_write",
         "bin_ps_no_sandbox",
         "sqlite_jdbc_native_lib",
+        "sysv_ipc",
     } == VALID_SANDBOX_ALLOW
 
 
@@ -247,8 +250,14 @@ def test_drivers_config_accepts_cross_vendor_agy_pairs(
 def test_drivers_config_rejects_same_vendor(
     builder: tuple[DriverName, str], verifier: tuple[DriverName, str]
 ) -> None:
-    with pytest.raises(ValueError, match="cross-vendor"):
+    with pytest.raises(ValueError, match="cross-vendor unless allow_same_vendor_verifier = true"):
         drivers(builder=builder, verifier=verifier)
+    config = drivers(builder=builder, verifier=verifier, allow_same_vendor_verifier=True)
+    assert config.review == "same-vendor"
+
+
+def test_the_opt_in_does_not_relabel_a_cross_vendor_pair() -> None:
+    assert drivers(allow_same_vendor_verifier=True).review == "cross-vendor"
 
 
 @pytest.mark.parametrize(

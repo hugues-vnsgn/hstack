@@ -46,12 +46,15 @@ _TOOLS = [
         "live when the worker gave a sign of life in the last 30 seconds, stale when the ledger "
         "says running but the worker looks dead, and null when the attempt is not running. "
         "repo_busy is true while an hstack command works in the run's repo, which also covers "
-        "the checks between attempts. next is the owner's next command, and null while the "
-        "repo is busy. Pass events_cursor to events_since to follow from now on.",
+        "the checks between attempts. review is same-vendor when the builder and the verifier "
+        "share a vendor, and then a verifier PASS is advice only. next is the owner's next "
+        "command, and null while the repo is busy. Pass events_cursor to events_since to follow "
+        "from now on.",
     ),
     _tool(
         "run_detail",
-        "Show one factory run: its commits, blocker, PR, every attempt and the next step.",
+        "Show one factory run: its commits, blocker, PR, every attempt and the next step. When "
+        "review is same-vendor, a verifier PASS is advice only.",
         run_id={"type": "string", "description": "A run_id from board or events_since."},
     ),
     _tool(

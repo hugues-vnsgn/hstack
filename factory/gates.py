@@ -282,6 +282,8 @@ def build_sandbox_profile(
         lines.append('(allow file-write* (subpath "/private/tmp"))')
     if "bin_ps_no_sandbox" in sandbox_allow:
         lines.append('(allow process-exec (literal "/bin/ps") (with no-sandbox))')
+    if "sysv_ipc" in sandbox_allow:
+        lines += ["(allow ipc-sysv-shm)", "(allow ipc-sysv-sem)"]
     if "sqlite_jdbc_native_lib" in sandbox_allow:
         user_tmp = (darwin_temp_dir or _darwin_user_temp_dir()).resolve()
         if user_tmp.is_relative_to(home) or home.is_relative_to(user_tmp):

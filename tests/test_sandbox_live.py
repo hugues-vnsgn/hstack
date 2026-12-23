@@ -66,8 +66,13 @@ esac
 
 @pytest.mark.parametrize(
     "allow",
-    [JEV_IOS_BRIDGE_ALLOW, ("localhost", "sqlite_jdbc_native_lib"), ()],
-    ids=["jev-ios-bridge", "gradle-sqlite", "zero-allow"],
+    [
+        JEV_IOS_BRIDGE_ALLOW,
+        ("localhost", "sqlite_jdbc_native_lib"),
+        ("localhost", "sysv_ipc"),
+        (),
+    ],
+    ids=["jev-ios-bridge", "gradle-sqlite", "postgresql", "zero-allow"],
 )
 def test_sandbox_hard_exit_gate(allow: tuple[SandboxAllow, ...]) -> None:
     checks = verify_sandbox_hard_gate(allow)
@@ -210,6 +215,37 @@ def test_worker_profile_confines_a_stub_cli_to_its_clone_and_attempt_dirs() -> N
         shutil.rmtree(root, ignore_errors=True)
 
 
+def test_a_live_read_only_workspace_refuses_every_write(tmp_path: Path) -> None:
+    checkout, tmp, home = (tmp_path / name for name in ("checkout", "tmp", "home"))
+    for folder in (checkout, tmp, home):
+        folder.mkdir()
+    (checkout / "in.txt").write_text("inside\n", encoding="utf-8")
+    profile = tmp_path / "worker.sb"
+    profile.write_text(
+        build_worker_profile(
+            "claude",
+            workspace_dir=checkout,
+            tmp_dir=tmp,
+            home_dir=home,
+            binaries=(Path("/bin/bash"), Path("/bin/cat"), Path("/bin/chmod"), Path("/bin/rm")),
+            read_only_workspace=True,
+        ),
+        encoding="utf-8",
+    )
+    env = {"PATH": "/usr/bin:/bin", "TMPDIR": str(tmp)}
+
+    def run(script: str) -> tuple[int | None, str, str]:
+        done = run_sandboxed_command(("/bin/bash", "-c", script), checkout, profile, env, 30)
+        return done.exit_code, done.stdout, done.stderr
+
+    assert run("cat in.txt && echo t > $TMPDIR/t") == (0, "inside\n", "")
+    for script in ("echo w > new.txt", "echo w > in.txt", "rm in.txt", "chmod 777 in.txt"):
+        code, _, err = run(script)
+        assert code != 0 and EPERM in err, script
+    assert [path.name for path in checkout.iterdir()] == ["in.txt"]
+    assert (checkout / "in.txt").read_text(encoding="utf-8") == "inside\n"
+
+
 def test_live_tier1_sandbox_reads_its_overlay_but_never_the_holdout_root() -> None:
     home = Path.home().resolve()
     root = home / f".hstack-test-{uuid.uuid4().hex}"
@@ -263,6 +299,32 @@ def test_worker_profiles_compile(tmp_path: Path, kind: DriverName) -> None:
         timeout=30,
     )
     assert done.returncode == 0, done.stderr
+
+
+@pytest.mark.parametrize("allow", [("sysv_ipc",), ("localhost",)], ids=["sysv", "localhost"])
+def test_sysv_ipc_opens_shared_memory_and_semaphores(
+    tmp_path: Path, allow: tuple[SandboxAllow, ...]
+) -> None:
+    tier1, sandbox_tmp = tmp_path / "tier1", tmp_path / "tmp"
+    tier1.mkdir()
+    sandbox_tmp.mkdir()
+    profile = tmp_path / "profile.sb"
+    profile.write_text(build_sandbox_profile(tier1, sandbox_tmp, allow), encoding="utf-8")
+    env = build_tier1_env(Path("/usr/bin"), sandbox_tmp)
+    # macOS keeps the object that a refused shmget or semget made, so only this side creates them.
+    for create, use, kind in (
+        ("shmget(0, 64, 01600)", 'shmread($ARGV[0], $b, 0, 64) or die "$!\\n"', "-m"),
+        ("semget(0, 1, 01600)", 'semctl($ARGV[0], 0, 5, 0) or die "$!\\n"', "-s"),
+    ):
+        made = subprocess.run(["/usr/bin/perl", "-e", f"print {create}"], capture_output=True)
+        ident = str(int(made.stdout))
+        try:
+            command = ("/usr/bin/perl", "-e", use, ident)
+            done = run_sandboxed_command(command, tier1, profile, env, 30)
+        finally:
+            subprocess.run(["/usr/bin/ipcrm", kind, ident], check=True)
+        assert (done.exit_code == 0) == ("sysv_ipc" in allow), done.stderr
+        assert (EPERM in done.stderr) == ("sysv_ipc" not in allow)
 
 
 @pytest.mark.parametrize("allow", [("sqlite_jdbc_native_lib",), ()], ids=["sqlite", "none"])

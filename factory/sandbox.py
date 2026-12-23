@@ -53,6 +53,7 @@ def build_worker_profile(
     home_dir: Path,
     binaries: Sequence[Path],
     read_files: Sequence[Path] = (),
+    read_only_workspace: bool = False,
 ) -> str:
     if not binaries:
         raise ValueError("a worker profile needs at least one binary")
@@ -64,7 +65,7 @@ def build_worker_profile(
             raise ValueError(f"sandbox root {root} would expose the home directory {home}")
     programs = [path for binary in binaries for path in (binary.absolute(), binary.resolve())]
     files = [path.resolve() for path in read_files]
-    writable = [workspace, tmp]
+    writable = [tmp] if read_only_workspace else [workspace, tmp]
     home_trees: list[Path] = []
     locks: list[Path] = []
     if cli == "agy":
@@ -75,7 +76,7 @@ def build_worker_profile(
         home_trees.append(home / "Library" / "Keychains")
         locks += [home / ".claude" / lock for lock in _CLAUDE_LOCKS]
     ancestors = [*_SYSTEM_METADATA]
-    for target in (*writable, *programs, *files, *home_trees, *locks):
+    for target in (workspace, *writable, *programs, *files, *home_trees, *locks):
         ancestors += reversed(target.parents)
     lines = [
         "(version 1)",
@@ -101,6 +102,8 @@ def build_worker_profile(
         "(allow network-outbound (remote unix-socket"
         ' (path-literal "/private/var/run/mDNSResponder")))',
     ]
+    if read_only_workspace:
+        lines.append(f"(allow file-read* {_filters('subpath', [workspace])})")
     if cli == "agy":
         lines += [
             '(deny mach-lookup (global-name "com.apple.SecurityServer"))',
