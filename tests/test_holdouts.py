@@ -127,7 +127,7 @@ def test_a_passing_holdout_set_verifies_and_the_draft_names_only_set_head_and_ha
 
     assert record.state is S.VERIFIED
     head = str(record.head_sha)
-    assert rig.tier1_shas() == [record.base_sha, head, head]
+    assert rig.tier1_shas() == [head, head]
     assert holdout_events(rig, record.run_id) == [
         {"gate": "holdout", "set": SET, "sha256": pin, "passed": True}
     ]
@@ -153,6 +153,7 @@ def test_a_failing_holdout_set_gets_a_fix_round_that_carries_no_holdout_content(
     first_head = git(rig.mirror, "rev-parse", f"{record.head_sha}^")
     fix_brief = builder.requests[1].brief
     assert f"A hidden behavioral test set failed on `{first_head}`." in fix_brief
+    assert set(rig.tier1_shas()) == {first_head, record.head_sha}
     assert "Tier 1 PASS" not in fix_brief
     pin = load_holdout_set(rig.home, "widgets", SET).sha256
     assert holdout_events(rig, record.run_id) == [
@@ -308,7 +309,7 @@ def test_a_head_that_shadows_an_overlay_path_fails_closed(rig: Rig, plant: Build
     shadowed = f"head {record.head_sha} shadows an overlay path of holdout set {SET}"
     assert record.block_reason == shadowed
     assert verifier.requests == []
-    assert rig.tier1_shas() == [record.base_sha, record.head_sha]
+    assert rig.tier1_shas() == [record.head_sha]
     assert holdout_events(rig, record.run_id) == []
     outside = rig.home / "work" / "outside"
     assert not outside.exists() or list(outside.iterdir()) == []
@@ -526,7 +527,7 @@ def test_without_the_key_runs_record_no_holdout_trace(rig: Rig) -> None:
         verifier_driver=StubVerifier([review("PASS")]),
     )
     assert record.state is S.VERIFIED
-    assert rig.tier1_shas() == [record.base_sha, record.head_sha]
+    assert rig.tier1_shas() == [record.head_sha]
     assert holdout_events(rig, record.run_id) == []
     first = rig.store.get_events(record.run_id)[0]
     assert (first["to_state"], first["detail"]) == (S.BASELINE_CHECKING, {})
