@@ -21,7 +21,8 @@ implementation uses that playbook. Shared KMP boundary implementation adds
 CMP rendering implementation adds [cmp-two-target-change](../playbooks/cmp-two-target-change.md).
 These extensions compose target requirements into the selected core phases;
 they never replace core todos or implementation gates. Feature work with multiple
-valid shapes completes the mandatory implementation arena before target proof,
+valid shapes that is not a small change, by step 3 of [Bug fix](../playbooks/bug-fix.md),
+completes the mandatory implementation arena before target proof,
 even when no function boundary changes. Design-only arena does not satisfy it.
 Build/toolchain diagnosis uses [build-doctor](../playbooks/build-doctor.md).
 Existing-recipe proof uses [mobile-proof](../playbooks/mobile-proof.md).
@@ -63,7 +64,10 @@ Use the bundled language baselines and applicable platform references. Optional
 expert skills add depth without becoming baseline prerequisites. Keep consumer
 apps outside this plugin.
 
-For mobile bug fixes, assign a fresh general-purpose regression worker before the production
+A small mobile fix has one writer, as step 3 of [Bug fix](../playbooks/bug-fix.md) says. It reads what
+both workers below read, its RED and GREEN go through the same native helper, and you read both reports.
+
+For any other mobile bug fix, assign a fresh general-purpose regression worker before the production
 worker. Independently observe RED against unfixed production, then give a separate
 fresh production worker the failing regression and observe GREEN on that same
 regression. Preserve the core TDD impractical-test exception with a concrete

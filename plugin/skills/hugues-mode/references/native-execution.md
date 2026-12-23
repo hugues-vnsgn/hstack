@@ -238,7 +238,7 @@ copies. A missing or unreadable artifact is an evidence gap. The helper cleans
 up no runtime instances and removes no attempts.
 
 During iteration run the narrowest relevant supported check. Preserve independently
-observed RED/GREEN and separate mobile regression/production workers. The existing
+observed RED/GREEN, and the writers that the [Bug fix](../playbooks/bug-fix.md) playbook names. The existing
 impractical-test exception needs its concrete reason and executable runtime
 reproduction, without an automated RED/GREEN claim. Focused helper checks do not
 replace final integration, native caller or UI proof in the consumer recipe.
