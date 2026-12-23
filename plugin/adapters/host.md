@@ -8,7 +8,7 @@ Read this page once per session, and again after compaction. "Read the host cont
 |---|---|
 | Cursor | [cursor.md](hosts/cursor.md), before your first tool call |
 | Google Antigravity | [antigravity.md](hosts/antigravity.md), before your first tool call |
-| Codex | [Codex sandbox](../skills/hugues-mode/references/host-notes.md#codex-sandbox), before your first command |
+| Codex | [Codex](../skills/hugues-mode/references/host-notes.md#codex), before your first command |
 | Orca pane or bot chat | Your section of [orca.md](hosts/orca.md), before your first dispatch |
 
 ## What this page can change

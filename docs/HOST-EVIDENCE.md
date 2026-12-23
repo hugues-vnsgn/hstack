@@ -62,6 +62,21 @@ Codex has no registered name observed here: the fresh worker takes the role inst
 
 Unobserved: a coordinator in Antigravity that follows this rule. That is the rule that a single-model role tries Gemini first.
 
+### host-workers: A Codex worker loads the mode
+
+On 2026-10-23 a Claude Code lead sent six Codex workers (`gpt-6.1-sol`, Codex version not recorded) the prompt "Use hstack's hugues-mode skill (hstack 0.5.4). Read and follow this brief", with the mode's absolute path. The prose started the skill on none of them. Each ran `cat` on the mode, which was 20 KB then. On four of the six, Codex cut the middle out of the output, and reported 10k to 44k original tokens where the worker read several files in one command. Some workers saw the cut and read the missing lines. Others went on without them.
+
+On the same day, 17 Codex sessions (0.163.0, hStack 0.5.4) got a prompt that started with the short `$hugues-mode`. By their transcripts, Codex loaded the skill in none of them, and each worker found the file by itself.
+
+Read in Codex's source, tags `rust-v0.180.0` and `rust-v0.177.4`, on 2026-12-23, not observed in a run:
+
+- [`namespace.rs`](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/ext/skills/src/loader/namespace.rs) names a plugin's skill `<plugin>:<skill>`, and [`selection.rs`](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/ext/skills/src/selection.rs) starts a skill only when the `$` name in the prompt equals that. The [skills page](https://learn.chatgpt.com/docs/build-skills) says that `$skill` still works when implicit invocation is off, and does not mention the plugin's prefix.
+- A skill from hStack's plugin arrives whole. Codex has a limit of 8,000 bytes, but only for plugins with a root `plugin.json`, and its test [`legacy_plugin_skill_prompt_remains_complete`](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/tests/suite/plugins.rs) loads a longer one.
+- In the newer agent tool, a lead's brief travels as a message between agents, and [`turn.rs`](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/session/turn.rs) does not look for `$` names there. So the prefix works in a typed prompt only, and a worker needs the path.
+- [`unified_exec/mod.rs`](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/unified_exec/mod.rs) limits a command's output to 10,000 tokens by default, at 4 bytes per token. The cut keeps the start and the end, so a worker that missed the middle can still name the last heading and the line count.
+
+Unobserved: `$hstack:hugues-mode` in a Codex worker's prompt, and the worker's report of its headings.
+
 ## host-agy.md
 
 The rules are now in `plugin/adapters/hosts/antigravity.md`.
