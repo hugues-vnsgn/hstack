@@ -161,6 +161,7 @@ class DriversConfig:
     verifier_model: str
     verifier_effort: EffortLevel
     allow_same_vendor_verifier: bool = False
+    read_only_dirs: tuple[Path, ...] = ()
 
     def __post_init__(self) -> None:
         if not driver_supports_vendor(self.builder_driver, vendor(self.builder_model)):
@@ -178,6 +179,11 @@ class DriversConfig:
                 "be cross-vendor unless allow_same_vendor_verifier = true, which makes a "
                 "verifier PASS advice only"
             )
+        if self.read_only_dirs and "claude" not in (self.builder_driver, self.verifier_driver):
+            raise ValueError("read_only_dirs needs a claude builder or verifier, not only agy")
+
+    def read_only_dirs_for(self, driver: DriverName) -> tuple[Path, ...]:
+        return self.read_only_dirs if driver == "claude" else ()
 
     @property
     def builder_vendor(self) -> Vendor:

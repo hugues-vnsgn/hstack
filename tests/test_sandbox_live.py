@@ -246,6 +246,51 @@ def test_a_live_read_only_workspace_refuses_every_write(tmp_path: Path) -> None:
     assert (checkout / "in.txt").read_text(encoding="utf-8") == "inside\n"
 
 
+def test_a_live_read_only_dir_is_readable_and_refuses_every_write(tmp_path: Path) -> None:
+    clone, tmp, home, crate, other = (
+        tmp_path / name for name in ("clone", "tmp", "home", "src/axum-0.8.1", "src/other")
+    )
+    for folder in (clone, tmp, home, crate, other):
+        folder.mkdir(parents=True)
+    (crate / "lib.rs").write_text("source\n", encoding="utf-8")
+    (other / "lib.rs").write_text("closed\n", encoding="utf-8")
+    (crate / "link").symlink_to(other / "lib.rs")
+    programs = ("bash", "cat", "chmod", "ls", "rm")
+    profile = tmp_path / "worker.sb"
+    profile.write_text(
+        build_worker_profile(
+            "claude",
+            workspace_dir=clone,
+            tmp_dir=tmp,
+            home_dir=home,
+            binaries=[Path("/bin") / name for name in programs],
+            read_dirs=(crate,),
+        ),
+        encoding="utf-8",
+    )
+    env = {"PATH": "/usr/bin:/bin", "TMPDIR": str(tmp)}
+
+    def run(script: str) -> tuple[int | None, str, str]:
+        command = ("/bin/bash", "-c", script, "bash", str(crate))
+        done = run_sandboxed_command(command, clone, profile, env, 30)
+        return done.exit_code, done.stdout, done.stderr
+
+    assert run('ls "$1" && cat "$1/lib.rs"') == (0, "lib.rs\nlink\nsource\n", "")
+    for script in (
+        'echo w > "$1/new.txt"',
+        'echo w > "$1/lib.rs"',
+        'rm "$1/lib.rs"',
+        'chmod 777 "$1/lib.rs"',
+        'cat "$1/link"',
+        'cat "$1/../other/lib.rs"',
+        'ls "$1/.."',
+    ):
+        code, out, err = run(script)
+        assert code != 0 and out == "" and EPERM in err, script
+    assert sorted(path.name for path in crate.iterdir()) == ["lib.rs", "link"]
+    assert (crate / "lib.rs").read_text(encoding="utf-8") == "source\n"
+
+
 def test_live_tier1_sandbox_reads_its_overlay_but_never_the_holdout_root() -> None:
     home = Path.home().resolve()
     root = home / f".hstack-test-{uuid.uuid4().hex}"

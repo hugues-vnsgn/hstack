@@ -10,6 +10,7 @@ from pathlib import Path, PurePosixPath
 from typing import cast
 
 from factory.gates import TIER1_ENV_KEYS
+from factory.sandbox import safe_profile_path
 from factory.types import (
     GITHUB_LOGIN,
     VALID_DRIVERS,
@@ -55,7 +56,8 @@ _DRIVERS_KEYS = frozenset(
         "verifier_effort",
     }
 )
-_DRIVERS_OPTIONAL_KEYS = frozenset({"allow_same_vendor_verifier"})
+_DRIVERS_OPTIONAL_KEYS = frozenset({"allow_same_vendor_verifier", "read_only_dirs"})
+_PRIVATE_IN_HOME = (".hstack*", ".claude*", ".ssh", ".gnupg", ".aws", ".config", "Library")
 _BUDGETS_KEYS = frozenset(
     {"max_fix_rounds", "max_builder_turns", "max_builder_budget_usd", "max_worker_timeout_s"}
 )
@@ -234,7 +236,32 @@ def _sandbox_allow(value: object, where: str) -> SandboxAllow:
     return cast(SandboxAllow, _choice(value, VALID_SANDBOX_ALLOW, where))
 
 
-def _drivers(data: Mapping[str, object]) -> DriversConfig:
+def _holds(outer: Path, inner: Path) -> bool:
+    # A Mac ignores the case of a path, so `~/.SSH` is `~/.ssh`. Compare the folders, not the names.
+    return outer.exists() and any(
+        path.exists() and path.samefile(outer) for path in (inner, *inner.parents)
+    )
+
+
+def _read_only_dir(value: object, where: str, repo_path: Path, hstack_home: Path) -> Path:
+    path = _absolute_path(value, where).resolve()
+    if not path.is_dir():
+        raise ConfigError(f"{where} must be an existing folder, not a glob, got {str(path)!r}")
+    try:
+        safe_profile_path(path)
+    except ValueError as exc:
+        raise ConfigError(f"{where}: {exc}") from exc
+    home = Path.home()
+    if _holds(path, home.resolve()):
+        raise ConfigError(f"{where} must not be or hold the home folder, got {str(path)!r}")
+    in_home = (place for pattern in _PRIVATE_IN_HOME for place in home.glob(pattern))
+    for place in (hstack_home, repo_path, *in_home):
+        if _holds(path, place.resolve()) or _holds(place, path):
+            raise ConfigError(f"{where} must not hold or lie in {place}, got {str(path)!r}")
+    return path
+
+
+def _drivers(data: Mapping[str, object], repo_path: Path, hstack_home: Path) -> DriversConfig:
     table = _sub_table(data, "drivers", _DRIVERS_KEYS, _DRIVERS_OPTIONAL_KEYS)
     try:
         return DriversConfig(
@@ -254,6 +281,15 @@ def _drivers(data: Mapping[str, object]) -> DriversConfig:
             ),
             allow_same_vendor_verifier=_bool(
                 table.get("allow_same_vendor_verifier", False), "allow_same_vendor_verifier"
+            ),
+            read_only_dirs=tuple(
+                dict.fromkeys(
+                    _list(
+                        table.get("read_only_dirs", []),
+                        "read_only_dirs",
+                        lambda item, at: _read_only_dir(item, at, repo_path, hstack_home),
+                    )
+                )
             ),
         )
     except ConfigError:
@@ -431,7 +467,7 @@ def _trusted_authors(data: Mapping[str, object], forge_account: str) -> tuple[st
     return _list(table["trusted_authors"], "trusted_authors", _github_login)
 
 
-def load_repo_config(path: Path) -> RepoConfig:
+def load_repo_config(path: Path, hstack_home: Path | None = None) -> RepoConfig:
     try:
         with path.open("rb") as handle:
             raw = tomllib.load(handle)
@@ -442,13 +478,14 @@ def load_repo_config(path: Path) -> RepoConfig:
     try:
         data = _table(raw, _TOP_KEYS, "repo config", optional=_OPTIONAL_TOP_KEYS)
         forge_account = _token(data["forge_account"], "forge_account")
+        repo_path = _absolute_path(data["repo_path"], "repo_path")
         return RepoConfig(
             repo_id=_slug(data["repo_id"], "repo_id"),
-            repo_path=_absolute_path(data["repo_path"], "repo_path"),
+            repo_path=repo_path,
             default_base_branch=_token(data["default_base_branch"], "default_base_branch"),
             forge_account=forge_account,
             toolchain_path=_absolute_path(data["toolchain_path"], "toolchain_path"),
-            drivers=_drivers(data),
+            drivers=_drivers(data, repo_path, hstack_home or default_hstack_home()),
             budgets=_budgets(data),
             setup=_setup(data),
             verification=_verification(data),
@@ -461,8 +498,9 @@ def load_repo_config(path: Path) -> RepoConfig:
 def resolve_repo_config(repo_id: str, hstack_home: Path | None = None) -> RepoConfig:
     if not SLUG.fullmatch(repo_id):
         raise ConfigError(f"repo id must be a lowercase slug, got {repo_id!r}")
-    path = (hstack_home or default_hstack_home()) / "repos" / f"{repo_id}.toml"
-    config = load_repo_config(path)
+    home = hstack_home or default_hstack_home()
+    path = home / "repos" / f"{repo_id}.toml"
+    config = load_repo_config(path, home)
     if config.repo_id != repo_id:
         raise ConfigError(f"{path}: repo_id {config.repo_id!r} does not match file name")
     return config

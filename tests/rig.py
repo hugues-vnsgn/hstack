@@ -437,6 +437,7 @@ class Rig:
         tier1_commands: tuple[tuple[str, ...], ...] = (("sh", "check.sh"),),
         extra_toml: str = "",
         allow_same_vendor: bool = False,
+        read_only_dirs: tuple[Path, ...] = (),
         **drivers: str,
     ) -> None:
         values = {
@@ -449,13 +450,16 @@ class Rig:
             f"git rev-parse HEAD >> {self.setup_log}; mkdir -p node_modules/dep; "
             "echo ok > node_modules/dep/index.txt"
         )
+        opt_in = "allow_same_vendor_verifier = true\n" if allow_same_vendor else ""
+        if read_only_dirs:
+            opt_in += f"read_only_dirs = {json.dumps([str(path) for path in read_only_dirs])}\n"
         text = REPO_TOML.format(
             owner=self.owner,
             toolchain=self.forge.toolchain,
             home=self.home,
             setup=setup,
             default_base=default_base,
-            opt_in="allow_same_vendor_verifier = true\n" if allow_same_vendor else "",
+            opt_in=opt_in,
             tier1_commands=json.dumps([list(cmd) for cmd in tier1_commands]),
             **values,
         )
@@ -474,9 +478,12 @@ class Rig:
         return dict(line.split(" ") for line in out.splitlines())
 
 
-def claude_only(rig: Rig) -> None:
+def claude_only(rig: Rig, read_only_dirs: tuple[Path, ...] = ()) -> None:
     rig.write_repo_config(
-        verifier_driver="claude", verifier_model="claude-opus-5-6", allow_same_vendor=True
+        verifier_driver="claude",
+        verifier_model="claude-opus-5-6",
+        allow_same_vendor=True,
+        read_only_dirs=read_only_dirs,
     )
 
 
