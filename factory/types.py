@@ -341,6 +341,7 @@ class BuilderResult:
     budget_exceeded: bool
     quota_exhausted: bool
     artifact_dir: Path
+    login_refused: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -362,6 +363,7 @@ class VerifierResult:
     session_id: str | None
     artifact_dir: Path
     cost_usd: float | None = None
+    login_refused: bool = False
 
 
 @dataclass(frozen=True, slots=True)

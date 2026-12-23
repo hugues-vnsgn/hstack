@@ -631,6 +631,59 @@ def test_claude_denials_on_clean_exit_still_return_done(
             True,
         ),
         ({"stdout": _claude_json(api_error_status=429)}, "blocked", False, True),
+        (
+            {
+                "stdout": _claude_json(
+                    is_error=True,
+                    api_error="oauth_refresh_store_refused",
+                    result="Failed to refresh OAuth token: can't save to the Keychain.",
+                ),
+                "exit": 1,
+            },
+            "blocked",
+            False,
+            False,
+        ),
+        (
+            {"stdout": _claude_json(is_error=True, api_error="no_credential"), "exit": 1},
+            "blocked",
+            False,
+            False,
+        ),
+        (
+            {"stdout": _claude_json(is_error=True, api_error_status=401), "exit": 1},
+            "blocked",
+            False,
+            False,
+        ),
+        (
+            {
+                "stdout": _claude_json(
+                    is_error=True, api_error="token_revoked", api_error_status=403
+                ),
+                "exit": 1,
+            },
+            "blocked",
+            False,
+            False,
+        ),
+        (
+            {
+                "stdout": _claude_json(
+                    is_error=True, api_error="request_forbidden", api_error_status=403
+                ),
+                "exit": 1,
+            },
+            "failed",
+            False,
+            False,
+        ),
+        (
+            {"stdout": _claude_json(is_error=True, api_error="server_error"), "exit": 1},
+            "failed",
+            False,
+            False,
+        ),
         ({"stderr": "Error: rate limit exceeded\n", "exit": 1}, "blocked", False, True),
         ({"stdout": "Claude AI usage limit reached\n", "exit": 1}, "blocked", False, True),
         ({"stderr": "Error: insufficient quota\n", "exit": 1}, "blocked", False, True),
