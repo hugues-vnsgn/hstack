@@ -2687,6 +2687,20 @@ def _setup_red_lint_base(rig: Rig) -> None:
     rig.write_repo_config(tier1_commands=(("sh", "lint.sh"), ("sh", "check.sh")))
 
 
+def test_one_fix_round_sees_every_red_command_and_can_repair_them_all(rig: Rig) -> None:
+    write(rig.upstream, "lint.sh", LINT_SH)
+    rig.push_upstream("src/lint.txt", "clean\n", "add passing lint check")
+    rig.write_repo_config(tier1_commands=(("sh", "lint.sh"), ("sh", "check.sh")))
+    builder = StubBuilder([edit(BAD, ("src/lint.txt", "UNUSED_DISABLE\n")), edit(GOOD, FIX_LINT)])
+    record = run(rig, builder, StubVerifier([review("PASS")]))
+
+    assert (record.state, record.fix_rounds_used) == (S.VERIFIED, 1)
+    fix_brief = builder.requests[1].brief
+    assert "Unused eslint-disable directive near [REDACTED]" in fix_brief
+    assert "src/app.txt is BROKEN" in fix_brief
+    assert LEAKED not in fix_brief
+
+
 def test_red_base_listed_command_verifies_when_head_is_green(rig: Rig) -> None:
     _setup_red_lint_base(rig)
     builder = StubBuilder([edit(FIX_LINT)])
