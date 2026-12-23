@@ -800,6 +800,27 @@ def test_claude_failure_reason_shows_where_an_odd_character_was(
     assert (result.status, result.reason) == ("failed", reason)
 
 
+def test_a_byte_in_an_old_encoding_hides_only_its_own_line_of_a_worker(
+    tmp_path: Path, claude: Stub, home: Path
+) -> None:
+    driver = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home)
+    odd_line = "error: field \ufffdpassword\ufffd: is required"
+    claude.set(run={"stderr": f"{odd_line}\n{'step ok\n' * 130}FATAL: disk is full", "exit": 2})
+    failed = driver.run_builder(_claude_request(tmp_path, artifact_dir=tmp_path / "failed"))
+    assert failed.status == "failed"
+    assert failed.reason.endswith("step ok FATAL: disk is full")
+    stderr = (tmp_path / "failed" / "stderr.txt").read_text(encoding="utf-8")
+    assert stderr == f"[REDACTED]\n{'step ok\n' * 130}FATAL: disk is full"
+
+    texts = ("first", odd_line, "last")
+    records = [json.dumps({"type": "user", "text": text}, ensure_ascii=False) for text in texts]
+    claude.set(run={"stdout": "\n".join([*records, _claude_json()])})
+    done = driver.run_builder(_claude_request(tmp_path, artifact_dir=tmp_path / "done"))
+    assert done.status == "done"
+    raw = (tmp_path / "done" / "raw.json").read_text(encoding="utf-8")
+    assert raw.splitlines() == [records[0], "[REDACTED]", records[2], _claude_json()]
+
+
 def test_odd_characters_do_not_fail_a_good_claude_answer(
     tmp_path: Path, claude: Stub, home: Path
 ) -> None:
@@ -1372,11 +1393,30 @@ def test_an_odd_character_before_or_inside_a_secret_never_unmasks_it(
         "before-a-quote",
     ],
 )
-def test_redact_secrets_hides_the_whole_text_when_an_odd_character_splits_a_secret(
+def test_redact_secrets_hides_the_line_when_an_odd_character_splits_a_secret(
     text: str, expected: str
 ) -> None:
     assert redact_secrets(text) == expected
+    assert redact_secrets(f"FAILED a\n{text}\nFAILED b") == f"FAILED a\n{expected}\nFAILED b"
     assert redact_secrets(expected) == expected
+
+
+KEY_BLOCK = "-----BEGIN PRIVATE KEY-----\nMIIabc\n-----END PRIVATE KEY-----"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("field \ufffdpassword\ufffd: is required\nFAILED b", "[REDACTED]\nFAILED b"),
+        ("Le token\ufffd: invalide\nFAILED b", "[REDACTED]\nFAILED b"),
+        ("PASS\x00WORD:\nhunter2\nFAILED b", "PASS\ufffdWORD:\n[REDACTED]\nFAILED b"),
+        (f"a\ufffdb\n{KEY_BLOCK}\nFAILED b", "a\ufffdb\n[REDACTED]\nFAILED b"),
+        (KEY_BLOCK.replace("BEGIN", "BE\x00GIN") + "\nFAILED b", "[REDACTED]"),
+    ],
+    ids=["old-quotes", "old-space", "value-on-the-next-line", "beside-a-key", "splits-a-key"],
+)
+def test_an_odd_character_hides_only_the_lines_it_may_split(text: str, expected: str) -> None:
+    assert redact_secrets(text) == expected
 
 
 def test_redact_secrets_keeps_plain_text_and_json() -> None:

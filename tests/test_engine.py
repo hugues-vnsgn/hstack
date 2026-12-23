@@ -977,6 +977,24 @@ def test_odd_tier1_output_reaches_the_fix_round_without_its_secret(
     assert traces(rig, record, "tier10123456789") == []
 
 
+@pytest.mark.parametrize("built_by", ["claude", "agy"])
+def test_tier1_output_in_an_old_encoding_still_names_the_failed_test(
+    rig: Rig, built_by: str
+) -> None:
+    said = r"field \223password\224: is required\nFAILED tests/test_app.py::test_greeting\n"
+    check = f"grep -q BROKEN src/app.txt || exit 0\nprintf '{said}'\nexit 1\n"
+    rig.push_upstream("check.sh", check, "print old quotes")
+    done = claude_says() if built_by == "claude" else agy_says()
+    record = run_clis(
+        rig,
+        built_by,
+        [{"app": BAD[1], "stdout": done}, {"app": GOOD[1], "stdout": done}],
+        verdict_says("PASS"),
+    )
+    assert (record.state, record.fix_rounds_used) == (S.VERIFIED, 1)
+    assert "FAILED tests/test_app.py::test_greeting" in last_brief(rig, record)
+
+
 ODD_SECRETS = {
     "env": (
         "HOME=/Users/x\x00PASSWORD=hunter2secretvalue\x00API_KEY=abcd1234efgh\x00PATH=/bin",

@@ -378,9 +378,17 @@ def redact_secrets(text: str) -> str:
     joined = text.replace("\ufffd", "")
     if joined == text:
         return masked
-    # An odd character can split a secret. When only the joined text shows it whole, hide it all.
+    # An odd character can split a secret. When only the joined text shows it whole, hide its line.
     seen = _mask(joined)
-    return masked if seen in (joined, masked.replace("\ufffd", "")) else _MASK
+    if seen in (joined, masked.replace("\ufffd", "")):
+        return masked
+    kept, plain, hidden = (part.split("\n") for part in (masked, joined, seen))
+    if not len(kept) == len(plain) == len(hidden):
+        return _MASK
+    return "\n".join(
+        line if other in (clean, line.replace("\ufffd", "")) else _MASK
+        for line, clean, other in zip(kept, plain, hidden, strict=True)
+    )
 
 
 def _write_atomic(path: Path, data: str | bytes) -> None:
@@ -717,7 +725,7 @@ def _require_vendor(model: str, expected: Vendor, driver: DriverName) -> None:
 
 
 def _tail(text: str, limit: int = 300) -> str:
-    return redact_secrets(" ".join(text.split()))[-limit:]
+    return redact_secrets(" ".join(redact_secrets(text).split()))[-limit:]
 
 
 def _save(artifact_dir: Path, result: BuilderResult | VerifierResult) -> None:
