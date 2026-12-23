@@ -360,6 +360,7 @@ class VerifierResult:
     denials: tuple[str, ...]
     session_id: str | None
     artifact_dir: Path
+    cost_usd: float | None = None
 
 
 @dataclass(frozen=True, slots=True)

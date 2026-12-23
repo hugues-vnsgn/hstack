@@ -325,6 +325,7 @@ def review(
     verdict: VerdictValue | None = "PASS",
     *findings: VerifierFinding,
     status: AttemptStatus = "done",
+    cost_usd: float | None = None,
 ) -> Callable[[VerifierRequest], VerifierResult]:
     def act(request: VerifierRequest) -> VerifierResult:
         request.artifact_dir.mkdir(parents=True, exist_ok=True)
@@ -337,6 +338,7 @@ def review(
             denials=(),
             session_id="stub-review",
             artifact_dir=request.artifact_dir,
+            cost_usd=cost_usd,
         )
 
     return act

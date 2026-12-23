@@ -1567,6 +1567,7 @@ def _classify_claude_review(run: _Exit, artifact_dir: Path) -> VerifierResult:
         denials=ended.denials,
         session_id=ended.session_id,
         artifact_dir=artifact_dir,
+        cost_usd=ended.cost_usd,
     )
     if ended.status != "done":
         return result

@@ -285,7 +285,7 @@ Holdout commands run builder code next to the holdout files, so these gaps remai
 
 ## Reading a blocked run
 
-`hstack status <run_id>` prints the run's `blocker` line, its attempts and a `next` line. Each attempt writes its files to `<hstack_home>/runs/<run_id>/attempts/<role>-<n>/`, such as `brief.md`, `raw.json`, `stderr.txt` and `result.json`. The `next` line for each blocked or failed state names the step in the table below.
+`hstack status <run_id>` prints the run's `blocker` line, its attempts and a `next` line. Each attempt writes its files to `<hstack_home>/runs/<run_id>/attempts/<role>-<n>/`, such as `brief.md`, `raw.json`, `stderr.txt` and `result.json`. `attempts.cost_usd` in the ledger holds the cost that `claude` reported for a build or a review. `agy` reports no cost, so its attempts hold null. The `next` line for each blocked or failed state names the step in the table below.
 
 Only `BLOCKED_BUILDER_QUOTA` and `BLOCKED_VERIFIER_UNAVAILABLE` have a way out. The other six states are final. They have no outgoing transition, and `hstack resume` refuses them with `run <run_id> is in non-resumable state <STATE>`. For a final state, fix the cause and start a new run of the work item with `hstack run <spec.md>`. A new run gets a new run id and a fresh clone.
 
