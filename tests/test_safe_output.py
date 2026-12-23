@@ -1,7 +1,6 @@
 import json
 import os
 import subprocess
-import sys
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -19,6 +18,7 @@ from rig import (
     git,
     make_forge,
     write,
+    write_python_stub,
 )
 
 from factory.clone import CloneError, push_branch
@@ -432,7 +432,6 @@ def test_an_unstartable_gh_is_a_scrubbed_safe_output_error(
 
 def fail_push(forge: Forge, stderr_head: int, secret: str | None, stderr_tail: int) -> None:
     script = (
-        f"#!{sys.executable} -I\n"
         "import os, sys\n"
         "if 'push' in sys.argv[1:]:\n"
         f"    secret = {secret!r} or os.environ['GH_TOKEN']\n"
@@ -440,7 +439,7 @@ def fail_push(forge: Forge, stderr_head: int, secret: str | None, stderr_tail: i
         "    sys.exit(1)\n"
         f"os.execv({REAL_GIT!r}, [{REAL_GIT!r}, *sys.argv[1:]])\n"
     )
-    (forge.toolchain / "git").write_text(script, encoding="utf-8")
+    write_python_stub(forge.toolchain / "git", script)
 
 
 @pytest.mark.parametrize(

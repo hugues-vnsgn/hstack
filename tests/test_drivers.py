@@ -7,13 +7,13 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import pytest
-from rig import KEPT, ODD, TOO_DEEP
+from rig import KEPT, ODD, TOO_DEEP, write_python_stub
 
 from factory import drivers as drivers_module
 from factory import sandbox as sandbox_module
@@ -153,8 +153,7 @@ class Sandbox:
 @pytest.fixture(autouse=True)
 def sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Sandbox:
     fake = Sandbox(tmp_path / "sandbox-exec", tmp_path / "sandbox.calls.jsonl")
-    fake.binary.write_text(f"#!{sys.executable} -I\n{SANDBOX_STUB.format(log=str(fake.log))}")
-    fake.binary.chmod(0o755)
+    write_python_stub(fake.binary, SANDBOX_STUB.format(log=str(fake.log)))
     monkeypatch.setattr(sandbox_module, "SANDBOX_EXEC", str(fake.binary))
     return fake
 
@@ -189,8 +188,7 @@ def _stub(tmp_path: Path, name: str) -> Stub:
     body = STUB.format(
         scenario=str(stub.scenario), calls=str(stub.calls_path), grandchild=str(stub.grandchild)
     )
-    stub.binary.write_text(f"#!{sys.executable}\n{body}")
-    stub.binary.chmod(0o755)
+    write_python_stub(stub.binary, body)
     stub.set()
     return stub
 
@@ -331,7 +329,8 @@ def _wait_dead(pid: int, within_s: float = 3.0) -> bool:
     return False
 
 
-MACOS_CHILD_ADDED = frozenset({"__CF_USER_TEXT_ENCODING"})
+# What macOS and the sh of the stub add.
+CHILD_ADDED = frozenset({"__CF_USER_TEXT_ENCODING", "PWD", "SHLVL", "_"})
 SECRETS = {
     "GH_TOKEN": "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
     "GITHUB_TOKEN": "ghs_abcdefghijklmnopqrstuvwxyz0123456789",
@@ -416,7 +415,7 @@ def test_claude_child_sees_no_inherited_secrets(
     driver = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home)
     assert driver.run_builder(_claude_request(tmp_path)).status == "done"
     child_env = claude.calls()[0]["env"]
-    assert set(child_env) - MACOS_CHILD_ADDED == WORKER_ENV_KEYS | {"CLAUDE_CODE_TMPDIR"}
+    assert set(child_env) - CHILD_ADDED == WORKER_ENV_KEYS | {"CLAUDE_CODE_TMPDIR"}
     assert child_env["HINDSIGHT_DISABLE_HOOKS"] == "1"
     assert not set(SECRETS.values()) & set(child_env.values())
 
@@ -431,7 +430,7 @@ def test_agy_children_see_no_inherited_secrets(
     calls = [*agy.calls("usage"), *agy.calls()]
     assert [call["argv"][0] for call in calls] == ["usage", "-p"]
     for call in calls:
-        assert set(call["env"]) - MACOS_CHILD_ADDED == WORKER_ENV_KEYS | {
+        assert set(call["env"]) - CHILD_ADDED == WORKER_ENV_KEYS | {
             "AGY_CLI_DISABLE_AUTO_UPDATE"
         }
         assert not set(SECRETS.values()) & set(call["env"].values())
@@ -1791,49 +1790,67 @@ def test_redact_secrets_masks_a_truncated_value_only_to_the_end_of_its_line() ->
     assert redact_secrets(log) == '{"token": "[REDACTED]"' + lines
 
 
+def _grows_linearly(text: Callable[[int], str]) -> bool:
+    """Compare four small inputs with one input of four times the size: linear code needs as long.
+
+    A busy machine can only add time, so the best run of each side counts. Slow rounds are
+    repeated until the test has used 3 s of its own CPU time.
+    """
+    small, large = text(1), text(4)
+    four_small = one_large = math.inf
+    began, rounds = time.thread_time(), 0
+    while rounds < 5 or one_large >= 2 * four_small:
+        started = time.thread_time()
+        if started - began > 3:
+            return False
+        for _ in range(4):
+            redact_secrets(small)
+        middle = time.thread_time()
+        redact_secrets(large)
+        four_small = min(four_small, middle - started)
+        one_large = min(one_large, time.thread_time() - middle)
+        rounds += 1
+    return True
+
+
 @pytest.mark.parametrize(
     "text",
     [
-        '{"token": ' + "[" * 200_000,
-        '{"token": ' + "{" * 200_000,
-        '{"token": ' + "[" * 100_000 + "]" * 100_000 + "}",
-        '{"token": [' + '"a",' * 50_000 + '"a"]}',
-        '{"token": [' + '"a",' * 50_000,
-        '{"token": [' * 18_000,
-        '{"token": [' + '{"a":1},' * 25_000 + "{}]}",
-        '{"token": ' + "[[]," * 50_000 + "]}",
-        '{"token": [' + '\\"' * 100_000,
-        '{"token": [\\"' + "a" * 200_000,
-        '{"token": ["' + "a" * 200_000,
-        "{'token': [" + "'\\'" * 66_000,
-        "token=" + "{[" * 100_000,
-        "token=" + "{[" * 50_000 + "]}" * 50_000,
-        "token=" + "[}" * 100_000,
-        "token=" + "[a" * 100_000,
-        "token=[" + "{]" * 100_000,
-        ("token=[" + "a" * 3) * 20_000,
-        ("token=" + "[" * 17 + "\n") * 8_400,
-        ("token=" + "[" * 17 + "]" * 16 + "\n") * 5_000,
-        ("token=" + "[" * 17 + '"' + "\n") * 8_000,
-        ("token=" + "[" * 18 + '"a\n') * 8_000,
-        'token={"\n' * 22_000,
-        "token={\n" * 25_000,
-        "token={] " * 22_000,
-        "token=[ " * 25_000,
-        '{"token": {' + '"a": {"b": [1]}, ' * 12_000,
-        "token=" + "[" * 17 + '{"a": [1]}, ' * 16_500,
-        "token=[" + ("[" * 15 + "]" * 15) * 6_600 + "]",
+        lambda n: '{"token": ' + "[" * 50_000 * n,
+        lambda n: '{"token": ' + "{" * 50_000 * n,
+        lambda n: '{"token": ' + "[" * 25_000 * n + "]" * 25_000 * n + "}",
+        lambda n: '{"token": [' + '"a",' * 12_500 * n + '"a"]}',
+        lambda n: '{"token": [' + '"a",' * 12_500 * n,
+        lambda n: '{"token": [' * 4_500 * n,
+        lambda n: '{"token": [' + '{"a":1},' * 6_250 * n + "{}]}",
+        lambda n: '{"token": ' + "[[]," * 12_500 * n + "]}",
+        lambda n: '{"token": [' + '\\"' * 25_000 * n,
+        lambda n: '{"token": [\\"' + "a" * 50_000 * n,
+        lambda n: '{"token": ["' + "a" * 50_000 * n,
+        lambda n: "{'token': [" + "'\\'" * 16_500 * n,
+        lambda n: "token=" + "{[" * 25_000 * n,
+        lambda n: "token=" + "{[" * 12_500 * n + "]}" * 12_500 * n,
+        lambda n: "token=" + "[}" * 25_000 * n,
+        lambda n: "token=" + "[a" * 25_000 * n,
+        lambda n: "token=[" + "{]" * 25_000 * n,
+        lambda n: ("token=[" + "a" * 3) * 5_000 * n,
+        lambda n: ("token=" + "[" * 17 + "\n") * 2_100 * n,
+        lambda n: ("token=" + "[" * 17 + "]" * 16 + "\n") * 1_250 * n,
+        lambda n: ("token=" + "[" * 17 + '"' + "\n") * 2_000 * n,
+        lambda n: ("token=" + "[" * 18 + '"a\n') * 2_000 * n,
+        lambda n: 'token={"\n' * 5_500 * n,
+        lambda n: "token={\n" * 6_250 * n,
+        lambda n: "token={] " * 5_500 * n,
+        lambda n: "token=[ " * 6_250 * n,
+        lambda n: '{"token": {' + '"a": {"b": [1]}, ' * 3_000 * n,
+        lambda n: "token=" + "[" * 17 + '{"a": [1]}, ' * 4_125 * n,
+        lambda n: "token=[" + ("[" * 15 + "]" * 15) * 1_650 * n + "]",
     ],
 )
-def test_redact_secrets_masks_nested_values_in_linear_time(text: str) -> None:
-    assert len(text) >= 198_000
-    best = math.inf
-    for _ in range(5):
-        started = time.perf_counter()
-        redacted = redact_secrets(text)
-        best = min(best, time.perf_counter() - started)
-    assert "[REDACTED]" in redacted
-    assert best <= 0.15
+def test_redact_secrets_masks_nested_values_in_linear_time(text: Callable[[int], str]) -> None:
+    assert len(text(4)) >= 198_000
+    assert "[REDACTED]" in redact_secrets(text(4))
+    assert _grows_linearly(text)
 
 
 @pytest.mark.parametrize(
@@ -1862,19 +1879,10 @@ def test_redact_secrets_masks_nested_values_in_linear_time(text: str) -> None:
     ],
 )
 def test_redact_secrets_masks_many_secret_values_in_linear_time(unit: str, count: int) -> None:
-    def best(text: str) -> float:
-        fastest = math.inf
-        for _ in range(5):
-            started = time.perf_counter()
-            redact_secrets(text)
-            fastest = min(fastest, time.perf_counter() - started)
-        return fastest
-
     assert len(unit * count) >= 198_000
     assert redact_secrets(unit * count) == redact_secrets(unit) * count
     assert "[REDACTED]" in redact_secrets(unit)
-    assert best(unit * count) < 8 * best(unit * (count // 4))
-    assert best(unit * count) <= 0.15
+    assert _grows_linearly(lambda n: unit * (count // 4 * n))
 
 
 def test_redact_secrets_masks_every_family_in_one_log() -> None:

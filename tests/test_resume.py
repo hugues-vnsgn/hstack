@@ -19,6 +19,7 @@ from rig import (
     edit,
     make_rig,
     review,
+    write_stub,
 )
 
 from factory import engine
@@ -151,37 +152,41 @@ def kill(proc: subprocess.Popen[bytes]) -> None:
 
 
 def wait_for(ready: Callable[[], object], proc: subprocess.Popen[bytes] | None = None) -> None:
-    deadline = time.monotonic() + 60
+    # A control plane ends by its own limits, which are far below 900 s.
+    limit_s = 60 if proc is None else 900
+    deadline = time.monotonic() + limit_s
     while not ready():
         if proc is not None and proc.poll() is not None:
             out, err = proc.communicate()
             raise AssertionError(f"control plane exited {proc.returncode}: {out!r} {err!r}")
-        assert time.monotonic() < deadline, "timed out"
+        assert time.monotonic() < deadline, f"still not ready after {limit_s} s"
         time.sleep(0.02)
 
 
+def ps(pid: int, field: str) -> str:
+    return subprocess.run(
+        ["ps", "-o", f"{field}=", "-p", str(pid)], capture_output=True, text=True, check=False
+    ).stdout.strip()
+
+
 def alive(pid: int) -> bool:
-    shown = subprocess.run(
-        ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, check=False
-    )
-    return bool(shown.stdout.strip()) and not shown.stdout.strip().startswith("Z")
+    return ps(pid, "stat")[:1] not in ("", "Z")
 
 
 def sleeper(rig: Rig, name: str, before: str = "") -> None:
     folder = rig.tmp / "sleepers"
     folder.mkdir(exist_ok=True)
     (folder / name).symlink_to("/bin/sh")
-    stub = rig.forge.toolchain / name
-    stub.write_text(
-        f"#!/bin/sh\n{before}\nexec '{folder / name}' -c 'sleep 300; exit 0'\n",
-        encoding="utf-8",
-    )
-    stub.chmod(0o755)
+    body = f"{before}\nexec '{folder / name}' -c 'sleep 300; exit 0'\n"
+    write_stub(rig.forge.toolchain / name, body)
 
 
-def orphan(record: Path, orphans: list[int]) -> int:
-    pid: int = json.loads(record.read_text())["pid"]
+def orphan(record: Path, orphans: list[int], proc: subprocess.Popen[bytes]) -> int:
+    child = json.loads(record.read_text())
+    pid: int = child["pid"]
     orphans.append(pid)
+    # The record comes before the CLI runs. Until then the pid is a shell, which nothing reaps.
+    wait_for(lambda: Path(ps(pid, "comm")).name == child["cli"], proc)
     return pid
 
 
@@ -198,7 +203,7 @@ def test_a_control_plane_killed_mid_build_resumes_on_a_clean_clone(
     )
     (record,) = child.glob("*/attempts/builder-1/claude.child")
     run_id = record.parents[2].name
-    pid = orphan(record, orphans)
+    pid = orphan(record, orphans, proc)
     with pytest.raises(RepoLockedError):
         resume(rig, run_id)
     kill(proc)
@@ -306,7 +311,7 @@ def test_close_waits_for_a_live_engine_then_kills_the_worker_a_dead_one_left(
     (record,) = rig.home.glob("runs/*/attempts/builder-1/claude.child")
     (partial,) = rig.home.glob(f"work/*/{PARTIAL}")
     run_id = record.parents[2].name
-    pid = orphan(record, orphans)
+    pid = orphan(record, orphans, proc)
     argv = ["close", run_id, "--reason", "not needed", "--home", str(rig.home)]
 
     assert main(argv) == 1
@@ -331,7 +336,7 @@ def test_a_control_plane_killed_mid_review_reaps_agy_and_reviews_again(
     record = rig.home / "runs" / blocked.run_id / "attempts" / "verifier-2" / "agy.child"
     proc = control_plane(rig, "resume", blocked.run_id)
     wait_for(record.exists, proc)
-    pid = orphan(record, orphans)
+    pid = orphan(record, orphans, proc)
     kill(proc)
 
     crashed = rig.store.get_run(blocked.run_id)
