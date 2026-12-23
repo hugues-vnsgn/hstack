@@ -50,16 +50,12 @@ class Failure:
     detail: str
 
 
-_MARKETPLACE_FIELDS = tuple(
-    Field(path, keys)
-    for path in (".claude-plugin/marketplace.json", ".cursor-plugin/marketplace.json")
-    for keys in (("metadata", "version"), ("plugins", 0, "version"))
-)
-
 LINES: dict[LineName, Line] = {
     "skills": Line(
         fields=(
-            *_MARKETPLACE_FIELDS,
+            Field(".claude-plugin/marketplace.json", ("metadata", "version")),
+            Field(".claude-plugin/marketplace.json", ("plugins", 0, "version")),
+            Field(".cursor-plugin/marketplace.json", ("metadata", "version")),
             Field("plugin/.claude-plugin/plugin.json", ("version",)),
             Field("plugin/.cursor-plugin/plugin.json", ("version",)),
             Field("plugin/.antigravity-plugin/plugin.json", ("version",)),

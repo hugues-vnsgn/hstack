@@ -14,7 +14,6 @@ SKILLS_FIELDS: list[tuple[str, tuple[str | int, ...]]] = [
     (".claude-plugin/marketplace.json", ("metadata", "version")),
     (".claude-plugin/marketplace.json", ("plugins", 0, "version")),
     (".cursor-plugin/marketplace.json", ("metadata", "version")),
-    (".cursor-plugin/marketplace.json", ("plugins", 0, "version")),
     ("plugin/.claude-plugin/plugin.json", ("version",)),
     ("plugin/.cursor-plugin/plugin.json", ("version",)),
     ("plugin/.antigravity-plugin/plugin.json", ("version",)),
@@ -51,11 +50,13 @@ def kinds(failures: list[Failure]) -> set[tuple[str, str]]:
 
 
 def write_skills(root: Path, version: str) -> None:
-    for name in (".claude-plugin", ".cursor-plugin"):
+    entry = {"name": "hstack", "source": "plugin"}
+    entries = {".claude-plugin": {**entry, "version": version}, ".cursor-plugin": entry}
+    for name, plugin in entries.items():
         marketplace = {
             "name": "hstack",
             "metadata": {"description": "d", "version": version},
-            "plugins": [{"name": "hstack", "source": "plugin", "version": version}],
+            "plugins": [plugin],
         }
         path = root / name / "marketplace.json"
         path.parent.mkdir(parents=True)
@@ -85,7 +86,7 @@ def set_field(root: Path, path: str, keys: tuple[str | int, ...], value: object)
     (root / path).write_text(json.dumps(data), encoding="utf-8")
 
 
-def test_skills_release_passes_when_all_seven_fields_and_notes_agree(tmp_path: Path) -> None:
+def test_skills_release_passes_when_every_version_field_and_notes_agree(tmp_path: Path) -> None:
     write_skills(tmp_path, "0.6.0")
     assert check("skills", "0.6.0", tmp_path, no_tags) == []
 
