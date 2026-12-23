@@ -50,6 +50,7 @@ def test_the_board_shows_a_live_run_with_its_latest_attempt(ledger: SqliteRunSto
                 "repo_id": "widgets",
                 "work_item_id": "wi-1",
                 "state": "EXECUTING",
+                "review": "cross-vendor",
                 "pr_url": None,
                 "repo_busy": True,
                 "next": None,
@@ -68,6 +69,16 @@ def test_the_board_shows_a_live_run_with_its_latest_attempt(ledger: SqliteRunSto
             }
         ],
     }
+
+
+def test_the_board_and_the_detail_mark_a_same_vendor_run(ledger: SqliteRunStore) -> None:
+    ledger.create_run(
+        replace(make_run(), verifier_vendor="anthropic", allow_same_vendor_verifier=True)
+    )
+    now = datetime.now(UTC)
+    (shown,) = board(ledger, now, lambda _: True)["runs"]
+    assert shown["review"] == "same-vendor"
+    assert run_detail(ledger, "run0001", now, lambda _: True)["review"] == "same-vendor"
 
 
 @pytest.mark.parametrize(

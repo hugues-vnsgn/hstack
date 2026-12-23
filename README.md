@@ -61,7 +61,7 @@ Install the factory from a checkout of tag `factory-v0.2.0` or later, or of `mai
 
 - Python 3.13 or newer and `uv`.
 - macOS with `/usr/bin/sandbox-exec` for Tier-1 execution. Linux runs static checks and unit tests, and `hstack doctor` reports a failure when `sandbox-exec` is absent.
-- Authenticated `agy` CLI (builder and verifier) and/or `claude` CLI (builder).
+- Authenticated `agy` CLI, `claude` CLI, or both. Each one can run the builder and the verifier.
 - Authenticated `gh` CLI for the target GitHub forge account.
 
 #### Install
@@ -82,7 +82,7 @@ uv tool install .
 
 ## Quick start
 
-Create `~/.hstack/repos/<repo_id>.toml`. The `repo_id` must be a lowercase slug matching the filename stem. Both `builder_driver = "agy"` and `builder_driver = "claude"` are supported, as long as `builder_vendor != verifier_vendor`.
+Create `~/.hstack/repos/<repo_id>.toml`. The `repo_id` must be a lowercase slug matching the filename stem. Both `builder_driver = "agy"` and `builder_driver = "claude"` are supported, and so are both verifier drivers, as long as `builder_vendor != verifier_vendor`. To let one vendor do both, [opt in per repository](docs/FACTORY.md#review-with-the-builders-vendor). Its `PASS` is then advice only.
 
 ```toml
 repo_id = "jev-ios-bridge"
@@ -162,11 +162,12 @@ All ten commands accept `--home <dir>` before or after the subcommand (default `
 
 ## Security and isolation invariants
 
-- SQLite `STRICT` WAL ledger at `~/.hstack/ledger.db` with `SCHEMA_VERSION = 3`, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `0o600` file permissions, and an atomic, one-way migration from v1 and v2.
+- SQLite `STRICT` WAL ledger at `~/.hstack/ledger.db` with `SCHEMA_VERSION = 4`, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `0o600` file permissions, and an atomic, one-way migration from v1, v2 and v3.
 - Per-repo `RepoLock` at `~/.hstack/locks/<repo_id>.lock` (`0o600`, `O_NOFOLLOW | O_CLOEXEC`, `fcntl.flock(LOCK_EX | LOCK_NB)`) that fails fast on contention.
-- Cross-vendor separation enforced by `DriversConfig`, SQLite `CHECK` constraints, and insert/update triggers requiring `builder_vendor != verifier_vendor`.
+- Cross-vendor separation enforced by `DriversConfig`, SQLite `CHECK` constraints, and insert/update triggers requiring `builder_vendor != verifier_vendor`, unless the repo sets `allow_same_vendor_verifier = true`.
 - `AgyBuilderDriver` runs with `--mode accept-edits --settings '{"permissions":{"deny":["command(*)"]}}' --disable-slash-commands` so shell commands return a tool error instead of aborting the turn.
 - `AgyVerifierDriver` runs with `--mode plan` inside a fresh empty temporary directory (`cwd`) and fails closed if any `init` event omits `plan` or adds extra slash commands.
+- `ClaudeVerifierDriver` runs with read tools only, in a checkout of the head commit that it cannot write to.
 - Tier-1 verification runs inside a depth-1 checkout under macOS `sandbox-exec` with default-deny rules except explicitly configured `sandbox_allow` entries.
 - Git and `gh` subprocesses receive `GH_TOKEN` per subprocess with `GH_CONFIG_DIR` and `XDG_CONFIG_HOME` stripped, and secrets are redacted before truncation in logs, errors, and events.
 

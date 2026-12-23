@@ -495,6 +495,36 @@ def test_accepts_cross_vendor_agy_builder_and_verifier_pairing(tmp_path: Path) -
     assert (config.drivers.verifier_driver, config.drivers.verifier_vendor) == ("agy", "google")
 
 
+def claude_only_toml(opt_in: str = "") -> str:
+    text = replace_line(RFC_REPO_TOML, "verifier_driver", 'verifier_driver = "claude"')
+    return replace_line(text, "verifier_model", f'verifier_model = "claude-opus-5-6"\n{opt_in}')
+
+
+def test_a_same_vendor_verifier_needs_the_opt_in_key(tmp_path: Path) -> None:
+    path = write(tmp_path, claude_only_toml())
+    with pytest.raises(ConfigError) as refused:
+        load_repo_config(path)
+    assert str(refused.value) == (
+        f"{path}: [drivers]: builder and verifier share vendor 'anthropic'; verification must be "
+        "cross-vendor unless allow_same_vendor_verifier = true, which makes a verifier PASS "
+        "advice only"
+    )
+    text = claude_only_toml("allow_same_vendor_verifier = false")
+    with pytest.raises(ConfigError, match="share vendor"):
+        load_repo_config(write(tmp_path, text))
+    text = claude_only_toml("allow_same_vendor_verifier = true")
+    config = load_repo_config(write(tmp_path, text))
+    assert config.drivers.allow_same_vendor_verifier is True
+    assert config.drivers.review == "same-vendor"
+
+
+@pytest.mark.parametrize("value", ['"true"', "1"])
+def test_the_opt_in_key_must_be_a_boolean(tmp_path: Path, value: str) -> None:
+    text = claude_only_toml(f"allow_same_vendor_verifier = {value}")
+    with pytest.raises(ConfigError, match="allow_same_vendor_verifier must be true or false"):
+        load_repo_config(write(tmp_path, text))
+
+
 def test_rejects_invalid_toml(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="invalid TOML"):
         load_repo_config(write(tmp_path, "repo_id = \n"))

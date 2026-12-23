@@ -239,9 +239,12 @@ def _status(args: argparse.Namespace, home: Path) -> int:
     if not runs:
         print(f"no runs under {home}")
         return 0
-    print(f"{'RUN':<32}  {'STATE':<28}  {'WORK ITEM':<24}  CREATED")
+    print(f"{'RUN':<32}  {'STATE':<28}  {'REVIEW':<12}  {'WORK ITEM':<24}  CREATED")
     for run in runs:
-        print(f"{run.run_id:<32}  {run.state:<28}  {run.work_item_id:<24}  {run.created_at}")
+        print(
+            f"{run.run_id:<32}  {run.state:<28}  {run.review:<12}  {run.work_item_id:<24}  "
+            f"{run.created_at}"
+        )
     return 0
 
 
@@ -302,9 +305,12 @@ def _mcp(args: argparse.Namespace, home: Path) -> int:
 def _show(home: Path, run_id: str) -> None:
     store = SqliteRunStore(home.resolve())
     run = run_detail(store, run_id, datetime.now(UTC), pid_alive)
+    same_vendor = run["review"] == "same-vendor"
+    advice = ", so a PASS is advice only: no second vendor checks this run"
     rows = [
         ("run", run["run_id"]),
         ("state", run["state"]),
+        ("review", f"{run['review']}{advice if same_vendor else ''}"),
         ("work item", f"{run['work_item_id']} in {run['repo_id']}"),
         ("base", f"{run['base_branch']} @ {run['base_sha']}"),
         ("branch", run["branch_name"]),
@@ -325,6 +331,8 @@ def _show(home: Path, run_id: str) -> None:
         print("attempts")
     for attempt in run["attempts"]:
         verdict = f" {attempt['verdict']}" if attempt["verdict"] else ""
+        if same_vendor and attempt["verdict"] == "PASS":
+            verdict += " (same-vendor, advice only)"
         line = (
             f"  {attempt['attempt_id']:>2} {attempt['role']:<8} {attempt['model']} "
             f"{attempt['effort']} {attempt['status']}{verdict} at {attempt['head_sha']}"
@@ -347,7 +355,9 @@ def _watch(home: Path) -> None:
 
 
 def _board_table(shown: Board) -> str:
-    rows = [("RUN", "STATE", "WORK ITEM", "BUSY", "LIVE", "ATTEMPT", "AGE", "LAST ACTIVITY")]
+    rows = [
+        ("RUN", "STATE", "REVIEW", "WORK ITEM", "BUSY", "LIVE", "ATTEMPT", "AGE", "LAST ACTIVITY")
+    ]
     for run in shown["runs"]:
         attempt = run["attempt"]
         busy = "yes" if run["repo_busy"] else "no"
@@ -358,7 +368,17 @@ def _board_table(shown: Board) -> str:
             age = "-" if attempt["age_s"] is None else f"{attempt['age_s']:.0f}s"
             activity = _printable(attempt["last_activity"] or "-")
         rows.append(
-            (run["run_id"], run["state"], run["work_item_id"], busy, live, number, age, activity)
+            (
+                run["run_id"],
+                run["state"],
+                run["review"],
+                run["work_item_id"],
+                busy,
+                live,
+                number,
+                age,
+                activity,
+            )
         )
     widths = [max(map(len, column)) for column in zip(*rows, strict=True)]
     lines = [

@@ -55,6 +55,7 @@ _DRIVERS_KEYS = frozenset(
         "verifier_effort",
     }
 )
+_DRIVERS_OPTIONAL_KEYS = frozenset({"allow_same_vendor_verifier"})
 _BUDGETS_KEYS = frozenset(
     {"max_fix_rounds", "max_builder_turns", "max_builder_budget_usd", "max_worker_timeout_s"}
 )
@@ -201,6 +202,12 @@ def _int(value: object, where: str) -> int:
     return value
 
 
+def _bool(value: object, where: str) -> bool:
+    if not isinstance(value, bool):
+        raise ConfigError(f"{where} must be true or false")
+    return value
+
+
 def _number(value: object, where: str) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float):
         raise ConfigError(f"{where} must be a number")
@@ -227,7 +234,7 @@ def _sandbox_allow(value: object, where: str) -> SandboxAllow:
 
 
 def _drivers(data: Mapping[str, object]) -> DriversConfig:
-    table = _sub_table(data, "drivers", _DRIVERS_KEYS)
+    table = _sub_table(data, "drivers", _DRIVERS_KEYS, _DRIVERS_OPTIONAL_KEYS)
     try:
         return DriversConfig(
             builder_driver=cast(
@@ -243,6 +250,9 @@ def _drivers(data: Mapping[str, object]) -> DriversConfig:
             verifier_model=_string(table["verifier_model"], "verifier_model"),
             verifier_effort=cast(
                 EffortLevel, _choice(table["verifier_effort"], VALID_EFFORTS, "verifier_effort")
+            ),
+            allow_same_vendor_verifier=_bool(
+                table.get("allow_same_vendor_verifier", False), "allow_same_vendor_verifier"
             ),
         )
     except ConfigError:

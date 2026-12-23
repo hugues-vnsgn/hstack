@@ -12,6 +12,7 @@ EffortLevel = Literal["low", "medium", "high", "xhigh"]
 AttemptRole = Literal["builder", "verifier"]
 AttemptStatus = Literal["running", "done", "blocked", "denied", "failed", "timeout"]
 VerdictValue = Literal["PASS", "FAIL"]
+ReviewKind = Literal["cross-vendor", "same-vendor"]
 HoldoutOutcome = Literal["pass", "fail", "shadowed"]
 PendingAction = Literal["push", "pr_create", "pr_merge"]
 PrState = Literal["OPEN", "CLOSED", "MERGED"]
@@ -69,6 +70,10 @@ def vendor(model: str) -> Vendor:
     if model.startswith("gemini-") and len(model) > len("gemini-"):
         return "google"
     raise ValueError(f"unknown model vendor for {model!r}: expected claude-* or gemini-*")
+
+
+def review_kind(builder_vendor: Vendor, verifier_vendor: Vendor) -> ReviewKind:
+    return "same-vendor" if builder_vendor == verifier_vendor else "cross-vendor"
 
 
 class RunState(StrEnum):
@@ -147,6 +152,7 @@ class DriversConfig:
     verifier_driver: DriverName
     verifier_model: str
     verifier_effort: EffortLevel
+    allow_same_vendor_verifier: bool = False
 
     def __post_init__(self) -> None:
         if not driver_supports_vendor(self.builder_driver, vendor(self.builder_model)):
@@ -158,10 +164,11 @@ class DriversConfig:
                 f"verifier driver {self.verifier_driver!r} cannot run model "
                 f"{self.verifier_model!r}"
             )
-        if self.builder_vendor == self.verifier_vendor:
+        if self.review == "same-vendor" and not self.allow_same_vendor_verifier:
             raise ValueError(
-                f"builder and verifier share vendor {self.builder_vendor!r}; "
-                "verification must be cross-vendor"
+                f"builder and verifier share vendor {self.builder_vendor!r}; verification must "
+                "be cross-vendor unless allow_same_vendor_verifier = true, which makes a "
+                "verifier PASS advice only"
             )
 
     @property
@@ -171,6 +178,10 @@ class DriversConfig:
     @property
     def verifier_vendor(self) -> Vendor:
         return vendor(self.verifier_model)
+
+    @property
+    def review(self) -> ReviewKind:
+        return review_kind(self.builder_vendor, self.verifier_vendor)
 
 
 @dataclass(frozen=True, slots=True)
@@ -399,6 +410,11 @@ class RunRecord:
     pr_url: str | None
     created_at: str
     updated_at: str
+    allow_same_vendor_verifier: bool = False
+
+    @property
+    def review(self) -> ReviewKind:
+        return review_kind(self.builder_vendor, self.verifier_vendor)
 
 
 @dataclass(frozen=True, slots=True)

@@ -23,6 +23,8 @@ from rig import (
     StubVerifier,
     auth_probe,
     built,
+    claude_only,
+    claude_verifier,
     edit,
     git,
     make_rig,
@@ -32,7 +34,7 @@ from rig import (
 
 from factory import sandbox
 from factory.clone import CloneError, push_branch
-from factory.config import load_work_item_spec
+from factory.config import ConfigError, load_work_item_spec
 from factory.drivers import BuilderRequest, VerifierRequest
 from factory.engine import (
     EngineError,
@@ -847,7 +849,7 @@ def test_a_claude_verifier_reads_a_checkout_of_the_head_without_its_git_data(rig
         return review("PASS")(request)
 
     builder = StubBuilder([edit(GOOD)], driver_name="agy", vendor="google")
-    verifier = StubVerifier([read_checkout], driver_name="claude", vendor="anthropic")
+    verifier = claude_verifier(read_checkout)
     record = run(rig, builder, verifier)
     assert record.state is S.VERIFIED
     tracked = git(rig.mirror, "ls-tree", "-r", "--name-only", str(record.head_sha)).splitlines()
@@ -880,12 +882,94 @@ def test_a_claude_verifier_that_changes_its_checkout_gives_no_verdict(
         return review("PASS")(request)
 
     builder = StubBuilder([edit(GOOD)], driver_name="agy", vendor="google")
-    verifier = StubVerifier([act], driver_name="claude", vendor="anthropic")
+    verifier = claude_verifier(act)
     blocked = run(rig, builder, verifier)
     assert blocked.state is S.BLOCKED_VERIFIER_UNAVAILABLE
     assert "unexpected verifier write in clean review cwd: src" in str(blocked.block_reason)
     (_, attempt) = rig.store.get_attempts(blocked.run_id)
     assert (attempt.status, attempt.verdict) == ("failed", None)
+
+
+HALF_FINDING = VerifierFinding("blocking", "src/app.txt", "greets only half the world", 1)
+
+
+def test_a_same_vendor_pair_without_the_opt_in_key_starts_no_run(rig: Rig) -> None:
+    rig.write_repo_config(verifier_driver="claude", verifier_model="claude-opus-5-6")
+    with pytest.raises(ConfigError, match="allow_same_vendor_verifier = true"):
+        run(rig, StubBuilder([]), claude_verifier())
+    assert rig.store.list_runs() == ()
+
+
+def test_a_same_vendor_pass_reaches_verified_as_advice(rig: Rig) -> None:
+    claude_only(rig)
+    verifier = claude_verifier(review("PASS"))
+    record = run(rig, StubBuilder([edit(GOOD)]), verifier)
+    assert record.state is S.VERIFIED
+    assert (record.builder_vendor, record.verifier_vendor) == ("anthropic", "anthropic")
+    assert rig.store.get_run(record.run_id).allow_same_vendor_verifier is True
+    assert "You are the same-vendor reviewer." in verifier.requests[0].brief
+    _, body = rig.store.load_pr_draft(record.run_id)
+    assert (
+        f"- Tier 3 same-vendor review (anthropic): advice only, PASS at `{record.head_sha}`, "
+        "0 findings. No second vendor checked this change."
+    ) in body.splitlines()
+    assert "cross-vendor" not in body
+    (tier3,) = events_of(rig, record.run_id, "gate_result", "tier3")
+    verified = events_of(rig, record.run_id, "transition")[-1]
+    assert tier3["detail"]["review"] == verified["detail"]["review"] == "same-vendor"
+
+
+def test_a_same_vendor_fail_starts_a_fix_round_that_names_the_review(rig: Rig) -> None:
+    claude_only(rig)
+    builder = StubBuilder([edit(HALF), edit(GOOD)])
+    record = run(rig, builder, claude_verifier(review("FAIL", HALF_FINDING), review("PASS")))
+    assert (record.state, record.fix_rounds_used) == (S.VERIFIED, 1)
+    feedback = builder.requests[1].brief
+    assert "The same-vendor review returned FAIL on `" in feedback
+    assert "greets only half the world" in feedback
+    assert "cross-vendor" not in feedback
+
+
+def test_a_resumed_same_vendor_run_keeps_its_label_in_feedback_and_override(rig: Rig) -> None:
+    claude_only(rig)
+
+    def crash(request: BuilderRequest) -> BuilderResult:
+        raise RuntimeError("builder died")
+
+    with pytest.raises(RuntimeError, match="builder died"):
+        run(
+            rig,
+            StubBuilder([edit(HALF), crash]),
+            claude_verifier(review("FAIL", HALF_FINDING)),
+            run_id="same-crash",
+        )
+    fixer = StubBuilder([edit(GOOD)])
+    blocked = resume_run(
+        "same-crash",
+        hstack_home=rig.home,
+        builder_driver=fixer,
+        verifier_driver=claude_verifier(review(None, status="blocked")),
+    )
+    assert "The same-vendor review returned FAIL on `" in fixer.requests[0].brief
+    assert blocked.state is S.BLOCKED_VERIFIER_UNAVAILABLE
+    override_verifier("same-crash", str(blocked.head_sha), "read it myself", hstack_home=rig.home)
+    _, body = rig.store.load_pr_draft("same-crash")
+    assert "- Tier 3 same-vendor review bypassed by human override at `" in body
+    assert "cross-vendor" not in body
+
+
+def test_a_run_keeps_the_vendors_it_started_with(rig: Rig) -> None:
+    blocked = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review(None, status="blocked")]))
+    assert blocked.state is S.BLOCKED_VERIFIER_UNAVAILABLE
+    claude_only(rig)
+    with pytest.raises(EngineError, match="restore its \\[drivers\\]"):
+        resume_run(
+            blocked.run_id,
+            hstack_home=rig.home,
+            builder_driver=StubBuilder([]),
+            verifier_driver=claude_verifier(),
+        )
+    assert rig.store.get_run(blocked.run_id) == blocked
 
 
 def test_dual_agy_cross_vendor_run_and_resume_record_distinct_vendors(rig: Rig) -> None:

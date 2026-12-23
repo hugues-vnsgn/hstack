@@ -48,7 +48,7 @@ def _schema(keys: frozenset[str], tables: Mapping[str, Schema]) -> Schema:
 
 _PARSER = cli._parser()
 _TABLES: Mapping[str, tuple[frozenset[str], ...]] = {
-    "drivers": (config._DRIVERS_KEYS,),
+    "drivers": (config._DRIVERS_KEYS, config._DRIVERS_OPTIONAL_KEYS),
     "budgets": (config._BUDGETS_KEYS,),
     "setup": (config._SETUP_KEYS, config._SETUP_OPTIONAL_KEYS),
     "verification": (config._VERIFICATION_KEYS,),

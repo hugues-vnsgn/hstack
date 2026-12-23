@@ -576,6 +576,42 @@ def test_a_failed_event_insert_rolls_back_the_whole_change(
     assert [snapshot(ledger, run_id) for run_id in ("run0001", "run0002")] == before
 
 
+def test_an_opted_in_run_may_share_a_vendor_and_the_ledger_keeps_the_choice(store: Store) -> None:
+    same = replace(make_run(), verifier_vendor="anthropic", allow_same_vendor_verifier=True)
+    store.create_run(same)
+    opted_in = replace(make_run("run0002"), allow_same_vendor_verifier=True)
+    store.create_run(opted_in)
+    assert store.get_run("run0001") == same
+    assert store.get_run("run0002") == opted_in
+    assert (same.review, opted_in.review) == ("same-vendor", "cross-vendor")
+    assert store.get_run("run0001").allow_same_vendor_verifier is True
+
+    reviewed = replace(make_attempt(role="verifier"), driver="claude", vendor="anthropic")
+    store.record_attempt(reviewed)
+    assert store.has_passing_verdict("run0001", SHA_B)
+    with pytest.raises(StoreError, match="allow_same_vendor_verifier"):
+        store.update_run(replace(same, allow_same_vendor_verifier=False))
+    assert store.get_run("run0001") == same
+
+
+@JSON_ONLY
+def test_a_status_file_from_before_the_opt_in_reads_as_not_opted_in(store: JsonRunStore) -> None:
+    store.create_run(make_run())
+    path = status_path(store)
+    doc = json.loads(path.read_text())
+    del doc["run"]["allow_same_vendor_verifier"]
+    path.write_text(json.dumps(doc))
+    assert store.get_run("run0001") == make_run()
+    ledger = SqliteRunStore(home_of(store))
+    assert import_json_runs(home_of(store), ledger) == 1
+    assert ledger.get_run("run0001").allow_same_vendor_verifier is False
+
+    doc["run"]["verifier_vendor"] = "anthropic"
+    path.write_text(json.dumps(doc))
+    with pytest.raises(StoreError, match="share vendor"):
+        store.get_run("run0001")
+
+
 def test_run_vendors_cannot_change_under_its_attempts(store: Store) -> None:
     store.create_run(make_run())
     store.record_attempt(make_attempt())
@@ -1105,7 +1141,7 @@ def test_the_ledger_schema_is_strict_versioned_and_matches_the_records(
 ) -> None:
     ledger.create_run(make_run())
     db = raw(ledger)
-    assert db.execute("PRAGMA user_version").fetchone() == (3,)
+    assert db.execute("PRAGMA user_version").fetchone() == (4,)
     assert db.execute("PRAGMA journal_mode").fetchone() == ("wal",)
     strict = {row[1]: row[5] for row in db.execute("PRAGMA table_list") if row[2] == "table"}
     assert {name: strict[name] for name in ("runs", "attempts", "events")} == {
@@ -1317,6 +1353,9 @@ VERIFIER = {"role": "verifier", "driver": "agy", "vendor": "google"}
 BAD_ROWS: list[tuple[str, dict[str, object]]] = [
     ("runs", {"builder_vendor": "Anthropic"}),
     ("runs", {"verifier_vendor": "anthropic"}),
+    ("runs", {"verifier_vendor": "anthropic", "allow_same_vendor_verifier": 0}),
+    ("runs", {"allow_same_vendor_verifier": 2}),
+    ("runs", {"allow_same_vendor_verifier": None}),
     ("runs", {"state": "BOGUS"}),
     ("runs", {"state": None}),
     ("runs", {"pending_action": "deploy"}),
@@ -1449,7 +1488,8 @@ def test_sqlite_itself_refuses_a_bad_update(ledger: SqliteRunStore, statement: s
     [
         "PRAGMA user_version = 0",
         "PRAGMA user_version = 2",
-        "PRAGMA user_version = 4",
+        "PRAGMA user_version = 3",
+        "PRAGMA user_version = 5",
         "PRAGMA user_version = -1",
         "DROP INDEX idx_one_verdict_per_sha",
         "DROP TRIGGER trg_attempt_vendor_update",
@@ -1814,6 +1854,7 @@ def test_check_health_verifies_empty_home_without_creating_ledger(tmp_path: Path
 RELEASED_SCHEMAS = {
     1: "31814ae2691febd4240584fe1eae11086ce728a3b17bf8a5c13710de06cc6234",
     2: "c7b4047159938398582ba5e3cf757ce2b4e598a5519ee6822d8462e9f9e8674a",
+    3: "cd18044736823af7ef5d26e61b61549b4b1ed414d9a66914f738f8ecb59e7418",
 }
 OLD_VERSIONS = pytest.mark.parametrize("version", RELEASED_SCHEMAS)
 
@@ -1824,6 +1865,9 @@ def test_a_released_schema_never_changes(version: int) -> None:
 
     text = "\n".join(_SCHEMAS[version])
     assert hashlib.sha256(text.encode()).hexdigest() == RELEASED_SCHEMAS[version]
+
+
+SEEN = AttemptLiveness(pid=4242, heartbeat_at=T1, last_activity="Read src/app.txt")
 
 
 def _create_old_ledger(
@@ -1843,9 +1887,11 @@ def _create_old_ledger(
         for statement in _SCHEMAS[version]:
             db.execute(statement)
         db.execute(f"PRAGMA user_version = {version}")
-        _insert(db, "runs", {**asdict(run), "state": str(run.state)})
+        row = {**asdict(run), "state": str(run.state)}
+        del row["allow_same_vendor_verifier"]
+        _insert(db, "runs", row)
         for attempt in attempts:
-            _insert(db, "attempts", asdict(attempt))
+            _insert(db, "attempts", asdict(attempt) | (asdict(SEEN) if version == 3 else {}))
         _insert(db, "events", _sql_event(1))
     finally:
         db.close()
@@ -1862,11 +1908,13 @@ def test_sqlite_migration_preserves_rows_and_matches_a_fresh_schema(
     assert ledger.get_run("run0001") == run
     assert list(ledger.get_attempts("run0001")) == attempts
     assert len(ledger.get_events("run0001")) == 1
+    assert run.allow_same_vendor_verifier is False
     blank = AttemptLiveness(pid=None, heartbeat_at=None, last_activity=None)
-    assert ledger.get_liveness("run0001") == {1: blank, 2: blank}
+    kept = SEEN if version == 3 else blank
+    assert ledger.get_liveness("run0001") == {1: kept, 2: kept}
     db = raw(ledger)
     try:
-        assert db.execute("PRAGMA user_version").fetchone() == (3,)
+        assert db.execute("PRAGMA user_version").fetchone() == (4,)
         assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         assert _schema(db) == _expected_schema()
@@ -1892,6 +1940,10 @@ def test_sqlite_migration_preserves_rows_and_matches_a_fresh_schema(
                 "attempts",
                 {**_sql_attempt(6), "role": "builder", "driver": "agy", "vendor": "google"},
             )
+        same = {**_sql_run("run0002"), "verifier_vendor": "anthropic"}
+        with pytest.raises(sqlite3.IntegrityError):
+            _insert(db, "runs", same)
+        _insert(db, "runs", {**same, "allow_same_vendor_verifier": 1})
     finally:
         db.close()
 
@@ -1930,7 +1982,7 @@ def test_sqlite_migration_is_safe_under_concurrent_open(
     results = [proc.communicate(timeout=30) for proc in procs]
     assert [proc.returncode for proc in procs] == [0] * 4, results
     assert [out.strip() for out, _ in results] == [f"{run.run_id} {len(attempts)}"] * 4
-    assert raw(ledger).execute("PRAGMA user_version").fetchone() == (3,)
+    assert raw(ledger).execute("PRAGMA user_version").fetchone() == (4,)
 
 
 @OLD_VERSIONS
@@ -1956,10 +2008,13 @@ def test_sqlite_migration_keeps_rowids(ledger: SqliteRunStore, version: int) -> 
     _create_old_ledger(ledger, version)
     db = raw(ledger)
     db.execute("UPDATE attempts SET rowid = 70 WHERE attempt_id = 1")
+    db.execute("UPDATE runs SET rowid = 50")
     db.close()
     ledger.get_run("run0001")
-    rows = raw(ledger).execute("SELECT rowid, attempt_id FROM attempts ORDER BY rowid").fetchall()
+    db = raw(ledger)
+    rows = db.execute("SELECT rowid, attempt_id FROM attempts ORDER BY rowid").fetchall()
     assert rows == [(2, 2), (70, 1)]
+    assert db.execute("SELECT rowid, run_id FROM runs").fetchall() == [(50, "run0001")]
 
 
 def test_a_beat_shows_the_last_sign_of_life_of_a_running_attempt(ledger: SqliteRunStore) -> None:

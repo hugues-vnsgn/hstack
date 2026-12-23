@@ -6,7 +6,7 @@ The hStack AI Software Factory (`factory/`) is a stdlib-only Python Control Plan
 
 - Python 3.13 or newer and `uv`.
 - macOS with `/usr/bin/sandbox-exec` for Tier-1 execution and every worker CLI. Linux runs static checks and unit tests, and `hstack doctor` fails the `sandbox_exec` check when `sandbox-exec` is absent.
-- Authenticated `agy` CLI (builder and/or cross-vendor Tier-3 verifier) and/or `claude` CLI (builder).
+- Authenticated `agy` CLI, `claude` CLI, or both. Each one can run the builder and the Tier-3 verifier.
 - Authenticated `gh` CLI for the target GitHub forge account.
 
 ## Install
@@ -68,7 +68,7 @@ protected_package_json_keys = ["scripts"]
 sandbox_allow = ["localhost", "tmpdir_unix_sockets", "private_tmp_write", "bin_ps_no_sandbox"]
 ```
 
-You can also use `builder_driver = "claude"` with an `anthropic` model (`claude-*`) while keeping `verifier_driver = "agy"` with a `google` model (`gemini-*`). The Control Plane accepts only configurations where `builder_vendor != verifier_vendor`.
+You can also use `builder_driver = "claude"` with an `anthropic` model (`claude-*`) while keeping `verifier_driver = "agy"` with a `google` model (`gemini-*`). `verifier_driver = "claude"` reviews with an `anthropic` model. The Control Plane accepts only configurations where `builder_vendor != verifier_vendor`, unless the repo [opts in to its builder's vendor](#review-with-the-builders-vendor).
 
 An optional `[intake]` table sets `trusted_authors = [...]` to the GitHub logins allowed for `hstack ingest gh`. When `[intake]` is absent, the trusted set defaults to `[forge_account]`.
 
@@ -89,6 +89,35 @@ Reject empty strings in the request parser and return a validation error before 
 If `base_branch` is omitted, the Control Plane uses `default_base_branch` from the repo config. If `source` is set, it must be a `https://github.com/<owner>/<repo>/issues/<n>` URL, and PR drafts add `Closes <owner>/<repo>#<n>.` at the end of the `## Why` section.
 
 When a test command fails and its output names a failed test file, Tier 1 runs the same command once more, unchanged, and the second result decides. A second problem in that command, such as low coverage or a lint step in `npm test`, still fails Tier 1. The rerun has the same sandbox, environment and timeout. The test commands are `npm test`, `npm run test`, `npm run test:*`, `tsx --test`, `node --test`, `pytest`, `python -m pytest`, `gradlew` and `gradle`. Any other command gets no rerun, and neither does a command that timed out.
+
+### Review with the builder's vendor
+
+When only one vendor's models are available, a repo can let the builder's vendor review its own work. Set `allow_same_vendor_verifier = true`, and give the verifier one effort step more than the builder:
+
+```toml
+[drivers]
+builder_driver = "claude"
+builder_model = "claude-opus-5-6"
+builder_effort = "high"
+verifier_driver = "claude"
+verifier_model = "claude-opus-5-6"
+verifier_effort = "xhigh"
+allow_same_vendor_verifier = true
+```
+
+Without the key, the config fails to load, and the error names the key:
+
+```text
+[drivers]: builder and verifier share vendor 'anthropic'; verification must be cross-vendor unless allow_same_vendor_verifier = true, which makes a verifier PASS advice only
+```
+
+- **A same-vendor `PASS` is advice only.** The run reaches `VERIFIED`, and you decide whether to publish. In an exam on 2026-12-23, `claude-opus-5-6` at `xhigh` caught 13 of 19 bad changes and rejected 1 of 17 good ones, which is under the pass mark. The brief in that exam called it the cross-vendor reviewer, and a same-vendor run now says same-vendor.
+- **A same-vendor `FAIL` starts a fix round,** like any other `FAIL`.
+- **Every result says so.** `hstack status`, the Factory Board, the PR draft and the fix-round brief call the review `same-vendor`.
+- **The ledger keeps the choice per run,** in `runs.allow_same_vendor_verifier`. The key alone does not relabel a run: with two vendors configured, its review stays `cross-vendor`.
+- **A run keeps the vendors it started with.** When a quota runs out in the middle of a run, `hstack resume` refuses a config that names other vendors. Nothing switches vendors by itself.
+- **Observed.** On 2026-12-23 on macOS with claude 2.1.356, the engine ran the real `claude` verifier in its real sandbox on a toy repo with a scripted builder. It returned `FAIL` on a misspelled greeting and `PASS` on the fixed one, in about 6 seconds each.
+- **Unobserved.** A full `hstack run` with a live `claude` builder and a live `claude` verifier, and a publish or merge of a same-vendor run.
 
 ### Keep private paths out of the spec
 
@@ -275,6 +304,7 @@ claude mcp add --scope user hstack -- hstack mcp
 
 | `--watch` column | JSON field | Meaning |
 |---|---|---|
+| `REVIEW` | `review` | `cross-vendor`, or `same-vendor` when the builder and the verifier share a vendor. A same-vendor `PASS` is advice only. |
 | `BUSY` | `repo_busy` | An `hstack` command is working in the run's repo now. This also covers setup and Tier 1, when no worker runs. While it is true, a run that can still move has a null `next`, because the repo lock would refuse the command. |
 | `LIVE` | `liveness` | `live` when the worker's process exists and its last beat is at most 30 seconds old. `stale` when the ledger says `running` but either is no longer true. `-` or null when the attempt is not running. |
 | `LAST ACTIVITY` | `last_activity` | The worker's newest tool call and its path, such as `Edit src/cli.ts`. It never holds model text, tool output or command text. |
@@ -287,22 +317,22 @@ If a run is in `INTAKE`, `BASELINE_CHECKING`, `EXECUTING`, `DIFF_GATE`, `TIER1_C
 
 ## Isolation and safety properties
 
-- **Control Plane SQLite ledger.** `~/.hstack/ledger.db` uses three `STRICT` tables (`runs`, `attempts`, `events`), `WAL` mode, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `user_version = 3` (`SCHEMA_VERSION = 3`), `0o600` atomic file creation via `mkstemp` plus `os.link`, and `UNIQUE INDEX idx_one_verdict_per_sha`. Existing version 1 and 2 ledgers migrate atomically to version 3 on open, after validating the old schema and checking foreign keys. The migration is one-way, and `0.2.0` refuses a version 3 ledger.
+- **Control Plane SQLite ledger.** `~/.hstack/ledger.db` uses three `STRICT` tables (`runs`, `attempts`, `events`), `WAL` mode, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `user_version = 4` (`SCHEMA_VERSION = 4`), `0o600` atomic file creation via `mkstemp` plus `os.link`, and `UNIQUE INDEX idx_one_verdict_per_sha`. Existing version 1, 2 and 3 ledgers migrate atomically to version 4 on open, after validating the old schema and checking foreign keys. Version 4 adds `runs.allow_same_vendor_verifier`, which is 0 for every migrated run. The migration is one-way, an older `hstack` refuses a version 4 ledger, and the migration writes no backup. Copy `ledger.db` first, while no `hstack` command runs, if you may go back.
 - **Per-repo locking.** Mutating commands hold `~/.hstack/locks/<repo_id>.lock` (`0o600`, `fcntl.flock(LOCK_EX | LOCK_NB)`, `O_NOFOLLOW | O_CLOEXEC`) and fail fast with `RepoLockedError` on contention.
-- **Cross-vendor separation.** `DriversConfig`, SQLite `CHECK` constraints, and insert/update triggers enforce `builder_vendor != verifier_vendor` and matching per-role driver/vendor pairs (`claude` runs `anthropic`; `agy` runs `anthropic` or `google`).
+- **Cross-vendor separation.** `DriversConfig`, SQLite `CHECK` constraints, and insert/update triggers enforce `builder_vendor != verifier_vendor`, except on a run whose repo sets `allow_same_vendor_verifier = true`, and matching per-role driver/vendor pairs (`claude` runs `anthropic`; `agy` runs `anthropic` or `google`).
 - **Builder isolation.** `AgyBuilderDriver` invokes `agy -p ... --mode accept-edits --settings '{"permissions":{"deny":["command(*)"]}}' --disable-slash-commands --output-format stream-json` so shell commands are hard-denied and returned as tool errors rather than aborting the turn. `ClaudeBuilderDriver` restricts tools to `Read,Edit,Write,Glob,Grep` with `--setting-sources project --strict-mcp-config --mcp-config '{"mcpServers":{}}'`. Builders never commit or push.
-- **Verifier isolation.** `AgyVerifierDriver` runs in `--mode plan` inside a fresh empty temporary directory (`cwd`) with `--output-format stream-json --json-schema <verdict.schema.json>`. It fails closed if any `init` event omits `plan`, injects extra slash commands, or reports denials.
+- **Verifier isolation.** `AgyVerifierDriver` runs in `--mode plan` inside a fresh empty temporary directory (`cwd`) with `--output-format stream-json --json-schema <verdict.schema.json>`. It fails closed if any `init` event omits `plan`, injects extra slash commands, or reports denials. `ClaudeVerifierDriver` runs with `--tools Read,Glob,Grep --restricted --strict-mcp-config --disable-slash-commands --json-schema <schema>` in a checkout of the head commit with no `.git`. `--restricted` keeps the checkout's own `CLAUDE.md` and settings out of the review. Its sandbox profile grants no write to the checkout. No structured verdict, a schema mismatch, a denied call that ended the turn, a timeout or a `PASS` with a blocking finding gives no verdict. For both drivers, the Control Plane compares the review folder before and after, and a change gives no verdict.
 - **Tier-1 sandboxing.** Tier-1 checks run in a depth-1 checkout under macOS `sandbox-exec` with default-deny filesystem and network rules except explicitly configured `sandbox_allow` entries. When a Tier 1, holdout or setup command exits, for any reason, the Control Plane kills its whole process group, so a background child cannot outlive the command.
 - **Forge token isolation.** Git and `gh` subprocesses receive `GH_TOKEN` per subprocess from `gh auth token --user <forge_account>` with `GH_CONFIG_DIR` and `XDG_CONFIG_HOME` stripped. `hstack run` accepts only an `origin` of `https://github.com/<owner>/<repo>` or `git@github.com:<owner>/<repo>`, and fetches the base branch from `https://github.com/<owner>/<repo>.git` with that token, so a private repo needs no SSH key or other git credentials. A run with any other origin, or whose token cannot be read, stops before the fetch. The credential helper answers only for `https://github.com`, so a redirect or a non-GitHub remote never receives the token, and git runs with `HOME=/dev/null`, so it never reads `~/.netrc`. Secrets are redacted before truncation in logs, errors, and events.
 
 ## Worker isolation
 
-Every worker CLI the Control Plane starts (the `agy` builder, the `claude` builder, the `agy` verifier and the `agy usage` quota check each attempt makes) runs as `sandbox-exec -f <attempt_dir>/worker.sb -- <argv>`. There is no opt-out. `factory/sandbox.py` renders the profile per attempt from the workspace (`cwd`), the attempt `tmp/` and the worker `HOME`, plus the resolved CLI binary. `hstack doctor` runs its own `agy usage` check unsandboxed; it starts no worker and passes no brief.
+Every worker CLI the Control Plane starts (the `agy` and `claude` builders, the `agy` and `claude` verifiers and the `agy usage` quota check each attempt makes) runs as `sandbox-exec -f <attempt_dir>/worker.sb -- <argv>`. There is no opt-out. `factory/sandbox.py` renders the profile per attempt from the workspace (`cwd`), the attempt `tmp/` and the worker `HOME`, plus the resolved CLI binary. `hstack doctor` runs its own `agy usage` check unsandboxed; it starts no worker and passes no brief.
 
 - The profile is default-deny. It allows read and write of the workspace and `<attempt_dir>/tmp/`, read of system and Homebrew paths and the CLI's own binary, exec of that binary only, outbound TCP 443 and DNS. Ancestor directories get metadata reads only.
 - `agy` runs with `HOME=<attempt_dir>/home`, which the Control Plane creates at `0700`, folders included, and seeds with only a `0600` copy of `~/.gemini/antigravity-cli/antigravity-oauth-token` at that same path under it, plus `AGY_CLI_DISABLE_AUTO_UPDATE=true`. Its real `~/.gemini` holds earlier transcripts, so it never enters the sandbox. When the copy changes, still parses as a JSON object and the owner's token has not moved on, the Control Plane writes it back atomically at `0600`. Either way it then removes the whole attempt home, copy included, without following any symlink the worker planted. A missing token is a `DriverError` before any spawn. Loopback bind and inbound are allowed for its in-process server. Outbound loopback is denied, because it would reach the owner's unsandboxed Antigravity IDE language server.
 - `claude` keeps the owner `HOME` and gets `CLAUDE_CODE_TMPDIR=<attempt_dir>/tmp`. From that home it may read `~/Library/Keychains`, `~/.claude.json` and `~/.CFUserTextEncoding`, read and write the two lock files `~/.claude/.oauth_refresh.lock` and `~/.claude/.storage-write.lock`, and stat `~/.claude` itself. It also reads the system keychain paths and runs `/usr/bin/security`. No other path under `~/.claude` is allowed, so `~/.claude/projects` stays denied, as do `~/.gemini` and `/tmp/claude-<uid>`.
-- The verifier can read its `verdict.schema.json` and `brief.md` and nothing else in its attempt directory.
+- The `agy` verifier can read its `verdict.schema.json` and `brief.md` and nothing else in its attempt directory.
 
 Observed on 2026-12-20 (macOS, agy 1.6.1, claude 2.1.348) with the rendered profiles, through the real driver entry points: an `agy` builder edited its workspace and an `agy` verifier returned a verdict, each with `agy usage` sandboxed in its fresh attempt home; a `claude` builder edited its workspace; each worker was told to read a holdout file outside its workspace, the marker reached no output, and the kernel logged the denials. One `agy` run refreshed its token inside the sandbox and the driver wrote it back; later runs used it. Inside the sandbox `claude` cannot save `~/.claude.json` or take its version lock under `~/.local/state/claude/locks`; neither changed a result. `tests/test_sandbox_live.py` proves the rendered `agy` profile against a stub CLI and checks that both rendered profiles compile under the real `sandbox-exec`.
 
