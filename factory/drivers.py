@@ -92,6 +92,12 @@ _FINDING_KEYS = frozenset({"severity", "path", "line", "message"})
 _PLAN_COMMAND = {"name": "plan", "type": "system"}
 _TOOL_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _PATH_KEYS = ("file_path", "path", "Path")
+_ODD = re.compile(r"[\x00\ud800-\udfff]")
+# The same characters as JSON escapes. Group 1 is what stays: an escaped backslash or a whole emoji.
+_ODD_ESCAPE = re.compile(
+    r"(\\\\|\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2})"
+    r"|\\u(?:0000|[dD][89a-fA-F][0-9a-fA-F]{2})"
+)
 _MASK = "[REDACTED]"
 _QUOTES = ('\\"', '"', "'")
 _UNMASKED = r"""(?!(?:\\"|["'])?(?:\[REDACTED\]|(?:bearer|basic)\s))"""
@@ -352,13 +358,56 @@ def build_worker_env(
     }
 
 
-def redact_secrets(text: str) -> str:
+def replace_odd(text: str) -> str:
+    """Put U+FFFD for each NUL byte and each half of an emoji, which cannot be stored or sent."""
+    return _ODD.sub("\ufffd", text)
+
+
+def _mask(text: str) -> str:
     for pattern, replacement in _SECRET_PATTERNS:
         if isinstance(replacement, str):
             text = pattern.sub(replacement, text)
         else:
             text = replacement(pattern, text)
     return text
+
+
+def _same_start(kept: str, seen: str) -> int:
+    """Count the characters of `kept` up to where `seen`, which has no U+FFFD, shows another one."""
+    at = pos = 0
+    for part in kept.split("\ufffd"):
+        if not seen.startswith(part, pos):
+            other = seen[pos : pos + len(part)]
+            pairs = enumerate(zip(part, other, strict=False))
+            return at + next((i for i, (a, b) in pairs if a != b), len(other))
+        at += len(part) + 1
+        pos += len(part)
+    return len(kept)
+
+
+def _hide_difference(kept: str, seen: str) -> str:
+    start = _same_start(kept, seen)
+    rest = kept[start:]
+    end = _same_start(rest[::-1], seen[start - kept.count("\ufffd", 0, start) :][::-1])
+    return kept[:start] + _MASK + rest[len(rest) - end :]
+
+
+def redact_secrets(text: str) -> str:
+    text = replace_odd(text)
+    masked = _mask(text)
+    joined = text.replace("\ufffd", "")
+    if joined == text:
+        return masked
+    # An odd character can split a secret, and only the joined text then shows it whole. Start from
+    # the masked text and hide what the two readings do not both show, so this never shows more.
+    seen = _mask(joined)
+    rows = [part.split("\n") for part in (masked, joined, seen)]
+    if len({len(row) for row in rows}) > 1:
+        rows = [[masked], [joined], [seen]]
+    return "\n".join(
+        kept if other in (plain, kept.replace("\ufffd", "")) else _hide_difference(kept, other)
+        for kept, plain, other in zip(*rows, strict=True)
+    )
 
 
 def _write_atomic(path: Path, data: str | bytes) -> None:
@@ -493,7 +542,7 @@ def _activity(line: bytes) -> str | None:
         if isinstance(name, str) and _TOOL_NAME.fullmatch(name):
             given = tool_input if isinstance(tool_input, dict) else {}
             path = next((p for key in _PATH_KEYS if isinstance(p := given.get(key), str)), "")
-            text = "".join(filter(str.isprintable, f"{name} {path}"))
+            text = "".join(ch if ch.isprintable() else "\ufffd" for ch in f"{name} {path}")
             return redact_secrets(text).strip()[:ACTIVITY_LIMIT]
     return None
 
@@ -572,8 +621,11 @@ def _run_process(
         pump.join(timeout=max(0.0, drain_deadline - time.monotonic()))
     return _Exit(
         code=code,
-        stdout=b"".join(out).decode("utf-8", errors="replace"),
-        stderr=b"".join(err).decode("utf-8", errors="replace"),
+        stdout=_ODD_ESCAPE.sub(
+            lambda match: match[1] or "\ufffd",
+            replace_odd(b"".join(out).decode("utf-8", errors="replace")),
+        ),
+        stderr=replace_odd(b"".join(err).decode("utf-8", errors="replace")),
         duration_s=time.monotonic() - started,
     )
 
@@ -668,7 +720,7 @@ def _denial(item: object, keys: Sequence[str]) -> str:
         return redact_secrets(str(item))
     name = next((item[key] for key in keys if isinstance(item.get(key), str)), None)
     if name is None:
-        return redact_secrets(json.dumps(item, sort_keys=True))
+        return redact_secrets(json.dumps(item, sort_keys=True, ensure_ascii=False))
     tool_input = item.get("tool_input")
     target = tool_input.get("file_path") if isinstance(tool_input, dict) else None
     return redact_secrets(f"{name} {target}" if isinstance(target, str) else name)
@@ -696,9 +748,12 @@ def _tail(text: str, limit: int = 300) -> str:
 
 
 def _save(artifact_dir: Path, result: BuilderResult | VerifierResult) -> None:
+    def masked(fields: list[tuple[str, Any]]) -> dict[str, Any]:
+        return {k: redact_secrets(v) if isinstance(v, str) else v for k, v in fields}
+
     _write_atomic(
         artifact_dir / "result.json",
-        json.dumps(asdict(result), indent=2, default=str) + "\n",
+        json.dumps(asdict(result, dict_factory=masked), indent=2, default=str) + "\n",
     )
 
 
