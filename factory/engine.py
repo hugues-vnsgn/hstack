@@ -52,6 +52,7 @@ from factory.drivers import (
     make_verifier_driver,
     reap_orphan_child,
     redact_secrets,
+    renew_claude_login,
     replace_odd,
 )
 from factory.gates import (
@@ -1712,6 +1713,7 @@ class _Run:
     tier1_summary: str = ""
     base_failures: tuple[AllowedBaseFailure, ...] = ()
     resuming: bool = False
+    login_renewed: bool = False
 
 
 def _transition(
@@ -1884,11 +1886,20 @@ def _build(ctx: _Run) -> RunRecord:
                     toolchain_path=repo.toolchain_path,
                 )
                 return run
+    start_again, note = _renew_login(ctx, result)
+    if start_again:
+        reset_worker_clone(
+            Path(run.clone_path),
+            ctx.cp_mirror,
+            run.head_sha or run.base_sha,
+            run.branch_name,
+            toolchain_path=repo.toolchain_path,
+        )
+        return run
     detail = {"status": result.status, "denials": list(result.denials)}
     if stop is not None:
-        return _transition(
-            ctx.store, run, stop, reason=f"builder {result.status}: {result.reason}", detail=detail
-        )
+        reason = f"builder {result.status}: {result.reason}{note}"
+        return _transition(ctx.store, run, stop, reason=reason, detail=detail)
     if outcome.head_sha is None:
         first = run.fix_rounds_used == 0
         reason = "builder left no diff" if first else "fix round produced no new commit"
@@ -1903,6 +1914,22 @@ def _build(ctx: _Run) -> RunRecord:
     return _transition(
         ctx.store, replace(run, head_sha=outcome.head_sha), RunState.DIFF_GATE, detail=detail
     )
+
+
+def _renew_login(ctx: _Run, result: BuilderResult | VerifierResult) -> tuple[bool, str]:
+    """After a refused login, renew it once. Say whether to start the worker again, or why not."""
+    if not result.login_refused or ctx.login_renewed:
+        ctx.login_renewed = False
+        return False, " (just after a renewal)" if result.login_refused else ""
+    failure = renew_claude_login(ctx.repo.toolchain_path)
+    ctx.login_renewed = failure is None
+    ctx.store.record_event(
+        ctx.record.run_id,
+        "gate_result",
+        head_sha=ctx.record.head_sha,
+        detail={"gate": "login", "passed": ctx.login_renewed, "reason": failure},
+    )
+    return ctx.login_renewed, f" (the renewal failed too: {failure})"
 
 
 def _builder_stop(result: BuilderResult) -> RunState | None:
@@ -2236,8 +2263,11 @@ def _review(ctx: _Run) -> RunRecord:
             )
         outcome.result = result
         outcome.verdict = result.verdict if result.status == "done" else None
+    start_again, note = _renew_login(ctx, result)
+    if start_again:
+        return run
     verdict = outcome.verdict
-    reason = redact_secrets(result.reason)
+    reason = redact_secrets(result.reason) + note
     ctx.store.record_event(
         run.run_id,
         "gate_result",

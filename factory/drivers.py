@@ -41,6 +41,7 @@ DRAIN_S = 2.0
 HEARTBEAT_S = 10.0
 CHILD_START_SLACK_S = 2.0
 QUOTA_TIMEOUT_S = 30.0
+LOGIN_RENEWAL_TIMEOUT_S = 120.0
 AGY_BRIEF_LIMIT = 128_000
 CLAUDE_TOOLS = "Read,Edit,Write,Glob,Grep"
 CLAUDE_REVIEW_TOOLS = "Read,Glob,Grep"
@@ -81,6 +82,7 @@ _AGY_TOKEN = Path(".gemini/antigravity-cli/antigravity-oauth-token")
 _TOKEN_LIMIT = 65536
 _JSON_DEPTH_LIMIT = 1000
 _SYSTEM_PATH = ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
+_LOGIN_ERRORS = ("oauth_refresh_store_refused", "no_credential", "token_revoked")
 _BUDGET_SUBTYPES = ("error_max_budget_usd", "error_max_turns")
 _BUDGET_RE = re.compile(r"(?i)max[_ -]?budget|budget (?:limit )?(?:exceeded|reached)")
 _PS_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"}
@@ -956,6 +958,7 @@ def _classify_claude(
         *,
         budget_exceeded: bool = False,
         quota_exhausted: bool = False,
+        login_refused: bool = False,
     ) -> BuilderResult:
         fields = data or {}
         cost, turns = _float(fields.get("total_cost_usd")), _int(fields.get("num_turns"))
@@ -970,6 +973,7 @@ def _classify_claude(
             budget_exceeded=budget_exceeded,
             quota_exhausted=quota_exhausted,
             artifact_dir=artifact_dir,
+            login_refused=login_refused,
         )
 
     if code is None:
@@ -993,11 +997,43 @@ def _classify_claude(
     if not errored:
         note = f" with {len(denials)} permission denials" if denials else ""
         return result("done", f"claude finished{note}")
+    if data.get("api_error") in _LOGIN_ERRORS or _int(data.get("api_error_status")) == 401:
+        return result("blocked", f"claude login refused: {detail}", login_refused=True)
     if _BUDGET_RE.search(text):
         return result("failed", f"claude stopped: {detail}", budget_exceeded=True)
     if _QUOTA_RE.search(f"{text}\n{stderr}"):
         return result("blocked", f"claude quota: {detail}", quota_exhausted=True)
     return result("failed", f"claude failed (exit {code}, subtype {subtype}): {detail}")
+
+
+def renew_claude_login(toolchain_path: Path) -> str | None:
+    """Let a claude outside the sandbox save a new login. Return why it failed, or None."""
+    # Its own empty folder, because claude loads project settings and hooks from where it starts.
+    with tempfile.TemporaryDirectory(
+        prefix="hstack-login-", ignore_cleanup_errors=True
+    ) as scratch:
+        env = build_worker_env(Path(scratch), toolchain_path=toolchain_path)
+        env["CLAUDE_CODE_TMPDIR"] = env["TMPDIR"]
+        try:
+            argv = [
+                _resolve("claude", env),
+                "-p",
+                "Reply with the word ok.",
+                "--no-session-persistence",
+                "--tools",
+                "",
+                "--setting-sources",
+                "project",
+                "--strict-mcp-config",
+                "--mcp-config",
+                EMPTY_MCP_CONFIG,
+            ]
+            run = _run_process(argv, cwd=Path(scratch), env=env, timeout_s=LOGIN_RENEWAL_TIMEOUT_S)
+        except (OSError, ValueError) as exc:
+            return redact_secrets(f"could not start claude: {exc}")
+    if run.code is None:
+        return f"claude did not exit within {LOGIN_RENEWAL_TIMEOUT_S:.0f}s"
+    return f"claude exited {run.code}: {_tail(run.stdout + run.stderr)}" if run.code else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1568,6 +1604,7 @@ def _classify_claude_review(run: _Exit, artifact_dir: Path) -> VerifierResult:
         session_id=ended.session_id,
         artifact_dir=artifact_dir,
         cost_usd=ended.cost_usd,
+        login_refused=ended.login_refused,
     )
     if ended.status != "done":
         return result
