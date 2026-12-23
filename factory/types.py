@@ -233,6 +233,7 @@ class VerificationConfig:
     protected_existing_paths: tuple[str, ...]
     protected_package_json_keys: tuple[str, ...]
     sandbox_allow: tuple[SandboxAllow, ...]
+    format_commands: tuple[tuple[str, ...], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

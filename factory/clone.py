@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import uuid
 from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
@@ -15,7 +16,7 @@ from typing import Literal, overload
 
 from factory.config import SLUG, default_hstack_home
 from factory.drivers import redact_secrets
-from factory.gates import expand_env, run_process_group
+from factory.gates import expand_env, parse_name_status, run_process_group
 from factory.types import RepoConfig, SetupConfig
 
 CP_AUTHOR_NAME = "hStack Control Plane"
@@ -40,6 +41,7 @@ _LOCKOUT = (
     "-c",
     "init.defaultBranch=hstack-unborn",
 )
+_IDENTITY = ("-c", f"user.name={CP_AUTHOR_NAME}", "-c", f"user.email={CP_AUTHOR_EMAIL}")
 _TOKEN_HELPER = (
     "-c",
     "credential.helper=",
@@ -665,10 +667,7 @@ def commit_worker_changes(
         raise CloneError(f"git diff --cached {base_sha} failed: {same_as_base.stderr.strip()}")
     _git(
         [
-            "-c",
-            f"user.name={CP_AUTHOR_NAME}",
-            "-c",
-            f"user.email={CP_AUTHOR_EMAIL}",
+            *_IDENTITY,
             "-c",
             "commit.gpgsign=false",
             *wt,
@@ -709,6 +708,45 @@ def commit_worker_changes(
     if imported != head_sha:
         raise CloneError(f"mirror refs/heads/{branch_name} is {imported}, expected {head_sha}")
     return head_sha
+
+
+def commit_formatted_files(
+    cp_mirror: Path,
+    checkout: Path,
+    head_sha: str,
+    paths: Sequence[str],
+    commit_message: str,
+    *,
+    toolchain_path: Path | None = None,
+) -> tuple[str | None, tuple[str, ...], tuple[str, ...]]:
+    tc = toolchain_path
+    message = _check_message(commit_message)
+    # The formatter could write to the checkout's own .git, so git never reads that one.
+    git = [*_work_tree(checkout), _git_dir(cp_mirror), f"--work-tree={checkout}"]
+    with tempfile.TemporaryDirectory(prefix="hstack-index-") as scratch:
+        env = {"GIT_INDEX_FILE": f"{scratch}/index"}
+        _git([*git, "read-tree", _require_sha(head_sha)], env=env, toolchain_path=tc)
+        diff = _git(
+            [*git, "diff", "--name-status", "--no-renames", "-z"], env=env, toolchain_path=tc
+        )
+        created = _git(
+            [*git, "ls-files", "--others", "--exclude-standard", "--directory", "-z"],
+            env=env,
+            toolchain_path=tc,
+        )
+        edits = parse_name_status(diff.stdout.encode())
+        kept = tuple(edit.path for edit in edits if edit.status == "M" and edit.path in paths)
+        left_out = (
+            *(edit.path for edit in edits if edit.path not in kept),
+            *created.stdout.split("\0")[:-1],
+        )
+        if not kept:
+            return None, (), left_out
+        _git([*git, "update-index", "--", *kept], env=env, toolchain_path=tc)
+        tree = _git([*git, "write-tree"], env=env, toolchain_path=tc).stdout.strip()
+    commit = [_git_dir(cp_mirror), "commit-tree", tree, "-p", head_sha, "-m", message]
+    formatted = _git([*_IDENTITY, *commit], toolchain_path=tc).stdout.strip()
+    return _require_sha(formatted), kept, left_out
 
 
 def lockfile_cache_key(

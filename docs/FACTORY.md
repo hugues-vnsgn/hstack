@@ -96,6 +96,29 @@ For each failed command, the report keeps the last 2,000 characters of stdout an
 
 Observed on 2026-12-23 on macOS with Rust 1.100, by calling `run_tier1` on a small workspace under the real Tier 1 profile. One report showed a `cargo fmt` diff, a `cargo clippy` error, and the name and assertion of a failing `cargo test` that also wrote 7,053 characters to stderr. Unobserved: a full `hstack run` where a live builder repairs several failures in one fix round.
 
+### Format the change before Tier 1
+
+A builder has no shell, so it cannot run a formatter. When `tier1_commands` checks the layout, name the formatter too, so that a wrong line break does not cost a fix round:
+
+```toml
+[verification]
+tier1_commands = [["cargo", "fmt", "--all", "--check"], ["cargo", "test", "--offline"]]
+format_commands = [["cargo", "fmt", "--all"]]
+```
+
+`format_commands` is optional. Without it, no format step runs. An `hstack` that does not know the key refuses the config with `[verification]: unknown key(s) format_commands`.
+
+- **When it runs.** The commands run in `DIFF_GATE`, on each builder commit that passes the diff gate. The Control Plane commits the result on top as `Format the change`. That commit is the head that Tier 1, the holdout sets and the verifier check, and the one that gets published.
+- **Where it runs.** The commands run in a throwaway checkout, under the Tier 1 profile and environment, but without the repo's `sandbox_allow` entries. So a formatter has no network, not even `localhost`. A Gradle formatter that needs `localhost` fails here.
+- **What it may change.** A formatter may only rewrite files that the change already touches. The Control Plane leaves out every other edit, and also a file of the change that the formatter deletes or replaces with a link. Such an edit is a fault in the config. The run goes on, and `hstack status <run_id>` names the files in a `formatter` line. Files that `.gitignore` covers are not reported.
+- **Diff gate again.** The formatted commit passes the diff gate too, or the run goes on with the builder's commit.
+- **A formatter that fails** changes nothing. The run goes on with the builder's commit, and Tier 1 reports the layout as before. `hstack status` shows a `formatter` line.
+- **Protect its config.** The formatter reads its config, such as `rustfmt.toml`, from the change. List that file in `protected_paths`.
+- **The record.** The ledger holds a `format` gate event per round, with `files`, `left_out` and the output of the commands.
+- **Resume.** A kill during the step leaves the run in `DIFF_GATE` with the builder's commit. `hstack resume` formats again and does not call the builder again.
+- **Observed.** On 2026-12-23 on macOS with Rust 1.100 and a scripted builder, `cargo fmt --all` ran in the real sandbox on a scratch crate. A change with only layout errors reached `VERIFIED` with 0 fix rounds.
+- **Unobserved.** The step with a live builder, and any formatter other than `cargo fmt`.
+
 ### Review with the builder's vendor
 
 When only one vendor's models are available, a repo can let the builder's vendor review its own work. Set `allow_same_vendor_verifier = true`, and give the verifier one effort step more than the builder:

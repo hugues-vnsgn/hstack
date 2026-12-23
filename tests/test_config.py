@@ -248,6 +248,19 @@ def test_rejects_bad_cache_dirs_and_env_shapes(tmp_path: Path, line: str) -> Non
         load_repo_config(write(tmp_path, _with_setup(line)))
 
 
+def test_format_commands_are_optional(tmp_path: Path) -> None:
+    assert load_repo_config(write(tmp_path, RFC_REPO_TOML)).verification.format_commands == ()
+    text = f'{RFC_REPO_TOML}format_commands = [["cargo", "fmt", "--all"]]\n'
+    config = load_repo_config(write(tmp_path, text))
+    assert config.verification.format_commands == (("cargo", "fmt", "--all"),)
+
+
+@pytest.mark.parametrize("value", ['"cargo fmt"', '["cargo fmt"]', "[[]]", '[["cargo", 1]]'])
+def test_rejects_bad_format_commands(tmp_path: Path, value: str) -> None:
+    with pytest.raises(ConfigError, match="format_commands"):
+        load_repo_config(write(tmp_path, f"{RFC_REPO_TOML}format_commands = {value}\n"))
+
+
 def test_cache_dirs_need_install_commands(tmp_path: Path) -> None:
     text = replace_line(_with_setup(GRADLE_SETUP), "install_commands", "install_commands = []")
     with pytest.raises(ConfigError, match="cache_dirs requires install_commands"):

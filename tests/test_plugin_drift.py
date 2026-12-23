@@ -51,7 +51,7 @@ _TABLES: Mapping[str, tuple[frozenset[str], ...]] = {
     "drivers": (config._DRIVERS_KEYS, config._DRIVERS_OPTIONAL_KEYS),
     "budgets": (config._BUDGETS_KEYS,),
     "setup": (config._SETUP_KEYS, config._SETUP_OPTIONAL_KEYS),
-    "verification": (config._VERIFICATION_KEYS,),
+    "verification": (config._VERIFICATION_KEYS, config._VERIFICATION_OPTIONAL_KEYS),
     "intake": (config._INTAKE_KEYS,),
 }
 _NOT_TABLES = frozenset(
