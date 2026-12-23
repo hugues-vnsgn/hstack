@@ -16,6 +16,7 @@ from types import MappingProxyType
 from factory import sandbox
 from factory.clone import (
     CloneError,
+    commit_formatted_files,
     commit_worker_changes,
     copy_cache_dirs,
     cp_mirror_path,
@@ -51,6 +52,7 @@ from factory.drivers import (
     make_verifier_driver,
     reap_orphan_child,
     redact_secrets,
+    renew_claude_login,
     replace_odd,
 )
 from factory.gates import (
@@ -93,6 +95,7 @@ from factory.types import (
     AttemptRecord,
     AttemptRole,
     BuilderResult,
+    DiffGateResult,
     DoctorCheck,
     DoctorReport,
     HoldoutOutcome,
@@ -105,6 +108,7 @@ from factory.types import (
     RunState,
     Tier1Result,
     VerdictValue,
+    VerificationConfig,
     VerifierFinding,
     VerifierResult,
     WorkerBeat,
@@ -1302,6 +1306,9 @@ def _resume_pipeline(
             run.branch_name,
             toolchain_path=repo.toolchain_path,
         )
+        sync_mirror_branch(
+            cp_mirror, run.branch_name, run.head_sha, toolchain_path=repo.toolchain_path
+        )
     feedback = (
         _last_failure_feedback(runs, run)
         if run.state is RunState.EXECUTING and run.fix_rounds_used > 0
@@ -1706,6 +1713,7 @@ class _Run:
     tier1_summary: str = ""
     base_failures: tuple[AllowedBaseFailure, ...] = ()
     resuming: bool = False
+    login_renewed: bool = False
 
 
 def _transition(
@@ -1878,11 +1886,20 @@ def _build(ctx: _Run) -> RunRecord:
                     toolchain_path=repo.toolchain_path,
                 )
                 return run
+    start_again, note = _renew_login(ctx, result)
+    if start_again:
+        reset_worker_clone(
+            Path(run.clone_path),
+            ctx.cp_mirror,
+            run.head_sha or run.base_sha,
+            run.branch_name,
+            toolchain_path=repo.toolchain_path,
+        )
+        return run
     detail = {"status": result.status, "denials": list(result.denials)}
     if stop is not None:
-        return _transition(
-            ctx.store, run, stop, reason=f"builder {result.status}: {result.reason}", detail=detail
-        )
+        reason = f"builder {result.status}: {result.reason}{note}"
+        return _transition(ctx.store, run, stop, reason=reason, detail=detail)
     if outcome.head_sha is None:
         first = run.fix_rounds_used == 0
         reason = "builder left no diff" if first else "fix round produced no new commit"
@@ -1899,6 +1916,22 @@ def _build(ctx: _Run) -> RunRecord:
     )
 
 
+def _renew_login(ctx: _Run, result: BuilderResult | VerifierResult) -> tuple[bool, str]:
+    """After a refused login, renew it once. Say whether to start the worker again, or why not."""
+    if not result.login_refused or ctx.login_renewed:
+        ctx.login_renewed = False
+        return False, " (just after a renewal)" if result.login_refused else ""
+    failure = renew_claude_login(ctx.repo.toolchain_path)
+    ctx.login_renewed = failure is None
+    ctx.store.record_event(
+        ctx.record.run_id,
+        "gate_result",
+        head_sha=ctx.record.head_sha,
+        detail={"gate": "login", "passed": ctx.login_renewed, "reason": failure},
+    )
+    return ctx.login_renewed, f" (the renewal failed too: {failure})"
+
+
 def _builder_stop(result: BuilderResult) -> RunState | None:
     if result.quota_exhausted or result.status == "blocked":
         return RunState.BLOCKED_BUILDER_QUOTA
@@ -1908,8 +1941,18 @@ def _builder_stop(result: BuilderResult) -> RunState | None:
 
 
 def _gate_diff(ctx: _Run) -> RunRecord:
-    run, repo = ctx.record, ctx.repo
+    run = ctx.record
     head = _require_head(run)
+    gate = _diff_gate(ctx, head)
+    if not gate.passed:
+        return _transition(ctx.store, run, RunState.BLOCKED_DIFF_GATE, reason=_violations(gate))
+    if ctx.repo.verification.format_commands:
+        run = replace(run, head_sha=_format(ctx, head, gate.changed_files))
+    return _transition(ctx.store, run, RunState.TIER1_CHECKING)
+
+
+def _diff_gate(ctx: _Run, head: str) -> DiffGateResult:
+    run, repo = ctx.record, ctx.repo
     gate = run_diff_gate(
         ctx.cp_mirror,
         run.base_sha,
@@ -1930,10 +1973,72 @@ def _gate_diff(ctx: _Run) -> RunRecord:
             "violations": violations,
         },
     )
-    if not gate.passed:
-        listed = "; ".join(f"{v.rule} {v.path or '(diff)'}: {v.detail}" for v in gate.violations)
-        return _transition(ctx.store, run, RunState.BLOCKED_DIFF_GATE, reason=replace_odd(listed))
-    return _transition(ctx.store, run, RunState.TIER1_CHECKING)
+    return gate
+
+
+def _violations(gate: DiffGateResult) -> str:
+    listed = "; ".join(f"{v.rule} {v.path or '(diff)'}: {v.detail}" for v in gate.violations)
+    return replace_odd(listed)
+
+
+def _format(ctx: _Run, head: str, changed: tuple[str, ...]) -> str:
+    run, repo = ctx.record, ctx.repo
+    formatted: str | None = None
+    files: tuple[str, ...] = ()
+    left_out: tuple[str, ...] = ()
+    faults: list[str] = []
+    with _tier1_checkout(ctx, head) as root:
+        done = _run_commands(
+            ctx,
+            root,
+            replace(
+                repo.verification,
+                tier1_commands=repo.verification.format_commands,
+                sandbox_allow=(),
+            ),
+        )
+        if done.passed:
+            formatted, files, left_out = commit_formatted_files(
+                ctx.cp_mirror,
+                root / "checkout",
+                head,
+                changed,
+                f"Format the change\n\nhStack run {run.run_id}, work item "
+                f"{ctx.spec.work_item_id}, round {run.fix_rounds_used + 1}.",
+                toolchain_path=repo.toolchain_path,
+            )
+        else:
+            faults.append("the formatter failed, so the change stays as the builder left it")
+    if left_out:
+        faults.append(
+            "config fault: the formatter may only rewrite files of the change, "
+            f"so these edits were left out: {replace_odd(', '.join(left_out))}"
+        )
+    if formatted is not None and not (gate := _diff_gate(ctx, formatted)).passed:
+        faults.append(f"config fault: the formatted files break the diff gate: {_violations(gate)}")
+        formatted, files, left_out = None, (), (*files, *left_out)
+    commands = done.summary.partition("\n")[2]
+    _gate_event(
+        ctx,
+        "format",
+        formatted or head,
+        not faults,
+        "\n".join([*faults, commands]),
+        extra={"files": list(files), "left_out": list(left_out)},
+    )
+    if formatted is None:
+        return head
+    sync_mirror_branch(
+        ctx.cp_mirror, run.branch_name, formatted, toolchain_path=repo.toolchain_path
+    )
+    reset_worker_clone(
+        Path(run.clone_path),
+        ctx.cp_mirror,
+        formatted,
+        run.branch_name,
+        toolchain_path=repo.toolchain_path,
+    )
+    return formatted
 
 
 def _check_head(ctx: _Run) -> RunRecord:
@@ -2158,8 +2263,11 @@ def _review(ctx: _Run) -> RunRecord:
             )
         outcome.result = result
         outcome.verdict = result.verdict if result.status == "done" else None
+    start_again, note = _renew_login(ctx, result)
+    if start_again:
+        return run
     verdict = outcome.verdict
-    reason = redact_secrets(result.reason)
+    reason = redact_secrets(result.reason) + note
     ctx.store.record_event(
         run.run_id,
         "gate_result",
@@ -2254,10 +2362,16 @@ def _tier1(
     *,
     allowed_failures: Sequence[tuple[str, ...]] = (),
 ) -> Tier1Result:
+    with _tier1_checkout(ctx, sha) as root:
+        return _run_commands(ctx, root, ctx.repo.verification, allowed_failures=allowed_failures)
+
+
+@contextlib.contextmanager
+def _tier1_checkout(ctx: _Run, sha: str) -> Iterator[Path]:
     repo = ctx.repo
     with tempfile.TemporaryDirectory(prefix="hstack-tier1-") as scratch:
         root = Path(scratch).resolve()
-        checkout = create_tier1_checkout(
+        create_tier1_checkout(
             ctx.cp_mirror,
             sha,
             root / "checkout",
@@ -2266,15 +2380,25 @@ def _tier1(
             toolchain_path=repo.toolchain_path,
         )
         copy_cache_dirs(ctx.deps_dir, repo.setup.cache_dirs, root / "tmp" / "home")
-        return run_tier1(
-            checkout,
-            repo.verification,
-            repo.toolchain_path,
-            repo.budgets.max_worker_timeout_s,
-            allowed_failures=allowed_failures,
-            env_templates=repo.setup.env,
-            tmp_dir=root / "tmp",
-        )
+        yield root
+
+
+def _run_commands(
+    ctx: _Run,
+    root: Path,
+    verification: VerificationConfig,
+    *,
+    allowed_failures: Sequence[tuple[str, ...]] = (),
+) -> Tier1Result:
+    return run_tier1(
+        root / "checkout",
+        verification,
+        ctx.repo.toolchain_path,
+        ctx.repo.budgets.max_worker_timeout_s,
+        allowed_failures=allowed_failures,
+        env_templates=ctx.repo.setup.env,
+        tmp_dir=root / "tmp",
+    )
 
 
 def _gate_event(
@@ -2352,7 +2476,7 @@ def _attempt(
                 head_sha=outcome.head_sha,
                 status=result.status if result.status != "running" else "failed",
                 verdict=outcome.verdict,
-                cost_usd=result.cost_usd if isinstance(result, BuilderResult) else None,
+                cost_usd=result.cost_usd,
                 duration_s=max(0.0, result.duration_s),
                 finished_at=utc_now(),
             )

@@ -233,6 +233,7 @@ class VerificationConfig:
     protected_existing_paths: tuple[str, ...]
     protected_package_json_keys: tuple[str, ...]
     sandbox_allow: tuple[SandboxAllow, ...]
+    format_commands: tuple[tuple[str, ...], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -340,6 +341,7 @@ class BuilderResult:
     budget_exceeded: bool
     quota_exhausted: bool
     artifact_dir: Path
+    login_refused: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -360,6 +362,8 @@ class VerifierResult:
     denials: tuple[str, ...]
     session_id: str | None
     artifact_dir: Path
+    cost_usd: float | None = None
+    login_refused: bool = False
 
 
 @dataclass(frozen=True, slots=True)

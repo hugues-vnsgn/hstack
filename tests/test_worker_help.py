@@ -41,7 +41,7 @@ def test_help_describes_every_job_field_the_code_reads(worker: Any) -> None:
     optional = {name for name, text in fields.items() if text.startswith("Optional")}
     assert optional == set(fields) - set(worker.REQUIRED)
     assert "default 600" in fields["timeout_s"]
-    assert "default 12" in fields["max_turns"]
+    assert "default 20" in fields["max_turns"]
 
 
 def test_help_shows_an_allow_rule_for_each_cli_that_matches_a_command_with_arguments() -> None:

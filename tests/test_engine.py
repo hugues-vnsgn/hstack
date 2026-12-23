@@ -178,6 +178,7 @@ def test_happy_path_stops_at_verified_and_publishes_on_request(rig: Rig) -> None
     )
     assert builder_attempt.head_sha == record.head_sha
     assert (verifier_attempt.vendor, verifier_attempt.verdict) == ("google", "PASS")
+    assert (builder_attempt.cost_usd, verifier_attempt.cost_usd) == (0.5, None)
     assert verifier_attempt.head_sha == record.head_sha
     (tier3,) = events_of(rig, record.run_id, "gate_result", "tier3")
     assert tier3["head_sha"] == record.head_sha
@@ -1021,12 +1022,12 @@ ODD_SECRETS = {
     ),
     "split": (
         "dump ghp_odd\x000123\ud83d456789 end",
-        "dump [REDACTED] end",
+        "[REDACTED]",
         ("odd0123456789", "456789"),
     ),
     "split-name": (
         "x PASS\x00WORD=hunter2secret",
-        "x PASS\ufffdWORD=[REDACTED]",
+        "[REDACTED]",
         ("hunter2",),
     ),
 }
@@ -1275,6 +1276,21 @@ def test_a_same_vendor_fail_starts_a_fix_round_that_names_the_review(rig: Rig) -
     assert "The same-vendor review returned FAIL on `" in feedback
     assert "greets only half the world" in feedback
     assert "cross-vendor" not in feedback
+
+
+def test_the_ledger_stores_what_each_claude_review_cost(rig: Rig) -> None:
+    claude_only(rig)
+    verifier = claude_verifier(
+        review("FAIL", HALF_FINDING, cost_usd=0.75), review("PASS", cost_usd=0.25)
+    )
+    record = run(rig, StubBuilder([edit(HALF), edit(GOOD)]), verifier)
+    costs = [(a.role, a.verdict, a.cost_usd) for a in rig.store.get_attempts(record.run_id)]
+    assert costs == [
+        ("builder", None, 0.5),
+        ("verifier", "FAIL", 0.75),
+        ("builder", None, 0.5),
+        ("verifier", "PASS", 0.25),
+    ]
 
 
 def test_a_resumed_same_vendor_run_keeps_its_label_in_feedback_and_override(rig: Rig) -> None:

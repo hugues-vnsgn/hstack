@@ -11,8 +11,10 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from bisect import bisect_left, bisect_right
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
+from itertools import accumulate, groupby
 from pathlib import Path
 from types import MappingProxyType
 from typing import IO, Any, Literal, Protocol
@@ -41,6 +43,7 @@ DRAIN_S = 2.0
 HEARTBEAT_S = 10.0
 CHILD_START_SLACK_S = 2.0
 QUOTA_TIMEOUT_S = 30.0
+LOGIN_RENEWAL_TIMEOUT_S = 120.0
 AGY_BRIEF_LIMIT = 128_000
 CLAUDE_TOOLS = "Read,Edit,Write,Glob,Grep"
 CLAUDE_REVIEW_TOOLS = "Read,Glob,Grep"
@@ -81,6 +84,7 @@ _AGY_TOKEN = Path(".gemini/antigravity-cli/antigravity-oauth-token")
 _TOKEN_LIMIT = 65536
 _JSON_DEPTH_LIMIT = 1000
 _SYSTEM_PATH = ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
+_LOGIN_ERRORS = ("oauth_refresh_store_refused", "no_credential", "token_revoked")
 _BUDGET_SUBTYPES = ("error_max_budget_usd", "error_max_turns")
 _BUDGET_RE = re.compile(r"(?i)max[_ -]?budget|budget (?:limit )?(?:exceeded|reached)")
 _PS_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"}
@@ -100,9 +104,12 @@ _ODD_ESCAPE = re.compile(
     r"(\\\\|\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2})"
     r"|\\u(?:0000|[dD][89a-fA-F][0-9a-fA-F]{2})"
 )
+_FLAT = str.maketrans("\r\n", "  ")
+# `hide_private_paths` reads a path after a tag or a star in another way when nothing closes it.
+_WRAPPED = re.compile(r"<([\w.-]+)>[^<]*</\1>|\*(?=[^\s*])[^*]*\*")
 _MASK = "[REDACTED]"
 _QUOTES = ('\\"', '"', "'")
-_UNMASKED = r"""(?!(?:\\"|["'])?(?:\[REDACTED\]|(?:bearer|basic)\s))"""
+_UNMASKED = r"""(?!(?:\\"|["'])?(?:\[REDACTED\]|\x00|(?:bearer|basic)\s))"""
 _ESCAPED_STRING = r'\\"(?:\\\\(?:\\.|[^"\\\r\n])|\\[^"\\\r\n]|[^"\\\r\n])*+\\"'
 _NESTED_ATOM = (
     r"""[^{}\[\]"'\\]++"""
@@ -120,12 +127,12 @@ def _nested(depth: int) -> str:
 
 
 _SECRET_VALUE = (
-    rf"({_nested(_NESTED_DEPTH)}"
+    rf"{_nested(_NESTED_DEPTH)}"
     r"|[{\[]"
     r'|"(?:\\.|[^"\\\r\n])*"'
     r"|'(?:\\.|[^'\\\r\n])*'"
     rf"|{_ESCAPED_STRING}"
-    r"""|(?!(?:null|true|false)\b)(?:[^\s"'&,;\\]|\\[^"'\s])+)"""
+    r"""|(?!(?:null|true|false)\b)(?:[^\s"'&,;\\]|\\[^"'\s])"""
 )
 _MAX_DEPTH = 64
 _INSIDE = re.compile(rf"(?:{_NESTED_ATOM}|{_nested(_NESTED_DEPTH)})*+")
@@ -212,56 +219,75 @@ def _masked(prefix: str, value: str) -> str:
     return f"{prefix}{quote}{_MASK}{quote}"
 
 
-def _mask_values(pattern: re.Pattern[str], text: str) -> str:
+def _value_hits(pattern: re.Pattern[str], text: str) -> Iterator[tuple[re.Match[str], int]]:
     values = _Values(text)
-    parts: list[str] = []
-    pos = 0
     matches = pattern.finditer(text)
     while (match := next(matches, None)) is not None:
-        prefix, value = match.groups()
-        parts += (text[pos : match.start()], _masked(prefix, value))
-        pos = match.end()
+        value, end = match[2], match.end()
         if value in ("{", "[") or (value[0] in "{[" and not _paired(value)):
-            pos = values.end(match.start(2))
-            matches = pattern.finditer(text, pos)
+            end = values.end(match.start(2))
+            matches = pattern.finditer(text, end)
+        yield match, end
+
+
+def _mask_values(pattern: re.Pattern[str], text: str) -> str:
+    parts: list[str] = []
+    pos = 0
+    for match, end in _value_hits(pattern, text):
+        parts += (text[pos : match.start()], _masked(match[1], match[2]))
+        pos = end
     return "".join(parts) + text[pos:]
 
 
 _Replacement = str | Callable[[re.Pattern[str], str], str]
-_SECRET_PATTERNS: tuple[tuple[re.Pattern[str], _Replacement], ...] = (
-    (
-        re.compile(
-            r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)",
-            re.DOTALL,
+_Patterns = tuple[tuple[re.Pattern[str], _Replacement], ...]
+
+
+def _secret_patterns(word: str, before_name: str, more: str, jwt: str) -> _Patterns:
+    """Build the patterns. The last group, or the whole match without one, holds the secret."""
+    return (
+        (
+            re.compile(
+                r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)",
+                re.DOTALL,
+            ),
+            _MASK,
         ),
-        _MASK,
-    ),
-    (re.compile(r"(://)[^/\s:@]+:[^/\s@]+@"), rf"\1{_MASK}@"),
-    (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"), rf"\1 {_MASK}"),
-    (
-        re.compile(
-            r"(?i)(\b(?:[a-z0-9_]*[_-])?(?:token|secret|password|passwd|api[_-]?key"
-            r"|access[_-]?key|client[_-]?secret|authorization)\b(?:\\\"|[\"'])?\s*[:=]\s*)"
-            rf"{_UNMASKED}{_SECRET_VALUE}"
+        (re.compile(r"(://)([^/\s:@]+:[^/\s@]+)@"), rf"\1{_MASK}@"),
+        (re.compile(rf"(?i){word}(bearer|basic)\s+([A-Za-z0-9._~+/=-]{{8,}})"), rf"\1 {_MASK}"),
+        (
+            re.compile(
+                rf"(?i)({before_name}(?:token|secret|password|passwd|api[_-]?key"
+                r"|access[_-]?key|client[_-]?secret|authorization)\b(?:\\\"|[\"'])?\s*[:=]\s*)"
+                rf"{_UNMASKED}({_SECRET_VALUE}{more})"
+            ),
+            _mask_values,
         ),
-        _mask_values,
-    ),
-    (
-        re.compile(
-            r"(?i)(--(?:[a-z0-9]+-)*(?:token|secret|password|passwd|api-key)\b(?:=|\s+))"
-            rf"{_UNMASKED}{_SECRET_VALUE}"
+        (
+            re.compile(
+                r"(?i)(--(?:[a-z0-9]+-)*(?:token|secret|password|passwd|api-key)\b(?:=|\s+))"
+                rf"{_UNMASKED}({_SECRET_VALUE}{more})"
+            ),
+            _mask_values,
         ),
-        _mask_values,
-    ),
-    (
-        re.compile(
-            r"\b(?:gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|sk-[A-Za-z0-9_-]{8,}"
-            r"|AIza[0-9A-Za-z_-]{10,}|AKIA[0-9A-Z]{8,}|xox[baprs]-[A-Za-z0-9-]{8,}"
-            r"|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+)?)"
+        (
+            re.compile(
+                rf"{word}(?:gh[pousr]_[A-Za-z0-9]{{8,}}|github_pat_[A-Za-z0-9_]{{8,}}"
+                r"|sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{10,}|AKIA[0-9A-Z]{8,}"
+                rf"|xox[baprs]-[A-Za-z0-9-]{{8,}}|eyJ[A-Za-z0-9_-]{{8,}}{jwt})"
+            ),
+            _MASK,
         ),
-        _MASK,
-    ),
+    )
+
+
+_SECRET_PATTERNS = _secret_patterns(
+    r"\b", r"\b(?:[a-z0-9_]*[_-])?", "+", r"\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+)?"
 )
+# The same secrets in the middle of a word too. An unquoted value is one character here, so that it
+# does not take the next name with it. A JWT needs no dot, because the search for one at each `eyJ`
+# of a long word takes too long.
+_LOOSE_PATTERNS = _secret_patterns("", "", "", r"(?:\.[A-Za-z0-9_-]+)*")
 
 
 class DriverError(RuntimeError):
@@ -374,42 +400,144 @@ def _mask(text: str) -> str:
     return text
 
 
-def _same_start(kept: str, seen: str) -> int:
-    """Count the characters of `kept` up to where `seen`, which has no U+FFFD, shows another one."""
-    at = pos = 0
-    for part in kept.split("\ufffd"):
-        if not seen.startswith(part, pos):
-            other = seen[pos : pos + len(part)]
-            pairs = enumerate(zip(part, other, strict=False))
-            return at + next((i for i, (a, b) in pairs if a != b), len(other))
-        at += len(part) + 1
-        pos += len(part)
-    return len(kept)
+# Where a hit starts, where its hidden part starts, and where it ends.
+Span = tuple[int, int, int]
 
 
-def _hide_difference(kept: str, seen: str) -> str:
-    start = _same_start(kept, seen)
-    rest = kept[start:]
-    end = _same_start(rest[::-1], seen[start - kept.count("\ufffd", 0, start) :][::-1])
-    return kept[:start] + _MASK + rest[len(rest) - end :]
+def _spans(patterns: _Patterns, text: str) -> Iterator[Span]:
+    """Find what the patterns hide, one after the other, as `_mask` does."""
+    for pattern, replacement in patterns:
+        hits = (
+            ((match, match.end()) for match in pattern.finditer(text))
+            if isinstance(replacement, str)
+            else _value_hits(pattern, text)
+        )
+        parts: list[str] = []
+        pos = 0
+        for match, end in hits:
+            start = match.start(pattern.groups)
+            quote = next((q for q in _QUOTES if text.startswith(q, start)), "")
+            inside, after = start + len(quote), end - len(quote)
+            # A NUL byte stands for a hidden character, so each place in the text stays the same.
+            parts += (text[pos:inside], "\0" * (after - inside), text[after:end])
+            pos = end
+            yield match.start(), inside, after
+        text = "".join(parts) + text[pos:]
+
+
+def _strict_spans(text: str) -> Iterator[Span]:
+    return _spans(_SECRET_PATTERNS, text)
+
+
+def _loose_spans(text: str) -> Iterator[Span]:
+    return (span for each in _LOOSE_PATTERNS for span in _spans((each,), text))
+
+
+def _merged(ranges: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:
+    merged: list[tuple[int, int]] = []
+    for start, end in sorted(ranges):
+        if merged and start <= merged[-1][1]:
+            merged[-1] = merged[-1][0], max(merged[-1][1], end)
+        else:
+            merged.append((start, end))
+    return merged
+
+
+def _touched(lines: Sequence[str], line_end: str, spans: Iterable[Span]) -> Iterator[range]:
+    """Number the lines that each span touches."""
+    starts = [0, *accumulate(len(line) + len(line_end) for line in lines)]
+    for start, _, end in spans:
+        yield range(bisect_right(starts, start) - 1, bisect_right(starts, end - 1))
+
+
+def lines_that_show(
+    lines: Sequence[str],
+    line_end: str,
+    strict: Callable[[str], Iterable[Span]],
+    loose: Callable[[str], Iterable[Span]],
+) -> set[int]:
+    """Number the lines that show a secret or a path only to a reader of their U+FFFD characters.
+
+    One may split a word, so read the text without them. One may stand between two words, so read
+    each as a space too. `strict` finds what the mask hides. `loose` finds it in the middle of a
+    word too, which counts only where a U+FFFD stood in it, because the word may have started there.
+    """
+    text = line_end.join(lines)
+    odd = [match.start() for match in re.finditer("\ufffd", text)]
+    places = [at - count for count, at in enumerate(odd)]
+    joined = text.replace("\ufffd", "")
+
+    def without_odd(spans: Iterable[Span]) -> Iterator[Span]:
+        for start, secret, end in spans:
+            yield (
+                start - bisect_left(odd, start),
+                secret - bisect_left(odd, secret),
+                end - bisect_left(odd, end),
+            )
+
+    hidden = _merged((secret, end) for _, secret, end in without_odd(strict(text)))
+
+    def is_shown(span: Span) -> bool:
+        at = bisect_right(hidden, (span[1], len(joined))) - 1
+        return at < 0 or hidden[at][1] < span[2]
+
+    def is_odd(span: Span) -> bool:
+        return bisect_left(places, span[0]) < bisect_left(places, span[2])
+
+    found = (
+        *strict(joined),
+        *without_odd(strict(text.replace("\ufffd", " "))),
+        *filter(is_odd, loose(joined)),
+    )
+    plain = [line.replace("\ufffd", "") for line in lines]
+    return {
+        number
+        for touched in _touched(plain, line_end, filter(is_shown, found))
+        for number in touched
+    }
+
+
+def _redact(lines: Sequence[str], line_end: str) -> str:
+    text = line_end.join(lines)
+    if "\ufffd" not in text:
+        return _mask(text)
+    shown = lines_that_show(lines, line_end, _strict_spans, _loose_spans)
+    # An unquoted value goes on to the next space, so it takes with it the start of what stands
+    # behind a U+FFFD. The rest of that, such as `Support/x`, then stays readable.
+    cut = (
+        (start, secret, end)
+        for start, secret, end in _strict_spans(text)
+        if "\ufffd" in text[secret:end]
+        and text[secret - 1] not in "\"'"
+        and text[secret] not in "{["
+        and text[end : end + 1] not in ("", "\n")
+    )
+    shown.update(number for touched in _touched(lines, line_end, cut) for number in touched)
+    if not shown:
+        return _mask(text)
+    # A line that goes away can hold what a later mask needs to hide something in the next line,
+    # such as the name of a secret. Then both go. A later mask may read all lines as one.
+    touched: list[tuple[int, int]] = []
+    for odd in ("\ufffd", "", " "):
+        each = [line.replace("\ufffd", odd) for line in lines]
+        joined = line_end.join(each)
+        for reading in {joined, joined.translate(_FLAT)}:
+            wrapped = ((at.start(), at.start(), at.end()) for at in _WRAPPED.finditer(reading))
+            spans = (*_strict_spans(reading), *_loose_spans(reading), *wrapped)
+            touched += ((at.start, at.stop - 1) for at in _touched(each, line_end, spans))
+    for first, last in _merged(touched):
+        if not shown.isdisjoint(range(first, last + 1)):
+            shown.update(range(first, last + 1))
+    runs = groupby(range(len(lines)), shown.__contains__)
+    return line_end.join(
+        _MASK if is_shown else _mask(line_end.join(lines[number] for number in run))
+        for is_shown, run in runs
+    )
 
 
 def redact_secrets(text: str) -> str:
-    text = replace_odd(text)
-    masked = _mask(text)
-    joined = text.replace("\ufffd", "")
-    if joined == text:
-        return masked
-    # An odd character can split a secret, and only the joined text then shows it whole. Start from
-    # the masked text and hide what the two readings do not both show, so this never shows more.
-    seen = _mask(joined)
-    rows = [part.split("\n") for part in (masked, joined, seen)]
-    if len({len(row) for row in rows}) > 1:
-        rows = [[masked], [joined], [seen]]
-    return "\n".join(
-        kept if other in (plain, kept.replace("\ufffd", "")) else _hide_difference(kept, other)
-        for kept, plain, other in zip(*rows, strict=True)
-    )
+    """Hide the secrets in a text. A line whose U+FFFD characters split one goes away as a whole."""
+    return _redact(replace_odd(text).split("\n"), "\n")
 
 
 def _write_atomic(path: Path, data: str | bytes) -> None:
@@ -746,7 +874,9 @@ def _require_vendor(model: str, expected: Vendor, driver: DriverName) -> None:
 
 
 def _tail(text: str, limit: int = 300) -> str:
-    return redact_secrets(" ".join(text.split()))[-limit:]
+    # The masks read one line here, but a U+FFFD that splits a secret takes only its own line away.
+    lines = (" ".join(line.split()) for line in replace_odd(text).splitlines())
+    return _redact([line for line in lines if line], " ")[-limit:]
 
 
 def _save(artifact_dir: Path, result: BuilderResult | VerifierResult) -> None:
@@ -956,6 +1086,7 @@ def _classify_claude(
         *,
         budget_exceeded: bool = False,
         quota_exhausted: bool = False,
+        login_refused: bool = False,
     ) -> BuilderResult:
         fields = data or {}
         cost, turns = _float(fields.get("total_cost_usd")), _int(fields.get("num_turns"))
@@ -970,6 +1101,7 @@ def _classify_claude(
             budget_exceeded=budget_exceeded,
             quota_exhausted=quota_exhausted,
             artifact_dir=artifact_dir,
+            login_refused=login_refused,
         )
 
     if code is None:
@@ -993,11 +1125,43 @@ def _classify_claude(
     if not errored:
         note = f" with {len(denials)} permission denials" if denials else ""
         return result("done", f"claude finished{note}")
+    if data.get("api_error") in _LOGIN_ERRORS or _int(data.get("api_error_status")) == 401:
+        return result("blocked", f"claude login refused: {detail}", login_refused=True)
     if _BUDGET_RE.search(text):
         return result("failed", f"claude stopped: {detail}", budget_exceeded=True)
     if _QUOTA_RE.search(f"{text}\n{stderr}"):
         return result("blocked", f"claude quota: {detail}", quota_exhausted=True)
     return result("failed", f"claude failed (exit {code}, subtype {subtype}): {detail}")
+
+
+def renew_claude_login(toolchain_path: Path) -> str | None:
+    """Let a claude outside the sandbox save a new login. Return why it failed, or None."""
+    # Its own empty folder, because claude loads project settings and hooks from where it starts.
+    with tempfile.TemporaryDirectory(
+        prefix="hstack-login-", ignore_cleanup_errors=True
+    ) as scratch:
+        env = build_worker_env(Path(scratch), toolchain_path=toolchain_path)
+        env["CLAUDE_CODE_TMPDIR"] = env["TMPDIR"]
+        try:
+            argv = [
+                _resolve("claude", env),
+                "-p",
+                "Reply with the word ok.",
+                "--no-session-persistence",
+                "--tools",
+                "",
+                "--setting-sources",
+                "project",
+                "--strict-mcp-config",
+                "--mcp-config",
+                EMPTY_MCP_CONFIG,
+            ]
+            run = _run_process(argv, cwd=Path(scratch), env=env, timeout_s=LOGIN_RENEWAL_TIMEOUT_S)
+        except (OSError, ValueError) as exc:
+            return redact_secrets(f"could not start claude: {exc}")
+    if run.code is None:
+        return f"claude did not exit within {LOGIN_RENEWAL_TIMEOUT_S:.0f}s"
+    return f"claude exited {run.code}: {_tail(run.stdout + run.stderr)}" if run.code else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1567,6 +1731,8 @@ def _classify_claude_review(run: _Exit, artifact_dir: Path) -> VerifierResult:
         denials=ended.denials,
         session_id=ended.session_id,
         artifact_dir=artifact_dir,
+        cost_usd=ended.cost_usd,
+        login_refused=ended.login_refused,
     )
     if ended.status != "done":
         return result

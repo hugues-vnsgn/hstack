@@ -27,7 +27,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5 # v6+ hides the login from claude-code-action's cleanup (its issue 1721)
         with:
           fetch-depth: 1
 

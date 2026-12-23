@@ -7,13 +7,13 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import pytest
-from rig import KEPT, ODD, TOO_DEEP
+from rig import KEPT, ODD, TOO_DEEP, write_python_stub
 
 from factory import drivers as drivers_module
 from factory import sandbox as sandbox_module
@@ -153,8 +153,7 @@ class Sandbox:
 @pytest.fixture(autouse=True)
 def sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Sandbox:
     fake = Sandbox(tmp_path / "sandbox-exec", tmp_path / "sandbox.calls.jsonl")
-    fake.binary.write_text(f"#!{sys.executable} -I\n{SANDBOX_STUB.format(log=str(fake.log))}")
-    fake.binary.chmod(0o755)
+    write_python_stub(fake.binary, SANDBOX_STUB.format(log=str(fake.log)))
     monkeypatch.setattr(sandbox_module, "SANDBOX_EXEC", str(fake.binary))
     return fake
 
@@ -189,8 +188,7 @@ def _stub(tmp_path: Path, name: str) -> Stub:
     body = STUB.format(
         scenario=str(stub.scenario), calls=str(stub.calls_path), grandchild=str(stub.grandchild)
     )
-    stub.binary.write_text(f"#!{sys.executable}\n{body}")
-    stub.binary.chmod(0o755)
+    write_python_stub(stub.binary, body)
     stub.set()
     return stub
 
@@ -331,7 +329,8 @@ def _wait_dead(pid: int, within_s: float = 3.0) -> bool:
     return False
 
 
-MACOS_CHILD_ADDED = frozenset({"__CF_USER_TEXT_ENCODING"})
+# What macOS and the sh of the stub add.
+CHILD_ADDED = frozenset({"__CF_USER_TEXT_ENCODING", "PWD", "SHLVL", "_"})
 SECRETS = {
     "GH_TOKEN": "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
     "GITHUB_TOKEN": "ghs_abcdefghijklmnopqrstuvwxyz0123456789",
@@ -416,7 +415,7 @@ def test_claude_child_sees_no_inherited_secrets(
     driver = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home)
     assert driver.run_builder(_claude_request(tmp_path)).status == "done"
     child_env = claude.calls()[0]["env"]
-    assert set(child_env) - MACOS_CHILD_ADDED == WORKER_ENV_KEYS | {"CLAUDE_CODE_TMPDIR"}
+    assert set(child_env) - CHILD_ADDED == WORKER_ENV_KEYS | {"CLAUDE_CODE_TMPDIR"}
     assert child_env["HINDSIGHT_DISABLE_HOOKS"] == "1"
     assert not set(SECRETS.values()) & set(child_env.values())
 
@@ -431,7 +430,7 @@ def test_agy_children_see_no_inherited_secrets(
     calls = [*agy.calls("usage"), *agy.calls()]
     assert [call["argv"][0] for call in calls] == ["usage", "-p"]
     for call in calls:
-        assert set(call["env"]) - MACOS_CHILD_ADDED == WORKER_ENV_KEYS | {
+        assert set(call["env"]) - CHILD_ADDED == WORKER_ENV_KEYS | {
             "AGY_CLI_DISABLE_AUTO_UPDATE"
         }
         assert not set(SECRETS.values()) & set(call["env"].values())
@@ -632,6 +631,59 @@ def test_claude_denials_on_clean_exit_still_return_done(
             True,
         ),
         ({"stdout": _claude_json(api_error_status=429)}, "blocked", False, True),
+        (
+            {
+                "stdout": _claude_json(
+                    is_error=True,
+                    api_error="oauth_refresh_store_refused",
+                    result="Failed to refresh OAuth token: can't save to the Keychain.",
+                ),
+                "exit": 1,
+            },
+            "blocked",
+            False,
+            False,
+        ),
+        (
+            {"stdout": _claude_json(is_error=True, api_error="no_credential"), "exit": 1},
+            "blocked",
+            False,
+            False,
+        ),
+        (
+            {"stdout": _claude_json(is_error=True, api_error_status=401), "exit": 1},
+            "blocked",
+            False,
+            False,
+        ),
+        (
+            {
+                "stdout": _claude_json(
+                    is_error=True, api_error="token_revoked", api_error_status=403
+                ),
+                "exit": 1,
+            },
+            "blocked",
+            False,
+            False,
+        ),
+        (
+            {
+                "stdout": _claude_json(
+                    is_error=True, api_error="request_forbidden", api_error_status=403
+                ),
+                "exit": 1,
+            },
+            "failed",
+            False,
+            False,
+        ),
+        (
+            {"stdout": _claude_json(is_error=True, api_error="server_error"), "exit": 1},
+            "failed",
+            False,
+            False,
+        ),
         ({"stderr": "Error: rate limit exceeded\n", "exit": 1}, "blocked", False, True),
         ({"stdout": "Claude AI usage limit reached\n", "exit": 1}, "blocked", False, True),
         ({"stderr": "Error: insufficient quota\n", "exit": 1}, "blocked", False, True),
@@ -810,13 +862,12 @@ def test_a_byte_in_an_old_encoding_keeps_the_rest_of_a_workers_output(
 ) -> None:
     driver = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home)
     odd_line = "error: field \ufffdpassword\ufffd: is required"
-    shown = "error: field \ufffdpassword\ufffd: [REDACTED] required"
     claude.set(run={"stderr": f"{odd_line}\n{'step ok\n' * 130}FATAL: disk is full", "exit": 2})
     failed = driver.run_builder(_claude_request(tmp_path, artifact_dir=tmp_path / "failed"))
     assert failed.status == "failed"
     assert failed.reason.endswith("step ok FATAL: disk is full")
     stderr = (tmp_path / "failed" / "stderr.txt").read_text(encoding="utf-8")
-    assert stderr == f"{shown}\n{'step ok\n' * 130}FATAL: disk is full"
+    assert stderr == f"[REDACTED]\n{'step ok\n' * 130}FATAL: disk is full"
 
     texts = ("first", odd_line, "last")
     records = [json.dumps({"type": "user", "text": text}, ensure_ascii=False) for text in texts]
@@ -826,7 +877,7 @@ def test_a_byte_in_an_old_encoding_keeps_the_rest_of_a_workers_output(
     raw = (tmp_path / "done" / "raw.json").read_text(encoding="utf-8")
     assert raw.splitlines() == [
         records[0],
-        records[1].replace(odd_line, shown),
+        "[REDACTED]",
         records[2],
         _claude_json(),
     ]
@@ -845,8 +896,8 @@ def test_a_byte_in_an_old_encoding_keeps_the_rest_of_a_workers_output(
             "gh --with-token [REDACTED]'[REDACTED]'",
         ),
         (
-            'field \ufffdpassword\ufffd: x, api_key="two\nlines here"',
-            'field \ufffdpassword\ufffd: [REDACTED], api_key="[REDACTED]"',
+            'first\nfield \ufffdpassword\ufffd: x, api_key="two\nlines here"\nlast',
+            "first [REDACTED] last",
         ),
     ],
     ids=["open-object", "quoted", "flag", "after-an-odd-character"],
@@ -1060,6 +1111,27 @@ def test_claude_review_fail_carries_its_findings(tmp_path: Path, claude: Stub, h
     assert result.findings == (VerifierFinding("blocking", "src/a.ts", "bug", 12),)
 
 
+@pytest.mark.parametrize(
+    ("fields", "cost"),
+    [
+        ({"structured_output": PASS}, 0.42),
+        ({"structured_output": FAIL}, 0.42),
+        ({"structured_output": "PASS"}, 0.42),
+        ({"structured_output": PASS, "total_cost_usd": None}, None),
+        ({"structured_output": PASS, "total_cost_usd": "0.42"}, None),
+        ({"structured_output": PASS, "total_cost_usd": float("nan")}, None),
+        ({"structured_output": PASS, "total_cost_usd": -0.5}, None),
+        ({"structured_output": PASS, "total_cost_usd": 10**400}, None),
+        ({"structured_output": PASS, "total_cost_usd": 0}, 0.0),
+    ],
+)
+def test_claude_review_reports_its_cost_and_drops_a_bad_one(
+    tmp_path: Path, claude: Stub, home: Path, fields: dict[str, Any], cost: float | None
+) -> None:
+    claude.set(run={"stdout": _claude_json(**fields)})
+    assert _claude_review(tmp_path, claude, home).cost_usd == cost
+
+
 def test_claude_review_keeps_a_verdict_given_after_a_denied_read(
     tmp_path: Path, claude: Stub, home: Path
 ) -> None:
@@ -1166,7 +1238,7 @@ def test_agy_stream_verdicts_are_done(
     )
     result = _run_agy(tmp_path, agy, home)
     assert (result.status, result.verdict, result.findings) == ("done", verdict, findings)
-    assert result.session_id == "conv-9"
+    assert (result.session_id, result.cost_usd) == ("conv-9", None)
     saved = json.loads((tmp_path / "review" / "result.json").read_text())
     assert saved["verdict"] == verdict
     assert json.loads((tmp_path / "review" / "quota.json").read_text())["check"] == "ok"
@@ -1510,9 +1582,11 @@ def test_an_odd_character_before_or_inside_a_secret_never_unmasks_it(
     parts = [secret[i : i + 5] for i in range(len(secret) - 4)]
     for cut in range(len(text)):
         split = f"{text[:cut]}{odd}{text[cut:]}"
-        for dump in (split, f"x{odd}{text} {split}"):
-            shown = redact_secrets(dump).replace("\ufffd", "")
-            assert not [part for part in parts if part in shown]
+        for dump in (split, f"x{odd}{split}", f"x{odd}{text} {split}"):
+            once = redact_secrets(dump)
+            for output in (once, redact_secrets(once)):
+                shown = output.replace("\ufffd", "")
+                assert not [part for part in parts if part in shown]
 
 
 @pytest.mark.parametrize(
@@ -1522,11 +1596,13 @@ def test_an_odd_character_before_or_inside_a_secret_never_unmasks_it(
         ("a\x00b password=hunter2 c\ud83dd", "a\ufffdb password=[REDACTED] c\ufffdd"),
         ('{"token": "ab\x00cd"} end', '{"token": "[REDACTED]"} end'),
         ("https://a\x00b.example/risk-assessment", "https://a\ufffdb.example/risk-assessment"),
-        ("dump ghp_abcd\x00efgh1234 end", "dump [REDACTED] end"),
-        ("a PASS\x00WORD=hunter2 b", "a PASS\ufffdWORD=[REDACTED] b"),
+        ("dump ghp_abcd\x00efgh1234 end", "[REDACTED]"),
+        ("a PASS\x00WORD=hunter2 b", "[REDACTED]"),
         ("ghp_abcdefgh1234\x00ghp_ijklmnop5678", "[REDACTED]\ufffd[REDACTED]"),
-        ("Bearer abcdefgh1234\x00Bearer ijklmnop5678", "Bearer [REDACTED]\ufffd[REDACTED]"),
-        ('password=\x00"two words" end', 'password=[REDACTED]" end'),
+        ("Bearer abcdefgh1234\x00Bearer ijklmnop5678", "[REDACTED]"),
+        ('password=\x00"two words" end', "[REDACTED]"),
+        ("A=1\x00PASSWORD=hunter2\x00PATH=/bin", "A=1\ufffdPASSWORD=[REDACTED]"),
+        ("PASSWORD=hunter2\x00DIR=/x/Application Support/y", "[REDACTED]"),
     ],
     ids=[
         "before",
@@ -1538,9 +1614,11 @@ def test_an_odd_character_before_or_inside_a_secret_never_unmasks_it(
         "between-tokens",
         "between-bearers",
         "before-a-quote",
+        "between-variables",
+        "value-takes-the-start-of-a-path",
     ],
 )
-def test_redact_secrets_hides_a_secret_that_an_odd_character_splits_and_nothing_else(
+def test_redact_secrets_hides_the_line_of_a_secret_that_an_odd_character_splits(
     text: str, expected: str
 ) -> None:
     assert redact_secrets(text) == expected
@@ -1556,14 +1634,18 @@ KEY_BLOCK = "-----BEGIN PRIVATE KEY-----\nMIIabc\n-----END PRIVATE KEY-----"
     [
         (
             "field \ufffdpassword\ufffd: is required\nFAILED b",
-            "field \ufffdpassword\ufffd: [REDACTED] required\nFAILED b",
+            "[REDACTED]\nFAILED b",
         ),
-        ("Le token\ufffd: invalide\nFAILED b", "Le token\ufffd: [REDACTED]\nFAILED b"),
+        ("Le token\ufffd: invalide\nFAILED b", "[REDACTED]\nFAILED b"),
         (
             "token\ufffd: x\nFAILED b\ntoken\ufffd: y",
-            "token\ufffd: [REDACTED]\nFAILED b\ntoken\ufffd: [REDACTED]",
+            "[REDACTED]\nFAILED b\n[REDACTED]",
         ),
-        ("PASS\x00WORD:\nhunter2\nFAILED b", "PASS\ufffdWORD:\n[REDACTED]\nFAILED b"),
+        ("PASS\x00WORD:\nhunter2\nFAILED b", "[REDACTED]\nFAILED b"),
+        ("sk-ab\x00cdefghij token:\nhunter2\nFAILED b", "[REDACTED]\nFAILED b"),
+        ('sk-ab\x00cdefghij pass\x00word="two\nwords"\nFAILED b', "[REDACTED]\nFAILED b"),
+        ("<x>/home/a\n</x> sk-ab\x00cdefghij\nFAILED b", "[REDACTED]\nFAILED b"),
+        ("*/home/a\nb* sk-ab\x00cdefghij\nFAILED b", "[REDACTED]\nFAILED b"),
         (f"a\ufffdb\n{KEY_BLOCK}\nFAILED b", "a\ufffdb\n[REDACTED]\nFAILED b"),
         (KEY_BLOCK.replace("BEGIN", "BE\x00GIN") + "\nFAILED b", "[REDACTED]\nFAILED b"),
     ],
@@ -1572,6 +1654,10 @@ KEY_BLOCK = "-----BEGIN PRIVATE KEY-----\nMIIabc\n-----END PRIVATE KEY-----"
         "old-space",
         "between-two-hits",
         "value-on-the-next-line",
+        "whole-name-before-the-next-line",
+        "quoted-value-over-two-lines",
+        "tag-closed-on-the-hidden-line",
+        "star-closed-on-the-hidden-line",
         "beside-a-key",
         "splits-a-key",
     ],
@@ -1770,49 +1856,67 @@ def test_redact_secrets_masks_a_truncated_value_only_to_the_end_of_its_line() ->
     assert redact_secrets(log) == '{"token": "[REDACTED]"' + lines
 
 
+def _grows_linearly(text: Callable[[int], str]) -> bool:
+    """Compare four small inputs with one input of four times the size: linear code needs as long.
+
+    A busy machine can only add time, so the best run of each side counts. Slow rounds are
+    repeated until the test has used 3 s of its own CPU time.
+    """
+    small, large = text(1), text(4)
+    four_small = one_large = math.inf
+    began, rounds = time.thread_time(), 0
+    while rounds < 5 or one_large >= 2 * four_small:
+        started = time.thread_time()
+        if started - began > 3:
+            return False
+        for _ in range(4):
+            redact_secrets(small)
+        middle = time.thread_time()
+        redact_secrets(large)
+        four_small = min(four_small, middle - started)
+        one_large = min(one_large, time.thread_time() - middle)
+        rounds += 1
+    return True
+
+
 @pytest.mark.parametrize(
     "text",
     [
-        '{"token": ' + "[" * 200_000,
-        '{"token": ' + "{" * 200_000,
-        '{"token": ' + "[" * 100_000 + "]" * 100_000 + "}",
-        '{"token": [' + '"a",' * 50_000 + '"a"]}',
-        '{"token": [' + '"a",' * 50_000,
-        '{"token": [' * 18_000,
-        '{"token": [' + '{"a":1},' * 25_000 + "{}]}",
-        '{"token": ' + "[[]," * 50_000 + "]}",
-        '{"token": [' + '\\"' * 100_000,
-        '{"token": [\\"' + "a" * 200_000,
-        '{"token": ["' + "a" * 200_000,
-        "{'token': [" + "'\\'" * 66_000,
-        "token=" + "{[" * 100_000,
-        "token=" + "{[" * 50_000 + "]}" * 50_000,
-        "token=" + "[}" * 100_000,
-        "token=" + "[a" * 100_000,
-        "token=[" + "{]" * 100_000,
-        ("token=[" + "a" * 3) * 20_000,
-        ("token=" + "[" * 17 + "\n") * 8_400,
-        ("token=" + "[" * 17 + "]" * 16 + "\n") * 5_000,
-        ("token=" + "[" * 17 + '"' + "\n") * 8_000,
-        ("token=" + "[" * 18 + '"a\n') * 8_000,
-        'token={"\n' * 22_000,
-        "token={\n" * 25_000,
-        "token={] " * 22_000,
-        "token=[ " * 25_000,
-        '{"token": {' + '"a": {"b": [1]}, ' * 12_000,
-        "token=" + "[" * 17 + '{"a": [1]}, ' * 16_500,
-        "token=[" + ("[" * 15 + "]" * 15) * 6_600 + "]",
+        lambda n: '{"token": ' + "[" * 50_000 * n,
+        lambda n: '{"token": ' + "{" * 50_000 * n,
+        lambda n: '{"token": ' + "[" * 25_000 * n + "]" * 25_000 * n + "}",
+        lambda n: '{"token": [' + '"a",' * 12_500 * n + '"a"]}',
+        lambda n: '{"token": [' + '"a",' * 12_500 * n,
+        lambda n: '{"token": [' * 4_500 * n,
+        lambda n: '{"token": [' + '{"a":1},' * 6_250 * n + "{}]}",
+        lambda n: '{"token": ' + "[[]," * 12_500 * n + "]}",
+        lambda n: '{"token": [' + '\\"' * 25_000 * n,
+        lambda n: '{"token": [\\"' + "a" * 50_000 * n,
+        lambda n: '{"token": ["' + "a" * 50_000 * n,
+        lambda n: "{'token': [" + "'\\'" * 16_500 * n,
+        lambda n: "token=" + "{[" * 25_000 * n,
+        lambda n: "token=" + "{[" * 12_500 * n + "]}" * 12_500 * n,
+        lambda n: "token=" + "[}" * 25_000 * n,
+        lambda n: "token=" + "[a" * 25_000 * n,
+        lambda n: "token=[" + "{]" * 25_000 * n,
+        lambda n: ("token=[" + "a" * 3) * 5_000 * n,
+        lambda n: ("token=" + "[" * 17 + "\n") * 2_100 * n,
+        lambda n: ("token=" + "[" * 17 + "]" * 16 + "\n") * 1_250 * n,
+        lambda n: ("token=" + "[" * 17 + '"' + "\n") * 2_000 * n,
+        lambda n: ("token=" + "[" * 18 + '"a\n') * 2_000 * n,
+        lambda n: 'token={"\n' * 5_500 * n,
+        lambda n: "token={\n" * 6_250 * n,
+        lambda n: "token={] " * 5_500 * n,
+        lambda n: "token=[ " * 6_250 * n,
+        lambda n: '{"token": {' + '"a": {"b": [1]}, ' * 3_000 * n,
+        lambda n: "token=" + "[" * 17 + '{"a": [1]}, ' * 4_125 * n,
+        lambda n: "token=[" + ("[" * 15 + "]" * 15) * 1_650 * n + "]",
     ],
 )
-def test_redact_secrets_masks_nested_values_in_linear_time(text: str) -> None:
-    assert len(text) >= 198_000
-    best = math.inf
-    for _ in range(5):
-        started = time.perf_counter()
-        redacted = redact_secrets(text)
-        best = min(best, time.perf_counter() - started)
-    assert "[REDACTED]" in redacted
-    assert best <= 0.15
+def test_redact_secrets_masks_nested_values_in_linear_time(text: Callable[[int], str]) -> None:
+    assert len(text(4)) >= 198_000
+    assert "[REDACTED]" in redact_secrets(text(4))
+    assert _grows_linearly(text)
 
 
 @pytest.mark.parametrize(
@@ -1841,19 +1945,10 @@ def test_redact_secrets_masks_nested_values_in_linear_time(text: str) -> None:
     ],
 )
 def test_redact_secrets_masks_many_secret_values_in_linear_time(unit: str, count: int) -> None:
-    def best(text: str) -> float:
-        fastest = math.inf
-        for _ in range(5):
-            started = time.perf_counter()
-            redact_secrets(text)
-            fastest = min(fastest, time.perf_counter() - started)
-        return fastest
-
     assert len(unit * count) >= 198_000
     assert redact_secrets(unit * count) == redact_secrets(unit) * count
     assert "[REDACTED]" in redact_secrets(unit)
-    assert best(unit * count) < 8 * best(unit * (count // 4))
-    assert best(unit * count) <= 0.15
+    assert _grows_linearly(lambda n: unit * (count // 4 * n))
 
 
 def test_redact_secrets_masks_every_family_in_one_log() -> None:

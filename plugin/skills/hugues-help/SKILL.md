@@ -17,7 +17,7 @@ A message that asks for work, such as "use hStack to fix this bug", is not a hel
 
 This file maps questions to the skills and guide pages that hold the answers. Those files own the details. Read the file you route to before you quote it, and trust it when it disagrees with this map. The links here point into the installed plugin, and the guide lives outside it, so give the user the file's public copy. That copy is the repository path after `blob/main/` on GitHub, as in [the `how` skill](https://github.com/hugues-vnsgn/hstack/blob/main/plugin/skills/how/SKILL.md). The guide is on tag `v0.5.18`, not on `main`, so a guide page goes after `blob/v0.5.18/`, as in [guide page 1](https://github.com/hugues-vnsgn/hstack/blob/v0.5.18/docs/guide/01-setup.md).
 
-Commands in this file use the short slash form. The user types the plugin prefix in Claude Code, as in `/hstack:how`, and `$` in Codex, as in `$how`.
+Commands in this file use the short slash form. The user types the plugin prefix in Claude Code, as in `/hstack:how`, and `$` with the same prefix in Codex, as in `$hstack:how`.
 
 ## Find out what they need
 
@@ -42,7 +42,7 @@ When the model file is missing and it matters, ask whether the user wants to pic
 
 ## Get set up
 
-1. Install the plugin. In Claude Code, load the checkout for one session with `claude --plugin-dir "/absolute/path/to/hstack/plugin"` and confirm `/hstack:hugues-mode` is discovered before using it. In Codex, use a supported native discovery route and confirm `hugues-mode` appears before typing `$hugues-mode`. The Codex install route is unverified. If discovery or typing the command fails, stop. Don't paste a SKILL.md path as a workaround.
+1. Install the plugin. In Claude Code, load the checkout for one session with `claude --plugin-dir "/absolute/path/to/hstack/plugin"` and confirm `/hstack:hugues-mode` is discovered before using it. In Codex, use a supported native discovery route and confirm `hugues-mode` appears before typing `$hstack:hugues-mode`. The Codex install route is unverified. If discovery or typing the command fails, stop. Don't paste a SKILL.md path as a workaround.
 2. Run [`/setup-hstack`](../setup-hstack/SKILL.md). It asks for a reasoning budget, maps a model to each role, and writes `.hstack/models.md` in the project. Each skill reads the file at its next role selection, so the roles apply from the next subagent spawn. It offers once to generate a verification skill when the project has no `verify-*` skill or harness, and for a mobile project whenever its `verify-<app>` skill is missing. Then it offers once to generate a formal verification skill, unless the project already has one.
 3. Start a real task with `/hugues-mode`, a goal, and a check that can pass or fail.
 

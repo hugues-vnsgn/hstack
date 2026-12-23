@@ -6,8 +6,10 @@ from rig import SPEC_BODY, Rig, StubBuilder, StubVerifier, edit, git, make_rig, 
 
 from factory.cli import main
 from factory.config import load_work_item_spec, resolve_repo_config
+from factory.drivers import redact_secrets
 from factory.engine import (
     EngineError,
+    _finding_line,
     build_pr_draft,
     close_run,
     override_verifier,
@@ -317,7 +319,77 @@ def test_an_odd_character_does_not_show_a_private_path_in_the_draft(rig: Rig) ->
     )
     record = run(rig, write_spec(rig), finding)
     _, body = rig.store.load_pr_draft(record.run_id)
-    assert "  - [nit] `[path]:3` x[path], https://a.example/c" in body
+    assert "\n[path]" in body and "someone" not in body.replace("\ufffd", "")
+
+
+@pytest.mark.parametrize("before", ["x", "x*", "src/", "@", "x\ufffd", "URL=https://a.example"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/Users/someone/a.txt",
+        "/home/someone/a.txt",
+        "/private/tmp/someone",
+        "file:///Users/someone/a.txt",
+        r"C:\Users\someone\a.txt",
+        "~/someone/a.txt",
+        "$HOME/someone/a.txt",
+    ],
+)
+def test_a_private_path_between_two_odd_characters_is_hidden(before: str, path: str) -> None:
+    for cut in range(len(path)):
+        text = f"{before}\ufffd{path[:cut]}\ufffd{path[cut:]}"
+        hidden = hide_private_paths(f"see\n{text}\nend")
+        assert "someone" not in hidden.replace("\ufffd", "") and "[path]" in hidden
+        assert hidden.startswith("see\n") and hidden.endswith("\nend")
+        assert hide_private_paths(hidden) == hidden
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("URL=https://a.example\ufffdHOME=/Users/x/y", "URL=https://a.example\ufffdHOME=[path]"),
+        ("HOME=/Users/x\ufffdURL=file:///Users/x/y", "[path]"),
+        ("s\ufffdrc/Users/x.ts", "s\ufffdrc/Users/x.ts"),
+        ("https://a.exam\ufffdple/Users/x", "https://a.exam\ufffdple/Users/x"),
+    ],
+    ids=["address-before", "path-before", "repo-path", "address"],
+)
+def test_an_odd_character_ends_a_web_address_but_not_a_repo_path(text: str, expected: str) -> None:
+    assert hide_private_paths(text) == expected
+
+
+# `~` stands for the odd character.
+@pytest.mark.parametrize(
+    "text",
+    [
+        "x~ghp_efgh~hunter2~C:\\Users\\client\\a.txt",
+        "x~ghp_efghhunter2~C:\\Users\\client\\a.txt",
+        "x~ghp_efghhunter2~file:///Users/client/a.txt",
+        "x~ghp_abcdefgh1234~PASS~WORD=hunter2",
+        "x~sk-abcdefgh1234~API_~KEY=hunter2",
+        "x~ghp_abcdefgh1234~sk-ab~cdhunter2",
+        "ghp_abcdefgh1234~sk-ab~cdhunter2",
+        "x~ghp_abcd~hunter2",
+        "x~/Us~ers/client/a.txt",
+        "PASS~WORD:\nhunter2",
+        "sk-ab~cdhunter2 token:\nhunter2 /Users/client/a.txt",
+        "<x>/Users/client/a\n</x> sk-ab~cdhunter2",
+        "*/Users/client/a\nb* sk-ab~cdhunter2",
+        "GH_TOKEN=hunter2~DIR=/Users/a/Application Support/client~PATH=/bin",
+    ],
+)
+def test_masks_that_run_one_after_the_other_show_no_secret_and_no_path(text: str) -> None:
+    said = text.replace("~", "\x00")
+    line = _finding_line(VerifierFinding("nit", "src/a.txt", said, 3))
+    once = redact_secrets(said)
+    twice = redact_secrets(once)
+    again = _finding_line(VerifierFinding("nit", "src/a.txt", twice, 3))
+    outputs = [redact_secrets(line), redact_secrets(again), once, twice]
+    for output in (*outputs, *map(hide_private_paths, (line, again, *outputs))):
+        assert "hunter2" not in output.replace("\ufffd", "")
+    for output in map(hide_private_paths, (line, again, *outputs)):
+        assert "client" not in output.replace("\ufffd", "")
+        assert hide_private_paths(output) == output
 
 
 def test_an_override_reason_shows_a_placeholder_in_the_draft(rig: Rig) -> None:

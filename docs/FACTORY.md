@@ -96,6 +96,29 @@ For each failed command, the report keeps the last 2,000 characters of stdout an
 
 Observed on 2026-12-23 on macOS with Rust 1.100, by calling `run_tier1` on a small workspace under the real Tier 1 profile. One report showed a `cargo fmt` diff, a `cargo clippy` error, and the name and assertion of a failing `cargo test` that also wrote 7,053 characters to stderr. Unobserved: a full `hstack run` where a live builder repairs several failures in one fix round.
 
+### Format the change before Tier 1
+
+A builder has no shell, so it cannot run a formatter. When `tier1_commands` checks the layout, name the formatter too, so that a wrong line break does not cost a fix round:
+
+```toml
+[verification]
+tier1_commands = [["cargo", "fmt", "--all", "--check"], ["cargo", "test", "--offline"]]
+format_commands = [["cargo", "fmt", "--all"]]
+```
+
+`format_commands` is optional. Without it, no format step runs. An `hstack` that does not know the key refuses the config with `[verification]: unknown key(s) format_commands`.
+
+- **When it runs.** The commands run in `DIFF_GATE`, on each builder commit that passes the diff gate. The Control Plane commits the result on top as `Format the change`. That commit is the head that Tier 1, the holdout sets and the verifier check, and the one that gets published.
+- **Where it runs.** The commands run in a throwaway checkout, under the Tier 1 profile and environment, but without the repo's `sandbox_allow` entries. So a formatter has no network, not even `localhost`. A Gradle formatter that needs `localhost` fails here.
+- **What it may change.** A formatter may only rewrite files that the change already touches. The Control Plane leaves out every other edit, and also a file of the change that the formatter deletes or replaces with a link. Such an edit is a fault in the config. The run goes on, and `hstack status <run_id>` names the files in a `formatter` line. Files that `.gitignore` covers are not reported.
+- **Diff gate again.** The formatted commit passes the diff gate too, or the run goes on with the builder's commit.
+- **A formatter that fails** changes nothing. The run goes on with the builder's commit, and Tier 1 reports the layout as before. `hstack status` shows a `formatter` line.
+- **Protect its config.** The formatter reads its config, such as `rustfmt.toml`, from the change. List that file in `protected_paths`.
+- **The record.** The ledger holds a `format` gate event per round, with `files`, `left_out` and the output of the commands.
+- **Resume.** A kill during the step leaves the run in `DIFF_GATE` with the builder's commit. `hstack resume` formats again and does not call the builder again.
+- **Observed.** On 2026-12-23 on macOS with Rust 1.100 and a scripted builder, `cargo fmt --all` ran in the real sandbox on a scratch crate. A change with only layout errors reached `VERIFIED` with 0 fix rounds.
+- **Unobserved.** The step with a live builder, and any formatter other than `cargo fmt`.
+
 ### Review with the builder's vendor
 
 When only one vendor's models are available, a repo can let the builder's vendor review its own work. Set `allow_same_vendor_verifier = true`, and give the verifier one effort step more than the builder:
@@ -137,7 +160,7 @@ A private path is one of these:
 
 Repo paths such as `src/cli.ts`, globs such as `**/home/page*.tsx`, `http` and `https` URLs, and words such as `/homepage` pass. So does a bare `/tmp` or `~/`, because it names nothing private. An app route such as `/home/settings` looks the same as a home folder and is refused. Write it without the first slash. An import such as `~/components/button` is refused too. After an `@`, `@/home/page` and `@/root/layout` pass as import aliases unless they point into your own home folder, but `@/Users/<name>` and `@/tmp/<path>` are refused. After a placeholder, as in `<repo>/tmp/x`, a path passes unless it is in your own home folder. An HTML tag such as `<br>`, or any name with its own closing tag, is not a placeholder. One limit: a path in bold or italic that ends with a slash or uses underscores, as in `**/Users/<name>/notes/**` or `_/Users/<name>/notes_`, passes unseen, because it looks like a glob or a repo path.
 
-The rest of the PR draft comes from the run, not from the spec: verifier findings, an override reason and Tier 1 text. The Control Plane replaces a private path there with `[path]`. The local ledger and the attempt files keep the original text.
+The rest of the PR draft comes from the run, not from the spec: verifier findings, an override reason and Tier 1 text. The Control Plane replaces a private path there with `[path]`. A line in which a NUL byte or a broken character splits the path becomes `[path]` as a whole. The local ledger and the attempt files keep the original text.
 
 `hstack publish` checks the title, every line of the draft and the run's commit messages again before it pushes, and refuses if one of them holds a private path. `hstack resume` does the same before it pushes for an interrupted publish. An older or edited draft cannot pass. A refused run stays in `VERIFIED`. Remove the path from `runs/<run_id>/pr-draft.json` in the hStack home and publish again. If the commit message holds the path, run `hstack close`, fix the spec and start a new run.
 
@@ -285,17 +308,17 @@ Holdout commands run builder code next to the holdout files, so these gaps remai
 
 ## Reading a blocked run
 
-`hstack status <run_id>` prints the run's `blocker` line, its attempts and a `next` line. Each attempt writes its files to `<hstack_home>/runs/<run_id>/attempts/<role>-<n>/`, such as `brief.md`, `raw.json`, `stderr.txt` and `result.json`. The `next` line for each blocked or failed state names the step in the table below.
+`hstack status <run_id>` prints the run's `blocker` line, its attempts and a `next` line. Each attempt writes its files to `<hstack_home>/runs/<run_id>/attempts/<role>-<n>/`, such as `brief.md`, `raw.json`, `stderr.txt` and `result.json`. `attempts.cost_usd` in the ledger holds the cost that `claude` reported for a build or a review. `agy` reports no cost, so its attempts hold null. The `next` line for each blocked or failed state names the step in the table below.
 
 Only `BLOCKED_BUILDER_QUOTA` and `BLOCKED_VERIFIER_UNAVAILABLE` have a way out. The other six states are final. They have no outgoing transition, and `hstack resume` refuses them with `run <run_id> is in non-resumable state <STATE>`. For a final state, fix the cause and start a new run of the work item with `hstack run <spec.md>`. A new run gets a new run id and a fresh clone.
 
 | State | What it means | Where to look | Next step |
 |---|---|---|---|
 | `BLOCKED_BASELINE` | `[setup]` failed on the base, or a Tier 1 command was red on `base_sha`. The builder already ran once or more, unless `[setup]` failed or the spec lists `allowed_failing_base_commands`. | The blocker names the base commit. | Final. If `[setup]` failed, fix that command. If Tier 1 was red, make it green on the base branch, or use [Fix a red base](#fix-a-red-base). Then `hstack run <spec.md>`. |
-| `BLOCKED_BUILDER_QUOTA` | The builder reported its quota exhausted or its turn blocked. | The blocker and the builder attempt. | `hstack resume <run_id>`. Resume moves the run back to `EXECUTING` and starts the builder again. |
+| `BLOCKED_BUILDER_QUOTA` | The builder reported its quota exhausted or its turn blocked, or the `claude` login was refused and one renewal did not help. | The blocker and the builder attempt. | For a refused login, first [renew it by hand](#renew-the-claude-login). Then `hstack resume <run_id>`. Resume moves the run back to `EXECUTING` and starts the builder again. |
 | `BLOCKED_DIFF_GATE` | The builder's diff broke a Diff Gate rule, such as an edit to a protected path. | The blocker lists each rule and path. Read the builder attempts. | Final. Narrow the work item. For a protected-path rule, you can instead list an intended path in `allowed_protected_paths`. A lockfile change always fails. Then `hstack run <spec.md>`. |
 | `BLOCKED_CIRCUIT_BREAKER` | The builder hit its budget or timed out, a fix round made no new commit, Tier 1 or a holdout set or Tier 3 stayed red after `max_fix_rounds`, or the head shadowed a holdout path. | The blocker and every attempt. | Final. Split or clarify the work item, or raise `[budgets]` in the repo config if the builder ran out of budget or time, then `hstack run <spec.md>`. |
-| `BLOCKED_VERIFIER_UNAVAILABLE` | The Tier 3 verifier returned no verdict. | The blocker and the verifier attempt. | `hstack resume <run_id>` moves the run back to `TIER3_REVIEWING` and asks the verifier again. Owner only: `hstack override-verifier <run_id> --sha <head_sha> --reason "<text>"` moves the run to `VERIFIED` with a human reason. |
+| `BLOCKED_VERIFIER_UNAVAILABLE` | The Tier 3 verifier returned no verdict. | The blocker and the verifier attempt. | If the blocker names a refused `claude` login, first [renew it by hand](#renew-the-claude-login). `hstack resume <run_id>` moves the run back to `TIER3_REVIEWING` and asks the verifier again. Owner only: `hstack override-verifier <run_id> --sha <head_sha> --reason "<text>"` moves the run to `VERIFIED` with a human reason. |
 | `BLOCKED_PR_DRIFTED` | `hstack merge` or `hstack resume` found that the PR head on GitHub no longer matches the run's `head_sha`. This holds even when the PR was merged. | The blocker names both commits. The `pr` line links the PR. | Final. `hstack merge` refuses the run. Check the PR on GitHub. For more changes, write a new work item and run it with `hstack run`. |
 | `FAILED_WORKER` | A builder attempt failed or was denied, or an attempt before any fix round left no diff. When an attempt leaves no diff after a denied tool call, the same run gives the builder one more attempt, with the same permissions, and tells it which tool was refused. If that attempt leaves no diff either, the run stops and the blocker names the tool. A fix round gets the same single retry, and stops in `BLOCKED_CIRCUIT_BREAKER`. | The blocker and the last builder attempt. | Final. Fix the cause, then `hstack run <spec.md>`. |
 | `ABORTED` | The run ended without a merge. Either `hstack merge` or `hstack resume` found the PR closed, or the owner ended the run with `hstack close`. | The blocker names the closed PR or gives the owner's reason. | Final. To try again, `hstack run <spec.md>`. |
@@ -361,7 +384,7 @@ If a run is in `INTAKE`, `BASELINE_CHECKING`, `EXECUTING`, `DIFF_GATE`, `TIER1_C
 
 ## Worker isolation
 
-Every worker CLI the Control Plane starts (the `agy` and `claude` builders, the `agy` and `claude` verifiers and the `agy usage` quota check each attempt makes) runs as `sandbox-exec -f <attempt_dir>/worker.sb -- <argv>`. There is no opt-out. `factory/sandbox.py` renders the profile per attempt from the workspace (`cwd`), the attempt `tmp/` and the worker `HOME`, plus the resolved CLI binary. `hstack doctor` runs its own `agy usage` check unsandboxed; it starts no worker and passes no brief.
+Every worker CLI the Control Plane starts (the `agy` and `claude` builders, the `agy` and `claude` verifiers and the `agy usage` quota check each attempt makes) runs as `sandbox-exec -f <attempt_dir>/worker.sb -- <argv>`. There is no opt-out. `factory/sandbox.py` renders the profile per attempt from the workspace (`cwd`), the attempt `tmp/` and the worker `HOME`, plus the resolved CLI binary. `hstack doctor` runs its own `agy usage` check unsandboxed; it starts no worker and passes no brief. The [login renewal](#renew-the-claude-login) also runs unsandboxed, without a brief or tools, in an empty folder that no worker can write.
 
 - The profile is default-deny. It allows read and write of the workspace and `<attempt_dir>/tmp/`, read of system and Homebrew paths and the CLI's own binary, exec of that binary only, outbound TCP 443 and DNS. Ancestor directories get metadata reads only.
 - `agy` runs with `HOME=<attempt_dir>/home`, which the Control Plane creates at `0700`, folders included, and seeds with only a `0600` copy of `~/.gemini/antigravity-cli/antigravity-oauth-token` at that same path under it, plus `AGY_CLI_DISABLE_AUTO_UPDATE=true`. Its real `~/.gemini` holds earlier transcripts, so it never enters the sandbox. When the copy changes, still parses as a JSON object and the owner's token has not moved on, the Control Plane writes it back atomically at `0600`. Either way it then removes the whole attempt home, copy included, without following any symlink the worker planted. A missing token is a `DriverError` before any spawn. Loopback bind and inbound are allowed for its in-process server. Outbound loopback is denied, because it would reach the owner's unsandboxed Antigravity IDE language server.
@@ -370,7 +393,23 @@ Every worker CLI the Control Plane starts (the `agy` and `claude` builders, the 
 
 Observed on 2026-12-20 (macOS, agy 1.6.1, claude 2.1.348) with the rendered profiles, through the real driver entry points: an `agy` builder edited its workspace and an `agy` verifier returned a verdict, each with `agy usage` sandboxed in its fresh attempt home; a `claude` builder edited its workspace; each worker was told to read a holdout file outside its workspace, the marker reached no output, and the kernel logged the denials. One `agy` run refreshed its token inside the sandbox and the driver wrote it back; later runs used it. Inside the sandbox `claude` cannot save `~/.claude.json` or take its version lock under `~/.local/state/claude/locks`; neither changed a result. `tests/test_sandbox_live.py` proves the rendered `agy` profile against a stub CLI and checks that both rendered profiles compile under the real `sandbox-exec`.
 
-In the full Gradle run on 2026-12-21, the sandbox denied the `claude` builder reads under `~/.claude`, `~/.config` and `~/.docker`, reads of `~/.gitconfig`, and writes under `~/.claude`. It also denied the builder's credential saves at startup. These were `/usr/bin/security` writes to the login keychain and writes of temp files for `~/.claude/.credentials.json`. The profile grants no write to either store. The builder still finished its edit, and the run reached `VERIFIED`. A `claude` token refresh fails inside the sandbox. On 2026-12-22 (claude 2.1.354) a `claude` worker that had to refresh its token stopped with a 401, because it could not save the new token to the Keychain. If a `claude` builder stops with a 401, run `claude` once outside the factory so it refreshes the token, then start the run again.
+In the full Gradle run on 2026-12-21, the sandbox denied the `claude` builder reads under `~/.claude`, `~/.config` and `~/.docker`, reads of `~/.gitconfig`, and writes under `~/.claude`. It also denied the builder's credential saves at startup. These were `/usr/bin/security` writes to the login keychain and writes of temp files for `~/.claude/.credentials.json`. The profile grants no write to either store. The builder still finished its edit, and the run reached `VERIFIED`.
+
+### Renew the claude login
+
+A `claude` worker reads the owner's login from the Keychain but may not write there, so it cannot save a renewed login. It stops with `oauth_refresh_store_refused`. The Control Plane then runs a short `claude -p` outside the sandbox, with the `HOME` and `PATH` of the worker, so that `claude` saves the new login. It resets the clone and starts that worker once more. The refused attempt stays in the ledger as `blocked`. A missing login, a revoked one and a 401 take the same path.
+
+If the renewal fails or the second worker is refused too, the run stops in `BLOCKED_BUILDER_QUOTA` or `BLOCKED_VERIFIER_UNAVAILABLE`. Commits of earlier rounds stay. Renew the login by hand, then run `hstack resume <run_id>`:
+
+```bash
+env -u CLAUDE_CONFIG_DIR claude -p "Reply with ok."
+```
+
+Workers never get `CLAUDE_CONFIG_DIR`. In a shell that sets it, a plain `claude` renews another login. If the command says that you are not logged in, run `env -u CLAUDE_CONFIG_DIR claude auth login`.
+
+- **No warning in advance.** `hstack doctor` does not check when the login ends. `claude auth status --json` has a field `loginExpiresAt`, but it is not this end. On 2026-12-23 it lay 23 days after the last save, and the login before that one was refused about 8 hours after its save.
+- **Observed.** On 2026-12-22 (claude 2.1.354) and 2026-12-23 (claude 2.1.356) on macOS, a `claude` builder stopped with `oauth_refresh_store_refused`. On 2026-12-23 a renewal by hand saved a new login, and the next builder got past its first turn.
+- **Unobserved.** A renewal by the Control Plane on a real login. Tests cover it with a stand-in CLI.
 
 ## Releasing
 

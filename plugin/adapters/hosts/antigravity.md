@@ -33,11 +33,11 @@ For that Claude job (`worker.py --help` lists its fields):
 
 - Set `plugin_dir` to `<plugin>`, so the worker loads hStack.
 - Use `access: read` to review or run tests, and `edit` to change files.
-- `git status`, `log`, `diff` and `show` need no rule. Every other command does.
+- Read-only commands, such as `git diff`, `ls` and `cat`, need no rule.
 - To run tests or commit, add an `allow` rule per command, ending in ` *`, such as `Bash(pytest *)`, `Bash(git add *)` and `Bash(git commit *)`. Without the `*`, `git commit -m` is refused.
-- Name the allowed commands in the brief. Any other, or a variable in front, ends the run denied.
+- A variable in front of an allowed command ends the run denied.
 - Never allow a rebase or a push.
-- Set `max_turns` to 20 or more, because a small review took 13. For a code delegate, also raise `timeout_s` above 600.
+- For a code delegate, raise `timeout_s` above 600.
 - Judge the run by its status file, not its exit code.
 
 A subagent's answer arrives as a later message. Messaging or closing one is unobserved.
@@ -63,6 +63,7 @@ If either fails, take the next alternative and say so on the Workers line, as in
 
 `agy -p "$(cat <brief>)" --model gemini-4-neon-<effort> --mode <mode> --output-format json`
 
+- **Pages:** a start hook sends the worker to the pages installed in `agy`, not your `<plugin>`. For a PR head, [load it](#load-a-pr-head).
 - **Effort** is part of the model id. Never pass `agy` an `--effort`.
 - **Read-only role,** such as arena's cross-judge: `access: read`, which is `--mode plan`. Say "do not edit files" in the brief, then run `git status` in its checkout.
 - **Role that edits files or writes repros,** such as an arena runner, interrogate reviewer or code delegate: `access: edit`, which is `--mode accept-edits`.
