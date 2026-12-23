@@ -1007,8 +1007,16 @@ ODD_SECRETS = {
         "dump x\ufffd[REDACTED] end",
         ("odd0123456789",),
     ),
-    "split": ("dump ghp_odd\x000123\ud83d456789 end", "[REDACTED]", ("odd0123456789", "456789")),
-    "split-name": ("x PASS\x00WORD=hunter2secret", "[REDACTED]", ("hunter2",)),
+    "split": (
+        "dump ghp_odd\x000123\ud83d456789 end",
+        "dump [REDACTED] end",
+        ("odd0123456789", "456789"),
+    ),
+    "split-name": (
+        "x PASS\x00WORD=hunter2secret",
+        "x PASS\ufffdWORD=[REDACTED]",
+        ("hunter2",),
+    ),
 }
 
 

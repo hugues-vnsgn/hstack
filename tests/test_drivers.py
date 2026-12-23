@@ -800,17 +800,18 @@ def test_claude_failure_reason_shows_where_an_odd_character_was(
     assert (result.status, result.reason) == ("failed", reason)
 
 
-def test_a_byte_in_an_old_encoding_hides_only_its_own_line_of_a_worker(
+def test_a_byte_in_an_old_encoding_keeps_the_rest_of_a_workers_output(
     tmp_path: Path, claude: Stub, home: Path
 ) -> None:
     driver = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home)
     odd_line = "error: field \ufffdpassword\ufffd: is required"
+    shown = "error: field \ufffdpassword\ufffd: [REDACTED] required"
     claude.set(run={"stderr": f"{odd_line}\n{'step ok\n' * 130}FATAL: disk is full", "exit": 2})
     failed = driver.run_builder(_claude_request(tmp_path, artifact_dir=tmp_path / "failed"))
     assert failed.status == "failed"
     assert failed.reason.endswith("step ok FATAL: disk is full")
     stderr = (tmp_path / "failed" / "stderr.txt").read_text(encoding="utf-8")
-    assert stderr == f"[REDACTED]\n{'step ok\n' * 130}FATAL: disk is full"
+    assert stderr == f"{shown}\n{'step ok\n' * 130}FATAL: disk is full"
 
     texts = ("first", odd_line, "last")
     records = [json.dumps({"type": "user", "text": text}, ensure_ascii=False) for text in texts]
@@ -818,7 +819,51 @@ def test_a_byte_in_an_old_encoding_hides_only_its_own_line_of_a_worker(
     done = driver.run_builder(_claude_request(tmp_path, artifact_dir=tmp_path / "done"))
     assert done.status == "done"
     raw = (tmp_path / "done" / "raw.json").read_text(encoding="utf-8")
-    assert raw.splitlines() == [records[0], "[REDACTED]", records[2], _claude_json()]
+    assert raw.splitlines() == [
+        records[0],
+        records[1].replace(odd_line, shown),
+        records[2],
+        _claude_json(),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("stderr", "shown"),
+    [
+        (
+            'near client_secret: {\n  "id": "abc",\n  "value": "nested1 x"',
+            "near client_secret: [REDACTED]",
+        ),
+        ('password="two\nlines here" was rejected', 'password="[REDACTED]" was rejected'),
+        (
+            "gh --with-token s3cr3tflag4:secret='first\nsecond77'",
+            "gh --with-token [REDACTED]'[REDACTED]'",
+        ),
+        (
+            'field \ufffdpassword\ufffd: x, api_key="two\nlines here"',
+            'field \ufffdpassword\ufffd: [REDACTED], api_key="[REDACTED]"',
+        ),
+    ],
+    ids=["open-object", "quoted", "flag", "after-an-odd-character"],
+)
+def test_a_failure_reason_hides_a_secret_that_runs_over_two_lines(
+    tmp_path: Path, claude: Stub, agy: Stub, home: Path, stderr: str, shown: str
+) -> None:
+    claude.set(run={"stderr": stderr, "exit": 2})
+    agy.set(
+        run={"stderr": stderr, "exit": 2}, usage=_usage({"gemini-5h": 1.0}, {"claude-5h": 1.0})
+    )
+    request = _claude_request(tmp_path)
+    reasons = [
+        ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(request).reason,
+        AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(request).reason,
+        _run_agy(tmp_path, agy, home).reason,
+    ]
+    assert reasons == [
+        f"claude exited 2 without one result object: {shown}",
+        f"agy exited 2 without JSON: {shown}",
+        f"agy exited 2 without JSON: {shown}",
+    ]
 
 
 def test_odd_characters_do_not_fail_a_good_claude_answer(
@@ -1377,23 +1422,25 @@ def test_an_odd_character_before_or_inside_a_secret_never_unmasks_it(
         ("a\x00b password=hunter2 c\ud83dd", "a\ufffdb password=[REDACTED] c\ufffdd"),
         ('{"token": "ab\x00cd"} end', '{"token": "[REDACTED]"} end'),
         ("https://a\x00b.example/risk-assessment", "https://a\ufffdb.example/risk-assessment"),
-        ("a PASS\x00WORD=hunter2 b", "[REDACTED]"),
-        ("ghp_abcdefgh1234\x00ghp_ijklmnop5678", "[REDACTED]"),
-        ("Bearer abcdefgh1234\x00Bearer ijklmnop5678", "[REDACTED]"),
-        ('password=\x00"two words" end', "[REDACTED]"),
+        ("dump ghp_abcd\x00efgh1234 end", "dump [REDACTED] end"),
+        ("a PASS\x00WORD=hunter2 b", "a PASS\ufffdWORD=[REDACTED] b"),
+        ("ghp_abcdefgh1234\x00ghp_ijklmnop5678", "[REDACTED]\ufffd[REDACTED]"),
+        ("Bearer abcdefgh1234\x00Bearer ijklmnop5678", "Bearer [REDACTED]\ufffd[REDACTED]"),
+        ('password=\x00"two words" end', 'password=[REDACTED]" end'),
     ],
     ids=[
         "before",
         "elsewhere",
         "in-a-value",
         "no-secret",
+        "in-a-token",
         "in-a-name",
         "between-tokens",
         "between-bearers",
         "before-a-quote",
     ],
 )
-def test_redact_secrets_hides_the_line_when_an_odd_character_splits_a_secret(
+def test_redact_secrets_hides_a_secret_that_an_odd_character_splits_and_nothing_else(
     text: str, expected: str
 ) -> None:
     assert redact_secrets(text) == expected
@@ -1407,15 +1454,29 @@ KEY_BLOCK = "-----BEGIN PRIVATE KEY-----\nMIIabc\n-----END PRIVATE KEY-----"
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("field \ufffdpassword\ufffd: is required\nFAILED b", "[REDACTED]\nFAILED b"),
-        ("Le token\ufffd: invalide\nFAILED b", "[REDACTED]\nFAILED b"),
+        (
+            "field \ufffdpassword\ufffd: is required\nFAILED b",
+            "field \ufffdpassword\ufffd: [REDACTED] required\nFAILED b",
+        ),
+        ("Le token\ufffd: invalide\nFAILED b", "Le token\ufffd: [REDACTED]\nFAILED b"),
+        (
+            "token\ufffd: x\nFAILED b\ntoken\ufffd: y",
+            "token\ufffd: [REDACTED]\nFAILED b\ntoken\ufffd: [REDACTED]",
+        ),
         ("PASS\x00WORD:\nhunter2\nFAILED b", "PASS\ufffdWORD:\n[REDACTED]\nFAILED b"),
         (f"a\ufffdb\n{KEY_BLOCK}\nFAILED b", "a\ufffdb\n[REDACTED]\nFAILED b"),
-        (KEY_BLOCK.replace("BEGIN", "BE\x00GIN") + "\nFAILED b", "[REDACTED]"),
+        (KEY_BLOCK.replace("BEGIN", "BE\x00GIN") + "\nFAILED b", "[REDACTED]\nFAILED b"),
     ],
-    ids=["old-quotes", "old-space", "value-on-the-next-line", "beside-a-key", "splits-a-key"],
+    ids=[
+        "old-quotes",
+        "old-space",
+        "between-two-hits",
+        "value-on-the-next-line",
+        "beside-a-key",
+        "splits-a-key",
+    ],
 )
-def test_an_odd_character_hides_only_the_lines_it_may_split(text: str, expected: str) -> None:
+def test_an_odd_character_leaves_the_other_lines_readable(text: str, expected: str) -> None:
     assert redact_secrets(text) == expected
 
 

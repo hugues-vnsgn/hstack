@@ -372,22 +372,41 @@ def _mask(text: str) -> str:
     return text
 
 
+def _same_start(kept: str, seen: str) -> int:
+    """Count the characters of `kept` up to where `seen`, which has no U+FFFD, shows another one."""
+    at = pos = 0
+    for part in kept.split("\ufffd"):
+        if not seen.startswith(part, pos):
+            other = seen[pos : pos + len(part)]
+            pairs = enumerate(zip(part, other, strict=False))
+            return at + next((i for i, (a, b) in pairs if a != b), len(other))
+        at += len(part) + 1
+        pos += len(part)
+    return len(kept)
+
+
+def _hide_difference(kept: str, seen: str) -> str:
+    start = _same_start(kept, seen)
+    rest = kept[start:]
+    end = _same_start(rest[::-1], seen[start - kept.count("\ufffd", 0, start) :][::-1])
+    return kept[:start] + _MASK + rest[len(rest) - end :]
+
+
 def redact_secrets(text: str) -> str:
     text = replace_odd(text)
     masked = _mask(text)
     joined = text.replace("\ufffd", "")
     if joined == text:
         return masked
-    # An odd character can split a secret. When only the joined text shows it whole, hide its line.
+    # An odd character can split a secret, and only the joined text then shows it whole. Start from
+    # the masked text and hide what the two readings do not both show, so this never shows more.
     seen = _mask(joined)
-    if seen in (joined, masked.replace("\ufffd", "")):
-        return masked
-    kept, plain, hidden = (part.split("\n") for part in (masked, joined, seen))
-    if not len(kept) == len(plain) == len(hidden):
-        return _MASK
+    rows = [part.split("\n") for part in (masked, joined, seen)]
+    if len({len(row) for row in rows}) > 1:
+        rows = [[masked], [joined], [seen]]
     return "\n".join(
-        line if other in (clean, line.replace("\ufffd", "")) else _MASK
-        for line, clean, other in zip(kept, plain, hidden, strict=True)
+        kept if other in (plain, kept.replace("\ufffd", "")) else _hide_difference(kept, other)
+        for kept, plain, other in zip(*rows, strict=True)
     )
 
 
@@ -725,7 +744,7 @@ def _require_vendor(model: str, expected: Vendor, driver: DriverName) -> None:
 
 
 def _tail(text: str, limit: int = 300) -> str:
-    return redact_secrets(" ".join(redact_secrets(text).split()))[-limit:]
+    return redact_secrets(" ".join(text.split()))[-limit:]
 
 
 def _save(artifact_dir: Path, result: BuilderResult | VerifierResult) -> None:
