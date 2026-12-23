@@ -37,7 +37,7 @@ from factory.drivers import (
     reap_orphan_child,
     redact_secrets,
 )
-from factory.types import VerifierFinding, WorkerBeat
+from factory.types import UncheckedRule, VerifierFinding, WorkerBeat
 
 STUB = """\
 import contextlib
@@ -1054,10 +1054,16 @@ def _run_agy(tmp_path: Path, agy: Stub, home: Path, **overrides: Any) -> Any:
     return AgyVerifierDriver(binary=str(agy.binary), home_dir=home).run_verifier(request)
 
 
-PASS = {"verdict": "PASS", "findings": []}
+PASS = {"verdict": "PASS", "findings": [], "unchecked": []}
+LOG_RULE = {
+    "rule": "Never log the token.",
+    "reason": "the framework source is not readable",
+    "concerns": "secrets",
+}
 FAIL = {
     "verdict": "FAIL",
     "findings": [{"severity": "blocking", "path": "src/a.ts", "line": 12, "message": "bug"}],
+    "unchecked": [],
 }
 
 
@@ -1217,8 +1223,8 @@ def test_agy_keeps_a_matching_effort_suffix_and_rejects_another(
         (PASS, "PASS", ()),
         (FAIL, "FAIL", (VerifierFinding("blocking", "src/a.ts", "bug", 12),)),
         (
-            {"verdict": "PASS", "findings": [{"severity": "non-blocking", "path": "b.py",
-                                              "message": "nit", "line": None}]},
+            PASS | {"findings": [{"severity": "non-blocking", "path": "b.py",
+                                  "message": "nit", "line": None}]},
             "PASS",
             (VerifierFinding("non-blocking", "b.py", "nit", None),),
         ),
@@ -1342,7 +1348,7 @@ def test_agy_skip_quota_check_never_calls_usage(tmp_path: Path, agy: Stub, home:
 
 def _failing(**fields: Any) -> dict[str, Any]:
     finding = {"severity": "blocking", "path": "a.py", "message": "m", "line": 1} | fields
-    return {"verdict": "FAIL", "findings": [finding]}
+    return FAIL | {"findings": [finding]}
 
 
 @pytest.mark.parametrize(
@@ -1350,9 +1356,9 @@ def _failing(**fields: Any) -> dict[str, Any]:
     [
         {"stdout": _agy_stream(_agy_result(None))},
         {"stdout": _agy_stream(_agy_result("PASS"))},
-        {"stdout": _agy_stream(_agy_result({"verdict": "MAYBE", "findings": []}))},
+        {"stdout": _agy_stream(_agy_result(PASS | {"verdict": "MAYBE"}))},
         {"stdout": _agy_stream(_agy_result({"verdict": "PASS"}))},
-        {"stdout": _agy_stream(_agy_result({"verdict": "PASS", "findings": {}}))},
+        {"stdout": _agy_stream(_agy_result(PASS | {"findings": {}}))},
         {"stdout": _agy_stream(_agy_result(_failing(line=True)))},
         {"stdout": _agy_stream(_agy_result(_failing(line="3")))},
         {"stdout": _agy_stream(_agy_result(_failing(path=3)))},
@@ -1360,12 +1366,12 @@ def _failing(**fields: Any) -> dict[str, Any]:
         {"stdout": _agy_stream(_agy_result(_failing(severity=["blocking"])))},
         {"stdout": _agy_stream(_agy_result(_failing(extra="x")))},
         {"stdout": _agy_stream(
-            _agy_result({"verdict": "FAIL", "findings": [{"severity": "blocking", "path": "a"}]})
+            _agy_result(FAIL | {"findings": [{"severity": "blocking", "path": "a"}]})
         )},
         {"stdout": _agy_stream(
-            _agy_result({"verdict": "PASS", "findings": [], "status": "done"})
+            _agy_result(PASS | {"status": "done"})
         )},
-        {"stdout": _agy_stream(_agy_result({"verdict": "PASS", "findings": FAIL["findings"]}))},
+        {"stdout": _agy_stream(_agy_result(PASS | {"findings": FAIL["findings"]}))},
         {"stdout": _agy_stream(None)},
         {"stdout": _agy_stream(_agy_result(PASS)), "exit": 1},
         {"stdout": _agy_stream(_agy_result(PASS, status="ERROR"))},
@@ -1447,12 +1453,60 @@ def test_agy_verdict_survives_odd_characters_in_its_free_text(
     tmp_path: Path, agy: Stub, home: Path, verdict: str, severity: str
 ) -> None:
     finding = {"severity": severity, "path": "src/\x00a.ts", "line": 12, "message": ODD}
-    answer = {"verdict": verdict, "findings": [finding]}
+    answer = {"verdict": verdict, "findings": [finding], "unchecked": []}
     stream = _agy_stream(_agy_result(answer, conversation_id="conv\x00-9", response="raw nul"))
     agy.set(run={"stdout": stream.replace("raw nul", "raw \x00")})
     result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
     assert (result.status, result.verdict, result.session_id) == ("done", verdict, "conv\ufffd-9")
     assert result.findings == (VerifierFinding(severity, "src/\ufffda.ts", KEPT, 12),)
+
+
+@pytest.mark.parametrize("answer", [PASS, FAIL], ids=["pass", "fail"])
+def test_both_reviewers_report_the_rules_they_could_not_check(
+    tmp_path: Path, agy: Stub, claude: Stub, home: Path, answer: dict[str, Any]
+) -> None:
+    said = answer | {"unchecked": [LOG_RULE, LOG_RULE | {"concerns": "other"}]}
+    agy.set(run={"stdout": _agy_stream(_agy_result(said))})
+    claude.set(run={"stdout": _claude_json(structured_output=said)})
+    expected = tuple(
+        UncheckedRule("Never log the token.", "the framework source is not readable", concerns)
+        for concerns in ("secrets", "other")
+    )
+    by_agy = _run_agy(tmp_path, agy, home, skip_quota_check=True, artifact_dir=tmp_path / "agy")
+    by_claude = _claude_review(tmp_path, claude, home, artifact_dir=tmp_path / "claude")
+    for result in (by_agy, by_claude):
+        assert (result.status, result.verdict) == ("done", answer["verdict"])
+        assert result.unchecked == expected
+        saved = json.loads((result.artifact_dir / "result.json").read_text())
+        assert saved["unchecked"][0] == LOG_RULE
+
+
+@pytest.mark.parametrize(
+    "unchecked",
+    [
+        None,
+        {},
+        ["Never log the token."],
+        [{"rule": "Never log the token.", "concerns": "secrets"}],
+        [LOG_RULE | {"rule": 3}],
+        [LOG_RULE | {"reason": None}],
+        [LOG_RULE | {"concerns": "privacy"}],
+        [LOG_RULE | {"concerns": ["secrets"]}],
+        [LOG_RULE | {"severity": "blocking"}],
+        [LOG_RULE, {}],
+    ],
+)
+def test_a_malformed_unchecked_rule_gives_no_verdict(
+    tmp_path: Path, agy: Stub, claude: Stub, home: Path, unchecked: object
+) -> None:
+    said = PASS | {"unchecked": unchecked}
+    agy.set(run={"stdout": _agy_stream(_agy_result(said))})
+    claude.set(run={"stdout": _claude_json(structured_output=said)})
+    by_agy = _run_agy(tmp_path, agy, home, skip_quota_check=True, artifact_dir=tmp_path / "agy")
+    by_claude = _claude_review(tmp_path, claude, home, artifact_dir=tmp_path / "claude")
+    for result in (by_agy, by_claude):
+        assert (result.status, result.verdict, result.unchecked) == ("failed", None, ())
+        assert result.reason.startswith("malformed verdict: unchecked")
 
 
 ODD_PLAN = {"expanded_commands": [{"name": "plan\x00", "type": "system"}]}
@@ -1476,8 +1530,8 @@ ODD_SEVERITY = {"severity": "non-blocking\x00", "path": "a.ts", "message": "nit"
         ),
         (
             _agy_stream(_agy_result(PASS | {"verdict\x00": "FAIL"})),
-            "malformed verdict: structured_output keys are ['findings', 'verdict', "
-            "'verdict\ufffd'], not verdict and findings",
+            "malformed verdict: structured_output keys are ['findings', 'unchecked', "
+            "'verdict', 'verdict\ufffd'], not verdict, findings and unchecked",
         ),
         (
             _agy_stream(_agy_result(PASS, status="SUCCESS\x00")),
@@ -2769,7 +2823,7 @@ def _claude_tool(name: str, **tool_input: object) -> str:
 CLAUDE_TOOL_RESULT = _claude_event(
     "user", {"type": "tool_result", "content": "Read /etc/passwd says rate limit"}
 )
-VERDICT = _agy_result({"verdict": "PASS", "findings": []})
+VERDICT = _agy_result(PASS)
 
 
 @pytest.fixture

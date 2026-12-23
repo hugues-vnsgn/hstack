@@ -61,7 +61,8 @@ plan["workers"] -= 1
 if not review:
     Path("src/app.txt").write_text(plan["edits"].pop(0))
 plan_path.write_text(json.dumps(plan))
-end("done", structured_output={{"verdict": "PASS", "findings": []}} if review else None)
+verdict = {{"verdict": "PASS", "findings": [], "unchecked": []}}
+end("done", structured_output=verdict if review else None)
 """
 
 
