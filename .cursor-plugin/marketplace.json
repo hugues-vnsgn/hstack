@@ -11,14 +11,7 @@
     {
       "name": "hstack",
       "description": "Routes each coding task to a playbook and ends it in checked evidence, with optional mobile guidance, in Claude Code, Codex, Cursor and Google Antigravity.",
-      "source": "plugin",
-      "version": "0.8.0",
-      "author": {
-        "name": "hugues-vnsgn"
-      },
-      "license": "MIT",
-      "homepage": "https://github.com/hugues-vnsgn/hstack",
-      "repository": "https://github.com/hugues-vnsgn/hstack"
+      "source": "plugin"
     }
   ]
 }
