@@ -51,6 +51,7 @@ from factory.drivers import (
     make_verifier_driver,
     reap_orphan_child,
     redact_secrets,
+    replace_odd,
 )
 from factory.gates import (
     build_sandbox_profile,
@@ -1911,7 +1912,7 @@ def _gate_diff(ctx: _Run) -> RunRecord:
     )
     if not gate.passed:
         listed = "; ".join(f"{v.rule} {v.path or '(diff)'}: {v.detail}" for v in gate.violations)
-        return _transition(ctx.store, run, RunState.BLOCKED_DIFF_GATE, reason=listed)
+        return _transition(ctx.store, run, RunState.BLOCKED_DIFF_GATE, reason=replace_odd(listed))
     return _transition(ctx.store, run, RunState.TIER1_CHECKING)
 
 
@@ -2390,7 +2391,7 @@ def _finding_line(finding: VerifierFinding) -> str:
 
 
 def _clean(text: str) -> str:
-    lines = redact_secrets(text.replace("\x00", "")).splitlines()
+    lines = redact_secrets(text).splitlines()
     return "\n".join(line for line in lines if not _CO_AUTHORED.match(line))
 
 
@@ -2415,7 +2416,7 @@ def _base_failures_section(base_failures: Sequence[AllowedBaseFailure]) -> list[
     ]
     for failure in base_failures:
         command = _inline_code(_one_line(failure.command))
-        tail = redact_secrets(failure.output_tail.replace("\x00", "")).strip() or "(no output)"
+        tail = redact_secrets(failure.output_tail).strip() or "(no output)"
         lines += [
             "",
             f"### {command}",

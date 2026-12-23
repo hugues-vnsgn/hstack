@@ -15,7 +15,7 @@ from pathlib import Path, PurePosixPath
 from typing import IO, Any
 from urllib.parse import unquote
 
-from factory.drivers import parse_json, redact_secrets
+from factory.drivers import parse_json, redact_secrets, replace_odd
 from factory.sandbox import safe_profile_path, sandbox_argv
 from factory.types import (
     VALID_SANDBOX_ALLOW,
@@ -383,8 +383,8 @@ def run_sandboxed_command(
     return CommandResult(
         command=command,
         exit_code=done.exit_code,
-        stdout=done.stdout.decode("utf-8", errors="replace"),
-        stderr=done.stderr.decode("utf-8", errors="replace"),
+        stdout=replace_odd(done.stdout.decode("utf-8", errors="replace")),
+        stderr=replace_odd(done.stderr.decode("utf-8", errors="replace")),
         duration_s=done.duration_s,
         timed_out=done.timed_out,
     )
@@ -416,7 +416,7 @@ def _has_failed_testcase(report: Path) -> bool:
         return True
     try:
         suite = ET.parse(report).getroot()
-    except (ET.ParseError, OSError):
+    except (ET.ParseError, OSError, LookupError, ValueError):
         return True
     return any(
         case.find("failure") is not None or case.find("error") is not None
@@ -456,6 +456,8 @@ def parse_failed_test_files(output: str, repo_dir: Path) -> tuple[str, ...]:
     candidates += [(m.group(1), False) for m in _PYTEST_FAILED_RE.finditer(text)]
     found: dict[str, None] = {}
     for raw, needs_test_name in candidates:
+        if "\x00" in raw:
+            continue
         resolved = (root / raw).resolve()
         if not resolved.is_relative_to(root) or not resolved.is_file():
             continue

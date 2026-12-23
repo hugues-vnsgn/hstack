@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from rig import TOO_DEEP
+from rig import KEPT, ODD, TOO_DEEP
 
 from factory import drivers as drivers_module
 from factory import sandbox as sandbox_module
@@ -769,6 +769,143 @@ def test_claude_output_nested_too_deeply_is_a_failed_attempt(
     assert (saved["status"], saved["reason"]) == ("failed", result.reason)
 
 
+@pytest.mark.parametrize(
+    ("run", "reason"),
+    [
+        (
+            {"stderr": "nul \x00byte, whole \U0001f389", "exit": 2},
+            "claude exited 2 without one result object: nul \ufffdbyte, whole \U0001f389",
+        ),
+        (
+            {"stdout": _claude_json(is_error=True, result=ODD)},
+            f"claude failed (exit 0, subtype success): {KEPT}",
+        ),
+        (
+            {"stdout": _claude_json(is_error=True, result="ghp_Split\x00Secret\ud83d0123456789")},
+            "claude failed (exit 0, subtype success): [REDACTED]",
+        ),
+        (
+            {"stdout": _claude_json(subtype="success\x00", result="ok")},
+            "claude failed (exit 0, subtype success\ufffd): ok",
+        ),
+        (
+            {"stdout": f"{_claude_json()}\n\x00\n"},
+            "claude exited 0 without one result object: \ufffd",
+        ),
+    ],
+    ids=["stderr", "result", "split-secret", "subtype", "line-that-is-not-json"],
+)
+def test_claude_failure_reason_shows_where_an_odd_character_was(
+    tmp_path: Path, claude: Stub, home: Path, run: dict[str, Any], reason: str
+) -> None:
+    claude.set(run=run)
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert (result.status, result.reason) == ("failed", reason)
+
+
+def test_a_byte_in_an_old_encoding_keeps_the_rest_of_a_workers_output(
+    tmp_path: Path, claude: Stub, home: Path
+) -> None:
+    driver = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home)
+    odd_line = "error: field \ufffdpassword\ufffd: is required"
+    shown = "error: field \ufffdpassword\ufffd: [REDACTED] required"
+    claude.set(run={"stderr": f"{odd_line}\n{'step ok\n' * 130}FATAL: disk is full", "exit": 2})
+    failed = driver.run_builder(_claude_request(tmp_path, artifact_dir=tmp_path / "failed"))
+    assert failed.status == "failed"
+    assert failed.reason.endswith("step ok FATAL: disk is full")
+    stderr = (tmp_path / "failed" / "stderr.txt").read_text(encoding="utf-8")
+    assert stderr == f"{shown}\n{'step ok\n' * 130}FATAL: disk is full"
+
+    texts = ("first", odd_line, "last")
+    records = [json.dumps({"type": "user", "text": text}, ensure_ascii=False) for text in texts]
+    claude.set(run={"stdout": "\n".join([*records, _claude_json()])})
+    done = driver.run_builder(_claude_request(tmp_path, artifact_dir=tmp_path / "done"))
+    assert done.status == "done"
+    raw = (tmp_path / "done" / "raw.json").read_text(encoding="utf-8")
+    assert raw.splitlines() == [
+        records[0],
+        records[1].replace(odd_line, shown),
+        records[2],
+        _claude_json(),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("stderr", "shown"),
+    [
+        (
+            'near client_secret: {\n  "id": "abc",\n  "value": "nested1 x"',
+            "near client_secret: [REDACTED]",
+        ),
+        ('password="two\nlines here" was rejected', 'password="[REDACTED]" was rejected'),
+        (
+            "gh --with-token s3cr3tflag4:secret='first\nsecond77'",
+            "gh --with-token [REDACTED]'[REDACTED]'",
+        ),
+        (
+            'field \ufffdpassword\ufffd: x, api_key="two\nlines here"',
+            'field \ufffdpassword\ufffd: [REDACTED], api_key="[REDACTED]"',
+        ),
+    ],
+    ids=["open-object", "quoted", "flag", "after-an-odd-character"],
+)
+def test_a_failure_reason_hides_a_secret_that_runs_over_two_lines(
+    tmp_path: Path, claude: Stub, agy: Stub, home: Path, stderr: str, shown: str
+) -> None:
+    claude.set(run={"stderr": stderr, "exit": 2})
+    agy.set(
+        run={"stderr": stderr, "exit": 2}, usage=_usage({"gemini-5h": 1.0}, {"claude-5h": 1.0})
+    )
+    request = _claude_request(tmp_path)
+    reasons = [
+        ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(request).reason,
+        AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(request).reason,
+        _run_agy(tmp_path, agy, home).reason,
+    ]
+    assert reasons == [
+        f"claude exited 2 without one result object: {shown}",
+        f"agy exited 2 without JSON: {shown}",
+        f"agy exited 2 without JSON: {shown}",
+    ]
+
+
+def test_odd_characters_do_not_fail_a_good_claude_answer(
+    tmp_path: Path, claude: Stub, home: Path
+) -> None:
+    denials = [{"tool_name": "Ba\x00sh", "tool_input": {"file_path": "a\ud83d.txt"}}, "Wri\ud83dte"]
+    answer = _claude_json(session_id="sess\x00-1\ud83d", permission_denials=denials)
+    extra = _claude_json(type="result\x00", result="not the answer")
+    claude.set(run={"stdout": answer.replace('"done"', '"do\x00ne"') + f"\n{extra}\n"})
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert (result.status, result.session_id) == ("done", "sess\ufffd-1\ufffd")
+    assert result.denials == ("Ba\ufffdsh a\ufffd.txt", "Wri\ufffdte")
+
+
+@pytest.mark.parametrize(
+    ("written", "kept"),
+    [
+        (r"\ud83c\udf89", "\U0001f389"),
+        (r"\ud83d\ud83c\udf89\udf89", "\ufffd\U0001f389\ufffd"),
+        (r"\\u0000 \\ud83d", r"\u0000 \ud83d"),
+        (r"\\\u0000", "\\\ufffd"),
+        (r"\uD83D\n", "\ufffd"),
+    ],
+    ids=["emoji", "halves-around-an-emoji", "escaped-backslash", "backslash-then-nul", "uppercase"],
+)
+def test_only_an_escape_for_an_odd_character_is_replaced(
+    tmp_path: Path, claude: Stub, home: Path, written: str, kept: str
+) -> None:
+    claude.set(run={"stdout": _claude_json(is_error=True, result="HERE").replace("HERE", written)})
+    result = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    assert result.reason == f"claude failed (exit 0, subtype success): {kept}"
+
+
 def test_claude_records_child_while_running(tmp_path: Path, claude: Stub, home: Path) -> None:
     record = tmp_path / "attempt" / "claude.child"
     claude.set(run={"stdout": _claude_json(), "probe": str(record)})
@@ -1205,6 +1342,109 @@ def test_agy_output_nested_too_deeply_is_a_failed_attempt(
     assert reason in built.reason and reason in reviewed.reason
 
 
+@pytest.mark.parametrize(
+    ("run", "reason"),
+    [
+        (
+            {"stderr": "nul \x00byte, whole \U0001f389", "exit": 2},
+            "agy exited 2 without JSON: nul \ufffdbyte, whole \U0001f389",
+        ),
+        (
+            {"stdout": _agy_stream(_agy_result(None, status="ERROR", error=ODD)), "exit": 2},
+            f"agy exited 2: {KEPT}",
+        ),
+    ],
+    ids=["stderr", "error"],
+)
+def test_agy_failure_reason_shows_where_an_odd_character_was(
+    tmp_path: Path, agy: Stub, home: Path, run: dict[str, Any], reason: str
+) -> None:
+    agy.set(run=run, usage=_usage({"gemini-5h": 1.0}, {"claude-5h": 1.0}))
+    built = AgyBuilderDriver(binary=str(agy.binary), home_dir=home).run_builder(
+        _claude_request(tmp_path)
+    )
+    reviewed = _run_agy(tmp_path, agy, home)
+    assert (built.status, built.reason) == ("failed", reason)
+    assert (reviewed.status, reviewed.reason) == ("failed", reason)
+
+
+@pytest.mark.parametrize(
+    ("verdict", "severity"), [("PASS", "non-blocking"), ("FAIL", "blocking")]
+)
+def test_agy_verdict_survives_odd_characters_in_its_free_text(
+    tmp_path: Path, agy: Stub, home: Path, verdict: str, severity: str
+) -> None:
+    finding = {"severity": severity, "path": "src/\x00a.ts", "line": 12, "message": ODD}
+    answer = {"verdict": verdict, "findings": [finding]}
+    stream = _agy_stream(_agy_result(answer, conversation_id="conv\x00-9", response="raw nul"))
+    agy.set(run={"stdout": stream.replace("raw nul", "raw \x00")})
+    result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (result.status, result.verdict, result.session_id) == ("done", verdict, "conv\ufffd-9")
+    assert result.findings == (VerifierFinding(severity, "src/\ufffda.ts", KEPT, 12),)
+
+
+ODD_PLAN = {"expanded_commands": [{"name": "plan\x00", "type": "system"}]}
+ODD_SEVERITY = {"severity": "non-blocking\x00", "path": "a.ts", "message": "nit"}
+
+
+@pytest.mark.parametrize(
+    ("stdout", "reason"),
+    [
+        (
+            _agy_stream(_agy_result(PASS | {"verdict": "PA\x00SS"})),
+            "malformed verdict: verdict 'PA\ufffdSS' is not PASS or FAIL",
+        ),
+        (
+            _agy_stream(_agy_result(PASS | {"verdict": "PASS\ud83d"})),
+            "malformed verdict: verdict 'PASS\ufffd' is not PASS or FAIL",
+        ),
+        (
+            _agy_stream(_agy_result(PASS | {"findings": [ODD_SEVERITY]})),
+            "malformed verdict: finding 0 severity 'non-blocking\ufffd' is invalid",
+        ),
+        (
+            _agy_stream(_agy_result(PASS | {"verdict\x00": "FAIL"})),
+            "malformed verdict: structured_output keys are ['findings', 'verdict', "
+            "'verdict\ufffd'], not verdict and findings",
+        ),
+        (
+            _agy_stream(_agy_result(PASS, status="SUCCESS\x00")),
+            "agy reported status 'SUCCESS\ufffd'",
+        ),
+        (_agy_stream(_agy_result(PASS), init=ODD_PLAN), "agy did not activate plan mode"),
+    ],
+    ids=["verdict-nul", "verdict-half-emoji", "severity", "key", "status", "plan-command"],
+)
+def test_a_fixed_word_with_an_odd_character_never_passes_a_review(
+    tmp_path: Path, agy: Stub, home: Path, stdout: str, reason: str
+) -> None:
+    agy.set(run={"stdout": stdout})
+    result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert (result.status, result.verdict, result.reason) == ("failed", None, reason)
+
+
+def test_agy_denials_and_quota_show_where_an_odd_character_was(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    denied = _agy_result(PASS, denied_actions=[{"action": "run\x00_command"}, "wri\ud83dte"])
+    agy.set(run={"stdout": _agy_stream(denied)}, usage=_usage({"gemini\ud83d-5h": 0.0}))
+    exhausted = _run_agy(tmp_path, agy, home)
+    refused = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert exhausted.status == "blocked"
+    assert exhausted.reason.startswith("agy quota exhausted: gemini\ufffd-5h at 0%")
+    assert (refused.status, refused.denials) == ("denied", ("run\ufffd_command", "wri\ufffdte"))
+    assert refused.reason == "agy plan mode denied: run\ufffd_command, wri\ufffdte"
+
+
+def test_an_unnamed_agy_denial_keeps_its_secret_masked(
+    tmp_path: Path, agy: Stub, home: Path
+) -> None:
+    denied = _agy_result(PASS, denied_actions=[{"what": f"x\x00{SECRETS['GH_TOKEN']}"}])
+    agy.set(run={"stdout": _agy_stream(denied)})
+    result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
+    assert result.denials == ('{"what": "x\ufffd[REDACTED]"}',)
+
+
 def test_agy_quota_error_during_run_blocks(tmp_path: Path, agy: Stub, home: Path) -> None:
     agy.set(run={"stderr": "RESOURCE_EXHAUSTED: quota exceeded\n", "exit": 1})
     result = _run_agy(tmp_path, agy, home, skip_quota_check=True)
@@ -1231,35 +1471,113 @@ def test_agy_timeout_kills_the_process_group(tmp_path: Path, agy: Stub, home: Pa
     assert not (tmp_path / "review" / "agy.child").exists()
 
 
-@pytest.mark.parametrize(
-    ("text", "secret"),
-    [
-        ("token ghp_abcdefghijklmnopqrstuvwxyz0123", "ghp_abcdefghijklmnopqrstuvwxyz0123"),
-        ("pat github_pat_11ABCDEFG0123456789_xyz", "github_pat_11ABCDEFG0123456789_xyz"),
-        ("key sk-ant-api03-abcdefghijk", "sk-ant-api03-abcdefghijk"),
-        ("google AIzaSyA1234567890abcdef", "AIzaSyA1234567890abcdef"),
-        ("aws AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE"),
-        ("Authorization: Bearer abc.def.ghijklmnop", "abc.def.ghijklmnop"),
-        ("curl https://x?token=s3cr3tvalue&b=1", "s3cr3tvalue"),
-        ("api_key = hunter2hunter2", "hunter2hunter2"),
-        ('password="two words"', "words"),
-        ("token='s3cr3tvalue'", "s3cr3tvalue"),
-        ("GH_TOKEN=hunter2secret", "hunter2secret"),
-        ('{"ANTHROPIC_API_KEY": "short-key"}', "short-key"),
-        ("gh auth --with-token s3cr3tflag", "s3cr3tflag"),
-        ("run --api-key=flagSecret789", "flagSecret789"),
-        ('cmd --api-key "super_secret_999"', "super_secret_999"),
-        ("cmd --password 'quoted flag secret'", "flag secret"),
-        ('password="abc\\"secret_tail"', "secret_tail"),
-        ("token = 'it\\'s_secret'", "s_secret"),
-        ("clone https://oauth2:p4ssw0rd@github.com/o/r.git", "p4ssw0rd"),
-        ("-----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY-----", "MIIabc"),
-    ],
-)
+KNOWN_SECRETS = [
+    ("token ghp_abcdefghijklmnopqrstuvwxyz0123", "ghp_abcdefghijklmnopqrstuvwxyz0123"),
+    ("pat github_pat_11ABCDEFG0123456789_xyz", "github_pat_11ABCDEFG0123456789_xyz"),
+    ("key sk-ant-api03-abcdefghijk", "sk-ant-api03-abcdefghijk"),
+    ("google AIzaSyA1234567890abcdef", "AIzaSyA1234567890abcdef"),
+    ("aws AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE"),
+    ("Authorization: Bearer abc.def.ghijklmnop", "abc.def.ghijklmnop"),
+    ("curl https://x?token=s3cr3tvalue&b=1", "s3cr3tvalue"),
+    ("api_key = hunter2hunter2", "hunter2hunter2"),
+    ('password="two words"', "words"),
+    ("token='s3cr3tvalue'", "s3cr3tvalue"),
+    ("GH_TOKEN=hunter2secret", "hunter2secret"),
+    ('{"ANTHROPIC_API_KEY": "short-key"}', "short-key"),
+    ("gh auth --with-token s3cr3tflag", "s3cr3tflag"),
+    ("run --api-key=flagSecret789", "flagSecret789"),
+    ('cmd --api-key "super_secret_999"', "super_secret_999"),
+    ("cmd --password 'quoted flag secret'", "flag secret"),
+    ('password="abc\\"secret_tail"', "secret_tail"),
+    ("token = 'it\\'s_secret'", "s_secret"),
+    ("clone https://oauth2:p4ssw0rd@github.com/o/r.git", "p4ssw0rd"),
+    ("-----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY-----", "MIIabc"),
+]
+
+
+@pytest.mark.parametrize(("text", "secret"), KNOWN_SECRETS)
 def test_redact_secrets_masks_known_patterns(text: str, secret: str) -> None:
     redacted = redact_secrets(text)
     assert secret not in redacted
     assert "[REDACTED]" in redacted
+
+
+@pytest.mark.parametrize("odd", ["\x00", "\ud83d", "\ufffd"], ids=["nul", "half", "replaced"])
+@pytest.mark.parametrize(("text", "secret"), KNOWN_SECRETS)
+def test_an_odd_character_before_or_inside_a_secret_never_unmasks_it(
+    text: str, secret: str, odd: str
+) -> None:
+    parts = [secret[i : i + 5] for i in range(len(secret) - 4)]
+    for cut in range(len(text)):
+        split = f"{text[:cut]}{odd}{text[cut:]}"
+        for dump in (split, f"x{odd}{text} {split}"):
+            shown = redact_secrets(dump).replace("\ufffd", "")
+            assert not [part for part in parts if part in shown]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("dump x\x00ghp_abcdefgh1234 end", "dump x\ufffd[REDACTED] end"),
+        ("a\x00b password=hunter2 c\ud83dd", "a\ufffdb password=[REDACTED] c\ufffdd"),
+        ('{"token": "ab\x00cd"} end', '{"token": "[REDACTED]"} end'),
+        ("https://a\x00b.example/risk-assessment", "https://a\ufffdb.example/risk-assessment"),
+        ("dump ghp_abcd\x00efgh1234 end", "dump [REDACTED] end"),
+        ("a PASS\x00WORD=hunter2 b", "a PASS\ufffdWORD=[REDACTED] b"),
+        ("ghp_abcdefgh1234\x00ghp_ijklmnop5678", "[REDACTED]\ufffd[REDACTED]"),
+        ("Bearer abcdefgh1234\x00Bearer ijklmnop5678", "Bearer [REDACTED]\ufffd[REDACTED]"),
+        ('password=\x00"two words" end', 'password=[REDACTED]" end'),
+    ],
+    ids=[
+        "before",
+        "elsewhere",
+        "in-a-value",
+        "no-secret",
+        "in-a-token",
+        "in-a-name",
+        "between-tokens",
+        "between-bearers",
+        "before-a-quote",
+    ],
+)
+def test_redact_secrets_hides_a_secret_that_an_odd_character_splits_and_nothing_else(
+    text: str, expected: str
+) -> None:
+    assert redact_secrets(text) == expected
+    assert redact_secrets(f"FAILED a\n{text}\nFAILED b") == f"FAILED a\n{expected}\nFAILED b"
+    assert redact_secrets(expected) == expected
+
+
+KEY_BLOCK = "-----BEGIN PRIVATE KEY-----\nMIIabc\n-----END PRIVATE KEY-----"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            "field \ufffdpassword\ufffd: is required\nFAILED b",
+            "field \ufffdpassword\ufffd: [REDACTED] required\nFAILED b",
+        ),
+        ("Le token\ufffd: invalide\nFAILED b", "Le token\ufffd: [REDACTED]\nFAILED b"),
+        (
+            "token\ufffd: x\nFAILED b\ntoken\ufffd: y",
+            "token\ufffd: [REDACTED]\nFAILED b\ntoken\ufffd: [REDACTED]",
+        ),
+        ("PASS\x00WORD:\nhunter2\nFAILED b", "PASS\ufffdWORD:\n[REDACTED]\nFAILED b"),
+        (f"a\ufffdb\n{KEY_BLOCK}\nFAILED b", "a\ufffdb\n[REDACTED]\nFAILED b"),
+        (KEY_BLOCK.replace("BEGIN", "BE\x00GIN") + "\nFAILED b", "[REDACTED]\nFAILED b"),
+    ],
+    ids=[
+        "old-quotes",
+        "old-space",
+        "between-two-hits",
+        "value-on-the-next-line",
+        "beside-a-key",
+        "splits-a-key",
+    ],
+)
+def test_an_odd_character_leaves_the_other_lines_readable(text: str, expected: str) -> None:
+    assert redact_secrets(text) == expected
 
 
 def test_redact_secrets_keeps_plain_text_and_json() -> None:
@@ -1356,6 +1674,14 @@ def test_redact_secrets_stays_linear_on_long_runs(text: str) -> None:
     ],
 )
 def test_redact_secrets_stays_linear_after_a_secret_key(text: str) -> None:
+    started = time.monotonic()
+    redact_secrets(text)
+    assert time.monotonic() - started < 5
+
+
+@pytest.mark.parametrize("unit", ["\ufffd", "eyJ\ufffd", "ghp_\ufffdabcdefgh ", "token\ufffd=["])
+def test_redact_secrets_stays_linear_on_many_odd_characters(unit: str) -> None:
+    text = unit * (200_000 // len(unit))
     started = time.monotonic()
     redact_secrets(text)
     assert time.monotonic() - started < 5
@@ -2443,7 +2769,14 @@ def test_the_verifier_beats_but_its_quota_check_does_not(
             _agy_tool("read_file", Path="a.py") + _agy_tool("read_file", Path="b.py")[:-1],
             "read_file a.py",
         ),
-        (_agy_tool("write_file", Path="a\n\x1b[31m\u202eb\ud800.py"), "write_file a[31mb.py"),
+        (
+            _agy_tool("write_file", Path="a\n\x1b[31m\u202eb\ud800.py"),
+            "write_file a\ufffd\ufffd[31m\ufffdb\ufffd.py",
+        ),
+        (
+            _agy_tool("read_file", Path=f"x\x00{SECRETS['GH_TOKEN']}"),
+            "read_file x\ufffd[REDACTED]",
+        ),
         (_agy_tool("read_file", Path="d/" * 200), ("read_file " + "d/" * 200)[:200]),
         (
             _agy_tool("read_file", Path="x" * 180 + "/" + SECRETS["GH_TOKEN"]),

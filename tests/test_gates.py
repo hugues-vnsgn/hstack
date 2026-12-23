@@ -870,6 +870,23 @@ def test_parse_failed_test_files_pytest(tmp_path: Path) -> None:
     assert parse_failed_test_files(output, tmp_path) == ("tests/test_x.py",)
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "test at tests/a\x00.test.ts:1:1",
+        "\u2716 tests/a\x00.test.ts",
+        "at file:///tests/a%00.test.ts:1:1",
+        "FAILED tests/a\x00.py::test_one",
+    ],
+    ids=["test-at", "cross", "file-url", "pytest"],
+)
+def test_parse_failed_test_files_skips_a_path_with_a_nul_byte(tmp_path: Path, line: str) -> None:
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_x.py").write_text("x\n")
+    output = f"{line}\nFAILED tests/test_x.py::test_one\n"
+    assert parse_failed_test_files(output, tmp_path) == ("tests/test_x.py",)
+
+
 @pytest.fixture
 def fake_sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     log = tmp_path / "sandbox-calls.log"
@@ -1435,6 +1452,25 @@ def test_parse_gradle_failure_returns_the_failing_class_reports(
         f"{CORE_RESULTS}/TEST-{MANIFEST}.xml",
         f"{CORE_RESULTS}/TEST-{SHIPMENT}.xml",
     )
+
+
+@pytest.mark.parametrize(
+    "report",
+    [
+        "<testsuite>",
+        '<?xml version="1.0" encoding="nope-8"?><testsuite/>',
+        '<?xml version="1.0" encoding="gbk"?><testsuite/>',
+        '<?xml version="1.0" encoding="undefined"?><testsuite/>',
+    ],
+    ids=["broken-xml", "unknown-encoding", "multi-byte-encoding", "encoding-that-always-fails"],
+)
+def test_a_gradle_report_that_cannot_be_read_counts_as_failed(tier1: Path, report: str) -> None:
+    results = tier1 / CORE_RESULTS
+    results.mkdir(parents=True)
+    (results / f"TEST-{SHIPMENT}.xml").write_text(report)
+    (results / f"TEST-{ROUTE}.xml").write_text(_junit(False, ROUTE))
+    output = GRADLE_TEST_FAILURE.format(root=tier1.resolve())
+    assert parse_failed_test_files(output, tier1) == (f"{CORE_RESULTS}/TEST-{SHIPMENT}.xml",)
 
 
 @pytest.mark.parametrize(
