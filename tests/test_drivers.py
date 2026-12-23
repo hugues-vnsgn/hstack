@@ -862,13 +862,12 @@ def test_a_byte_in_an_old_encoding_keeps_the_rest_of_a_workers_output(
 ) -> None:
     driver = ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home)
     odd_line = "error: field \ufffdpassword\ufffd: is required"
-    shown = "error: field \ufffdpassword\ufffd: [REDACTED] required"
     claude.set(run={"stderr": f"{odd_line}\n{'step ok\n' * 130}FATAL: disk is full", "exit": 2})
     failed = driver.run_builder(_claude_request(tmp_path, artifact_dir=tmp_path / "failed"))
     assert failed.status == "failed"
     assert failed.reason.endswith("step ok FATAL: disk is full")
     stderr = (tmp_path / "failed" / "stderr.txt").read_text(encoding="utf-8")
-    assert stderr == f"{shown}\n{'step ok\n' * 130}FATAL: disk is full"
+    assert stderr == f"[REDACTED]\n{'step ok\n' * 130}FATAL: disk is full"
 
     texts = ("first", odd_line, "last")
     records = [json.dumps({"type": "user", "text": text}, ensure_ascii=False) for text in texts]
@@ -878,7 +877,7 @@ def test_a_byte_in_an_old_encoding_keeps_the_rest_of_a_workers_output(
     raw = (tmp_path / "done" / "raw.json").read_text(encoding="utf-8")
     assert raw.splitlines() == [
         records[0],
-        records[1].replace(odd_line, shown),
+        "[REDACTED]",
         records[2],
         _claude_json(),
     ]
@@ -897,8 +896,8 @@ def test_a_byte_in_an_old_encoding_keeps_the_rest_of_a_workers_output(
             "gh --with-token [REDACTED]'[REDACTED]'",
         ),
         (
-            'field \ufffdpassword\ufffd: x, api_key="two\nlines here"',
-            'field \ufffdpassword\ufffd: [REDACTED], api_key="[REDACTED]"',
+            'first\nfield \ufffdpassword\ufffd: x, api_key="two\nlines here"\nlast',
+            "first [REDACTED] last",
         ),
     ],
     ids=["open-object", "quoted", "flag", "after-an-odd-character"],
@@ -1583,9 +1582,11 @@ def test_an_odd_character_before_or_inside_a_secret_never_unmasks_it(
     parts = [secret[i : i + 5] for i in range(len(secret) - 4)]
     for cut in range(len(text)):
         split = f"{text[:cut]}{odd}{text[cut:]}"
-        for dump in (split, f"x{odd}{text} {split}"):
-            shown = redact_secrets(dump).replace("\ufffd", "")
-            assert not [part for part in parts if part in shown]
+        for dump in (split, f"x{odd}{split}", f"x{odd}{text} {split}"):
+            once = redact_secrets(dump)
+            for output in (once, redact_secrets(once)):
+                shown = output.replace("\ufffd", "")
+                assert not [part for part in parts if part in shown]
 
 
 @pytest.mark.parametrize(
@@ -1595,11 +1596,13 @@ def test_an_odd_character_before_or_inside_a_secret_never_unmasks_it(
         ("a\x00b password=hunter2 c\ud83dd", "a\ufffdb password=[REDACTED] c\ufffdd"),
         ('{"token": "ab\x00cd"} end', '{"token": "[REDACTED]"} end'),
         ("https://a\x00b.example/risk-assessment", "https://a\ufffdb.example/risk-assessment"),
-        ("dump ghp_abcd\x00efgh1234 end", "dump [REDACTED] end"),
-        ("a PASS\x00WORD=hunter2 b", "a PASS\ufffdWORD=[REDACTED] b"),
+        ("dump ghp_abcd\x00efgh1234 end", "[REDACTED]"),
+        ("a PASS\x00WORD=hunter2 b", "[REDACTED]"),
         ("ghp_abcdefgh1234\x00ghp_ijklmnop5678", "[REDACTED]\ufffd[REDACTED]"),
-        ("Bearer abcdefgh1234\x00Bearer ijklmnop5678", "Bearer [REDACTED]\ufffd[REDACTED]"),
-        ('password=\x00"two words" end', 'password=[REDACTED]" end'),
+        ("Bearer abcdefgh1234\x00Bearer ijklmnop5678", "[REDACTED]"),
+        ('password=\x00"two words" end', "[REDACTED]"),
+        ("A=1\x00PASSWORD=hunter2\x00PATH=/bin", "A=1\ufffdPASSWORD=[REDACTED]"),
+        ("PASSWORD=hunter2\x00DIR=/x/Application Support/y", "[REDACTED]"),
     ],
     ids=[
         "before",
@@ -1611,9 +1614,11 @@ def test_an_odd_character_before_or_inside_a_secret_never_unmasks_it(
         "between-tokens",
         "between-bearers",
         "before-a-quote",
+        "between-variables",
+        "value-takes-the-start-of-a-path",
     ],
 )
-def test_redact_secrets_hides_a_secret_that_an_odd_character_splits_and_nothing_else(
+def test_redact_secrets_hides_the_line_of_a_secret_that_an_odd_character_splits(
     text: str, expected: str
 ) -> None:
     assert redact_secrets(text) == expected
@@ -1629,14 +1634,18 @@ KEY_BLOCK = "-----BEGIN PRIVATE KEY-----\nMIIabc\n-----END PRIVATE KEY-----"
     [
         (
             "field \ufffdpassword\ufffd: is required\nFAILED b",
-            "field \ufffdpassword\ufffd: [REDACTED] required\nFAILED b",
+            "[REDACTED]\nFAILED b",
         ),
-        ("Le token\ufffd: invalide\nFAILED b", "Le token\ufffd: [REDACTED]\nFAILED b"),
+        ("Le token\ufffd: invalide\nFAILED b", "[REDACTED]\nFAILED b"),
         (
             "token\ufffd: x\nFAILED b\ntoken\ufffd: y",
-            "token\ufffd: [REDACTED]\nFAILED b\ntoken\ufffd: [REDACTED]",
+            "[REDACTED]\nFAILED b\n[REDACTED]",
         ),
-        ("PASS\x00WORD:\nhunter2\nFAILED b", "PASS\ufffdWORD:\n[REDACTED]\nFAILED b"),
+        ("PASS\x00WORD:\nhunter2\nFAILED b", "[REDACTED]\nFAILED b"),
+        ("sk-ab\x00cdefghij token:\nhunter2\nFAILED b", "[REDACTED]\nFAILED b"),
+        ('sk-ab\x00cdefghij pass\x00word="two\nwords"\nFAILED b', "[REDACTED]\nFAILED b"),
+        ("<x>/home/a\n</x> sk-ab\x00cdefghij\nFAILED b", "[REDACTED]\nFAILED b"),
+        ("*/home/a\nb* sk-ab\x00cdefghij\nFAILED b", "[REDACTED]\nFAILED b"),
         (f"a\ufffdb\n{KEY_BLOCK}\nFAILED b", "a\ufffdb\n[REDACTED]\nFAILED b"),
         (KEY_BLOCK.replace("BEGIN", "BE\x00GIN") + "\nFAILED b", "[REDACTED]\nFAILED b"),
     ],
@@ -1645,6 +1654,10 @@ KEY_BLOCK = "-----BEGIN PRIVATE KEY-----\nMIIabc\n-----END PRIVATE KEY-----"
         "old-space",
         "between-two-hits",
         "value-on-the-next-line",
+        "whole-name-before-the-next-line",
+        "quoted-value-over-two-lines",
+        "tag-closed-on-the-hidden-line",
+        "star-closed-on-the-hidden-line",
         "beside-a-key",
         "splits-a-key",
     ],

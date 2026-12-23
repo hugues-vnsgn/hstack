@@ -1,8 +1,10 @@
 import os
 import re
+from collections.abc import Iterator
 from pathlib import Path
 
 from factory.config import default_hstack_home
+from factory.drivers import Span, lines_that_show
 
 # An HTML tag that can stand without a closing tag right after its text.
 _TAG = (
@@ -33,9 +35,10 @@ def hide_private_paths(text: str, hstack_home: Path | None = None) -> str:
     temps = ["/tmp", "/private/tmp", "/var/folders", "/private/var/folders"]
     temps += _spellings(Path(os.environ.get("TMPDIR", "")))
     own = [re.escape(home).replace("/", "/+") + _END for home in homes]
-    # A web address or a path after a placeholder is no local path, unless it is in our own home.
+    # A web address or a path after a placeholder is no local path, unless it is in our own home. A
+    # U+FFFD ends it, because something else may stand behind that.
     placed = rf"{_PLACEHOLDER}(?!{'|'.join(own)})/"
-    keep = rf"""(?P<keep>(?:(?i:https?)://|{placed})[^\s"'`<>()\[\]{{}}|,;*]*)"""
+    keep = rf"""(?P<keep>(?:(?i:https?)://|{placed})[^\s"'`<>()\[\]{{}}|,;*\ufffd]*)"""
     rooted = "|".join(
         [
             r"/+Users/+\w",
@@ -56,16 +59,38 @@ def hide_private_paths(text: str, hstack_home: Path | None = None) -> str:
     )
     pattern = re.compile(rf"{keep}|(?:{private}){_REST}")
 
-    def hide(seen: str) -> str:
-        return pattern.sub(lambda match: match["keep"] or "[path]", seen)
+    folders = "|".join(
+        [
+            r"/+Users/+\w",
+            r"/+home/+\w",
+            "/+root",
+            *(re.escape(home).replace("/", "/+") for home in homes),
+            *(re.escape(temp).replace("/", "/+") + _CHILD for temp in temps),
+        ]
+    )
+    # The first slash of a row is enough. To try each one takes too long.
+    loose = re.compile(
+        rf"(?:(?<!/)|(?=[f-])){_PREFIX}(?:{folders})|[A-Za-z]:[\\/]+(?i:Users)[\\/]+\w"
+        rf"|~{_CHILD}|\$(?:HOME|\{{HOME\}}){_CHILD}"
+    )
 
-    hidden = hide(text)
-    if "\ufffd" not in hidden:
+    def spans(seen: str) -> Iterator[Span]:
+        return (
+            (match.start(), match.start(), match.end())
+            for match in pattern.finditer(seen)
+            if match["keep"] is None
+        )
+
+    def loose_spans(seen: str) -> Iterator[Span]:
+        return ((match.start(), match.start(), match.end()) for match in loose.finditer(seen))
+
+    hidden = pattern.sub(lambda match: match["keep"] or "[path]", text)
+    if "\ufffd" not in text:
         return hidden
-    # An odd character can split a path.
-    joined = hidden.replace("\ufffd", "")
-    again = hide(joined)
-    return hidden if again == joined else again
+    shown = lines_that_show(text.split("\n"), "\n", spans, loose_spans)
+    return "\n".join(
+        "[path]" if number in shown else line for number, line in enumerate(hidden.split("\n"))
+    )
 
 
 def _spellings(path: Path) -> list[str]:
