@@ -26,7 +26,7 @@ The remaining triggers live only here:
 - Prose, your reply included → **unslop**. Docs, PR descriptions, commit messages → **technical-writing**.
 - Before commit → **deslop**. Before review → **no-comments**.
 - A change that alters behavior → one fresh review before you open its PR or call it done, per [One review](playbooks/opening-a-pr.md#one-review). Three reviewers only in the cases it names. The chat that runs the playbook starts it, never a worker.
-- Waiting for a build, a test run or a worker → when nothing independent is left to do, end your turn, and the host wakes you. Do not poll, report status or reread files to pass the time, because each call reads your whole context again. A worker, or a host that cannot wake you, waits in one blocking call instead.
+- Waiting for a build, a test run or a worker → when nothing independent is left to do, end your turn. Claude Code and an Orca bot chat wake you. On another host, and in a worker, wait in one blocking call instead. Do not poll, report status or reread files to pass the time, because each call reads your whole context again.
 - Shipping UI / IDE / CLI → `control-ui` or `control-cli`.
 - A number you measured → **benchmark-checklist**.
 - PR status → the **Babysit** playbook, not Cursor's built-in babysit skill. Landing a green stack → the **Shipping** playbook.
