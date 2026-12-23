@@ -21,7 +21,7 @@ A free Cursor feature is native and needs no skip line. `/loop` is free. These n
 
 - Cursor Automations.
 - Starting Cursor's own Bugbot. Another installed review bot still counts as "Bugbot".
-- Cursor cloud agents, the Cursor SDK and T3 Code's Cursor provider. Use a local worktree worker where the skill permits local execution, and skip only a step that needs the cloud agent itself.
+- Cursor cloud agents, the Cursor SDK and T3 Code's Cursor provider. Use a local worktree worker, and skip only a step that needs the cloud agent itself.
 
 ## Read past chats
 

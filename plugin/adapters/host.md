@@ -82,7 +82,7 @@ Native: the host has it. Substitute: use what the list names. Skip: write the [s
 - **Control skill:** `control-cli` for a CLI or TUI, `control-ui` for a browser, Electron or web UI. On iOS or Android, invoke the repo's simulator-driving skill, such as `test-ios` or `test-android`, else use XCTest or UiAutomator through the [native helper](../skills/hugues-mode/references/native-execution.md).
 - **`/loop`** runs in this local session. The substitute is to wait in it. Never use a cloud schedule for work that needs local devices. Outside Claude Code, scheduling between turns stays a gap.
 - **Bugbot** means any installed review bot, per [Publication](../skills/hugues-mode/references/host-notes.md#publication).
-- **Cloud agent:** use a local worktree worker, only where the skill permits local execution. Skip a step that needs the cloud agent itself.
+- **Cloud agent:** use a local worktree worker, for a verifier too. Skip only a step that needs the cloud agent itself.
 - **Cursor Automations** covers routines, `update_state` calls, `api2.cursor.sh/automations` webhooks, routine wakes and `SendToUser` secret requests.
 - **Anything else missing,** such as a driver or forge API: hold the operation, keep its gate and report the gap. Never run a race's arms one after another.
 
@@ -119,7 +119,7 @@ Read the whole file, again after compaction if still needed, and only when its r
 | Run `watch-pr` from a newly installed copy | [Bun helper setup](../skills/hugues-mode/references/host-notes.md#bun-helper-setup) |
 | Arm a loop or a run that ticks | [Playbook rereads](../skills/hugues-mode/references/host-notes.md#playbook-rereads) |
 | Find, create or update a project's skill | [Project skill paths](../skills/hugues-mode/references/host-notes.md#project-skill-paths) |
-| Read past chats, or set up a personal mode, bot, webhook or server | [Scoped history](../skills/hugues-mode/references/host-notes.md#scoped-history) |
+| Read past chats or any transcript, or set up a personal mode, bot, webhook or server | [Scoped history](../skills/hugues-mode/references/host-notes.md#scoped-history) |
 | Author a skill, prepare a PR, or triage or report on a review bot | [Publication](../skills/hugues-mode/references/host-notes.md#publication) |
 
 To touch a file is to read or edit it. No host loads a language skill for you. Each fresh worker reads it before its first source read. It chooses no playbook and grants no permission.

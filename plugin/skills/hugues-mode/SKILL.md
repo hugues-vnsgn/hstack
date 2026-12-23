@@ -29,7 +29,7 @@ The remaining triggers live only here:
 - Waiting for a build, a test run or a worker → with nothing independent left, end your turn in an open Claude Code session and in an Orca bot chat, whatever its entrypoint. Both wake you. Elsewhere, in a worker, and when you cannot tell, wait in a blocking call, for a Claude Code worker with `run_in_background: false`. If it returns early, `sleep` once for the job's expected length. A one-shot run (`claude -p`, `CLAUDE_CODE_ENTRYPOINT=sdk-cli`) stops its workers ten minutes (the default) after your turn, and their work is lost. Do not poll, report status or reread files, because each call reads your whole context again.
 - Shipping UI / IDE / CLI → `control-ui` or `control-cli`.
 - A number you measured → **benchmark-checklist**.
-- PR status → the **Babysit** playbook, not Cursor's built-in babysit skill. Landing a green stack → the **Shipping** playbook.
+- PR status → the **Babysit** playbook, not a host's built-in babysit skill. Landing a green stack → the **Shipping** playbook.
 - Bot review comments → judge each on its merits.
 - Long or unattended work → **show-me-your-work**.
 
