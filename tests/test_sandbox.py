@@ -180,6 +180,39 @@ def test_a_read_only_workspace_is_readable_and_never_writable(tmp_path: Path) ->
     assert ("allow file-read* file-write*", "subpath", layout.tmp) in _rules(profile)
 
 
+@pytest.mark.parametrize("read_only_workspace", [False, True], ids=["builder", "verifier"])
+def test_read_dirs_add_one_read_grant_and_nothing_else(
+    tmp_path: Path, read_only_workspace: bool
+) -> None:
+    layout = _layout(tmp_path)
+    crate = layout.owner / ".cargo" / "registry" / "src" / "index" / "axum-0.8.1"
+    crate.mkdir(parents=True)
+
+    def render(*read_dirs: Path) -> str:
+        return build_worker_profile(
+            "claude",
+            workspace_dir=layout.clone,
+            tmp_dir=layout.tmp,
+            home_dir=layout.owner,
+            binaries=(layout.binary,),
+            read_dirs=read_dirs,
+            read_only_workspace=read_only_workspace,
+        )
+
+    closed, opened = set(_rules(render())), set(_rules(render(crate)))
+    assert closed < opened
+    assert opened - closed == {
+        ("allow file-read*", "subpath", crate),
+        *(
+            ("allow file-read-metadata", "literal", parent)
+            for parent in crate.parents
+            if parent.is_relative_to(layout.owner / ".cargo")
+        ),
+    }
+    with pytest.raises(ValueError, match="would expose the home directory"):
+        render(layout.owner)
+
+
 @pytest.mark.parametrize("cli", ["agy", "claude"])
 def test_worker_profiles_never_name_cli_state_or_the_owner_home_tree(
     tmp_path: Path, cli: DriverName

@@ -1110,6 +1110,27 @@ def test_claude_review_argv_has_read_tools_only_and_the_brief_goes_on_stdin(
     assert (saved["verdict"], saved["session_id"]) == ("PASS", "sess-1")
 
 
+@pytest.mark.parametrize("role", ["builder", "verifier"])
+def test_claude_opens_read_only_dirs_as_a_setting_and_in_the_profile(
+    tmp_path: Path, claude: Stub, home: Path, sandbox: Sandbox, role: str
+) -> None:
+    crate = tmp_path.resolve() / "src" / "axum-0.8.1"
+    crate.mkdir(parents=True)
+    claude.set(run={"stdout": _claude_json(structured_output=PASS)})
+    for folders in ((), (crate,)):
+        if role == "builder":
+            request = _claude_request(tmp_path, read_only_dirs=folders)
+            ClaudeBuilderDriver(binary=str(claude.binary), home_dir=home).run_builder(request)
+        else:
+            _claude_review(tmp_path, claude, home, read_only_dirs=folders)
+    closed, opened = (call["argv"] for call in claude.calls())
+    setting = {"permissions": {"additionalDirectories": [str(crate)]}}
+    assert opened == [*closed, "--settings", json.dumps(setting)]
+    assert "--add-dir" not in opened
+    grants = [f'(allow file-read* (subpath "{crate}"))' in call["text"] for call in sandbox.calls()]
+    assert grants == [False, True]
+
+
 def test_claude_review_fail_carries_its_findings(tmp_path: Path, claude: Stub, home: Path) -> None:
     claude.set(run={"stdout": _claude_json(structured_output=FAIL)})
     result = _claude_review(tmp_path, claude, home)

@@ -324,6 +324,7 @@ class BuilderRequest:
     timeout_s: int
     artifact_dir: Path
     on_beat: OnBeat | None = None
+    read_only_dirs: tuple[Path, ...] = ()
 
     def __post_init__(self) -> None:
         _check_common(self.brief, self.effort, self.timeout_s)
@@ -345,6 +346,7 @@ class VerifierRequest:
     artifact_dir: Path
     skip_quota_check: bool = False
     on_beat: OnBeat | None = None
+    read_only_dirs: tuple[Path, ...] = ()
 
     def __post_init__(self) -> None:
         _check_common(self.brief, self.effort, self.timeout_s)
@@ -1013,6 +1015,7 @@ def _confine(
     cwd: Path,
     read_files: Sequence[Path] = (),
     *,
+    read_dirs: Sequence[Path] = (),
     read_only_workspace: bool = False,
 ) -> str:
     resolved = _resolve(binary, attempt.env)
@@ -1023,6 +1026,7 @@ def _confine(
         home_dir=Path(attempt.env["HOME"]),
         binaries=(Path(resolved),),
         read_files=read_files,
+        read_dirs=read_dirs,
         read_only_workspace=read_only_workspace,
     )
     _write_atomic(attempt.profile, profile)
@@ -1052,6 +1056,14 @@ def _execute(
     return run
 
 
+def _claude_folders(read_only_dirs: Sequence[Path]) -> list[str]:
+    # `--add-dir` also loads the skills, subagents and commands of a folder. This setting does not.
+    if not read_only_dirs:
+        return []
+    folders = {"additionalDirectories": [str(path) for path in read_only_dirs]}
+    return ["--settings", json.dumps({"permissions": folders})]
+
+
 def _claude_command(binary: str, request: BuilderRequest) -> list[str]:
     return [
         binary,
@@ -1077,6 +1089,7 @@ def _claude_command(binary: str, request: BuilderRequest) -> list[str]:
         "--strict-mcp-config",
         "--mcp-config",
         EMPTY_MCP_CONFIG,
+        *_claude_folders(request.read_only_dirs),
     ]
 
 
@@ -1207,9 +1220,12 @@ class ClaudeBuilderDriver:
             home_dir=self.home_dir,
         )
         try:
+            binary = _confine(
+                attempt, self.binary, request.cwd, read_dirs=request.read_only_dirs
+            )
             run = _execute(
                 attempt,
-                _claude_command(_confine(attempt, self.binary, request.cwd), request),
+                _claude_command(binary, request),
                 cwd=request.cwd,
                 timeout_s=request.timeout_s,
                 stdin_data=request.brief.encode("utf-8"),
@@ -1756,6 +1772,7 @@ def _claude_review_command(binary: str, request: VerifierRequest) -> list[str]:
         "--disable-slash-commands",
         "--json-schema",
         json.dumps(VERDICT_SCHEMA),
+        *_claude_folders(request.read_only_dirs),
     ]
 
 
@@ -1820,7 +1837,13 @@ class ClaudeVerifierDriver:
             home_dir=self.home_dir,
         )
         try:
-            binary = _confine(attempt, self.binary, request.cwd, read_only_workspace=True)
+            binary = _confine(
+                attempt,
+                self.binary,
+                request.cwd,
+                read_dirs=request.read_only_dirs,
+                read_only_workspace=True,
+            )
             run = _execute(
                 attempt,
                 _claude_review_command(binary, request),

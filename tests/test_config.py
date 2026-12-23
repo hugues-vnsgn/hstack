@@ -1,4 +1,5 @@
 import hashlib
+import json
 import re
 from pathlib import Path
 
@@ -536,6 +537,128 @@ def test_the_opt_in_key_must_be_a_boolean(tmp_path: Path, value: str) -> None:
     text = claude_only_toml(f"allow_same_vendor_verifier = {value}")
     with pytest.raises(ConfigError, match="allow_same_vendor_verifier must be true or false"):
         load_repo_config(write(tmp_path, text))
+
+
+CRATE = ".cargo/registry/src/index.crates.io-1949cf8c6b5b557f/axum-0.8.1"
+
+
+@pytest.fixture
+def owner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    home = tmp_path.resolve() / "Users" / "owner"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("HSTACK_HOME", str(tmp_path / "data" / "hstack"))
+    for folder in (
+        *(CRATE, ".hstack/holdouts", ".claude/projects", ".claude-work", ".ssh", ".gnupg", ".aws"),
+        *(".config/gh", "Library/Keychains", "Codes/app/src"),
+        "../../data/hstack/holdouts",
+    ):
+        (home / folder).mkdir(parents=True)
+    return home
+
+
+def _load_with_folders(tmp_path: Path, owner: Path, *folders: str) -> tuple[Path, ...]:
+    text = replace_line(RFC_REPO_TOML, "repo_path", f'repo_path = "{owner}/Codes/app"')
+    effort = f'verifier_effort = "high"\nread_only_dirs = {json.dumps(folders)}'
+    text = replace_line(text, "verifier_effort", effort)
+    return load_repo_config(write(tmp_path, text)).drivers.read_only_dirs
+
+
+def test_read_only_dirs_are_empty_by_default_and_resolved_when_set(
+    tmp_path: Path, owner: Path
+) -> None:
+    assert load_repo_config(write(tmp_path, RFC_REPO_TOML)).drivers.read_only_dirs == ()
+    assert _load_with_folders(tmp_path, owner) == ()
+    crate = owner / CRATE
+    link = tmp_path / "link"
+    link.symlink_to(crate)
+    assert _load_with_folders(tmp_path, owner, f"~/{CRATE}", str(crate), str(link)) == (crate,)
+
+
+@pytest.mark.parametrize("through_symlink", [False, True], ids=["direct", "symlink"])
+@pytest.mark.parametrize(
+    ("folder", "reason"),
+    [
+        ("~", "home folder"),
+        ("~/..", "home folder"),
+        ("/", "home folder"),
+        *(
+            (folder, "hold or lie in")
+            for folder in (
+                "~/.hstack",
+                "~/.hstack/holdouts",
+                "~/.claude",
+                "~/.claude/projects",
+                "~/.claude-work",
+                "~/.ssh",
+                "~/.gnupg",
+                "~/.aws",
+                "~/.config/gh",
+                "~/Library",
+                "~/Library/Keychains",
+                "~/Codes",
+                "~/Codes/app",
+                "~/Codes/app/src",
+                "~/../../data",
+                "~/../../data/hstack",
+                "~/../../data/hstack/holdouts",
+            )
+        ),
+    ],
+)
+def test_a_read_only_dir_may_not_expose_a_private_place(
+    tmp_path: Path, owner: Path, folder: str, reason: str, through_symlink: bool
+) -> None:
+    if through_symlink:
+        link = tmp_path / "link"
+        link.symlink_to(Path(folder).expanduser())
+        folder = str(link)
+    with pytest.raises(ConfigError, match=rf"read_only_dirs\[0\] must not (be or )?.*{reason}"):
+        _load_with_folders(tmp_path, owner, folder)
+
+
+def test_a_read_only_dir_may_not_reach_a_private_place_that_is_a_symlink(
+    tmp_path: Path, owner: Path
+) -> None:
+    keys = tmp_path / "dotfiles" / "ssh"
+    keys.mkdir(parents=True)
+    (owner / ".ssh").rmdir()
+    (owner / ".ssh").symlink_to(keys)
+    for folder in (keys, keys.parent):
+        with pytest.raises(ConfigError, match="must not hold or lie in"):
+            _load_with_folders(tmp_path, owner, str(folder))
+
+
+def test_a_private_place_in_another_case_is_refused(tmp_path: Path, owner: Path) -> None:
+    if not (owner / ".SSH").exists():
+        pytest.skip("this file system tells upper and lower case apart")
+    with pytest.raises(ConfigError, match="must not hold or lie in"):
+        _load_with_folders(tmp_path, owner, "~/.SSH")
+
+
+@pytest.mark.parametrize(
+    ("folder", "reason"),
+    [
+        ("~/.cargo/registry/src/gone", "existing folder"),
+        ("~/.cargo/registry/src/*", "existing folder"),
+        ("~/file.txt", "existing folder"),
+        ("registry/src", "absolute path"),
+        ('~/od"d', "unsafe in a sandbox profile"),
+    ],
+)
+def test_a_read_only_dir_must_be_an_existing_absolute_folder(
+    tmp_path: Path, owner: Path, folder: str, reason: str
+) -> None:
+    (owner / "file.txt").write_text("x")
+    (owner / 'od"d').mkdir()
+    with pytest.raises(ConfigError, match=rf"read_only_dirs\[1\].*{reason}"):
+        _load_with_folders(tmp_path, owner, f"~/{CRATE}", folder)
+
+
+def test_read_only_dirs_need_a_claude_worker(tmp_path: Path, owner: Path) -> None:
+    text = replace_line(RFC_REPO_TOML, "builder_driver", 'builder_driver = "agy"')
+    effort = f'verifier_effort = "high"\nread_only_dirs = ["~/{CRATE}"]'
+    with pytest.raises(ConfigError, match="needs a claude builder or verifier"):
+        load_repo_config(write(tmp_path, replace_line(text, "verifier_effort", effort)))
 
 
 def test_rejects_invalid_toml(tmp_path: Path) -> None:

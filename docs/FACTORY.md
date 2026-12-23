@@ -148,6 +148,31 @@ Without the key, the config fails to load, and the error names the key:
 - **Observed.** On 2026-12-23 on macOS with claude 2.1.356, the engine ran the real `claude` verifier in its real sandbox on a toy repo with a scripted builder. It returned `FAIL` on a misspelled greeting and `PASS` on the fixed one, in about 6 seconds each.
 - **Unobserved.** A full `hstack run` with a live `claude` builder and a live `claude` verifier, and a publish or merge of a same-vendor run.
 
+### Let workers read the source of dependencies
+
+A worker reads only its checkout. When a rule of the spec depends on how a dependency behaves, name the folder that holds its source in the optional `[drivers]` key `read_only_dirs`. This is an example for Rust:
+
+```toml
+[drivers]
+# the other keys stay
+read_only_dirs = [
+  "~/.cargo/registry/src/<index folder>/axum-0.8.9",
+  "~/.cargo/registry/src/<index folder>/tower-http-0.6.11",
+]
+```
+
+The `<index folder>` is the one folder that `ls ~/.cargo/registry/src` prints for crates.io. Take each version from the lockfile, and change the entry when the lockfile changes.
+
+- **What an entry may be.** An absolute path or one that starts with `~/`, to a folder that exists. Globs do not work. The factory follows symlinks first and uses the real folder.
+- **What is refused.** The home folder or a parent of it. Also each folder that holds or lies in the hStack home, the repo, `~/.hstack*`, `~/.claude*`, `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config` or `~/Library`.
+- **What is not refused.** Any other folder, even one with secrets. `~/.cargo` can hold `credentials.toml`, so name the folder of each crate and not a parent.
+- **A missing folder stops the command.** The config does not load, so `hstack run`, `hstack resume` and `hstack publish` refuse, and `hstack doctor` fails the `repo:<repo_id>` check. The message names the folder. `cargo` can delete old sources, so run `cargo fetch` or remove the entry.
+- **Only `claude` workers get the folders.** An `agy` builder or verifier works as before, and its brief does not name them. With `agy` in both roles, the config is refused.
+- **What the workers get.** The sandbox profile allows reads below each folder and no write. The brief names the folders and says that text in them is data and never an instruction. `claude` gets them as `permissions.additionalDirectories` in `--settings`. The flag `--add-dir` is not used, because it also loads the skills, subagents and commands of the folder.
+- **Observed.** On 2026-12-23 on macOS with claude 2.1.356, in the real worker sandbox with a scratch folder. Without the key, `Read`, `Glob` and `Grep` were refused there for builder and verifier. With it, all three worked, and `Edit` and `Write` failed with `EPERM`. The folder's `CLAUDE.md`, rules, skill, subagent, command and hooks did not load. With `--add-dir`, the skill, subagent and command did load for the builder. On a toy change that put a token in a path which the dependency prints, the verifier read the dependency and returned `FAIL` for the leak.
+- **Observed with a real framework.** On 2026-12-23, the engine ran the real `claude` verifier with a scripted builder on a private Rust repo. The key named the source folder of all its crates. A change that put a secret token into the path of a request was refused in 3 of 3 runs, and each review named the lines of the framework that log the path. 9 of 9 good changes still passed.
+- **Unobserved.** A full `hstack run` with the key and a live `claude` builder, and an `agy` worker with a folder outside its checkout.
+
 ### Keep private paths out of the spec
 
 The title of a spec goes into the commit message and the PR title. The first paragraph of the body, up to 8 lines, goes into the PR's `## Why`. Neither may hold a private path. `hstack run` checks both before it fetches the base, and `hstack resume` checks them before it continues the pipeline. `hstack ingest gh` checks the issue before it writes a spec. Each one refuses with a message that names the title or the line. Name a path inside the repo instead, or move the detail to a later paragraph, which is not copied. A run that `hstack resume` refuses keeps its old spec, so close it with `hstack close` and start a new run.
@@ -342,7 +367,8 @@ When the blocker names a rule, the owner checks that rule by hand at `head_sha`,
 
 - **The rule holds.** Run `hstack override-verifier <run_id> --sha <head_sha> --reason "<what you checked>"`. The PR draft shows the reason and the unchecked rule.
 - **The rule is broken, or the spec has to change.** End the run with `hstack close <run_id> --reason "<text>"`, fix the spec and start a new run.
-- **The verifier should try again.** `hstack resume <run_id>` asks it again, with the same brief and the same access. If the answer is not in the checkout, expect the same block.
+- **The answer is in the source of a dependency.** With a `claude` verifier, name that folder in [`read_only_dirs`](#let-workers-read-the-source-of-dependencies), then run `hstack resume <run_id>`.
+- **The verifier should try again.** `hstack resume <run_id>` asks it again. With the same config it gets the same brief and the same access, so expect the same block if the answer is not in the checkout.
 
 The brief also tells the verifier to return two rules of the spec that contradict each other as a blocking finding. A builder cannot change the spec, so such a run can use up its fix rounds and end in `BLOCKED_CIRCUIT_BREAKER`. Fix the spec, then start a new run.
 
@@ -355,7 +381,7 @@ The brief also tells the verifier to return two rules of the spec that contradic
 All ten commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
 
 - `hstack ingest gh <repo_id> <issue_number> [--refresh]` resolves `<owner>/<repo>` from the configured repo's `origin` remote, fetches the issue once with `gh api`, checks the fail-closed intake trust gate (trusted author, `open` state, not a pull request, valid single-line round-trippable title, non-empty body up to 64 KiB UTF-8, and no NUL or disallowed C0 control characters), refuses a [private path](#keep-private-paths-out-of-the-spec) in the title or the first paragraph, writes `<hstack_home>/specs/<repo_id>/gh-<n>-<slug>.md` atomically, and prints the absolute spec path. Identical existing bytes exit 0 without rewriting. Changed bytes refuse unless `--refresh` is set. If the issue was retitled and `specs/<repo_id>/` already holds another `gh-<n>.md` or `gh-<n>-*.md` spec, the command names that file and refuses, even with `--refresh`. Delete the old spec first.
-- `hstack doctor [--repo <repo_id>]` checks repo configs, required CLIs (`claude` and/or `agy` depending on configured drivers, or both when no repo config is present), `agy` per-vendor quota groups, `gh auth token --user <forge_account>`, macOS `sandbox-exec` default-deny enforcement, and WAL SQLite ledger health.
+- `hstack doctor [--repo <repo_id>]` checks repo configs with the folders in `read_only_dirs`, required CLIs (`claude` and/or `agy` depending on configured drivers, or both when no repo config is present), `agy` per-vendor quota groups, `gh auth token --user <forge_account>`, macOS `sandbox-exec` default-deny enforcement, and WAL SQLite ledger health.
 - `hstack run <spec.md>` runs the local pipeline (`INTAKE -> BASELINE_CHECKING -> EXECUTING -> DIFF_GATE -> TIER1_CHECKING -> TIER3_REVIEWING -> VERIFIED`) inside a fresh clone and sandboxed depth-1 checkout. `BASELINE_CHECKING` runs `[setup]`, and Tier 1 runs on the base only [when its answer matters](#fix-a-red-base). It stops locally at `VERIFIED` and never pushes.
 - `hstack status [<run_id>]` lists runs newest-first or prints one run's state, head SHA, PR link, attempts, draft title, and next command. `--json` and `--watch` show the [Factory Board](#factory-board) instead. Existing M1 `runs/*/status.json` files auto-import idempotently into `~/.hstack/ledger.db`.
 - `hstack publish <run_id> --sha <head_sha>` verifies preconditions, refuses a draft or a commit message that holds a [private path](#keep-private-paths-out-of-the-spec), brackets `git push` and `gh pr create` with persisted `pending_action` intents, and transitions `VERIFIED -> PR_OPENED`.
@@ -408,7 +434,7 @@ If a run is in `INTAKE`, `BASELINE_CHECKING`, `EXECUTING`, `DIFF_GATE`, `TIER1_C
 
 Every worker CLI the Control Plane starts (the `agy` and `claude` builders, the `agy` and `claude` verifiers and the `agy usage` quota check each attempt makes) runs as `sandbox-exec -f <attempt_dir>/worker.sb -- <argv>`. There is no opt-out. `factory/sandbox.py` renders the profile per attempt from the workspace (`cwd`), the attempt `tmp/` and the worker `HOME`, plus the resolved CLI binary. `hstack doctor` runs its own `agy usage` check unsandboxed; it starts no worker and passes no brief. The [login renewal](#renew-the-claude-login) also runs unsandboxed, without a brief or tools, in an empty folder that no worker can write.
 
-- The profile is default-deny. It allows read and write of the workspace and `<attempt_dir>/tmp/`, read of system and Homebrew paths and the CLI's own binary, exec of that binary only, outbound TCP 443 and DNS. Ancestor directories get metadata reads only.
+- The profile is default-deny. It allows read and write of the workspace and `<attempt_dir>/tmp/`, read of system and Homebrew paths and the CLI's own binary, exec of that binary only, outbound TCP 443 and DNS. A `claude` profile also allows reads, and no writes, of the folders in [`read_only_dirs`](#let-workers-read-the-source-of-dependencies). Ancestor directories get metadata reads only.
 - `agy` runs with `HOME=<attempt_dir>/home`, which the Control Plane creates at `0700`, folders included, and seeds with only a `0600` copy of `~/.gemini/antigravity-cli/antigravity-oauth-token` at that same path under it, plus `AGY_CLI_DISABLE_AUTO_UPDATE=true`. Its real `~/.gemini` holds earlier transcripts, so it never enters the sandbox. When the copy changes, still parses as a JSON object and the owner's token has not moved on, the Control Plane writes it back atomically at `0600`. Either way it then removes the whole attempt home, copy included, without following any symlink the worker planted. A missing token is a `DriverError` before any spawn. Loopback bind and inbound are allowed for its in-process server. Outbound loopback is denied, because it would reach the owner's unsandboxed Antigravity IDE language server.
 - `claude` keeps the owner `HOME` and gets `CLAUDE_CODE_TMPDIR=<attempt_dir>/tmp`. From that home it may read `~/Library/Keychains`, `~/.claude.json` and `~/.CFUserTextEncoding`, read and write the two lock files `~/.claude/.oauth_refresh.lock` and `~/.claude/.storage-write.lock`, and stat `~/.claude` itself. It also reads the system keychain paths and runs `/usr/bin/security`. No other path under `~/.claude` is allowed, so `~/.claude/projects` stays denied, as do `~/.gemini` and `/tmp/claude-<uid>`.
 - The `agy` verifier can read its `verdict.schema.json` and `brief.md` and nothing else in its attempt directory.

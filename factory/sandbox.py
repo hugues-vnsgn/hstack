@@ -53,14 +53,16 @@ def build_worker_profile(
     home_dir: Path,
     binaries: Sequence[Path],
     read_files: Sequence[Path] = (),
+    read_dirs: Sequence[Path] = (),
     read_only_workspace: bool = False,
 ) -> str:
     if not binaries:
         raise ValueError("a worker profile needs at least one binary")
-    for path in (workspace_dir, tmp_dir, home_dir, *binaries, *read_files):
+    for path in (workspace_dir, tmp_dir, home_dir, *binaries, *read_files, *read_dirs):
         safe_profile_path(path)
     workspace, tmp, home = (path.resolve() for path in (workspace_dir, tmp_dir, home_dir))
-    for root in (workspace, tmp):
+    dirs = [path.resolve() for path in read_dirs]
+    for root in (workspace, tmp, *dirs):
         if home.is_relative_to(root):
             raise ValueError(f"sandbox root {root} would expose the home directory {home}")
     programs = [path for binary in binaries for path in (binary.absolute(), binary.resolve())]
@@ -76,7 +78,7 @@ def build_worker_profile(
         home_trees.append(home / "Library" / "Keychains")
         locks += [home / ".claude" / lock for lock in _CLAUDE_LOCKS]
     ancestors = [*_SYSTEM_METADATA]
-    for target in (workspace, *writable, *programs, *files, *home_trees, *locks):
+    for target in (workspace, *writable, *programs, *files, *home_trees, *locks, *dirs):
         ancestors += reversed(target.parents)
     lines = [
         "(version 1)",
@@ -104,6 +106,8 @@ def build_worker_profile(
     ]
     if read_only_workspace:
         lines.append(f"(allow file-read* {_filters('subpath', [workspace])})")
+    if dirs:
+        lines.append(f"(allow file-read* {_filters('subpath', dirs)})")
     if cli == "agy":
         lines += [
             '(deny mach-lookup (global-name "com.apple.SecurityServer"))',
