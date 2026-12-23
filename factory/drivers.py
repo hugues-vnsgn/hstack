@@ -22,11 +22,13 @@ from typing import IO, Any, Literal, Protocol
 from factory.sandbox import build_worker_profile, sandbox_argv
 from factory.types import (
     ACTIVITY_LIMIT,
+    UNCHECKED_CONCERNS,
     VALID_EFFORTS,
     AttemptStatus,
     BuilderResult,
     DriverName,
     EffortLevel,
+    UncheckedRule,
     Vendor,
     VerdictValue,
     VerifierFinding,
@@ -52,7 +54,7 @@ EMPTY_MCP_CONFIG = '{"mcpServers":{}}'
 VERDICT_SCHEMA: Mapping[str, object] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["verdict", "findings"],
+    "required": ["verdict", "findings", "unchecked"],
     "properties": {
         "verdict": {"type": "string", "enum": ["PASS", "FAIL"]},
         "findings": {
@@ -66,6 +68,19 @@ VERDICT_SCHEMA: Mapping[str, object] = {
                     "path": {"type": "string"},
                     "line": {"type": ["integer", "null"]},
                     "message": {"type": "string"},
+                },
+            },
+        },
+        "unchecked": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["rule", "reason", "concerns"],
+                "properties": {
+                    "rule": {"type": "string"},
+                    "reason": {"type": "string"},
+                    "concerns": {"type": "string", "enum": list(UNCHECKED_CONCERNS)},
                 },
             },
         },
@@ -95,6 +110,7 @@ _QUOTA_RE = re.compile(
 )
 _SEVERITIES = ("blocking", "non-blocking")
 _FINDING_KEYS = frozenset({"severity", "path", "line", "message"})
+_UNCHECKED_KEYS = frozenset({"rule", "reason", "concerns"})
 _PLAN_COMMAND = {"name": "plan", "type": "system"}
 _TOOL_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _PATH_KEYS = ("file_path", "path", "Path")
@@ -1512,11 +1528,15 @@ def _agy_command(binary: str, request: VerifierRequest, model_id: str, schema: P
     ]
 
 
-def _parse_verdict(value: object) -> tuple[VerdictValue, tuple[VerifierFinding, ...]]:
+def _parse_verdict(
+    value: object,
+) -> tuple[VerdictValue, tuple[VerifierFinding, ...], tuple[UncheckedRule, ...]]:
     if not isinstance(value, dict):
         raise ValueError("structured_output is not an object")
-    if set(value) != {"verdict", "findings"}:
-        raise ValueError(f"structured_output keys are {sorted(value)}, not verdict and findings")
+    if set(value) != {"verdict", "findings", "unchecked"}:
+        raise ValueError(
+            f"structured_output keys are {sorted(value)}, not verdict, findings and unchecked"
+        )
     verdict = value["verdict"]
     if verdict not in ("PASS", "FAIL"):
         raise ValueError(f"verdict {verdict!r} is not PASS or FAIL")
@@ -1541,7 +1561,24 @@ def _parse_verdict(value: object) -> tuple[VerdictValue, tuple[VerifierFinding, 
         findings.append(VerifierFinding(severity=severity, path=path, message=message, line=line))
     if verdict == "PASS" and any(finding.severity == "blocking" for finding in findings):
         raise ValueError("verdict PASS contradicts a blocking finding")
-    return ("PASS" if verdict == "PASS" else "FAIL"), tuple(findings)
+    unchecked = _parse_unchecked(value["unchecked"])
+    return ("PASS" if verdict == "PASS" else "FAIL"), tuple(findings), unchecked
+
+
+def _parse_unchecked(value: object) -> tuple[UncheckedRule, ...]:
+    if not isinstance(value, list):
+        raise ValueError("unchecked is not a list")
+    unchecked: list[UncheckedRule] = []
+    for index, item in enumerate(value):
+        if not isinstance(item, dict) or set(item) != _UNCHECKED_KEYS:
+            raise ValueError(f"unchecked rule {index} does not have rule, reason and concerns only")
+        rule, reason, concerns = item["rule"], item["reason"], item["concerns"]
+        if not isinstance(rule, str) or not isinstance(reason, str):
+            raise ValueError(f"unchecked rule {index} rule and reason must be strings")
+        if concerns not in UNCHECKED_CONCERNS:
+            raise ValueError(f"unchecked rule {index} concerns {concerns!r} is invalid")
+        unchecked.append(UncheckedRule(rule=rule, reason=reason, concerns=concerns))
+    return tuple(unchecked)
 
 
 def _classify_agy(
@@ -1571,6 +1608,7 @@ def _classify_agy(
         reason: str,
         verdict: VerdictValue | None = None,
         findings: tuple[VerifierFinding, ...] = (),
+        unchecked: tuple[UncheckedRule, ...] = (),
     ) -> VerifierResult:
         return VerifierResult(
             status=status,
@@ -1581,6 +1619,7 @@ def _classify_agy(
             denials=denials,
             session_id=session,
             artifact_dir=artifact_dir,
+            unchecked=unchecked,
         )
 
     if code is None:
@@ -1600,10 +1639,10 @@ def _classify_agy(
         )
         return result(outcome, reason)
     try:
-        verdict, findings = _parse_verdict(final.get("structured_output"))
+        verdict, findings, unchecked = _parse_verdict(final.get("structured_output"))
     except ValueError as exc:
         return result("failed", f"malformed verdict: {exc}")
-    return result("done", f"agy verdict {verdict}", verdict, findings)
+    return result("done", f"agy verdict {verdict}", verdict, findings, unchecked)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1742,10 +1781,16 @@ def _classify_claude_review(run: _Exit, artifact_dir: Path) -> VerifierResult:
         denied = ", ".join(ended.denials)
         return replace(result, status="denied", reason=f"claude gave no verdict, denied: {denied}")
     try:
-        verdict, findings = _parse_verdict(answer)
+        verdict, findings, unchecked = _parse_verdict(answer)
     except ValueError as exc:
         return replace(result, status="failed", reason=redact_secrets(f"malformed verdict: {exc}"))
-    return replace(result, verdict=verdict, findings=findings, reason=f"claude verdict {verdict}")
+    return replace(
+        result,
+        verdict=verdict,
+        findings=findings,
+        unchecked=unchecked,
+        reason=f"claude verdict {verdict}",
+    )
 
 
 @dataclass(frozen=True, slots=True)

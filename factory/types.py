@@ -12,6 +12,7 @@ EffortLevel = Literal["low", "medium", "high", "xhigh"]
 AttemptRole = Literal["builder", "verifier"]
 AttemptStatus = Literal["running", "done", "blocked", "denied", "failed", "timeout"]
 VerdictValue = Literal["PASS", "FAIL"]
+UNCHECKED_CONCERNS = ("secrets", "permissions", "money", "personal-data", "other")
 ReviewKind = Literal["cross-vendor", "same-vendor"]
 HoldoutOutcome = Literal["pass", "fail", "shadowed"]
 PendingAction = Literal["push", "pr_create", "pr_merge"]
@@ -353,6 +354,13 @@ class VerifierFinding:
 
 
 @dataclass(frozen=True, slots=True)
+class UncheckedRule:
+    rule: str
+    reason: str
+    concerns: str
+
+
+@dataclass(frozen=True, slots=True)
 class VerifierResult:
     status: AttemptStatus
     verdict: VerdictValue | None
@@ -364,6 +372,7 @@ class VerifierResult:
     artifact_dir: Path
     cost_usd: float | None = None
     login_refused: bool = False
+    unchecked: tuple[UncheckedRule, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

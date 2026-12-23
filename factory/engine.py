@@ -107,6 +107,7 @@ from factory.types import (
     RunRecord,
     RunState,
     Tier1Result,
+    UncheckedRule,
     VerdictValue,
     VerificationConfig,
     VerifierFinding,
@@ -221,9 +222,21 @@ def build_verifier_brief(
         "",
         'Answer with JSON only: {"verdict": "PASS" or "FAIL", "findings": [{"severity": '
         '"blocking" or "non-blocking", "path": "<file>", "line": <integer or null>, '
-        '"message": "<what is wrong>"}]}.',
+        '"message": "<what is wrong>"}], "unchecked": [{"rule": "<the words of the spec>", '
+        '"reason": "<what is missing to decide it>", "concerns": "secrets", "permissions", '
+        '"money", "personal-data" or "other"}]}.',
         "Return FAIL with at least one blocking finding when the diff misses the spec, breaks "
         "behavior, weakens a test or opens a security hole. A PASS has no blocking finding.",
+        "Go through the rules of the spec. Two rules that contradict each other are a blocking "
+        "finding that names both.",
+        "When you cannot decide a rule from what you can read, for example because it depends on "
+        "the source of a dependency, add the rule to `unchecked`. Never pass it silently. It is "
+        "not a finding, and the verdict covers only what you could check.",
+        "`concerns` is `secrets` for passwords, tokens and keys, `permissions` for who may see or "
+        "do what, `money` for prices, payments and balances, and `personal-data` for data about "
+        "a person. Use `other` only when none of these fits.",
+        "List only a rule that this diff could break, and no rule that a passing Tier 1 test "
+        "already decides. An empty `unchecked` list is the normal answer.",
         "",
         f"## Spec: {spec.title}",
         "",
@@ -252,13 +265,16 @@ def build_pr_draft(
     hstack_home: Path | None = None,
 ) -> tuple[str, str]:
     head = _require_head(run)
-    findings = [_finding_line(finding) for finding in verifier_result.findings]
-    if len(findings) > _FINDINGS_MAX:
-        findings[_FINDINGS_MAX:] = [f"  - and {len(findings) - _FINDINGS_MAX} more"]
+    listed = _capped(
+        [
+            *map(_unchecked_line, verifier_result.unchecked),
+            *map(_finding_line, verifier_result.findings),
+        ]
+    )
     counted = f"{verifier_result.verdict} at `{head}`, {len(verifier_result.findings)} findings."
     if run.review == "same-vendor":
         counted = f"advice only, {counted} No second vendor checked this change."
-    tier3_lines = [f"- Tier 3 {run.review} review ({run.verifier_vendor}): {counted}", *findings]
+    tier3_lines = [f"- Tier 3 {run.review} review ({run.verifier_vendor}): {counted}", *listed]
     return _format_pr_draft(
         spec,
         run,
@@ -277,6 +293,7 @@ def build_override_pr_draft(
     tier1_summary: str,
     reason: str,
     *,
+    unchecked: Sequence[UncheckedRule] = (),
     base_failures: Sequence[AllowedBaseFailure] = (),
     holdouts: Mapping[str, str] = _NO_HOLDOUTS,
     hstack_home: Path | None = None,
@@ -285,6 +302,7 @@ def build_override_pr_draft(
     note = _one_line(reason) or "human override recorded"
     tier3_lines = [
         f"- Tier 3 {run.review} review bypassed by human override at `{head}`: {note}.",
+        *_capped([_unchecked_line(rule) for rule in unchecked]),
     ]
     return _format_pr_draft(
         spec,
@@ -493,6 +511,7 @@ def override_verifier(
             run,
             tier1_summary,
             reason,
+            unchecked=_last_unchecked(runs, run_id, expected_sha),
             base_failures=base_failures,
             holdouts=pins,
             hstack_home=home,
@@ -1501,10 +1520,18 @@ def _fix_round_cause(store: RunStore, run_id: str) -> str:
 
 
 def _review_feedback(
-    run: RunRecord, head: str, findings: Sequence[VerifierFinding], reason: str
+    run: RunRecord,
+    head: str,
+    findings: Sequence[VerifierFinding],
+    unchecked: Sequence[UncheckedRule],
+    reason: str,
 ) -> str:
     listed = "\n".join(_finding_line(finding) for finding in findings)
-    return f"The {run.review} review returned FAIL on `{head}`.\n\n{listed or reason}"
+    feedback = f"The {run.review} review returned FAIL on `{head}`.\n\n{listed or reason}"
+    if unchecked:
+        rules = "\n".join(_unchecked_line(rule) for rule in unchecked)
+        feedback += f"\n\nThe review could not decide these rules of the spec:\n\n{rules}"
+    return feedback
 
 
 def _same_vendor_mark(run: RunRecord) -> dict[str, object]:
@@ -1527,8 +1554,9 @@ def _last_failure_feedback(store: RunStore, run: RunRecord) -> str | None:
             return _holdout_feedback(str(head_sha))
         if gate == "tier3" and detail.get("verdict") == "FAIL":
             findings = _findings_from_event(detail.get("findings"))
+            unchecked = _unchecked_from_event(detail.get("unchecked"))
             reason = str(detail.get("reason") or "")
-            return _review_feedback(run, str(head_sha), findings, reason)
+            return _review_feedback(run, str(head_sha), findings, unchecked, reason)
     return None
 
 
@@ -1567,6 +1595,31 @@ def _findings_from_event(raw: object) -> tuple[VerifierFinding, ...]:
         ):
             findings.append(VerifierFinding(severity, path, message, line))
     return tuple(findings)
+
+
+def _unchecked_from_event(raw: object) -> tuple[UncheckedRule, ...]:
+    if not isinstance(raw, list):
+        return ()
+    return tuple(
+        UncheckedRule(item["rule"], item["reason"], item["concerns"])
+        for item in raw
+        if isinstance(item, dict)
+        and all(isinstance(item.get(key), str) for key in ("rule", "reason", "concerns"))
+    )
+
+
+def _last_unchecked(store: RunStore, run_id: str, head_sha: str) -> tuple[UncheckedRule, ...]:
+    for event in reversed(store.get_events(run_id)):
+        detail = event.get("detail")
+        if (
+            event.get("kind") == "gate_result"
+            and event.get("head_sha") == head_sha
+            and isinstance(detail, dict)
+            and detail.get("gate") == "tier3"
+            and (unchecked := _unchecked_from_event(detail.get("unchecked")))
+        ):
+            return unchecked
+    return ()
 
 
 def _check_repos(home: Path, repo_id: str | None) -> tuple[list[DoctorCheck], list[RepoConfig]]:
@@ -2151,6 +2204,7 @@ def _finish_existing_verdict(
     ctx: _Run, run: RunRecord, head: str, existing: AttemptRecord
 ) -> RunRecord:
     findings: tuple[VerifierFinding, ...] = ()
+    unchecked: tuple[UncheckedRule, ...] = ()
     reason = f"recovered verdict {existing.verdict}"
     for event in reversed(ctx.store.get_events(run.run_id)):
         detail = event.get("detail")
@@ -2161,10 +2215,11 @@ def _finish_existing_verdict(
             and detail.get("gate") == "tier3"
         ):
             findings = _findings_from_event(detail.get("findings"))
+            unchecked = _unchecked_from_event(detail.get("unchecked"))
             reason = str(detail.get("reason") or reason)
             break
     if existing.verdict == "FAIL":
-        feedback = _review_feedback(run, head, findings, reason)
+        feedback = _review_feedback(run, head, findings, unchecked, reason)
         return _fix_round(ctx, feedback, "Tier 3 review is FAIL")
     recovered = VerifierResult(
         status="done",
@@ -2175,6 +2230,7 @@ def _finish_existing_verdict(
         denials=(),
         session_id=None,
         artifact_dir=Path(existing.artifact_dir),
+        unchecked=unchecked,
     )
     title, body = build_pr_draft(
         ctx.spec,
@@ -2261,13 +2317,54 @@ def _review(ctx: _Run) -> RunRecord:
                 verdict=None,
                 reason="verifier returned PASS alongside a blocking finding",
             )
+        sensitive = [rule for rule in result.unchecked if rule.concerns != "other"]
+        if result.status == "done" and result.verdict == "PASS" and sensitive:
+            named = "; ".join(_unchecked_text(rule) for rule in sensitive)
+            result = replace(
+                result,
+                status="failed",
+                verdict=None,
+                reason=f"verifier returned PASS but could not check: {named}",
+            )
+        verdict = result.verdict if result.status == "done" else None
+        if verdict is not None:
+            _tier3_event(ctx, head, result, verdict, redact_secrets(result.reason))
         outcome.result = result
-        outcome.verdict = result.verdict if result.status == "done" else None
+        outcome.verdict = verdict
     start_again, note = _renew_login(ctx, result)
     if start_again:
         return run
-    verdict = outcome.verdict
-    reason = redact_secrets(result.reason) + note
+    if verdict is None:
+        reason = redact_secrets(result.reason) + note
+        _tier3_event(ctx, head, result, verdict, reason)
+        return _transition(
+            ctx.store,
+            run,
+            RunState.BLOCKED_VERIFIER_UNAVAILABLE,
+            reason=f"verifier {result.status}: {reason}",
+        )
+    if verdict == "FAIL":
+        feedback = _review_feedback(run, head, result.findings, result.unchecked, result.reason)
+        return _fix_round(ctx, feedback, "Tier 3 review is FAIL")
+    title, body = build_pr_draft(
+        ctx.spec,
+        run,
+        ctx.tier1_summary,
+        result,
+        base_failures=ctx.base_failures,
+        holdouts=ctx.holdout_pins,
+        hstack_home=ctx.home,
+    )
+    ctx.store.save_pr_draft(run.run_id, title, body)
+    return _transition(
+        ctx.store, run, RunState.VERIFIED, detail={"verdict": verdict, **_same_vendor_mark(run)}
+    )
+
+
+def _tier3_event(
+    ctx: _Run, head: str, result: VerifierResult, verdict: VerdictValue | None, reason: str
+) -> None:
+    run = ctx.record
     ctx.store.record_event(
         run.run_id,
         "gate_result",
@@ -2289,31 +2386,16 @@ def _review(ctx: _Run) -> RunRecord:
                 )
                 for finding in result.findings
             ],
+            "unchecked": [
+                asdict(
+                    replace(
+                        rule, rule=redact_secrets(rule.rule), reason=redact_secrets(rule.reason)
+                    )
+                )
+                for rule in result.unchecked
+            ],
             **_same_vendor_mark(run),
         },
-    )
-    if verdict is None:
-        return _transition(
-            ctx.store,
-            run,
-            RunState.BLOCKED_VERIFIER_UNAVAILABLE,
-            reason=f"verifier {result.status}: {reason}",
-        )
-    if verdict == "FAIL":
-        feedback = _review_feedback(run, head, result.findings, result.reason)
-        return _fix_round(ctx, feedback, "Tier 3 review is FAIL")
-    title, body = build_pr_draft(
-        ctx.spec,
-        run,
-        ctx.tier1_summary,
-        result,
-        base_failures=ctx.base_failures,
-        holdouts=ctx.holdout_pins,
-        hstack_home=ctx.home,
-    )
-    ctx.store.save_pr_draft(run.run_id, title, body)
-    return _transition(
-        ctx.store, run, RunState.VERIFIED, detail={"verdict": verdict, **_same_vendor_mark(run)}
     )
 
 
@@ -2540,6 +2622,20 @@ def _finding_line(finding: VerifierFinding) -> str:
     path = _one_line(finding.path)
     where = path if finding.line is None else f"{path}:{finding.line}"
     return f"  - [{_one_line(finding.severity)}] `{where}` {_one_line(finding.message)}"
+
+
+def _unchecked_text(rule: UncheckedRule) -> str:
+    return f"[{_one_line(rule.concerns)}] {_one_line(rule.rule)} ({_one_line(rule.reason)})"
+
+
+def _unchecked_line(rule: UncheckedRule) -> str:
+    return f"  - unchecked {_unchecked_text(rule)}"
+
+
+def _capped(lines: list[str]) -> list[str]:
+    if len(lines) <= _FINDINGS_MAX:
+        return lines
+    return [*lines[:_FINDINGS_MAX], f"  - and {len(lines) - _FINDINGS_MAX} more"]
 
 
 def _clean(text: str) -> str:

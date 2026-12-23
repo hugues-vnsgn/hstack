@@ -23,6 +23,7 @@ from factory.types import (
     BuilderResult,
     DriverName,
     RepoConfig,
+    UncheckedRule,
     Vendor,
     VerdictValue,
     VerifierFinding,
@@ -342,6 +343,7 @@ def review(
     *findings: VerifierFinding,
     status: AttemptStatus = "done",
     cost_usd: float | None = None,
+    unchecked: tuple[UncheckedRule, ...] = (),
 ) -> Callable[[VerifierRequest], VerifierResult]:
     def act(request: VerifierRequest) -> VerifierResult:
         request.artifact_dir.mkdir(parents=True, exist_ok=True)
@@ -355,6 +357,7 @@ def review(
             session_id="stub-review",
             artifact_dir=request.artifact_dir,
             cost_usd=cost_usd,
+            unchecked=unchecked,
         )
 
     return act

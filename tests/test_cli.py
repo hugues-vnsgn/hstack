@@ -70,7 +70,7 @@ print(json.dumps({{
     "result": {{
         "status": "SUCCESS",
         "denied_actions": [],
-        "structured_output": {{"verdict": "PASS", "findings": []}},
+        "structured_output": {{"verdict": "PASS", "findings": [], "unchecked": []}},
     }},
 }}))
 """

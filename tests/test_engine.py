@@ -77,6 +77,8 @@ from factory.types import (
     MergeResult,
     RunRecord,
     RunState,
+    UncheckedRule,
+    VerdictValue,
     VerifierFinding,
     VerifierResult,
     WorkerBeat,
@@ -96,6 +98,10 @@ GOOD = ("src/app.txt", "hello world\n")
 BAD = ("src/app.txt", "hello BROKEN world\n")
 HALF = ("src/app.txt", "hello half world\n")
 BLOCKING = VerifierFinding("blocking", "src/app.txt", "greets only half the world", 1)
+LOG_RULE = UncheckedRule(
+    "Never log the token.", "the framework source is not readable", "secrets"
+)
+SPEED_RULE = UncheckedRule("Greet within 10 ms.", "no benchmark is readable", "other")
 
 
 @pytest.fixture
@@ -190,6 +196,7 @@ def test_happy_path_stops_at_verified_and_publishes_on_request(rig: Rig) -> None
         "reason": "stub verifier done",
         "denials": [],
         "findings": [],
+        "unchecked": [],
     }
     attempts_dir = rig.home / "runs" / record.run_id / "attempts"
     (build_request,) = builder.requests
@@ -816,6 +823,131 @@ def test_pass_with_only_non_blocking_findings_verifies(rig: Rig) -> None:
     assert record.state is S.VERIFIED
 
 
+@pytest.mark.parametrize("concerns", ["secrets", "permissions", "money", "personal-data"])
+def test_pass_with_an_unchecked_sensitive_rule_waits_for_the_owner(
+    rig: Rig, concerns: str
+) -> None:
+    sensitive = replace(LOG_RULE, concerns=concerns)
+    verifier = StubVerifier([review("PASS", unchecked=(SPEED_RULE, sensitive))])
+    record = run(rig, StubBuilder([edit(GOOD)]), verifier)
+    assert record.state is S.BLOCKED_VERIFIER_UNAVAILABLE
+    assert record.block_reason == (
+        "verifier failed: verifier returned PASS but could not check: "
+        f"[{concerns}] Never log the token. (the framework source is not readable)"
+    )
+    (_, attempt) = rig.store.get_attempts(record.run_id)
+    assert (attempt.status, attempt.verdict) == ("failed", None)
+    (tier3,) = events_of(rig, record.run_id, "gate_result", "tier3")
+    assert (tier3["detail"]["passed"], tier3["detail"]["verdict"]) == (False, None)
+    assert tier3["detail"]["unchecked"] == [
+        {
+            "rule": "Greet within 10 ms.",
+            "reason": "no benchmark is readable",
+            "concerns": "other",
+        },
+        {
+            "rule": "Never log the token.",
+            "reason": "the framework source is not readable",
+            "concerns": concerns,
+        },
+    ]
+    with pytest.raises(StoreError, match="no PR draft"):
+        rig.store.load_pr_draft(record.run_id)
+
+
+def test_resume_after_an_unchecked_sensitive_rule_asks_the_verifier_again(rig: Rig) -> None:
+    blocked = run(
+        rig, StubBuilder([edit(GOOD)]), StubVerifier([review("PASS", unchecked=(LOG_RULE,))])
+    )
+    verifier = StubVerifier([review("PASS", unchecked=(LOG_RULE,)), review("PASS")])
+    for expected in (S.BLOCKED_VERIFIER_UNAVAILABLE, S.VERIFIED):
+        resumed = resume_run(
+            blocked.run_id,
+            hstack_home=rig.home,
+            builder_driver=StubBuilder([]),
+            verifier_driver=verifier,
+        )
+        assert (resumed.state, resumed.head_sha) == (expected, blocked.head_sha)
+    assert verifier.actions == []
+    _, body = rig.store.load_pr_draft(blocked.run_id)
+    assert "unchecked" not in body
+
+
+def test_an_override_draft_shows_the_reason_and_the_unchecked_rule(rig: Rig) -> None:
+    blocked = run(
+        rig, StubBuilder([edit(GOOD)]), StubVerifier([review("PASS", unchecked=(LOG_RULE,))])
+    )
+    resume_run(
+        blocked.run_id,
+        hstack_home=rig.home,
+        builder_driver=StubBuilder([]),
+        verifier_driver=StubVerifier([review(None, status="timeout")]),
+    )
+    verified = override_verifier(
+        blocked.run_id, str(blocked.head_sha), "read the log by hand", hstack_home=rig.home
+    )
+    assert verified.state is S.VERIFIED
+    lines = rig.store.load_pr_draft(blocked.run_id)[1].splitlines()
+    assert lines[-2].endswith("read the log by hand.")
+    assert lines[-1] == (
+        "  - unchecked [secrets] Never log the token. (the framework source is not readable)"
+    )
+
+
+def test_pass_with_only_other_unchecked_rules_verifies_and_shows_them(rig: Rig) -> None:
+    verifier = StubVerifier([review("PASS", unchecked=(SPEED_RULE,))])
+    record = run(rig, StubBuilder([edit(GOOD)]), verifier)
+    assert record.state is S.VERIFIED
+    _, body = rig.store.load_pr_draft(record.run_id)
+    assert "  - unchecked [other] Greet within 10 ms. (no benchmark is readable)" in body
+
+
+def test_review_fail_with_an_unchecked_rule_gets_a_fix_round_that_shows_it(rig: Rig) -> None:
+    builder = StubBuilder([edit(HALF), edit(GOOD)])
+    verifier = StubVerifier([review("FAIL", BLOCKING, unchecked=(LOG_RULE,)), review("PASS")])
+    record = run(rig, builder, verifier)
+    assert (record.state, record.fix_rounds_used) == (S.VERIFIED, 1)
+    brief = builder.requests[1].brief
+    assert "[blocking] `src/app.txt:1` greets only half the world" in brief
+    assert "unchecked [secrets] Never log the token. (the framework source" in brief
+
+
+@pytest.mark.parametrize("verdict", ["PASS", "FAIL"])
+def test_a_crash_right_after_the_verdict_is_stored_keeps_the_whole_review(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch, verdict: VerdictValue
+) -> None:
+    finish = SqliteRunStore.finish_attempt
+
+    def crash_after(self: SqliteRunStore, *args: Any, **kwargs: Any) -> AttemptRecord:
+        finished = finish(self, *args, **kwargs)
+        if finished.verdict is not None:
+            raise RuntimeError("engine died")
+        return finished
+
+    finding = replace(BLOCKING, severity="blocking" if verdict == "FAIL" else "non-blocking")
+    with monkeypatch.context() as patch, pytest.raises(RuntimeError, match="engine died"):
+        patch.setattr(SqliteRunStore, "finish_attempt", crash_after)
+        run(
+            rig,
+            StubBuilder([edit(HALF)]),
+            StubVerifier([review(verdict, finding, unchecked=(SPEED_RULE,))]),
+            run_id="crashed1",
+        )
+    builder = StubBuilder([edit(GOOD)])
+    verifier = StubVerifier([review("PASS")])
+    resumed = resume_run(
+        "crashed1", hstack_home=rig.home, builder_driver=builder, verifier_driver=verifier
+    )
+    assert resumed.state is S.VERIFIED
+    if verdict == "PASS":
+        assert (builder.requests, verifier.requests) == ([], [])
+        _, shown = rig.store.load_pr_draft("crashed1")
+    else:
+        shown = builder.requests[0].brief
+    assert f"[{finding.severity}] `src/app.txt:1` greets only half the world" in shown
+    assert "unchecked [other] Greet within 10 ms. (no benchmark is readable)" in shown
+
+
 def test_done_review_without_a_verdict_fails_closed(rig: Rig) -> None:
     record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([review(None)]))
     assert record.state is S.BLOCKED_VERIFIER_UNAVAILABLE
@@ -873,11 +1005,12 @@ def agy_says(**fields: object) -> str:
     )
 
 
-PASSED = {"verdict": "PASS", "findings": []}
+PASSED = {"verdict": "PASS", "findings": [], "unchecked": []}
 
 
 def verdict_says(verdict: str, *findings: dict[str, object]) -> dict[str, Any]:
-    return {"stdout": agy_says(structured_output={"verdict": verdict, "findings": findings})}
+    answer = {"verdict": verdict, "findings": findings, "unchecked": []}
+    return {"stdout": agy_says(structured_output=answer)}
 
 
 def run_clis(
@@ -1422,10 +1555,13 @@ def test_pr_draft_stays_within_forty_lines(rig: Rig) -> None:
     long_body = "## Problem\n\n" + "".join(f"Line {n} of a long problem.\n" for n in range(60))
     spec = replace(load_work_item_spec(rig.spec()), body=long_body)
     findings = tuple(VerifierFinding("non-blocking", f"f{n}.txt", "nit", n) for n in range(50))
-    result = VerifierResult("done", "PASS", findings, "ok", 1.0, (), None, Path("/x"))
+    result = VerifierResult(
+        "done", "PASS", findings, "ok", 1.0, (), None, Path("/x"), unchecked=(SPEED_RULE,)
+    )
     _, body = build_pr_draft(spec, record, "Tier 1 PASS\n- `sh check.sh`: exit 0", result)
     assert len(body.splitlines()) <= 40
-    assert "  - and 42 more" in body
+    assert "  - unchecked [other] Greet within 10 ms." in body
+    assert "  - and 43 more" in body
     assert "Line 0 of a long problem." in body
     assert "50 findings" in body
 
@@ -1537,8 +1673,17 @@ def test_tier3_event_secrets_stay_out_of_the_status_file(rig: Rig) -> None:
     def leaky(request: VerifierRequest) -> VerifierResult:
         request.artifact_dir.mkdir(parents=True, exist_ok=True)
         finding = VerifierFinding("non-blocking", f"src/{LEAKED}.txt", f"saw {LEAKED}", 1)
+        rule = UncheckedRule(f"Hide {LEAKED}.", f"saw {LEAKED} here", "other")
         return VerifierResult(
-            "done", "PASS", (finding,), f"read {LEAKED}", 1.0, (), None, request.artifact_dir
+            "done",
+            "PASS",
+            (finding,),
+            f"read {LEAKED}",
+            1.0,
+            (),
+            None,
+            request.artifact_dir,
+            unchecked=(rule,),
         )
 
     record = run(rig, StubBuilder([edit(GOOD)]), StubVerifier([leaky]))
@@ -1553,6 +1698,9 @@ def test_tier3_event_secrets_stay_out_of_the_status_file(rig: Rig) -> None:
             "message": "saw [REDACTED]",
             "line": 1,
         }
+    ]
+    assert tier3["detail"]["unchecked"] == [
+        {"rule": "Hide [REDACTED].", "reason": "saw [REDACTED] here", "concerns": "other"}
     ]
 
 
@@ -2860,7 +3008,7 @@ def test_unknown_allowed_failing_base_command_fails_closed_before_workers(rig: R
 
 BASE_BUILDER_BRIEF = "9662d60342ae26ebb1373cc98bf00e2a9c0378fc436a04f4fb20f16571fa9e05"
 BASE_FIX_BRIEF = "a8687ad832d2c8c57d526a1e93fc9ac984feb348c01d6dff610b22f06137ba25"
-BASE_VERIFIER_BRIEF = "b017bf740beabfc2c2eac7d34d7527cdc0aa12dbc10c27edfcc73396ee9f4e1d"
+BASE_VERIFIER_BRIEF = "26b40aa09037c7f31f2abcdc8e2076b5bb548192cff68e6b2d27e7116d2963f7"
 
 
 def _digest(text: str) -> str:
