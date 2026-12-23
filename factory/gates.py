@@ -39,6 +39,7 @@ _KNOWN_STATUS = frozenset("ACDMRT")
 _EXISTING_FILE_STATUS = frozenset("DMRT")
 _REAP_TIMEOUT_S = 5
 _SUMMARY_TAIL_CHARS = 2000
+_SUMMARY_MAX_FILES = 10
 
 
 def _git(repo_dir: Path, *args: str) -> list[str]:
@@ -495,9 +496,18 @@ def _describe(result: CommandResult) -> str:
     return f"`{' '.join(result.command)}`: {state} in {result.duration_s:.1f}s"
 
 
-def _tail(result: CommandResult) -> str:
-    combined = redact_secrets(result.stdout + result.stderr).strip()
-    return combined[-_SUMMARY_TAIL_CHARS:]
+def _tail(output: str) -> str:
+    return redact_secrets(output).strip()[-_SUMMARY_TAIL_CHARS:]
+
+
+def _stream_tails(result: CommandResult) -> str:
+    tails = (("stdout", _tail(result.stdout)), ("stderr", _tail(result.stderr)))
+    return "\n".join(f"end of {name}:\n{tail}" for name, tail in tails if tail) or "no output"
+
+
+def _listed(files: Sequence[str]) -> str:
+    more = len(files) - _SUMMARY_MAX_FILES
+    return ", ".join(files[:_SUMMARY_MAX_FILES]) + (f" and {more} more" if more > 0 else "")
 
 
 def run_tier1(
@@ -515,6 +525,7 @@ def run_tier1(
     reruns: dict[str, None] = {}
     lines: list[str] = []
     base_failures: list[AllowedBaseFailure] = []
+    passed = True
     with tempfile.TemporaryDirectory(prefix="hstack-t1-") as root_s:
         root = Path(root_s).resolve()
         sandbox_tmp = root / "tmp" if tmp_dir is None else tmp_dir
@@ -532,7 +543,7 @@ def run_tier1(
             if result.exit_code == 0:
                 continue
             if command in allowed:
-                tail = _tail(result)
+                tail = _tail(result.stdout + result.stderr)
                 base_failures.append(
                     AllowedBaseFailure(redact_secrets(shlex.join(command)), tail)
                 )
@@ -543,17 +554,22 @@ def run_tier1(
                 if result.timed_out
                 else parse_failed_test_files(result.stdout + result.stderr, tier1_dir)
             )
-            if not _allows_flake_rerun(command, failed):
-                lines.append(f"no flake rerun possible; output tail:\n{_tail(result)}")
-                return _tier1_result(False, results, reruns, lines, base_failures)
-            reruns.update(dict.fromkeys(failed))
-            retry = run_sandboxed_command(command, tier1_dir, profile_path, env, timeout_s)
-            results.append(retry)
-            lines.append(f"1x flake rerun after {', '.join(failed)} failed: {_describe(retry)}")
-            if retry.exit_code != 0:
-                lines.append(f"flake rerun failed; output tail:\n{_tail(retry)}")
-                return _tier1_result(False, results, reruns, lines, base_failures)
-    return _tier1_result(True, results, reruns, lines, base_failures)
+            outcome = "no flake rerun possible"
+            if _allows_flake_rerun(command, failed):
+                reruns.update(dict.fromkeys(failed))
+                result = run_sandboxed_command(command, tier1_dir, profile_path, env, timeout_s)
+                results.append(result)
+                lines.append(
+                    f"1x flake rerun after {_listed(failed)} failed: {_describe(result)}"
+                )
+                if result.exit_code == 0:
+                    continue
+                outcome = "flake rerun failed"
+            passed = False
+            lines.append(f"{outcome}\n{_stream_tails(result)}")
+            if result.timed_out:
+                break
+    return _tier1_result(passed, results, reruns, lines, base_failures)
 
 
 def _tier1_result(

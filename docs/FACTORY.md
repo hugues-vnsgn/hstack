@@ -90,6 +90,12 @@ If `base_branch` is omitted, the Control Plane uses `default_base_branch` from t
 
 When a test command fails and its output names a failed test file, Tier 1 runs the same command once more, unchanged, and the second result decides. A second problem in that command, such as low coverage or a lint step in `npm test`, still fails Tier 1. The rerun has the same sandbox, environment and timeout. The test commands are `npm test`, `npm run test`, `npm run test:*`, `tsx --test`, `node --test`, `pytest`, `python -m pytest`, `gradlew` and `gradle`. Any other command gets no rerun, and neither does a command that timed out.
 
+Tier 1 runs every command even after one fails, and its report shows each failure, so one fix round can repair them all. A command that times out ends Tier 1, also when it is the rerun. A green Tier 1 takes as long as before. A red one takes longer, on the base too.
+
+For each failed command, the report keeps the last 2,000 characters of stdout and the last 2,000 of stderr, each under its own label, with secrets redacted before the cut. A rerun line names at most 10 failed test files and counts the rest. So the output in a report never passes 4,000 characters per configured command. The [red base](#fix-a-red-base) text is different: it still keeps the last 2,000 characters of both streams together, so long stderr can push the failing test's name out of it.
+
+Observed on 2026-12-23 on macOS with Rust 1.100, by calling `run_tier1` on a small workspace under the real Tier 1 profile. One report showed a `cargo fmt` diff, a `cargo clippy` error, and the name and assertion of a failing `cargo test` that also wrote 7,053 characters to stderr. Unobserved: a full `hstack run` where a live builder repairs several failures in one fix round.
+
 ### Review with the builder's vendor
 
 When only one vendor's models are available, a repo can let the builder's vendor review its own work. Set `allow_same_vendor_verifier = true`, and give the verifier one effort step more than the builder:
