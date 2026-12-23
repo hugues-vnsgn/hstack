@@ -21,7 +21,8 @@ implementation uses that playbook. Shared KMP boundary implementation adds
 CMP rendering implementation adds [cmp-two-target-change](../playbooks/cmp-two-target-change.md).
 These extensions compose target requirements into the selected core phases;
 they never replace core todos or implementation gates. Feature work with multiple
-valid shapes completes the mandatory implementation arena before target proof,
+valid shapes that is not a small change, by step 3 of [Bug fix](../playbooks/bug-fix.md),
+completes the mandatory implementation arena before target proof,
 even when no function boundary changes. Design-only arena does not satisfy it.
 Build/toolchain diagnosis uses [build-doctor](../playbooks/build-doctor.md).
 Existing-recipe proof uses [mobile-proof](../playbooks/mobile-proof.md).

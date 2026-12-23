@@ -10,10 +10,10 @@ Work from a git worktree off trunk, and keep unrelated work out of it. Rebase in
 
 A change that alters behavior gets one fresh reviewer, after your own check and before the PR. When the run opens no PR, the review comes before your final report. Text that an agent follows counts as behavior. An internal rename, formatting or other docs need no reviewer.
 
-- **One reviewer** is the rule, whatever the size or platform. When step 1 of [Shipping](shipping.md) calls the change risky, take that one from another vendor, as the step says. An app that saves, edits or deletes one record in its normal way, shows an amount, or words a sign-in error gets one.
+- **One reviewer** is the rule, whatever the size or platform. A change that touches money, login or permissions, saving or deleting data, or sending something to people is risky, and so is one that you are not sure about. Take its reviewer from another vendor than the builder's, by step 1 of [Shipping](shipping.md), and record the risk as that step says. An app that saves, edits or deletes one record in its normal way, shows an amount, or words a sign-in error gets one.
 - **Three reviewers** only when the user asks, or when the diff changes one of these:
   - a migration or a bulk change of stored data
-  - code that charges, pays out or refunds
+  - code that charges, pays out or refunds, or that computes the amount
   - the check that decides who may sign in or see what
   - a release or a published format that cannot be rolled back
 
