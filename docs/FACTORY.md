@@ -445,7 +445,7 @@ In the full Gradle run on 2026-12-21, the sandbox denied the `claude` builder re
 
 ### Renew the claude login
 
-A `claude` worker reads the owner's login from the Keychain but may not write there, so it cannot save a renewed login. It stops with `oauth_refresh_store_refused`. The Control Plane then runs a short `claude -p` outside the sandbox, with the `HOME` and `PATH` of the worker, so that `claude` saves the new login. It resets the clone and starts that worker once more. The refused attempt stays in the ledger as `blocked`. A missing login, a revoked one and a 401 take the same path.
+A `claude` worker reads the owner's login from the Keychain but may not write there, so it cannot save a renewed login. It stops with `oauth_refresh_store_refused` or `no_credential`. The Control Plane then runs a short `claude -p` outside the sandbox, with the `HOME` and `PATH` of the worker, so that `claude` saves the new login. It resets the clone and starts that worker once more. The refused attempt stays in the ledger as `blocked`. A missing login, a revoked one and a 401 take the same path.
 
 If the renewal fails or the second worker is refused too, the run stops in `BLOCKED_BUILDER_QUOTA` or `BLOCKED_VERIFIER_UNAVAILABLE`. Commits of earlier rounds stay. Renew the login by hand, then run `hstack resume <run_id>`:
 
@@ -457,7 +457,8 @@ Workers never get `CLAUDE_CONFIG_DIR`. In a shell that sets it, a plain `claude`
 
 - **No warning in advance.** `hstack doctor` does not check when the login ends. `claude auth status --json` has a field `loginExpiresAt`, but it is not this end. On 2026-12-23 it lay 23 days after the last save, and the login before that one was refused about 8 hours after its save.
 - **Observed.** On 2026-12-22 (claude 2.1.354) and 2026-12-23 (claude 2.1.356) on macOS, a `claude` builder stopped with `oauth_refresh_store_refused`. On 2026-12-23 a renewal by hand saved a new login, and the next builder got past its first turn.
-- **Unobserved.** A renewal by the Control Plane on a real login. Tests cover it with a stand-in CLI.
+- **Observed.** On 2026-12-24 (claude 2.1.357, macOS), a login ran out while a `claude` builder worked. The builder stopped with `no_credential` after 432 s. The Control Plane renewed the login in 4 s and started a second builder, and the run reached `VERIFIED` without help. The second builder started from nothing, so the first one's 7 minutes and $1.61 were lost.
+- **Unobserved.** The same for a `claude` verifier, and a second refusal just after a renewal. Tests cover both with a stand-in CLI.
 
 ## Releasing
 
