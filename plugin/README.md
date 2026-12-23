@@ -20,7 +20,7 @@ Type `/hugues-help` to ask what hStack can do in the current repository.
 
 ## What the hook does
 
-At session start, Antigravity runs `sh ./hooks/host-detect.sh antigravity` from the plugin folder. The script adds one message to the session. The message says that the session runs in Google Antigravity and names the Google Antigravity page to read before the first tool call. That page maps Claude Code's tool names to Antigravity's. In an Orca pane, the message also names the pane section of the Orca page. In an Orca bot chat, it names the bot chat section and the `hugues-mode` skill. The hook changes no file and adds no step to a run.
+At session start, Antigravity runs `sh ./hooks/host-detect.sh antigravity` from the plugin folder. The script adds one message to the session. The message says that the session runs in Google Antigravity and names the Google Antigravity page to read before the first tool call. That page maps Claude Code's tool names to Antigravity's. In an Orca pane, the message also names the pane section of the Orca page. In an Orca bot chat, it names the bot chat section and the `hugues-mode` skill. A worker that `worker.py` started gets neither. The hook changes no file and adds no step to a run.
 
 ## Install
 

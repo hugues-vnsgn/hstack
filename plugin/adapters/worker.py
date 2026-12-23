@@ -28,7 +28,7 @@ EFFORTS = ("low", "medium", "high", "xhigh")
 REQUIRED = ("id", "harness", "brief", "cwd", "model", "effort", "access", "schema_path", "out_dir")
 PATHS = ("brief", "cwd", "schema_path", "out_dir", "plugin_dir")
 FLAGS = ("trim_claude", "skip_quota_check")
-DEFAULTS = {"timeout_s": 600, "max_turns": 12}
+DEFAULTS = {"timeout_s": 600, "max_turns": 20}
 GRACE_S = 30
 DRAIN_S = 2
 POLL_S = 1
@@ -387,7 +387,7 @@ def quota_group(model: str) -> Optional[str]:
 
 
 def child_env() -> dict:
-    return {**os.environ, "HINDSIGHT_DISABLE_HOOKS": "1"}
+    return {**os.environ, "HINDSIGHT_DISABLE_HOOKS": "1", "HSTACK_WORKER": "1"}
 
 
 def read_usage() -> dict:

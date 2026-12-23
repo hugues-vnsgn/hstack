@@ -128,6 +128,20 @@ def test_a_session_is_told_to_read_the_page_of_its_own_host_and_ade(
 @pytest.mark.parametrize("token", TOKENS)
 @pytest.mark.parametrize("pane", PANES)
 @pytest.mark.parametrize("host", ["claude", "antigravity"])
+def test_a_session_that_worker_py_started_is_not_sent_to_the_orca_page(
+    host: str, pane: str, token: str, root: Path, tmp_path: Path
+) -> None:
+    env = {"PATH": os.environ["PATH"], ROOT_VARIABLE[host]: str(root), "HSTACK_WORKER": "1"}
+    output = _run(SCRIPTS[host], {**env, **PANES[pane], **TOKENS[token]}, tmp_path)
+    if host == "claude":
+        assert output == ""
+    else:
+        assert _named(_message(host, output), root) == {HOSTS / "antigravity.md"}
+
+
+@pytest.mark.parametrize("token", TOKENS)
+@pytest.mark.parametrize("pane", PANES)
+@pytest.mark.parametrize("host", ["claude", "antigravity"])
 def test_without_a_plugin_root_a_session_is_told_nothing(
     host: str, pane: str, token: str, tmp_path: Path
 ) -> None:

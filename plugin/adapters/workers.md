@@ -20,12 +20,12 @@ Give every worker, general-purpose ones included:
 
 Also:
 
-- On Claude Code, a subagent's Write tool can refuse a report file. Ask for findings in its final message and write the file yourself. Logs and screenshots are not affected.
-- Only a worker that may write to the evidence store keeps a `checklist.md`, on Claude Code through its shell. If it kept one, run the `check_records.py` command in [worker.md](../skills/hugues-mode/worker.md) on its folder before you accept its work. It must pass.
-- You write every `verdict-<n>.md` from the reviewer's answer. A read-only worker writes no file.
+- On Claude Code, a subagent's Write tool can refuse a report file. Ask for findings in its final message and write it yourself.
+- Only a worker that may write to the evidence store keeps a `checklist.md`, on Claude Code through its shell. If it kept one, [worker.md](../skills/hugues-mode/worker.md)'s `check_records.py` command must pass on its folder before you accept its work.
+- You write every `verdict-<n>.md` from the reviewer's answer.
 - On Codex, a `hugues-agent` selects the mode in the catalog and reads the whole SKILL.md.
 - A general-purpose worker gets source, adapter and fixture paths. Tell it to read the mode's SKILL.md as reference, never to run it.
-- Make each checkout with `git worktree add`, except in an Orca bot chat.
+- Outside an Orca bot chat, make each checkout with `git worktree add`, and after a verdict `git worktree remove` the reviewer's, without `--force`.
 - If the host cannot give a phase the isolation or parallelism it needs, mark it blocked.
 
 ## Pick the agent
@@ -78,7 +78,7 @@ For the other hosts, see [cursor.md](hosts/cursor.md) and [antigravity.md](hosts
 | `swarm workers`, also for mechanical edits and all verification | `claude-opus-5-6 high or gemini-4-hydrogen high` |
 | `arena runners`, `interrogate reviewers` | `claude-fable-5-2 high or claude-opus-5-6 high or gemini-4-carbon high`, `claude-opus-5-6 high or gemini-4-hydrogen high`, `gemini-4-neon high or claude-opus-5-6 high` |
 
-A role's line in the file overrides the default and any model named in arena, swarm or interrogate. If the file has no `# defaults: 5` line, read `claude-opus-5-5` as `claude-opus-5-6` and `claude-sonnet-5-5` as `claude-sonnet-5-6`, honor the rest, and tell the user once per session to rerun `/setup-hstack`.
+A role's line in the file overrides the default and any model named in arena, swarm or interrogate. If the file has no `# defaults: 5` line, read `claude-opus-5-5` as `claude-opus-5-6` and `claude-sonnet-5-5` as `claude-sonnet-5-6`, honor the rest, and tell the user once per session to rerun `/setup-hstack`, or add that line to keep 5.5.
 
 **Pick the model,** in this order:
 

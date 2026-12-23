@@ -240,7 +240,8 @@ def test_the_plugin_names_no_claude_model_that_setup_does_not_detect(rig: Detect
     named = re.compile(r"\b(?:claude-)?(opus|sonnet|haiku|fable)[- ](\d+(?:[-.]\d+)*)", re.I)
     stale = [
         f"{page.relative_to(ROOT)}: {match[0]}"
-        for page in sorted((ROOT / "plugin").rglob("*.md"))
+        for page in sorted((ROOT / "plugin").rglob("*"))
+        if page.is_file() and not {"__pycache__", "node_modules", ".DS_Store"} & set(page.parts)
         for line in page.read_text(encoding="utf-8").split("## What was observed")[0].splitlines()
         if "# defaults: " not in line
         for match in named.finditer(line)

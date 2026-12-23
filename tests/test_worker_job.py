@@ -49,7 +49,7 @@ def test_a_claude_job_starts_claude_with_exactly_these_flags(
         "--json-schema": json.dumps(SCHEMA),
         "--no-session-persistence": None,
         "--permission-prompts": "none",
-        "--max-turns": "12",
+        "--max-turns": "20",
         "--setting-sources": "project",
         "--strict-mcp-config": None,
         "--mcp-config": '{"mcpServers":{}}',
@@ -153,7 +153,7 @@ def test_a_job_without_a_timeout_gives_agy_ten_minutes(rig: WorkerRig) -> None:
     assert options(rig.calls()[0]["argv"])["--print-timeout"] == "600s"
 
 
-def test_every_cli_runs_in_the_jobs_cwd_with_the_callers_environment_and_no_hindsight_hooks(
+def test_every_cli_runs_in_the_jobs_cwd_marked_as_a_worker_with_no_hindsight_hooks(
     rig: WorkerRig,
 ) -> None:
     rig.run(rig.job(), claude_result())
@@ -162,7 +162,11 @@ def test_every_cli_runs_in_the_jobs_cwd_with_the_callers_environment_and_no_hind
     assert (claude["cwd"], agy["cwd"]) == (str(rig.workspace), str(rig.workspace))
     assert usage["argv"] == ["usage", "--output-format", "json"]
     for call in (claude, usage, agy):
-        assert call["env"] == {"HINDSIGHT_DISABLE_HOOKS": "1", "RIG_MARK": "inherited"}
+        assert call["env"] == {
+            "HINDSIGHT_DISABLE_HOOKS": "1",
+            "HSTACK_WORKER": "1",
+            "RIG_MARK": "inherited",
+        }
 
 
 def test_claude_reads_the_brief_on_stdin_and_agy_as_an_argument(rig: WorkerRig) -> None:
