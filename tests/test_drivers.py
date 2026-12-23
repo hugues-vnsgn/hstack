@@ -1060,6 +1060,27 @@ def test_claude_review_fail_carries_its_findings(tmp_path: Path, claude: Stub, h
     assert result.findings == (VerifierFinding("blocking", "src/a.ts", "bug", 12),)
 
 
+@pytest.mark.parametrize(
+    ("fields", "cost"),
+    [
+        ({"structured_output": PASS}, 0.42),
+        ({"structured_output": FAIL}, 0.42),
+        ({"structured_output": "PASS"}, 0.42),
+        ({"structured_output": PASS, "total_cost_usd": None}, None),
+        ({"structured_output": PASS, "total_cost_usd": "0.42"}, None),
+        ({"structured_output": PASS, "total_cost_usd": float("nan")}, None),
+        ({"structured_output": PASS, "total_cost_usd": -0.5}, None),
+        ({"structured_output": PASS, "total_cost_usd": 10**400}, None),
+        ({"structured_output": PASS, "total_cost_usd": 0}, 0.0),
+    ],
+)
+def test_claude_review_reports_its_cost_and_drops_a_bad_one(
+    tmp_path: Path, claude: Stub, home: Path, fields: dict[str, Any], cost: float | None
+) -> None:
+    claude.set(run={"stdout": _claude_json(**fields)})
+    assert _claude_review(tmp_path, claude, home).cost_usd == cost
+
+
 def test_claude_review_keeps_a_verdict_given_after_a_denied_read(
     tmp_path: Path, claude: Stub, home: Path
 ) -> None:
@@ -1166,7 +1187,7 @@ def test_agy_stream_verdicts_are_done(
     )
     result = _run_agy(tmp_path, agy, home)
     assert (result.status, result.verdict, result.findings) == ("done", verdict, findings)
-    assert result.session_id == "conv-9"
+    assert (result.session_id, result.cost_usd) == ("conv-9", None)
     saved = json.loads((tmp_path / "review" / "result.json").read_text())
     assert saved["verdict"] == verdict
     assert json.loads((tmp_path / "review" / "quota.json").read_text())["check"] == "ok"

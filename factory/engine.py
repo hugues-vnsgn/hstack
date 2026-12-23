@@ -2352,7 +2352,7 @@ def _attempt(
                 head_sha=outcome.head_sha,
                 status=result.status if result.status != "running" else "failed",
                 verdict=outcome.verdict,
-                cost_usd=result.cost_usd if isinstance(result, BuilderResult) else None,
+                cost_usd=result.cost_usd,
                 duration_s=max(0.0, result.duration_s),
                 finished_at=utc_now(),
             )
