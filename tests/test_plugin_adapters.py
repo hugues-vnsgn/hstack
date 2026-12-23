@@ -1,5 +1,6 @@
 """Keep plugin/adapters/ small, undated and answered for every host."""
 
+import json
 import re
 from pathlib import Path
 
@@ -9,6 +10,8 @@ ADAPTERS = Path(__file__).resolve().parent.parent / "plugin/adapters"
 HOST = ADAPTERS / "host.md"
 WORKERS = ADAPTERS / "workers.md"
 ORCA = ADAPTERS / "hosts/orca.md"
+PLUGIN = ADAPTERS.parent
+MANIFEST = PLUGIN / ".claude-plugin/plugin.json"
 PANE = "In an Orca pane"
 HOSTS = ["Claude Code", "Codex", "Cursor", "Antigravity"]
 
@@ -92,3 +95,20 @@ def test_the_tool_table_answers_every_host_in_every_row() -> None:
         for host in hosts:
             answer = r"(Native|Substitute|Skip)\b"
             assert re.match(answer, row[host]), f"{row[feature]}, {host}: {row[host]!r}"
+
+
+def test_a_codex_command_names_a_skill_as_codex_does() -> None:
+    """Codex starts a plugin's skill only on its exact `<plugin>:<skill>` name.
+
+    https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/ext/skills/src/loader/namespace.rs
+    """
+    plugin = json.loads(MANIFEST.read_text(encoding="utf-8"))["name"]
+    names = "|".join(path.parent.name for path in PLUGIN.glob("skills/*/SKILL.md"))
+    pages = {page: page.read_text(encoding="utf-8") for page in PLUGIN.rglob("*.md")}
+    short = {
+        page.relative_to(PLUGIN).as_posix(): re.findall(rf"`\$(?:{names})`", text)
+        for page, text in pages.items()
+    }
+    assert {name: found for name, found in short.items() if found} == {}
+    for page in (WORKERS, ORCA):
+        assert f"`${plugin}:hugues-mode`" in pages[page]

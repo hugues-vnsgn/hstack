@@ -11,19 +11,19 @@ Run `[ -n "${ORCA_TERMINAL_HANDLE-}${ORCA_PANE_KEY-}${ORCA_TAB_ID-}" ]`.
 
 ## Write the brief
 
-Give every worker, general-purpose ones included:
+Give every worker:
 
-1. A first line that says `Read <path>/worker.md before anything else.`, where `<path>` is the absolute path of `<plugin>/skills/hugues-mode`. Only the mobile regression worker goes without it, because [mobile workflows](../skills/hugues-mode/references/mobile-workflows.md) closes its reading list.
-2. Absolute paths to the mode's SKILL.md, the skills folder, [host.md](host.md), the models file you read, and mobile workflows when it applies.
+1. Except for the mobile regression worker, a first line that says `Read <path>/worker.md before anything else.`, where `<path>` is the absolute path of `<plugin>/skills/hugues-mode`.
+2. Absolute paths to the mode's SKILL.md, the skills folder, [host.md](host.md), the models file you read, and [mobile workflows](../skills/hugues-mode/references/mobile-workflows.md) when it applies.
 3. The exact base and head, the scope it may write, the check that proves success, and where evidence goes.
 4. The absolute path of each language skill its files need, and the SQL skill's safety line.
 
 Also:
 
 - On Claude Code, a subagent's Write tool can refuse a report file. Ask for findings in its final message and write it yourself.
-- Only a worker that may write to the evidence store keeps a `checklist.md`, on Claude Code through its shell. If it kept one, [worker.md](../skills/hugues-mode/worker.md)'s `check_records.py` command must pass on its folder before you accept its work.
+- Only a worker that may write to the evidence store keeps a `checklist.md`. If it kept one, [worker.md](../skills/hugues-mode/worker.md)'s `check_records.py` command must pass on its folder before you accept its work.
 - You write every `verdict-<n>.md` from the reviewer's answer.
-- On Codex, a `hugues-agent` selects the mode in the catalog and reads the whole SKILL.md.
+- On Codex, tell a `hugues-agent` to read [Codex](../skills/hugues-mode/references/host-notes.md#codex), then the mode, and to report the mode's path, line count and `##` headings. Until they match the SKILL.md you named, count no step as done. A prompt typed into Codex starts with `$hstack:hugues-mode`.
 - A general-purpose worker gets source, adapter and fixture paths. Tell it to read the mode's SKILL.md as reference, never to run it.
 - Outside an Orca bot chat, make each checkout with `git worktree add`, and after a verdict `git worktree remove` the reviewer's, without `--force`.
 - If the host cannot give a phase the isolation or parallelism it needs, mark it blocked.
@@ -35,8 +35,6 @@ Also:
 | `hugues-agent` | `subagent_type: "hstack:hugues-agent"` | A fresh worker that follows `<plugin>/agents/hugues-agent.md` |
 | `hugues-comment-sicko` | `subagent_type: "hstack:hugues-comment-sicko"` | A fresh worker that follows `<plugin>/agents/hugues-comment-sicko.md`, never a generic one |
 | A skill's own worker | The type that the skill names | A fresh worker with the skill's prompt |
-
-For the other hosts, see [cursor.md](hosts/cursor.md) and [antigravity.md](hosts/antigravity.md).
 
 - Never replace a skill's own worker with `hugues-agent`. Fill the placeholders in its prompt file. Keep its read-only setting, model, worker count, order and isolation.
 - Agent mode gives a worker the host's tools, but no permission to write to or query outside sources. Report a missing tool as a gap.
