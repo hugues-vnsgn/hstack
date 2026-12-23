@@ -15,6 +15,7 @@ from factory.engine import (
     resume_run,
     run_work_item,
 )
+from factory.private_paths import hide_private_paths
 from factory.safe_output import SafeOutputError, verify_publish_preconditions
 from factory.types import (
     AllowedBaseFailure,
@@ -109,6 +110,39 @@ ALLOWED = [
     "$HOME",
     r"C:\temp\foo",
     "either/or, 1/2, a / b",
+]
+
+AFTER_A_TAG_OR_AN_AT = [
+    ("<code>/Users/someone/private/spec.md</code>", "<code>[path]</code>"),
+    ("<br>/Users/someone/x", "<br>[path]"),
+    ("<BR>/Users/someone/x", "<BR>[path]"),
+    ("<br/>/Users/someone/x", "<br/>[path]"),
+    ("</p>/tmp/probe", "</p>[path]"),
+    ('<a href="x">/tmp/probe</a>', '<a href="x">[path]</a>'),
+    ("<li>/tmp/probe, <b>new</b>", "<li>[path], <b>new</b>"),
+    ("<file>/tmp/probe</file>", "<file>[path]</file>"),
+    ("<Path>/Users/other/x and more</path>", "<Path>[path] and more</path>"),
+    ("<path>/home/someone/x", "<path>[path]"),
+    ("@/Users/other/private/spec.md", "@[path]"),
+    ("@~/notes/x", "@[path]"),
+    ("@/tmp/probe", "@[path]"),
+    ("@/home/someone/x", "@[path]"),
+    ("@file:///home/other/x", "@[path]"),
+    ("x@/tmp/probe", "x@[path]"),
+]
+
+PLACEHOLDER_OR_ALIAS = [
+    "<repo>/tmp/x",
+    "<repo>/home/page and <repo>/Users/List.tsx",
+    "<repo>/tmp/x or <code>src/x</code>",
+    "<code><repo>/tmp/x</code>",
+    "<code>/homepage</code>",
+    "@/home/page",
+    "@/home/someone-else",
+    "@/root/layout",
+    "@/users/list",
+    "@/Users",
+    "@scope/tmp/x",
 ]
 
 
@@ -221,6 +255,24 @@ def test_ingest_refuses_a_private_path_in_the_title_or_the_first_paragraph(
 def test_intake_refuses_every_private_path_and_no_other_text(rig: Rig) -> None:
     assert [text for text in PRIVATE if ingest(rig, body=f"See {text}\n") == 0] == []
     assert [text for text in ALLOWED if ingest(rig, body=f"See {text}\n") != 0] == []
+
+
+def test_a_private_path_after_a_tag_or_an_at_sign_is_hidden(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HOME", "/home/someone")
+    texts = [text for text, _ in AFTER_A_TAG_OR_AN_AT]
+    assert [hide_private_paths(text) for text in texts] == [
+        hidden for _, hidden in AFTER_A_TAG_OR_AN_AT
+    ]
+
+
+def test_a_path_after_a_placeholder_or_an_import_alias_stays(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HOME", "/home/someone")
+    texts = PLACEHOLDER_OR_ALIAS
+    assert [hide_private_paths(text) for text in texts] == texts
 
 
 def test_resume_refuses_an_accepted_spec_that_now_holds_a_private_path(
