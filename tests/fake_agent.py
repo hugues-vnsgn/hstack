@@ -14,7 +14,10 @@ def record(root: Path, name: str, args: list[str], stdin: str) -> None:
         "pid": os.getpid(),
         "cwd": os.getcwd(),
         "stdin": stdin,
-        "env": {key: os.environ.get(key) for key in ("HINDSIGHT_DISABLE_HOOKS", "RIG_MARK")},
+        "env": {
+            key: os.environ.get(key)
+            for key in ("HINDSIGHT_DISABLE_HOOKS", "HSTACK_WORKER", "RIG_MARK")
+        },
     }
     with (root / "calls.jsonl").open("a", encoding="utf-8") as log:
         log.write(json.dumps(entry) + "\n")

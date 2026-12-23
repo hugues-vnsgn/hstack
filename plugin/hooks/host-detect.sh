@@ -32,6 +32,9 @@
 # strictly: only `injectSteps` adds context there, and Claude's `hookSpecificOutput`
 # would add nothing. The script stays POSIX sh, because `sh` is what that command
 # names.
+#
+# worker.py sets HSTACK_WORKER in every CLI it starts. That worker starts no agents,
+# so it gets no Orca page. A worker started another way looks like a lead here.
 set -u
 
 host="${1:-claude}"
@@ -48,7 +51,9 @@ if [ -z "$plugin_root" ]; then
 fi
 
 place=""
-if [ -n "${ORCA_TERMINAL_HANDLE:-}" ] || [ -n "${ORCA_PANE_KEY:-}" ] || [ -n "${ORCA_TAB_ID:-}" ]; then
+if [ -n "${HSTACK_WORKER:-}" ]; then
+    :
+elif [ -n "${ORCA_TERMINAL_HANDLE:-}" ] || [ -n "${ORCA_PANE_KEY:-}" ] || [ -n "${ORCA_TAB_ID:-}" ]; then
     place="an Orca pane"
     section="In an Orca pane"
 elif [ -n "${ORCA_BOT_TOOLS_TOKEN:-}" ]; then

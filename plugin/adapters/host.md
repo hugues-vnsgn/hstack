@@ -120,6 +120,6 @@ Read the whole file, again after compaction if still needed, and only when its r
 | Arm a loop or a run that ticks | [Playbook rereads](../skills/hugues-mode/references/host-notes.md#playbook-rereads) |
 | Find, create or update a project's skill | [Project skill paths](../skills/hugues-mode/references/host-notes.md#project-skill-paths) |
 | Read past chats, or set up a personal mode, bot, webhook or server | [Scoped history](../skills/hugues-mode/references/host-notes.md#scoped-history) |
-| Author a skill, commit, review, prepare a PR, or triage or report on a review bot | [Publication](../skills/hugues-mode/references/host-notes.md#publication) |
+| Author a skill, prepare a PR, or triage or report on a review bot | [Publication](../skills/hugues-mode/references/host-notes.md#publication) |
 
 To touch a file is to read or edit it. No host loads a language skill for you. Each fresh worker reads it before its first source read. It chooses no playbook and grants no permission.
