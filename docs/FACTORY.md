@@ -390,7 +390,7 @@ Only `BLOCKED_BUILDER_QUOTA` and `BLOCKED_VERIFIER_UNAVAILABLE` have a way out. 
 
 Only the owner runs `hstack override-verifier`. A builder or coding agent never runs it.
 
-- **Observed.** On 2026-12-21, `hstack status` printed each `next` line above for a run seeded in each of the eight states on a scratch hStack home, and `hstack resume` refused each of the six final states. Tests seed a run in each state, check its `next` line through `hstack status`, and check that `hstack resume` refuses each final state. On 2026-12-22, on a copy of a real ledger, `hstack close` ended a `VERIFIED` run and the run left the board. A second `hstack close` and a later `hstack publish` were both refused.
+- **Observed.** On 2026-12-21, `hstack status` printed each `next` line above for a run seeded in each of the eight states on a scratch hStack home, and `hstack resume` refused each of the six final states. The lines of `BLOCKED_BASELINE` and `BLOCKED_CIRCUIT_BREAKER` have named the holdout set only since 2026-12-24. Tests seed a run in each state, check its `next` line through `hstack status`, and check that `hstack resume` refuses each final state. On 2026-12-22, on a copy of a real ledger, `hstack close` ended a `VERIFIED` run and the run left the board. A second `hstack close` and a later `hstack publish` were both refused.
 - **Unobserved.** These `next` lines on a run that a live pipeline blocked, and `hstack close` on a run whose engine died during live work.
 
 ### A rule the verifier could not check
