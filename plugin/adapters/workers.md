@@ -23,7 +23,7 @@ Also:
 - On Claude Code, a subagent's Write tool can refuse a report file. Ask for findings in its final message and write it yourself.
 - Only a worker that may write to the evidence store keeps a `checklist.md`. If it kept one, [worker.md](../skills/hugues-mode/worker.md)'s `check_records.py` command must pass on its folder before you accept its work.
 - You write every `verdict-<n>.md` from the reviewer's answer.
-- On Codex, tell a `hugues-agent` to read [Codex](../skills/hugues-mode/references/host-notes.md#codex), then the mode, and to report the mode's path, line count and `##` headings. Until they match the SKILL.md you named, count no step as done. A prompt typed into Codex starts with `$hstack:hugues-mode`. Not yet seen.
+- On Codex, tell a `hugues-agent` to read [codex.md](hosts/codex.md), then the mode, and to report the mode's path, line count and `##` headings. Until they match the SKILL.md you named, count no step as done. A prompt typed into Codex starts with `$hstack:hugues-mode`. Not yet seen.
 - A general-purpose worker gets source, adapter and fixture paths. Unless its reading list is closed, have it read the mode's SKILL.md as reference, never run it.
 - Outside an Orca bot chat, make each checkout with `git worktree add`, and after a verdict `git worktree remove` the reviewer's, without `--force`.
 - If the host cannot give a phase the isolation or parallelism it needs, mark it blocked.

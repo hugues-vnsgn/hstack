@@ -9,7 +9,7 @@ Read this page once per session, and again after compaction. "Read the host cont
 | Claude Code | No host page |
 | Cursor | [cursor.md](hosts/cursor.md), before any other tool call |
 | Google Antigravity | [antigravity.md](hosts/antigravity.md), before any other tool call |
-| Codex | [Codex](../skills/hugues-mode/references/host-notes.md#codex), before any other command |
+| Codex | [codex.md](hosts/codex.md), before any other command |
 | Orca pane | Your section of [orca.md](hosts/orca.md), before your first dispatch |
 | Orca bot chat | Your section of [orca.md](hosts/orca.md), before any other tool call |
 
