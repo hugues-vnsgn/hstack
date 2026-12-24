@@ -1,6 +1,6 @@
 ---
 name: make-bot-ui
-description: "Use when building a custom UI (page, dashboard, buttons) that should wake a Grok Bot over a webhook, when the user must provide a webhook sender key, or when exposing that UI on Tailscale."
+description: "Use when building a custom UI (page, dashboard, buttons) that should wake a Grok Bot over a webhook, when the user must provide a webhook sender key, or when exposing that UI on Tailscale. Needs a host with webhook routines."
 disable-model-invocation: true
 ---
 
@@ -8,6 +8,8 @@ disable-model-invocation: true
 
 Before tools, read [host contract](../../adapters/host.md) in full, then apply.
 The host contract governs how this skill reaches any sibling dependency.
+
+**Check the host before anything else.** These steps need a host whose tools include `update_state` for routines and `SendToUser` for secret cards. If one of them is missing, say which one and stop. Build no page, start no server and set up no Tailscale, because the buttons would wake nothing.
 
 # How to make a bot UI
 

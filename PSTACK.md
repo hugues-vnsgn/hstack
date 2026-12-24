@@ -53,6 +53,7 @@ Do this when the owner says "check pstack", and before each skills release.
 | Any | The exception to the live lane, and what counts as wording-only, in its `autopilot-full` playbook | My way | A PR that only touches docs has nothing to run live, so it never got a clean verdict. A rephrased instruction changes what an agent does, so it still gets a verifier. |
 | Any | `is_background: true` in the header of its `hugues-agent` | My way | Left out. hStack had carried it over as `background: true`, and with that Claude Code ignores `run_in_background: false`, so a one-shot run could not wait for the worker. Every call says which one it wants. |
 | Any | In `hugues-mode`, the line on reproducing a bug or proving a change, which replaces "Shipping UI / IDE / CLI", and the sentence on a step that names another agent type | My way | The mode must work for any language and stack. A service, library or job had no rule for how to prove a change. |
+| Any | The check of the host at the start of `make-bot-ui`, and the last sentence of its description | My way | Only a host with webhook routines can finish the steps. On the others, an agent could build a page whose buttons wake nothing. |
 | Any | Cursor automations (`automations/`) | Skip | They only work in Cursor. |
 | Any | README, guide, harness pages, manifests and logo | Skip | hStack has its own README, manifests, host pages and help skill. |
 | Any | `worktree-audit.sh` | Skip | The worktree cleanup playbook has hStack's own checks. |
