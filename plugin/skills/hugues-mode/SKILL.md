@@ -88,7 +88,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 ## Subagents
 
-**Put the language skills in the brief.** When a worker will read or edit source, give it the absolute path of every skill that the [host contract](../../adapters/host.md#read-before-you-act) names for those files, and tell it to read each in full before its first source read. If the table has no row for a language or framework, tell the worker to follow the project's own conventions and nearby code, and go on.
+**Put the language skills in the brief.** When a worker will read or edit source, give it the absolute path of every skill that the [reading table](../../adapters/reads.md) names for those files, and tell it to read each in full before its first source read. If the table has no row for a language or framework, tell the worker to follow the project's own conventions and nearby code, and go on.
 
 **Use `subagent_type: "hugues-agent"` for any subagent you spawn directly inside a playbook step.** The chat that receives `/hugues-mode` runs the playbook itself, so never spawn a `hugues-agent` to run it. When the step or a routed skill names another type, use that one, as **swarm** and step 5 of [Bug fix](playbooks/bug-fix.md) do.
 
@@ -120,5 +120,5 @@ Large, cross-cutting, or unattended work, a read-only audit against a checklist,
 Investigation, Bug fix, Perf issue, Hillclimb, Runtime forensics, Trace forensics, Feature, Refactoring, Prototype, Visual parity, Authoring a skill, Eval, Babysit, Shipping, Factory run, Autonomous run, Autopilot-full, Autopilot-stack, Session pickup, Pause safely, Multi-phase plan, Worktree cleanup, Opening a PR.
 
 - **Factory route.** At intake, before you write any code, route a task to Factory run when it is one change that lands alone, a builder with no shell can make it, and its repo has `~/.hstack/repos/<repo_id>.toml`.
-- **Mobile routes.** `playbooks/build-doctor.md` (build or toolchain diagnosis), `playbooks/mobile-proof.md` (proof with an existing recipe), `playbooks/kmp-bridge-change.md` (shared KMP boundary) and `playbooks/cmp-two-target-change.md` (CMP rendering). The [mobile workflows adapter](references/mobile-workflows.md) says how one is chosen and keeps authority, and [mobile applicability](../../adapters/host.md#mobile-applicability) still gates loading it.
+- **Mobile routes.** `playbooks/build-doctor.md` (build or toolchain diagnosis), `playbooks/mobile-proof.md` (proof with an existing recipe), `playbooks/kmp-bridge-change.md` (shared KMP boundary) and `playbooks/cmp-two-target-change.md` (CMP rendering). The [mobile workflows adapter](references/mobile-workflows.md) says how one is chosen and keeps authority, and [mobile applicability](../../adapters/reads.md) still gates loading it.
 - **UI route.** For UI motion, gestures, variants or worst-case states on any platform, read the [UI adapter](references/ui.md) inside the selected playbook. It adds no playbook, phase or gate.

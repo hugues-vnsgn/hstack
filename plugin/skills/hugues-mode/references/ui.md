@@ -10,7 +10,7 @@ gates and proof, and this page adds no phase, gate or authority.
 Apply this page only when the change or the review touches how UI moves, how it
 answers touch, pointer or keyboard input, or how it looks outside its happy
 path. For all other work, do not load it. Native mobile work still follows
-[mobile applicability](../../../adapters/host.md#mobile-applicability). This page adds references to
+[mobile applicability](../../../adapters/reads.md). This page adds references to
 that route and replaces nothing in it.
 
 It also applies when a Prototype run compares directions for one piece of UI,
@@ -27,7 +27,7 @@ still needs observed proof on both hosts.
 Read [UI motion](ui-motion.md) first for any
 motion or gesture need. Then read only the rows the platform and the phase need.
 Load a Swift or Kotlin reference after its baseline, through
-[the host contract's language rows](../../../adapters/host.md#read-before-you-act).
+[the language rows](../../../adapters/reads.md).
 
 | Need | Read |
 | --- | --- |

@@ -10,6 +10,7 @@ ADAPTERS = Path(__file__).resolve().parent.parent / "plugin/adapters"
 HOST = ADAPTERS / "host.md"
 WORKERS = ADAPTERS / "workers.md"
 PATHS = ADAPTERS / "paths.md"
+READS = ADAPTERS / "reads.md"
 CODEX = ADAPTERS / "hosts/codex.md"
 CURSOR = ADAPTERS / "hosts/cursor.md"
 ORCA = ADAPTERS / "hosts/orca.md"
@@ -59,6 +60,13 @@ def sections(page: Path) -> dict[str, str]:
     return {"": parts[0], **dict(zip(parts[1::2], parts[2::2], strict=True))}
 
 
+def reads() -> dict[str, str]:
+    """The table of reads.md: what each row links, by what the agent is about to do."""
+    rows = [line for line in READS.read_text(encoding="utf-8").splitlines() if line[:1] == "|"]
+    cells = [[cell.strip() for cell in row.strip("|").split("|")] for row in rows[2:]]
+    return {before: read for before, read in cells}
+
+
 def tool_table(page: Path) -> list[dict[str, str]]:
     lines = [line for line in sections(page)["Tools"].splitlines() if line.startswith("|")]
     header, _, *rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in lines]
@@ -93,6 +101,7 @@ def test_the_folder_holds_only_these_files() -> None:
     assert found == {
         "host.md",
         "paths.md",
+        "reads.md",
         "workers.md",
         "worker.py",
         "hosts/antigravity.md",
@@ -105,7 +114,8 @@ def test_the_folder_holds_only_these_files() -> None:
 @pytest.mark.parametrize(
     ("page", "limit"),
     [
-        ("host.md", 1200),
+        ("host.md", 950),
+        ("reads.md", 275),
         ("paths.md", 200),
         ("workers.md", 1350),
         ("hosts/antigravity.md", 1000),
@@ -130,7 +140,7 @@ def test_the_orca_page_stays_inside_the_limits_that_claude_and_antigravity_docum
 def test_a_session_in_an_orca_pane_reads_little_before_its_first_dispatch() -> None:
     orca = sections(ORCA)
     assert words(orca[PANE]) <= 1000
-    pages = [HOST.read_text(encoding="utf-8"), WORKERS.read_text(encoding="utf-8")]
+    pages = [page.read_text(encoding="utf-8") for page in (HOST, READS, WORKERS)]
     assert sum(map(words, [*pages, orca[""], orca[PANE]])) <= 3650
 
 
@@ -232,9 +242,9 @@ def test_a_script_or_record_rule_lives_on_the_paths_page_and_the_contract_points
     root = host["Plugin root and bundled scripts"]
     assert "`<plugin>` is the folder that holds `skills/`" in root
     assert "`~/hstack-evidence/<date>-<task>/`" in host["Evidence store"]
-    rows = [line for line in host["Read before you act"].splitlines() if line.startswith("|")]
     for anchor in ("bundled-scripts", "records"):
-        assert len([row for row in rows if f"(paths.md#{anchor})" in row]) == 1, anchor
+        links = [read for read in reads().values() if f"(paths.md#{anchor})" in read]
+        assert len(links) == 1, anchor
 
     paths = sections(PATHS)
     scripts = [line for line in paths["Bundled scripts"].splitlines() if line.startswith("| `")]
@@ -250,6 +260,51 @@ def test_a_script_or_record_rule_lives_on_the_paths_page_and_the_contract_points
     for header in ("Verdict:", "Commit:", "Builder:", "Reviewer:", "hStack:"):
         assert f"`{header}`" in paths["Records"], header
         assert header not in contract, header
+
+
+def test_the_contract_sends_every_session_to_the_reading_table_and_keeps_none_of_it() -> None:
+    """Nearly every skill hits a row, so a pointer with a condition would be skipped."""
+    opening = sections(HOST)[""]
+    assert "[reads.md](reads.md) in every session" in opening
+    assert opening.index("(reads.md)") < opening.index("| You run in |")
+    contract = HOST.read_text(encoding="utf-8")
+    assert not {"Read before you act", "Mobile applicability"} & set(sections(HOST))
+    assert "-best-practices" not in contract
+    assert "mobile-workflows.md" not in contract
+
+
+def test_the_reading_table_has_a_row_for_every_page_that_a_step_needs_first() -> None:
+    table = reads()
+    skills, mode = "../skills", "../skills/hugues-mode/references"
+    languages = ("swift", "kotlin", "typescript", "rust", "sql")
+    notes = ("playbook-rereads", "project-skill-paths", "scoped-history", "publication")
+    for link in (
+        "workers.md",
+        "paths.md#bundled-scripts",
+        "paths.md#records",
+        *(f"{skills}/{language}-best-practices/SKILL.md" for language in languages),
+        f"{mode}/native-execution.md",
+        f"{mode}/mobile-workflows.md",
+        *(f"{mode}/host-notes.md#{note}" for note in notes),
+    ):
+        assert len([read for read in table.values() if f"({link})" in read]) == 1, link
+    [mobile] = [before for before, read in table.items() if "/mobile-workflows.md)" in read]
+    assert "explicitly selected" in mobile
+    for target in ("Swift/iOS", "Kotlin/Android", "KMP", "CMP"):
+        assert target in mobile, target
+    text = READS.read_text(encoding="utf-8")
+    assert "Load mobile guidance for no other task." in text
+    assert "are mandatory" in text
+
+
+def test_no_file_links_a_section_that_left_the_contract() -> None:
+    gone = re.compile(rb"host\.md#(?:read-before-you-act|mobile-applicability)")
+    found = [
+        path.relative_to(PLUGIN).as_posix()
+        for path in sorted(PLUGIN.rglob("*"))
+        if path.is_file() and "node_modules" not in path.parts and gone.search(path.read_bytes())
+    ]
+    assert found == [], "link adapters/reads.md"
 
 
 def test_every_host_page_is_in_the_hosts_folder() -> None:

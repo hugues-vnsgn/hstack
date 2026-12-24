@@ -62,7 +62,7 @@ Don't promise that the mode stays on every turn. hStack documents no host settin
 
 ## Work on a mobile app
 
-For an explicit Swift/iOS, Kotlin/Android, KMP, or CMP task, `/hugues-mode` applies [mobile applicability](../../adapters/host.md#mobile-applicability) first, picks a core playbook from the intent, and adds a mobile route when one fits. Intent comes before domain. Mentioning Swift or Kotlin grants no permission to edit, build, or run the app, so the prompt says what the agent may do and in which checkout. [Mobile workflows](../hugues-mode/references/mobile-workflows.md) owns the routing.
+For an explicit Swift/iOS, Kotlin/Android, KMP, or CMP task, `/hugues-mode` applies [mobile applicability](../../adapters/reads.md) first, picks a core playbook from the intent, and adds a mobile route when one fits. Intent comes before domain. Mentioning Swift or Kotlin grants no permission to edit, build, or run the app, so the prompt says what the agent may do and in which checkout. [Mobile workflows](../hugues-mode/references/mobile-workflows.md) owns the routing.
 
 | The user wants to | Route |
 |---|---|

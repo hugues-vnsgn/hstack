@@ -32,7 +32,7 @@ route. Add applicable target proof as a phase in that designed workflow.
 
 ## Language, review and diagnosis guidance
 
-Before reading or editing Swift or Kotlin source, apply [the host contract's language rows](../../../adapters/host.md#read-before-you-act).
+Before reading or editing Swift or Kotlin source, apply [the language rows](../../../adapters/reads.md).
 The bundled baselines and their conditional references supply essential guidance.
 Personal expert skills are optional supplements, reached through native controls.
 The consumer's required verification recipe remains required.

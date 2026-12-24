@@ -1,8 +1,6 @@
 # Host contract
 
-hStack's skills use Cursor's tool names. This page maps them to your host.
-
-Read this page once per session, and again after compaction. "Read the host contract" in a skill means that read. Then read each page that fits:
+Read this page once per session, and again after compaction. "Read the host contract" in a skill means that read. Then read [reads.md](reads.md) in every session, and each page that fits:
 
 | You run in | Read |
 |---|---|
@@ -19,10 +17,6 @@ Read this page once per session, and again after compaction. "Read the host cont
 - Nothing here grants permission. The user decides on installs, credentials, system settings, sends outside the run, pushes, PRs, merges and releases. Other reversible work in the task follows the mode's [Autonomy](../skills/hugues-mode/SKILL.md#autonomy).
 - Do not scan user settings.
 - Follow the project's own PR policy.
-
-## Mobile applicability
-
-Load mobile guidance only for an explicitly selected mobile task: Swift/iOS, Kotlin/Android, KMP or CMP. Then read [mobile workflows](../skills/hugues-mode/references/mobile-workflows.md) in full before you choose a route or start a phase. Its authority, routing, regression, arena, target-proof and verification-skill requirements are mandatory.
 
 ## Reach a skill
 
@@ -92,25 +86,3 @@ Native: the host has it. Substitute: use what the list names. Skip: write the [s
 A skill's "agent store" is this folder. Use the one the operator named or the program already recorded, else `~/hstack-evidence/<date>-<task>/`.
 
 - Resolve it once to an absolute path. Put it in briefs, helpers and pickup notes. On resume, keep it ([Codex exception](hosts/codex.md)).
-
-## Read before you act
-
-Read the whole file, again after compaction if still needed, and only when its row applies.
-
-| Before you | Read |
-|---|---|
-| Start a worker, work as one, pick a role's model or run setup-hstack | [workers.md](workers.md) |
-| Run a bundled script, such as `watch-pr`, `log.sh` or `check_records.py` | [Bundled scripts](paths.md#bundled-scripts) |
-| Write a checklist, a verdict, a plan, a log or other state | [Records](paths.md#records) |
-| Touch `.swift` | [Swift](../skills/swift-best-practices/SKILL.md) |
-| Touch `.kt` or `.kts` | [Kotlin](../skills/kotlin-best-practices/SKILL.md) |
-| Touch `.ts` or `.tsx` | [TypeScript](../skills/typescript-best-practices/SKILL.md), then [type system discipline](../skills/principle-type-system-discipline/SKILL.md) |
-| Touch `.rs` or `Cargo.toml` | [Rust](../skills/rust-best-practices/SKILL.md) |
-| Touch SQL, a migration, a schema file, an ORM model or an app query, or design a table, column, index or constraint | [SQL](../skills/sql-best-practices/SKILL.md) |
-| Run `xcodebuild`, `swift build`, `swift test`, or Gradle in an Android, KMP or CMP project, not plain JVM or server Gradle | [Native execution](../skills/hugues-mode/references/native-execution.md) |
-| Arm a loop or a run that ticks | [Playbook rereads](../skills/hugues-mode/references/host-notes.md#playbook-rereads) |
-| Find, create or update a project's skill | [Project skill paths](../skills/hugues-mode/references/host-notes.md#project-skill-paths) |
-| Read past chats or any transcript, or set up a personal mode, bot, webhook or server | [Scoped history](../skills/hugues-mode/references/host-notes.md#scoped-history) |
-| Author a skill, prepare a PR, or triage or report on a review bot | [Publication](../skills/hugues-mode/references/host-notes.md#publication) |
-
-To touch a file is to read or edit it. No host loads a language skill for you. The skill chooses no playbook and grants no permission.

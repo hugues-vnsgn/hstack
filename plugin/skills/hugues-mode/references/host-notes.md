@@ -1,6 +1,6 @@
 # Host notes
 
-Rules that few tasks need. [host.md](../../../adapters/host.md#read-before-you-act) says when to read each section. For Bun helper setup, [paths.md](../../../adapters/paths.md#bundled-scripts) does. `<plugin>` is the loaded plugin root, as host.md defines it.
+Rules that few tasks need. [reads.md](../../../adapters/reads.md) says when to read each section. For Bun helper setup, [paths.md](../../../adapters/paths.md#bundled-scripts) does. `<plugin>` is the loaded plugin root, as host.md defines it.
 
 ## Bun helper setup
 
