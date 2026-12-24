@@ -36,13 +36,31 @@ Now at `plugin/skills/hugues-mode/references/native-execution.md`.
 
 ### Gradle and ADB
 
-- Gradle connected tests such as `connectedDebugAndroidTest` remain an
-  unobserved gap on this machine. The UTP host component
-  `android-test-plugin-host-additional-test-output` is missing. The direct ADB
-  instrumentation observation does not establish that the Gradle connected path
-  works.
+- Observed 2026-12-05: `connectedDebugAndroidTest` ran on an Android emulator
+  through the helper in a private app, 8 times. Five runs passed and three
+  failed: one on an assertion, one on an exception and one on a crash of the test
+  run. The helper reported each with its counts. Before that date, the missing UTP host
+  component `android-test-plugin-host-additional-test-output` had kept it from
+  running here.
 - Ignored `-3` and assumption-failure `-4` bundles are covered by constructed
   parser tests. An on-device `@Ignore` run remains unobserved.
+
+### Mobile work on real apps
+
+Seen from November to December 2026 in private apps, unless a cell says
+"fixture". A fixture is a small app with a planted defect, from 2026-10-19.
+
+| Work | Claude Code | Codex |
+|---|---|---|
+| Swift/iOS | Real app. The new test failed, then passed through the helper, and the app ran in the simulator. | Fixture only, not verified |
+| Kotlin/Android | Real app. Connected tests failed, then 24 of 24 passed on an emulator. | Fixture verified |
+| KMP | Real app. Shared tests failed, then passed on Android and iOS, and both apps ran. | Fixture verified |
+| CMP | Real app. Both apps ran. The new test first failed to compile, which is weaker than a failed assertion. | Fixture verified |
+| SwiftPM | Fixture verified | Fixture only, not verified |
+
+Unobserved: a Codex session that takes a real mobile app from a bug to a proof on
+a device, emulator or simulator, connected Android tests on a physical device,
+and SwiftPM work in a real package on either host.
 
 ## host.md
 
@@ -154,10 +172,11 @@ The chief's 2026-10-20 observation confirmed writes under the added worktree roo
 Read from the files on one Mac on 2026-12-23, by path, field name and folder only.
 
 - Claude Code 2.1.356: the folder name matched the first `cwd` in the file for all 45 chats of this repository and its worktrees that recorded one. A running session found its own file through `CLAUDE_CODE_SESSION_ID`, and its subagents beside it.
-- Codex (0.177.4 installed): 1,021 plain files and 1,733 compressed ones make 1,929 sessions, and 908 of these exist only compressed. Every plain file starts with a `session_meta` line that holds `cwd`. All 543 plain files of subagents name a parent whose file exists. The name `CODEX_THREAD_ID` is in the installed program, but no session was seen to set it.
+- Codex (0.177.4 installed): 1,021 plain files and 1,733 compressed ones make 1,929 sessions, and 908 of these exist only compressed. Every plain file starts with a `session_meta` line that holds `cwd`. All 543 plain files of subagents name a parent whose file exists. `CODEX_THREAD_ID` is set: in 18 sessions of October 2026 (0.162.1 and 0.163.0), a command printed it and it was the id of that session. 12 of them then named their own file in a command.
+- `rg -z -l` loses files. For a word that all 1,736 compressed Codex sessions hold, it listed between 1,432 and 1,434 of them in three tries, and `rg -z -c` listed all 1,736 each time (ripgrep 15.2.0, 2026-12-24).
 - Antigravity (`agy` 1.6.3 installed): 339 chats of the CLI and 3 of the desktop app have the file, and no record has a workspace field. In 286 of the 339, `transcript_full.jsonl` beside it is larger. `ANTIGRAVITY_CONVERSATION_ID`, `.agents/skills` and `~/.gemini/config/skills` come from the pages that `agy` bundles.
 
-Unobserved: a session in Codex or Antigravity that finds its transcript through this table.
+Observed: one Antigravity session of 2026-12-15 printed `ANTIGRAVITY_CONVERSATION_ID`, and it is the name of the session's folder. Unobserved: a session in Antigravity that opens its own file, and one in Codex that finds an older session through this table.
 
 ## host-publication.md
 
@@ -377,7 +396,7 @@ In that run the reviewer's shell commands ran in a sandbox. In its linked worktr
 
 A second handoff the same day asked the same bot to have that commit reviewed again, after the bot page changed. The brief gave the diff as a file and banned a sandbox bypass. The reviewer, on `gemini-4-hydrogen-high`, ran nine commands and no git, bypassed nothing, wrote its report with its file tools, and sent `worker_done` from inside the sandbox. The sandbox blocked none of them, so what a worker does under this rule when it is blocked is still unobserved. Two test runs came back with a note about sandbox errors and their full output. `worker-read` returned the last 40 of 45 messages by default, and all of them with `--limit 200`. Orca set `autoReleaseAt` to about two minutes after `worker_done`.
 
-Unobserved: this check in a bot chat. Observed 1.4.297 (2026-12-08, from an Orca pane running Claude Code, not from a bot chat): `orca agent installed --json` listed `claude`, `claude-agent-teams`, `codex`, `omp`, `gemini` and `antigravity`, and `orca agent models --agent antigravity --json` listed the base ids `gemini-4-neon`, `gemini-4-carbon` and `gemini-4-hydrogen` with their efforts. So Orca's catalog lists base ids with efforts, and the fused id `gemini-4-neon-<effort>` with no `--effort` stays the observed start. An antigravity start with `--model gemini-4-neon --effort high` is unobserved, and so are both commands in a bot chat.
+Observed 1.4.297 (2026-12-09, hStack 0.5.14): in a lead bot's chat, setup ran `orca agent installed --json` and `orca agent models` for `claude` and `antigravity`, and got the same lists as a pane. Observed 1.4.297 (2026-12-08, from an Orca pane running Claude Code, not from a bot chat): `orca agent installed --json` listed `claude`, `claude-agent-teams`, `codex`, `omp`, `gemini` and `antigravity`, and `orca agent models --agent antigravity --json` listed the base ids `gemini-4-neon`, `gemini-4-carbon` and `gemini-4-hydrogen` with their efforts. So Orca's catalog lists base ids with efforts, and the fused id `gemini-4-neon-<effort>` with no `--effort` stays the observed start. An antigravity start with `--model gemini-4-neon --effort high` is unobserved.
 
 It also asks the worker to list, in its evidence report, the files it read before the task: `worker.md`, the mode file, the hosts index and the page the index named. hStack does not enforce a worker's tool deny: `worker-start` has no flag for agent arguments (help, 1.4.271), Orca strips `--disallowedTools` from a chat's configured arguments (source, 1.4.271), and whether one reaches a worker pane is unobserved.
 
@@ -413,7 +432,9 @@ That is the route the escalation text suggests, and it was the one used on 1.4.2
 
 After a second loss, start nothing more, set the item to needs-you and report the work as lost (observed 1.4.277).
 
-Observed 1.4.281 (2026-11-28): the proof operator killed the bot's process (SIGKILL) as a `worker_done` wake turn began, after the mail had reached the live process. Orca did not wake the bot again for 119 s (13:14:55Z to 13:16:55Z, no transcript rows). On its next wake, an unrelated question, the resumed session still held that `worker_done`, and the bot, following its SOUL's reconcile rule, answered the question, ran `orca bot work list`, read the evidence folder, said the implementer had finished with no follow-up and started the fresh reviewer. Orca re-delivered nothing. A bot turn killed before it answered a handoff made Orca mail the sender a status that the turn failed, telling the sender to do the work or tell its owner. The killed `worker_done` turn produced no such mail. Unobserved: a `worker_done` that arrives after the bot's process is already dead.
+Observed 1.4.281 (2026-11-28): the proof operator killed the bot's process (SIGKILL) as a `worker_done` wake turn began, after the mail had reached the live process. Orca did not wake the bot again for 119 s (13:14:55Z to 13:16:55Z, no transcript rows). On its next wake, an unrelated question, the resumed session still held that `worker_done`, and the bot, following its SOUL's reconcile rule, answered the question, ran `orca bot work list`, read the evidence folder, said the implementer had finished with no follow-up and started the fresh reviewer. Orca re-delivered nothing. A bot turn killed before it answered a handoff made Orca mail the sender a status that the turn failed, telling the sender to do the work or tell its owner. The killed `worker_done` turn produced no such mail.
+
+Observed in real use (2026-11-22, and twice on 2026-11-30): a `worker_done` came for a bot whose process had ended while it was idle. Orca resumed the session, the message was its first input, and the bot went on with the work. Unobserved: the same after a crash in the middle of a turn.
 
 ### orca-bot: Close row
 
