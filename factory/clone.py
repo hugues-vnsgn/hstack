@@ -17,7 +17,7 @@ from typing import Literal, overload
 from factory.config import SLUG, default_hstack_home
 from factory.drivers import redact_secrets
 from factory.gates import expand_env, parse_name_status, run_process_group
-from factory.scratch import run_folder
+from factory.scratch import recorded_folder, run_folder
 from factory.types import RepoConfig, SetupConfig
 
 CP_AUTHOR_NAME = "hStack Control Plane"
@@ -588,11 +588,14 @@ def reset_worker_clone(
     git_dir = clone_path / ".git"
     if git_dir.is_symlink():
         raise CloneError(f"{clone_path}/.git must be a real directory, never a symlink")
-    if not git_dir.exists():
+    tc = toolchain_path
+    wt = _work_tree(clone_path)
+    # A stop during `git init` can leave a `.git` that is only half there.
+    # `-C` would also find a repository around the hStack home, so name the folder.
+    found = _git([_git_dir(git_dir), "rev-parse", "--git-dir"], toolchain_path=tc, check=False)
+    if found.returncode != 0:
         shutil.rmtree(clone_path)
-        create_worker_clone(
-            cp_mirror, target_sha, clone_path, branch_name, toolchain_path=toolchain_path
-        )
+        create_worker_clone(cp_mirror, target_sha, clone_path, branch_name, toolchain_path=tc)
         return
     _assert_independent(clone_path)
     index_lock = git_dir / "index.lock"
@@ -600,8 +603,6 @@ def reset_worker_clone(
         raise CloneError(f"{index_lock} is a symlink; refusing to follow it")
     if index_lock.exists():
         index_lock.unlink()
-    tc = toolchain_path
-    wt = _work_tree(clone_path)
     remotes = _git([*wt, "remote"], toolchain_path=tc).stdout.strip()
     if remotes:
         raise CloneError(f"worker clone {clone_path} must have no remotes, found {remotes!r}")
@@ -864,22 +865,13 @@ def _is_ready(cache_dir: Path) -> bool:
     return (cache_dir / READY_MARKER).is_file() and not cache_dir.is_symlink()
 
 
-def _discard(path: Path, root: Path) -> None:
-    aside = root / f".stale-{path.name}-{os.getpid()}-{uuid.uuid4().hex}"
-    try:
-        path.rename(aside)
-    except FileNotFoundError:
-        return
-    shutil.rmtree(aside, ignore_errors=True)
-
-
 def _promote(staging: Path, cache_dir: Path) -> None:
     with (cache_dir.parent / PROMOTE_LOCK).open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if _is_ready(cache_dir):
             return
         if cache_dir.exists() or cache_dir.is_symlink():
-            _discard(cache_dir, cache_dir.parent)
+            cache_dir.rename(staging.with_name("stale"))
         try:
             staging.rename(cache_dir)
         except OSError as exc:
@@ -911,11 +903,9 @@ def ensure_base_deps_cache(
     if _is_ready(cache_dir):
         return cache_dir
     root.mkdir(parents=True, exist_ok=True)
-    tag = f"{key}-{os.getpid()}-{uuid.uuid4().hex}"
-    work = root / f".work-{tag}"
-    staging = root / f".staging-{tag}"
-    try:
+    with recorded_folder(root, ".work-") as work:
         checkout = work / "src"
+        staging = work / "staging"
         _shallow_checkout(cp_mirror, base_sha, checkout, toolchain_path)
         env = _setup_env(toolchain_path, work, root / NPM_CACHE_DIRNAME, setup.env)
         for command in setup.install_commands:
@@ -942,9 +932,6 @@ def ensure_base_deps_cache(
             json.dumps({"key": key, "base_sha": base_sha}) + "\n", encoding="utf-8"
         )
         _promote(staging, cache_dir)
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-        shutil.rmtree(staging, ignore_errors=True)
     return cache_dir
 
 

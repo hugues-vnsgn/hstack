@@ -80,7 +80,7 @@ from factory.safe_output import (
     verify_merge_preconditions,
     verify_publish_preconditions,
 )
-from factory.scratch import RunScratch, holdout_folder, run_folder, run_scratch
+from factory.scratch import RunScratch, recorded_folder, run_folder, run_scratch
 from factory.store import (
     RunStore,
     SqliteRunStore,
@@ -2175,7 +2175,7 @@ def _holdout(ctx: _Run, head: str, name: str, pin: str) -> HoldoutOutcome:
             f"holdout set {name!r} changed since run {ctx.record.run_id} pinned it "
             f"(expected {pin}, got {holdout.sha256})"
         )
-    with holdout_folder(ctx.home) as root:
+    with recorded_folder(ctx.home, "hstack-holdout-") as root:
         checkout = create_tier1_checkout(
             ctx.cp_mirror,
             head,

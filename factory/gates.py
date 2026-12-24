@@ -2,7 +2,6 @@ import contextlib
 import os
 import re
 import shlex
-import signal
 import socket
 import subprocess
 import tempfile
@@ -15,9 +14,9 @@ from pathlib import Path, PurePosixPath
 from typing import IO, Any
 from urllib.parse import unquote
 
-from factory.drivers import parse_json, redact_secrets, replace_odd
+from factory.drivers import HEARTBEAT_S, kill_group, parse_json, redact_secrets, replace_odd
 from factory.sandbox import safe_profile_path, sandbox_argv
-from factory.scratch import forget_command, record_command, run_folder
+from factory.scratch import beat_command, forget_command, record_command, run_folder
 from factory.types import (
     VALID_SANDBOX_ALLOW,
     AllowedBaseFailure,
@@ -357,10 +356,18 @@ def run_process_group(
     ) as proc:
         try:
             record_command(proc.pid, Path(argv[0]).name)
-            out, err = proc.communicate(timeout=timeout_s)
+            while True:
+                left_s = start + timeout_s - time.monotonic()
+                try:
+                    out, err = proc.communicate(timeout=min(HEARTBEAT_S, left_s))
+                    break
+                except subprocess.TimeoutExpired:
+                    if left_s <= HEARTBEAT_S:
+                        raise
+                    beat_command()
         except subprocess.TimeoutExpired:
             try:
-                os.killpg(proc.pid, signal.SIGKILL)
+                kill_group(proc.pid, proc)
             except (ProcessLookupError, PermissionError):
                 with contextlib.suppress(ProcessLookupError):
                     proc.kill()
@@ -371,7 +378,7 @@ def run_process_group(
             return ProcessResult(None, out, err, time.monotonic() - start, True)
         finally:
             with contextlib.suppress(ProcessLookupError, PermissionError):
-                os.killpg(proc.pid, signal.SIGKILL)
+                kill_group(proc.pid, proc)
             forget_command()
         return ProcessResult(proc.returncode, out, err, time.monotonic() - start, False)
 

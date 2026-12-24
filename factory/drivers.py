@@ -579,9 +579,25 @@ class _Exit:
     duration_s: float
 
 
+def kill_group(group: int, leader: subprocess.Popen[bytes] | None = None) -> None:
+    """Kill a process group, and raise as `os.killpg` does if nothing of it runs.
+
+    macOS can miss a process that the group starts at that moment, so send it until none is left.
+    On Linux, a dead `leader` counts as running until its parent collects it.
+    """
+    os.killpg(group, signal.SIGKILL)
+    deadline = time.monotonic() + DRAIN_S
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        while time.monotonic() < deadline:
+            time.sleep(0.005)
+            if leader is not None:
+                leader.poll()
+            os.killpg(group, signal.SIGKILL)
+
+
 def _kill_group(proc: subprocess.Popen[bytes]) -> None:
     try:
-        os.killpg(proc.pid, signal.SIGKILL)
+        kill_group(proc.pid, proc)
     except (ProcessLookupError, PermissionError):
         with contextlib.suppress(ProcessLookupError):
             proc.kill()
@@ -609,33 +625,6 @@ def _feed(stream: IO[bytes], data: bytes) -> None:
                 view = view[count:]
 
     threading.Thread(target=write, daemon=True).start()
-
-
-_STOP_SIGNALS: tuple[int, ...] = tuple(
-    getattr(signal, name) for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name)
-)
-
-
-@contextlib.contextmanager
-def _stop_signals() -> Iterator[None]:
-    if threading.current_thread() is not threading.main_thread():
-        yield
-        return
-    saved: list[int] = []
-
-    def raise_stopped(signum: int, _: object) -> None:
-        signal.signal(signum, signal.SIG_DFL)
-        raise SystemExit(128 + signum)
-
-    for signum in _STOP_SIGNALS:
-        if signal.getsignal(signum) is signal.SIG_DFL:
-            signal.signal(signum, raise_stopped)
-            saved.append(signum)
-    try:
-        yield
-    finally:
-        for signum in saved:
-            signal.signal(signum, signal.SIG_DFL)
 
 
 # Python 3.14 and later parse JSON too deep for str() or json.dumps() to print.
@@ -727,44 +716,46 @@ def _run_process(
     on_beat: OnBeat | None = None,
 ) -> _Exit:
     started = time.monotonic()
-    with _stop_signals():
-        proc = subprocess.Popen(
-            list(argv),
-            cwd=cwd,
-            env=dict(env),
-            stdin=subprocess.DEVNULL if stdin_data is None else subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            bufsize=0,
-            start_new_session=True,
-        )
-        assert proc.stdout is not None and proc.stderr is not None
-        out: list[bytes] = []
-        err: list[bytes] = []
-        pumps: list[threading.Thread] = []
-        code: int | None = None
-        try:
-            pumps += [_pump(proc.stdout, out), _pump(proc.stderr, err)]
-            if stdin_data is not None:
-                assert proc.stdin is not None
-                _feed(proc.stdin, stdin_data)
+    proc = subprocess.Popen(
+        list(argv),
+        cwd=cwd,
+        env=dict(env),
+        stdin=subprocess.DEVNULL if stdin_data is None else subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        bufsize=0,
+        start_new_session=True,
+    )
+    assert proc.stdout is not None and proc.stderr is not None
+    out: list[bytes] = []
+    err: list[bytes] = []
+    pumps: list[threading.Thread] = []
+    code: int | None = None
+    try:
+        pumps += [_pump(proc.stdout, out), _pump(proc.stderr, err)]
+        if stdin_data is not None:
+            assert proc.stdin is not None
+            _feed(proc.stdin, stdin_data)
+        if record is not None:
+            child = {"pid": proc.pid, "cli": record[1], "started": time.time()}
+            _write_atomic(record[0], json.dumps(child) + "\n")
+        deadline = time.monotonic() + timeout_s
+        feed = _ActivityFeed(out)
+        while code is None and (remaining := deadline - time.monotonic()) > 0:
             if record is not None:
-                child = {"pid": proc.pid, "cli": record[1], "started": time.time()}
-                _write_atomic(record[0], json.dumps(child) + "\n")
-            deadline = time.monotonic() + timeout_s
-            feed = _ActivityFeed(out)
-            while code is None and (remaining := deadline - time.monotonic()) > 0:
-                if on_beat is not None:
-                    on_beat(WorkerBeat(proc.pid, feed.latest()))
-                    remaining = min(HEARTBEAT_S, deadline - time.monotonic())
-                with contextlib.suppress(subprocess.TimeoutExpired):
-                    code = proc.wait(timeout=remaining)
-        finally:
-            _kill_group(proc)
+                with contextlib.suppress(OSError):
+                    os.utime(record[0])
+            if on_beat is not None:
+                on_beat(WorkerBeat(proc.pid, feed.latest()))
+                remaining = min(HEARTBEAT_S, deadline - time.monotonic())
             with contextlib.suppress(subprocess.TimeoutExpired):
-                proc.wait(timeout=DRAIN_S)
-            if record is not None:
-                record[0].unlink(missing_ok=True)
+                code = proc.wait(timeout=remaining)
+    finally:
+        _kill_group(proc)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            proc.wait(timeout=DRAIN_S)
+        if record is not None:
+            record[0].unlink(missing_ok=True)
     drain_deadline = time.monotonic() + DRAIN_S
     for pump in pumps:
         pump.join(timeout=max(0.0, drain_deadline - time.monotonic()))
@@ -787,10 +778,16 @@ def _elapsed_s(etime: str) -> int:
     return seconds + int(days or 0) * 86400
 
 
-def _runs_cli(pid: int, cli: str | None, started: float) -> bool:
+def _runs_group(group: int, cli: str | None, started: float, last_seen: float) -> bool:
+    """Tell whether the recorded child, or what is left of its process group, still runs.
+
+    A pid is free again only when hStack has stopped waiting for the child and its whole group has
+    ended. So a group without its first process is still the recorded one if a member started
+    while hStack was alive. `last_seen` proves that up to one heartbeat.
+    """
     try:
         done = subprocess.run(
-            ["ps", "-o", "etime=", "-o", "comm=", "-p", str(pid)],
+            ["ps", "-A", "-o", "pgid=,pid=,etime=,comm="],
             stdin=subprocess.DEVNULL,
             capture_output=True,
             encoding="utf-8",
@@ -798,22 +795,31 @@ def _runs_cli(pid: int, cli: str | None, started: float) -> bool:
             timeout=_PS_TIMEOUT_S,
             env=_PS_ENV,
         )
-        fields = done.stdout.strip().split(None, 1)
-        if len(fields) != 2 or (cli is not None and Path(fields[1]).name != cli):
-            return False
-        return abs(time.time() - _elapsed_s(fields[0]) - started) <= CHILD_START_SLACK_S
+        now = time.time()
+        rows = [line.split(None, 3) for line in done.stdout.splitlines()]
+        members = {
+            int(row[1]): (now - _elapsed_s(row[2]), Path(row[3]).name)
+            for row in rows
+            if len(row) == 4 and row[0] == str(group)
+        }
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return False
+    if group in members:
+        start, name = members[group]
+        return cli in (None, name) and abs(start - started) <= CHILD_START_SLACK_S
+    latest = last_seen + HEARTBEAT_S + CHILD_START_SLACK_S
+    return any(started - CHILD_START_SLACK_S <= start <= latest for start, _ in members.values())
 
 
 def reap_orphan_child(record: Path, *, any_name: bool = False) -> str:
-    """Stop the recorded child if it still runs.
+    """Stop the recorded child and its process group if they still run.
 
     With `any_name`, its pid and start time decide alone, because a command that starts another
     program in its place changes its name.
     """
     try:
         child = json.loads(record.read_text(encoding="utf-8"))
+        last_seen = record.stat().st_mtime
     except (OSError, ValueError):
         return ""
     if not isinstance(child, dict):
@@ -822,10 +828,10 @@ def reap_orphan_child(record: Path, *, any_name: bool = False) -> str:
     if type(pid) is not int or pid <= 0 or not isinstance(cli, str) or not cli or started is None:
         return ""
     record.unlink(missing_ok=True)
-    if not _runs_cli(pid, None if any_name else cli, started):
+    if not _runs_group(pid, None if any_name else cli, started, last_seen):
         return f"its {cli} (pid {pid}) no longer runs"
     try:
-        os.killpg(pid, signal.SIGKILL)
+        kill_group(pid)
     except OSError as exc:
         return f"could not stop its leftover {cli} (pid {pid}): {exc.strerror}"
     return f"stopped its leftover {cli} (pid {pid}) and its process group"

@@ -17,14 +17,14 @@ import time
 from collections.abc import Iterable, Iterator
 from contextvars import ContextVar
 from pathlib import Path
+from typing import Literal, get_args
 
 REMOVE_WAIT_S = 10.0
 
 # `hst-` and 8 characters, then a folder with 8 characters, is as long as the
 # `hstack-tier1-` folder with 8 characters was. A Unix socket below it has a limit of 103.
-_RUN_PREFIX = "hst-"
-_HOLDOUT_PREFIX = "hstack-holdout-"
-_NAME = re.compile(rf"(?:{_RUN_PREFIX}|{_HOLDOUT_PREFIX})[0-9a-f]{{8}}")
+Prefix = Literal["hst-", "hstack-holdout-", ".work-"]
+_NAME = re.compile(rf"(?:{'|'.join(map(re.escape, get_args(Prefix)))})[0-9a-f]{{8}}")
 _LOG = logging.getLogger(__name__)
 
 
@@ -38,10 +38,10 @@ class RunScratch:
 
     def folder(self) -> Path:
         if self._folder is None:
-            self._folder = self.claim(Path(tempfile.gettempdir()), _RUN_PREFIX)
+            self._folder = self.claim(Path(tempfile.gettempdir()), "hst-")
         return self._folder
 
-    def claim(self, parent: Path, prefix: str) -> Path:
+    def claim(self, parent: Path, prefix: Prefix) -> Path:
         recorded = self._recorded()
         while True:
             folder = parent / f"{prefix}{secrets.token_hex(4)}"
@@ -108,12 +108,12 @@ def run_folder() -> Path | None:
 
 
 @contextlib.contextmanager
-def holdout_folder(hstack_home: Path) -> Iterator[Path]:
-    """A folder for hidden tests, directly in the hStack home, that only the active run records."""
+def recorded_folder(parent: Path, prefix: Prefix) -> Iterator[Path]:
+    """A folder outside the folder of the active run, that only this run records."""
     active = _ACTIVE.get()
     if active is None:
-        raise RuntimeError("a holdout folder needs an active run")
-    folder = active.claim(hstack_home, _HOLDOUT_PREFIX)
+        raise RuntimeError(f"a {prefix} folder needs an active run")
+    folder = active.claim(parent, prefix)
     try:
         yield folder
     finally:
@@ -125,6 +125,14 @@ def record_command(pid: int, name: str) -> None:
     active = _ACTIVE.get()
     if active is not None:
         _write(active.child, json.dumps({"pid": pid, "cli": name, "started": time.time()}))
+
+
+def beat_command() -> None:
+    """Record that hStack still waits for the running command of the active run."""
+    active = _ACTIVE.get()
+    if active is not None:
+        with contextlib.suppress(OSError):
+            os.utime(active.child)
 
 
 def forget_command() -> None:

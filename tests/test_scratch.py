@@ -2,13 +2,15 @@ import contextlib
 import json
 import os
 import signal
+import subprocess
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from rig import GITHUB_URL, Rig, git, make_rig, write, write_stub
+from rig import GITHUB_URL, Rig, StubBuilder, edit, git, make_rig, write, write_stub
 from test_resume import (
+    GOOD,
     USAGE,
     alive,
     control_plane,
@@ -57,12 +59,12 @@ def orphans() -> Iterator[list[int]]:
             os.killpg(pid, signal.SIGKILL)
 
 
-def hanging(rig: Rig) -> tuple[str, ...]:
-    """A command that writes its $TMPDIR to `held/<pid>` and hangs while `hold` exists."""
+def hanging(rig: Rig, work: str = "sleep 300") -> tuple[str, ...]:
+    """A command that writes its $TMPDIR to `held/<pid>` and does `work` while `hold` exists."""
     held = rig.tmp / "held"
     script = (
         f"if [ -f '{rig.tmp / 'hold'}' ]; then echo \"$TMPDIR\" > '{held}/.'$$; "
-        f"mv '{held}/.'$$ '{held}/'$$; sleep 300; fi"
+        f"mv '{held}/.'$$ '{held}/'$$; {work}; fi"
     )
     return ("sh", "-c", script)
 
@@ -73,6 +75,50 @@ def held_pids(rig: Rig) -> set[int]:
 
 def folders(rig: Rig) -> set[Path]:
     return set((rig.tmp / "cp-tmp").glob("*"))
+
+
+def members(group: int) -> list[str]:
+    done = subprocess.run(["ps", "-A", "-o", "pgid=,stat="], capture_output=True, text=True)
+    rows = [line.split() for line in done.stdout.splitlines()]
+    return [stat for pgid, stat in rows if pgid == str(group) and stat[0] != "Z"]
+
+
+def installs(rig: Rig) -> set[Path]:
+    """What the dependency cache holds besides the finished caches and the shared npm cache."""
+    root = rig.home / "deps-cache" / "widgets"
+    done = {path.parent for path in root.glob("*/.ready")}
+    return set(root.iterdir()) - done - {root / "_npm-cache", root / ".promote.lock"}
+
+
+def hang_in(rig: Rig, stage: str, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Make the runs of `rig` hang in one stage while `hold` exists. Give the spec."""
+    (rig.tmp / "hold").touch()
+    if stage == "tier1":
+        rig.write_repo_config(tier1_commands=(hanging(rig), ("sh", "check.sh")))
+    if stage == "build":
+        body = rig.forge.toolchain / "claude.body"
+        body.write_text(f"{hanging(rig)[2]}\n{body.read_text()}", encoding="utf-8")
+    if stage == "setup":
+        config = rig.home / "repos" / "widgets.toml"
+        text = config.read_text(encoding="utf-8")
+        first = f"install_commands = [{json.dumps(list(hanging(rig)))}, "
+        config.write_text(text.replace("install_commands = [", first), encoding="utf-8")
+    if stage != "hidden tests":
+        return rig.spec()
+    # A holdout set must live below the home directory of each process.
+    monkeypatch.setenv("HOME", str(rig.tmp))
+    (rig.tmp / "cp-home").symlink_to(rig.tmp)
+    hidden = "tests/hidden/probe.sh"
+    holdout = rig.home / "holdouts" / "widgets" / "greeting"
+    write(holdout / "files", hidden, "exit 0\n")
+    (holdout / "holdout.toml").write_text(
+        f"files = {json.dumps([hidden])}\ncommands = {json.dumps([list(hanging(rig))])}\n",
+        encoding="utf-8",
+    )
+    spec = rig.spec()
+    text = spec.read_text(encoding="utf-8")
+    spec.write_text(text.replace("---\n", "---\nholdouts: [greeting]\n", 1), encoding="utf-8")
+    return spec
 
 
 def other_repo_spec(rig: Rig) -> Path:
@@ -177,22 +223,9 @@ def test_a_resume_after_a_kill_in_the_review_removes_only_the_folders_of_its_run
 def test_a_kill_in_the_hidden_tests_leaves_no_folder_after_resume_or_close(
     rig: Rig, orphans: list[int], monkeypatch: pytest.MonkeyPatch, command: str
 ) -> None:
-    # A holdout set must live below the home directory of each process.
-    monkeypatch.setenv("HOME", str(rig.tmp))
-    (rig.tmp / "cp-home").symlink_to(rig.tmp)
-    hidden = "tests/hidden/probe.sh"
-    holdout = rig.home / "holdouts" / "widgets" / "greeting"
-    write(holdout / "files", hidden, "exit 0\n")
-    (holdout / "holdout.toml").write_text(
-        f"files = {json.dumps([hidden])}\ncommands = {json.dumps([list(hanging(rig))])}\n",
-        encoding="utf-8",
-    )
-    spec = rig.spec()
-    text = spec.read_text(encoding="utf-8")
-    spec.write_text(text.replace("---\n", "---\nholdouts: [greeting]\n", 1), encoding="utf-8")
+    spec = hang_in(rig, "hidden tests", monkeypatch)
     foreign = rig.home / "hstack-holdout-0123abcd"
     foreign.mkdir()
-    (rig.tmp / "hold").touch()
     proc = control_plane(rig, "run", str(spec))
     wait_for(lambda: held_pids(rig), proc)
     (pid,) = held_pids(rig)
@@ -215,6 +248,144 @@ def test_a_kill_in_the_hidden_tests_leaves_no_folder_after_resume_or_close(
     assert list(rig.home.glob("hstack-holdout-*")) == [foreign]
     assert folders(rig) == set()
     wait_for(lambda: not alive(pid))
+    assert_nothing_of(rig, run_id)
+
+
+@pytest.mark.parametrize("command", ["resume", "close"])
+def test_a_kill_in_the_setup_leaves_no_install_folder_after_resume_or_close(
+    rig: Rig, orphans: list[int], monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    spec = hang_in(rig, "setup", monkeypatch)
+    other = control_plane(rig, "run", str(other_repo_spec(rig)))
+    proc = None
+    try:
+        wait_for(lambda: held_pids(rig), other)
+        (others_pid,) = held_pids(rig)
+        orphans.append(others_pid)
+        others_folders = installs(rig)
+        proc = control_plane(rig, "run", str(spec))
+        wait_for(lambda: len(held_pids(rig)) == 2, proc)
+        (pid,) = held_pids(rig) - {others_pid}
+        orphans.append(pid)
+        kill(proc)
+        assert installs(rig) > others_folders
+        (rig.tmp / "hold").unlink()
+
+        run_id = widgets_run(rig)
+        if command == "resume":
+            assert resume(rig, run_id, StubBuilder([edit(GOOD)])).state is S.VERIFIED
+        else:
+            argv = ["close", run_id, "--reason", "not needed", "--home", str(rig.home)]
+            assert main(argv) == 0
+
+        assert installs(rig) == others_folders
+        wait_for(lambda: not members(pid))
+        assert_nothing_of(rig, run_id)
+        assert other.poll() is None
+        assert members(others_pid)
+        assert all((folder / "src" / "package.json").exists() for folder in others_folders)
+    finally:
+        for each in (other, proc):
+            if each is not None:
+                each.kill()
+                each.wait()
+
+
+@pytest.mark.parametrize("signum", [signal.SIGTERM, signal.SIGHUP])
+@pytest.mark.parametrize("stage", ["setup", "build", "tier1", "hidden tests"])
+def test_a_stop_signal_leaves_nothing_behind_and_the_run_resumes(
+    rig: Rig,
+    orphans: list[int],
+    monkeypatch: pytest.MonkeyPatch,
+    stage: str,
+    signum: signal.Signals,
+) -> None:
+    proc = control_plane(rig, "run", str(hang_in(rig, stage, monkeypatch)))
+    wait_for(lambda: held_pids(rig), proc)
+    (pid,) = held_pids(rig)
+    orphans.append(pid)
+
+    proc.send_signal(signum)
+    out, err = proc.communicate(timeout=60)
+
+    assert (proc.returncode, out, err) == (128 + signum, b"", b"")
+    wait_for(lambda: not members(pid))
+    assert folders(rig) == installs(rig) == set(rig.home.glob("hstack-holdout-*")) == set()
+    run_id = widgets_run(rig)
+    assert_nothing_of(rig, run_id)
+    assert list(rig.home.glob("runs/*/attempts/*/*.child")) == []
+
+    (rig.tmp / "hold").unlink()
+    assert resume(rig, run_id, StubBuilder([edit(GOOD)])).state is S.VERIFIED
+
+
+def test_a_run_under_nohup_survives_a_closed_terminal(rig: Rig, orphans: list[int]) -> None:
+    rig.write_repo_config(tier1_commands=(hanging(rig),))
+    (rig.tmp / "hold").touch()
+    before = signal.signal(signal.SIGHUP, signal.SIG_IGN)  # The new process inherits this.
+    try:
+        proc = control_plane(rig, "run", str(rig.spec()))
+    finally:
+        signal.signal(signal.SIGHUP, before)
+    wait_for(lambda: held_pids(rig), proc)
+    (pid,) = held_pids(rig)
+    orphans.append(pid)
+
+    proc.send_signal(signal.SIGHUP)
+    with pytest.raises(subprocess.TimeoutExpired):
+        proc.wait(timeout=1)
+    assert members(pid)
+
+    proc.send_signal(signal.SIGTERM)
+    proc.communicate(timeout=60)
+    assert proc.returncode == 128 + signal.SIGTERM
+    wait_for(lambda: not members(pid))
+    assert folders(rig) == set()
+
+
+def test_a_second_signal_does_not_cut_the_cleanup_short(rig: Rig, orphans: list[int]) -> None:
+    # A closed terminal sends SIGHUP twice: from the shell, and from the kernel when that ends.
+    files = 'mkdir "$TMPDIR/many"; cd "$TMPDIR/many"; seq 20000 | xargs touch; touch ../full'
+    rig.write_repo_config(tier1_commands=(hanging(rig, f"{files}; sleep 300"),))
+    (rig.tmp / "hold").touch()
+    proc = control_plane(rig, "run", str(rig.spec()))
+    wait_for(lambda: list((rig.tmp / "cp-tmp").glob("*/*/tmp/full")), proc)
+    (pid,) = held_pids(rig)
+    orphans.append(pid)
+
+    (record,) = rig.home.glob("runs/*/command.child")
+    proc.send_signal(signal.SIGHUP)
+    wait_for(lambda: not record.exists())
+    assert folders(rig) != set()
+    proc.send_signal(signal.SIGHUP)
+    proc.send_signal(signal.SIGTERM)
+
+    proc.communicate(timeout=60)
+    assert proc.returncode == 128 + signal.SIGHUP
+    assert folders(rig) == set()
+    assert_nothing_of(rig, widgets_run(rig))
+
+
+def test_a_resume_stops_the_group_of_a_command_whose_first_process_has_ended(
+    rig: Rig, orphans: list[int]
+) -> None:
+    command = hanging(rig, "sleep 300 & exit 0")
+    rig.write_repo_config(tier1_commands=(command, ("sh", "check.sh")))
+    (rig.tmp / "hold").touch()
+    proc = control_plane(rig, "run", str(rig.spec()))
+    wait_for(lambda: held_pids(rig), proc)
+    (pid,) = held_pids(rig)
+    orphans.append(pid)
+    wait_for(lambda: not alive(pid), proc)
+    kill(proc)
+    assert members(pid)
+    (rig.tmp / "hold").unlink()
+
+    run_id = widgets_run(rig)
+    assert resume(rig, run_id).state is S.VERIFIED
+
+    wait_for(lambda: not members(pid))
+    assert folders(rig) == set()
     assert_nothing_of(rig, run_id)
 
 

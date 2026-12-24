@@ -32,6 +32,7 @@ from factory.drivers import (
     agy_model_id,
     build_worker_env,
     check_agy_quota,
+    kill_group,
     make_builder_driver,
     make_verifier_driver,
     reap_orphan_child,
@@ -320,13 +321,17 @@ def _alive(pid: int) -> bool:
     return bool(stat) and not stat.startswith("Z")
 
 
-def _wait_dead(pid: int, within_s: float = 3.0) -> bool:
+def _until(ready: Callable[[], bool], within_s: float = 20.0, step_s: float = 0.05) -> bool:
     deadline = time.monotonic() + within_s
     while time.monotonic() < deadline:
-        if not _alive(pid):
+        if ready():
             return True
-        time.sleep(0.05)
+        time.sleep(step_s)
     return False
+
+
+def _wait_dead(pid: int, within_s: float = 3.0) -> bool:
+    return _until(lambda: not _alive(pid), within_s)
 
 
 # What macOS and the sh of the stub add.
@@ -2085,6 +2090,63 @@ def test_reap_orphan_child_ignores_a_mismatched_pid(
     assert not record.exists()
 
 
+@pytest.fixture
+def leaderless(tmp_path: Path) -> Iterator[int]:
+    """The number of a process group whose first process has ended."""
+    leader = subprocess.Popen(["sh", "-c", "sleep 30 & exit 0"], start_new_session=True)
+    leader.wait()
+    yield leader.pid
+    with contextlib.suppress(OSError):
+        os.killpg(leader.pid, signal.SIGKILL)
+
+
+def _group_runs(group: int) -> bool:
+    try:
+        os.killpg(group, 0)
+    except OSError:
+        return False
+    return True
+
+
+def test_reap_orphan_child_kills_a_group_whose_first_process_has_ended(
+    tmp_path: Path, leaderless: int
+) -> None:
+    record = _record(tmp_path / "claude.child", leaderless, "sh", time.time())
+    assert "stopped" in reap_orphan_child(record)
+    assert _until(lambda: not _group_runs(leaderless))
+
+
+def test_a_group_that_starts_a_process_during_the_kill_ends_as_a_whole(tmp_path: Path) -> None:
+    groups: list[int] = []
+    try:
+        for turn in range(60):
+            ready = tmp_path / str(turn)
+            command = ["sh", "-c", f": > '{ready}'; sleep 60; :"]
+            proc = subprocess.Popen(command, start_new_session=True)
+            groups.append(proc.pid)
+            assert _until(ready.exists, step_s=0)
+            time.sleep(turn % 20 * 0.0001)
+            kill_group(proc.pid, proc)
+            proc.wait()
+        assert [group for group in groups if _group_runs(group)] == []
+    finally:
+        for group in groups:
+            with contextlib.suppress(OSError):
+                os.killpg(group, signal.SIGKILL)
+
+
+@pytest.mark.parametrize("off_by_s", [-3600, 3600])
+def test_reap_orphan_child_ignores_another_group_with_the_same_number(
+    tmp_path: Path, leaderless: int, off_by_s: int
+) -> None:
+    then = time.time() + off_by_s
+    record = _record(tmp_path / "claude.child", leaderless, "sh", then)
+    os.utime(record, (then, then))
+    assert "no longer runs" in reap_orphan_child(record)
+    assert _group_runs(leaderless)
+    assert not record.exists()
+
+
 def test_reap_orphan_child_ignores_an_unreadable_record(tmp_path: Path) -> None:
     record = tmp_path / "agy.child"
     record.write_text("{broken")
@@ -2276,53 +2338,6 @@ def test_reap_orphan_child_kills_entire_process_group_including_grandchild(tmp_p
             proc.wait()
 
 
-def test_sigterm_to_parent_cleans_up_worker_process_group_and_child_record(
-    tmp_path: Path, claude: Stub, home: Path
-) -> None:
-    claude.set(run={"grandchild": True, "sleep": 30})
-    artifact_dir = tmp_path / "sigterm-attempt"
-    record = artifact_dir / "claude.child"
-    runner = (
-        "import sys; from pathlib import Path; from factory import sandbox; "
-        "from factory.drivers import BuilderRequest, ClaudeBuilderDriver; "
-        "sandbox.SANDBOX_EXEC = sys.argv[5]; "
-        "ClaudeBuilderDriver(binary=sys.argv[1], home_dir=Path(sys.argv[2])).run_builder("
-        "BuilderRequest('fix', Path(sys.argv[3]), 'claude-opus-5-5', 'high', 5, 1.0, 60, "
-        "Path(sys.argv[4])))"
-    )
-    parent = subprocess.Popen(
-        [
-            sys.executable,
-            "-c",
-            runner,
-            str(claude.binary),
-            str(home),
-            str(_clone(tmp_path)),
-            str(artifact_dir),
-            str(tmp_path / "sandbox-exec"),
-        ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    try:
-        deadline = time.monotonic() + 10
-        while not record.exists() or not claude.grandchild.exists():
-            assert time.monotonic() < deadline, "worker did not start"
-            time.sleep(0.02)
-        child_pid = int(json.loads(record.read_text())["pid"])
-        grandchild_pid = int(claude.grandchild.read_text().strip())
-        parent.send_signal(signal.SIGTERM)
-        exit_code = parent.wait(timeout=10)
-        assert exit_code == 128 + signal.SIGTERM
-        assert _wait_dead(child_pid)
-        assert _wait_dead(grandchild_pid)
-        assert not record.exists()
-    finally:
-        if parent.poll() is None:
-            parent.kill()
-            parent.wait()
-
-
 def test_sigkill_to_parent_leaves_reapable_orphan_process_group(tmp_path: Path) -> None:
     grandchild_file = tmp_path / "orphan-grandchild.pid"
     record = tmp_path / "orphan.child"
@@ -2364,6 +2379,75 @@ def test_sigkill_to_parent_leaves_reapable_orphan_process_group(tmp_path: Path) 
         if child_pid is not None:
             with contextlib.suppress(OSError):
                 os.killpg(child_pid, signal.SIGKILL)
+
+
+LATE_GROUP = {
+    "worker": """
+from factory import drivers
+drivers.HEARTBEAT_S = 0.1
+drivers._run_process(argv, cwd=home, env=env, timeout_s=60, record=(record, 'sh'),
+    on_beat=lambda beat: None)
+""",
+    "command": """
+from factory import gates
+from factory.scratch import run_scratch
+gates.HEARTBEAT_S = 0.1
+with run_scratch(home, 'run-1'):
+    gates.run_process_group(argv, home, env, 60)
+""",
+}
+
+
+@pytest.mark.parametrize("kind", LATE_GROUP)
+def test_a_process_that_started_long_after_its_ended_leader_is_still_stopped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    record = tmp_path / "runs" / "run-1" / "command.child"
+    record.parent.mkdir(parents=True)
+    late = tmp_path / "late.pid"
+    # It starts later than the slack allows, so only the last sign of life proves whose it is.
+    script = f"sleep 3; sleep 300 & echo $! > '{late}.tmp'; mv '{late}.tmp' '{late}'; sleep 1"
+    setup = f"""
+from pathlib import Path
+home, record, env = Path({str(tmp_path)!r}), Path({str(record)!r}), {{'PATH': '/usr/bin:/bin'}}
+argv = ['/bin/sh', '-c', {script!r}]
+"""
+    parent = subprocess.Popen([sys.executable, "-c", setup + LATE_GROUP[kind]])
+    group: int | None = None
+    try:
+        assert _until(late.exists)
+        parent.kill()
+        parent.wait()
+        group = int(json.loads(record.read_text())["pid"])
+        assert _wait_dead(group)
+        assert _group_runs(group)
+        monkeypatch.setattr(drivers_module, "HEARTBEAT_S", 0.1)
+        assert "stopped" in reap_orphan_child(record)
+        assert _wait_dead(int(late.read_text()))
+    finally:
+        parent.kill()
+        parent.wait()
+        if group is not None:
+            with contextlib.suppress(OSError):
+                os.killpg(group, signal.SIGKILL)
+
+
+def test_a_worker_goes_on_when_its_record_is_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(drivers_module, "HEARTBEAT_S", 0.05)
+    record = tmp_path / "sh.child"
+
+    done = drivers_module._run_process(
+        ["/bin/sh", "-c", "sleep 0.5; echo done"],
+        cwd=tmp_path,
+        env={"PATH": "/usr/bin:/bin"},
+        timeout_s=30,
+        record=(record, "sh"),
+        on_beat=lambda beat: record.unlink(missing_ok=True),
+    )
+
+    assert (done.code, done.stdout.strip()) == (0, "done")
 
 
 def _agy_builder_stream(result: dict[str, Any] | None) -> str:
