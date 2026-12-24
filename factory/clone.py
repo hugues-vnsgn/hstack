@@ -591,7 +591,9 @@ def reset_worker_clone(
     tc = toolchain_path
     wt = _work_tree(clone_path)
     # A stop during `git init` can leave a `.git` that is only half there.
-    if _git([*wt, "rev-parse", "--git-dir"], toolchain_path=tc, check=False).returncode != 0:
+    # `-C` would also find a repository around the hStack home, so name the folder.
+    found = _git([_git_dir(git_dir), "rev-parse", "--git-dir"], toolchain_path=tc, check=False)
+    if found.returncode != 0:
         shutil.rmtree(clone_path)
         create_worker_clone(cp_mirror, target_sha, clone_path, branch_name, toolchain_path=tc)
         return

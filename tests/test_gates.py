@@ -1264,7 +1264,8 @@ def test_a_command_outlives_many_beats_and_its_lost_record_but_not_its_time_limi
     record = tmp_path / "runs" / "run-1" / "command.child"
     env = {"PATH": "/usr/bin:/bin"}
     with run_scratch(tmp_path, "run-1"):
-        script = f"rm '{record}'; sleep 0.5; echo done"
+        lose_it = f"while ! rm '{record}'; do sleep 0.01; done 2> /dev/null"
+        script = f"{lose_it}; sleep 0.5; echo done"
         done = run_process_group(["/bin/sh", "-c", script], tmp_path, env, 30)
         late = run_process_group(["/bin/sh", "-c", "sleep 60"], tmp_path, env, 0.5)
     assert (done.exit_code, done.stdout) == (0, b"done\n")

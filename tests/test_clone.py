@@ -869,14 +869,17 @@ def test_reset_worker_clone_wipes_dirty_and_tmp_files_and_recreates_when_missing
     assert not (partial_dir / "stray.tmp").exists()
 
 
-@pytest.mark.parametrize("left", [["hooks/x"], ["HEAD", "config"]])
+@pytest.mark.parametrize("inside_a_repository", [False, True])
+@pytest.mark.parametrize("left", [["src/x"], [".git/hooks/x"], [".git/HEAD", ".git/config"]])
 def test_reset_worker_clone_replaces_a_clone_that_a_stop_left_half_made(
-    world: World, left: list[str]
+    world: World, left: list[str], inside_a_repository: bool
 ) -> None:
+    if inside_a_repository:
+        git(world.tmp, "init", "-q", str(world.home))
     mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
     clone_path = world.home / "work" / "run-half"
     for name in left:
-        write(clone_path / ".git", name, "ref: refs/heads/main\n" if name == "HEAD" else "")
+        write(clone_path, name, "ref: refs/heads/main\n" if name.endswith("HEAD") else "")
 
     reset_worker_clone(clone_path, mirror, base_sha, BRANCH)
 
