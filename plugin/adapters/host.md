@@ -100,7 +100,7 @@ Native: the host has it. Substitute: use what the list names. Skip: write the [s
 
 A skill's "agent store" is this folder. Use the one the operator named or the program already recorded, else `~/hstack-evidence/<date>-<task>/`.
 
-- Resolve it once to an absolute path. Put it in briefs, helpers and pickup notes. On resume, keep that folder.
+- Resolve it once to an absolute path. Put it in briefs, helpers and pickup notes. On resume, keep it ([Codex exception](hosts/codex.md)).
 - `checklist.md` holds the steps, marked per [Playbooks](../skills/hugues-mode/SKILL.md#playbooks). A worker keeps one only if it may write here. For each review, the main agent writes a `verdict-<n>.md` that starts with these lines, in order: `Verdict:` (`PASS`, `PASS+NOTES` or `FAIL`), `Commit:` (full SHA), `Builder:` and `Reviewer:` (vendor and model), `hStack:` (version).
 - Plans go in its `docs/`, unless a plan or log path is given. Pass `log.sh` the complete log-file path.
 - Keep all state outside the plugin. This rule gives no access to another program's state.

@@ -42,13 +42,13 @@ If you just checked the quota for a batch, set `skip_quota_check: true`. On Wind
 Use this lane when the worker needs more than one turn.
 
 - **Your hStack is the installed copy, and `orca worktree list` shows the checkout:** `orca agent launch --agent claude --worktree path:<abs> --surface terminal --model <id> --effort <level> --prompt <text>`. Orca adds the flags of the permission mode that the owner set for that agent. `<abs>` must match the list exactly, so pass what `pwd -P` prints. On macOS, `/tmp` is `/private/tmp`. A fresh clone, or a worktree of a repo that Orca does not list, returns `selector_not_found`. `name:` and `branch:` also work and accept a slash.
-- **Otherwise, or to load a PR head in Claude Code:** in a folder that you made, `orca terminal create --command "cd '<abs>' && claude --plugin-dir '<plugin>' --model <id> --effort <level>"`. Leave out `--plugin-dir` for the installed copy. `agent launch` passes no other agent flag. Another agent loads a PR head the way it does outside Orca. Add `--permission-mode bypassPermissions` only when the task or brief says that the owner approved it. Otherwise pass no permission flag, and write on the Workers line that the worker runs in the user's default mode.
+- **Otherwise, or to load a PR head in Claude Code:** in a folder that you made, `orca terminal create --command "cd '<abs>' && claude --plugin-dir '<plugin>' --model <id> --effort <level>"`. Leave out `--plugin-dir` for the installed copy. `agent launch` passes no other agent flag. Another agent loads a PR head the way it does outside Orca. Add `--permission-mode bypassPermissions` only when the task says that the owner approved it. Otherwise pass no permission flag, and write on the Workers line that the worker runs in the user's default mode.
 - **An interactive `agy`,** only when the owner asks: `orca agent launch --agent antigravity`. In Orca's `full-access` mode it approves its own tool calls.
 
 Then:
 
 1. In a folder that it does not trust yet, Claude Code shows a dialog with "No, exit" selected. Wait until a read shows "Yes, I trust this folder" or a wait reports `agent-trust-workspace`. Then send `--text $'\e[A'`, and after it `--enter` alone.
-2. Start the prompt with `/hstack:hugues-mode`, or `$hstack:hugues-mode` in Codex.
+2. Start the prompt as [Write the brief](../workers.md#write-the-brief) says, in Codex after `$hstack:hugues-mode`.
 3. Take the model, the effort and the `hugues-mode/SKILL.md` it read from its transcript, such as `message.model`.
 4. In your evidence store, record its handle, worktree path, DONE time, verdict SHA and closure. Also record `worktreeId` from `orca terminal list --json`. It names Orca's active workspace, not your `cd` folder.
 
@@ -127,7 +127,7 @@ If a SOUL lacks its text, give the owner the text to add.
 3. Take the model and effort from the role's line in the target repo's `.hstack/models.md`. A model named in chat holds for that job only. A lasting change goes in that file, never in bot memory.
 4. Check that the alternative can run:
    - `orca agent installed --json` lists `claude` or `antigravity`.
-   - `orca agent models --agent <id> --json` lists the base model at that effort.
+   - `orca agent models --agent <id> --json` lists the base model at that effort, or at [its nearest level](../workers.md#model-defaults-and-role-labels).
    - For Gemini, `agy models` lists `<model>-<effort>`. If `agy` is missing or that command fails, trust Orca's list and mark the alternative "unverified: agy models unreadable".
    - For Gemini, `python3 "<plugin>/adapters/worker.py" --check-quota <model>-<effort>` does not say `"available": false`.
 

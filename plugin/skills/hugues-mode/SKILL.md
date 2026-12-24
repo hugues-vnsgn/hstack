@@ -20,7 +20,7 @@ The Principles section below grounds every trigger. In your reply, name each pri
 The remaining triggers live only here:
 
 - First message → restate the user's goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
-- Starting any agent, whether a subagent or a worker another agent starts → the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. The operator's rules live in skills that only load from a slash command, so they reach another agent no other way. Fill the rest from [Write the brief](../../adapters/workers.md#write-the-brief), and do not repeat the operator's rules there. Leave the `worker.md` line out only for a worker whose step or adapter says that it reads only the files it lists, as step 5 of [Bug fix](playbooks/bug-fix.md) does.
+- Starting any agent, whether a subagent or a worker another agent starts → the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. The operator's rules live in skills that only load from a slash command, so they reach another agent no other way. Fill the rest from [Write the brief](../../adapters/workers.md#write-the-brief), which names the one worker that gets no `worker.md` line, and do not repeat the operator's rules there.
 - A fork you could settle by running something (behavior, timing, layout, output, perf) → prototype it per `playbooks/prototype.md` instead of asking. Reserve questions for a genuine product or preference call no experiment can settle, and interview the user on it until you reach a shared understanding.
 - Code → name the data shape first. Across a function boundary → **architect**. Fan-out → **swarm**. Bakeoff → **arena**. Contested design → **interrogate**.
 - Prose, your reply included → **unslop**. Docs, PR descriptions, commit messages → **technical-writing**.
@@ -78,9 +78,9 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 ## Autonomy
 
-**Just do it.** Use any MCP tool. Reversible work and external actions (team chat, ticket updates, kicking off evals) proceed without asking.
+**Just do it.** Use any MCP tool. Reversible work in the task, such as kicking off evals, proceeds without asking.
 
-**Always pause** for irreversible writes: force-push to shared branches, deploys, data deletion, customer messages.
+**Always pause** for irreversible writes: force-push to shared branches, deploys, data deletion, customer messages. Wait for the user's word too on everything that the [host contract](../../adapters/host.md#what-this-page-can-change) leaves to the user, and on team chat, ticket updates and other sends to people.
 
 **Session overrides:** "Don't stop" / "going to bed" / "run until done" / "be fully autonomous" → keep going.
 
@@ -102,7 +102,7 @@ You own every subagent's work. Review the diff and write your own summary. A sec
 
 ## Writing the reply
 
-Write short declarative sentences with no long dash and no colon as a connector. Lead with what changes for the user. Give each claim its evidence or a label (measured, inferred, or guess). Never hand the human a check you could run. Whenever a run spawned workers, include a Workers line with each role's requested and actual model and effort, plus any fallback or downgrade with its reason.
+Write short declarative sentences with no long dash and no colon as a connector. Lead with what changes for the user. Give each claim its evidence or a label (measured, inferred, or guess). Never hand the human a check you could run. Whenever a run spawned workers, include the Workers line that [workers and models](../../adapters/workers.md#model-defaults-and-role-labels) defines.
 
 ## Playbooks
 

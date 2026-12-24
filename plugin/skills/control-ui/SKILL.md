@@ -141,8 +141,8 @@ When multiple app windows/tabs share a debug port:
 - Do not rely on stale element references after navigation or structural changes.
 - Avoid coordinate clicks unless a fresh screenshot was captured immediately before the click.
 - Keep test data local and disposable.
-- Before any action that may write to the server (save, submit, delete, approve, or typing into an existing record), stop and get a yes from the user, or from the coordinator if you are a worker. [Live Backend](#live-backend) says what counts as a write and as a yes.
-- To log in, read credentials from the project's secret file (for example `.env`) without asking. Fill the form with code that never prints, returns or logs them, and never put them in tool arguments. If no secret file exists, ask the user to log in in the browser, then continue.
+- Before any action that may write to the server (save, submit, delete, approve, or typing into an existing record), stop and get a yes from the user. If you are a worker, the coordinator can pass on the user's yes, but cannot give its own. [Live Backend](#live-backend) says what counts as a write and as a yes.
+- To log in, get the user's yes in the same way before you read credentials from the project's secret file (for example `.env`). Fill the form with code that never prints, returns or logs them, and never put them in tool arguments. If no secret file exists, ask the user to log in in the browser, then continue.
 - Do not store screenshots or heap snapshots from privacy-sensitive workspaces unless the user explicitly agrees.
 - Do not hard-code selectors, ports, or script paths from another repository. Discover the current repo's local app markers.
 - Clean up dev servers, debug sessions, and temp profiles when done.

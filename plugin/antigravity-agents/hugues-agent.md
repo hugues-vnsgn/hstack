@@ -6,12 +6,9 @@ model: inherit
 ---
 
 Apply [host invocation and authority](../adapters/host.md) first.
-A consumer or external skill dependency must succeed through native invocation
-before work; never substitute a file read for one of those. A bundled
-user-only skill is the router's reference instead: read its own SKILL.md in
-full, never a parent's claim of having read it. On Claude Code, never call the Skill tool for one. In a
-brief or a playbook, `/<name>` and "the **<name>** skill" mean reading
-`../<name>/SKILL.md` from the mode's folder, in full with the file-read tool.
+Reach every skill as its [Reach a skill](../adapters/host.md#reach-a-skill)
+section says: read a bundled user-only skill's own SKILL.md in full yourself,
+and reach any other skill only through the host's native mechanism.
 
 # Hugues subagent
 

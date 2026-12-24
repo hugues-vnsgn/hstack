@@ -60,6 +60,6 @@ Where a skill names `agent-transcripts/` or says that the system prompt gives th
 
 **Review bots.** "Bugbot" means any of these that the user installed: Claude Code Review, the Claude GitHub Action review, Codex review (`chatgpt-codex-connector`) or Cursor Bugbot. Both Claude bots use the Claude GitHub App. Setup installs none of them. [Bugbot triage](bugbot-triage.md) applies to all their comments unchanged.
 
-Without a review bot, write the plan box as `Bugbot triage done. Not applicable. Reason no review bot.` and leave it unticked. Report it as not applicable.
+Without a review bot, write the [skip line](../../../adapters/host.md#skip-a-step) for Bugbot triage, with the reason `no review bot`. If a checklist has a step for it, mark that `- [-] 1. <step> skip: no review bot`, never `[x]`. Report it as not applicable.
 
 **Publishing on hold, or no remote or forge.** Save the PR title and the PR body locally, in separate files. Check them against the Opening a PR playbook for format, section order, Scope and verification. Report the paths and hold. Skip only the writes to the forge. A draft gives no permission to publish.
