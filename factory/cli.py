@@ -3,9 +3,10 @@ import contextlib
 import json
 import logging
 import re
+import signal
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
 from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -62,13 +63,39 @@ def main(argv: Sequence[str] | None = None) -> int:
     notices.setFormatter(logging.Formatter("hstack: %(message)s"))
     logging.getLogger("factory").addHandler(notices)
     try:
-        code: int = args.command(args, home)
+        with _stop_signals():
+            code: int = args.command(args, home)
     except _ERRORS as exc:
         print(f"hstack: {redact_secrets(str(exc))}", file=sys.stderr)
         return 1
     finally:
         logging.getLogger("factory").removeHandler(notices)
     return code
+
+
+@contextlib.contextmanager
+def _stop_signals() -> Iterator[None]:
+    """Let SIGTERM and SIGHUP end a command as Ctrl-C does, so that its cleanup runs.
+
+    Only the first signal counts. A closed terminal can send SIGHUP twice, and the second one
+    would end the process in the middle of the cleanup.
+    """
+    signals = (signal.SIGTERM, signal.SIGHUP)
+    taken = [signum for signum in signals if signal.getsignal(signum) is signal.SIG_DFL]
+
+    def handle_all(handler: Callable[[int, object], None] | signal.Handlers) -> None:
+        for signum in taken:
+            signal.signal(signum, handler)
+
+    def stop(signum: int, _: object) -> None:
+        handle_all(signal.SIG_IGN)
+        raise SystemExit(128 + signum)
+
+    handle_all(stop)
+    try:
+        yield
+    finally:
+        handle_all(signal.SIG_DFL)
 
 
 def _parser() -> argparse.ArgumentParser:

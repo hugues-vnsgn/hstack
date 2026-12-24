@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -30,6 +31,7 @@ from factory.clone import (
     reset_worker_clone,
     sync_mirror_branch,
 )
+from factory.scratch import run_scratch
 from factory.types import (
     BudgetsConfig,
     DriversConfig,
@@ -165,7 +167,7 @@ ln -s ../pkg/lib/index.js "$nm/.bin/tool"
 
 
 @pytest.fixture
-def world(tmp_path: Path) -> World:
+def world(tmp_path: Path) -> Iterator[World]:
     tmp = tmp_path.resolve()
     origin = tmp / "origin.git"
     git(tmp, "init", "-q", "--bare", "-b", "main", str(origin))
@@ -210,7 +212,8 @@ def world(tmp_path: Path) -> World:
         verification=VerificationConfig((("npm", "test"),), (), (), (), ()),
         trusted_authors=("someone",),
     )
-    return World(tmp, origin, upstream, owner, home, toolchain, counter, fail_flag, cfg)
+    with run_scratch(home, "run-1"):
+        yield World(tmp, origin, upstream, owner, home, toolchain, counter, fail_flag, cfg)
 
 
 def owner_snapshot(world: World) -> dict[str, str]:

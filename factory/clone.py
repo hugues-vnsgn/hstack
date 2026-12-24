@@ -17,7 +17,7 @@ from typing import Literal, overload
 from factory.config import SLUG, default_hstack_home
 from factory.drivers import redact_secrets
 from factory.gates import expand_env, parse_name_status, run_process_group
-from factory.scratch import run_folder
+from factory.scratch import recorded_folder, run_folder
 from factory.types import RepoConfig, SetupConfig
 
 CP_AUTHOR_NAME = "hStack Control Plane"
@@ -864,22 +864,13 @@ def _is_ready(cache_dir: Path) -> bool:
     return (cache_dir / READY_MARKER).is_file() and not cache_dir.is_symlink()
 
 
-def _discard(path: Path, root: Path) -> None:
-    aside = root / f".stale-{path.name}-{os.getpid()}-{uuid.uuid4().hex}"
-    try:
-        path.rename(aside)
-    except FileNotFoundError:
-        return
-    shutil.rmtree(aside, ignore_errors=True)
-
-
 def _promote(staging: Path, cache_dir: Path) -> None:
     with (cache_dir.parent / PROMOTE_LOCK).open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if _is_ready(cache_dir):
             return
         if cache_dir.exists() or cache_dir.is_symlink():
-            _discard(cache_dir, cache_dir.parent)
+            cache_dir.rename(staging.with_name("stale"))
         try:
             staging.rename(cache_dir)
         except OSError as exc:
@@ -911,11 +902,9 @@ def ensure_base_deps_cache(
     if _is_ready(cache_dir):
         return cache_dir
     root.mkdir(parents=True, exist_ok=True)
-    tag = f"{key}-{os.getpid()}-{uuid.uuid4().hex}"
-    work = root / f".work-{tag}"
-    staging = root / f".staging-{tag}"
-    try:
+    with recorded_folder(root, ".work-") as work:
         checkout = work / "src"
+        staging = work / "staging"
         _shallow_checkout(cp_mirror, base_sha, checkout, toolchain_path)
         env = _setup_env(toolchain_path, work, root / NPM_CACHE_DIRNAME, setup.env)
         for command in setup.install_commands:
@@ -942,9 +931,6 @@ def ensure_base_deps_cache(
             json.dumps({"key": key, "base_sha": base_sha}) + "\n", encoding="utf-8"
         )
         _promote(staging, cache_dir)
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-        shutil.rmtree(staging, ignore_errors=True)
     return cache_dir
 
 
