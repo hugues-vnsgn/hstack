@@ -588,11 +588,12 @@ def reset_worker_clone(
     git_dir = clone_path / ".git"
     if git_dir.is_symlink():
         raise CloneError(f"{clone_path}/.git must be a real directory, never a symlink")
-    if not git_dir.exists():
+    tc = toolchain_path
+    wt = _work_tree(clone_path)
+    # A stop during `git init` can leave a `.git` that is only half there.
+    if _git([*wt, "rev-parse", "--git-dir"], toolchain_path=tc, check=False).returncode != 0:
         shutil.rmtree(clone_path)
-        create_worker_clone(
-            cp_mirror, target_sha, clone_path, branch_name, toolchain_path=toolchain_path
-        )
+        create_worker_clone(cp_mirror, target_sha, clone_path, branch_name, toolchain_path=tc)
         return
     _assert_independent(clone_path)
     index_lock = git_dir / "index.lock"
@@ -600,8 +601,6 @@ def reset_worker_clone(
         raise CloneError(f"{index_lock} is a symlink; refusing to follow it")
     if index_lock.exists():
         index_lock.unlink()
-    tc = toolchain_path
-    wt = _work_tree(clone_path)
     remotes = _git([*wt, "remote"], toolchain_path=tc).stdout.strip()
     if remotes:
         raise CloneError(f"worker clone {clone_path} must have no remotes, found {remotes!r}")

@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from rig import TOO_DEEP, write_stub
 
-from factory import sandbox
+from factory import gates, sandbox
 from factory.gates import (
     TIER1_ENV_KEYS,
     DiffEntry,
@@ -19,9 +19,11 @@ from factory.gates import (
     parse_failed_test_files,
     parse_name_status,
     run_diff_gate,
+    run_process_group,
     run_sandboxed_command,
     run_tier1,
 )
+from factory.scratch import run_scratch
 from factory.types import (
     AllowedBaseFailure,
     DiffGateResult,
@@ -1253,6 +1255,21 @@ wait"""
     assert result.rerun_files == ()
     assert "timed out" in result.summary
     assert _wait_dead(int((tier1 / "bg.pid").read_text()))
+
+
+def test_a_command_outlives_many_beats_and_its_lost_record_but_not_its_time_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gates, "HEARTBEAT_S", 0.05)
+    record = tmp_path / "runs" / "run-1" / "command.child"
+    env = {"PATH": "/usr/bin:/bin"}
+    with run_scratch(tmp_path, "run-1"):
+        script = f"rm '{record}'; sleep 0.5; echo done"
+        done = run_process_group(["/bin/sh", "-c", script], tmp_path, env, 30)
+        late = run_process_group(["/bin/sh", "-c", "sleep 60"], tmp_path, env, 0.5)
+    assert (done.exit_code, done.stdout) == (0, b"done\n")
+    assert late.timed_out
+    assert late.duration_s < 15
 
 
 def test_run_tier1_timeout_of_the_flake_rerun_ends_tier1(

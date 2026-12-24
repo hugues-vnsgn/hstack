@@ -2126,7 +2126,7 @@ def test_a_group_that_starts_a_process_during_the_kill_ends_as_a_whole(tmp_path:
             groups.append(proc.pid)
             assert _until(ready.exists, step_s=0)
             time.sleep(turn % 20 * 0.0001)
-            kill_group(proc.pid)
+            kill_group(proc.pid, proc)
             proc.wait()
         assert [group for group in groups if _group_runs(group)] == []
     finally:
@@ -2135,12 +2135,13 @@ def test_a_group_that_starts_a_process_during_the_kill_ends_as_a_whole(tmp_path:
                 os.killpg(group, signal.SIGKILL)
 
 
-def test_reap_orphan_child_ignores_a_later_group_with_the_same_number(
-    tmp_path: Path, leaderless: int
+@pytest.mark.parametrize("off_by_s", [-3600, 3600])
+def test_reap_orphan_child_ignores_another_group_with_the_same_number(
+    tmp_path: Path, leaderless: int, off_by_s: int
 ) -> None:
-    hour_ago = time.time() - 3600
-    record = _record(tmp_path / "claude.child", leaderless, "sh", hour_ago)
-    os.utime(record, (hour_ago, hour_ago))
+    then = time.time() + off_by_s
+    record = _record(tmp_path / "claude.child", leaderless, "sh", then)
+    os.utime(record, (then, then))
     assert "no longer runs" in reap_orphan_child(record)
     assert _group_runs(leaderless)
     assert not record.exists()
@@ -2429,6 +2430,24 @@ argv = ['/bin/sh', '-c', {script!r}]
         if group is not None:
             with contextlib.suppress(OSError):
                 os.killpg(group, signal.SIGKILL)
+
+
+def test_a_worker_goes_on_when_its_record_is_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(drivers_module, "HEARTBEAT_S", 0.05)
+    record = tmp_path / "sh.child"
+
+    done = drivers_module._run_process(
+        ["/bin/sh", "-c", "sleep 0.5; echo done"],
+        cwd=tmp_path,
+        env={"PATH": "/usr/bin:/bin"},
+        timeout_s=30,
+        record=(record, "sh"),
+        on_beat=lambda beat: record.unlink(missing_ok=True),
+    )
+
+    assert (done.code, done.stdout.strip()) == (0, "done")
 
 
 def _agy_builder_stream(result: dict[str, Any] | None) -> str:

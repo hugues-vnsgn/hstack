@@ -409,7 +409,7 @@ Each process that works on a run makes its temporary folders below one `hst-*` f
 
 `kill -9` ends a process before it can do that. So the run writes the path of each folder to `runs/<run_id>/temporary-folders.json` before it makes the folder. The next `hstack resume`, `publish`, `override-verifier`, `merge` or `close` that accepts the run removes exactly the folders named there, even if `$TMPDIR` has changed since. It never searches by name, so it does not touch the folder of another run. If a folder cannot be removed within 10 seconds, the command prints a warning, keeps the path in the file and goes on. Before that, it stops the worker, install or test that ran at the kill with its whole process group, even if the first process of the group has ended.
 
-- **Limit.** A process that left its process group with `setsid` is not stopped. After `kill -9`, the `claude` of a login renewal can live for a few more seconds, because no file names it. A folder that a killed engine left before this change is in no file, so remove it by hand.
+- **Limit.** A process that left its process group with `setsid` is not stopped. After `kill -9`, the `claude` of a login renewal and an `agy usage` check can live until they end by themselves, because no file names them. A folder that a killed engine left before this change is in no file, so remove it by hand.
 - **Unobserved.** A cleanup after a kill in a live run with real workers and a real build. Tests kill the engine during `[setup]`, Tier 1, the hidden tests, the review, `gh pr create` and `gh pr view`, with stubs for the workers, the sandbox and `gh`.
 
 ## Factory Board

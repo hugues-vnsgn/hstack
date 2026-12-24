@@ -367,7 +367,7 @@ def run_process_group(
                     beat_command()
         except subprocess.TimeoutExpired:
             try:
-                kill_group(proc.pid)
+                kill_group(proc.pid, proc)
             except (ProcessLookupError, PermissionError):
                 with contextlib.suppress(ProcessLookupError):
                     proc.kill()
@@ -378,7 +378,7 @@ def run_process_group(
             return ProcessResult(None, out, err, time.monotonic() - start, True)
         finally:
             with contextlib.suppress(ProcessLookupError, PermissionError):
-                kill_group(proc.pid)
+                kill_group(proc.pid, proc)
             forget_command()
         return ProcessResult(proc.returncode, out, err, time.monotonic() - start, False)
 

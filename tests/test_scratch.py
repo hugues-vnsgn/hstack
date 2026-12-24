@@ -319,6 +319,30 @@ def test_a_stop_signal_leaves_nothing_behind_and_the_run_resumes(
     assert resume(rig, run_id, StubBuilder([edit(GOOD)])).state is S.VERIFIED
 
 
+def test_a_run_under_nohup_survives_a_closed_terminal(rig: Rig, orphans: list[int]) -> None:
+    rig.write_repo_config(tier1_commands=(hanging(rig),))
+    (rig.tmp / "hold").touch()
+    before = signal.signal(signal.SIGHUP, signal.SIG_IGN)  # The new process inherits this.
+    try:
+        proc = control_plane(rig, "run", str(rig.spec()))
+    finally:
+        signal.signal(signal.SIGHUP, before)
+    wait_for(lambda: held_pids(rig), proc)
+    (pid,) = held_pids(rig)
+    orphans.append(pid)
+
+    proc.send_signal(signal.SIGHUP)
+    with pytest.raises(subprocess.TimeoutExpired):
+        proc.wait(timeout=1)
+    assert members(pid)
+
+    proc.send_signal(signal.SIGTERM)
+    proc.communicate(timeout=60)
+    assert proc.returncode == 128 + signal.SIGTERM
+    wait_for(lambda: not members(pid))
+    assert folders(rig) == set()
+
+
 def test_a_second_signal_does_not_cut_the_cleanup_short(rig: Rig, orphans: list[int]) -> None:
     # A closed terminal sends SIGHUP twice: from the shell, and from the kernel when that ends.
     files = 'mkdir "$TMPDIR/many"; cd "$TMPDIR/many"; seq 20000 | xargs touch; touch ../full'

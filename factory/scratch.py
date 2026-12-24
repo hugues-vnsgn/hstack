@@ -131,7 +131,8 @@ def beat_command() -> None:
     """Record that hStack still waits for the running command of the active run."""
     active = _ACTIVE.get()
     if active is not None:
-        os.utime(active.child)
+        with contextlib.suppress(OSError):
+            os.utime(active.child)
 
 
 def forget_command() -> None:

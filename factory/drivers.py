@@ -579,22 +579,25 @@ class _Exit:
     duration_s: float
 
 
-def kill_group(group: int) -> None:
+def kill_group(group: int, leader: subprocess.Popen[bytes] | None = None) -> None:
     """Kill a process group, and raise as `os.killpg` does if nothing of it runs.
 
     macOS can miss a process that the group starts at that moment, so send it until none is left.
+    On Linux, a dead `leader` counts as running until its parent collects it.
     """
     os.killpg(group, signal.SIGKILL)
     deadline = time.monotonic() + DRAIN_S
     with contextlib.suppress(ProcessLookupError, PermissionError):
         while time.monotonic() < deadline:
             time.sleep(0.005)
+            if leader is not None:
+                leader.poll()
             os.killpg(group, signal.SIGKILL)
 
 
 def _kill_group(proc: subprocess.Popen[bytes]) -> None:
     try:
-        kill_group(proc.pid)
+        kill_group(proc.pid, proc)
     except (ProcessLookupError, PermissionError):
         with contextlib.suppress(ProcessLookupError):
             proc.kill()
@@ -740,7 +743,8 @@ def _run_process(
         feed = _ActivityFeed(out)
         while code is None and (remaining := deadline - time.monotonic()) > 0:
             if record is not None:
-                os.utime(record[0])
+                with contextlib.suppress(OSError):
+                    os.utime(record[0])
             if on_beat is not None:
                 on_beat(WorkerBeat(proc.pid, feed.latest()))
                 remaining = min(HEARTBEAT_S, deadline - time.monotonic())
