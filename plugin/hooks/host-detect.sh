@@ -14,14 +14,17 @@
 # The written check in workers.md stays. It is the only path for Codex and omp,
 # which load no plugin hook.
 #
-# The section names below are headings in adapters/hosts/orca.md. Change both together.
+# The page names below are files in adapters/hosts/, and each place is the title of its page.
+# Change both together. A pane page also binds a session that only watches or answers, so its
+# deadline names an orca command and a message beside the first dispatch, as adapters/host.md
+# does. Each page's own table names the page to read before each kind of step.
 #
 # Observed: in an Orca 1.4.241 pane, ORCA_TERMINAL_HANDLE, ORCA_PANE_KEY and
 # ORCA_TAB_ID are all set. ORCA_BOT_TOOLS_TOKEN is set in an Orca 1.4.271 bot chat
 # and unset in a pane, and the three pane variables are unset in a bot chat. A bot
 # chat is the token set with all three pane variables unset. A session with the token
 # and any pane variable is a pane: whether a pane a bot started carries the token is
-# unobserved, and that worker must read the pane section, not the bot one. The token
+# unobserved, and that worker must read the pane page, not the bot one. The token
 # is Orca's key to the bot tool relay, so the hook tests that it is set and never
 # prints, echoes or logs its value.
 #
@@ -55,13 +58,13 @@ if [ -n "${HSTACK_WORKER:-}" ]; then
     :
 elif [ -n "${ORCA_TERMINAL_HANDLE:-}" ] || [ -n "${ORCA_PANE_KEY:-}" ] || [ -n "${ORCA_TAB_ID:-}" ]; then
     place="an Orca pane"
-    section="In an Orca pane"
+    page="orca-pane.md"
 elif [ -n "${ORCA_BOT_TOOLS_TOKEN:-}" ]; then
     place="an Orca bot chat"
-    section="In an Orca bot chat"
+    page="orca-bot.md"
 fi
 if [ -n "$place" ]; then
-    orca="the introduction and the section \"${section}\" of ${plugin_root}/adapters/hosts/orca.md"
+    orca="${plugin_root}/adapters/hosts/${page} in full. Its table names the page to read before each kind of step"
 fi
 
 if [ "$host" = antigravity ]; then
@@ -70,7 +73,7 @@ elif [ "$place" = "an Orca bot chat" ]; then
     # A bot chat may never edit a repository file, so its rules bind before any dispatch.
     message="This session runs in ${place}. Before any other tool call, read ${orca}."
 elif [ -n "$place" ]; then
-    message="This session runs in ${place}. Before your first dispatch, read ${orca}."
+    message="This session runs in ${place}. Before your first dispatch, orca command or message with another session, read ${orca}."
 else
     exit 0
 fi

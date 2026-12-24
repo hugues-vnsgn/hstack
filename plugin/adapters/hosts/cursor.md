@@ -1,6 +1,6 @@
 # Cursor
 
-You are running in the Cursor IDE. Read this page before any other tool call. The columns in [host.md](../host.md#tools) are for other hosts, and [Tools](#tools) below holds yours.
+You are running in the Cursor IDE. Read this page before any other tool call. The columns in [tools.md](../tools.md) are for other hosts, and [Tools](#tools) below holds yours.
 
 ## Install from one source
 
@@ -18,7 +18,7 @@ If you use hStack in Claude Code, install nothing in Cursor, because Cursor load
 
 ## Tools
 
-Native, Substitute and Skip mean what [host.md](../host.md#tools) says, and its list names each substitute. These answers come from the rules, not an observed run. Whether `/loop` wakes a session between turns is unobserved.
+Native, Substitute and Skip mean what [tools.md](../tools.md) says, and its list names each substitute. These answers come from the rules, not an observed run. Whether `/loop` wakes a session between turns is unobserved.
 
 | Skill text says | Cursor |
 |---|---|

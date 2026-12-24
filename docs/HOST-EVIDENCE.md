@@ -64,7 +64,7 @@ and SwiftPM work in a real package on either host.
 
 ## host.md
 
-The rules are now in `plugin/adapters/host.md`.
+The rules are now in `plugin/adapters/host.md`, `plugin/adapters/tools.md` and `plugin/adapters/records.md`.
 
 The Codex cells of these rows said `unobserved`: `AskQuestion`, the todo list, `Grep` and `Glob`, Cursor Automations and a built-in PR tool.
 
@@ -192,7 +192,7 @@ The watcher's match on Claude's login, `claude`, is unconfirmed until a Claude r
 
 ## hosts/README.md
 
-The rules are now in `plugin/adapters/host.md` and `plugin/adapters/hosts/orca.md`.
+The rules are now in `plugin/adapters/host.md`, `plugin/adapters/hosts/orca-pane.md` and `plugin/adapters/hosts/orca-bot.md`.
 
 ### README: Hosts and ADEs
 
@@ -292,7 +292,7 @@ Both halves of the one-source observation come from one lab session on 2026-10-3
 
 ## hosts/orca.md
 
-The rules are now in the pane section of `plugin/adapters/hosts/orca.md`. The rules for messages between main sessions are in that page's section "Message another main session".
+The rules are now in `plugin/adapters/hosts/orca-pane.md` and the `orca-pane-*.md` pages beside it. The rules for messages between main sessions are in that first page's section "Message another main session".
 
 ### orca: Orca
 
@@ -377,7 +377,7 @@ Unobserved: Antigravity to Antigravity, a message that Antigravity sends first, 
 
 ## hosts/orca-bot.md
 
-The rules are now in the bot chat section of `plugin/adapters/hosts/orca.md`.
+The rules are now in `plugin/adapters/hosts/orca-bot.md` and the `orca-bot-*.md` pages beside it.
 
 ### orca-bot: Orca bot
 

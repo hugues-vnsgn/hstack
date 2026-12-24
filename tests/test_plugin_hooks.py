@@ -12,7 +12,8 @@ import pytest
 PLUGIN = Path(__file__).resolve().parent.parent / "plugin"
 MODE = PLUGIN / "skills/hugues-mode"
 HOSTS = PLUGIN / "adapters/hosts"
-ORCA = HOSTS / "orca.md"
+PANE = HOSTS / "orca-pane.md"
+BOT = HOSTS / "orca-bot.md"
 
 PANE_VARIABLES = ("ORCA_TERMINAL_HANDLE", "ORCA_PANE_KEY", "ORCA_TAB_ID")
 TOKEN = "bot-token-canary-3f9c71d2"
@@ -117,15 +118,16 @@ def test_a_session_is_told_to_read_the_page_of_its_own_host_and_ade(
     named = _named(message, root)
     assert (HOSTS / "antigravity.md" in named) == (host == "antigravity")
     assert (MODE / "SKILL.md" in named) == in_bot_chat
-    assert (ORCA in named) == (in_pane or in_bot_chat)
-    named_titles = [
-        title for title in re.findall(r"(?m)^## (.+)$", ORCA.read_text()) if title in message
-    ]
-    assert ("In an Orca pane" in named_titles) == in_pane
-    assert ("In an Orca bot chat" in named_titles) == in_bot_chat
+    assert (PANE in named) == in_pane
+    assert (BOT in named) == in_bot_chat
+    # The page is found by its name and checked by its title.
+    for page, title, wanted in ((PANE, "Orca pane", in_pane), (BOT, "Orca bot chat", in_bot_chat)):
+        assert page.read_text(encoding="utf-8").startswith(f"# {title}\n")
+        assert (f"an {title}" in message) == wanted
+        assert (f"{page.name} in full. Its table names" in message) == wanted
     if host == "claude":
         # The same two deadlines as the "You run in" table of adapters/host.md.
-        assert ("Before your first dispatch" in message) == in_pane
+        assert ("Before your first dispatch, orca command or message" in message) == in_pane
         assert ("Before any other tool call" in message) == in_bot_chat
 
 

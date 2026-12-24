@@ -47,8 +47,8 @@ go on with step 1's sets.
 
 | Family | Vendor | Route in a pane | Route in a bot |
 |---|---|---|---|
-| `claude-*` | Anthropic | The host's agent tool, when step 1 detected the id there. In Google Antigravity, the `claude CLI` route of [Antigravity model roles](antigravity-models.md#what-to-detect) | `worker-start --agent claude`, per [In an Orca bot chat](../../../adapters/hosts/orca.md#in-an-orca-bot-chat) |
-| `gemini-4-*` | Google | In Google Antigravity, `invoke_subagent` when step 1 detected the id there. Otherwise `agy` through the [headless lane](../../../adapters/hosts/orca.md#start-a-one-shot-worker), per [Call Gemini through agy](../../../adapters/hosts/antigravity.md#call-gemini-through-agy) | `worker-start --agent antigravity`, per the same section |
+| `claude-*` | Anthropic | The host's agent tool, when step 1 detected the id there. In Google Antigravity, the `claude CLI` route of [Antigravity model roles](antigravity-models.md#what-to-detect) | `worker-start --agent claude`, per [Start a worker](../../../adapters/hosts/orca-bot-start.md) |
+| `gemini-4-*` | Google | In Google Antigravity, `invoke_subagent` when step 1 detected the id there. Otherwise `agy` through the [headless lane](../../../adapters/hosts/orca-pane-one-shot.md), per [Call Gemini through agy](../../../adapters/hosts/antigravity.md#call-gemini-through-agy) | `worker-start --agent antigravity`, per the same page |
 
 A route runs here when something detected it and this session can start it. A
 pane starts each family as the table says, never through `orca --agent`. The
@@ -91,7 +91,7 @@ Take the vendor of each builder role: `feature, refactoring`, `bug-fix`,
 here. An `inherit-parent` builder has the vendor of the parent chat's model. Take
 the vendor of each seat of `interrogate reviewers` and each value of `arena
 cross-judge pool` the same way. An `inherit-parent` seat counts for no vendor,
-because its model depends on the session, and the bot chat section skips it for the
+because its model depends on the session, and the bot chat's results page skips it for the
 check. A seat with no alternative that runs here is an `inherit-parent` seat.
 
 Flag a builder role for `interrogate reviewers` when no seat of that line is on
@@ -144,7 +144,7 @@ Unobserved:
 
 - Orca's help says an agent turned off in Settings, under Agents, is left out of `orca agent installed --json`. That behavior is unobserved.
 - The claim in Orca's help that a query sends no task prompt. It is Orca's statement.
-- An antigravity start with `--model gemini-4-neon --effort high`. The observed start uses `--model gemini-4-neon-high` and no `--effort`, as the bot chat section of the Orca page says.
+- An antigravity start with `--model gemini-4-neon --effort high`. The observed start uses `--model gemini-4-neon-high` and no `--effort`, as the bot chat's start page says.
 - Orca starts of `gemini-4-carbon` and `gemini-4-hydrogen`, and Orca starts of `gemini-4-neon` at an effort other than `high`.
 - A whole setup run that uses `scripts/detect.py`, in a pane or a bot. Only the script's output above was seen.
 - Whether an antigravity start through Orca draws on the Gemini Models quota that `agy usage` shows.

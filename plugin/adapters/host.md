@@ -1,6 +1,6 @@
 # Host contract
 
-hStack's skills use Cursor's tool names. This page maps them to your host.
+hStack's skills use Cursor's tool names. This page and [tools.md](tools.md) map them to your host. If your session's tools differ, the session wins.
 
 Read this page once per session, and again after compaction. "Read the host contract" in a skill means that read. Then read each page that fits:
 
@@ -10,8 +10,8 @@ Read this page once per session, and again after compaction. "Read the host cont
 | Cursor | [cursor.md](hosts/cursor.md), before any other tool call |
 | Google Antigravity | [antigravity.md](hosts/antigravity.md), before any other tool call |
 | Codex | [codex.md](hosts/codex.md), before any other command |
-| Orca pane | Your section of [orca.md](hosts/orca.md), before your first dispatch |
-| Orca bot chat | Your section of [orca.md](hosts/orca.md), before any other tool call |
+| Orca pane: `ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY` or `ORCA_TAB_ID` is set | [orca-pane.md](hosts/orca-pane.md), before your first dispatch, `orca` command or message with another session |
+| Orca bot chat: none of those is set, and `[ -n "${ORCA_BOT_TOOLS_TOKEN-}" ]` succeeds. Never print that token. | [orca-bot.md](hosts/orca-bot.md), before any other tool call |
 
 ## What this page can change
 
@@ -19,6 +19,7 @@ Read this page once per session, and again after compaction. "Read the host cont
 - Nothing here grants permission. The user decides on installs, credentials, system settings, sends outside the run, pushes, PRs, merges and releases. Other reversible work in the task follows the mode's [Autonomy](../skills/hugues-mode/SKILL.md#autonomy).
 - Do not scan user settings.
 - Follow the project's own PR policy.
+- Keep all state outside the plugin. This rule gives no access to another program's state.
 
 ## Mobile applicability
 
@@ -54,37 +55,13 @@ For both kinds:
 - If `<plugin>` or a script is missing, do not search for another copy.
 - The project's own commands keep their paths, such as `scripts/snapshot.sh`.
 
-| Text says | Run |
-|---|---|
-| `scripts/watch-pr/watch-pr`, also with `--queued-stack` | `bun "<plugin>/skills/hugues-mode/scripts/watch-pr/watch-pr" <arguments>` |
-| `scripts/log.sh` | `bash "<plugin>/skills/show-me-your-work/scripts/log.sh" <arguments>` |
-| `scripts/check_records.py` | `python3 "<plugin>/skills/hugues-mode/scripts/check_records.py" <arguments>` |
-
 ## Tools
 
-Native: the host has it. Substitute: use what the list names. Skip: write the [skip line](#skip-a-step). The Codex and Antigravity answers come from the rules, not an observed run, except Antigravity's tool names. If your session's tools differ, the session wins.
-
-| Skill text says | Claude Code | Codex | Antigravity |
-|---|---|---|---|
-| `AskQuestion` | Native: `AskUserQuestion` | Native | Native: `ask_question` |
-| Todo list | Substitute | Substitute | Substitute |
-| Files, search, Git | Native, else `rg`, `grep` or `find` | Native | Native: [other names](hosts/antigravity.md#tool-names) |
-| Built-in PR tool | Substitute | Substitute | Substitute |
-| "Control skill", `cursor-team-kit` | Substitute | Substitute | Substitute |
-| `/loop` | Native | Substitute | Substitute |
-| Bugbot | Substitute | Substitute | Substitute |
-| Cloud agent | Substitute | Substitute | Substitute |
-| Cursor Automations | Skip | Skip | Skip |
-
 - **`AskQuestion`:** with no question tool, as in Claude Code's `-p` mode, write the question in your report and hold the step.
-- **Todo list:** the substitute is `checklist.md` in the [evidence store](#evidence-store). A run that uses workers or ends in a PR keeps it even where the list is native. Name it in your reply.
-- **PR tool:** run the step's forge command, such as `gh pr create`. Write no skip line.
-- **Control skill:** `control-cli` for a CLI or TUI, `control-ui` for a browser, Electron or web UI. On iOS or Android, invoke the repo's simulator-driving skill, such as `test-ios` or `test-android`, else use XCTest or UiAutomator through the [native helper](../skills/hugues-mode/references/native-execution.md).
-- **`/loop`** runs in this local session. The substitute is to wait in it. Never use a cloud schedule for work that needs local devices. On Codex and Antigravity, scheduling between turns stays a gap.
+- **Todo list:** the substitute is `checklist.md` in the [evidence store](records.md). A run that uses workers or ends in a PR keeps it even where the list is native. Name it in your reply.
 - **Bugbot** means any installed review bot, per [Publication](../skills/hugues-mode/references/host-notes.md#publication).
-- **Cloud agent:** use a local worktree worker, for a verifier too. Skip only a step that needs the cloud agent itself.
-- **Cursor Automations** covers routines, `update_state` calls, `api2.cursor.sh/automations` webhooks, routine wakes and `SendToUser` secret requests.
-- **Anything else missing,** such as a driver or forge API: [hold](#skip-a-step) the operation. Never run a race's arms one after another.
+- Never use a cloud schedule for work that needs local devices.
+- Never run a race's arms one after another.
 
 ## Skip a step
 
@@ -96,21 +73,14 @@ Native: the host has it. Substitute: use what the list names. Skip: write the [s
 
 **Hold** is for what is missing now: a permission, capability, readable file, script, tool, answer or skill. Leave the step undone, continue independent work and report what is missing. Its gate stays unchecked.
 
-## Evidence store
-
-A skill's "agent store" is this folder. Use the one the operator named or the program already recorded, else `~/hstack-evidence/<date>-<task>/`.
-
-- Resolve it once to an absolute path. Put it in briefs, helpers and pickup notes. On resume, keep it ([Codex exception](hosts/codex.md)).
-- `checklist.md` holds the steps, marked per [Playbooks](../skills/hugues-mode/SKILL.md#playbooks). A worker keeps one only if it may write here. For each review, the main agent writes a `verdict-<n>.md` that starts with these lines, in order: `Verdict:` (`PASS`, `PASS+NOTES` or `FAIL`), `Commit:` (full SHA), `Builder:` and `Reviewer:` (vendor and model), `hStack:` (version).
-- Plans go in its `docs/`, unless a plan or log path is given. Pass `log.sh` the complete log-file path.
-- Keep all state outside the plugin. This rule gives no access to another program's state.
-
 ## Read before you act
 
 Read the whole file, again after compaction if still needed, and only when its row applies.
 
 | Before you | Read |
 |---|---|
+| Do a step that names a control skill, `cursor-team-kit`, a PR tool, `/loop`, a cloud agent, Cursor Automations or a tool that you do not have | [tools.md](tools.md) |
+| Use the evidence store, write a checklist, plan, log or verdict, or run `watch-pr`, `log.sh` or `check_records.py` | [records.md](records.md) |
 | Start a worker, work as one, pick a role's model or run setup-hstack | [workers.md](workers.md) |
 | Touch `.swift` | [Swift](../skills/swift-best-practices/SKILL.md) |
 | Touch `.kt` or `.kts` | [Kotlin](../skills/kotlin-best-practices/SKILL.md) |

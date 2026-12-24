@@ -1,5 +1,5 @@
 {
-  "description": "hStack host detection, and the operator rules for a hugues-agent subagent: a session in an Orca pane reads its section of the Orca page before its first dispatch and one in an Orca bot chat before any other tool call, and a hugues-agent subagent reads worker.md and the hugues-mode skill first.",
+  "description": "hStack host detection, and the operator rules for a hugues-agent subagent: a session in an Orca pane reads the pane page before its first dispatch, orca command or message with another session, and one in an Orca bot chat reads the bot chat page before any other tool call, and a hugues-agent subagent reads worker.md and the hugues-mode skill first.",
   "hooks": {
     "SessionStart": [
       {
