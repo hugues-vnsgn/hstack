@@ -358,7 +358,8 @@ The set must be red on the base, and green on the base with each patch. The comm
 - **In a run.** `hstack run` does the same check for each set with a patch. A set that fails stops the run in `BLOCKED_BASELINE` before any builder attempt. A pass counts for later runs with the same set hash and the same base commit, also when `hstack resume` finished the check. A pass of `hstack check-holdout` does not count. `hstack resume` repeats a check that did not finish.
 - **A set without a patch** still runs, and `hstack status` says that it is not proven.
 - **Who sees the patches.** No builder and no verifier. The briefs and the PR draft do not mention them.
-- **Unobserved.** A check in the real sandbox, and a live run with a reference patch. Tests cover both with stubs for the sandbox and the workers.
+- **Observed.** On 2026-12-24 on macOS, `hstack check-holdout` ran on a set of this repository, in the real sandbox and with a real fetch from GitHub. It printed `base: red` and `reference: green`, and exited 0 after 34 seconds. With a second patch that does not help, it also printed `reference-2: red`, and exited 1.
+- **Unobserved.** A run with live workers and a reference patch. Tests cover it with stubs for the sandbox and the workers.
 
 ### Move a hidden set into the repository
 
@@ -367,7 +368,7 @@ After an item is merged, nothing runs its hidden tests any more. A later change 
 1. **Look for a spec that still lists the set,** open or planned. If there is one, wait. With the files in the repository, a run that lists the set ends in `BLOCKED_CIRCUIT_BREAKER`, as "Shadow files" above says.
 2. **Copy the files.** On a new branch from the base, run `cp -Rnv <hstack_home>/holdouts/<repo_id>/<name>/files/. .` in the root of the checkout. It overwrites nothing. For a path that exists already, it prints `not overwritten`. Copy that file under a new name.
 3. **Check that they run.** A command in `tier1_commands` has to collect the new tests, and `protected_existing_paths` has to cover them.
-4. **Run all tests of the repository once.** The factory runs each set alone, so it cannot see two sets that disturb each other, for example through a shared log or the same marker text. If a test fails, look at the moved tests first.
+4. **Run all tests of the repository once.** The factory runs each set alone, so it cannot see two sets that disturb each other, for example through a shared log or the same marker text. If a test fails, look at the moved tests first. Several test workers can hide a setting that a moved test changes and never puts back, so also run the moved tests and the files after them in one process.
 5. **Open a normal pull request.** The owner merges it.
 
 ## Reading a blocked run
@@ -389,7 +390,7 @@ Only `BLOCKED_BUILDER_QUOTA` and `BLOCKED_VERIFIER_UNAVAILABLE` have a way out. 
 
 Only the owner runs `hstack override-verifier`. A builder or coding agent never runs it.
 
-- **Observed.** On 2026-12-21, `hstack status` printed each `next` line above for a run seeded in each of the eight states on a scratch hStack home, and `hstack resume` refused each of the six final states. Tests seed a run in each state, check its `next` line through `hstack status`, and check that `hstack resume` refuses each final state. On 2026-12-22, on a copy of a real ledger, `hstack close` ended a `VERIFIED` run and the run left the board. A second `hstack close` and a later `hstack publish` were both refused.
+- **Observed.** On 2026-12-21, `hstack status` printed each `next` line above for a run seeded in each of the eight states on a scratch hStack home, and `hstack resume` refused each of the six final states. The lines of `BLOCKED_BASELINE` and `BLOCKED_CIRCUIT_BREAKER` have named the holdout set only since 2026-12-24. Tests seed a run in each state, check its `next` line through `hstack status`, and check that `hstack resume` refuses each final state. On 2026-12-22, on a copy of a real ledger, `hstack close` ended a `VERIFIED` run and the run left the board. A second `hstack close` and a later `hstack publish` were both refused.
 - **Unobserved.** These `next` lines on a run that a live pipeline blocked, and `hstack close` on a run whose engine died during live work.
 
 ### A rule the verifier could not check
