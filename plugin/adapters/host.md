@@ -49,16 +49,7 @@ For both kinds:
 `<plugin>` is the folder that holds `skills/` in the absolute path of the hStack SKILL.md you loaded. Claude Code shows that path as the skill's base directory, Codex in its skills list.
 
 - Keep `<plugin>` for the whole run, even when it is a maintainer's checkout. Never swap in a newer or cached copy.
-- Run a bundled script by its quoted absolute path, with the same arguments, from the project's directory. Plans, stores and logs resolve against that directory.
 - A worker works out `<plugin>` from the mode path in its brief.
-- If `<plugin>` or a script is missing, do not search for another copy.
-- The project's own commands keep their paths, such as `scripts/snapshot.sh`.
-
-| Text says | Run |
-|---|---|
-| `scripts/watch-pr/watch-pr`, also with `--queued-stack` | `bun "<plugin>/skills/hugues-mode/scripts/watch-pr/watch-pr" <arguments>` |
-| `scripts/log.sh` | `bash "<plugin>/skills/show-me-your-work/scripts/log.sh" <arguments>` |
-| `scripts/check_records.py` | `python3 "<plugin>/skills/hugues-mode/scripts/check_records.py" <arguments>` |
 
 ## Tools
 
@@ -101,9 +92,6 @@ Native: the host has it. Substitute: use what the list names. Skip: write the [s
 A skill's "agent store" is this folder. Use the one the operator named or the program already recorded, else `~/hstack-evidence/<date>-<task>/`.
 
 - Resolve it once to an absolute path. Put it in briefs, helpers and pickup notes. On resume, keep it ([Codex exception](hosts/codex.md)).
-- `checklist.md` holds the steps, marked per [Playbooks](../skills/hugues-mode/SKILL.md#playbooks). A worker keeps one only if it may write here. For each review, the main agent writes a `verdict-<n>.md` that starts with these lines, in order: `Verdict:` (`PASS`, `PASS+NOTES` or `FAIL`), `Commit:` (full SHA), `Builder:` and `Reviewer:` (vendor and model), `hStack:` (version).
-- Plans go in its `docs/`, unless a plan or log path is given. Pass `log.sh` the complete log-file path.
-- Keep all state outside the plugin. This rule gives no access to another program's state.
 
 ## Read before you act
 
@@ -112,13 +100,14 @@ Read the whole file, again after compaction if still needed, and only when its r
 | Before you | Read |
 |---|---|
 | Start a worker, work as one, pick a role's model or run setup-hstack | [workers.md](workers.md) |
+| Run a bundled script, such as `watch-pr`, `log.sh` or `check_records.py` | [Bundled scripts](paths.md#bundled-scripts) |
+| Write a checklist, a verdict, a plan, a log or other state | [Records](paths.md#records) |
 | Touch `.swift` | [Swift](../skills/swift-best-practices/SKILL.md) |
 | Touch `.kt` or `.kts` | [Kotlin](../skills/kotlin-best-practices/SKILL.md) |
 | Touch `.ts` or `.tsx` | [TypeScript](../skills/typescript-best-practices/SKILL.md), then [type system discipline](../skills/principle-type-system-discipline/SKILL.md) |
 | Touch `.rs` or `Cargo.toml` | [Rust](../skills/rust-best-practices/SKILL.md) |
 | Touch SQL, a migration, a schema file, an ORM model or an app query, or design a table, column, index or constraint | [SQL](../skills/sql-best-practices/SKILL.md) |
 | Run `xcodebuild`, `swift build`, `swift test`, or Gradle in an Android, KMP or CMP project, not plain JVM or server Gradle | [Native execution](../skills/hugues-mode/references/native-execution.md) |
-| Run `watch-pr` from a newly installed copy | [Bun helper setup](../skills/hugues-mode/references/host-notes.md#bun-helper-setup) |
 | Arm a loop or a run that ticks | [Playbook rereads](../skills/hugues-mode/references/host-notes.md#playbook-rereads) |
 | Find, create or update a project's skill | [Project skill paths](../skills/hugues-mode/references/host-notes.md#project-skill-paths) |
 | Read past chats or any transcript, or set up a personal mode, bot, webhook or server | [Scoped history](../skills/hugues-mode/references/host-notes.md#scoped-history) |

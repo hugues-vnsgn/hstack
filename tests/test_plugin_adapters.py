@@ -9,6 +9,7 @@ import pytest
 ADAPTERS = Path(__file__).resolve().parent.parent / "plugin/adapters"
 HOST = ADAPTERS / "host.md"
 WORKERS = ADAPTERS / "workers.md"
+PATHS = ADAPTERS / "paths.md"
 CODEX = ADAPTERS / "hosts/codex.md"
 CURSOR = ADAPTERS / "hosts/cursor.md"
 ORCA = ADAPTERS / "hosts/orca.md"
@@ -91,6 +92,7 @@ def test_the_folder_holds_only_these_files() -> None:
     }
     assert found == {
         "host.md",
+        "paths.md",
         "workers.md",
         "worker.py",
         "hosts/antigravity.md",
@@ -103,7 +105,8 @@ def test_the_folder_holds_only_these_files() -> None:
 @pytest.mark.parametrize(
     ("page", "limit"),
     [
-        ("host.md", 1300),
+        ("host.md", 1200),
+        ("paths.md", 200),
         ("workers.md", 1350),
         ("hosts/antigravity.md", 1000),
         ("hosts/codex.md", 125),
@@ -128,7 +131,7 @@ def test_a_session_in_an_orca_pane_reads_little_before_its_first_dispatch() -> N
     orca = sections(ORCA)
     assert words(orca[PANE]) <= 1000
     pages = [HOST.read_text(encoding="utf-8"), WORKERS.read_text(encoding="utf-8")]
-    assert sum(map(words, [*pages, orca[""], orca[PANE]])) <= 3750
+    assert sum(map(words, [*pages, orca[""], orca[PANE]])) <= 3650
 
 
 @pytest.mark.parametrize("page", sorted(ADAPTERS.rglob("*.md")), ids=lambda page: page.name)
@@ -220,6 +223,33 @@ def test_a_worker_call_passes_run_in_background_only_when_the_schema_lists_it(pa
         if "Never drop" in sentence and "run_in_background" in sentence
     ]
     assert never == [], "a field that the schema lacks must be dropped"
+
+
+def test_a_script_or_record_rule_lives_on_the_paths_page_and_the_contract_points_there() -> None:
+    """Every session reads host.md in full, so it keeps only what every session needs."""
+    host = sections(HOST)
+    contract = HOST.read_text(encoding="utf-8")
+    root = host["Plugin root and bundled scripts"]
+    assert "`<plugin>` is the folder that holds `skills/`" in root
+    assert "`~/hstack-evidence/<date>-<task>/`" in host["Evidence store"]
+    rows = [line for line in host["Read before you act"].splitlines() if line.startswith("|")]
+    for anchor in ("bundled-scripts", "records"):
+        assert len([row for row in rows if f"(paths.md#{anchor})" in row]) == 1, anchor
+
+    paths = sections(PATHS)
+    scripts = [line for line in paths["Bundled scripts"].splitlines() if line.startswith("| `")]
+    names = ("watch-pr", "log.sh", "check_records.py")
+    assert len(scripts) == len(names)
+    for name, row in zip(names, scripts, strict=True):
+        text, command = (cell.strip() for cell in row.strip("|").split("|"))
+        assert re.match(rf"`scripts/(?:[\w-]+/)?{re.escape(name)}`", text), row
+        assert re.search(rf'"<plugin>/skills/[^"]+/{re.escape(name)}" <arguments>`$', command), row
+        assert f"/{name}" not in contract, name
+    assert "host-notes.md#bun-helper-setup)" in paths["Bundled scripts"]
+    assert "#bun-helper-setup" not in contract
+    for header in ("Verdict:", "Commit:", "Builder:", "Reviewer:", "hStack:"):
+        assert f"`{header}`" in paths["Records"], header
+        assert header not in contract, header
 
 
 def test_every_host_page_is_in_the_hosts_folder() -> None:
