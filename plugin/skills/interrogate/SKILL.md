@@ -25,13 +25,12 @@ Run Phase A steps 3 and 4 and Phase B of the **arena** skill, with four changes.
 >
 > When the change alters behavior, also do the reviewer's part of "Before review" in `<plugin>/skills/hugues-mode/worker.md`. Report as a gap each rule not followed and each difference that the list misses. A gap needs no run, so report it even though you ran nothing for it.
 
-Add the language baselines to each brief: absolute installed paths matching the
-languages in the scope, or `none`, each read in full before the first source read. Use
-`<plugin>/skills/swift-best-practices/SKILL.md` for Swift and
-`<plugin>/skills/kotlin-best-practices/SKILL.md` for Kotlin. Resolve `<plugin>`
-from the loaded mode path through [the host contract](../../adapters/host.md#plugin-root-and-bundled-scripts).
-Include both paths for mixed-language work. When the caller names a review lens, such as the
-mobile review lens, add it to each brief too.
+Add the language skills to each brief: the absolute path of every skill that the
+[host contract](../../adapters/host.md#read-before-you-act) names for the files in the scope,
+or `none` when it names none, each read in full before the first source read. For SQL, add the
+skill's safety line. Resolve `<plugin>` from the loaded mode path through
+[the host contract](../../adapters/host.md#plugin-root-and-bundled-scripts). When the caller
+names a review lens, such as the mobile review lens, add it to each brief too.
 
 In each brief, fill in `<plugin>` and add the two results of [Before review](../hugues-mode/worker.md#before-review), from this run or the PR. If one is missing, say so.
 

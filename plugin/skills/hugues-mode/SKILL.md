@@ -1,6 +1,6 @@
 ---
 name: hugues-mode
-description: "hugues's agent style for mobile and engineering work: concise, detailed responses, deliberate subagents, unslopped prose, simple code, and verified work. Use for hugues, /hugues-mode, or requests to work in this style."
+description: "Hugues's engineering mode for any programming language and tech stack: concise verified work, deliberate subagents, unslopped prose, and minimal code. Use for hugues, /hugues-mode, or requests to work in this style."
 disable-model-invocation: true
 ---
 
@@ -20,14 +20,14 @@ The Principles section below grounds every trigger. In your reply, name each pri
 The remaining triggers live only here:
 
 - First message → restate the user's goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
-- Starting any agent, whether a subagent or a worker another agent starts → the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. The operator's rules live in skills that only load from a slash command, so they reach another agent no other way. Keep the rest of the kickoff to the goal and the task, plus this file's absolute path for a `hugues-agent`. The mobile regression worker is the one exception, because the [mobile workflows adapter](references/mobile-workflows.md) closes its reading list.
+- Starting any agent, whether a subagent or a worker another agent starts → the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. The operator's rules live in skills that only load from a slash command, so they reach another agent no other way. Fill the rest from [Write the brief](../../adapters/workers.md#write-the-brief), and do not repeat the operator's rules there. Leave the `worker.md` line out only for a worker whose step or adapter says that it reads only the files it lists, as step 5 of [Bug fix](playbooks/bug-fix.md) does.
 - A fork you could settle by running something (behavior, timing, layout, output, perf) → prototype it per `playbooks/prototype.md` instead of asking. Reserve questions for a genuine product or preference call no experiment can settle, and interview the user on it until you reach a shared understanding.
 - Code → name the data shape first. Across a function boundary → **architect**. Fan-out → **swarm**. Bakeoff → **arena**. Contested design → **interrogate**.
 - Prose, your reply included → **unslop**. Docs, PR descriptions, commit messages → **technical-writing**.
 - Before commit → **deslop**. Before review of your diff → **no-comments**.
 - A change that alters behavior → one fresh review before you open its PR or call it done, per [One review](playbooks/opening-a-pr.md#one-review). Three reviewers only in the cases it names. The chat that runs the playbook starts it, never a worker.
 - Waiting for a build, a test run or a worker → with nothing independent left, end your turn in an open Claude Code session and in an Orca bot chat, whatever its entrypoint. Both wake you. Elsewhere, in a worker, and when you cannot tell, wait in a blocking call, for a Claude Code worker with `run_in_background: false`. If it returns early, `sleep` once for the job's expected length. A one-shot run (`claude -p`, `CLAUDE_CODE_ENTRYPOINT=sdk-cli`) stops its workers ten minutes (the default) after your turn, and their work is lost. Do not poll, report status or reread files, because each call reads your whole context again.
-- Shipping UI / IDE / CLI → `control-ui` or `control-cli`.
+- Reproducing a bug or proving a change → drive the surface it touches. Web, Electron or IDE → **control-ui**. CLI or TUI → **control-cli**. iOS or Android → the repo's simulator skill, per the [host contract](../../adapters/host.md#tools). Anything else, such as a service, API, library, job or data pipeline → call it as its caller does (send the request, import the built package, run the job on test data) and read the result, within the limits of [Before review](worker.md#before-review).
 - A number you measured → **benchmark-checklist**.
 - PR status → the **Babysit** playbook, not a host's built-in babysit skill. Landing a green stack → the **Shipping** playbook.
 - Bot review comments → judge each on its merits.
@@ -88,15 +88,9 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 ## Subagents
 
-On both Claude Code and Codex, every worker brief that reaches Swift or Kotlin
-source must carry the absolute installed baseline paths and the instruction to
-read each baseline in full before the first source read. Use
-`<plugin>/skills/swift-best-practices/SKILL.md` for Swift and
-`<plugin>/skills/kotlin-best-practices/SKILL.md` for Kotlin. Resolve `<plugin>`
-from the loaded mode path through [the host contract](../../adapters/host.md#plugin-root-and-bundled-scripts),
-and include both paths for mixed-language work.
+**Put the language skills in the brief.** When a worker will read or edit source, give it the absolute path of every skill that the [host contract](../../adapters/host.md#read-before-you-act) names for those files, and tell it to read each in full before its first source read. If the table has no row for a language or framework, tell the worker to follow the project's own conventions and nearby code, and go on.
 
-**Use `subagent_type: "hugues-agent"` for any subagent you spawn directly inside a playbook step.** The chat that receives `/hugues-mode` runs the playbook itself, so never spawn a `hugues-agent` to run it. Routed workflow skills (`interrogate`, `swarm`) set their own `subagent_type`. Respect it. The mobile regression worker uses the general-purpose exception in [workers and models](../../adapters/workers.md).
+**Use `subagent_type: "hugues-agent"` for any subagent you spawn directly inside a playbook step.** The chat that receives `/hugues-mode` runs the playbook itself, so never spawn a `hugues-agent` to run it. When the step or a routed skill names another type, use that one, as **swarm** and step 5 of [Bug fix](playbooks/bug-fix.md) do.
 
 **Model defaults, and match the model to the job.** Every agent-tool call takes its defaults, role labels, project model overrides and the rule for fitting its reasoning level to the job from [workers and models](../../adapters/workers.md#model-defaults-and-role-labels).
 
