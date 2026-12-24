@@ -45,7 +45,6 @@ Also:
 |---|---|---|
 | Claude Code | Agent tool | `worker.py` or `agy -p` |
 | Codex | Its agent tool. If that rejects the ID, the next alternative | `worker.py` or `agy -p` |
-| Cursor | Its agent tool, if it lists the ID | `worker.py` or `agy -p` |
 | Antigravity | `worker.py` with `harness: claude` | `invoke_subagent`, `worker.py` or `agy -p`, as [antigravity.md](hosts/antigravity.md#start-a-worker) says |
 | Orca bot chat, any host | `worker-start --agent claude` | `worker-start --agent antigravity` |
 

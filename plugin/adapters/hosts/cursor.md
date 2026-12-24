@@ -1,13 +1,14 @@
 # Cursor
 
-You are running in the Cursor IDE. Read this page before your first tool call, then follow the `Cursor` column in [host.md](../host.md#tools). The other columns are for other hosts.
+You are running in the Cursor IDE. Read this page before any other tool call. The columns in [host.md](../host.md#tools) are for other hosts, and [Tools](#tools) below holds yours.
 
 ## Install from one source
 
-If you use hStack in Claude Code, install nothing in Cursor, because Cursor loads that copy. Otherwise keep one copy at `~/.cursor/plugins/local/hstack`. Cursor reads both places, so two copies register every skill twice.
+If you use hStack in Claude Code, install nothing in Cursor, because Cursor loads that copy. Otherwise keep one copy at `~/.cursor/plugins/local/hstack`. Cursor reads both places, so two copies register every skill twice. The local copy's path has no version, so an update replaces files under a live run.
 
 ## Start a worker
 
+- A `claude-*` role runs in the agent tool, if it lists the ID. A `gemini-4-*` role runs through `worker.py` or `agy -p`. [Pick the route](../workers.md#pick-the-route) explains both.
 - Pass `subagent_type: "hugues-agent"`. Cursor registers the plugin's agents.
 - The worker runs in the foreground, and `run_in_background` has no field. Dispatch it, wait in the same turn, and say that it ran in the foreground.
 - `readonly: true` and `readonly: false` work as written. A read-only worker can read files but not edit them.
@@ -15,9 +16,23 @@ If you use hStack in Claude Code, install nothing in Cursor, because Cursor load
 - The agent tool has no effort setting, so the worker runs at the host's effort.
 - How to message or close a worker here, or load a PR head, is unobserved.
 
-## Free and paid features
+## Tools
 
-A free Cursor feature is native and needs no skip line. `/loop` is free. These need a paid plan, so skip them with the line:
+Native, Substitute and Skip mean what [host.md](../host.md#tools) says, and its list names each substitute. These answers come from the rules, not an observed run. Whether `/loop` wakes a session between turns is unobserved.
+
+| Skill text says | Cursor |
+|---|---|
+| `AskQuestion` | Native |
+| Todo list | Native |
+| Files, search, Git | Native |
+| Built-in PR tool | Substitute |
+| "Control skill", `cursor-team-kit` | Substitute |
+| `/loop` | Native |
+| Bugbot | Substitute |
+| Cloud agent | Substitute |
+| Cursor Automations | Skip |
+
+These need a paid plan, so skip them with the line:
 
 - Cursor Automations.
 - Starting Cursor's own Bugbot. Another installed review bot still counts as "Bugbot".

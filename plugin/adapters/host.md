@@ -6,7 +6,7 @@ Read this page once per session, and again after compaction. "Read the host cont
 
 | You run in | Read |
 |---|---|
-| Claude Code | Nothing more |
+| Claude Code | No host page |
 | Cursor | [cursor.md](hosts/cursor.md), before any other tool call |
 | Google Antigravity | [antigravity.md](hosts/antigravity.md), before any other tool call |
 | Codex | [Codex](../skills/hugues-mode/references/host-notes.md#codex), before any other command |
@@ -22,11 +22,11 @@ Read this page once per session, and again after compaction. "Read the host cont
 
 ## Mobile applicability
 
-Load mobile guidance only for an explicitly selected mobile task: Swift/iOS, Kotlin/Android, KMP or CMP. Then read [mobile workflows](../skills/hugues-mode/references/mobile-workflows.md) in full before you choose a route or start a phase. Its routing, regression, arena, target-proof and verification-skill requirements are mandatory.
+Load mobile guidance only for an explicitly selected mobile task: Swift/iOS, Kotlin/Android, KMP or CMP. Then read [mobile workflows](../skills/hugues-mode/references/mobile-workflows.md) in full before you choose a route or start a phase. Its authority, routing, regression, arena, target-proof and verification-skill requirements are mandatory.
 
 ## Reach a skill
 
-**A bundled skill:** `/<name>` and "the **<name>** skill" mean: read `<plugin>/skills/<name>/SKILL.md` ([`<plugin>`](#plugin-root-and-bundled-scripts)) in full with your file-read tool.
+**A bundled skill, except `setup-hstack`:** `/<name>` and "the **<name>** skill" mean: read `<plugin>/skills/<name>/SKILL.md` ([`<plugin>`](#plugin-root-and-bundled-scripts)) in full with your file-read tool.
 
 - Only `setup-hstack` can be invoked by a model. The user can type the others.
 - On Claude Code, never call the Skill tool for the others. If the host refuses one, still read its file. The user turns them off by disabling the plugin.
@@ -63,22 +63,22 @@ For both kinds:
 
 ## Tools
 
-Native: the host has it. Substitute: use what the list names. Skip: write the [skip line](#skip-a-step). The Codex, Cursor and Antigravity answers come from the rules, not an observed run, except Antigravity's tool names. If your session's tools differ, the session wins.
+Native: the host has it. Substitute: use what the list names. Skip: write the [skip line](#skip-a-step). The Codex and Antigravity answers come from the rules, not an observed run, except Antigravity's tool names. If your session's tools differ, the session wins.
 
-| Skill text says | Claude Code | Codex | Cursor | Antigravity |
-|---|---|---|---|---|
-| `AskQuestion` | Native: `AskUserQuestion` | Native | Native | Native: `ask_question` |
-| Todo list | Substitute | Substitute | Native | Substitute |
-| Files, search, Git | Native | Native | Native | Native: [other names](hosts/antigravity.md#tool-names) |
-| Built-in PR tool | Substitute | Substitute | Substitute | Substitute |
-| "Control skill", `cursor-team-kit` | Substitute | Substitute | Substitute | Substitute |
-| `/loop` | Native | Substitute | Native | Substitute |
-| Bugbot | Substitute | Substitute | Substitute | Substitute |
-| Cloud agent | Substitute | Substitute | Substitute | Substitute |
-| Cursor Automations | Skip | Skip | Skip | Skip |
+| Skill text says | Claude Code | Codex | Antigravity |
+|---|---|---|---|
+| `AskQuestion` | Native: `AskUserQuestion` | Native | Native: `ask_question` |
+| Todo list | Substitute | Substitute | Substitute |
+| Files, search, Git | Native, else `rg`, `grep` or `find` | Native | Native: [other names](hosts/antigravity.md#tool-names) |
+| Built-in PR tool | Substitute | Substitute | Substitute |
+| "Control skill", `cursor-team-kit` | Substitute | Substitute | Substitute |
+| `/loop` | Native | Substitute | Substitute |
+| Bugbot | Substitute | Substitute | Substitute |
+| Cloud agent | Substitute | Substitute | Substitute |
+| Cursor Automations | Skip | Skip | Skip |
 
 - **`AskQuestion`:** with no question tool, as in Claude Code's `-p` mode, write the question in your report and hold the step that needs the answer.
-- **Todo list:** the substitute is `checklist.md` in the [evidence store](#evidence-store). A run that uses workers or ends in a PR keeps it on every host. Name it in your reply.
+- **Todo list:** the substitute is `checklist.md` in the [evidence store](#evidence-store). A run that uses workers or ends in a PR keeps it even where the list is native. Name it in your reply.
 - **PR tool:** run the step's forge command, such as `gh pr create`. Write no skip line.
 - **Control skill:** `control-cli` for a CLI or TUI, `control-ui` for a browser, Electron or web UI. On iOS or Android, invoke the repo's simulator-driving skill, such as `test-ios` or `test-android`, else use XCTest or UiAutomator through the [native helper](../skills/hugues-mode/references/native-execution.md).
 - **`/loop`** runs in this local session. The substitute is to wait in it. Never use a cloud schedule for work that needs local devices. On Codex and Antigravity, scheduling between turns stays a gap.
@@ -123,4 +123,4 @@ Read the whole file, again after compaction if still needed, and only when its r
 | Read past chats or any transcript, or set up a personal mode, bot, webhook or server | [Scoped history](../skills/hugues-mode/references/host-notes.md#scoped-history) |
 | Author a skill, prepare a PR, or triage or report on a review bot | [Publication](../skills/hugues-mode/references/host-notes.md#publication) |
 
-To touch a file is to read or edit it. No host loads a language skill for you. It chooses no playbook and grants no permission.
+To touch a file is to read or edit it. No host loads a language skill for you. The skill chooses no playbook and grants no permission.

@@ -66,6 +66,9 @@ fi
 
 if [ "$host" = antigravity ]; then
     message="This session runs in Google Antigravity${place:+, in ${place}}. Before your first tool call, read ${plugin_root}/adapters/hosts/antigravity.md in full${place:+, and ${orca}}."
+elif [ "$place" = "an Orca bot chat" ]; then
+    # A bot chat may never edit a repository file, so its rules bind before any dispatch.
+    message="This session runs in ${place}. Before any other tool call, read ${orca}."
 elif [ -n "$place" ]; then
     message="This session runs in ${place}. Before your first dispatch, read ${orca}."
 else

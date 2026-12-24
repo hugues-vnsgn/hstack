@@ -9,11 +9,14 @@ import pytest
 ADAPTERS = Path(__file__).resolve().parent.parent / "plugin/adapters"
 HOST = ADAPTERS / "host.md"
 WORKERS = ADAPTERS / "workers.md"
+CURSOR = ADAPTERS / "hosts/cursor.md"
 ORCA = ADAPTERS / "hosts/orca.md"
 PLUGIN = ADAPTERS.parent
 MANIFEST = PLUGIN / ".claude-plugin/plugin.json"
 PANE = "In an Orca pane"
-HOSTS = ["Claude Code", "Codex", "Cursor", "Antigravity"]
+HOSTS = ["Claude Code", "Codex", "Antigravity"]
+FEATURE = "Skill text says"
+ANSWER = r"(Native|Substitute|Skip)\b"
 
 
 def words(text: str) -> int:
@@ -27,8 +30,8 @@ def sections(page: Path) -> dict[str, str]:
     return {"": parts[0], **dict(zip(parts[1::2], parts[2::2], strict=True))}
 
 
-def tool_table() -> list[dict[str, str]]:
-    lines = [line for line in sections(HOST)["Tools"].splitlines() if line.startswith("|")]
+def tool_table(page: Path) -> list[dict[str, str]]:
+    lines = [line for line in sections(page)["Tools"].splitlines() if line.startswith("|")]
     header, _, *rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in lines]
     return [dict(zip(header, row, strict=True)) for row in rows]
 
@@ -55,7 +58,7 @@ def test_the_folder_holds_exactly_six_files() -> None:
         ("host.md", 1300),
         ("workers.md", 1350),
         ("hosts/antigravity.md", 1000),
-        ("hosts/cursor.md", 350),
+        ("hosts/cursor.md", 425),
     ],
 )
 def test_a_page_stays_short(page: str, limit: int) -> None:
@@ -87,14 +90,21 @@ def test_a_page_carries_no_date(page: Path) -> None:
 
 
 def test_the_tool_table_answers_every_host_in_every_row() -> None:
-    table = tool_table()
+    table = tool_table(HOST)
     assert len(table) >= 9
     for row in table:
-        feature, *hosts = row
-        assert hosts == HOSTS
-        for host in hosts:
-            answer = r"(Native|Substitute|Skip)\b"
-            assert re.match(answer, row[host]), f"{row[feature]}, {host}: {row[host]!r}"
+        assert list(row) == [FEATURE, *HOSTS]
+        for host in HOSTS:
+            assert re.match(ANSWER, row[host]), f"{row[FEATURE]}, {host}: {row[host]!r}"
+
+
+def test_the_cursor_page_answers_every_row_of_the_tool_table() -> None:
+    """Cursor's answers are on its own page, which no other host reads."""
+    table = tool_table(CURSOR)
+    assert [row[FEATURE] for row in table] == [row[FEATURE] for row in tool_table(HOST)]
+    for row in table:
+        assert list(row) == [FEATURE, "Cursor"]
+        assert re.match(ANSWER, row["Cursor"]), f"{row[FEATURE]}: {row['Cursor']!r}"
 
 
 def test_a_codex_command_names_a_skill_as_codex_does() -> None:

@@ -123,6 +123,10 @@ def test_a_session_is_told_to_read_the_page_of_its_own_host_and_ade(
     ]
     assert ("In an Orca pane" in named_titles) == in_pane
     assert ("In an Orca bot chat" in named_titles) == in_bot_chat
+    if host == "claude":
+        # The same two deadlines as the "You run in" table of adapters/host.md.
+        assert ("Before your first dispatch" in message) == in_pane
+        assert ("Before any other tool call" in message) == in_bot_chat
 
 
 @pytest.mark.parametrize("token", TOKENS)
