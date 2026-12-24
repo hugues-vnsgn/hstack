@@ -96,13 +96,13 @@ A model is rejected when an error calls it invalid or omits it from the valid li
 
 **Run a panel.** Start one worker per entry, `inherit-parent` included. Report two runs of one model as separate processes, not two families.
 
-**On every call,** pass an explicit model and effort, `run_in_background: true` (also to steer or resume, `false` to block), agent mode, and paths, not pasted text.
+**On every call,** pass an explicit model and effort, `run_in_background: true` if in the schema (also to steer or resume, `false` to block), agent mode, and paths, not pasted text.
 
-**The Workers line** names, for each role, the requested and actual family, model and effort, the route, the models file, and the reason for each skipped alternative and lowered effort.
+**The Workers line** names, per role, the requested and actual family, model and effort, the route (foreground or background), models file, and reason for each skipped alternative and lowered effort.
 
 ## Subagent fields
 
-Drop a Cursor field that has no row, and say so. Never drop `subagent_type`, `model`, `effort`, `run_in_background` or `isolation`, and never pass what the tool's schema rejects. In Codex, only the last two rows are known, and not `SendMessage`: its message tool is unobserved.
+Drop a Cursor field with no row, and say so. Never drop `subagent_type`, `model`, `effort` or `isolation`, and never pass what the tool's schema rejects. In Codex, only the last two rows are known, and not `SendMessage`: its message tool is unobserved.
 
 | Cursor field | Claude Code |
 |---|---|
@@ -111,6 +111,6 @@ Drop a Cursor field that has no row, and say so. Never drop `subagent_type`, `mo
 | `environment: "cloud"` | `isolation: "worktree"`. Name the branch in the brief. If AGENTS.md sets a worktree location, create the worktree there and omit `isolation`. |
 | `environment: "local"` | Omit it. |
 | `cloud_base_branch: <b>` | Name the checkout `<b>` in the brief. |
-| `run_in_background: true` | Pass it. |
+| `run_in_background: true` | Pass if in the schema. |
 | `resume` | A new agent with the earlier result pasted whole. `SendMessage` only where hugues-mode allows a resume. |
 | `file_attachments` | List the paths in the brief. |
