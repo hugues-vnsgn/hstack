@@ -1461,6 +1461,7 @@ def _reap_running_attempts(store: RunStore, run_id: str) -> None:
         if attempt.status != "running":
             continue
         reap_orphan_child(Path(attempt.artifact_dir) / f"{attempt.driver}.child")
+        shutil.rmtree(Path(attempt.artifact_dir) / "home", ignore_errors=True)
         store.finish_attempt(
             run_id,
             attempt.attempt_id,

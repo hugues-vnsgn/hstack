@@ -173,11 +173,11 @@ def alive(pid: int) -> bool:
     return ps(pid, "stat")[:1] not in ("", "Z")
 
 
-def sleeper(rig: Rig, name: str, before: str = "") -> None:
+def sleeper(rig: Rig, name: str, before: str = "", work: str = "sleep 300; exit 0") -> None:
     folder = rig.tmp / "sleepers"
     folder.mkdir(exist_ok=True)
     (folder / name).symlink_to("/bin/sh")
-    body = f"{before}\nexec '{folder / name}' -c 'sleep 300; exit 0'\n"
+    body = f"{before}\nexec '{folder / name}' -c '{work}'\n"
     write_stub(rig.forge.toolchain / name, body)
 
 
@@ -338,6 +338,8 @@ def test_a_control_plane_killed_mid_review_reaps_agy_and_reviews_again(
     wait_for(record.exists, proc)
     pid = orphan(record, orphans, proc)
     kill(proc)
+    home = record.parent / "home"
+    assert (home / ".gemini" / "antigravity-cli" / "antigravity-oauth-token").exists()
 
     crashed = rig.store.get_run(blocked.run_id)
     assert crashed.state is S.TIER3_REVIEWING
@@ -355,6 +357,31 @@ def test_a_control_plane_killed_mid_review_reaps_agy_and_reviews_again(
         ("verifier", "done", "PASS"),
     ]
     assert "```text\nTier 1 PASS" in reviewer.requests[0].brief
+    assert not home.exists()
+    assert (record.parent / "brief.md").exists()
+
+
+def test_close_removes_the_agy_login_that_a_killed_control_plane_left(
+    rig: Rig, orphans: list[int]
+) -> None:
+    blocked = unavailable(rig)
+    usage = f"[ \"$1\" = usage ] && {{ printf '%s\\n' '{USAGE}'; exit 0; }}"
+    login = '"$HOME/.gemini/antigravity-cli"'
+    renew = f"while :; do mkdir -p {login}; echo {{}} > {login}/antigravity-oauth-token; done"
+    sleeper(rig, "agy", usage, renew)
+    record = rig.home / "runs" / blocked.run_id / "attempts" / "verifier-2" / "agy.child"
+    proc = control_plane(rig, "resume", blocked.run_id)
+    wait_for(record.exists, proc)
+    pid = orphan(record, orphans, proc)
+    kill(proc)
+    assert (record.parent / "home").exists()
+
+    argv = ["close", blocked.run_id, "--reason", "not needed", "--home", str(rig.home)]
+    assert main(argv) == 0
+
+    wait_for(lambda: not alive(pid))
+    assert not (record.parent / "home").exists()
+    assert (record.parent / "brief.md").exists()
 
 
 def test_a_kill_between_push_and_pr_create_resumes_without_a_second_push(rig: Rig) -> None:
