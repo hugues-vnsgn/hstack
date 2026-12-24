@@ -50,7 +50,7 @@ Also:
 
 - In an Orca pane, run every `worker.py` job with `--pane` [in a split](hosts/orca.md#start-a-one-shot-worker), and never `agy -p`.
 - Not yet seen: Codex rejecting a Claude ID or running `agy`.
-- When a step requires Claude, as Factory run's review does, take no other model. Outside Claude Code, start it with `worker.py` and `harness: claude`.
+- When a step requires Claude, as Factory run's review does, take no other model. Outside Claude Code and Orca bot chats, start it with `worker.py` and `harness: claude`.
 - `python3 "<plugin>/adapters/worker.py" --help` explains the job file, states and exit codes. [Call Gemini through agy](hosts/antigravity.md#call-gemini-through-agy) lists the checks to run first.
 - **Access.** Use `read` for research and review, `edit` to change files or write repros, and `owner-approved` only when the task says the owner approved it.
 - **Commands.** One command outside the access and `allow` ends a run `denied`. List every command the job needs in `allow`, and tell the worker in the brief to run no other. [Gemini](hosts/antigravity.md#start-a-gemini-worker) needs exact wording. If you cannot list them, use an agent-tool worker.
