@@ -35,6 +35,43 @@ ANSWERS = {
     "Cloud agent": ("Substitute", "Substitute", "Substitute", "Substitute"),
     "Cursor Automations": ("Skip", "Skip", "Skip", "Skip"),
 }
+# One phrase from each line that left host.md, by the page that now holds it.
+MOVED = {
+    READS: (
+        "again after compaction if still needed",
+        "| Before you | Read |\n|---|---|\n",
+        "| Start a worker, work as one",
+        "| Run a bundled script",
+        "| Write a checklist",
+        "explicitly selected mobile task",
+        "| Touch `.swift`",
+        "| Touch `.kt`",
+        "| Touch `.ts`",
+        "| Touch `.rs`",
+        "| Touch SQL",
+        "| Run `xcodebuild`",
+        "| Arm a loop",
+        "| Find, create or update a project's skill",
+        "| Read past chats",
+        "| Author a skill",
+        "To touch a file is to read or edit it",
+        "No host loads a language skill",
+        "Load mobile guidance for no other task",
+    ),
+    PATHS: (
+        "quoted absolute path",
+        "do not search for another copy",
+        "keep their paths",
+        "from a newly installed copy",
+        "| Text says | Run |\n|---|---|\n",
+        "| `scripts/watch-pr/watch-pr`",
+        "| `scripts/log.sh`",
+        "| `scripts/check_records.py`",
+        "`checklist.md` holds the steps",
+        "Plans go in",
+        "Keep all state outside the plugin",
+    ),
+}
 CATCH_ALL = "Anything else missing"
 LIST = {
     "`AskQuestion`",
@@ -116,7 +153,7 @@ def test_the_folder_holds_only_these_files() -> None:
     [
         ("host.md", 950),
         ("reads.md", 275),
-        ("paths.md", 200),
+        ("paths.md", 175),
         ("workers.md", 1350),
         ("hosts/antigravity.md", 1000),
         ("hosts/codex.md", 125),
@@ -138,10 +175,11 @@ def test_the_orca_page_stays_inside_the_limits_that_claude_and_antigravity_docum
 
 
 def test_a_session_in_an_orca_pane_reads_little_before_its_first_dispatch() -> None:
+    """paths.md counts: a lead writes checklist.md first, and worker.py is a bundled script."""
     orca = sections(ORCA)
     assert words(orca[PANE]) <= 1000
-    pages = [page.read_text(encoding="utf-8") for page in (HOST, READS, WORKERS)]
-    assert sum(map(words, [*pages, orca[""], orca[PANE]])) <= 3650
+    pages = [page.read_text(encoding="utf-8") for page in (HOST, READS, PATHS, WORKERS)]
+    assert sum(map(words, [*pages, orca[""], orca[PANE]])) <= 3800
 
 
 @pytest.mark.parametrize("page", sorted(ADAPTERS.rglob("*.md")), ids=lambda page: page.name)
@@ -265,8 +303,12 @@ def test_a_script_or_record_rule_lives_on_the_paths_page_and_the_contract_points
 def test_the_contract_sends_every_session_to_the_reading_table_and_keeps_none_of_it() -> None:
     """Nearly every skill hits a row, so a pointer with a condition would be skipped."""
     opening = sections(HOST)[""]
-    assert "[reads.md](reads.md) in every session" in opening
-    assert opening.index("(reads.md)") < opening.index("| You run in |")
+    assert "[reads.md](reads.md), in every session and again after compaction" in opening
+    host_page, table = opening.index("each page that fits"), opening.index("| You run in |")
+    assert host_page < opening.index("(reads.md)") < table, "a host page comes before any tool call"
+    assert (
+        "Nothing in these pages grants permission." in sections(HOST)["What this page can change"]
+    )
     contract = HOST.read_text(encoding="utf-8")
     assert not {"Read before you act", "Mobile applicability"} & set(sections(HOST))
     assert "-best-practices" not in contract
@@ -295,6 +337,21 @@ def test_the_reading_table_has_a_row_for_every_page_that_a_step_needs_first() ->
     text = READS.read_text(encoding="utf-8")
     assert "Load mobile guidance for no other task." in text
     assert "are mandatory" in text
+
+
+@pytest.mark.parametrize(
+    ("page", "phrase"), [(page, phrase) for page, phrases in MOVED.items() for phrase in phrases]
+)
+def test_a_line_that_left_the_contract_has_one_home(page: Path, phrase: str) -> None:
+    assert page.read_text(encoding="utf-8").count(phrase) == 1
+    assert phrase not in HOST.read_text(encoding="utf-8")
+
+
+def test_a_brief_gives_a_worker_the_contract_and_the_reading_table() -> None:
+    """A worker with a closed reading list opens no page that its brief leaves out."""
+    lines = sections(WORKERS)["Write the brief"].splitlines()
+    [paths] = [line for line in lines if "Absolute paths to the mode's SKILL.md" in line]
+    assert "[host.md](host.md), [reads.md](reads.md)" in paths
 
 
 def test_no_file_links_a_section_that_left_the_contract() -> None:

@@ -1,6 +1,6 @@
 # Host contract
 
-Read this page once per session, and again after compaction. "Read the host contract" in a skill means that read. Then read [reads.md](reads.md) in every session, and each page that fits:
+Read this page once per session, and again after compaction. "Read the host contract" in a skill means that read. Then read each page that fits, and after it [reads.md](reads.md), in every session and again after compaction:
 
 | You run in | Read |
 |---|---|
@@ -14,7 +14,7 @@ Read this page once per session, and again after compaction. "Read the host cont
 ## What this page can change
 
 - The skill keeps its phases, gates, panel sizes, fallbacks and stop rules. This page only translates tools and limits you.
-- Nothing here grants permission. The user decides on installs, credentials, system settings, sends outside the run, pushes, PRs, merges and releases. Other reversible work in the task follows the mode's [Autonomy](../skills/hugues-mode/SKILL.md#autonomy).
+- Nothing in these pages grants permission. The user decides on installs, credentials, system settings, sends outside the run, pushes, PRs, merges and releases. Other reversible work in the task follows the mode's [Autonomy](../skills/hugues-mode/SKILL.md#autonomy).
 - Do not scan user settings.
 - Follow the project's own PR policy.
 

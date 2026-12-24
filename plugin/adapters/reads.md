@@ -1,6 +1,6 @@
 # Read before you act
 
-Read the whole file that a row names, again after compaction if still needed, and only when the row applies.
+Read a row's whole file, again after compaction if still needed, and only when the row applies.
 
 | Before you | Read |
 |---|---|
@@ -21,4 +21,4 @@ Read the whole file that a row names, again after compaction if still needed, an
 
 To touch a file is to read or edit it. No host loads a language skill for you. The skill chooses no playbook and grants no permission.
 
-Load mobile guidance for no other task. In a mobile task, the authority, routing, regression, arena, target-proof and verification-skill requirements of mobile workflows are mandatory.
+Load mobile guidance for no other task. The authority, routing, regression, arena, target-proof and verification-skill requirements of mobile workflows are mandatory.
