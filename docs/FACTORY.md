@@ -298,7 +298,7 @@ Observed on 2026-12-23 on macOS with PostgreSQL 18.7 from Homebrew, under the re
 
 ## Holdout suites
 
-A holdout set is a behavioral test suite the owner writes and no Execution Worker can read. It stops a builder from fitting its code to the tests it can see. A spec opts in with `holdouts: [<name>, ...]`, a list of lowercase slugs. Without the key, briefs, PR drafts and gate events are byte for byte what they were before holdouts existed. `hstack ingest gh` writes a fixed frontmatter and never sets the key.
+A holdout set is a behavioral test suite the owner writes and no Execution Worker can read. It stops a builder from fitting its code to the tests it can see. A spec opts in with `holdouts: [<name>, ...]`, a list of lowercase slugs. Without the key, briefs, PR drafts and gate events hold no trace of holdouts. `hstack ingest gh` writes a fixed frontmatter and never sets the key.
 
 Each set lives at `<hstack_home>/holdouts/<repo_id>/<name>/`. It holds `holdout.toml` and `files/`, and it can hold [reference patches](#prove-that-a-set-can-pass):
 

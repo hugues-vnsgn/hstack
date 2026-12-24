@@ -535,7 +535,7 @@ def test_without_the_key_runs_record_no_holdout_trace(rig: Rig) -> None:
     first = rig.store.get_events(record.run_id)[0]
     assert (first["to_state"], first["detail"]) == (S.BASELINE_CHECKING, {})
     assert hashlib.sha256(builder.requests[0].brief.encode()).hexdigest() == (
-        "9662d60342ae26ebb1373cc98bf00e2a9c0378fc436a04f4fb20f16571fa9e05"
+        "36cde43911cbb68f416d878d4befc48a6a2c90ebe2c7b3b492d0a53669ecfd72"
     )
     _, body = rig.store.load_pr_draft(record.run_id)
     assert "oldout" not in body
@@ -607,12 +607,12 @@ def test_without_the_key_briefs_and_drafts_keep_their_pinned_bytes() -> None:
         ),
     }
     assert {k: hashlib.sha256(v.encode()).hexdigest() for k, v in outputs.items()} == {
-        "builder": "c94e3e472be9f3dbfe27357e7962e168e5be906cca62a466d829aa29a177e1eb",
-        "builder_feedback": "b5ecff2e60665c33985a1f0391c913109e44cf363f9f2f99aeb9c48be401cb52",
+        "builder": "a229ae91dd690c7b32426d8ef548e37c25f95bf02a25f961b0da454c739a11ef",
+        "builder_feedback": "5131d072692af6c4f831380a0da47b926a3299118ded0754a2454e6bf45f1262",
         "verifier": "86e8f770688a93d2d014d28baa633749c98f401f46ad82238ad6d61e59aa1c9b",
         "pr_draft": "5087aa80890c4db4c7c28a424f9eb32214f67794f4834047eab4a7a034195098",
         "override_draft": "0556d65205f9a660735de069382b7dd9fb1e96e22abe6f5547063b49019892cb",
-        "red_builder": "4ccdb69d6e694b3f257bf5f1202bb69b86e6ceeafe86acf03664e0cb7c6a477c",
+        "red_builder": "dbcf2e7f665609ebb0496729dcfa830402d1f2e39afcd55c734bdd7f59bed491",
         "red_verifier": "472f22f0a635ffb655320975b16dcf6a494ba6a748d4a9242d7eb3df2c6dd616",
         "red_pr_draft": "319d26eaeba33cac5b06550aaf0e966fb029f66aef8371ea3451e16908f86d7d",
         "red_override_draft": "123a17f29965095646dd4d1e0ddfbc916259e981a0537e821f485ed0ca5e9e21",

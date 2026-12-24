@@ -3086,8 +3086,8 @@ def test_unknown_allowed_failing_base_command_fails_closed_before_workers(rig: R
     assert rig.store.list_runs() == ()
 
 
-BASE_BUILDER_BRIEF = "9662d60342ae26ebb1373cc98bf00e2a9c0378fc436a04f4fb20f16571fa9e05"
-BASE_FIX_BRIEF = "a8687ad832d2c8c57d526a1e93fc9ac984feb348c01d6dff610b22f06137ba25"
+BASE_BUILDER_BRIEF = "36cde43911cbb68f416d878d4befc48a6a2c90ebe2c7b3b492d0a53669ecfd72"
+BASE_FIX_BRIEF = "34a5ebb4398a6773cbdf1aa877248c645f9b00eb0e62edaf5c43150e52e40f80"
 BASE_VERIFIER_BRIEF = "26b40aa09037c7f31f2abcdc8e2076b5bb548192cff68e6b2d27e7116d2963f7"
 
 
@@ -3118,6 +3118,22 @@ def test_briefs_and_baseline_event_match_the_base_release_when_nothing_is_listed
     fixed = run(rig, StubBuilder([edit(BAD), edit(GOOD)]), StubVerifier([review("PASS")]))
     (baseline,) = events_of(rig, fixed.run_id, "gate_result", "baseline_tier1")
     assert set(baseline["detail"]) == {"gate", "passed", "summary"}
+
+
+def test_only_the_builder_is_told_in_every_round_that_its_tests_bind_later_work_items(
+    rig: Rig,
+) -> None:
+    builder = StubBuilder([edit(BAD), edit(GOOD)])
+    verifier = StubVerifier([review("PASS")])
+    assert run(rig, builder, verifier).state is S.VERIFIED
+
+    first, fix_round = (request.brief for request in builder.requests)
+    assert "## Fix round" in fix_round
+    for brief in (first, fix_round):
+        (rule,) = [line for line in brief.splitlines() if "Later work items" in line]
+        assert "never a whole answer, a whole row or the full list of its fields" in rule
+        assert "The spec wins if it asks for an exact answer" in rule
+    assert "Later work items" not in verifier.requests[0].brief
 
 
 def test_resume_and_override_reload_recorded_base_failures_consistently(rig: Rig) -> None:

@@ -189,6 +189,10 @@ def build_builder_brief(
         "`package.json` scripts. The Diff Gate rejects such a diff before any check runs.",
         f"- Protected paths this work item may change: {allowed}.",
         "- New test files are welcome. Leave only the edits the spec needs.",
+        "- Later work items add fields and columns, and they cannot change your tests. Compare "
+        "each field that you name, and never a whole answer, a whole row or the full list of its "
+        "fields. The spec wins if it asks for an exact answer or names a field that must not "
+        "appear.",
         *_read_only_dirs_section(read_only_dirs),
     ]
     if feedback:
