@@ -354,6 +354,8 @@ class Tier1Result:
     rerun_files: tuple[str, ...]
     summary: str
     allowed_failures: tuple[AllowedBaseFailure, ...] = ()
+    commands: tuple[str, ...] = ()
+    failed_commands: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

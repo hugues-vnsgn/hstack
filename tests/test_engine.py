@@ -3117,7 +3117,10 @@ def test_briefs_and_baseline_event_match_the_base_release_when_nothing_is_listed
 
     fixed = run(rig, StubBuilder([edit(BAD), edit(GOOD)]), StubVerifier([review("PASS")]))
     (baseline,) = events_of(rig, fixed.run_id, "gate_result", "baseline_tier1")
-    assert set(baseline["detail"]) == {"gate", "passed", "summary"}
+    assert baseline["detail"]["passed"] is True
+    assert baseline["detail"]["summary"].startswith("Tier 1 PASS")
+    assert baseline["detail"]["commands"] == ["sh check.sh"]
+    assert "allowed_failures" not in baseline["detail"]
 
 
 def test_only_the_builder_is_told_in_every_round_that_its_tests_bind_later_work_items(

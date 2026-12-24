@@ -520,6 +520,11 @@ def _listed(files: Sequence[str]) -> str:
     return ", ".join(files[:_SUMMARY_MAX_FILES]) + (f" and {more} more" if more > 0 else "")
 
 
+def recorded_command(command: Sequence[str]) -> str:
+    """Give the form of a command that the ledger keeps: shell-quoted, with secrets redacted."""
+    return redact_secrets(shlex.join(command))
+
+
 def run_tier1(
     tier1_dir: Path,
     verification: VerificationConfig,
@@ -535,7 +540,8 @@ def run_tier1(
     reruns: dict[str, None] = {}
     lines: list[str] = []
     base_failures: list[AllowedBaseFailure] = []
-    passed = True
+    commands: list[str] = []
+    failed_commands: list[str] = []
     with tempfile.TemporaryDirectory(prefix="hstack-t1-", dir=run_folder()) as root_s:
         root = Path(root_s).resolve()
         sandbox_tmp = root / "tmp" if tmp_dir is None else tmp_dir
@@ -547,16 +553,16 @@ def run_tier1(
         )
         env = build_tier1_env(toolchain_path, sandbox_tmp, env_templates)
         for command in verification.tier1_commands:
+            recorded = recorded_command(command)
             result = run_sandboxed_command(command, tier1_dir, profile_path, env, timeout_s)
+            commands.append(recorded)
             results.append(result)
             lines.append(_describe(result))
             if result.exit_code == 0:
                 continue
             if command in allowed:
                 tail = _tail(result.stdout + result.stderr)
-                base_failures.append(
-                    AllowedBaseFailure(redact_secrets(shlex.join(command)), tail)
-                )
+                base_failures.append(AllowedBaseFailure(recorded, tail))
                 lines.append(f"allowed base failure; output tail:\n{tail}")
                 continue
             failed = (
@@ -575,20 +581,22 @@ def run_tier1(
                 if result.exit_code == 0:
                     continue
                 outcome = "flake rerun failed"
-            passed = False
+            failed_commands.append(recorded)
             lines.append(f"{outcome}\n{_stream_tails(result)}")
             if result.timed_out:
                 break
-    return _tier1_result(passed, results, reruns, lines, base_failures)
+    return _tier1_result(results, reruns, lines, base_failures, commands, failed_commands)
 
 
 def _tier1_result(
-    passed: bool,
     results: list[CommandResult],
     reruns: dict[str, None],
     lines: list[str],
     allowed_failures: Sequence[AllowedBaseFailure],
+    commands: Sequence[str],
+    failed_commands: Sequence[str],
 ) -> Tier1Result:
+    passed = not failed_commands
     head = f"Tier 1 {'PASS' if passed else 'FAIL'}"
     notes: list[str] = []
     if passed and reruns:
@@ -606,6 +614,8 @@ def _tier1_result(
         tuple(reruns),
         redact_secrets(summary),
         tuple(allowed_failures),
+        tuple(commands),
+        tuple(failed_commands),
     )
 
 
