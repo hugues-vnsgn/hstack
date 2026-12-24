@@ -5,7 +5,7 @@ Orca runs coding agents in terminal panes and bot chats. Read only the section t
 - **[In an Orca pane](#in-an-orca-pane):** `ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY` or `ORCA_TAB_ID` is set. This holds for a worker that a bot started too, and when the token below is also set.
 - **[In an Orca bot chat](#in-an-orca-bot-chat):** none of those is set, and `[ -n "${ORCA_BOT_TOOLS_TOKEN-}" ]` succeeds. Never print, echo or log that token, because it is the key to Orca's bot tools.
 
-The commands were checked on Orca CLI 1.4.316, and a bot's `send`, `item set` and `item link` on 1.4.281, except those that a section lists as not yet seen. On another version, check a command first. Pass `--json` to every `orca` command and read the result.
+The commands were checked on Orca CLI 1.4.316, a bot's `send`, `item set` and `item link` on 1.4.281, and messages between main sessions on 1.4.320, except those that a section lists as not yet seen. On another version, check a command first. Pass `--json` to every `orca` command and read the result.
 
 ## In an Orca pane
 
