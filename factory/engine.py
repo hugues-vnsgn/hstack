@@ -52,6 +52,7 @@ from factory.drivers import (
     make_builder_driver,
     make_verifier_driver,
     reap_orphan_child,
+    redact_command,
     redact_secrets,
     renew_claude_login,
     replace_odd,
@@ -59,7 +60,6 @@ from factory.drivers import (
 from factory.gates import (
     build_sandbox_profile,
     build_tier1_env,
-    recorded_command,
     run_diff_gate,
     run_sandboxed_command,
     run_tier1,
@@ -1535,7 +1535,7 @@ def _reap_running_attempts(store: RunStore, run_id: str) -> None:
 def _check_allowed_failing_base_commands(spec: WorkItemSpec, repo: RepoConfig) -> None:
     configured = frozenset(repo.verification.tier1_commands)
     unknown = [
-        redact_secrets(shlex.join(command))
+        redact_command(command)
         for command in spec.allowed_failing_base_commands
         if command not in configured
     ]
@@ -1999,7 +1999,7 @@ def _base_commands_to_check(ctx: _Run, failed: object) -> tuple[tuple[str, ...],
     `failed` is what the ledger holds as the `failed_commands` of the red head.
     """
     commands = ctx.repo.verification.tier1_commands
-    configured = [recorded_command(command) for command in commands]
+    configured = [redact_command(command) for command in commands]
     recorded = failed if isinstance(failed, list) else []
     needed = [name for name in configured if name in recorded]
     if not needed or any(name not in configured for name in recorded):

@@ -1,7 +1,6 @@
 import contextlib
 import os
 import re
-import shlex
 import socket
 import subprocess
 import tempfile
@@ -14,7 +13,14 @@ from pathlib import Path, PurePosixPath
 from typing import IO, Any
 from urllib.parse import unquote
 
-from factory.drivers import HEARTBEAT_S, kill_group, parse_json, redact_secrets, replace_odd
+from factory.drivers import (
+    HEARTBEAT_S,
+    kill_group,
+    parse_json,
+    redact_command,
+    redact_secrets,
+    replace_odd,
+)
 from factory.sandbox import safe_profile_path, sandbox_argv
 from factory.scratch import beat_command, forget_command, record_command, run_folder
 from factory.types import (
@@ -503,7 +509,7 @@ def _allows_flake_rerun(command: tuple[str, ...], failed: tuple[str, ...]) -> bo
 
 def _describe(result: CommandResult) -> str:
     state = "timed out" if result.timed_out else f"exit {result.exit_code}"
-    return f"`{' '.join(result.command)}`: {state} in {result.duration_s:.1f}s"
+    return f"`{redact_command(result.command)}`: {state} in {result.duration_s:.1f}s"
 
 
 def _tail(output: str) -> str:
@@ -518,11 +524,6 @@ def _stream_tails(result: CommandResult) -> str:
 def _listed(files: Sequence[str]) -> str:
     more = len(files) - _SUMMARY_MAX_FILES
     return ", ".join(files[:_SUMMARY_MAX_FILES]) + (f" and {more} more" if more > 0 else "")
-
-
-def recorded_command(command: Sequence[str]) -> str:
-    """Give the form of a command that the ledger keeps: shell-quoted, with secrets redacted."""
-    return redact_secrets(shlex.join(command))
 
 
 def run_tier1(
@@ -553,7 +554,7 @@ def run_tier1(
         )
         env = build_tier1_env(toolchain_path, sandbox_tmp, env_templates)
         for command in verification.tier1_commands:
-            recorded = recorded_command(command)
+            recorded = redact_command(command)
             result = run_sandboxed_command(command, tier1_dir, profile_path, env, timeout_s)
             commands.append(recorded)
             results.append(result)

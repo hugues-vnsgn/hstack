@@ -223,7 +223,7 @@ Fix the type errors that make `npm run typecheck` fail on `main`.
 - On `base_sha`, a listed command may pass or fail. A listed failure gets no flake rerun and does not stop the baseline, so every later command still runs. Every unlisted command must still pass.
 - When a listed command fails on `base_sha`, the `baseline_tier1` gate event records it under `allowed_failures` with its redacted output tail. The builder brief and the verifier brief name the command and show that tail under `## Red base checks`. The PR draft `## Verification` section names the red base commands and states that every Tier 1 command passed on the head.
 - With nothing listed, the briefs and the PR draft carry no base section, and the run records a `baseline_tier1` gate event only when a red head made it check the base.
-- For a run with listed commands that is past the baseline, `hstack resume` and the owner's `hstack override-verifier` reload the recorded base failures from the `baseline_tier1` gate event. They do not rerun Tier 1 on the base.
+- For a run with listed commands that is past the baseline, `hstack resume` and the owner's `hstack override-verifier` reload the recorded base failures from the `baseline_tier1` gate event. They do not rerun Tier 1 on the base, unless the head fails a command that the recorded base check does not name, for example because the config gained it since then.
 - The list applies only to `base_sha`. On every builder head, Tier 1 is unchanged. Every configured command must pass, flake reruns included. A head that is still red gets a fix round or stops at the circuit breaker.
 - `hstack ingest gh` writes fixed frontmatter, so an issue can never set `allowed_failing_base_commands` or `allowed_protected_paths`.
 
