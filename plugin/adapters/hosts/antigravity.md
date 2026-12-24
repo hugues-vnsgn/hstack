@@ -25,14 +25,14 @@ A step that needs something only Claude Code has gets the [skip line](../host.md
 
 ### Start a worker
 
+- **Orca bot chat:** start every worker with [`worker-start`](orca.md#start-a-worker).
 - **Gemini:** use `invoke_subagent` when its `Model` list names the model and effort, as in `Gemini Neon (High)`. Its `TypeName` is `hugues-agent` for a code delegate or `hugues-comment-sicko` for Comment Sicko. Both can edit files and run commands. Otherwise, and for any other role, [start it through agy](#start-a-gemini-worker).
-- **Claude:** never pass a `claude-*` id to `invoke_subagent` or to `agy --model`, which spends a quota that hStack does not use. Write a `job.json` with `harness: claude` and run `python3 "<plugin>/adapters/worker.py" <job.json>` through `run_command`, or [in a split](orca.md#start-a-one-shot-worker) in an Orca pane.
+- **Claude:** never pass a `claude-*` id to `invoke_subagent` or to `agy --model`, which spends a quota that hStack does not use. Write a `job.json` with `harness: claude` and run `python3 "<plugin>/adapters/worker.py" <job.json>` through `run_command`, per [the route](../workers.md#pick-the-route).
 - **Sandbox:** `run_command`'s sandbox hides `claude`, blocks `orca`, and keeps `worker.py` from files outside the workspace. As the coordinator, run all three with `BypassSandbox: true`. If Antigravity refuses, hold the step. If `claude` is still missing, take the next alternative.
 
 For that Claude job (`worker.py --help` lists its fields):
 
 - Set `plugin_dir` to `<plugin>`, so the worker loads hStack.
-- Use `access: read` to review or run tests, and `edit` to change files.
 - Read-only commands, such as `git diff`, `ls` and `cat`, need no rule.
 - To run tests or commit, add an `allow` rule per command, ending in ` *`, such as `Bash(pytest *)`, `Bash(git add *)` and `Bash(git commit *)`. Without the `*`, `git commit -m` is refused.
 - A variable in front of an allowed command ends the run denied.
@@ -52,14 +52,16 @@ Copy the head's `plugin/` folder to `.agents/plugins/<name>/` in a workspace. Th
 
 ### Check that agy can run it
 
-1. Run `command -v agy`, then `agy models`. The list must hold `<model>-<effort>`, such as `gemini-4-neon-xhigh`. Carbon stops at `high`.
+In an Orca bot chat, run [its checks](orca.md#start-a-worker) instead.
+
+1. Run `command -v agy`, then `agy models`. The list must hold `<model>-<effort>`, such as `gemini-4-neon-xhigh`. For a missing level, such as Carbon above `high`, use [the nearest](../workers.md#model-defaults-and-role-labels).
 2. Before `agy -p` or a batch, run `python3 "<plugin>/adapters/worker.py" --check-quota <model>-<effort>`. `"available": false` means an empty quota bucket. A single `worker.py` job checks this itself.
 
 If either fails, take the next alternative and say so on the Workers line, as in `skipped gemini-4-neon xhigh: gemini-5h at 0%, resets <time>`.
 
 ### Start a Gemini worker
 
-`worker.py` sets these flags. In an Orca pane, use only this, with `--pane` [in a split](orca.md#start-a-one-shot-worker). Elsewhere you can also write the brief to a file and run this in the worker's checkout, in the background if possible:
+`worker.py` sets these flags. Where [the route](../workers.md#pick-the-route) allows `agy -p`, you can also write the brief to a file and run this in the worker's checkout, in the background if possible:
 
 `agy -p "$(cat <brief>)" --model gemini-4-neon-<effort> --mode <mode> --output-format json`
 

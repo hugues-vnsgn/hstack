@@ -48,7 +48,7 @@ Also:
 | Antigravity | `worker.py` with `harness: claude` | `invoke_subagent`, `worker.py` or `agy -p`, as [antigravity.md](hosts/antigravity.md#start-a-worker) says |
 | Orca bot chat, any host | `worker-start --agent claude` | `worker-start --agent antigravity` |
 
-- In an Orca pane, start every `worker.py` job with `--pane` in a split.
+- In an Orca pane, run every `worker.py` job with `--pane` [in a split](hosts/orca.md#start-a-one-shot-worker), and never `agy -p`.
 - Not yet seen: Codex rejecting a Claude ID or running `agy`.
 - When a step requires Claude, as Factory run's review does, take no other model. Outside Claude Code, start it with `worker.py` and `harness: claude`.
 - `python3 "<plugin>/adapters/worker.py" --help` explains the job file, states and exit codes. [Call Gemini through agy](hosts/antigravity.md#call-gemini-through-agy) lists the checks to run first.
