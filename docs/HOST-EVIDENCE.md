@@ -68,6 +68,8 @@ The rules are now in `plugin/adapters/host.md`.
 
 The Codex cells of these rows said `unobserved`: `AskQuestion`, the todo list, `Grep` and `Glob`, Cursor Automations and a built-in PR tool.
 
+Observed 2026-12-24 in Claude Code 2.1.357, in a Fable 5.2 session in an Orca pane: the session listed `AskUserQuestion`, and it listed none of `TodoWrite`, `TaskCreate`, `Grep` and `Glob`. Claude Code's tools reference (https://code.claude.com/docs/en/tools-reference, read the same day) says that `TodoWrite` is disabled by default in favor of the task tools, and that those are provided by default only on Opus 4.7, Sonnet 4.6, Haiku 4.5 and earlier models. Not observed: a session on one of those models, and a session that turns the tools on.
+
 ## host-workers.md
 
 The rules are now in `plugin/adapters/workers.md`.

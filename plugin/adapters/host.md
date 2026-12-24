@@ -1,30 +1,32 @@
 # Host contract
 
-How to run hStack's Cursor-first skills on your host.
+hStack's skills use Cursor's tool names. This page maps them to your host.
 
 Read this page once per session, and again after compaction. "Read the host contract" in a skill means that read. Then read each page that fits:
 
 | You run in | Read |
 |---|---|
-| Cursor | [cursor.md](hosts/cursor.md), before your first tool call |
-| Google Antigravity | [antigravity.md](hosts/antigravity.md), before your first tool call |
-| Codex | [Codex](../skills/hugues-mode/references/host-notes.md#codex), before your first command |
-| Orca pane or bot chat | Your section of [orca.md](hosts/orca.md), before your first dispatch |
+| Claude Code | No host page |
+| Cursor | [cursor.md](hosts/cursor.md), before any other tool call |
+| Google Antigravity | [antigravity.md](hosts/antigravity.md), before any other tool call |
+| Codex | [Codex](../skills/hugues-mode/references/host-notes.md#codex), before any other command |
+| Orca pane | Your section of [orca.md](hosts/orca.md), before your first dispatch |
+| Orca bot chat | Your section of [orca.md](hosts/orca.md), before any other tool call |
 
 ## What this page can change
 
 - The skill keeps its phases, gates, panel sizes, fallbacks and stop rules. This page only translates tools and limits you.
-- Nothing here grants permission. The user decides on runs and edits in their project, network sends, installs, credentials, system settings, pushes, PRs, merges and releases.
+- Nothing here grants permission. The user decides on installs, credentials, system settings, sends outside the run, pushes, PRs, merges and releases. Other reversible work in the task follows the mode's [Autonomy](../skills/hugues-mode/SKILL.md#autonomy).
 - Without permission or a capability, hold that step and continue independent work. Do not scan user settings.
 - Follow the project's own PR policy.
 
 ## Mobile applicability
 
-Load mobile guidance only for an explicitly selected mobile task: Swift/iOS, Kotlin/Android, KMP or CMP. Then read [mobile workflows](../skills/hugues-mode/references/mobile-workflows.md) in full before you choose a route or start a phase. Its routing, regression, arena, target-proof and verification-skill requirements are mandatory.
+Load mobile guidance only for an explicitly selected mobile task: Swift/iOS, Kotlin/Android, KMP or CMP. Then read [mobile workflows](../skills/hugues-mode/references/mobile-workflows.md) in full before you choose a route or start a phase. Its authority, routing, regression, arena, target-proof and verification-skill requirements are mandatory.
 
 ## Reach a skill
 
-**A bundled skill:** in a playbook, `/<name>` and "the **<name>** skill" mean: read `../<name>/SKILL.md` in full with your file-read tool.
+**A bundled skill, except `setup-hstack`:** `/<name>` and "the **<name>** skill" mean: read `<plugin>/skills/<name>/SKILL.md` ([`<plugin>`](#plugin-root-and-bundled-scripts)) in full with your file-read tool.
 
 - Only `setup-hstack` can be invoked by a model. The user can type the others.
 - On Claude Code, never call the Skill tool for the others. If the host refuses one, still read its file. The user turns them off by disabling the plugin.
@@ -40,7 +42,7 @@ For both kinds:
 
 - A fresh worker reaches each skill itself. Its parent's word is not enough.
 - Read a reference only when the phase needs it. Never follow links recursively or load linked skills early.
-- Resolve a relative path from the file that names it or from the mode's folder, never from the project's directory.
+- Resolve a relative path from the file that names it, and `playbooks/…` from the mode's folder, never from the project's directory.
 - When figure-it-out needs a principle, use the loaded mode or read that principle's SKILL.md. Never restart task routing.
 
 ## Plugin root and bundled scripts
@@ -63,24 +65,23 @@ For both kinds:
 
 Native: the host has it. Substitute: use what the list names. Skip: write the [skip line](#skip-a-step). The Codex and Antigravity answers come from the rules, not an observed run, except Antigravity's tool names. If your session's tools differ, the session wins.
 
-| Cursor feature | Claude Code | Codex | Cursor | Antigravity |
-|---|---|---|---|---|
-| `AskQuestion` | Native: `AskUserQuestion` | Native | Native | Native: `ask_question` |
-| Todo list | Native: `TodoWrite`, else substitute | Substitute | Native | Substitute |
-| Files, search, Git | Native | Native | Native | Native: [other names](hosts/antigravity.md#tool-names) |
-| Built-in PR tool | Substitute | Substitute | Substitute | Substitute |
-| "Control skill", `cursor-team-kit` | Substitute | Substitute | Substitute | Substitute |
-| `/loop` | Native | Substitute | Native | Substitute |
-| Bugbot | Native | Native | Native | Native |
-| Cloud agent | Substitute | Substitute | Substitute | Substitute |
-| Cursor Automations | Skip | Skip | Skip | Skip |
+| Skill text says | Claude Code | Codex | Antigravity |
+|---|---|---|---|
+| `AskQuestion` | Native: `AskUserQuestion` | Native | Native: `ask_question` |
+| Todo list | Substitute | Substitute | Substitute |
+| Files, search, Git | Native, else `rg`, `grep` or `find` | Native | Native: [other names](hosts/antigravity.md#tool-names) |
+| Built-in PR tool | Substitute | Substitute | Substitute |
+| "Control skill", `cursor-team-kit` | Substitute | Substitute | Substitute |
+| `/loop` | Native | Substitute | Substitute |
+| Bugbot | Substitute | Substitute | Substitute |
+| Cloud agent | Substitute | Substitute | Substitute |
+| Cursor Automations | Skip | Skip | Skip |
 
 - **`AskQuestion`:** with no question tool, as in Claude Code's `-p` mode, write the question in your report and hold the step that needs the answer.
-- **Todo list:** the substitute is `checklist.md` in the [evidence store](#evidence-store). A run that uses workers or ends in a PR keeps it on every host. Name it in your reply.
-- **Search:** if Claude Code lacks `Grep` or `Glob`, use `rg`, else `grep` and `find`.
+- **Todo list:** the substitute is `checklist.md` in the [evidence store](#evidence-store). A run that uses workers or ends in a PR keeps it even where the list is native. Name it in your reply.
 - **PR tool:** run the step's forge command, such as `gh pr create`. Write no skip line.
 - **Control skill:** `control-cli` for a CLI or TUI, `control-ui` for a browser, Electron or web UI. On iOS or Android, invoke the repo's simulator-driving skill, such as `test-ios` or `test-android`, else use XCTest or UiAutomator through the [native helper](../skills/hugues-mode/references/native-execution.md).
-- **`/loop`** runs in this local session. The substitute is to wait in it. Never use a cloud schedule for work that needs local devices. Outside Claude Code, scheduling between turns stays a gap.
+- **`/loop`** runs in this local session. The substitute is to wait in it. Never use a cloud schedule for work that needs local devices. On Codex and Antigravity, scheduling between turns stays a gap.
 - **Bugbot** means any installed review bot, per [Publication](../skills/hugues-mode/references/host-notes.md#publication).
 - **Cloud agent:** use a local worktree worker, for a verifier too. Skip only a step that needs the cloud agent itself.
 - **Cursor Automations** covers routines, `update_state` calls, `api2.cursor.sh/automations` webhooks, routine wakes and `SendToUser` secret requests.
@@ -122,4 +123,4 @@ Read the whole file, again after compaction if still needed, and only when its r
 | Read past chats or any transcript, or set up a personal mode, bot, webhook or server | [Scoped history](../skills/hugues-mode/references/host-notes.md#scoped-history) |
 | Author a skill, prepare a PR, or triage or report on a review bot | [Publication](../skills/hugues-mode/references/host-notes.md#publication) |
 
-To touch a file is to read or edit it. No host loads a language skill for you. Each fresh worker reads it before its first source read. It chooses no playbook and grants no permission.
+To touch a file is to read or edit it. No host loads a language skill for you. The skill chooses no playbook and grants no permission.
