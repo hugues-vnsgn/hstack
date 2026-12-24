@@ -122,8 +122,7 @@ delete the other one.
 
 ## What was observed
 
-Orca 1.4.297, 2026-12-08, from an Orca pane running Claude Code. No `orca agent`
-command was run from a bot chat.
+Orca 1.4.297, 2026-12-08, from an Orca pane running Claude Code.
 
 - `orca agent installed --json` listed `claude` (the default), `claude-agent-teams`, `codex`, `omp`, `gemini` and `antigravity`.
 - `orca agent models --agent antigravity --json` listed `gemini-4-neon` and `gemini-4-hydrogen` at `low`, `medium`, `high` and `xhigh`, and `gemini-4-carbon` at `low`, `medium` and `high`. It listed three `gemini-pro-orchestrator` ids with no efforts, and `claude-opus-5-5` and `claude-sonnet-5-5` at `low` through `high`.
@@ -131,6 +130,7 @@ command was run from a bot chat.
 - `orca agent models --agent gemini` returned the error `capability_unsupported`, with the text that the agent does not support `--model` at launch.
 - A Claude worker that a lead bot started the same day returned a receipt with `agent` `claude`, `model` `claude-sonnet-5-5` and `effort` `medium`.
 - The first bot run of setup on hStack 0.5.13, by a lead bot the same day, detected Neon, Carbon and Hydrogen through `agy models` and showed them. It did not use Orca's agent or model lists.
+- On 2026-12-09, a setup run of hStack 0.5.14 in a lead bot's chat used both `orca agent` commands and got the same lists as the pane. It showed the route of each role, ran the same-vendor check, which flagged nothing, and named the review seats. `scripts/detect.py` did not exist yet.
 
 Orca 1.4.306 and `agy` 1.5.29, 2026-12-12, from an Orca pane running Claude Code.
 `scripts/detect.py` ran against a scratch repository with no models file, so it
@@ -142,10 +142,9 @@ showed the step 5 shape.
 
 Unobserved:
 
-- Any `orca agent` command from a bot chat, and whether a bot's list matches a pane's.
 - Orca's help says an agent turned off in Settings, under Agents, is left out of `orca agent installed --json`. That behavior is unobserved.
 - The claim in Orca's help that a query sends no task prompt. It is Orca's statement.
 - An antigravity start with `--model gemini-4-neon --effort high`. The observed start uses `--model gemini-4-neon-high` and no `--effort`, as the bot chat section of the Orca page says.
 - Orca starts of `gemini-4-carbon` and `gemini-4-hydrogen`, and Orca starts of `gemini-4-neon` at an effort other than `high`.
-- The step 3c display, the same-vendor check and the step 6 text in a setup run, in a pane or a bot. Only the script's output above was seen.
+- A whole setup run that uses `scripts/detect.py`, in a pane or a bot. Only the script's output above was seen.
 - Whether an antigravity start through Orca draws on the Gemini Models quota that `agy usage` shows.

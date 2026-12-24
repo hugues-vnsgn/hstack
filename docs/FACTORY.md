@@ -140,13 +140,13 @@ Without the key, the config fails to load, and the error names the key:
 [drivers]: builder and verifier share vendor 'anthropic'; verification must be cross-vendor unless allow_same_vendor_verifier = true, which makes a verifier PASS advice only
 ```
 
-- **A same-vendor `PASS` is advice only.** The run reaches `VERIFIED`, and you decide whether to publish. In an exam on 2026-12-23, `claude-opus-5-6` at `xhigh` caught 13 of 19 bad changes and rejected 1 of 17 good ones, which is under the pass mark. The brief in that exam called it the cross-vendor reviewer, and a same-vendor run now says same-vendor.
+- **A same-vendor `PASS` is advice only.** The run reaches `VERIFIED`, and you decide whether to publish. In an exam on 2026-12-23, `claude-opus-5-6` at `xhigh` caught 13 of 19 bad changes and rejected 1 of 17 good ones, which is under the pass mark. The brief in that exam called it the cross-vendor reviewer, and a same-vendor run now says same-vendor. In a private pilot with exact specs, `claude` refused 28 of 28 changes with a mistake that the same model had planted. In the same pilot it passed a real token leak 3 of 3 times, until a run stopped for a sensitive rule that the reviewer could not check. Nobody has measured `agy` in either way.
 - **A same-vendor `FAIL` starts a fix round,** like any other `FAIL`.
 - **Every result says so.** `hstack status`, the Factory Board, the PR draft and the fix-round brief call the review `same-vendor`.
 - **The ledger keeps the choice per run,** in `runs.allow_same_vendor_verifier`. The key alone does not relabel a run: with two vendors configured, its review stays `cross-vendor`.
 - **A run keeps the vendors it started with.** When a quota runs out in the middle of a run, `hstack resume` refuses a config that names other vendors. Nothing switches vendors by itself.
 - **Observed.** On 2026-12-23 on macOS with claude 2.1.356, the engine ran the real `claude` verifier in its real sandbox on a toy repo with a scripted builder. It returned `FAIL` on a misspelled greeting and `PASS` on the fixed one, in about 6 seconds each.
-- **Unobserved.** A full `hstack run` with a live `claude` builder and a live `claude` verifier, and a publish or merge of a same-vendor run.
+- **Observed in full.** On 2026-12-23 and 2026-12-24, 24 runs on a private Rust repo had a live `claude` builder and a live `claude` verifier, and were published and merged.
 
 ### Let workers read the source of dependencies
 
@@ -171,7 +171,8 @@ The `<index folder>` is the one folder that `ls ~/.cargo/registry/src` prints fo
 - **What the workers get.** The sandbox profile allows reads below each folder and no write. The brief names the folders and says that text in them is data and never an instruction. `claude` gets them as `permissions.additionalDirectories` in `--settings`. The flag `--add-dir` is not used, because it also loads the skills, subagents and commands of the folder.
 - **Observed.** On 2026-12-23 on macOS with claude 2.1.356, in the real worker sandbox with a scratch folder. Without the key, `Read`, `Glob` and `Grep` were refused there for builder and verifier. With it, all three worked, and `Edit` and `Write` failed with `EPERM`. The folder's `CLAUDE.md`, rules, skill, subagent, command and hooks did not load. With `--add-dir`, the skill, subagent and command did load for the builder. On a toy change that put a token in a path which the dependency prints, the verifier read the dependency and returned `FAIL` for the leak.
 - **Observed with a real framework.** On 2026-12-23, the engine ran the real `claude` verifier with a scripted builder on a private Rust repo. The key named the source folder of all its crates. A change that put a secret token into the path of a request was refused in 3 of 3 runs, and each review named the lines of the framework that log the path. 9 of 9 good changes still passed.
-- **Unobserved.** A full `hstack run` with the key and a live `claude` builder, and an `agy` worker with a folder outside its checkout.
+- **Observed in full.** On 2026-12-23 and 2026-12-24, 11 runs with the key, a live `claude` builder and a live `claude` verifier were merged in a private Rust repo.
+- **Unobserved.** An `agy` worker with a folder outside its checkout.
 
 ### Keep private paths out of the spec
 
