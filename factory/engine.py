@@ -16,6 +16,7 @@ from types import MappingProxyType
 from factory import sandbox
 from factory.clone import (
     CloneError,
+    apply_patch,
     commit_formatted_files,
     commit_worker_changes,
     copy_cache_dirs,
@@ -99,7 +100,10 @@ from factory.types import (
     DiffGateResult,
     DoctorCheck,
     DoctorReport,
+    HoldoutCheck,
+    HoldoutColor,
     HoldoutOutcome,
+    HoldoutSet,
     MergeResult,
     PrInfo,
     PublishResult,
@@ -406,9 +410,7 @@ def run_work_item(
     pins = _pin_holdouts(home, spec)
     builder, verifier = _drivers(repo, builder_driver, verifier_driver)
     new_id = check_run_id(run_id or uuid.uuid4().hex)
-    origin_url = read_origin_url(repo.repo_path, toolchain_path=repo.toolchain_path)
-    owner_repo = parse_github_repo(origin_url)
-    token = read_forge_token(repo.forge_account, toolchain_path=repo.toolchain_path)
+    remote_url, token = _base_remote(repo)
     with acquire_repo_lock(home, repo.repo_id):
         runs = open_store(home, store)
         cp_mirror, base_sha = fetch_base_sha(
@@ -416,7 +418,7 @@ def run_work_item(
             spec.base_branch,
             hstack_home=home,
             forge_token=token,
-            remote_url=f"https://github.com/{owner_repo}.git",
+            remote_url=remote_url,
         )
         now = utc_now()
         record = RunRecord(
@@ -449,6 +451,53 @@ def run_work_item(
             while (step := _STEPS.get(ctx.record.state)) is not None:
                 ctx.record = step(ctx)
         return ctx.record
+
+
+def _base_remote(repo: RepoConfig) -> tuple[str, str]:
+    """The URL to fetch the base from, and the token for it."""
+    origin_url = read_origin_url(repo.repo_path, toolchain_path=repo.toolchain_path)
+    owner_repo = parse_github_repo(origin_url)
+    token = read_forge_token(repo.forge_account, toolchain_path=repo.toolchain_path)
+    return f"https://github.com/{owner_repo}.git", token
+
+
+def check_holdout(
+    repo_id: str,
+    name: str,
+    *,
+    base_branch: str | None = None,
+    hstack_home: Path | None = None,
+) -> HoldoutCheck:
+    """Run a holdout set on the base, alone and with each reference patch. Record no run."""
+    home = (hstack_home or default_hstack_home()).expanduser().resolve()
+    repo = resolve_repo_config(repo_id, home)
+    # No run can have this name, because a run id starts with a letter or a digit.
+    scratch_id = f".check-holdout-{repo_id}"
+    with acquire_repo_lock(home, repo_id):
+        _clear_scratch(home, scratch_id)
+        try:
+            with run_scratch(home, scratch_id):
+                holdout = load_holdout_set(home, repo_id, name)
+                remote_url, token = _base_remote(repo)
+                cp_mirror, base_sha = fetch_base_sha(
+                    repo,
+                    base_branch or repo.default_base_branch,
+                    hstack_home=home,
+                    forge_token=token,
+                    remote_url=remote_url,
+                )
+                deps_dir = ensure_base_deps_cache(
+                    cp_mirror,
+                    base_sha,
+                    repo.setup,
+                    repo.toolchain_path,
+                    timeout_s=repo.budgets.max_worker_timeout_s,
+                )
+                return _check_references(home, repo, cp_mirror, deps_dir, base_sha, holdout)
+        finally:
+            # It stays if it still names a folder that could not be removed.
+            with contextlib.suppress(OSError):
+                (home / "runs" / scratch_id).rmdir()
 
 
 def publish_verified_run(
@@ -1451,6 +1500,10 @@ def _holdouts_passed(
 def _clear_earlier_process(home: Path, store: RunStore, run_id: str) -> None:
     """Stop what a dead process of this run left running, then remove its temporary folders."""
     _reap_running_attempts(store, run_id)
+    _clear_scratch(home, run_id)
+
+
+def _clear_scratch(home: Path, run_id: str) -> None:
     earlier = RunScratch(home, run_id)
     reap_orphan_child(earlier.child, any_name=True)
     earlier.discard_recorded()
@@ -1858,7 +1911,9 @@ def _drivers(
 
 
 def _begin(ctx: _Run) -> RunRecord:
-    pinned = {"holdouts": dict(ctx.holdout_pins)} if ctx.holdout_pins else None
+    pins = ctx.holdout_pins
+    referenced = [name for name, pin in pins.items() if _pinned_holdout(ctx, name, pin).references]
+    pinned = {"holdouts": dict(pins), "holdouts_with_reference": referenced} if pins else None
     return _transition(ctx.store, ctx.record, RunState.BASELINE_CHECKING, detail=pinned)
 
 
@@ -1879,6 +1934,8 @@ def _check_baseline(ctx: _Run) -> RunRecord:
             ctx.store, run, RunState.BLOCKED_BASELINE, reason=f"[setup] failed on base: {failure}"
         )
     if ctx.spec.allowed_failing_base_commands and (blocked := _check_base_tier1(ctx)) is not None:
+        return blocked
+    if (blocked := _check_base_holdouts(ctx)) is not None:
         return blocked
     if ctx.resuming:
         reset_worker_clone(
@@ -1920,6 +1977,60 @@ def _check_base_tier1(ctx: _Run) -> RunRecord | None:
         )
     ctx.base_failures = tier1.allowed_failures
     return None
+
+
+def _check_base_holdouts(ctx: _Run) -> RunRecord | None:
+    run = ctx.record
+    for name, pin in ctx.holdout_pins.items():
+        holdout = _pinned_holdout(ctx, name, pin)
+        if not holdout.references or _holdout_proven(ctx.store, run, pin):
+            continue
+        check = _check_references(
+            ctx.home, ctx.repo, ctx.cp_mirror, ctx.deps_dir, run.base_sha, holdout
+        )
+        _gate_event(
+            ctx,
+            "holdout_reference",
+            run.base_sha,
+            check.passed,
+            "\n".join(check.lines),
+            extra={"set": name, "sha256": pin},
+        )
+        if not check.passed:
+            return _transition(
+                ctx.store,
+                run,
+                RunState.BLOCKED_BASELINE,
+                reason=f"Holdout set {name} failed its own check ({', '.join(check.lines)}). "
+                f"Fix the set, then run {_check_command(ctx, name)}",
+            )
+    return None
+
+
+def _holdout_proven(store: RunStore, run: RunRecord, pin: str) -> bool:
+    """Say whether a run of this repo already proved the set with this hash on this base."""
+    for earlier in store.list_runs():
+        if (earlier.repo_id, earlier.base_sha) != (run.repo_id, run.base_sha):
+            continue
+        for event in store.get_events(earlier.run_id):
+            detail = event.get("detail")
+            if (
+                event.get("kind") == "gate_result"
+                and event.get("head_sha") == run.base_sha
+                and isinstance(detail, dict)
+                and detail.get("gate") == "holdout_reference"
+                and detail.get("sha256") == pin
+                and detail.get("passed") is True
+            ):
+                return True
+    return False
+
+
+def _check_command(ctx: _Run, name: str) -> str:
+    command = ["hstack", "check-holdout", ctx.repo.repo_id, name]
+    if ctx.record.base_branch != ctx.repo.default_base_branch:
+        command += ["--base-branch", ctx.record.base_branch]
+    return f"`{shlex.join(command)}`"
 
 
 def _build(ctx: _Run) -> RunRecord:
@@ -2150,7 +2261,8 @@ def _check_head(ctx: _Run) -> RunRecord:
             ctx, f"Tier 1 failed on `{head}`.\n\n{_fenced(summary, 'text')}", "Tier 1 is red"
         )
     for name, pin in ctx.holdout_pins.items():
-        outcome = _holdout(ctx, head, name, pin)
+        holdout = _pinned_holdout(ctx, name, pin)
+        outcome = _run_holdout(ctx.home, ctx.repo, ctx.cp_mirror, ctx.deps_dir, head, holdout)
         if outcome == "shadowed":
             reason = f"head {head} shadows an overlay path of holdout set {name}"
             return _transition(
@@ -2159,15 +2271,19 @@ def _check_head(ctx: _Run) -> RunRecord:
         detail = {"gate": "holdout", "set": name, "sha256": pin, "passed": outcome == "pass"}
         ctx.store.record_event(ctx.record.run_id, "gate_result", head_sha=head, detail=detail)
         if outcome == "fail":
-            return _fix_round(ctx, _holdout_feedback(head), f"Holdout set {name} is red")
+            return _fix_round(
+                ctx,
+                _holdout_feedback(head),
+                f"Holdout set {name} is red",
+                advice=f". The set itself can be wrong, so run {_check_command(ctx, name)}",
+            )
     ctx.tier1_summary = summary
     return _transition(ctx.store, ctx.record, RunState.TIER3_REVIEWING)
 
 
-def _holdout(ctx: _Run, head: str, name: str, pin: str) -> HoldoutOutcome:
-    repo = ctx.repo
+def _pinned_holdout(ctx: _Run, name: str, pin: str) -> HoldoutSet:
     try:
-        holdout = load_holdout_set(ctx.home, repo.repo_id, name)
+        holdout = load_holdout_set(ctx.home, ctx.repo.repo_id, name)
     except ConfigError as exc:
         raise EngineError(f"run {ctx.record.run_id} cannot reload its pinned {exc}") from exc
     if holdout.sha256 != pin:
@@ -2175,20 +2291,57 @@ def _holdout(ctx: _Run, head: str, name: str, pin: str) -> HoldoutOutcome:
             f"holdout set {name!r} changed since run {ctx.record.run_id} pinned it "
             f"(expected {pin}, got {holdout.sha256})"
         )
-    with recorded_folder(ctx.home, "hstack-holdout-") as root:
+    return holdout
+
+
+def _check_references(
+    home: Path,
+    repo: RepoConfig,
+    cp_mirror: Path,
+    deps_dir: Path | None,
+    base_sha: str,
+    holdout: HoldoutSet,
+) -> HoldoutCheck:
+    def outcome(patch: bytes | None = None) -> HoldoutOutcome:
+        return _run_holdout(home, repo, cp_mirror, deps_dir, base_sha, holdout, patch)
+
+    base = outcome()
+    references: list[tuple[str, HoldoutColor]] = []
+    for name, patch in holdout.references:
+        # A patch cannot make room for a set whose path the base already has.
+        green = base != "shadowed" and outcome(patch) == "pass"
+        references.append((name, "green" if green else "red"))
+    return HoldoutCheck("green" if base == "pass" else "red", tuple(references))
+
+
+def _run_holdout(
+    home: Path,
+    repo: RepoConfig,
+    cp_mirror: Path,
+    deps_dir: Path | None,
+    sha: str,
+    holdout: HoldoutSet,
+    patch: bytes | None = None,
+) -> HoldoutOutcome:
+    with recorded_folder(home, "hstack-holdout-") as root:
         checkout = create_tier1_checkout(
-            ctx.cp_mirror,
-            head,
+            cp_mirror,
+            sha,
             root / "checkout",
-            ctx.deps_dir,
+            deps_dir,
             repo.setup.lockfiles,
             toolchain_path=repo.toolchain_path,
         )
+        if patch is not None:
+            patch_file = root / "change.patch"
+            patch_file.write_bytes(patch)
+            if not apply_patch(checkout, patch_file, toolchain_path=repo.toolchain_path):
+                return "fail"
         if not _overlay(checkout, holdout.files):
             return "shadowed"
         tmp = root / "tmp"
         tmp.mkdir()
-        copy_cache_dirs(ctx.deps_dir, repo.setup.cache_dirs, tmp / "home")
+        copy_cache_dirs(deps_dir, repo.setup.cache_dirs, tmp / "home")
         profile = root / "profile.sb"
         profile.write_text(
             build_sandbox_profile(checkout, tmp, repo.verification.sandbox_allow),
@@ -2448,14 +2601,14 @@ def _entries(root: Path) -> frozenset[tuple[Path, int, int, int, int]]:
     )
 
 
-def _fix_round(ctx: _Run, feedback: str, failure: str) -> RunRecord:
+def _fix_round(ctx: _Run, feedback: str, failure: str, *, advice: str = "") -> RunRecord:
     run, limit = ctx.record, ctx.repo.budgets.max_fix_rounds
     if run.fix_rounds_used >= limit:
         return _transition(
             ctx.store,
             run,
             RunState.BLOCKED_CIRCUIT_BREAKER,
-            reason=f"{failure} after {run.fix_rounds_used} of {limit} fix rounds",
+            reason=f"{failure} after {run.fix_rounds_used} of {limit} fix rounds{advice}",
         )
     ctx.feedback = feedback
     rounds = run.fix_rounds_used + 1

@@ -975,6 +975,17 @@ def create_tier1_checkout(
     return dest_dir
 
 
+def apply_patch(checkout: Path, patch: Path, *, toolchain_path: Path | None = None) -> bool:
+    """Apply a patch to a checkout in which nothing has run yet. Say whether it applied."""
+    # With --index, git also tracks the files that the patch adds, as it does in a commit.
+    applied = _git(
+        [*_work_tree(checkout), "apply", "--index", "--", str(patch)],
+        toolchain_path=toolchain_path,
+        check=False,
+    )
+    return applied.returncode == 0
+
+
 def copy_cache_dirs(cached_deps_dir: Path | None, cache_dirs: tuple[str, ...], home: Path) -> None:
     if not cache_dirs:
         return
