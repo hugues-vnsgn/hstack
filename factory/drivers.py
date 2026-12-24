@@ -20,6 +20,7 @@ from types import MappingProxyType
 from typing import IO, Any, Literal, Protocol
 
 from factory.sandbox import build_worker_profile, sandbox_argv
+from factory.scratch import run_folder
 from factory.types import (
     ACTIVITY_LIMIT,
     UNCHECKED_CONCERNS,
@@ -786,7 +787,7 @@ def _elapsed_s(etime: str) -> int:
     return seconds + int(days or 0) * 86400
 
 
-def _runs_cli(pid: int, cli: str, started: float) -> bool:
+def _runs_cli(pid: int, cli: str | None, started: float) -> bool:
     try:
         done = subprocess.run(
             ["ps", "-o", "etime=", "-o", "comm=", "-p", str(pid)],
@@ -798,14 +799,19 @@ def _runs_cli(pid: int, cli: str, started: float) -> bool:
             env=_PS_ENV,
         )
         fields = done.stdout.strip().split(None, 1)
-        if len(fields) != 2 or Path(fields[1]).name != cli:
+        if len(fields) != 2 or (cli is not None and Path(fields[1]).name != cli):
             return False
         return abs(time.time() - _elapsed_s(fields[0]) - started) <= CHILD_START_SLACK_S
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return False
 
 
-def reap_orphan_child(record: Path) -> str:
+def reap_orphan_child(record: Path, *, any_name: bool = False) -> str:
+    """Stop the recorded child if it still runs.
+
+    With `any_name`, its pid and start time decide alone, because a command that starts another
+    program in its place changes its name.
+    """
     try:
         child = json.loads(record.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -816,7 +822,7 @@ def reap_orphan_child(record: Path) -> str:
     if type(pid) is not int or pid <= 0 or not isinstance(cli, str) or not cli or started is None:
         return ""
     record.unlink(missing_ok=True)
-    if not _runs_cli(pid, cli, started):
+    if not _runs_cli(pid, None if any_name else cli, started):
         return f"its {cli} (pid {pid}) no longer runs"
     try:
         os.killpg(pid, signal.SIGKILL)
@@ -1167,7 +1173,7 @@ def renew_claude_login(toolchain_path: Path) -> str | None:
     """Let a claude outside the sandbox save a new login. Return why it failed, or None."""
     # Its own empty folder, because claude loads project settings and hooks from where it starts.
     with tempfile.TemporaryDirectory(
-        prefix="hstack-login-", ignore_cleanup_errors=True
+        prefix="hstack-login-", dir=run_folder(), ignore_cleanup_errors=True
     ) as scratch:
         env = build_worker_env(Path(scratch), toolchain_path=toolchain_path)
         env["CLAUDE_CODE_TMPDIR"] = env["TMPDIR"]

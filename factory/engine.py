@@ -80,6 +80,7 @@ from factory.safe_output import (
     verify_merge_preconditions,
     verify_publish_preconditions,
 )
+from factory.scratch import RunScratch, holdout_folder, run_folder, run_scratch
 from factory.store import (
     RunStore,
     SqliteRunStore,
@@ -444,8 +445,9 @@ def run_work_item(
         )
         runs.create_run(record)
         ctx = _Run(runs, spec, repo, home, cp_mirror, builder, verifier, record, pins)
-        while (step := _STEPS.get(ctx.record.state)) is not None:
-            ctx.record = step(ctx)
+        with run_scratch(home, new_id):
+            while (step := _STEPS.get(ctx.record.state)) is not None:
+                ctx.record = step(ctx)
         return ctx.record
 
 
@@ -463,6 +465,7 @@ def publish_verified_run(
     with _locked_run(home, runs, run_id) as run:
         _refuse_pending_action(run)
         check_publishable(run, expected_sha)
+        _clear_earlier_process(home, runs, run_id)
         repo = resolve_repo_config(run.repo_id, home)
         title, body = runs.load_pr_draft(run_id)
         mirror = cp_mirror_path(run.repo_id, home)
@@ -518,6 +521,7 @@ def override_verifier(
             raise EngineError(
                 f"--sha {expected_sha} does not match run {run_id} head_sha {run.head_sha}"
             )
+        _clear_earlier_process(home, runs, run_id)
         spec = _reload_pinned_spec(run)
         tier1_summary = _last_tier1_summary(runs, run_id, expected_sha)
         base_failures = _load_baseline_failures(runs, run, spec)
@@ -578,7 +582,7 @@ def close_run(
             raise EngineError(
                 f"run {run_id} is already final in state {run.state}; nothing to close"
             )
-        _reap_running_attempts(runs, run_id)
+        _clear_earlier_process(home, runs, run_id)
         return runs.transition_run(
             run_id,
             RunState.ABORTED,
@@ -614,6 +618,7 @@ def merge_verified_run(
             raise EngineError(
                 f"run {run_id} has no passing Tier-3 verdict or human override for {expected_sha}"
             )
+        _clear_earlier_process(home, runs, run_id)
         repo = resolve_repo_config(run.repo_id, home)
         mirror = cp_mirror_path(run.repo_id, home)
         owner_repo = verify_merge_preconditions(run, repo, mirror, expected_sha)
@@ -743,7 +748,7 @@ def resume_run(
     home = (hstack_home or default_hstack_home()).expanduser().resolve()
     runs = open_store(home, store)
     with _locked_run(home, runs, run_id) as run:
-        _reap_running_attempts(runs, run_id)
+        _clear_earlier_process(home, runs, run_id)
         if run.pending_action is not None:
             return _reconcile_pending_action(runs, run, home, gh_bin=gh_bin)
         if run.state is RunState.PR_OPENED:
@@ -856,7 +861,7 @@ def run_doctor(
 
 @contextlib.contextmanager
 def _locked_run(home: Path, store: RunStore, run_id: str) -> Iterator[RunRecord]:
-    with acquire_repo_lock(home, store.get_run(run_id).repo_id):
+    with acquire_repo_lock(home, store.get_run(run_id).repo_id), run_scratch(home, run_id):
         yield store.get_run(run_id)
 
 
@@ -1441,6 +1446,14 @@ def _holdouts_passed(
         latest.get(name) == {"gate": "holdout", "set": name, "sha256": pin, "passed": True}
         for name, pin in pins.items()
     )
+
+
+def _clear_earlier_process(home: Path, store: RunStore, run_id: str) -> None:
+    """Stop what a dead process of this run left running, then remove its temporary folders."""
+    _reap_running_attempts(store, run_id)
+    earlier = RunScratch(home, run_id)
+    reap_orphan_child(earlier.child, any_name=True)
+    earlier.discard_recorded()
 
 
 def _reap_running_attempts(store: RunStore, run_id: str) -> None:
@@ -2161,8 +2174,7 @@ def _holdout(ctx: _Run, head: str, name: str, pin: str) -> HoldoutOutcome:
             f"holdout set {name!r} changed since run {ctx.record.run_id} pinned it "
             f"(expected {pin}, got {holdout.sha256})"
         )
-    with tempfile.TemporaryDirectory(prefix="hstack-holdout-", dir=ctx.home) as scratch:
-        root = Path(scratch)
+    with holdout_folder(ctx.home) as root:
         checkout = create_tier1_checkout(
             ctx.cp_mirror,
             head,
@@ -2295,7 +2307,7 @@ def _review(ctx: _Run) -> RunRecord:
     reads_checkout = drivers.verifier_driver == "claude"
     folders = drivers.read_only_dirs_for(drivers.verifier_driver)
     with _attempt(ctx, "verifier", head, artifact_dir) as outcome:
-        with tempfile.TemporaryDirectory(prefix="hstack-t3-") as review_cwd:
+        with tempfile.TemporaryDirectory(prefix="hstack-t3-", dir=run_folder()) as review_cwd:
             review_dir = Path(review_cwd)
             if reads_checkout:
                 review_dir = create_tier1_checkout(
@@ -2479,7 +2491,8 @@ def _tier1(
 @contextlib.contextmanager
 def _tier1_checkout(ctx: _Run, sha: str) -> Iterator[Path]:
     repo = ctx.repo
-    with tempfile.TemporaryDirectory(prefix="hstack-tier1-") as scratch:
+    # No prefix, because the commands open Unix sockets below this path and its length has a limit.
+    with tempfile.TemporaryDirectory(prefix="", dir=run_folder()) as scratch:
         root = Path(scratch).resolve()
         create_tier1_checkout(
             ctx.cp_mirror,

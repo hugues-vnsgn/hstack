@@ -17,6 +17,7 @@ from typing import Literal, overload
 from factory.config import SLUG, default_hstack_home
 from factory.drivers import redact_secrets
 from factory.gates import expand_env, parse_name_status, run_process_group
+from factory.scratch import run_folder
 from factory.types import RepoConfig, SetupConfig
 
 CP_AUTHOR_NAME = "hStack Control Plane"
@@ -723,7 +724,7 @@ def commit_formatted_files(
     message = _check_message(commit_message)
     # The formatter could write to the checkout's own .git, so git never reads that one.
     git = [*_work_tree(checkout), _git_dir(cp_mirror), f"--work-tree={checkout}"]
-    with tempfile.TemporaryDirectory(prefix="hstack-index-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="hstack-index-", dir=run_folder()) as scratch:
         env = {"GIT_INDEX_FILE": f"{scratch}/index"}
         _git([*git, "read-tree", _require_sha(head_sha)], env=env, toolchain_path=tc)
         diff = _git(
