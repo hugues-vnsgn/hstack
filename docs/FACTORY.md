@@ -319,6 +319,7 @@ commands = [["python3", "-m", "pytest", "-q", "tests/hidden"]]
 - **Baseline.** Holdouts never run on the base commit, because they test behavior the work item adds.
 - **What workers see.** The builder's fix-round feedback says only that a hidden behavioral test set failed on `<head>`. It carries no set name, file name, test name, count or output. The set name is left out because it can describe what the set tests. Keep the spec file out of the repo, because its `holdouts` key names the set and the builder can read every file in its clone. The verifier learns nothing about holdouts: by the time it reviews a head every set has passed, so its brief stays unchanged.
 - **What you see.** The ledger records `{"gate": "holdout", "set", "sha256", "passed"}` per set and head, and no output. The `blocker` line of `hstack status` names the set when it stays red after `max_fix_rounds`, and when a fix round makes no new commit. When the run stops for another reason, such as a budget, only the ledger names it. The PR draft's Verification section adds one line per set, ``- Holdout set `<name>` passed at `<head>` (sha256 `<first 12 hex>`).``
+- **After the merge.** A set runs only for a work item that names it, so [move it into the repository](#move-a-hidden-set-into-the-repository) once its item is merged.
 - **Override.** `hstack override-verifier`, the owner's command, refuses a run with holdouts unless, for every pinned set, the latest holdout result at that head passed with the pinned hash.
 - **Worker sandboxes.** No worker profile grants a read under `<hstack_home>/holdouts/`. Each allows only its own clone under `work/` and its attempt directories under `runs/`, plus ancestor metadata.
 
@@ -330,6 +331,16 @@ Holdout commands run builder code next to the holdout files, so these gaps remai
 - **Observed on a Gradle repo.** On 2026-12-21, in the full run on the private Kotlin Multiplatform and Android repo, a holdout set ran one test class 5 times through Gradle in Tier 1 and passed. It ran with `[setup.env]` and a fresh copy of every `cache_dirs` entry. The set's overlay path and script name reached no file under the run directory, no ledger row of the run, and no file in the worker clone.
 - **Observed with a failing set.** On 2026-12-22 on macOS, a holdout set failed in a live run with a `claude` builder in a scratch repository. One fix round ran, the set failed again, and the run ended in `BLOCKED_CIRCUIT_BREAKER`. The feedback still named the set then, and the builder used the name to choose the case it changed.
 - **Unobserved.** The fix-round feedback without the set name, a fix round that makes a failed set pass, the shadow-file block, and any live probe of the covert channels.
+
+### Move a hidden set into the repository
+
+After an item is merged, nothing runs its hidden tests any more. A later change can break the same rule unseen. Move the tests into the repository as normal tests:
+
+1. **Look for a spec that still lists the set,** open or planned. If there is one, wait. With the files in the repository, a run that lists the set ends in `BLOCKED_CIRCUIT_BREAKER`, as "Shadow files" above says.
+2. **Copy the files.** On a new branch from the base, run `cp -Rnv <hstack_home>/holdouts/<repo_id>/<name>/files/. .` in the root of the checkout. It overwrites nothing. For a path that exists already, it prints `not overwritten`. Copy that file under a new name.
+3. **Check that they run.** A command in `tier1_commands` has to collect the new tests, and `protected_existing_paths` has to cover them.
+4. **Run all tests of the repository once.** The factory runs each set alone, so it cannot see two sets that disturb each other, for example through a shared log or the same marker text. If a test fails, look at the moved tests first.
+5. **Open a normal pull request.** The owner merges it.
 
 ## Reading a blocked run
 
