@@ -11,6 +11,8 @@ commits. This file holds only what the checks cannot enforce.
 Run `./scripts/check-all.sh` from your worktree before each commit; it must pass. When
 it fails, fix the cause it names.
 
+A commit that changes only Markdown files skips this check, unless the owner asks for it.
+
 The checks are static and prove source and wiring only. A claim about host, CLI or
 mobile behavior in docs, release notes or a PR body needs *observed* evidence from that
 host, domain and target. Write anything unobserved as a gap.
