@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { killGroup } from "./kill.ts";
+import { killGroup, removeDir } from "./kill.ts";
 import { shortName } from "./lean/ir.ts";
 import { messageOf } from "./run.ts";
 
@@ -209,6 +209,8 @@ try {
     } else if ((verdict === 0 || verdict === 1) && fs.existsSync(done)) {
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       try {
+        // Windows refuses to rename onto a folder, even an empty one.
+        if (process.platform === "win32" && fs.existsSync(dest)) fs.rmdirSync(dest);
         fs.renameSync(done, dest);
       } catch (error) {
         if (codeOf(error) !== "ENOTEMPTY" && codeOf(error) !== "EEXIST") throw error;
@@ -222,8 +224,8 @@ try {
       exitCode = verdict;
     } else exitCode = 2;
   } finally {
-    fs.rmSync(stage, { recursive: true, force: true });
-    if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
+    await removeDir(stage);
+    if (tmp) await removeDir(tmp);
     janitor?.kill("SIGKILL");
   }
   process.exit(exitCode);

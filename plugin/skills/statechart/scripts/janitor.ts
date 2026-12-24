@@ -1,6 +1,5 @@
-import fs from "node:fs";
 import { finished } from "node:stream/promises";
-import { killGroup } from "./kill.ts";
+import { killGroup, removeDir } from "./kill.ts";
 
 const [pid, ...dirs] = process.argv.slice(2);
 
@@ -10,4 +9,4 @@ await finished(process.stdin).catch(() => {});
 const running = !input.includes("exited");
 const groupOutlivesWorker = process.platform !== "win32";
 if (running || groupOutlivesWorker) await killGroup(Number(pid));
-for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
+for (const dir of dirs) await removeDir(dir);
