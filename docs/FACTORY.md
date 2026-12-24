@@ -368,7 +368,7 @@ After an item is merged, nothing runs its hidden tests any more. A later change 
 1. **Look for a spec that still lists the set,** open or planned. If there is one, wait. With the files in the repository, a run that lists the set ends in `BLOCKED_CIRCUIT_BREAKER`, as "Shadow files" above says.
 2. **Copy the files.** On a new branch from the base, run `cp -Rnv <hstack_home>/holdouts/<repo_id>/<name>/files/. .` in the root of the checkout. It overwrites nothing. For a path that exists already, it prints `not overwritten`. Copy that file under a new name.
 3. **Check that they run.** A command in `tier1_commands` has to collect the new tests, and `protected_existing_paths` has to cover them.
-4. **Run all tests of the repository once.** The factory runs each set alone, so it cannot see two sets that disturb each other, for example through a shared log or the same marker text. If a test fails, look at the moved tests first.
+4. **Run all tests of the repository once.** The factory runs each set alone, so it cannot see two sets that disturb each other, for example through a shared log or the same marker text. If a test fails, look at the moved tests first. Several test workers can hide a setting that a moved test changes and never puts back, so also run the moved tests and the files after them in one process.
 5. **Open a normal pull request.** The owner merges it.
 
 ## Reading a blocked run

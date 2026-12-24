@@ -193,8 +193,8 @@ NEXT_STEPS = {
     "and the builder attempts in {attempts}. Narrow the work item, or for a protected-path "
     "rule list an intended path in allowed_protected_paths, then hstack run {spec}",
     RunState.BLOCKED_CIRCUIT_BREAKER: FINAL + "Read the blocker and the attempts in "
-    "{attempts}. Split or clarify the work item, fix a wrong holdout set, or raise [budgets] in "
-    "the repo config if the builder ran out of budget or time, then hstack run {spec}",
+    "{attempts}. Split or clarify the work item, check the holdout set if it stayed red, or raise "
+    "[budgets] in the repo config if the builder ran out of budget or time, then hstack run {spec}",
     RunState.BLOCKED_VERIFIER_UNAVAILABLE: "hstack resume {run_id} (owner only: "
     'hstack override-verifier {run_id} --sha {head_sha} --reason "<text>")',
     RunState.BLOCKED_PR_DRIFTED: FINAL + "The PR head no longer matches head_sha, so "

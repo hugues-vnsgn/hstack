@@ -3,7 +3,6 @@ import shutil
 import signal
 import subprocess
 import sys
-from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -23,6 +22,7 @@ from rig import (
 )
 
 from factory import engine
+from factory import sandbox as sandbox_module
 from factory.cli import main
 from factory.drivers import BuilderRequest, VerifierRequest
 from factory.types import BuilderResult, RunRecord, RunState, VerifierResult
@@ -186,13 +186,13 @@ class Bench:
 
 
 @pytest.fixture(scope="session")
-def first_rig(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[Rig, Path]]:
+def first_rig(tmp_path_factory: pytest.TempPathFactory) -> tuple[Rig, Path]:
     """One rig for all tests of a worker, and a copy of it. To make one takes about 1 s."""
     with pytest.MonkeyPatch.context() as patch:
         rig = make_rig(tmp_path_factory.mktemp("rig"), patch)
-        copy = tmp_path_factory.mktemp("copy") / "rig"
-        shutil.copytree(rig.tmp, copy, symlinks=True)
-        yield rig, copy
+    copy = tmp_path_factory.mktemp("copy") / "rig"
+    shutil.copytree(rig.tmp, copy, symlinks=True)
+    return rig, copy
 
 
 @pytest.fixture
@@ -207,6 +207,9 @@ def bench(
         shutil.rmtree(rig.tmp, ignore_errors=True)
     shutil.copytree(copy, rig.tmp, symlinks=True)
     monkeypatch.setenv("HOME", str(rig.tmp))
+    monkeypatch.setattr(sandbox_module, "SANDBOX_EXEC", str(rig.tmp / "sandbox-exec"))
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     return Bench(rig, monkeypatch, capsys)
 
 
