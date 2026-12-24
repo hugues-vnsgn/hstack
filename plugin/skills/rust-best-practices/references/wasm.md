@@ -13,6 +13,6 @@ Read the target first: `wasm32-unknown-unknown` for the browser with `wasm-bindg
 
 Add to the core gates:
 
-1. `cargo build --target <wasm-target> -j 2`. Install the target with `rustup target add` first.
+1. `cargo build --target <wasm-target> -j 2`. If the target is missing, install it first with `rustup target add`, only with the user's go-ahead.
 2. `wasm-pack test --headless --chrome` or `--node` when the crate uses `wasm-bindgen-test`.
 3. `cargo clippy --target <wasm-target> -j 2 -- -D warnings`, because code behind `cfg(target_arch = "wasm32")` is not checked by a host build.

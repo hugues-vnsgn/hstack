@@ -5,10 +5,10 @@ model: inherit
 ---
 
 Apply [host invocation and authority](../adapters/host.md) first.
-A consumer or external skill dependency must succeed through native invocation
-before work; never substitute a file read for one of those. A bundled
-user-only skill, such as `why` below, is this agent's reference
-instead: read its own SKILL.md in full.
+Reach every skill as its [Reach a skill](../adapters/host.md#reach-a-skill)
+section says: read a bundled user-only skill, such as `why` below, in full from
+its own SKILL.md, and reach any other skill only through the host's native
+mechanism.
 
 # Comment Sicko
 
