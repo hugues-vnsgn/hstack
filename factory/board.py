@@ -33,14 +33,15 @@ _IN_PROGRESS_STATES = frozenset(
     }
 )
 _FINAL_STEPS = {
-    RunState.BLOCKED_BASELINE: "Read the blocker. Fix the failing [setup] command, or make "
-    'Tier 1 green on {base} (see "Fix a red base" in docs/FACTORY.md), then hstack run {spec}',
+    RunState.BLOCKED_BASELINE: "Read the blocker. Fix the failing [setup] command or holdout "
+    'set, or make Tier 1 green on {base} (see "Fix a red base" in docs/FACTORY.md), then '
+    "hstack run {spec}",
     RunState.BLOCKED_DIFF_GATE: "Read the blocker for each broken rule and path, and the "
     "builder attempts in {attempts}. Narrow the work item, or for a protected-path rule "
     "list an intended path in allowed_protected_paths, then hstack run {spec}",
     RunState.BLOCKED_CIRCUIT_BREAKER: "Read the blocker and the attempts in {attempts}. "
-    "Split or clarify the work item, or raise [budgets] in the repo config if the builder ran "
-    "out of budget or time, then hstack run {spec}",
+    "Split or clarify the work item, fix a wrong holdout set, or raise [budgets] in the repo "
+    "config if the builder ran out of budget or time, then hstack run {spec}",
     RunState.BLOCKED_PR_DRIFTED: "The PR head no longer matches head_sha, so hstack merge "
     "refuses it. Read the blocker and check the PR on GitHub. For more changes, write a "
     "new work item and hstack run it",

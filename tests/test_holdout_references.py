@@ -16,7 +16,8 @@ from test_resume import alive, control_plane, kill, resume, wait_for
 from factory import engine
 from factory.cli import main
 from factory.config import ConfigError, load_holdout_set
-from factory.types import RunState
+from factory.drivers import BuilderRequest
+from factory.types import BuilderResult, RunState
 
 S = RunState
 COMMAND = f"`hstack check-holdout widgets {SET}`"
@@ -142,6 +143,36 @@ def test_a_run_starts_the_builder_only_for_a_set_that_passes_its_check(
         f"Holdout set {SET} failed its own check ({', '.join(result_lines(colors))}). "
         f"Fix the set, then run {COMMAND}"
     )
+
+
+def test_the_blocker_names_a_base_branch_that_is_not_the_default(rig: Rig) -> None:
+    make_proven_set(rig, WRONG)
+    rig.write_repo_config(default_base="release")
+
+    record = start(rig, StubBuilder([]))
+
+    assert record.state is S.BLOCKED_BASELINE
+    command = f"`hstack check-holdout widgets {SET} --base-branch main`"
+    assert str(record.block_reason).endswith(f"then run {command}")
+
+
+def test_check_holdout_is_refused_while_a_run_works_in_the_repo(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    make_proven_set(rig, RIGHT)
+    codes: list[int] = []
+
+    def check_then_edit(request: BuilderRequest) -> BuilderResult:
+        codes.append(check_holdout(rig))
+        return edit(GOOD)(request)
+
+    record = start(rig, StubBuilder([check_then_edit]), StubVerifier([review("PASS")]))
+
+    assert (codes, record.state) == ([1], S.VERIFIED)
+    shown = capsys.readouterr()
+    assert shown.out == ""
+    assert "repo widgets is locked by another run" in shown.err
+    assert check_holdout(rig) == 0
 
 
 def test_a_set_whose_path_is_on_the_base_is_red_everywhere(

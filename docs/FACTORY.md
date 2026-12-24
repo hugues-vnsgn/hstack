@@ -358,7 +358,8 @@ The set must be red on the base, and green on the base with each patch. The comm
 - **In a run.** `hstack run` does the same check for each set with a patch. A set that fails stops the run in `BLOCKED_BASELINE` before any builder attempt. A pass counts for later runs with the same set hash and the same base commit, also when `hstack resume` finished the check. A pass of `hstack check-holdout` does not count. `hstack resume` repeats a check that did not finish.
 - **A set without a patch** still runs, and `hstack status` says that it is not proven.
 - **Who sees the patches.** No builder and no verifier. The briefs and the PR draft do not mention them.
-- **Unobserved.** A check in the real sandbox, and a live run with a reference patch. Tests cover both with stubs for the sandbox and the workers.
+- **Observed.** On 2026-12-24 on macOS, `hstack check-holdout` ran on a set of this repository, in the real sandbox and with a real fetch from GitHub. It printed `base: red` and `reference: green`, and exited 0 after 34 seconds. With a second patch that does not help, it also printed `reference-2: red`, and exited 1.
+- **Unobserved.** A run with live workers and a reference patch. Tests cover it with stubs for the sandbox and the workers.
 
 ### Move a hidden set into the repository
 

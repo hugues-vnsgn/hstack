@@ -185,16 +185,16 @@ def test_a_blocked_run_exits_one_and_names_the_blocker(
 
 FINAL = "this run is final. "
 NEXT_STEPS = {
-    RunState.BLOCKED_BASELINE: FINAL + "Read the blocker. Fix the failing [setup] command, "
-    'or make Tier 1 green on main (see "Fix a red base" in docs/FACTORY.md), then hstack '
-    "run {spec}",
+    RunState.BLOCKED_BASELINE: FINAL + "Read the blocker. Fix the failing [setup] command "
+    'or holdout set, or make Tier 1 green on main (see "Fix a red base" in docs/FACTORY.md), '
+    "then hstack run {spec}",
     RunState.BLOCKED_BUILDER_QUOTA: "hstack resume {run_id}",
     RunState.BLOCKED_DIFF_GATE: FINAL + "Read the blocker for each broken rule and path, "
     "and the builder attempts in {attempts}. Narrow the work item, or for a protected-path "
     "rule list an intended path in allowed_protected_paths, then hstack run {spec}",
     RunState.BLOCKED_CIRCUIT_BREAKER: FINAL + "Read the blocker and the attempts in "
-    "{attempts}. Split or clarify the work item, or raise [budgets] in the repo config if "
-    "the builder ran out of budget or time, then hstack run {spec}",
+    "{attempts}. Split or clarify the work item, fix a wrong holdout set, or raise [budgets] in "
+    "the repo config if the builder ran out of budget or time, then hstack run {spec}",
     RunState.BLOCKED_VERIFIER_UNAVAILABLE: "hstack resume {run_id} (owner only: "
     'hstack override-verifier {run_id} --sha {head_sha} --reason "<text>")',
     RunState.BLOCKED_PR_DRIFTED: FINAL + "The PR head no longer matches head_sha, so "
