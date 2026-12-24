@@ -26,8 +26,11 @@ host already put you in a linked worktree, keep it and name its branch the same 
 parallel writer gets `scripts/worktree.sh <your-branch>-<n> <your-branch>`. Read-only
 tasks stay where they are.
 
-After the owner merges, run `git worktree remove <path>`, then `git branch -d <branch>`.
-Both refuse when work would be lost; on a refusal, stop and report it to the owner.
+After the owner merges, check that `gh pr view <n> --json state,headRefOid` says `MERGED`
+with the branch tip's SHA; a squash merge leaves no other proof. Then run
+`git worktree remove <path>`, `git branch -d <branch>`, and last
+`git push origin --delete <branch>`. The local commands refuse when work would be lost.
+On a mismatch or refusal, stop and tell the owner.
 
 ## Publishing
 

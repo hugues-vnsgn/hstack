@@ -82,6 +82,8 @@ Codex has no registered name observed here: the fresh worker takes the role inst
 
 Unobserved: a coordinator in Antigravity that follows this rule. That is the rule that a single-model role tries Gemini first.
 
+Observed 2026-12-24 in Claude Code 2.1.357, in a Fable 5.2 session in an Orca pane: the Agent tool's schema listed `description`, `prompt`, `subagent_type`, `model`, `effort` and `isolation`, and no `run_in_background`. Seven calls without the field each returned at once with a note that the agent runs in the background, and each sent a notification when it ended. Unobserved: a Claude Code session whose Agent schema lists the field, a call that blocks, and what Codex and Antigravity call the field.
+
 ### host-workers: A Codex worker loads the mode
 
 On 2026-10-23 a Claude Code lead sent six Codex workers (`gpt-6.1-sol`, Codex version not recorded) the prompt "Use hstack's hugues-mode skill (hstack 0.5.4). Read and follow this brief", with the mode's absolute path. The prose started the skill on none of them. Each ran `cat` on the mode, which was 20 KB then. On four of the six, Codex cut the middle out of the output, and reported 10k to 44k original tokens where the worker read several files in one command. Some workers saw the cut and read the missing lines. Others went on without them.
@@ -163,7 +165,7 @@ Unobserved: how `plan` and `accept-edits` treat file edits in print mode, the re
 
 ## host-workflow-tools.md
 
-The rules are now in `plugin/skills/hugues-mode/references/host-notes.md`.
+The Codex rules are now in `plugin/adapters/hosts/codex.md`. The rest is in `plugin/skills/hugues-mode/references/host-notes.md`.
 
 ### host-workflow-tools: Codex sandbox
 
@@ -290,7 +292,7 @@ Both halves of the one-source observation come from one lab session on 2026-10-3
 
 ## hosts/orca.md
 
-The rules are now in the pane section of `plugin/adapters/hosts/orca.md`.
+The rules are now in the pane section of `plugin/adapters/hosts/orca.md`. The rules for messages between main sessions are in that page's section "Message another main session".
 
 ### orca: Orca
 
@@ -361,6 +363,17 @@ Unobserved: Codex.
 ### orca: Skip line row
 
 Skipped in Orca: Orca Runs, Tasks, Dispatches, inboxes, `worker_done`, heartbeats and the `orchestration` skill, except that a worker a bot dispatched sends the `worker_done` its dispatch asks for. hStack dispatches, waits for and settles the work, and #50 has kept Orca terminal-only since 2026-10-19.
+On 2026-12-24 the page's line dropped inboxes, so that a main session can read a message from another main session. Runs, Tasks and Dispatches stay skipped.
+
+### orca: Message another main session
+
+Observed 2026-12-24 on Orca CLI 1.4.320 on macOS, with both sessions in panes of one Orca window.
+
+Claude Code to Claude Code, on 2.1.357. The sender was a Fable 5.2 session with bypass permissions on. The receiver was a Haiku 5.5 session that the sender started with `orca agent launch --agent claude`, and Orca started it with bypass permissions on. `ListAgents` listed the receiver 28 seconds after the launch. `SendMessage` returned success, and the receiver's screen showed the message. Its answer reached the sender between two tool calls as a `<cross-session-message>` with `from-mode="bypass"` and a note that a peer's message is never the user's approval. No dialog appeared on either side.
+
+Claude Code to Antigravity and back. The receiver was `agy` 1.6.4 on Gemini Neon (High), which `orca agent launch --agent antigravity` started as `agy --mode auto`. `orca orchestration send --to <terminal handle> --type question --subject <text> --body <text> --json` returned ok and a message id, with no Run, Task or Dispatch. Orca warned that a terminal handle "is a live terminal-only mailbox. Delivery is not durable after that terminal closes; prefer run:<id> or dispatch:<id>." Orca then typed "You have 1 orchestration message. Run `orca orchestration check --terminal <handle>`." into the receiver's input. The receiver ran that check twice, and its own note says that the first try failed on its sandbox. Its `orca orchestration reply --id <message id> --body <text> --json` stopped at a permission card, and `orca terminal wait` on its pane reported `agent-interactive-prompt`. The sender did not answer the card, and a peek at its own inbox returned no message. After a person at the window answered the card, Orca typed the same line into the sender's input, and the sender's check returned one message of type `status` with the subject "Re: Messaging test" and the body that was asked for.
+
+Unobserved: Antigravity to Antigravity, a message that Antigravity sends first, two Claude Code sessions in different permission modes, a receiver that is busy in a turn, a receiver with a saved allow rule for `orca`, an address of the form `run:<id>` or `dispatch:<id>`, panes in two Orca windows, a session outside Orca, a `-p` session and any Codex pane.
 
 ## hosts/orca-bot.md
 

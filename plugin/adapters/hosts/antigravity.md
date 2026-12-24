@@ -21,7 +21,7 @@ Follow [host.md](../host.md) with the tool names below. `/hugues-mode` starts a 
 | `WebSearch`, `WebFetch` | `search_web` |
 | Todo list | `checklist.md`, because `update_steps` holds only 12 short titles |
 
-A step that needs something only Claude Code has, such as its Skill tool, gets the skip line.
+A step that needs something only Claude Code has gets the [skip line](../host.md#skip-a-step).
 
 ### Start a worker
 

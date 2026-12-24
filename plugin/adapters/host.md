@@ -9,7 +9,7 @@ Read this page once per session, and again after compaction. "Read the host cont
 | Claude Code | No host page |
 | Cursor | [cursor.md](hosts/cursor.md), before any other tool call |
 | Google Antigravity | [antigravity.md](hosts/antigravity.md), before any other tool call |
-| Codex | [Codex](../skills/hugues-mode/references/host-notes.md#codex), before any other command |
+| Codex | [codex.md](hosts/codex.md), before any other command |
 | Orca pane | Your section of [orca.md](hosts/orca.md), before your first dispatch |
 | Orca bot chat | Your section of [orca.md](hosts/orca.md), before any other tool call |
 
@@ -17,7 +17,7 @@ Read this page once per session, and again after compaction. "Read the host cont
 
 - The skill keeps its phases, gates, panel sizes, fallbacks and stop rules. This page only translates tools and limits you.
 - Nothing here grants permission. The user decides on installs, credentials, system settings, sends outside the run, pushes, PRs, merges and releases. Other reversible work in the task follows the mode's [Autonomy](../skills/hugues-mode/SKILL.md#autonomy).
-- Without permission or a capability, hold that step and continue independent work. Do not scan user settings.
+- Do not scan user settings.
 - Follow the project's own PR policy.
 
 ## Mobile applicability
@@ -30,11 +30,10 @@ Load mobile guidance only for an explicitly selected mobile task: Swift/iOS, Kot
 
 - Only `setup-hstack` can be invoked by a model. The user can type the others.
 - On Claude Code, never call the Skill tool for the others. If the host refuses one, still read its file. The user turns them off by disabling the plugin.
-- If the file is missing or unreadable, hold the step that needs it.
 
 **`setup-hstack` and every skill from elsewhere** go only through the host's native mechanism. Codex has no Skill tool: select the enabled entry in its catalog and read the complete SKILL.md.
 
-- If the skill is unavailable, disabled, denied or unknown, stop the step that needs it. Never read the file instead, even when a skill tells you to.
+- If the skill is unavailable, disabled, denied or unknown, hold the step that needs it. Never read the file instead, even when a skill tells you to.
 - If only the user can start a skill, give the exact command and wait.
 - A printed command or a file proves neither that a skill ran nor that you may use it.
 
@@ -52,7 +51,7 @@ For both kinds:
 - Keep `<plugin>` for the whole run, even when it is a maintainer's checkout. Never swap in a newer or cached copy.
 - Run a bundled script by its quoted absolute path, with the same arguments, from the project's directory. Plans, stores and logs resolve against that directory.
 - A worker works out `<plugin>` from the mode path in its brief.
-- If `<plugin>` or a script is missing, hold the step. Do not search for another copy.
+- If `<plugin>` or a script is missing, do not search for another copy.
 - The project's own commands keep their paths, such as `scripts/snapshot.sh`.
 
 | Text says | Run |
@@ -77,7 +76,7 @@ Native: the host has it. Substitute: use what the list names. Skip: write the [s
 | Cloud agent | Substitute | Substitute | Substitute |
 | Cursor Automations | Skip | Skip | Skip |
 
-- **`AskQuestion`:** with no question tool, as in Claude Code's `-p` mode, write the question in your report and hold the step that needs the answer.
+- **`AskQuestion`:** with no question tool, as in Claude Code's `-p` mode, write the question in your report and hold the step.
 - **Todo list:** the substitute is `checklist.md` in the [evidence store](#evidence-store). A run that uses workers or ends in a PR keeps it even where the list is native. Name it in your reply.
 - **PR tool:** run the step's forge command, such as `gh pr create`. Write no skip line.
 - **Control skill:** `control-cli` for a CLI or TUI, `control-ui` for a browser, Electron or web UI. On iOS or Android, invoke the repo's simulator-driving skill, such as `test-ios` or `test-android`, else use XCTest or UiAutomator through the [native helper](../skills/hugues-mode/references/native-execution.md).
@@ -85,15 +84,17 @@ Native: the host has it. Substitute: use what the list names. Skip: write the [s
 - **Bugbot** means any installed review bot, per [Publication](../skills/hugues-mode/references/host-notes.md#publication).
 - **Cloud agent:** use a local worktree worker, for a verifier too. Skip only a step that needs the cloud agent itself.
 - **Cursor Automations** covers routines, `update_state` calls, `api2.cursor.sh/automations` webhooks, routine wakes and `SendToUser` secret requests.
-- **Anything else missing,** such as a driver or forge API: hold the operation, keep its gate and report the gap. Never run a race's arms one after another.
+- **Anything else missing,** such as a driver or forge API: [hold](#skip-a-step) the operation. Never run a race's arms one after another.
 
 ## Skip a step
 
-Write one line, with no bullet or bold: `Skipped in <host>: <step>. <reason>.`
+**Skip** is for what this host never has. Write one line, with no bullet or bold: `Skipped in <host>: <step>. <reason>.`
 
 - Keep the playbook's text. Do not ask the user to choose, offer an alternative or retry.
 - Hold a step that needs the skipped output, and name the placeholder. Continue the others.
 - A skip line never checks a gate. A skipped mandatory gate holds the result.
+
+**Hold** is for what is missing now: a permission, capability, readable file, script, tool, answer or skill. Leave the step undone, continue independent work and report what is missing. Its gate stays unchecked.
 
 ## Evidence store
 

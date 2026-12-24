@@ -2,15 +2,6 @@
 
 Rules that few tasks need. [host.md](../../../adapters/host.md#read-before-you-act) says when to read each section. `<plugin>` is the loaded plugin root, as host.md defines it.
 
-## Codex
-
-**Reading.** Codex cuts the middle out of command output above 10,000 tokens, about 40 KB. Read one file per command, and a longer file in ranges. If you see `truncated output`, read the missing range before you go on.
-
-**Sandbox.** Start Codex with `codex --add-dir <evidence store> --add-dir <worktree root>`, so that it can write there with the sandbox on. Otherwise ask to escalate each command that the sandbox blocks. Known ones are `adb`, `xcrun simctl`, the Gradle wrapper, `swift build`, `swift test`, and `git` index writes in a linked worktree.
-
-- Run commands directly, never through a wrapper script that runs arbitrary arguments.
-- Keep the evidence store you resolved. Use `/tmp` instead only when your final message names it.
-
 ## Bun helper setup
 
 `watch-pr` needs Bun, and dependencies installed in `<plugin>/skills/hugues-mode/scripts`. Check both before you run it. Its bootstrap can install the dependencies, so do not run it without the owner's permission to install.

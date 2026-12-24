@@ -23,7 +23,7 @@ Also:
 - On Claude Code, a subagent's Write tool can refuse a report file. Ask for findings in its final message and write it yourself.
 - Only a worker that may write to the evidence store keeps a `checklist.md`. If it kept one, [worker.md](../skills/hugues-mode/worker.md)'s `check_records.py` command must pass on its folder before you accept its work.
 - You write every `verdict-<n>.md` from the reviewer's answer.
-- On Codex, tell a `hugues-agent` to read [Codex](../skills/hugues-mode/references/host-notes.md#codex), then the mode, and to report the mode's path, line count and `##` headings. Until they match the SKILL.md you named, count no step as done. A prompt typed into Codex starts with `$hstack:hugues-mode`. Not yet seen.
+- On Codex, tell a `hugues-agent` to read [codex.md](hosts/codex.md), then the mode, and to report the mode's path, line count and `##` headings. Until they match the SKILL.md you named, count no step as done. A prompt typed into Codex starts with `$hstack:hugues-mode`. Not yet seen.
 - A general-purpose worker gets source, adapter and fixture paths. Unless its reading list is closed, have it read the mode's SKILL.md as reference, never run it.
 - Outside an Orca bot chat, make each checkout with `git worktree add`, and after a verdict `git worktree remove` the reviewer's, without `--force`.
 - If the host cannot give a phase the isolation or parallelism it needs, mark it blocked.
@@ -96,13 +96,13 @@ A model is rejected when an error calls it invalid or omits it from the valid li
 
 **Run a panel.** Start one worker per entry, `inherit-parent` included. Report two runs of one model as separate processes, not two families.
 
-**On every call,** pass an explicit model and effort, `run_in_background: true` (also to steer or resume, `false` to block), agent mode, and paths, not pasted text.
+**On every call,** pass an explicit model and effort, `run_in_background: true` if in the schema (also to steer or resume, `false` to block), agent mode, and paths, not pasted text.
 
-**The Workers line** names, for each role, the requested and actual family, model and effort, the route, the models file, and the reason for each skipped alternative and lowered effort.
+**The Workers line** names, per role, the requested and actual family, model and effort, the route (foreground or background), models file, and reason for each skipped alternative and lowered effort.
 
 ## Subagent fields
 
-Drop a Cursor field that has no row, and say so. Never drop `subagent_type`, `model`, `effort`, `run_in_background` or `isolation`, and never pass what the tool's schema rejects. In Codex, only the last two rows are known, and not `SendMessage`: its message tool is unobserved.
+Drop a Cursor field with no row, and say so. Never drop `subagent_type`, `model`, `effort` or `isolation`, and never pass what the tool's schema rejects. In Codex, only the last two rows are known, and not `SendMessage`: its message tool is unobserved.
 
 | Cursor field | Claude Code |
 |---|---|
@@ -111,6 +111,6 @@ Drop a Cursor field that has no row, and say so. Never drop `subagent_type`, `mo
 | `environment: "cloud"` | `isolation: "worktree"`. Name the branch in the brief. If AGENTS.md sets a worktree location, create the worktree there and omit `isolation`. |
 | `environment: "local"` | Omit it. |
 | `cloud_base_branch: <b>` | Name the checkout `<b>` in the brief. |
-| `run_in_background: true` | Pass it. |
+| `run_in_background: true` | Pass if in the schema. |
 | `resume` | A new agent with the earlier result pasted whole. `SendMessage` only where hugues-mode allows a resume. |
 | `file_attachments` | List the paths in the brief. |
