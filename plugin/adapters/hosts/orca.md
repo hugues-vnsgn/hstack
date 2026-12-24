@@ -9,7 +9,7 @@ The commands were checked on Orca CLI 1.4.316, a bot's `send`, `item set` and `i
 
 ## In an Orca pane
 
-hStack uses Orca only to run panes. Its playbooks dispatch, verify and record the work.
+hStack uses Orca only to run panes and to message another main session. Its playbooks dispatch, verify and record the work.
 
 ### What you may run
 
