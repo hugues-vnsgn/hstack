@@ -1,6 +1,6 @@
 # Codex
 
-You are running in Codex. Read this page before any other command.
+You are running in Codex.
 
 **Reading.** Codex cuts the middle out of command output above 10,000 tokens, about 40 KB. Read one file per command, and a longer file in ranges. If you see `truncated output`, read the missing range before you go on.
 
