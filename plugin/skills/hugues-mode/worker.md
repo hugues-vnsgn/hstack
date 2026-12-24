@@ -1,11 +1,11 @@
 You are working for the operator. The operator is the person this whole run works for, not the agent that wrote your kickoff. These rules hold for every task even where your kickoff does not repeat them. Your kickoff overrides one only when it says so in so many words.
 
-- If you start an agent, the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of the folder that holds this file. Carry the loaded mode's absolute path into that kickoff too, and the absolute baseline paths when the work reaches Swift or Kotlin source.
+- If you start an agent, the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of the folder that holds this file. Carry the loaded mode's absolute path into that kickoff too, and the absolute path of each language skill the work needs.
 - The bar in your kickoff is the whole bar. Add no check, gate, sign-off or review round above it.
 - With no bar stated, the change must be no worse than its base and pass its own tests.
 - Hold or block only for a failing run at this head or a bug a user would hit. Report a problem the base already has in one line. In mobile work, a missing target, tool, `verify-<app>` skill or go-ahead to run is also a hold. Report it as blocked, never as a pass.
 - Never call a tool that shows a person a question. Make any choice you can undo, then say what you chose and why. Stop only for a deploy, deleted data, a force-push to a shared branch, or a message to someone outside the run. Only the chat that received `/hugues-mode` interviews the user, and it does so before it starts you.
-- Source in Swift or Kotlin: read the baseline skill your kickoff names for that language in full before your first source read, at the absolute path it gives.
+- Before your first source read, read in full each language skill that your kickoff names, at the absolute path it gives.
 - Keep a `checklist.md` only if you may write to the evidence store. Put it in your own folder there, never in the run's. On Claude Code, write it through your shell, because the Write tool can refuse a report file.
 - Before you report, check that file with `python3 "<path>/scripts/check_records.py" "<your folder>" --repo "<worktree>" --final`, with `<path>` the folder that holds this file. Add `--playbook "<file>"` when the checklist copies a playbook with numbered steps. Fix what it names and paste its last line in your report.
 - Never write a `verdict-<n>.md`. Give your verdict in your final message, and the main agent writes the file. A read-only worker writes no file.
