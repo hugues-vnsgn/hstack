@@ -1,6 +1,6 @@
 # Host contract
 
-Read this page once per session, and again after compaction. "Read the host contract" in a skill means that read. Then read each page that fits, and after it [reads.md](reads.md), in every session and again after compaction:
+Read this page once per session, and again after compaction. "Read the host contract" in a skill means that read. Then read each page that fits. Before any other work, and after a host page that comes first, read [reads.md](reads.md), in every session and again after compaction:
 
 | You run in | Read |
 |---|---|
