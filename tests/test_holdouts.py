@@ -223,7 +223,10 @@ def test_holdout_failures_count_toward_the_circuit_breaker(rig: Rig) -> None:
     record = start(rig, builder)
 
     assert record.state is S.BLOCKED_CIRCUIT_BREAKER
-    assert record.block_reason == f"Holdout set {SET} is red after 2 of 2 fix rounds"
+    assert record.block_reason == (
+        f"Holdout set {SET} is red after 2 of 2 fix rounds. "
+        f"The set itself can be wrong, so run `hstack check-holdout widgets {SET}`"
+    )
     assert leaks(rig, builder, StubVerifier([])) == []
 
 

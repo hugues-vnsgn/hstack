@@ -17,6 +17,7 @@ from factory.config import SLUG, ConfigError, default_hstack_home
 from factory.drivers import DriverError, redact_secrets
 from factory.engine import (
     EngineError,
+    check_holdout,
     check_reason,
     close_run,
     merge_verified_run,
@@ -201,6 +202,18 @@ def _parser() -> argparse.ArgumentParser:
     )
     mcp.set_defaults(command=_mcp)
 
+    check_holdout_set = commands.add_parser(
+        "check-holdout",
+        parents=[common],
+        help="run a holdout set on the base, alone and with each reference patch",
+    )
+    check_holdout_set.add_argument("repo_id", type=_repo_id, help="configured repo id")
+    check_holdout_set.add_argument("name", type=_set_name, help="name of the holdout set")
+    check_holdout_set.add_argument(
+        "--base-branch", default=None, help="branch to check on (default: the one of the repo)"
+    )
+    check_holdout_set.set_defaults(command=_check_holdout)
+
     return parser
 
 
@@ -227,6 +240,12 @@ def _sha(value: str) -> str:
 def _repo_id(value: str) -> str:
     if not SLUG.fullmatch(value):
         raise argparse.ArgumentTypeError(f"repo id must be a lowercase slug, got {value!r}")
+    return value
+
+
+def _set_name(value: str) -> str:
+    if not SLUG.fullmatch(value):
+        raise argparse.ArgumentTypeError(f"set name must be a lowercase slug, got {value!r}")
     return value
 
 
@@ -335,6 +354,12 @@ def _mcp(args: argparse.Namespace, home: Path) -> int:
     return 0
 
 
+def _check_holdout(args: argparse.Namespace, home: Path) -> int:
+    check = check_holdout(args.repo_id, args.name, base_branch=args.base_branch, hstack_home=home)
+    print("\n".join(check.lines))
+    return 0 if check.passed else 1
+
+
 def _show(home: Path, run_id: str) -> None:
     store = SqliteRunStore(home.resolve())
     run = run_detail(store, run_id, datetime.now(UTC), pid_alive)
@@ -358,6 +383,8 @@ def _show(home: Path, run_id: str) -> None:
         rows.append(("blocker", run["block_reason"]))
     if (fault := _formatter_fault(store, run_id)) is not None:
         rows.append(("formatter", fault))
+    for name in _unproven_holdouts(store, run_id):
+        rows.append(("holdout", f"{name} is not proven, because it has no reference patch"))
     if run["pr_url"]:
         rows.append(("pr", run["pr_url"]))
     for label, value in rows:
@@ -386,6 +413,16 @@ def _formatter_fault(store: SqliteRunStore, run_id: str) -> str | None:
             fault = str(detail["summary"]).partition("\n")[0]
             return None if detail["passed"] else redact_secrets(fault)
     return None
+
+
+def _unproven_holdouts(store: SqliteRunStore, run_id: str) -> list[str]:
+    for event in store.get_events(run_id):
+        detail = event["detail"]
+        if event["to_state"] == RunState.BASELINE_CHECKING and isinstance(detail, dict):
+            # An older hStack knew no reference patch, so its runs do not have the second key.
+            referenced = detail.get("holdouts_with_reference", [])
+            return [name for name in detail.get("holdouts", {}) if name not in referenced]
+    return []
 
 
 def _watch(home: Path) -> None:

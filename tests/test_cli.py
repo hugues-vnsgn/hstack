@@ -586,7 +586,7 @@ def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
     assert "usage: hstack" in capsys.readouterr().out
 
 
-def test_python_dash_m_factory_lists_exact_ten_commands(tmp_path: Path) -> None:
+def test_python_dash_m_factory_lists_exact_eleven_commands(tmp_path: Path) -> None:
     proc = subprocess.run(
         [sys.executable, "-I", "-m", "factory", "--help"],
         cwd=tmp_path,
@@ -611,6 +611,7 @@ def test_python_dash_m_factory_lists_exact_ten_commands(tmp_path: Path) -> None:
         "close",
         "ingest",
         "mcp",
+        "check-holdout",
     ]
 
 

@@ -15,6 +15,7 @@ VerdictValue = Literal["PASS", "FAIL"]
 UNCHECKED_CONCERNS = ("secrets", "permissions", "money", "personal-data", "other")
 ReviewKind = Literal["cross-vendor", "same-vendor"]
 HoldoutOutcome = Literal["pass", "fail", "shadowed"]
+HoldoutColor = Literal["red", "green"]
 PendingAction = Literal["push", "pr_create", "pr_merge"]
 PrState = Literal["OPEN", "CLOSED", "MERGED"]
 SandboxAllow = Literal[
@@ -282,6 +283,25 @@ class HoldoutSet:
     sha256: str
     files: tuple[tuple[str, bytes], ...] = field(repr=False)
     commands: tuple[tuple[str, ...], ...] = field(repr=False)
+    references: tuple[tuple[str, bytes], ...] = field(default=(), repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class HoldoutCheck:
+    """How a holdout set ran on the base, alone and with each reference patch."""
+
+    base: HoldoutColor
+    references: tuple[tuple[str, HoldoutColor], ...]
+
+    @property
+    def passed(self) -> bool:
+        colors = {color for _, color in self.references}
+        return self.base == "red" and colors == {"green"}
+
+    @property
+    def lines(self) -> tuple[str, ...]:
+        shown = self.references or (("reference", "none"),)
+        return (f"base: {self.base}", *(f"{name}: {result}" for name, result in shown))
 
 
 @dataclass(frozen=True, slots=True)

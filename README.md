@@ -147,7 +147,7 @@ hstack merge <run_id> --sha <head_sha>
 
 ## Commands
 
-All ten commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
+All eleven commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
 
 - `hstack doctor [--repo <repo_id>]` checks repo configs, required CLIs (`claude` and/or `agy`), `agy` quota groups, `gh auth token --user <forge_account>`, macOS `sandbox-exec`, and SQLite ledger health.
 - `hstack run <spec.md>` runs `INTAKE -> BASELINE_CHECKING -> EXECUTING -> DIFF_GATE -> TIER1_CHECKING -> TIER3_REVIEWING -> VERIFIED` in a fresh clone and sandboxed depth-1 checkout, then stops locally without pushing.
@@ -159,6 +159,7 @@ All ten commands accept `--home <dir>` before or after the subcommand (default `
 - `hstack merge <run_id> --sha <head_sha>` requires `PR_OPENED`, a passing Tier-3 verdict or matching `override_sha`, matching live `headRefOid`, and passing `gh pr checks`, then runs `gh pr merge --squash --match-head-commit=<head_sha>`.
 - `hstack close <run_id> --reason "<text>"` ends a run that the owner will not publish. An agent runs it only on the owner's go-ahead. It moves the run to `ABORTED`, which takes the run off the Factory Board, and deletes nothing.
 - `hstack ingest gh <repo_id> <issue_number> [--refresh]` fetches one GitHub issue from the configured repo's `origin`, checks the intake trust gate, writes a work item spec under `<hstack_home>/specs/<repo_id>/`, and prints its path.
+- `hstack check-holdout <repo_id> <name> [--base-branch <branch>]` runs a holdout set on the base, alone and with each reference patch, to [prove that the set can pass](docs/FACTORY.md#prove-that-a-set-can-pass). It starts no worker and records no run.
 
 ## Security and isolation invariants
 

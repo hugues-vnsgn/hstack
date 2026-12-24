@@ -403,9 +403,17 @@ def _holdout_set(root: Path, name: str) -> HoldoutSet:
         raise ConfigError(f"must live under the home directory {home}, which Tier 1 denies")
     if root.resolve() != root:
         raise ConfigError("must be a real directory path with no symlink in it")
-    entries = sorted(entry.name for entry in root.iterdir())
-    if entries != [_HOLDOUT_FILES, _HOLDOUT_MANIFEST]:
-        raise ConfigError(f"must hold exactly {_HOLDOUT_MANIFEST} and {_HOLDOUT_FILES}/")
+    entries = {entry.name for entry in root.iterdir()}
+    required = {_HOLDOUT_FILES, _HOLDOUT_MANIFEST}
+    references = [
+        "reference" if number == 1 else f"reference-{number}"
+        for number in range(1, len(entries - required) + 1)
+    ]
+    if entries != required | {f"{reference}.patch" for reference in references}:
+        raise ConfigError(
+            f"must hold exactly {_HOLDOUT_MANIFEST} and {_HOLDOUT_FILES}/, and beside them only "
+            "reference.patch, reference-2.patch and so on, with no gap in the numbers"
+        )
     manifest = _regular_bytes(root / _HOLDOUT_MANIFEST)
     try:
         raw = tomllib.loads(manifest.decode("utf-8"))
@@ -439,14 +447,17 @@ def _holdout_set(root: Path, name: str) -> HoldoutSet:
             f"{_HOLDOUT_FILES}/ holds {len(found)} file(s); it must hold exactly the "
             f"{len(paths)} the manifest names"
         )
+    patches = tuple((name, _regular_bytes(root / f"{name}.patch")) for name in references)
+    hashed = [*((rel, found[rel]) for rel in sorted(paths)), *patches]
     digest = hashlib.sha256()
-    for part in (manifest, *(item for rel in sorted(paths) for item in (rel.encode(), found[rel]))):
+    for part in (manifest, *(item for label, data in hashed for item in (label.encode(), data))):
         digest.update(len(part).to_bytes(8, "big") + part)
     return HoldoutSet(
         name=name,
         sha256=digest.hexdigest(),
         files=tuple((rel, found[rel]) for rel in paths),
         commands=commands,
+        references=patches,
     )
 
 
