@@ -17,6 +17,7 @@ from urllib.parse import unquote
 
 from factory.drivers import parse_json, redact_secrets, replace_odd
 from factory.sandbox import safe_profile_path, sandbox_argv
+from factory.scratch import forget_command, record_command, run_folder
 from factory.types import (
     VALID_SANDBOX_ALLOW,
     AllowedBaseFailure,
@@ -355,6 +356,7 @@ def run_process_group(
         start_new_session=True,
     ) as proc:
         try:
+            record_command(proc.pid, Path(argv[0]).name)
             out, err = proc.communicate(timeout=timeout_s)
         except subprocess.TimeoutExpired:
             try:
@@ -370,6 +372,7 @@ def run_process_group(
         finally:
             with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.killpg(proc.pid, signal.SIGKILL)
+            forget_command()
         return ProcessResult(proc.returncode, out, err, time.monotonic() - start, False)
 
 
@@ -526,7 +529,7 @@ def run_tier1(
     lines: list[str] = []
     base_failures: list[AllowedBaseFailure] = []
     passed = True
-    with tempfile.TemporaryDirectory(prefix="hstack-t1-") as root_s:
+    with tempfile.TemporaryDirectory(prefix="hstack-t1-", dir=run_folder()) as root_s:
         root = Path(root_s).resolve()
         sandbox_tmp = root / "tmp" if tmp_dir is None else tmp_dir
         sandbox_tmp.mkdir(exist_ok=tmp_dir is not None)

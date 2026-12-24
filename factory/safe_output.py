@@ -15,6 +15,7 @@ from factory.clone import (
 )
 from factory.drivers import parse_json, redact_secrets
 from factory.private_paths import hide_private_paths
+from factory.scratch import run_folder
 from factory.store import pr_draft_problem
 from factory.types import (
     GITHUB_LOGIN,
@@ -210,7 +211,7 @@ def open_verified_pr(
     _require_branch(run.base_branch, repo_cfg.toolchain_path)
     _require_branch(run.branch_name, repo_cfg.toolchain_path)
     _check_draft(run, pr_title, pr_body, hstack_home)
-    with tempfile.TemporaryDirectory(prefix="hstack-pr-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="hstack-pr-", dir=run_folder()) as scratch:
         body_file = Path(scratch) / "body.md"
         fd = os.open(body_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
@@ -287,7 +288,7 @@ def find_pr_for_branch(
         require_branch(branch_name, toolchain_path)
     except CloneError as exc:
         raise SafeOutputError(str(exc)) from exc
-    with tempfile.TemporaryDirectory(prefix="hstack-gh-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="hstack-gh-", dir=run_folder()) as scratch:
         proc = _run_gh(
             [
                 gh_bin,
@@ -331,7 +332,7 @@ def inspect_pr(
     verified_repo = _require_owner_repo(owner_repo)
     _require_pr_number(pr_number)
     _require_token(token)
-    with tempfile.TemporaryDirectory(prefix="hstack-gh-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="hstack-gh-", dir=run_folder()) as scratch:
         proc = _run_gh(
             [
                 gh_bin,
@@ -368,7 +369,7 @@ def check_pr_checks(
     verified_repo = _require_owner_repo(owner_repo)
     _require_pr_number(pr_number)
     _require_token(token)
-    with tempfile.TemporaryDirectory(prefix="hstack-gh-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="hstack-gh-", dir=run_folder()) as scratch:
         proc = _run_gh(
             [
                 gh_bin,
@@ -400,7 +401,7 @@ def fetch_github_issue(
     _require_issue_number(issue_number)
     _require_token(token)
     endpoint = f"repos/{verified_repo}/issues/{issue_number}"
-    with tempfile.TemporaryDirectory(prefix="hstack-gh-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="hstack-gh-", dir=run_folder()) as scratch:
         proc = _run_gh(
             [gh_bin, "api", endpoint],
             toolchain_path,
@@ -460,7 +461,7 @@ def execute_pr_merge(
     if not SHA.fullmatch(expected_sha):
         raise SafeOutputError(f"--sha {expected_sha!r} is not a full lowercase hex commit sha")
     _require_token(token)
-    with tempfile.TemporaryDirectory(prefix="hstack-gh-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="hstack-gh-", dir=run_folder()) as scratch:
         proc = _run_gh(
             [
                 gh_bin,
