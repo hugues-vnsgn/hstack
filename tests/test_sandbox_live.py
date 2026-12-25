@@ -262,6 +262,7 @@ def test_a_live_worker_cannot_plant_a_command_in_any_git_folder(
         "echo 'gitdir: ../planted' > sub/.git",
         "mkdir planted && mv planted sub/.git",
         "ln -s planted sub/.git",
+        "ln .git/config other && echo x >> other",
         "mkdir -p $TMPDIR/nested/.git",
         'mv "$PWD" $TMPDIR/moved',
         # clonefileat(2) copies the folder with its .git in one call.

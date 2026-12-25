@@ -585,48 +585,15 @@ def reset_worker_clone(
     _absolute(clone_path, "clone_path")
     if clone_path.is_symlink():
         raise CloneError(f"worker clone {clone_path} is a symlink; refusing to follow it")
-    if not clone_path.exists():
-        create_worker_clone(
-            cp_mirror, target_sha, clone_path, branch_name, toolchain_path=toolchain_path
-        )
-        return
-    if not clone_path.is_dir():
-        raise CloneError(f"worker clone {clone_path} is not a directory")
-    git_dir = clone_path / ".git"
-    if git_dir.is_symlink():
-        raise CloneError(f"{clone_path}/.git must be a real directory, never a symlink")
-    tc = toolchain_path
-    wt = _work_tree(clone_path)
-    # A stop during `git init` can leave a `.git` that is only half there.
-    # `-C` would also find a repository around the hStack home, so name the folder.
-    found = _git([_git_dir(git_dir), "rev-parse", "--git-dir"], toolchain_path=tc, check=False)
-    if found.returncode != 0:
-        shutil.rmtree(clone_path)
-        create_worker_clone(cp_mirror, target_sha, clone_path, branch_name, toolchain_path=tc)
-        return
-    _assert_independent(clone_path)
-    index_lock = git_dir / "index.lock"
-    if index_lock.is_symlink():
-        raise CloneError(f"{index_lock} is a symlink; refusing to follow it")
-    if index_lock.exists():
-        index_lock.unlink()
-    remotes = _git([*wt, "remote"], toolchain_path=tc).stdout.strip()
-    if remotes:
-        raise CloneError(f"worker clone {clone_path} must have no remotes, found {remotes!r}")
-    _git([*wt, "clean", "-q", "-f", "-f", "-d", "-x"], toolchain_path=tc)
-    _git(
-        [*wt, "fetch", "-q", "--no-tags", "--", str(cp_mirror), target_sha],
-        toolchain_path=tc,
-        timeout_s=600,
+    if clone_path.exists():
+        # A worker could write to this folder, so Git reads nothing of it, not even its config.
+        try:
+            shutil.rmtree(clone_path)
+        except OSError as exc:
+            raise CloneError(f"cannot delete the old worker clone {clone_path}: {exc}") from exc
+    create_worker_clone(
+        cp_mirror, target_sha, clone_path, branch_name, toolchain_path=toolchain_path
     )
-    _git([*wt, "checkout", "-q", "-f", "-B", branch_name, target_sha], toolchain_path=tc)
-    _git([*wt, "reset", "-q", "--hard", target_sha], toolchain_path=tc)
-    _git([*wt, "clean", "-q", "-f", "-f", "-d", "-x"], toolchain_path=tc)
-    if _head(clone_path, tc) != target_sha:
-        raise CloneError(f"worker clone {clone_path} HEAD is not {target_sha}")
-    symbolic = _git([*wt, "symbolic-ref", "-q", "HEAD"], toolchain_path=tc, check=False)
-    if symbolic.stdout.strip() != f"refs/heads/{branch_name}":
-        raise CloneError(f"worker clone {clone_path} is not on branch {branch_name!r}")
 
 
 def _check_message(commit_message: str) -> str:
@@ -735,8 +702,11 @@ def commit_formatted_files(
     with tempfile.TemporaryDirectory(prefix="hstack-index-", dir=run_folder()) as scratch:
         env = {"GIT_INDEX_FILE": f"{scratch}/index"}
         _git([*git, "read-tree", _require_sha(head_sha)], env=env, toolchain_path=tc)
+        # Without `dirty`, git runs `git status` in a submodule, with the config that it has there.
         diff = _git(
-            [*git, "diff", "--name-status", "--no-renames", "-z"], env=env, toolchain_path=tc
+            [*git, "diff", "--name-status", "--no-renames", "--ignore-submodules=dirty", "-z"],
+            env=env,
+            toolchain_path=tc,
         )
         created = _git(
             [*git, "ls-files", "--others", "--exclude-standard", "--directory", "-z"],
@@ -855,9 +825,7 @@ def restore_worker_edits(
     """Make a new clone at `head_sha` whose files are those of `saved_sha`, uncommitted."""
     tc = toolchain_path
     _require_sha(saved_sha)
-    # A builder could write to the .git of the old clone, so nothing of it stays.
-    shutil.rmtree(clone_path)
-    create_worker_clone(cp_mirror, head_sha, clone_path, branch_name, toolchain_path=tc)
+    reset_worker_clone(clone_path, cp_mirror, head_sha, branch_name, toolchain_path=tc)
     git = [*_work_tree(clone_path), _git_dir(cp_mirror), f"--work-tree={clone_path}"]
     with tempfile.TemporaryDirectory(prefix="hstack-index-", dir=run_folder()) as scratch:
         env = {"GIT_INDEX_FILE": f"{scratch}/index"}

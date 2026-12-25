@@ -308,3 +308,27 @@ def test_a_stop_after_the_formatted_commit_can_still_take_a_later_fix_round(
 
     assert (resumed.state, resumed.fix_rounds_used) == (S.VERIFIED, 1)
     assert git(rig.mirror, "rev-parse", f"{resumed.head_sha}^") == crashed.head_sha
+
+
+def test_a_repository_that_the_formatter_planted_in_a_submodule_does_not_run(rig: Rig) -> None:
+    library, ran = rig.tmp / "library", rig.tmp / "ran.log"
+    git(rig.tmp, "init", "-q", str(library))
+    (library / "lib.txt").write_text("lib\n")
+    git(library, "add", ".")
+    git(library, "commit", "-q", "-m", "library")
+    pinned = git(library, "rev-parse", "HEAD")
+    git(rig.upstream, "update-index", "--add", "--cacheinfo", f"160000,{pinned},lib")
+    git(rig.upstream, "commit", "-q", "-m", "a submodule")
+    git(rig.origin, "fetch", "-q", str(rig.upstream), "+HEAD:refs/heads/main")
+    with (library / ".git/config").open("a", encoding="utf-8") as config:
+        config.write(f'[filter "x"]\n\tclean = "echo ran >> {ran}; cat"\n')
+    (library / ".git/info/attributes").write_text("* filter=x\n")
+    # Git filters a changed file only if its size is the same.
+    (library / "lib.txt").write_text("bil\n")
+    formatter(rig, f"mkdir -p lib; cp -R '{library}/.' lib")
+
+    record = run(rig, StubBuilder([edit(UGLY)]))
+
+    assert record.state is S.VERIFIED
+    assert shown(rig, record.head_sha, "src/app.txt") == GOOD
+    assert not ran.exists()
