@@ -35,10 +35,13 @@ Any other change uses the documented rebuild, in this order:
    nothing. Dropping `t` then deletes child rows through `ON DELETE CASCADE`,
    and `foreign_key_check` still passes. If the migration tool opens the
    transaction itself, set the pragma on that connection before the tool does.
-2. In one transaction, check that `PRAGMA foreign_keys` returns 0, create
-   `new_t`, copy rows, drop `t`, rename `new_t` to `t`, recreate indexes,
-   triggers and views, run `PRAGMA foreign_key_check`, commit.
-3. Turn foreign keys back on.
+2. Save the SQL of the indexes, triggers and views that use `t` from
+   `sqlite_schema`, triggers on other tables included.
+3. In one transaction, check that `PRAGMA foreign_keys` returns 0, create
+   `new_t`, copy rows, drop those views and the triggers on other tables, drop
+   `t`, rename `new_t` to `t`, recreate everything you saved, run
+   `PRAGMA foreign_key_check`, commit.
+4. Turn foreign keys back on.
 
 Never rename `t` away first: that rewrites references in triggers, views and
 foreign keys.
