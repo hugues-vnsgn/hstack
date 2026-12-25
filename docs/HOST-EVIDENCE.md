@@ -296,7 +296,7 @@ Both halves of the one-source observation come from one lab session on 2026-10-3
 
 The rules are now in `plugin/adapters/hosts/orca-pane.md` and the `orca-pane-*.md` pages beside it. The rules for messages between main sessions are in that first page's section "Message another main session".
 
-The entries dated 2026-12-25 come from one run on Orca CLI 1.4.321 with Claude Code 2.1.357 on macOS: two panes that a worker created and closed itself, on a machine where the user's Claude Code default is auto mode. "Orca's source" with no other version means tag `v1.4.321`, read on 2026-12-24 and 2026-12-25 and not run.
+The entries dated 2026-12-25 that name Orca 1.4.321 come from one run with Claude Code 2.1.357 on macOS: two panes that a worker created and closed itself, on a machine where the user's Claude Code default is auto mode. "Orca's source" with no other version means tag `v1.4.321`, read on 2026-12-24 and 2026-12-25 and not run.
 
 ### orca: Orca
 

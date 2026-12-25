@@ -10,6 +10,7 @@ Use this lane when the worker needs more than one turn.
 Then:
 
 1. In a folder that it does not trust yet, Claude Code shows a dialog with "No, exit" selected. Wait until a read shows "Yes, I trust this folder" or a wait reports `agent-trust-workspace`. Then send `--text $'\e[A'`, and after it `--enter` alone.
-2. Start the prompt as [Write the brief](../workers.md#write-the-brief) says, in Codex after `$hstack:hugues-mode`.
-3. Take the model, the effort and the `hugues-mode/SKILL.md` it read from its transcript, such as `message.model`.
-4. In your evidence store, record its handle, worktree path, DONE time, verdict SHA and closure, and its `leafId` and `worktreeId` from `orca terminal list --json`. For `terminal create`, `worktreeId` names the workspace you ran it from, not the `cd` folder.
+2. Save its `leafId` and `worktreeId` from `orca terminal list --json`, to find it after an Orca restart. `worktreeId` names a workspace, not the `cd` folder.
+3. Start the prompt as [Write the brief](../workers.md#write-the-brief) says, in Codex after `$hstack:hugues-mode`.
+4. Take the model, the effort and the `hugues-mode/SKILL.md` it read from its transcript, such as `message.model`.
+5. In your evidence store, record its handle, worktree path, DONE time, verdict SHA and closure.
