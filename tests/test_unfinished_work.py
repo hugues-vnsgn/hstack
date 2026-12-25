@@ -570,6 +570,7 @@ def lock(root: Path) -> None:
     (root / "src/locked.txt").chmod(0)
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can read every file")
 def test_edits_that_cannot_be_saved_still_stop_the_run_as_a_usage_limit(
     bench: Bench, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -581,6 +582,7 @@ def test_edits_that_cannot_be_saved_still_stop_the_run_as_a_usage_limit(
     assert_clean_start(bench.seen[1], bench.seen[0].files)
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can read every file")
 def test_edits_that_cannot_be_saved_leave_the_earlier_ones(bench: Bench) -> None:
     bench.stopped(quota(HALF, (NEW, "new\n")))
     assert bench.resume(then(lock, quota((MORE, "more\n")))).state is S.BLOCKED_BUILDER_QUOTA
