@@ -80,6 +80,6 @@ jobs:
             (if .findings == [] then "No defect found." else
               ([.findings[] | "- **`\(.file):\(.line)`** \(.defect)\n  Case: \(.case)"] | join("\n")) end) +
             "\n\nWhat was checked: \(.checked)")
-            | gsub("@(?=\\w)"; "@\u200b") | gsub("sk-ant-[\\w-]+|gh[a-z]_\\w+|github_pat_\\w+"; "[removed]")
+            | gsub("@(?=\\w)"; "@\u200b") | gsub("sk-ant-[\\w-]+|gh[pousr]_[\\w.-]{20,}|github_pat_\\w+"; "[removed]")
             | .[:60000]' <<<"$REVIEW" >review.md
           gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file review.md
