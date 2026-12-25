@@ -127,7 +127,7 @@ def test_a_run_that_starts_with_an_ended_login_renews_it_and_reaches_verified(
         ("verifier", "done"),
     ]
     changed = git(Path(record.clone_path), "diff", "--name-only", record.base_sha, "HEAD")
-    assert changed == "src/app.txt"
+    assert changed.split() == ["src/app.txt", "src/half-done.txt"]
 
 
 def test_the_renewal_uses_the_login_of_the_workers_and_no_folder_a_worker_can_write(

@@ -2219,21 +2219,21 @@ def test_resume_from_builder_quota_verifier_unavailable_and_mid_pipeline_states(
     )
     assert quota_run.state is S.BLOCKED_BUILDER_QUOTA
 
-    saw_clean_clone = False
+    found: list[str] = []
 
-    def verify_clean(request: BuilderRequest) -> BuilderResult:
-        nonlocal saw_clean_clone
-        saw_clean_clone = not (request.cwd / "src" / "app.txt.tmp.777").exists()
-        return edit(GOOD)(request)
+    def finish(request: BuilderRequest) -> BuilderResult:
+        found.append((request.cwd / "src" / "app.txt").read_text())
+        found.append((request.cwd / "src" / "app.txt.tmp.777").read_text())
+        return edit(GOOD, ("src/app.txt.tmp.777", None))(request)
 
     resumed_quota = resume_run(
         quota_run.run_id,
         hstack_home=rig.home,
-        builder_driver=StubBuilder([verify_clean]),
+        builder_driver=StubBuilder([finish]),
         verifier_driver=StubVerifier([review("PASS")]),
     )
     assert resumed_quota.state is S.VERIFIED
-    assert saw_clean_clone is True
+    assert found == ["half\n", "partial\n"]
     assert resumed_quota.block_reason is None
 
     fix_quota_run = run(

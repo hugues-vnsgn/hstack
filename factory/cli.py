@@ -383,6 +383,8 @@ def _show(home: Path, run_id: str) -> None:
         rows.append(("blocker", run["block_reason"]))
     if (fault := _formatter_fault(store, run_id)) is not None:
         rows.append(("formatter", fault))
+    if (unfinished := _unfinished_work(store, run_id)) is not None:
+        rows.append(("unfinished", unfinished))
     for name in _unproven_holdouts(store, run_id):
         rows.append(("holdout", f"{name} is not proven, because it has no reference patch"))
     if run["pr_url"]:
@@ -412,6 +414,14 @@ def _formatter_fault(store: SqliteRunStore, run_id: str) -> str | None:
         if isinstance(detail, dict) and detail.get("gate") == "format":
             fault = str(detail["summary"]).partition("\n")[0]
             return None if detail["passed"] else redact_secrets(fault)
+    return None
+
+
+def _unfinished_work(store: SqliteRunStore, run_id: str) -> str | None:
+    for event in reversed(store.get_events(run_id)):
+        detail = event["detail"]
+        if isinstance(detail, dict) and detail.get("gate") == "unfinished_work":
+            return redact_secrets(str(detail["summary"]))
     return None
 
 
