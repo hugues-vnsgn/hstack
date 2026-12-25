@@ -347,5 +347,6 @@ def test_check_holdout_uses_the_branch_it_is_given(
     argv = ["check-holdout", "widgets", SET, "--home", str(rig.home), "--base-branch"]
     assert main([*argv, "main"]) == 0
     assert capsys.readouterr().out == "base: red\nreference: green\n"
-    assert main([*argv, "no-such-branch"]) == 1
-    assert capsys.readouterr().out == ""
+    for wrong in ("no-such-branch", ""):
+        assert main([*argv, wrong]) == 1
+        assert capsys.readouterr().out == ""

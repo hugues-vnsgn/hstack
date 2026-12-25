@@ -486,7 +486,7 @@ def check_holdout(
                 remote_url, token = _base_remote(repo)
                 cp_mirror, base_sha = fetch_base_sha(
                     repo,
-                    base_branch or repo.default_base_branch,
+                    repo.default_base_branch if base_branch is None else base_branch,
                     hstack_home=home,
                     forge_token=token,
                     remote_url=remote_url,

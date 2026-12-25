@@ -1,5 +1,6 @@
 import contextlib
 import json
+import logging
 import math
 import os
 import pwd
@@ -101,6 +102,7 @@ _AGY_TOKEN = Path(".gemini/antigravity-cli/antigravity-oauth-token")
 _TOKEN_LIMIT = 65536
 _JSON_DEPTH_LIMIT = 1000
 _SYSTEM_PATH = ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
+_LOG = logging.getLogger(__name__)
 _LOGIN_ERRORS = ("oauth_refresh_store_refused", "no_credential", "token_revoked")
 _BUDGET_SUBTYPES = ("error_max_budget_usd", "error_max_turns")
 _BUDGET_RE = re.compile(r"(?i)max[_ -]?budget|budget (?:limit )?(?:exceeded|reached)")
@@ -819,7 +821,8 @@ def _runs_group(group: int, cli: str | None, started: float, last_seen: float) -
 
     A pid is free again only when hStack has stopped waiting for the child and its whole group has
     ended. So a group without its first process is still the recorded one if a member started
-    while hStack was alive. `last_seen` proves that up to one heartbeat.
+    while hStack was alive. `last_seen` proves that up to one heartbeat. If every member started
+    later, nothing tells the recorded group from a new one with the same number.
     """
     try:
         done = subprocess.run(
@@ -844,7 +847,18 @@ def _runs_group(group: int, cli: str | None, started: float, last_seen: float) -
         start, name = members[group]
         return cli in (None, name) and abs(start - started) <= CHILD_START_SLACK_S
     latest = last_seen + HEARTBEAT_S + CHILD_START_SLACK_S
-    return any(started - CHILD_START_SLACK_S <= start <= latest for start, _ in members.values())
+    starts = [start for start, _ in members.values()]
+    if any(started - CHILD_START_SLACK_S <= start <= latest for start in starts):
+        return True
+    if any(start > latest for start in starts):
+        _LOG.warning(
+            "process group %d still runs. It is either left over from the killed run or another "
+            "program's. See it with `pgrep -lfg %d`, and stop it with `kill -- -%d` if it is yours",
+            group,
+            group,
+            group,
+        )
+    return False
 
 
 def reap_orphan_child(record: Path, *, any_name: bool = False) -> str:

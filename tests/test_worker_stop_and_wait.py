@@ -63,6 +63,12 @@ def start_until_the_cli_runs(
     return runner, path
 
 
+def start_until_the_cli_is_recorded(rig: WorkerRig) -> tuple[subprocess.Popen[str], str]:
+    runner, path = start_until_the_cli_runs(rig, rig.job("antigravity"))
+    wait_until((rig.out_dir / "job-1.child").exists, "the runner recording its CLI")
+    return runner, path
+
+
 def test_a_run_past_its_deadline_times_out_kills_its_process_group_and_keeps_its_output(
     rig: WorkerRig,
 ) -> None:
@@ -188,7 +194,7 @@ def test_wait_on_a_killed_runner_exits_1_and_kills_the_cli_it_left_behind(
     rig: WorkerRig, waiting_already: bool
 ) -> None:
     rig.plan(become=rig.idle("agy", 30), child=30)
-    runner, path = start_until_the_cli_runs(rig, rig.job("antigravity"))
+    runner, path = start_until_the_cli_is_recorded(rig)
     waiter = rig.start("--wait", path) if waiting_already else None
     time.sleep(0.3)
     pids = [rig.calls()[0]["pid"], rig.pid_in("child.pid")]
@@ -210,7 +216,7 @@ def test_wait_on_a_killed_runner_exits_1_and_kills_the_cli_it_left_behind(
 
 def lose_a_runner_and_its_cli(rig: WorkerRig) -> tuple[str, int]:
     rig.plan(become=rig.idle("agy", 30))
-    runner, path = start_until_the_cli_runs(rig, rig.job("antigravity"))
+    runner, path = start_until_the_cli_is_recorded(rig)
     runner.kill()
     runner.wait(timeout=5)
     pid = rig.calls()[-1]["pid"]
