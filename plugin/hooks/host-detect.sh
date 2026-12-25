@@ -8,8 +8,10 @@
 #
 # The hook adds no gate and no authority. A Claude Code session outside Orca gets no
 # message until a compaction. In an Orca bot chat the hook also names the hugues-mode
-# skill, because a leading slash command does not expand in a handoff or an automation
-# body and the Skill tool refuses the mode.
+# skill, because the bot may never get it from a slash command. One did not expand in a
+# group message on Orca 1.4.293, and in a handoff or an automation body it is unobserved.
+# The Skill tool refuses a user-only skill. Claude Code's docs allow the call when the
+# user's message names the skill, which is unobserved here.
 #
 # The written check in workers.md stays. It is the only path for Codex and omp,
 # which load no plugin hook.
@@ -40,20 +42,23 @@
 # Antigravity documents no second run, so its one message says to read the pages again
 # after a compaction. That is unobserved.
 #
-# Observed: in an Orca 1.4.241 pane, ORCA_TERMINAL_HANDLE, ORCA_PANE_KEY and
-# ORCA_TAB_ID are all set. ORCA_BOT_TOOLS_TOKEN is set in an Orca 1.4.271 bot chat
+# Observed: in an Orca 1.4.241 and a 1.4.321 pane, ORCA_TERMINAL_HANDLE, ORCA_PANE_KEY
+# and ORCA_TAB_ID are all set. ORCA_BOT_TOOLS_TOKEN is set in an Orca 1.4.271 bot chat
 # and unset in a pane, and the three pane variables are unset in a bot chat. A bot
 # chat is the token set with all three pane variables unset. A session with the token
-# and any pane variable is a pane: whether a pane a bot started carries the token is
-# unobserved, and that worker must get the pane page, not the bot one. The token
-# is Orca's key to the bot tool relay, so the hook tests that it is set and never
-# prints, echoes or logs its value.
+# and any pane variable gets the pane page, because a bot's worker must never get the bot
+# one. Orca 1.4.321's source strips the token from every pane, and four workers that a bot
+# started on 1.4.281 had none. A worker that runs as a chat has only ORCA_TERMINAL_HANDLE,
+# `structworker_...`, and no pane. It gets the pane page too, which says so. Per the same
+# source, a chat that is neither a bot nor a worker has none of the four variables, so it
+# gets no page. That is unobserved. The token is Orca's key to the bot tool relay, so the
+# hook tests that it is set and never prints, echoes or logs its value.
 #
 # Google Antigravity reads the plugin's root hooks.json, never hooks/hooks.json, and
 # that file runs `sh ./hooks/host-detect.sh antigravity`. Antigravity runs a hook
-# from the plugin root, sets PLUGIN_ROOT rather than CLAUDE_PLUGIN_ROOT, runs it
-# through cmd /c on Windows, and parses its output
-# strictly: only `injectSteps` adds context there, and Claude's `hookSpecificOutput`
+# from the plugin root and through cmd /c on Windows. It was seen to set PLUGIN_ROOT, not
+# CLAUDE_PLUGIN_ROOT, which its docs name only for a plugin's MCP servers. It parses the
+# output strictly: only `injectSteps` adds context there, and Claude's `hookSpecificOutput`
 # would add nothing. The script stays POSIX sh, because `sh` is what that command
 # names.
 #

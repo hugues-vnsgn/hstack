@@ -143,7 +143,8 @@ def test_a_page_stays_short(page: str, limit: int) -> None:
 
 @pytest.mark.parametrize("page", sorted(ADAPTERS.rglob("*.md")), ids=lambda page: page.name)
 def test_a_page_stays_inside_the_limits_that_claude_and_antigravity_document(page: Path) -> None:
-    """Both docs keep a skill body under 500 lines, and Antigravity cuts one at 24,000 bytes.
+    """Both docs advise a skill body under 500 lines. Antigravity cuts a preloaded body at 24,000
+    bytes, and a body that it reads when needed at 800 lines or 46,080 bytes per read.
 
     https://code.claude.com/docs/en/skills and https://antigravity.google/docs/skills/
     """
