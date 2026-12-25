@@ -34,14 +34,14 @@ jobs:
           { base_diff --stat; base_diff --unified=10; } >.review/change.diff
           base_diff --name-only >.review/files
           base_diff --name-status --no-renames |
-            awk -F'\t' '($1 != "A" && $2 ~ /^tests\/|\.test\.ts$/) ||
-              $2 ~ /^(\.github|scripts)\/|(^|\/)(uv\.lock|bun\.lock|pyproject\.toml|package\.json)$/ { print $2 }' >.review/flagged
+            awk -F'\t' '($1 != "A" && $2 ~ /^tests\/|\.test(-helper)?\.ts$/) ||
+              $2 ~ /^(\.github|scripts)\/|(^|\/)(uv\.lock|bun\.lock|pyproject\.toml|package\.json|tsconfig\.json)$/ { print $2 }' >.review/flagged
           gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json title,body \
             --jq '"# \(.title)\n\n\(.body)"' >.review/pull-request.md
           # The issues that the pull request closes, and those that its title names. Anybody can write an
           # issue here, so only those by people with write access count.
           gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json title,closingIssuesReferences --jq '
-            [.closingIssuesReferences[].url, (.title | scan("#([0-9]+)")[0] | "/\(env.GITHUB_REPOSITORY)/issues/\(.)")]
+            [.closingIssuesReferences[].url, (.title | scan("(?<![\\w.-])#([0-9]+)")[0] | "/\(env.GITHUB_REPOSITORY)/issues/\(.)")]
             | map(capture("/\(env.GITHUB_REPOSITORY)/issues/(?<n>[0-9]+)$").n) | unique[]' >.review/linked
           while read -r number; do
             gh api "repos/$GITHUB_REPOSITORY/issues/$number" --jq '
