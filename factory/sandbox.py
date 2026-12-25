@@ -130,4 +130,13 @@ def build_worker_profile(
             f'(allow network-bind network-inbound (local unix-socket (subpath "{tmp_s}")))',
             f'(allow network-outbound (remote unix-socket (subpath "{tmp_s}")))',
         ]
+    # hStack runs Git in the clone afterwards, outside the sandbox. A filter or a hook in a Git
+    # folder that a worker made, changed or brought there would run with it. So no worker writes to
+    # a `.git`, moves its clone away or copies a whole folder in one call, for which macOS does not
+    # check what is inside. The last rule that matches counts, so these stay at the end.
+    lines += [
+        '(deny file-write* (regex #"/[.]git(/|$)"))',
+        f"(deny file-write* {_filters('literal', [workspace])})",
+        "(deny file-clone)",
+    ]
     return "\n".join(lines) + "\n"

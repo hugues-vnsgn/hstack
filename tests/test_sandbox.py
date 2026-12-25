@@ -103,6 +103,7 @@ def test_agy_profile_grants_exactly_its_workspace_attempt_dirs_and_binary(
         ("allow file-read*", "literal", layout.binary),
         ("allow file-read*", "literal", layout.target),
         ("allow file-read* file-write*", "subpath", layout.clone),
+        ("deny file-write*", "literal", layout.clone),
         ("allow file-read* file-write*", "subpath", layout.home),
         ("allow file-read* file-write*", "subpath", layout.tmp),
     }
@@ -153,6 +154,7 @@ def test_claude_profile_adds_only_keychain_config_and_lock_paths_from_the_owner_
         ("allow file-read* file-write*", "literal", locks[0]),
         ("allow file-read* file-write*", "literal", locks[1]),
         ("allow file-read* file-write*", "subpath", layout.clone),
+        ("deny file-write*", "literal", layout.clone),
         ("allow file-read* file-write*", "subpath", layout.tmp),
         ("allow network-bind network-inbound", "subpath", layout.tmp),
         ("allow network-outbound", "subpath", layout.tmp),
@@ -161,6 +163,15 @@ def test_claude_profile_adds_only_keychain_config_and_lock_paths_from_the_owner_
     assert layout.owner / ".claude" in metadata
     assert "localhost" not in profile
     assert "deny mach-lookup" not in profile
+
+
+@pytest.mark.parametrize("cli", ["agy", "claude"])
+def test_no_later_rule_opens_what_the_git_folder_rules_close(
+    tmp_path: Path, cli: DriverName
+) -> None:
+    lines = _render(_layout(tmp_path), cli).splitlines()
+    first = next(n for n, line in enumerate(lines) if line.startswith("(deny file-write*"))
+    assert [line for line in lines[first:] if line.startswith("(allow")] == []
 
 
 def test_a_read_only_workspace_is_readable_and_never_writable(tmp_path: Path) -> None:
@@ -176,7 +187,7 @@ def test_a_read_only_workspace_is_readable_and_never_writable(tmp_path: Path) ->
     grants = {
         (head, kind) for head, kind, path in _rules(profile) if path.is_relative_to(layout.clone)
     }
-    assert grants == {("allow file-read*", "subpath")}
+    assert grants == {("allow file-read*", "subpath"), ("deny file-write*", "literal")}
     assert ("allow file-read* file-write*", "subpath", layout.tmp) in _rules(profile)
 
 
