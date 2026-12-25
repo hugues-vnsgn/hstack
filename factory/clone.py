@@ -35,7 +35,7 @@ _CO_AUTHORED_RE = re.compile(r"^\s*co-authored-by\s*:", re.IGNORECASE | re.MULTI
 _LEFT_OUT_RE = re.compile(
     r"^(?:error: |Ignoring path )|could not open directory|Permission denied", re.MULTILINE
 )
-_PASSTHROUGH_ENV =("USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR")
+_PASSTHROUGH_ENV = ("USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR")
 _LOCKOUT = (
     "-c",
     "core.hooksPath=/dev/null",

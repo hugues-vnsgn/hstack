@@ -28,7 +28,11 @@ target-version = "py313"
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+# A builder's edit can lose a space on a line that it did not mean to change. Ruff has the two rules
+# for it, E225 and E231, only as preview rules.
+preview = true
+explicit-preview-rules = true
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "E225", "E231"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

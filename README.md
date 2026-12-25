@@ -62,7 +62,7 @@ Install the factory from a checkout of tag `factory-v0.3.0`, or of `main`. The F
 - Python 3.13 or newer and `uv`.
 - macOS with `/usr/bin/sandbox-exec` for Tier-1 execution. Linux runs static checks and unit tests, and `hstack doctor` reports a failure when `sandbox-exec` is absent.
 - Authenticated `agy` CLI, `claude` CLI, or both. Each one can run the builder and the verifier.
-- Authenticated `gh` CLI for the target GitHub forge account.
+- Authenticated `gh` CLI, version 2.50.0 or later, for the target GitHub forge account.
 
 #### Install
 
@@ -156,7 +156,7 @@ All eleven commands accept `--home <dir>` before or after the subcommand (defaul
 - `hstack publish <run_id> --sha <head_sha>` verifies preconditions, brackets `git push` and `gh pr create` with persisted `pending_action` intents, and transitions `VERIFIED -> PR_OPENED`.
 - `hstack resume <run_id>` reaps orphaned worker process groups, reconciles pending `push`, `pr_create`, or `pr_merge` actions against GitHub, reconciles `PR_OPENED` drift, merges, or closes, and resumes eligible blocked or crashed runs.
 - `hstack override-verifier <run_id> --sha <head_sha> --reason <text>` is the owner's command. A builder or coding agent never runs it. It records a single-line human override when a run is `BLOCKED_VERIFIER_UNAVAILABLE`, verifies pinned `spec_sha256`, writes an override PR draft, and transitions the run to `VERIFIED`.
-- `hstack merge <run_id> --sha <head_sha>` requires `PR_OPENED`, a passing Tier-3 verdict or matching `override_sha`, matching live `headRefOid`, and passing `gh pr checks`, then runs `gh pr merge --squash --match-head-commit=<head_sha>`.
+- `hstack merge <run_id> --sha <head_sha>` requires `PR_OPENED`, a passing Tier-3 verdict or matching `override_sha`, matching live `headRefOid`, and at least one check with none of them cancelled, failed or pending (up to `factory-v0.3.0`, a cancelled check does not stop it), then runs `gh pr merge --squash --match-head-commit=<head_sha>`.
 - `hstack close <run_id> --reason "<text>"` ends a run that the owner will not publish. An agent runs it only on the owner's go-ahead. It moves the run to `ABORTED`, which takes the run off the Factory Board, and deletes nothing.
 - `hstack ingest gh <repo_id> <issue_number> [--refresh]` fetches one GitHub issue from the configured repo's `origin`, checks the intake trust gate, writes a work item spec under `<hstack_home>/specs/<repo_id>/`, and prints its path.
 - `hstack check-holdout <repo_id> <name> [--base-branch <branch>]` runs a holdout set on the base, alone and with each reference patch, to [prove that the set can pass](docs/FACTORY.md#prove-that-a-set-can-pass). It starts no worker and records no run.

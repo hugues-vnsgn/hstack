@@ -177,7 +177,7 @@ def build_builder_brief(
     read_only_dirs: Sequence[Path] = (),
     unfinished: Sequence[DiffEntry] = (),
 ) -> str:
-    allowed =", ".join(f"`{path}`" for path in spec.allowed_protected_paths) or "none"
+    allowed = ", ".join(f"`{path}`" for path in spec.allowed_protected_paths) or "none"
     lines = [
         f"# {spec.title}",
         "",
