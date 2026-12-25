@@ -192,16 +192,20 @@ The rest of the PR draft comes from the run, not from the spec: verifier finding
 
 ### Fix a red base
 
-`hstack run` starts the builder without running Tier 1 on the base. The first time Tier 1 is red on a head, it runs once on `base_sha` before any fix round. A red base stops the run at `BLOCKED_BASELINE` and uses no fix round. A green base starts the fix round, and later red heads do not check the base again. A red holdout set or a failed review does not check it either.
+`hstack run` starts the builder without running Tier 1 on the base. When Tier 1 is red on a head, the base check runs on `base_sha` before the fix round. It runs the Tier 1 commands in their configured order and stops after the last one that failed on the head. A red base stops the run at `BLOCKED_BASELINE`, and the red head uses no fix round. A green base starts the fix round. A red holdout set or a failed review does not check the base.
 
+- **Earlier commands run too.** All commands share one checkout, and a command can need what an earlier one made. If an earlier command is red on the base, the run stops, even if that command passed on the head.
+- **Later red heads.** A head that fails only commands that already passed on the base does not check it again. A head that fails a later command starts a new base check, in a fresh checkout and from the first command up to that one. This also holds for the red head after the last fix round.
+- **What counts as failed.** A command that timed out does. A command that passed in the flake rerun does not.
+- **The record.** The `baseline_tier1` gate event lists the commands that ran on the base under `commands`. The `head_tier1` gate event of a red head lists the failed ones under `failed_commands`. Both hold shell-quoted strings with secrets redacted. If two configured commands look the same in that form, the later one counts.
 - **Cost.** On a red base, one builder attempt is spent before the run stops. A builder attempt that ends the run first, for example with no diff, hides the red base.
-- **A red base can go unseen.** When a head is green, nothing checks the base. A change that also repairs a red base can then reach `VERIFIED`, and neither the verifier nor the PR draft says that the base was red.
+- **A red base can go unseen.** When a head is green, nothing checks the base. A change that also repairs a red base can then reach `VERIFIED`, and neither the verifier nor the PR draft says that the base was red. A base that is red only after the last failed command stays unseen too, because the base check stops there.
 - **Leftovers count.** The base check now runs after builder code. A server or System V object that a head left behind can turn a green base red, which stops the run.
-- **Resume.** If the engine stops during the base check, `hstack resume` keeps the recorded red head and runs only the base check again. A run that an older `hstack` started keeps its recorded base check.
+- **Resume.** If the engine stops during the base check, `hstack resume` keeps the recorded red head and runs only the base check again, with the same commands. A passed base check that an older `hstack` recorded has no `commands` and counts as a full check. If the red head has no `failed_commands`, or names a command that the config no longer has, the base check runs every command, unless a full check already passed.
 - **Observed.** On 2026-12-23 on macOS, scripted-builder runs on a toy repo in the real Tier 1 sandbox were killed after each ledger write and resumed. Each run on a red base ended in `BLOCKED_BASELINE` with no fix round, and each run on a green base ended in `VERIFIED`. Runs started by the older code and resumed by the new code ended the same way.
-- **Unobserved.** The new order with a live builder, and the time it saves on a real repo.
+- **Unobserved.** The new order with a live builder, the base check that stops early in a real run, and the time that both save on a real repo.
 
-To run a work item that turns a red Tier 1 command green, list that command in `allowed_failing_base_commands`. The builder's brief needs the output of that command, so Tier 1 then runs on the base before the builder starts:
+To run a work item that turns a red Tier 1 command green, list that command in `allowed_failing_base_commands`. The builder's brief needs the output of that command, so every Tier 1 command then runs on the base before the builder starts:
 
 ```markdown
 ---

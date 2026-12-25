@@ -59,6 +59,7 @@ from factory.drivers import (
 from factory.gates import (
     build_sandbox_profile,
     build_tier1_env,
+    recorded_command,
     run_diff_gate,
     run_sandboxed_command,
     run_tier1,
@@ -1575,17 +1576,47 @@ def _load_baseline_failures(
     )
 
 
-def _last_tier1(store: RunStore, run_id: str, gate: str, sha: str) -> tuple[bool, str] | None:
+def _last_head_tier1(
+    store: RunStore, run_id: str, head_sha: str
+) -> tuple[bool, str, object] | None:
+    """Give the result, the summary and the recorded `failed_commands` of the last check."""
     for event in reversed(store.get_events(run_id)):
         detail = event.get("detail")
         if (
             event.get("kind") == "gate_result"
-            and event.get("head_sha") == sha
+            and event.get("head_sha") == head_sha
             and isinstance(detail, dict)
-            and detail.get("gate") == gate
+            and detail.get("gate") == "head_tier1"
         ):
-            return detail.get("passed") is True, str(detail.get("summary") or "")
+            passed, summary = detail.get("passed") is True, str(detail.get("summary") or "")
+            return passed, summary, detail.get("failed_commands")
     return None
+
+
+def _base_already_passed(
+    store: RunStore, run: RunRecord, needed: Sequence[str], configured: Sequence[str]
+) -> bool:
+    """Say whether one passed base check ran all `needed` commands."""
+    for event in store.get_events(run.run_id):
+        detail = event.get("detail")
+        if (
+            event.get("kind") != "gate_result"
+            or event.get("head_sha") != run.base_sha
+            or not isinstance(detail, dict)
+            or detail.get("gate") != "baseline_tier1"
+            or detail.get("passed") is not True
+        ):
+            continue
+        # An older hstack recorded no commands and always ran all of them.
+        ran = detail.get("commands")
+        if ran is None:
+            return True
+        # Two commands can share one recorded form. Only the count shows that the later one ran.
+        if isinstance(ran, list) and all(
+            ran.count(command) >= configured.count(command) for command in needed
+        ):
+            return True
+    return False
 
 
 def _last_tier1_summary(store: RunStore, run_id: str, head_sha: str) -> str:
@@ -1937,8 +1968,10 @@ def _check_baseline(ctx: _Run) -> RunRecord:
         return _transition(
             ctx.store, run, RunState.BLOCKED_BASELINE, reason=f"[setup] failed on base: {failure}"
         )
-    if ctx.spec.allowed_failing_base_commands and (blocked := _check_base_tier1(ctx)) is not None:
-        return blocked
+    if ctx.spec.allowed_failing_base_commands:
+        blocked = _check_base_tier1(ctx, repo.verification.tier1_commands)
+        if blocked is not None:
+            return blocked
     if (blocked := _check_base_holdouts(ctx)) is not None:
         return blocked
     if ctx.resuming:
@@ -1960,21 +1993,33 @@ def _check_baseline(ctx: _Run) -> RunRecord:
     return _transition(ctx.store, run, RunState.EXECUTING)
 
 
-def _check_base_tier1(ctx: _Run) -> RunRecord | None:
-    run = ctx.record
-    tier1 = _tier1(ctx, run.base_sha, allowed_failures=ctx.spec.allowed_failing_base_commands)
-    _gate_event(
-        ctx,
-        "baseline_tier1",
-        run.base_sha,
-        tier1.passed,
-        tier1.summary,
-        extra=(
-            {"allowed_failures": [asdict(failure) for failure in tier1.allowed_failures]}
-            if ctx.spec.allowed_failing_base_commands
-            else None
-        ),
-    )
+def _base_commands_to_check(ctx: _Run, failed: object) -> tuple[tuple[str, ...], ...]:
+    """Give the Tier 1 commands that the base must still pass before a fix round.
+
+    `failed` is what the ledger holds as the `failed_commands` of the red head.
+    """
+    commands = ctx.repo.verification.tier1_commands
+    configured = [recorded_command(command) for command in commands]
+    recorded = failed if isinstance(failed, list) else []
+    needed = [name for name in configured if name in recorded]
+    if not needed or any(name not in configured for name in recorded):
+        needed = configured
+    if _base_already_passed(ctx.store, ctx.record, needed, configured):
+        return ()
+    if ctx.spec.allowed_failing_base_commands:
+        # The briefs show the listed failures of the last base check, so it must cover them all.
+        return commands
+    last = max(at for at, name in enumerate(configured) if name in needed)
+    return commands[: last + 1]
+
+
+def _check_base_tier1(ctx: _Run, commands: tuple[tuple[str, ...], ...]) -> RunRecord | None:
+    run, listed = ctx.record, ctx.spec.allowed_failing_base_commands
+    tier1 = _tier1(ctx, run.base_sha, commands, allowed_failures=listed)
+    extra: dict[str, object] = {"commands": list(tier1.commands)}
+    if listed:
+        extra["allowed_failures"] = [asdict(failure) for failure in tier1.allowed_failures]
+    _gate_event(ctx, "baseline_tier1", run.base_sha, tier1.passed, tier1.summary, extra=extra)
     if not tier1.passed:
         return _transition(
             ctx.store, run, RunState.BLOCKED_BASELINE, reason=f"Tier 1 is red on {run.base_sha}"
@@ -2252,14 +2297,16 @@ def _check_head(ctx: _Run) -> RunRecord:
     run = ctx.record
     head = _require_head(run)
     # A recorded red head stays red, so a kill during the base check cannot buy it a second run.
-    passed, summary = _last_tier1(ctx.store, run.run_id, "head_tier1", head) or (True, "")
+    last = _last_head_tier1(ctx.store, run.run_id, head)
+    passed, summary, failed = last or (True, "", None)
     if passed:
-        tier1 = _tier1(ctx, head)
-        _gate_event(ctx, "head_tier1", head, tier1.passed, tier1.summary)
-        passed, summary = tier1.passed, tier1.summary
+        tier1 = _tier1(ctx, head, ctx.repo.verification.tier1_commands)
+        passed, summary, failed = tier1.passed, tier1.summary, list(tier1.failed_commands)
+        extra = None if passed else {"failed_commands": failed}
+        _gate_event(ctx, "head_tier1", head, passed, summary, extra=extra)
     if not passed:
-        base = _last_tier1(ctx.store, run.run_id, "baseline_tier1", run.base_sha)
-        if (base is None or not base[0]) and (blocked := _check_base_tier1(ctx)) is not None:
+        commands = _base_commands_to_check(ctx, failed)
+        if commands and (blocked := _check_base_tier1(ctx, commands)) is not None:
             return blocked
         return _fix_round(
             ctx, f"Tier 1 failed on `{head}`.\n\n{_fenced(summary, 'text')}", "Tier 1 is red"
@@ -2639,11 +2686,13 @@ _STEPS: Mapping[RunState, Callable[[_Run], RunRecord]] = MappingProxyType(
 def _tier1(
     ctx: _Run,
     sha: str,
+    commands: tuple[tuple[str, ...], ...],
     *,
     allowed_failures: Sequence[tuple[str, ...]] = (),
 ) -> Tier1Result:
+    verification = replace(ctx.repo.verification, tier1_commands=commands)
     with _tier1_checkout(ctx, sha) as root:
-        return _run_commands(ctx, root, ctx.repo.verification, allowed_failures=allowed_failures)
+        return _run_commands(ctx, root, verification, allowed_failures=allowed_failures)
 
 
 @contextlib.contextmanager
