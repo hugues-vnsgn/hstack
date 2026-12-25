@@ -46,8 +46,11 @@ jobs:
           while read -r number; do
             gh api "repos/$GITHUB_REPOSITORY/issues/$number" --jq '
               select(.pull_request == null and (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR")))
-              | "# Issue \(.number): \(.title)\n\n\(.body)\n"' >.review/issue.md ||
-              { echo "::warning::Issue $number could not be read."; continue; }
+              | "# Issue \(.number): \(.title)\n\n\(.body)\n"' >.review/issue.md 2>.review/error || {
+              # A title can name a number that does not exist. Any other error would hide the goal.
+              grep -Eq 'HTTP (404|410)' .review/error || { cat .review/error; echo "::error::Issue $number could not be read."; exit 1; }
+              echo "::warning::Issue $number does not exist."; continue
+            }
             if [ -s .review/issue.md ]; then
               echo "$number" >>.review/numbers
               cat .review/issue.md >>.review/issues.md
@@ -99,13 +102,15 @@ jobs:
           fi
           # A bare @name notifies that GitHub user, GitHub masks tokens in logs but not in comments,
           # and a comment holds at most 65,536 characters.
-          jq -r --arg head "$HEAD" --arg goal "$(paste -sd ' ' .review/numbers)" '
+          jq -r --arg head "$HEAD" --arg goal "$(paste -sd ' ' .review/numbers)" --rawfile flagged .review/flagged '
             ("## Claude review of \($head[0:8])\n\n" +
             (if $goal == "" then "No issue by a maintainer is linked, so nothing independent says what this change is for.\n\n"
               else "Judged against issue \($goal).\n\n" end) +
             (if .findings == [] then "No defect found." else
               ([.findings[] | "- \(if .blocking then "Blocking" else "Not blocking" end): **`\(.file):\(.line)`** \(.defect)\n  Case: \(.case)"] | join("\n")) end) +
-            "\n\nWhat was checked: \(.checked)")
+            "\n\nWhat was checked: \(.checked)" +
+            (if $flagged == "" then "" else
+              "\n\nExisting tests and build files that this change touches:\n" + ($flagged | rtrimstr("\n") | split("\n") | map("- `\(.)`") | join("\n")) end))
             | gsub("@(?=\\w)"; "@\u200b") | gsub("sk-ant-[\\w-]+|gh[pousr]_[\\w.-]{20,}|github_pat_\\w+"; "[removed]")
             | .[:60000]' <<<"$REVIEW" >review.md
           # Findings open a thread, because hStack's watch-pr reads threads and no plain comments.
