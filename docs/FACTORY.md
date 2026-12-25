@@ -385,7 +385,7 @@ Only `BLOCKED_BUILDER_QUOTA` and `BLOCKED_VERIFIER_UNAVAILABLE` have a way out. 
 | State | What it means | Where to look | Next step |
 |---|---|---|---|
 | `BLOCKED_BASELINE` | `[setup]` failed on the base, a Tier 1 command was red on `base_sha`, or a holdout set failed its check there. The builder already ran once or more, unless `[setup]` or a holdout set failed or the spec lists `allowed_failing_base_commands`. | The blocker names the base commit or the holdout set. | Final. If `[setup]` failed, fix that command. If a holdout set failed, fix the set until [`hstack check-holdout`](#prove-that-a-set-can-pass) passes. If Tier 1 was red, make it green on the base branch, or use [Fix a red base](#fix-a-red-base). Then `hstack run <spec.md>`. |
-| `BLOCKED_BUILDER_QUOTA` | The builder reported its quota exhausted or its turn blocked, or the `claude` login was refused and one renewal did not help. | The blocker and the builder attempt. | For a refused login, first [renew it by hand](#renew-the-claude-login). Then `hstack resume <run_id>`. Resume moves the run back to `EXECUTING` and starts the builder again. |
+| `BLOCKED_BUILDER_QUOTA` | The builder reported its quota exhausted or its turn blocked, or the `claude` login was refused and one renewal did not help. | The blocker and the builder attempt. | For a refused login, first [renew it by hand](#renew-the-claude-login). Then `hstack resume <run_id>`. Resume moves the run back to `EXECUTING` and starts the builder again, with [the edits of the stopped one](#unfinished-edits-of-a-stopped-builder). |
 | `BLOCKED_DIFF_GATE` | The builder's diff broke a Diff Gate rule, such as an edit to a protected path. | The blocker lists each rule and path. Read the builder attempts. | Final. Narrow the work item. For a protected-path rule, you can instead list an intended path in `allowed_protected_paths`. A lockfile change always fails. Then `hstack run <spec.md>`. |
 | `BLOCKED_CIRCUIT_BREAKER` | The builder hit its budget or timed out, a fix round made no new commit, Tier 1 or a holdout set or Tier 3 stayed red after `max_fix_rounds`, or the head shadowed a holdout path. | The blocker and every attempt. | Final. If a holdout set stayed red, [check the set](#prove-that-a-set-can-pass) first. Split or clarify the work item, or raise `[budgets]` in the repo config if the builder ran out of budget or time, then `hstack run <spec.md>`. |
 | `BLOCKED_VERIFIER_UNAVAILABLE` | The Tier 3 verifier returned no verdict, or it returned `PASS` but could not check a rule about secrets, permissions, money or personal data. | The blocker and the verifier attempt. | If the blocker names a rule, follow [A rule the verifier could not check](#a-rule-the-verifier-could-not-check). If it names a refused `claude` login, first [renew it by hand](#renew-the-claude-login). `hstack resume <run_id>` moves the run back to `TIER3_REVIEWING` and asks the verifier again. Owner only: `hstack override-verifier <run_id> --sha <head_sha> --reason "<text>"` moves the run to `VERIFIED` with a human reason. |
@@ -397,6 +397,19 @@ Only the owner runs `hstack override-verifier`. A builder or coding agent never 
 
 - **Observed.** On 2026-12-21, `hstack status` printed each `next` line above for a run seeded in each of the eight states on a scratch hStack home, and `hstack resume` refused each of the six final states. The lines of `BLOCKED_BASELINE` and `BLOCKED_CIRCUIT_BREAKER` have named the holdout set only since 2026-12-24. Tests seed a run in each state, check its `next` line through `hstack status`, and check that `hstack resume` refuses each final state. On 2026-12-22, on a copy of a real ledger, `hstack close` ended a `VERIFIED` run and the run left the board. A second `hstack close` and a later `hstack publish` were both refused.
 - **Unobserved.** These `next` lines on a run that a live pipeline blocked, and `hstack close` on a run whose engine died during live work.
+
+### Unfinished edits of a stopped builder
+
+When a usage limit, a blocked turn or a refused login stops a builder, the Control Plane saves its edits. The next builder attempt of the same round starts with them in its checkout, uncommitted. Its brief lists the files under `## Unfinished edits` and tells the builder to check them against the spec first. If that builder finishes without a further edit, the saved edits are its change.
+
+- **What is saved.** New, changed and deleted files. Files that Git ignores are not saved.
+- **When they come back.** Each time that a builder starts in the same round: after `hstack resume`, after a renewed login and after a crash of the engine. After two stops, the checkout is as the second attempt left it. Once a builder has finished, only its commit counts.
+- **Check first.** Before the edits come back, the whole change from the base commit goes through the Diff Gate, with the repo config of that moment. If it breaks a rule, none of the edits come back and the builder starts from the clean checkout.
+- **What you see.** `hstack status <run_id>` prints an `unfinished` line. It says how many files were saved or came back, or why not. For the Diff Gate it names the rule and the path.
+- **When it fails.** If the edits cannot be saved, for example because a file is unreadable or a new folder is a Git repository of its own, the run stops with the same blocker, and an earlier save of the round still counts. If the saved commit is gone, for example because somebody deleted the mirror, the builder starts from the clean checkout.
+- **A secret can stay on disk.** The edits are a commit in `<hstack_home>/mirrors/<repo_id>.git`, on no branch. It can hold a secret that the builder wrote. hStack never pushes this commit, but it stays in the mirror after the run.
+- **Limit.** Only a stop that the builder reported saves edits. A crash of the engine saves nothing, and a timeout or a used-up budget ends the run.
+- **Unobserved.** A stop and a resume with a live builder. Tests cover them with stubs for the workers.
 
 ### A rule the verifier could not check
 
@@ -502,9 +515,9 @@ In the full Gradle run on 2026-12-21, the sandbox denied the `claude` builder re
 
 ### Renew the claude login
 
-A `claude` worker reads the owner's login from the Keychain but may not write there, so it cannot save a renewed login. It stops with `oauth_refresh_store_refused` or `no_credential`. The Control Plane then runs a short `claude -p` outside the sandbox, with the `HOME` and `PATH` of the worker, so that `claude` saves the new login. It resets the clone and starts that worker once more. The refused attempt stays in the ledger as `blocked`. A missing login, a revoked one and a 401 take the same path.
+A `claude` worker reads the owner's login from the Keychain but may not write there, so it cannot save a renewed login. It stops with `oauth_refresh_store_refused` or `no_credential`. The Control Plane then runs a short `claude -p` outside the sandbox, with the `HOME` and `PATH` of the worker, so that `claude` saves the new login. It starts that worker once more. A second builder gets a reset clone with [the edits of the refused one](#unfinished-edits-of-a-stopped-builder), which were saved before the renewal. The refused attempt stays in the ledger as `blocked`. A missing login, a revoked one and a 401 take the same path.
 
-If the renewal fails or the second worker is refused too, the run stops in `BLOCKED_BUILDER_QUOTA` or `BLOCKED_VERIFIER_UNAVAILABLE`. Commits of earlier rounds stay. Renew the login by hand, then run `hstack resume <run_id>`:
+If the renewal fails or the second worker is refused too, the run stops in `BLOCKED_BUILDER_QUOTA` or `BLOCKED_VERIFIER_UNAVAILABLE`. Commits of earlier rounds and the saved edits of a builder stay. Renew the login by hand, then run `hstack resume <run_id>`:
 
 ```bash
 env -u CLAUDE_CONFIG_DIR claude -p "Reply with ok."
@@ -514,7 +527,7 @@ Workers never get `CLAUDE_CONFIG_DIR`. In a shell that sets it, a plain `claude`
 
 - **No warning in advance.** `hstack doctor` does not check when the login ends. `claude auth status --json` has a field `loginExpiresAt`, but it is not this end. On 2026-12-23 it lay 23 days after the last save, and the login before that one was refused about 8 hours after its save.
 - **Observed.** On 2026-12-22 (claude 2.1.354) and 2026-12-23 (claude 2.1.356) on macOS, a `claude` builder stopped with `oauth_refresh_store_refused`. On 2026-12-23 a renewal by hand saved a new login, and the next builder got past its first turn.
-- **Observed.** On 2026-12-24 (claude 2.1.357, macOS), a login ran out while a `claude` builder worked. The builder stopped with `no_credential` after 432 s. The Control Plane renewed the login in 4 s and started a second builder, and the run reached `VERIFIED` without help. The second builder started from nothing, so the first one's 7 minutes and $1.61 were lost.
+- **Observed.** On 2026-12-24 (claude 2.1.357, macOS), a login ran out while a `claude` builder worked. The builder stopped with `no_credential` after 432 s. The Control Plane renewed the login in 4 s and started a second builder, and the run reached `VERIFIED` without help. That version did not save edits yet, so the second builder started from nothing, and the first one's 7 minutes and $1.61 were lost.
 - **Unobserved.** The same for a `claude` verifier, and a second refusal just after a renewal. Tests cover both with a stand-in CLI.
 
 ## Releasing

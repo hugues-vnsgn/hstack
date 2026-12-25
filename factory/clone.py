@@ -12,11 +12,11 @@ import tempfile
 import uuid
 from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
-from typing import Literal, overload
+from typing import IO, Literal, overload
 
 from factory.config import SLUG, default_hstack_home
 from factory.drivers import redact_secrets
-from factory.gates import expand_env, parse_name_status, run_process_group
+from factory.gates import DiffEntry, expand_env, parse_name_status, run_process_group
 from factory.scratch import recorded_folder, run_folder
 from factory.types import RepoConfig, SetupConfig
 
@@ -31,7 +31,11 @@ _SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 _CP = "/bin/cp"
 _SHA_RE = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _CO_AUTHORED_RE = re.compile(r"^\s*co-authored-by\s*:", re.IGNORECASE | re.MULTILINE)
-_PASSTHROUGH_ENV = ("USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR")
+# Git exits 0 after these messages, although it left a file out.
+_LEFT_OUT_RE = re.compile(
+    r"^(?:error: |Ignoring path )|could not open directory|Permission denied", re.MULTILINE
+)
+_PASSTHROUGH_ENV =("USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR")
 _LOCKOUT = (
     "-c",
     "core.hooksPath=/dev/null",
@@ -98,6 +102,7 @@ def _run_git(
     toolchain_path: Path | None,
     check: bool,
     text: Literal[True],
+    stdin: int | IO[bytes] = ...,
 ) -> subprocess.CompletedProcess[str]: ...
 
 
@@ -111,6 +116,7 @@ def _run_git(
     toolchain_path: Path | None,
     check: bool,
     text: Literal[False],
+    stdin: int | IO[bytes] = ...,
 ) -> subprocess.CompletedProcess[bytes]: ...
 
 
@@ -123,6 +129,7 @@ def _run_git(
     toolchain_path: Path | None,
     check: bool,
     text: bool,
+    stdin: int | IO[bytes] = subprocess.DEVNULL,
 ) -> subprocess.CompletedProcess[str] | subprocess.CompletedProcess[bytes]:
     full_env = _git_env(toolchain_path, env)
     git = shutil.which("git", path=full_env["PATH"])
@@ -136,7 +143,7 @@ def _run_git(
                     argv,
                     cwd=cwd,
                     env=full_env,
-                    stdin=subprocess.DEVNULL,
+                    stdin=stdin,
                     capture_output=True,
                     encoding="utf-8",
                     errors="replace",
@@ -148,7 +155,7 @@ def _run_git(
                 argv,
                 cwd=cwd,
                 env=full_env,
-                stdin=subprocess.DEVNULL,
+                stdin=stdin,
                 capture_output=True,
                 timeout=timeout_s,
             )
@@ -749,6 +756,119 @@ def commit_formatted_files(
     commit = [_git_dir(cp_mirror), "commit-tree", tree, "-p", head_sha, "-m", message]
     formatted = _git([*_IDENTITY, *commit], toolchain_path=tc).stdout.strip()
     return _require_sha(formatted), kept, left_out
+
+
+def save_worker_edits(
+    clone_path: Path,
+    cp_mirror: Path,
+    head_sha: str,
+    commit_message: str,
+    *,
+    toolchain_path: Path | None = None,
+) -> str | None:
+    """Commit the edits of a clone in the mirror, on no branch. Give None if there are none."""
+    tc = toolchain_path
+    message = _check_message(commit_message)
+    _require_sha(head_sha)
+    with tempfile.TemporaryDirectory(prefix="hstack-index-", dir=run_folder()) as scratch:
+
+        def git(*args: str, stdin: int | IO[bytes] = subprocess.DEVNULL) -> bytes:
+            # The builder could write to the clone's own .git, so git never reads that one.
+            done = _run_git(
+                [
+                    "-c",
+                    "core.safecrlf=false",
+                    *_work_tree(clone_path),
+                    _git_dir(cp_mirror),
+                    f"--work-tree={clone_path}",
+                    *args,
+                ],
+                cwd=None,
+                env={"GIT_INDEX_FILE": f"{scratch}/index", "LC_ALL": "C"},
+                timeout_s=600,
+                toolchain_path=tc,
+                check=True,
+                text=False,
+                stdin=stdin,
+            )
+            stderr = done.stderr.decode(errors="replace")
+            if _LEFT_OUT_RE.search(stderr):
+                raise CloneError(f"git {args[0]}: {_tail(stderr)}")
+            return done.stdout
+
+        def stage(option: str, paths: Sequence[bytes]) -> None:
+            listed = Path(scratch) / "paths"
+            listed.write_bytes(b"".join(path + b"\0" for path in paths))
+            with listed.open("rb") as stdin:
+                git("update-index", option, "-z", "--stdin", stdin=stdin)
+
+        git("read-tree", head_sha)
+        # Without `dirty`, git runs `git status` in a submodule, with the config that it has there.
+        edits = parse_name_status(
+            git("diff", "--name-status", "--no-renames", "--ignore-submodules=dirty", "-z")
+        )
+        created = git("ls-files", "--others", "--exclude-standard", "-z").split(b"\0")[:-1]
+        for path in created:
+            if path.endswith(b"/"):
+                raise CloneError(f"{os.fsdecode(path)} is a Git repository of its own")
+        # Deleted files go first, because a new file or link can have the name of their folder.
+        stage("--force-remove", [os.fsencode(edit.path) for edit in edits if edit.status == "D"])
+        kept = [os.fsencode(edit.path) for edit in edits if edit.status != "D"]
+        stage("--add", [*kept, *created])
+        tree = git("write-tree").decode().strip()
+        if tree == git("rev-parse", "--verify", f"{head_sha}^{{tree}}").decode().strip():
+            return None
+    commit = [_git_dir(cp_mirror), "commit-tree", tree, "-p", head_sha, "-m", message]
+    return _require_sha(_git([*_IDENTITY, *commit], toolchain_path=tc).stdout.strip())
+
+
+def has_commit(cp_mirror: Path, sha: str, *, toolchain_path: Path | None = None) -> bool:
+    found = _git(
+        [_git_dir(cp_mirror), "cat-file", "-e", f"{_require_sha(sha)}^{{commit}}"],
+        toolchain_path=toolchain_path,
+        check=False,
+    )
+    return found.returncode == 0
+
+
+def changed_files(
+    cp_mirror: Path, old_sha: str, new_sha: str, *, toolchain_path: Path | None = None
+) -> tuple[DiffEntry, ...]:
+    """The files that differ between two commits. A renamed file is a deleted and a new one."""
+    args = ["diff-tree", "-r", "--name-status", "--no-renames", "-z"]
+    diff = _git_bytes(
+        [_git_dir(cp_mirror), *args, _require_sha(old_sha), _require_sha(new_sha)],
+        toolchain_path=toolchain_path,
+    )
+    return parse_name_status(diff.stdout)
+
+
+def restore_worker_edits(
+    clone_path: Path,
+    cp_mirror: Path,
+    head_sha: str,
+    saved_sha: str,
+    branch_name: str,
+    *,
+    toolchain_path: Path | None = None,
+) -> None:
+    """Make a new clone at `head_sha` whose files are those of `saved_sha`, uncommitted."""
+    tc = toolchain_path
+    _require_sha(saved_sha)
+    # A builder could write to the .git of the old clone, so nothing of it stays.
+    shutil.rmtree(clone_path)
+    create_worker_clone(cp_mirror, head_sha, clone_path, branch_name, toolchain_path=tc)
+    git = [*_work_tree(clone_path), _git_dir(cp_mirror), f"--work-tree={clone_path}"]
+    with tempfile.TemporaryDirectory(prefix="hstack-index-", dir=run_folder()) as scratch:
+        env = {"GIT_INDEX_FILE": f"{scratch}/index"}
+        # The index has to name the files of `head_sha`, so that git removes the deleted ones.
+        _git([*git, "read-tree", head_sha], env=env, toolchain_path=tc)
+        _git(
+            [*git, "read-tree", "--reset", "-u", saved_sha],
+            env=env,
+            toolchain_path=tc,
+            timeout_s=600,
+        )
 
 
 def lockfile_cache_key(
