@@ -133,7 +133,6 @@ def test_run_status_publish_and_merge_through_the_cli(
                 {"number": 42, "url": PR_URL, "state": "OPEN", "headRefOid": record.head_sha}
             )
         },
-        pr_checks={"exit": 0},
         pr_merge={"exit": 0},
     )
     assert run_cli("merge", record.run_id, "--sha", str(record.head_sha), "--home", home) == 0

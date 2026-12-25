@@ -81,7 +81,9 @@ def act(root: Path, key: str, args: list[str]) -> tuple[str, str, int]:
         found = numbered()
         result = (json.dumps(live(found)), "", 0) if found else ("", "no pull request\n", 1)
     elif key == "pr checks":
-        result = ("ci\tpass\t1m\thttps://ci.example/1\n", "", 0)
+        table = "ci\tpass\t1m\thttps://ci.example/1\n"
+        checks = json.dumps([{"bucket": "pass", "name": "ci"}])
+        result = (checks if opt("json") else table, "", 0)
     elif key == "pr merge":
         found = numbered()
         head = live(found)["headRefOid"] if found else None
