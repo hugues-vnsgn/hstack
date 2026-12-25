@@ -887,37 +887,51 @@ def test_reset_worker_clone_replaces_a_clone_that_a_stop_left_half_made(
     assert git(clone_path, "status", "--porcelain=v1", "-uall") == ""
 
 
-def test_reset_worker_clone_refuses_symlinks_and_remotes(world: World) -> None:
+def test_reset_worker_clone_uses_nothing_that_a_worker_left_in_the_old_git_folder(
+    world: World,
+) -> None:
+    mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
+    clone_path = world.home / "work" / "run-planted"
+    create_worker_clone(mirror, base_sha, clone_path, BRANCH)
+    git(clone_path, "remote", "add", "evil", str(world.origin))
+    ran, victim = world.tmp / "filter-ran", world.tmp / "victim.txt"
+    victim.write_text("keep\n", encoding="utf-8")
+    write(clone_path, "src/app.ts", "dirty\n")
+    git_dir = clone_path / ".git"
+    with (git_dir / "config").open("a", encoding="utf-8") as config:
+        for step in ("clean", "smudge"):
+            config.write(f'[filter "x"]\n\t{step} = "echo {step} >> {ran}; cat"\n')
+    write(git_dir, "info/attributes", "* filter=x\n")
+    (git_dir / "index.lock").symlink_to(victim)
+
+    reset_worker_clone(clone_path, mirror, base_sha, BRANCH)
+
+    assert not ran.exists()
+    assert victim.read_text() == "keep\n"
+    assert git(clone_path, "remote") == ""
+    assert git(clone_path, "rev-parse", "HEAD") == base_sha
+    assert git(clone_path, "status", "--porcelain=v1", "-uall") == ""
+
+
+def test_reset_worker_clone_refuses_a_symlink_and_a_folder_it_cannot_delete(world: World) -> None:
     mirror, base_sha = fetch_base_sha(world.cfg, "main", hstack_home=world.home)
     outside = world.tmp / "outside"
-    outside.mkdir()
+    write(outside, "keep.txt", "keep\n")
     link = world.home / "work" / "link"
     link.parent.mkdir(parents=True, exist_ok=True)
     link.symlink_to(outside, target_is_directory=True)
     with pytest.raises(CloneError, match="symlink"):
         reset_worker_clone(link, mirror, base_sha, BRANCH)
+    assert (outside / "keep.txt").read_text() == "keep\n"
 
-    clone_path = world.home / "work" / "run-with-remote"
-    create_worker_clone(mirror, base_sha, clone_path, BRANCH)
-    git(clone_path, "remote", "add", "evil", str(world.origin))
-    with pytest.raises(CloneError, match="must have no remotes"):
-        reset_worker_clone(clone_path, mirror, base_sha, BRANCH)
-
-    locked = world.home / "work" / "run-index-lock"
-    create_worker_clone(mirror, base_sha, locked, BRANCH)
-    write(locked, "src/app.ts", "dirty\n")
-    (locked / ".git" / "index.lock").write_text("stale\n", encoding="utf-8")
-    reset_worker_clone(locked, mirror, base_sha, BRANCH)
-    assert not (locked / ".git" / "index.lock").exists()
-    assert git(locked, "status", "--porcelain=v1", "-uall") == ""
-
-    sym_lock = locked / ".git" / "index.lock"
-    target = world.tmp / "victim.txt"
-    target.write_text("keep\n", encoding="utf-8")
-    sym_lock.symlink_to(target)
-    with pytest.raises(CloneError, match="symlink"):
-        reset_worker_clone(locked, mirror, base_sha, BRANCH)
-    assert target.read_text() == "keep\n"
+    clone_path = world.home / "work" / "run-locked"
+    write(clone_path, "locked/x", "x\n")
+    (clone_path / "locked").chmod(0)
+    try:
+        with pytest.raises(CloneError, match="cannot delete the old worker clone"):
+            reset_worker_clone(clone_path, mirror, base_sha, BRANCH)
+    finally:
+        (clone_path / "locked").chmod(0o755)
 
 
 def test_remote_branch_sha_and_sync_mirror_branch(world: World) -> None:

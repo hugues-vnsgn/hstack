@@ -1,3 +1,4 @@
+import re
 import shutil
 import subprocess
 import sys
@@ -213,6 +214,68 @@ def test_worker_profile_confines_a_stub_cli_to_its_clone_and_attempt_dirs() -> N
         assert code != 0 and out == ""
     finally:
         shutil.rmtree(root, ignore_errors=True)
+
+
+@pytest.mark.parametrize("cli", ["agy", "claude"])
+def test_a_live_worker_cannot_plant_a_command_in_any_git_folder(
+    tmp_path: Path, cli: DriverName
+) -> None:
+    """hStack runs Git in the clone after the worker, outside the sandbox. A filter, a hook or a
+    diff command in a Git folder would then run as the user."""
+    clone, tmp, home = (tmp_path / name for name in ("clone", "tmp", "home"))
+    for folder in (clone / "sub", tmp, home):
+        folder.mkdir(parents=True)
+    subprocess.run(["/usr/bin/git", "init", "-q", str(clone)], check=True)
+    subprocess.run(["/usr/bin/git", "init", "-q", str(tmp / "prepared")], check=True)
+    before = (clone / ".git" / "config").read_bytes()
+    programs = [Path("/bin") / name for name in ("bash", "cat", "ln", "mkdir", "mv", "rm")]
+    # /usr/bin/perl starts the perl of its version, such as perl5.34.
+    perls = Path("/usr/bin").glob("perl*")
+    programs += [path for path in perls if re.fullmatch(r"perl[0-9.]*", path.name)]
+    profile = tmp_path / "worker.sb"
+    profile.write_text(
+        build_worker_profile(
+            cli,
+            workspace_dir=clone,
+            tmp_dir=tmp,
+            home_dir=home,
+            binaries=tuple(programs),
+        ),
+        encoding="utf-8",
+    )
+    env = {"PATH": "/usr/bin:/bin", "TMPDIR": str(tmp)}
+
+    def run(script: str) -> tuple[int | None, str]:
+        done = run_sandboxed_command(("/bin/bash", "-c", script), clone, profile, env, 30)
+        return done.exit_code, done.stderr
+
+    assert run("cat .git/config") == (0, "")
+    for script in (
+        "echo x >> .git/config",
+        "echo x > .GIT/config",
+        "echo x > .git/info/attributes",
+        "echo x > .git/hooks/pre-commit",
+        "rm .git/config",
+        "mv .git old",
+        "mkdir sub/.git",
+        "mkdir sub/.Git",
+        "echo 'gitdir: ../planted' > sub/.git",
+        "mkdir planted && mv planted sub/.git",
+        "ln -s planted sub/.git",
+        "ln .git/config other && echo x >> other",
+        "mkdir -p $TMPDIR/nested/.git",
+        'mv "$PWD" $TMPDIR/moved',
+        # clonefileat(2) copies the folder with its .git in one call.
+        """perl -e '($from, $to) = ("$ENV{TMPDIR}/prepared", "copy");
+        syscall(462, -2, $from, -2, $to, 0) == 0 or die $!'""",
+    ):
+        code, err = run(script)
+        assert code != 0 and EPERM in err, script
+    assert (clone / ".git" / "config").read_bytes() == before
+    assert not (clone / "sub" / ".git").is_symlink() and not (clone / "sub" / ".git").exists()
+
+    for name in (".gitattributes", ".gitignore", "sub/x.git", "sub/.github"):
+        assert run(f"echo x > {name}") == (0, ""), name
 
 
 def test_a_live_read_only_workspace_refuses_every_write(tmp_path: Path) -> None:
