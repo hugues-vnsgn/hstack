@@ -1,0 +1,1874 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>hStack and the software factory: a guide for developers</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#23211d;--mut:#6a655b;--line:#dcd7cb;--card:#fff;--code:#f1eee6;--acc:#1f5f99}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1a18;--fg:#e8e4da;--mut:#a39d90;--line:#3a3731;--card:#24221f;--code:#2a2824;--acc:#8bbcec}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.62 ui-serif,Charter,Georgia,serif}
+a{color:var(--acc)}
+.wrap{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1280px;margin:0 auto}
+nav{position:sticky;top:0;height:100vh;overflow:auto;padding:28px 18px 40px;border-right:1px solid var(--line);font:14px/1.4 system-ui,sans-serif}
+nav a{display:block;color:var(--mut);text-decoration:none;padding:4px 8px;border-radius:5px}
+nav a.l1{color:var(--fg);font-weight:650;margin-top:16px}
+nav a:hover{background:var(--code);color:var(--fg)}
+main{padding:40px 48px 120px;min-width:0}
+main>*{max-width:780px}
+main>.tw,main>figure{max-width:none}
+h1,h2,h3,h4{font-family:system-ui,sans-serif;line-height:1.25}
+h1{font-size:31px;margin:72px 0 12px;padding-top:24px;border-top:3px solid var(--fg)}
+header h1{border:0;margin-top:0;padding:0;font-size:36px}
+h2{font-size:23px;margin:44px 0 10px}h3{font-size:18px;margin:32px 0 8px}h4{font-size:16.5px;margin:28px 0 6px}
+.lede{font-size:19px}.meta{color:var(--mut);font:14px/1.5 system-ui,sans-serif}
+code{font:.86em ui-monospace,Menlo,monospace;background:var(--code);padding:.12em .35em;border-radius:4px;overflow-wrap:anywhere}
+td code{overflow-wrap:break-word}
+pre{position:relative;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow:auto;line-height:1.5}
+pre code{background:none;padding:0;font-size:13.5px;overflow-wrap:normal}
+pre.wrapit code{white-space:pre-wrap}
+.copy{position:absolute;top:7px;right:7px;font:12px system-ui;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:5px;padding:3px 9px;cursor:pointer}
+.tw{overflow-x:auto;margin:16px 0}
+table{border-collapse:collapse;font:14.5px/1.5 system-ui,sans-serif;min-width:560px;max-width:1000px;width:100%}
+th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--line)}
+th{border-bottom:2px solid var(--mut)}
+blockquote{margin:18px 0;padding:10px 18px;border-left:4px solid #c98a1b;background:var(--card)}
+figure{margin:18px 0;padding:16px;background:#fff;color:#222;border:1px solid var(--line);border-radius:8px;overflow:auto}
+figure svg{display:block;height:auto;margin:0 auto}
+figure.big svg{min-width:760px}
+details{font:14px system-ui;margin-top:12px;color:#222}details pre{background:#f4f2ec;border-color:#ddd}
+.legend{display:flex;flex-wrap:wrap;gap:8px;font:14px system-ui}
+.k{padding:4px 12px;border-radius:5px;border:1px solid}
+.you{background:#fde7c2;border-color:#a86400;color:#2a1a00}.skill{background:#dbe9fb;border-color:#2b62a8;color:#0c2242}
+.fac{background:#d8f0dd;border-color:#2a7a3f;color:#0b2e16}.ext{background:#e9e6ee;border-color:#6b6280;color:#231d30}
+@media (max-width:900px){.wrap{display:block}nav{position:static;height:auto;border:0;border-bottom:1px solid var(--line)}main{padding:24px 18px 80px}}
+@media print{nav,.copy{display:none}.wrap{display:block}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Contents"><a class="l1" href="#part-1">Part 1. Overview and mental model</a>
+<a class="l2" href="#problem">The problem hStack solves</a>
+<a class="l2" href="#two-products">Two products in one repository</a>
+<a class="l2" href="#glossary">Words you need first</a>
+<a class="l2" href="#how-skills">How the skills work</a>
+<a class="l2" href="#how-factory">How the factory works</a>
+<a class="l2" href="#together">How the two parts work together</a>
+<a class="l2" href="#why">Why it is built this way</a>
+<a class="l2" href="#proven">How proven is it?</a>
+<a class="l1" href="#part-2">Part 2. Practical setup</a>
+<a class="l2" href="#shared">Shared setup</a>
+<a class="l2" href="#greenfield">Path A. A new project from scratch</a>
+<a class="l2" href="#brownfield">Path B. An existing project</a>
+<a class="l2" href="#team">Set it up for a team</a>
+<a class="l2" href="#pitfalls">Common setup problems</a>
+<a class="l1" href="#part-3">Part 3. Command and prompt playbook</a>
+<a class="l2" href="#commands">Command reference</a>
+<a class="l2" href="#prompts">Prompt templates</a>
+<a class="l2" href="#habits">Habits that work</a>
+<a class="l2" href="#mistakes">Mistakes to avoid</a>
+<a class="l1" href="#part-4">Part 4. Diagrams</a>
+<a class="l2" href="#d1">From idea to delivery</a>
+<a class="l2" href="#d2">From issue to closed issue</a>
+<a class="l1" href="#part-5">Part 5. Update, repair and limits</a>
+<a class="l2" href="#update">Update</a>
+<a class="l2" href="#blocked">When a run stops</a>
+<a class="l2" href="#privacy">What leaves your computer</a>
+<a class="l2" href="#hosts">What was seen on each host</a>
+<a class="l2" href="#limits">Known limits of the factory</a>
+<a class="l2" href="#next">Where to look next</a></nav>
+<main>
+<header>
+<h1>hStack and the software factory: a guide for developers</h1>
+<p class="lede">hStack makes a coding agent follow a fixed procedure and show proof. The software factory is a separate program that builds one small change, checks it, and waits for your approval before anything reaches GitHub.</p>
+<p class="meta">Updated 2026-12-25 for skills <code>v0.9.0</code> and factory <code>factory-v0.3.1</code>. Source: <a href="https://github.com/hugues-vnsgn/hstack">hugues-vnsgn/hstack</a>, MIT license.</p>
+<p>This guide is for developers who want to use hStack in their own projects. You need to know Git, pull requests and a terminal. You do not need to know hStack.</p>
+<ul>
+<li><strong>New here?</strong> Read <a href="#part-1">Part 1</a>, <a href="#install-skills">install the skills</a>, then send <a href="#p-basic">the first three prompts</a>. Leave the factory for later.</li>
+<li><strong>Want the factory?</strong> Follow <a href="#greenfield">Path A</a> once with the small example, then <a href="#brownfield">Path B</a> for your own project.</li>
+<li><strong>Something stopped?</strong> Go to <a href="#blocked">When a run stops</a>.</li>
+</ul>
+</header>
+<h1 id="part-1">Part 1. Overview and mental model</h1>
+<h2 id="problem">The problem hStack solves</h2>
+<p>A coding agent such as Claude Code writes code quickly. It is also quick to say "done". Three things go wrong often:</p>
+<ul>
+<li>It claims success from a build that passed, although nobody opened the changed screen.</li>
+<li>It skips a step it was told to do, and does not say so.</li>
+<li>It reviews its own work and approves it.</li>
+</ul>
+<p>hStack is a set of working methods for coding agents. It picks a written procedure that fits your task, has the agent follow it, and asks for evidence at the end. Evidence means something you can check, such as a failing test that now passes, a screenshot or a reviewed diff.</p>
+<h2 id="two-products">Two products in one repository</h2>
+<p>The repository ships two parts. They have separate version numbers and you can use the first without the second.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th>The skills</th>
+<th>The software factory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What it is</td>
+<td>67 instruction files and 2 agent definitions that a coding agent reads</td>
+<td>A Python program that installs the <code>hstack</code> command</td>
+</tr>
+<tr>
+<td>Where it lives</td>
+<td><code>plugin/</code></td>
+<td><code>factory/</code></td>
+</tr>
+<tr>
+<td>How you use it</td>
+<td>You type a slash command in a chat, such as <code>/hstack:hugues-mode</code></td>
+<td>You run <code>hstack run &lt;spec.md&gt;</code> in a terminal, or an agent runs it for you</td>
+</tr>
+<tr>
+<td>Good for</td>
+<td>Any task: questions, design, bugs, features, reviews, releases</td>
+<td>One small change to one repository</td>
+</tr>
+<tr>
+<td>Who enforces the rules</td>
+<td>The agent, by following the text</td>
+<td>The program. It runs every check itself. Only <code>override-verifier</code> skips the review, and agents are told never to run it</td>
+</tr>
+<tr>
+<td>Where it stops</td>
+<td>Where the procedure or you say</td>
+<td>At <code>VERIFIED</code>, before anything reaches GitHub</td>
+</tr>
+<tr>
+<td>Version in this guide</td>
+<td><code>v0.9.0</code></td>
+<td><code>factory-v0.3.1</code></td>
+</tr>
+<tr>
+<td>Works in</td>
+<td>Claude Code, Google Antigravity, Codex, Cursor. <a href="#hosts">What was seen on each</a></td>
+<td>macOS only, for real runs</td>
+</tr>
+</tbody>
+</table></div>
+<p>The row about enforcement explains why both exist. A skill is advice to an agent, and an agent can misread advice. The factory is code, so its checks run every time, in the same order.</p>
+<h2 id="glossary">Words you need first</h2>
+<p>In this guide, <strong>you</strong> are the person who approves things. The hStack docs call that person the owner.</p>
+<p><strong>For the skills</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Host</td>
+<td>The app that runs the coding agent, such as Claude Code or Codex.</td>
+</tr>
+<tr>
+<td>Skill</td>
+<td>A folder with a <code>SKILL.md</code> file that tells an agent how to do one kind of work.</td>
+</tr>
+<tr>
+<td><code>hugues-mode</code></td>
+<td>The main skill. It reads your request and picks a playbook.</td>
+</tr>
+<tr>
+<td>Playbook</td>
+<td>A numbered list of steps for one kind of task, such as Bug fix or Feature. There are 27, in <code>plugin/skills/hugues-mode/playbooks/</code>.</td>
+</tr>
+<tr>
+<td>Principle</td>
+<td>A one-rule skill, such as "prove it works". There are 24. You mostly use their names to correct an agent.</td>
+</tr>
+<tr>
+<td>Worker, or subagent</td>
+<td>A second agent that the main one starts for a single job, such as writing the fix or reviewing it.</td>
+</tr>
+<tr>
+<td>Role</td>
+<td>A job type, such as <code>bug-fix</code> or <code>interrogate reviewers</code>. <code>.hstack/models.md</code> in your project says which AI model does each role.</td>
+</tr>
+<tr>
+<td>Evidence store</td>
+<td>A folder outside your repository, by default <code>~/hstack-evidence/&lt;date&gt;-&lt;task&gt;/</code>. It holds the checklist, review verdicts and screenshots of a run.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>For the factory</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Work item</td>
+<td>One change you want made.</td>
+</tr>
+<tr>
+<td>Spec</td>
+<td>A Markdown file that describes one work item.</td>
+</tr>
+<tr>
+<td>Repo config</td>
+<td>A file at <code>~/.hstack/repos/&lt;repo_id&gt;.toml</code> that tells the factory how to build and check one repository.</td>
+</tr>
+<tr>
+<td>Run</td>
+<td>One attempt to take a work item from spec to pull request. It has an id.</td>
+</tr>
+<tr>
+<td>Control Plane</td>
+<td>The factory program itself. It starts the workers, runs the checks and records the result.</td>
+</tr>
+<tr>
+<td>Builder</td>
+<td>The AI that edits the code. It can read and edit files. It has no shell, so it cannot run a command.</td>
+</tr>
+<tr>
+<td>Verifier</td>
+<td>Another AI that reads the finished diff and answers <code>PASS</code> or <code>FAIL</code>.</td>
+</tr>
+<tr>
+<td>Diff Gate</td>
+<td>A check on which files the builder touched. It refuses lockfiles and paths you protected.</td>
+</tr>
+<tr>
+<td>Tier 1</td>
+<td>Your own test commands, run by the factory in a sandbox.</td>
+</tr>
+<tr>
+<td>Tier 3</td>
+<td>The verifier's review. The code has no Tier 2.</td>
+</tr>
+<tr>
+<td>Holdout set</td>
+<td>Tests that the builder never sees. This guide also calls them hidden tests.</td>
+</tr>
+<tr>
+<td>Reference patch</td>
+<td>A change that is known to be right. The factory uses it to prove that a holdout set can pass.</td>
+</tr>
+<tr>
+<td>Head SHA</td>
+<td>The id of the exact commit that passed the checks. You repeat it when you publish and merge, so nothing else can slip in.</td>
+</tr>
+<tr>
+<td>Ledger</td>
+<td>The factory's database, <code>~/.hstack/ledger.db</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A sandbox is a macOS feature that limits what a program can read, write and reach on the network.</p>
+<h2 id="how-skills">How the skills work</h2>
+<p>You type a task after <code>/hstack:hugues-mode</code>. The mode matches it to a playbook and copies the steps into a todo list.</p>
+<figure class="small"><svg xmlns="http://www.w3.org/2000/svg" id="dg-s1" class="mermaid mermaid-flowchart" viewBox="0 0 656 82" width="100%" role="img" aria-roledescription="flowchart" data-mermaid-version="13.0.0" style="max-width:656px;--_ff:var(--mermaid-fontFamily,system-ui,sans-serif);--_fs:var(--mermaid-fontSize,15px);--_mb:var(--mermaid-mainBkg,#eeeeee);--_nb:var(--mermaid-nodeBorder,#999999);--_nt:var(--mermaid-nodeTextColor,color(from color(from var(--_mb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.175)*1e9,1) 0 0 / 1) srgb calc(1 + -1*r) calc(1 + -1*r) calc(1 + -1*r)));--_sw:var(--mermaid-strokeWidth,1px);--_l:var(--mermaid-lineColor,#666666);--_ah:var(--mermaid-arrowheadColor,var(--_l))" font-family="var(--_ff)" font-size="var(--_fs)"><g class="edgePaths" fill="none" stroke="var(--_l)" stroke-width="var(--_sw)" stroke-linecap="round"><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_you_mode_0" data-ast="e:you&gt;mode"><path d="M188,41L231,41" fill="none"/><path class="marker" d="M238,41L230,45L230,37Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_mode_pb_0" data-ast="e:mode&gt;pb"><path d="M418,41L461,41" fill="none"/><path class="marker" d="M468,41L460,45L460,37Z" fill="var(--_ah)" stroke="none"/></g></g><g class="edgeLabels"/><g class="nodes" fill="var(--_nt)"><g class="node default" data-id="you" data-ast="n:you" transform="translate(98,41)"><rect x="-90" y="-33" width="180" height="66" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">You: fix the</tspan><tspan x="0" y="15">export bug</tspan></text></g><g class="node default" data-id="mode" data-ast="n:mode" transform="translate(328,41)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">hugues-mode</text></g><g class="node default" data-id="pb" data-ast="n:pb" transform="translate(558,41)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">Bug fix playbook</text></g></g></svg></figure>
+<p>The main agent stays in charge. It gives the code writing to a worker, then checks the result itself.</p>
+<figure class="small"><svg xmlns="http://www.w3.org/2000/svg" id="dg-s2" class="mermaid mermaid-flowchart" viewBox="0 0 196 662" width="100%" role="img" aria-roledescription="flowchart" data-mermaid-version="13.0.0" style="max-width:196px;--_ff:var(--mermaid-fontFamily,system-ui,sans-serif);--_fs:var(--mermaid-fontSize,15px);--_mb:var(--mermaid-mainBkg,#eeeeee);--_nb:var(--mermaid-nodeBorder,#999999);--_nt:var(--mermaid-nodeTextColor,color(from color(from var(--_mb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.175)*1e9,1) 0 0 / 1) srgb calc(1 + -1*r) calc(1 + -1*r) calc(1 + -1*r)));--_sw:var(--mermaid-strokeWidth,1px);--_l:var(--mermaid-lineColor,#666666);--_ah:var(--mermaid-arrowheadColor,var(--_l))" font-family="var(--_ff)" font-size="var(--_fs)"><g class="edgePaths" fill="none" stroke="var(--_l)" stroke-width="var(--_sw)" stroke-linecap="round"><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_you_mode_0" data-ast="e:you&gt;mode"><path d="M98,74L98,117" fill="none"/><path class="marker" d="M98,124L94,116L102,116Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_mode_pb_0" data-ast="e:mode&gt;pb"><path d="M98,172L98,215" fill="none"/><path class="marker" d="M98,222L94,214L102,214Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_pb_lead_0" data-ast="e:pb&gt;lead"><path d="M98,270L98,313" fill="none"/><path class="marker" d="M98,320L94,312L102,312Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_lead_w_0" data-ast="e:lead&gt;w"><path d="M98,404L98,447" fill="none"/><path class="marker" d="M98,454L94,446L102,446Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_w_lead2_0" data-ast="e:w&gt;lead2"><path d="M98,520L98,563" fill="none"/><path class="marker" d="M98,570L94,562L102,562Z" fill="var(--_ah)" stroke="none"/></g></g><g class="edgeLabels"/><g class="nodes" fill="var(--_nt)"><g class="node default" data-id="you" data-ast="n:you" transform="translate(98,41)"><rect x="-90" y="-33" width="180" height="66" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">You: fix the</tspan><tspan x="0" y="15">export bug</tspan></text></g><g class="node default" data-id="mode" data-ast="n:mode" transform="translate(98,148)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">hugues-mode</text></g><g class="node default" data-id="pb" data-ast="n:pb" transform="translate(98,246)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">Bug fix playbook</text></g><g class="node default" data-id="lead" data-ast="n:lead" transform="translate(98,362)"><rect x="-90" y="-42" width="180" height="84" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">Main agent</tspan><tspan x="0" y="6">reproduces the</tspan><tspan x="0" y="24">bug</tspan></text></g><g class="node default" data-id="w" data-ast="n:w" transform="translate(98,487)"><rect x="-90" y="-33" width="180" height="66" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">Worker writes</tspan><tspan x="0" y="15">the fix</tspan></text></g><g class="node default" data-id="lead2" data-ast="n:lead2" transform="translate(98,612)"><rect x="-90" y="-42" width="180" height="84" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">Main agent</tspan><tspan x="0" y="6">repeats the same</tspan><tspan x="0" y="24">check</tspan></text></g></g></svg></figure>
+<p>A change in behavior then gets one fresh reviewer, who wrote none of the code and runs the change. Three reviewers come only when you ask, or for a short list of cases such as code that charges money.</p>
+<p>Each step leaves a record. A step is marked done with a path or a commit, or skipped with a reason. When the run uses workers or ends in a pull request, <code>check_records.py</code> can refuse a step that was marked done without evidence. The script cannot tell whether the evidence is true.</p>
+<figure class="small"><svg xmlns="http://www.w3.org/2000/svg" id="dg-s3" class="mermaid mermaid-flowchart" viewBox="0 0 381 944" width="100%" role="img" aria-roledescription="flowchart" data-mermaid-version="13.0.0" style="max-width:381px;--_ff:var(--mermaid-fontFamily,system-ui,sans-serif);--_fs:var(--mermaid-fontSize,15px);--_mb:var(--mermaid-mainBkg,#eeeeee);--_nb:var(--mermaid-nodeBorder,#999999);--_nt:var(--mermaid-nodeTextColor,color(from color(from var(--_mb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.175)*1e9,1) 0 0 / 1) srgb calc(1 + -1*r) calc(1 + -1*r) calc(1 + -1*r)));--_sw:var(--mermaid-strokeWidth,1px);--_l:var(--mermaid-lineColor,#666666);--_ah:var(--mermaid-arrowheadColor,var(--_l))" font-family="var(--_ff)" font-size="var(--_fs)"><g class="edgePaths" fill="none" stroke="var(--_l)" stroke-width="var(--_sw)" stroke-linecap="round"><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_you_mode_0" data-ast="e:you&gt;mode"><path d="M201.75,74L201.75,117" fill="none"/><path class="marker" d="M201.75,124L197.75,116L205.75,116Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_mode_pb_0" data-ast="e:mode&gt;pb"><path d="M201.75,172L201.75,215" fill="none"/><path class="marker" d="M201.75,222L197.75,214L205.75,214Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_pb_lead_0" data-ast="e:pb&gt;lead"><path d="M201.75,270L201.75,313" fill="none"/><path class="marker" d="M201.75,320L197.75,312L205.75,312Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_lead_w_0" data-ast="e:lead&gt;w"><path d="M201.75,404L201.75,447" fill="none"/><path class="marker" d="M201.75,454L197.75,446L205.75,446Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_w_lead2_0" data-ast="e:w&gt;lead2"><path d="M201.75,520L201.75,563" fill="none"/><path class="marker" d="M201.75,570L197.75,562L205.75,562Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_lead2_rv_0" data-ast="e:lead2&gt;rv"><path d="M163.75,654L163.75,674A5,5 0 0,1 158.75,679L103,679A5,5 0 0,0 98,684L98,712.96" fill="none"/><path class="marker" d="M98,719.96L94,711.96L102,711.96Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_rv_rep_0" data-ast="e:rv&gt;rep"><path d="M98,785.96L98,844.93" fill="none"/><path class="marker" d="M98,851.93L94,843.93L102,843.93Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_lead2_ev_0" data-ast="e:lead2&gt;ev"><path d="M239.75,654L239.75,674A5,5 0 0,0 244.75,679L300.5,679A5,5 0 0,1 305.5,684L305.5,697" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M305.5,704L301.5,696L309.5,696Z" fill="var(--_ah)" stroke="none"/></g></g><g class="edgeLabels"/><g class="nodes" fill="var(--_nt)"><g class="node default" data-id="you" data-ast="n:you" transform="translate(201.75,41)"><rect x="-90" y="-33" width="180" height="66" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">You: fix the</tspan><tspan x="0" y="15">export bug</tspan></text></g><g class="node default" data-id="mode" data-ast="n:mode" transform="translate(201.75,148)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">hugues-mode</text></g><g class="node default" data-id="pb" data-ast="n:pb" transform="translate(201.75,246)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">Bug fix playbook</text></g><g class="node default" data-id="lead" data-ast="n:lead" transform="translate(201.75,362)"><rect x="-90" y="-42" width="180" height="84" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">Main agent</tspan><tspan x="0" y="6">reproduces the</tspan><tspan x="0" y="24">bug</tspan></text></g><g class="node default" data-id="w" data-ast="n:w" transform="translate(201.75,487)"><rect x="-90" y="-33" width="180" height="66" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">Worker writes</tspan><tspan x="0" y="15">the fix</tspan></text></g><g class="node default" data-id="lead2" data-ast="n:lead2" transform="translate(201.75,612)"><rect x="-90" y="-42" width="180" height="84" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">Main agent</tspan><tspan x="0" y="6">repeats the same</tspan><tspan x="0" y="24">check</tspan></text></g><g class="node default" data-id="rv" data-ast="n:rv" transform="translate(98,752.96)"><rect x="-90" y="-33" width="180" height="66" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">Fresh reviewer</tspan><tspan x="0" y="15">runs the change</tspan></text></g><g class="node default" data-id="rep" data-ast="n:rep" transform="translate(98,893.93)"><rect x="-90" y="-42" width="180" height="84" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">Reply with the</tspan><tspan x="0" y="6">failing, then</tspan><tspan x="0" y="24">passing output</tspan></text></g><g class="node default" data-id="ev" data-ast="n:ev" transform="translate(305.5,752.96)"><path d="M-67.5,-39.32A67.5,9.64 0 0,1 67.5,-39.32L67.5,39.32A67.5,9.64 0 0,1 -67.5,39.32Z" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><path d="M-67.5,-39.32A67.5,9.64 0 0,0 67.5,-39.32" stroke="var(--_nb)" stroke-width="var(--_sw)" fill="none"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-7.18">Evidence store:</tspan><tspan x="0" y="10.82">checklist.md,</tspan><tspan x="0" y="28.82">verdict-1.md</tspan></text></g></g></svg></figure>
+<p>Only <code>setup-hstack</code> can start on its own when an agent thinks it fits. You type the other 66, or a playbook reads them when a step needs them.</p>
+<h2 id="how-factory">How the factory works</h2>
+<p>You give the factory a spec. It copies your repository from GitHub into its own folder, and the builder edits that copy. Your own checkout is never edited.</p>
+<figure class="small"><svg xmlns="http://www.w3.org/2000/svg" id="dg-f1" class="mermaid mermaid-flowchart" viewBox="0 0 886 82" width="100%" role="img" aria-roledescription="flowchart" data-mermaid-version="13.0.0" style="max-width:886px;--_ff:var(--mermaid-fontFamily,system-ui,sans-serif);--_fs:var(--mermaid-fontSize,15px);--_mb:var(--mermaid-mainBkg,#eeeeee);--_nb:var(--mermaid-nodeBorder,#999999);--_nt:var(--mermaid-nodeTextColor,color(from color(from var(--_mb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.175)*1e9,1) 0 0 / 1) srgb calc(1 + -1*r) calc(1 + -1*r) calc(1 + -1*r)));--_sw:var(--mermaid-strokeWidth,1px);--_l:var(--mermaid-lineColor,#666666);--_ah:var(--mermaid-arrowheadColor,var(--_l))" font-family="var(--_ff)" font-size="var(--_fs)"><g class="edgePaths" fill="none" stroke="var(--_l)" stroke-width="var(--_sw)" stroke-linecap="round"><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_spec_run_0" data-ast="e:spec&gt;run"><path d="M188,41L231,41" fill="none"/><path class="marker" d="M238,41L230,45L230,37Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_run_b_0" data-ast="e:run&gt;b"><path d="M418,41L461,41" fill="none"/><path class="marker" d="M468,41L460,45L460,37Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_b_c_0" data-ast="e:b&gt;c"><path d="M648,41L691,41" fill="none"/><path class="marker" d="M698,41L690,45L690,37Z" fill="var(--_ah)" stroke="none"/></g></g><g class="edgeLabels"/><g class="nodes" fill="var(--_nt)"><g class="node default" data-id="spec" data-ast="n:spec" transform="translate(98,41)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">Spec file</text></g><g class="node default" data-id="run" data-ast="n:run" transform="translate(328,41)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">hstack run</text></g><g class="node default" data-id="b" data-ast="n:b" transform="translate(558,41)"><rect x="-90" y="-33" width="180" height="66" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">Builder edits a</tspan><tspan x="0" y="15">private clone</tspan></text></g><g class="node default" data-id="c" data-ast="n:c" transform="translate(788,41)"><rect x="-90" y="-33" width="180" height="66" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">Factory commits</tspan><tspan x="0" y="15">the change</tspan></text></g></g></svg></figure>
+<p>Then the checks run, cheapest first. The Diff Gate looks at which files changed, and at protected keys in <code>package.json</code>. If you name a formatter, it runs next. Tier 1 runs your tests. Any holdout sets run next. The verifier reads the diff last.</p>
+<figure class="small"><svg xmlns="http://www.w3.org/2000/svg" id="dg-f2" class="mermaid mermaid-flowchart" viewBox="0 0 196 884" width="100%" role="img" aria-roledescription="flowchart" data-mermaid-version="13.0.0" style="max-width:196px;--_ff:var(--mermaid-fontFamily,system-ui,sans-serif);--_fs:var(--mermaid-fontSize,15px);--_mb:var(--mermaid-mainBkg,#eeeeee);--_nb:var(--mermaid-nodeBorder,#999999);--_nt:var(--mermaid-nodeTextColor,color(from color(from var(--_mb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.175)*1e9,1) 0 0 / 1) srgb calc(1 + -1*r) calc(1 + -1*r) calc(1 + -1*r)));--_sw:var(--mermaid-strokeWidth,1px);--_l:var(--mermaid-lineColor,#666666);--_ah:var(--mermaid-arrowheadColor,var(--_l))" font-family="var(--_ff)" font-size="var(--_fs)"><g class="edgePaths" fill="none" stroke="var(--_l)" stroke-width="var(--_sw)" stroke-linecap="round"><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_spec_run_0" data-ast="e:spec&gt;run"><path d="M98,56L98,99" fill="none"/><path class="marker" d="M98,106L94,98L102,98Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_run_b_0" data-ast="e:run&gt;b"><path d="M98,154L98,197" fill="none"/><path class="marker" d="M98,204L94,196L102,196Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_b_c_0" data-ast="e:b&gt;c"><path d="M98,270L98,313" fill="none"/><path class="marker" d="M98,320L94,312L102,312Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_c_d_0" data-ast="e:c&gt;d"><path d="M98,386L98,429" fill="none"/><path class="marker" d="M98,436L94,428L102,428Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_d_t1_0" data-ast="e:d&gt;t1"><path d="M98,484L98,527" fill="none"/><path class="marker" d="M98,534L94,526L102,526Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_t1_h_0" data-ast="e:t1&gt;h"><path d="M98,582L98,625" fill="none"/><path class="marker" d="M98,632L94,624L102,624Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_h_t3_0" data-ast="e:h&gt;t3"><path d="M98,680L98,723" fill="none"/><path class="marker" d="M98,730L94,722L102,722Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_t3_v_0" data-ast="e:t3&gt;v"><path d="M98,778L98,821" fill="none"/><path class="marker" d="M98,828L94,820L102,820Z" fill="var(--_ah)" stroke="none"/></g></g><g class="edgeLabels"/><g class="nodes" fill="var(--_nt)"><g class="node default" data-id="spec" data-ast="n:spec" transform="translate(98,32)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">Spec file</text></g><g class="node default" data-id="run" data-ast="n:run" transform="translate(98,130)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">hstack run</text></g><g class="node default" data-id="b" data-ast="n:b" transform="translate(98,237)"><rect x="-90" y="-33" width="180" height="66" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">Builder edits a</tspan><tspan x="0" y="15">private clone</tspan></text></g><g class="node default" data-id="c" data-ast="n:c" transform="translate(98,353)"><rect x="-90" y="-33" width="180" height="66" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">Factory commits</tspan><tspan x="0" y="15">the change</tspan></text></g><g class="node default" data-id="d" data-ast="n:d" transform="translate(98,460)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">Diff Gate</text></g><g class="node default" data-id="t1" data-ast="n:t1" transform="translate(98,558)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">Tier 1: your tests</text></g><g class="node default" data-id="h" data-ast="n:h" transform="translate(98,656)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">Holdout sets</text></g><g class="node default" data-id="t3" data-ast="n:t3" transform="translate(98,754)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">Tier 3: verifier</text></g><g class="node default" data-id="v" data-ast="n:v" transform="translate(98,852)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">VERIFIED</text></g></g></svg></figure>
+<p>A red test or a <code>FAIL</code> sends the builder back with the error text. For a hidden test, the builder learns only that one failed. Each return is a fix round, and <code>max_fix_rounds</code> limits how many there are. After <code>VERIFIED</code> the factory waits. You approve the publish and the merge as two separate commands.</p>
+<figure class="small"><svg xmlns="http://www.w3.org/2000/svg" id="dg-f3" class="mermaid mermaid-flowchart" viewBox="0 0 419 1132" width="100%" role="img" aria-roledescription="flowchart" data-mermaid-version="13.0.0" style="max-width:419px;--_ff:var(--mermaid-fontFamily,system-ui,sans-serif);--_fs:var(--mermaid-fontSize,15px);--_mb:var(--mermaid-mainBkg,#eeeeee);--_nb:var(--mermaid-nodeBorder,#999999);--_nt:var(--mermaid-nodeTextColor,color(from color(from var(--_mb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.175)*1e9,1) 0 0 / 1) srgb calc(1 + -1*r) calc(1 + -1*r) calc(1 + -1*r)));--_sw:var(--mermaid-strokeWidth,1px);--_l:var(--mermaid-lineColor,#666666);--_ah:var(--mermaid-arrowheadColor,var(--_l));--_feb:var(--mermaid-flowchartEdgeLabelBackground,var(--_el));--_el:var(--mermaid-edgeLabelBackground,var(--_bg));--_bg:var(--mermaid-background,#ffffff);--_fel:var(--mermaid-flowchartEdgeLabelColor,color(from color(from var(--_feb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.175)*1e9,1) 0 0 / 1) srgb calc(1 + -1*r) calc(1 + -1*r) calc(1 + -1*r)))" font-family="var(--_ff)" font-size="var(--_fs)"><g class="edgePaths" fill="none" stroke="var(--_l)" stroke-width="var(--_sw)" stroke-linecap="round"><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_spec_run_0" data-ast="e:spec&gt;run"><path d="M300.79,56L300.79,99" fill="none"/><path class="marker" d="M300.79,106L296.79,98L304.79,98Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_run_b_0" data-ast="e:run&gt;b"><path d="M300.79,154L300.79,197" fill="none"/><path class="marker" d="M300.79,204L296.79,196L304.79,196Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_b_c_0" data-ast="e:b&gt;c"><path d="M244.54,270L244.54,283A5,5 0 0,1 239.54,288L103,288A5,5 0 0,0 98,293L98,313" fill="none"/><path class="marker" d="M98,320L94,312L102,312Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_c_d_0" data-ast="e:c&gt;d"><path d="M98,386L98,429" fill="none"/><path class="marker" d="M98,436L94,428L102,428Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_d_t1_0" data-ast="e:d&gt;t1"><path d="M98,484L98,527" fill="none"/><path class="marker" d="M98,534L94,526L102,526Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_t1_h_0" data-ast="e:t1&gt;h"><path d="M170.14,582L170.14,625" fill="none"/><path class="marker" d="M170.14,632L166.14,624L174.14,624Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_h_t3_0" data-ast="e:h&gt;t3"><path d="M232.64,680L232.64,723" fill="none"/><path class="marker" d="M232.64,730L228.64,722L236.64,722Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_t3_v_0" data-ast="e:t3&gt;v"><path d="M295.14,778L295.14,821" fill="none"/><path class="marker" d="M295.14,828L291.14,820L299.14,820Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_t1_b_0" data-ast="e:t1&gt;b"><path d="M242.29,534L242.29,307A5,5 0 0,1 247.29,302L255.54,302A5,5 0 0,0 260.54,297L260.54,277" fill="none"/><path class="marker" d="M260.54,270L264.54,278L256.54,278Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_h_b_0" data-ast="e:h&gt;b"><path d="M308.79,632L308.79,277" fill="none"/><path class="marker" d="M308.79,270L312.79,278L304.79,278Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_t3_b_0" data-ast="e:t3&gt;b"><path d="M357.64,730L357.64,277" fill="none"/><path class="marker" d="M357.64,270L361.64,278L353.64,278Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_v_pr_0" data-ast="e:v&gt;pr"><path d="M295.14,876L295.14,945" fill="none"/><path class="marker" d="M295.14,952L291.14,944L299.14,944Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_pr_m_0" data-ast="e:pr&gt;m"><path d="M295.14,1000L295.14,1069" fill="none"/><path class="marker" d="M295.14,1076L291.14,1068L299.14,1068Z" fill="var(--_ah)" stroke="none"/></g></g><g class="edgeLabels"><g class="edgeLabel" data-id="L_t1_b_0"><rect x="223" y="447" width="38.57" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="242.29" y="466" text-anchor="middle">red</text></g><g class="edgeLabel" data-id="L_h_b_0"><rect x="289.5" y="447" width="38.57" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="308.79" y="466" text-anchor="middle">red</text></g><g class="edgeLabel" data-id="L_t3_b_0"><rect x="334.76" y="545" width="45.77" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="357.64" y="564" text-anchor="middle">FAIL</text></g><g class="edgeLabel" data-id="L_v_pr_0"><rect x="221.11" y="897.5" width="148.07" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="295.14" y="916.5" text-anchor="middle">you: hstack publish</text></g><g class="edgeLabel" data-id="L_pr_m_0"><rect x="224.11" y="1021.5" width="142.06" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="295.14" y="1040.5" text-anchor="middle">you: hstack merge</text></g></g><g class="nodes" fill="var(--_nt)"><g class="node default" data-id="spec" data-ast="n:spec" transform="translate(300.79,32)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">Spec file</text></g><g class="node default" data-id="run" data-ast="n:run" transform="translate(300.79,130)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">hstack run</text></g><g class="node default" data-id="b" data-ast="n:b" transform="translate(300.79,237)"><rect x="-90" y="-33" width="180" height="66" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">Builder edits a</tspan><tspan x="0" y="15">private clone</tspan></text></g><g class="node default" data-id="c" data-ast="n:c" transform="translate(98,353)"><rect x="-90" y="-33" width="180" height="66" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">Factory commits</tspan><tspan x="0" y="15">the change</tspan></text></g><g class="node default" data-id="d" data-ast="n:d" transform="translate(98,460)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">Diff Gate</text></g><g class="node default" data-id="t1" data-ast="n:t1" transform="translate(170.14,558)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">Tier 1: your tests</text></g><g class="node default" data-id="h" data-ast="n:h" transform="translate(232.64,656)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">Holdout sets</text></g><g class="node default" data-id="t3" data-ast="n:t3" transform="translate(295.14,754)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">Tier 3: verifier</text></g><g class="node default" data-id="v" data-ast="n:v" transform="translate(295.14,852)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">VERIFIED</text></g><g class="node default" data-id="pr" data-ast="n:pr" transform="translate(295.14,976)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">PR_OPENED</text></g><g class="node default" data-id="m" data-ast="n:m" transform="translate(295.14,1100)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">MERGED</text></g></g></svg></figure>
+<p>Two things end a run without a fix round:</p>
+<ul>
+<li>The builder broke a Diff Gate rule.</li>
+<li>Your own tests are red on the unchanged code. The factory checks that only after a test fails on the builder's change.</li>
+</ul>
+<h2 id="together">How the two parts work together</h2>
+<p>The <strong>Factory run</strong> playbook in <code>hugues-mode</code> joins them. A chat agent does the thinking around the factory, and the factory does the building and checking.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Job</th>
+<th>Who does it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Decide whether the task fits</td>
+<td>The chat agent, in <code>hugues-mode</code></td>
+</tr>
+<tr>
+<td>Write the spec</td>
+<td>The chat agent, or <code>hstack ingest gh</code> from a GitHub issue</td>
+</tr>
+<tr>
+<td>Write or change the repo config and the hidden tests</td>
+<td>The chat agent proposes. You approve each write</td>
+</tr>
+<tr>
+<td>Edit the code</td>
+<td>The factory's builder</td>
+</tr>
+<tr>
+<td>Commit, test, review the diff</td>
+<td>The factory</td>
+</tr>
+<tr>
+<td>Run the finished change the way a user would</td>
+<td>A fresh reviewer agent that the chat starts</td>
+</tr>
+<tr>
+<td>Publish and merge</td>
+<td>The chat agent runs the command after you approve each one</td>
+</tr>
+<tr>
+<td>Move the hidden tests into the repository after the merge</td>
+<td>The chat agent opens a normal pull request after you approve it. You merge it</td>
+</tr>
+<tr>
+<td>Override a missing review</td>
+<td>Only you. An agent must never type <code>hstack override-verifier</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>hugues-mode</code> sends a task to the factory when all three of these are true:</p>
+<ol>
+<li>It is one change that can land alone.</li>
+<li>A builder with no shell can make it. No install, code generator, migration tool or lockfile change is needed.</li>
+<li><code>~/.hstack/repos/&lt;repo_id&gt;.toml</code> exists for the repository.</li>
+</ol>
+<p>Everything else goes through the ordinary playbooks.</p>
+<p>An agent must not push to a factory pull request. If its head commit changes, <code>hstack merge</code> moves the run to <code>BLOCKED_PR_DRIFTED</code> and refuses it, because the checks covered a different commit.</p>
+<h2 id="why">Why it is built this way</h2>
+<p>The linked pull requests and issues hold the reasons in full.</p>
+<ul>
+<li><strong>Hidden tests.</strong> "A builder that can see every test can fit its code to those tests" (<a href="https://github.com/hugues-vnsgn/hstack/pull/235">PR #235</a>).</li>
+<li><strong>Reference patches.</strong> A hidden test can be wrong, and the builder cannot report that, because it never sees the test. So the factory first proves that a right change can pass (<a href="https://github.com/hugues-vnsgn/hstack/pull/347">PR #347</a>).</li>
+<li><strong>Two AI vendors.</strong> By default the builder and the verifier must come from different vendors. In an exam, a Claude reviewer missed 6 of 19 bad changes (<a href="https://github.com/hugues-vnsgn/hstack/issues/269">issue #269</a>). That is why a <code>PASS</code> from the builder's own vendor counts as advice only (<a href="https://github.com/hugues-vnsgn/hstack/pull/296">PR #296</a>).</li>
+<li><strong>The base is tested only when needed.</strong> Testing the unchanged code first took 5.0 of 12.0 minutes on average over 10 runs, and it was green each time (<a href="https://github.com/hugues-vnsgn/hstack/pull/302">PR #302</a>).</li>
+<li><strong>Approvals tied to a commit.</strong> You repeat the head SHA when you publish and when you merge. A commit that nobody checked cannot slip in.</li>
+</ul>
+<h2 id="proven">How proven is it?</h2>
+<p>Know this before you rely on it. The numbers come from the project's own issues.</p>
+<ul>
+<li><strong>The effect of the skills is unproven.</strong> Two tasks were done with and without hStack. The first runs with hStack scored lower on the hidden tests of both. After changes that cut the cost, one task was equal and the other was still lower (<a href="https://github.com/hugues-vnsgn/hstack/issues/267">issue #267</a>). Two tasks show a direction and no more.</li>
+<li><strong>The factory has delivered real changes.</strong> In three days, 42 items were merged in one private backend. They took 47 runs and cost $105.50 in the factory. That sum leaves out the specs, the hidden tests and the separate reviews. Four needed a fix after the merge (<a href="https://github.com/hugues-vnsgn/hstack/issues/268">issue #268</a>).</li>
+<li><strong><code>VERIFIED</code> alone is not enough to merge on.</strong> One of those runs reached <code>VERIFIED</code> with a secret in a log. A separate reviewer who ran the code found it.</li>
+<li><strong>Independent review and running the app find real bugs.</strong> One iOS screen passed review and then crashed on every launch (<a href="https://github.com/hugues-vnsgn/hstack/issues/260">issue #260</a>).</li>
+</ul>
+<p>So start both parts on small work, read the evidence yourself, and use the factory in a repository with good tests.</p>
+<h1 id="part-2">Part 2. Practical setup</h1>
+<p>Do the shared setup once per computer. Then follow <a href="#greenfield">Path A</a> for a new project or <a href="#brownfield">Path B</a> for an existing one. If several people work on the project, read <a href="#team">Set it up for a team</a> too.</p>
+<p><strong>Observed</strong> marks a result that was seen on macOS on 2026-12-25 with the versions in this guide. Other expected results come from the source code.</p>
+<h2 id="shared">Shared setup</h2>
+<h3 id="install-skills">1. Install the skills</h3>
+<p>You need a host. These commands are for Claude Code:</p>
+<pre><code class="language-sh">claude plugin marketplace add hugues-vnsgn/hstack#v0.9.0
+claude plugin install hstack@hstack
+</code></pre>
+<p>Restart Claude Code and open a new session.</p>
+<p><strong>Sign of success.</strong> <code>claude plugin list</code> shows this. Observed.</p>
+<pre><code class="language-text">❯ hstack@hstack
+  Version: 0.9.0
+  Scope: user
+  Status: ✔ enabled
+</code></pre>
+<p>Then type <code>/hstack:hugues-help which skill reviews a branch?</code> in a session. It should answer and not start any work.</p>
+<p>Keep the <code>#v0.9.0</code>. Without it the host follows <code>main</code>, which holds changes that no release has checked.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Other host</th>
+<th>Install</th>
+<th>You type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Codex</td>
+<td><code>codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.9.0</code>, then <code>codex plugin add hstack@hstack</code></td>
+<td><code>$hstack:hugues-mode</code></td>
+</tr>
+<tr>
+<td>Google Antigravity</td>
+<td><code>agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.9.0/plugin</code></td>
+<td><code>/hugues-mode</code></td>
+</tr>
+<tr>
+<td>Cursor</td>
+<td>Install it for Claude Code, then reload the Cursor window</td>
+<td><code>/hugues-mode</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="#hosts">What was seen on each host</a> says how well each one is tested. If you already have an older hStack, follow <a href="#update">Update</a> instead.</p>
+<h3 id="install-factory">2. Install the factory</h3>
+<p>Skip this step if you only want the skills. The factory needs all of these:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Check it with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>macOS</td>
+<td><code>ls /usr/bin/sandbox-exec</code></td>
+</tr>
+<tr>
+<td>Python 3.13 or newer, and <code>uv</code></td>
+<td><code>python3 --version</code>, <code>uv --version</code></td>
+</tr>
+<tr>
+<td>GitHub's CLI, version 2.50.0 or newer, logged in</td>
+<td><code>gh --version</code>, <code>gh auth status</code></td>
+</tr>
+<tr>
+<td>An AI command line tool, logged in: <code>claude</code>, <code>agy</code> or both</td>
+<td>Open it once and see that it answers a question</td>
+</tr>
+</tbody>
+</table></div>
+<p>To have two vendors, you need <code>agy</code>, which runs the Gemini models. With <code>claude</code> alone you can still work, but every review is advice only.</p>
+<pre><code class="language-sh">uv tool install &quot;git+https://github.com/hugues-vnsgn/hstack@factory-v0.3.1&quot;
+</code></pre>
+<p><strong>Sign of success.</strong> <code>hstack --version</code> prints <code>hstack 0.3.1</code>. Observed.</p>
+<p>If the shell cannot find <code>hstack</code>, run <code>uv tool update-shell</code> and open a new terminal.</p>
+<h3 id="models">3. Choose the AI models for the skills</h3>
+<p>In your project, type:</p>
+<pre><code class="language-text">/hstack:setup-hstack
+</code></pre>
+<p>It finds the models you can use, asks for a reasoning budget of <code>large</code>, <code>medium</code> or <code>small</code>, shows every role and waits for your answer. <code>large</code> matches the defaults. A smaller budget costs less. The defaults run Claude Opus 5.6 for most roles, and mix Claude and Gemini models in review panels.</p>
+<p><strong>Sign of success.</strong> The file <code>.hstack/models.md</code> exists in your project and has a <code># defaults: 5</code> line. This step is optional. Without the file, every role uses its default.</p>
+<p>The factory does not read this file. Its models are in the repo config.</p>
+<h2 id="greenfield">Path A. A new project from scratch</h2>
+<p>You will build a tiny Python program named <code>hello-factory</code> and send one change through the factory. Steps 1 to 6 were observed, with a local copy in place of GitHub. Steps 7 to 9 show what the code prints, not a captured run.</p>
+<h3 id="a1">Step 1. Create the first files</h3>
+<p>The factory cannot start from an empty folder. It fetches a starting commit from GitHub and runs your tests, so you need one commit, one test and one CI check first.</p>
+<pre><code class="language-text">hello-factory/
+├── .gitignore
+├── greet.py
+├── tests/
+│   └── test_greet.py
+└── .github/
+    └── workflows/
+        └── test.yml
+</code></pre>
+<p><code>.gitignore</code></p>
+<pre><code class="language-text">__pycache__/
+</code></pre>
+<p><code>greet.py</code></p>
+<pre><code class="language-python">import sys
+
+
+def greet(name: str) -&gt; str:
+    return f&quot;Hello, {name}!&quot;
+
+
+if __name__ == &quot;__main__&quot;:
+    print(greet(sys.argv[1]))
+</code></pre>
+<p><code>tests/test_greet.py</code></p>
+<pre><code class="language-python">import unittest
+
+from greet import greet
+
+
+class GreetTest(unittest.TestCase):
+    def test_says_hello(self) -&gt; None:
+        self.assertEqual(greet(&quot;Ada&quot;), &quot;Hello, Ada!&quot;)
+</code></pre>
+<p><code>.github/workflows/test.yml</code></p>
+<pre><code class="language-yaml">name: test
+on: [pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: &quot;3.13&quot;
+      - run: python3 -m unittest discover -s tests
+</code></pre>
+<blockquote>
+<p><strong>Do not skip the CI file.</strong> <code>hstack merge</code> refuses a pull request that has no checks. A project without CI can publish a run but cannot merge it through the factory. A commit status from a CI on your own computer counts as a check.</p>
+</blockquote>
+<p><strong>Sign of success.</strong> <code>python3 -m unittest discover -s tests</code> ends with <code>OK</code>.</p>
+<h3 id="a2">Step 2. Put it on GitHub</h3>
+<pre><code class="language-sh">git init -b main
+git add .
+git commit -m &quot;Start hello-factory&quot;
+gh repo create hello-factory --private --source . --push
+</code></pre>
+<p><strong>Sign of success.</strong> <code>git remote get-url origin</code> prints a GitHub address in one of these two forms. The factory refuses any other.</p>
+<pre><code class="language-text">https://github.com/&lt;owner&gt;/hello-factory.git
+git@github.com:&lt;owner&gt;/hello-factory.git
+</code></pre>
+<h3 id="a3">Step 3. Do your first task with the skills</h3>
+<p>Before you add the factory, try the skills alone:</p>
+<pre><code class="language-text">/hstack:hugues-mode add a --shout flag to greet.py that prints the greeting in capitals. the output without the flag stays the same. show me both commands and their output. don't push anything.
+</code></pre>
+<p><strong>Sign of success.</strong> The todo list starts with the steps of the Feature playbook. The reply contains real command output, not only "tests pass".</p>
+<p>If you want to use the same change for the factory in step 6, discard this one first.</p>
+<h3 id="a4">Step 4. Write the repo config</h3>
+<p>The factory keeps its files outside your project, in <code>~/.hstack/</code>. Nothing has to be added to your repository.</p>
+<pre><code class="language-sh">mkdir -p ~/.hstack/repos ~/.hstack/specs/hello-factory
+</code></pre>
+<p>Save this as <code>~/.hstack/repos/hello-factory.toml</code>. The file name must match <code>repo_id</code>. Replace the path and the GitHub login.</p>
+<pre><code class="language-toml">repo_id = &quot;hello-factory&quot;
+repo_path = &quot;/Users/&lt;you&gt;/code/hello-factory&quot;
+default_base_branch = &quot;main&quot;
+forge_account = &quot;&lt;your GitHub login&gt;&quot;
+toolchain_path = &quot;/opt/homebrew/bin&quot;
+
+[drivers]
+builder_driver = &quot;claude&quot;
+builder_model = &quot;claude-opus-5-6&quot;
+builder_effort = &quot;high&quot;
+verifier_driver = &quot;agy&quot;
+verifier_model = &quot;gemini-4-neon&quot;
+verifier_effort = &quot;high&quot;
+
+[budgets]
+max_fix_rounds = 2
+max_builder_turns = 30
+max_builder_budget_usd = 5.0
+max_worker_timeout_s = 600
+
+[setup]
+deps_cache_dir = &quot;~/.hstack/deps-cache/hello-factory&quot;
+lockfiles = []
+install_commands = []
+
+[verification]
+tier1_commands = [[&quot;python3&quot;, &quot;-m&quot;, &quot;unittest&quot;, &quot;discover&quot;, &quot;-s&quot;, &quot;tests&quot;]]
+protected_paths = [&quot;.github/**&quot;]
+protected_existing_paths = [&quot;tests/**&quot;]
+protected_package_json_keys = []
+sandbox_allow = []
+</code></pre>
+<p>Every key above is required, even when its list is empty. An unknown key is an error, so a typing mistake shows up at once.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>What it decides</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>toolchain_path</code></td>
+<td>The folder that holds your tools, such as <code>python3</code> or <code>npm</code>. It goes first on the <code>PATH</code>.</td>
+</tr>
+<tr>
+<td><code>[drivers]</code></td>
+<td>Which AI builds and which one reviews. <code>claude</code> runs <code>claude-*</code> models. <code>agy</code> runs <code>gemini-*</code> and <code>claude-*</code>.</td>
+</tr>
+<tr>
+<td><code>max_fix_rounds</code></td>
+<td>How often the builder may try again after a red check.</td>
+</tr>
+<tr>
+<td><code>max_builder_turns</code>, <code>max_builder_budget_usd</code></td>
+<td>Limits for a <code>claude</code> builder. They have no effect on an <code>agy</code> builder, which only obeys the time limit.</td>
+</tr>
+<tr>
+<td><code>lockfiles</code>, <code>install_commands</code></td>
+<td>How to install dependencies. This example has none.</td>
+</tr>
+<tr>
+<td><code>tier1_commands</code></td>
+<td>Your tests, linters and type checks. Every change must pass them. Each command is a list of words, not one string.</td>
+</tr>
+<tr>
+<td><code>protected_paths</code></td>
+<td>Files that the builder may not touch.</td>
+</tr>
+<tr>
+<td><code>protected_existing_paths</code></td>
+<td>Files that the builder may add but not change or delete. Here it can add a test but not weaken one.</td>
+</tr>
+<tr>
+<td><code>sandbox_allow</code></td>
+<td>Extra permissions for your tests, such as <code>localhost</code>. Start with none.</td>
+</tr>
+</tbody>
+</table></div>
+<p>If you only have Claude, set <code>verifier_driver = "claude"</code>, <code>verifier_model = "claude-opus-5-6"</code> and <code>verifier_effort = "xhigh"</code>, and add <code>allow_same_vendor_verifier = true</code> under <code>[drivers]</code>. Then read each diff yourself, because a <code>PASS</code> from the builder's vendor is advice only.</p>
+<h3 id="a5">Step 5. Ask the doctor</h3>
+<pre><code class="language-sh">hstack doctor --repo hello-factory
+</code></pre>
+<p><strong>Sign of success.</strong> Every line starts with <code>PASS</code>. Observed with this config:</p>
+<pre><code class="language-text">PASS  repo:hello-factory            /Users/&lt;you&gt;/code/hello-factory
+PASS  claude                        2.1.357 (Claude Code)
+PASS  agy                           1.6.4
+PASS  agy_quota:gemini-4-neon-high  ok
+PASS  forge:&lt;your GitHub login&gt;     token readable
+PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile
+PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1
+doctor: PASS
+</code></pre>
+<p>The doctor misses some faults. It does not check these:</p>
+<ul>
+<li>your tests, and the <code>origin</code> address</li>
+<li>the <code>claude</code> login. It checks only the version</li>
+<li>the version of <code>gh</code></li>
+<li>whether <code>agy</code> offers the model. It passed a config that asked <code>agy</code> for <code>claude-opus-5-6</code>, which <code>agy models</code> did not list. Use the <code>claude</code> driver for Opus 5.6</li>
+</ul>
+<h3 id="a6">Step 6. Write the spec and a hidden test</h3>
+<p>Save this as <code>~/.hstack/specs/hello-factory/wi-001-shout.md</code>.</p>
+<pre><code class="language-markdown">---
+id: wi-001-shout
+repo: hello-factory
+title: Greet in capitals when asked to shout
+holdouts: [shout]
+---
+
+`greet(name, shout=True)` returns the greeting in capital letters.
+`greet(name)` keeps its current result.
+</code></pre>
+<p>The spec has to name each case that matters. For a server, say what happens when two requests arrive at the same moment, because neither the builder nor the verifier is likely to add that.</p>
+<p>Now add the hidden test. It lives in the factory's folder, not in the project, so the builder cannot read it.</p>
+<pre><code class="language-sh">mkdir -p ~/.hstack/holdouts/hello-factory/shout/files/tests/hidden
+</code></pre>
+<pre><code class="language-text">~/.hstack/holdouts/hello-factory/shout/
+├── holdout.toml
+├── reference.patch
+└── files/
+    └── tests/
+        └── hidden/
+            └── test_shout.py
+</code></pre>
+<p><code>holdout.toml</code></p>
+<pre><code class="language-toml">files = [&quot;tests/hidden/test_shout.py&quot;]
+commands = [[&quot;python3&quot;, &quot;-m&quot;, &quot;unittest&quot;, &quot;discover&quot;, &quot;-s&quot;, &quot;tests/hidden&quot;]]
+</code></pre>
+<p><code>test_shout.py</code></p>
+<pre><code class="language-python">import unittest
+
+from greet import greet
+
+
+class ShoutTest(unittest.TestCase):
+    def test_shout_is_upper_case(self) -&gt; None:
+        self.assertEqual(greet(&quot;Ada&quot;, shout=True), &quot;HELLO, ADA!&quot;)
+</code></pre>
+<p>Now prove that the test is right. It must fail on today's code and pass with a correct change. You give the factory that change as <code>reference.patch</code>. Write it in a scratch clone:</p>
+<pre><code class="language-sh">git clone ~/code/hello-factory /tmp/hello-check
+cd /tmp/hello-check
+</code></pre>
+<p>In <code>/tmp/hello-check/greet.py</code>, replace the function with this one:</p>
+<pre><code class="language-python">def greet(name: str, shout: bool = False) -&gt; str:
+    text = f&quot;Hello, {name}!&quot;
+    return text.upper() if shout else text
+</code></pre>
+<p>Save the patch and check the set:</p>
+<pre><code class="language-sh">git diff &gt; ~/.hstack/holdouts/hello-factory/shout/reference.patch
+hstack check-holdout hello-factory shout
+</code></pre>
+<p><strong>Sign of success.</strong> Observed:</p>
+<pre><code class="language-text">base: red
+reference: green
+</code></pre>
+<p><code>hstack run</code> does the same check and stops before the builder starts if the set fails it. For real work, let somebody else write a second patch, <code>reference-2.patch</code>, from the spec alone. A test and a patch by one author can share a mistake.</p>
+<p>The folder may hold only these files. Never run the test inside <code>files/</code>, because Python would leave a <code>__pycache__</code> folder there and the factory would refuse the set.</p>
+<p>The title and the first paragraph of the spec end up in the pull request. Do not put a private path such as <code>/Users/&lt;you&gt;/...</code> there. The factory refuses it.</p>
+<h3 id="a7">Step 7. Run it</h3>
+<pre><code class="language-sh">hstack run ~/.hstack/specs/hello-factory/wi-001-shout.md
+</code></pre>
+<p>This spends AI quota and takes minutes. In a second terminal, <code>hstack status --watch</code> shows the live state.</p>
+<p><strong>Sign of success.</strong> The output has these lines, among others:</p>
+<pre><code class="language-text">run         &lt;run_id&gt;
+state       VERIFIED
+review      cross-vendor
+head_sha    &lt;40 characters&gt;
+pr draft    Greet in capitals when asked to shout
+next        hstack publish &lt;run_id&gt; --sha &lt;head_sha&gt;
+</code></pre>
+<p>When a step remains and nothing is running, <code>next</code> names it. If the state starts with <code>BLOCKED_</code> or <code>FAILED_</code>, read the <code>blocker</code> line first, then <a href="#blocked">When a run stops</a>.</p>
+<h3 id="a8">Step 8. Look, publish, merge</h3>
+<p>Look at the change and run it before you publish. <code>VERIFIED</code> means that your tests, the hidden tests and the verifier passed. It does not mean that anybody used the change. The factory's private clone is at <code>~/.hstack/work/&lt;run_id&gt;</code>. Read it, but do not edit it. <code>&lt;base_sha&gt;</code> is on the <code>base</code> line of <code>hstack status &lt;run_id&gt;</code>. Compare against it, because fix rounds add more than one commit.</p>
+<pre><code class="language-sh">git -C ~/.hstack/work/&lt;run_id&gt; diff &lt;base_sha&gt; &lt;head_sha&gt;
+git clone ~/.hstack/work/&lt;run_id&gt; /tmp/hello-review
+cd /tmp/hello-review
+git checkout &lt;head_sha&gt;
+python3 -c 'from greet import greet; print(greet(&quot;Ada&quot;, shout=True)); print(greet(&quot;Ada&quot;))'
+</code></pre>
+<p>It must print <code>HELLO, ADA!</code> and then <code>Hello, Ada!</code>. Then publish:</p>
+<pre><code class="language-sh">hstack publish &lt;run_id&gt; --sha &lt;head_sha&gt;
+</code></pre>
+<p><strong>Sign of success.</strong> <code>publish</code> prints <code>opened PR #&lt;n&gt;</code>. Wait until its CI check is green, then merge:</p>
+<pre><code class="language-sh">hstack merge &lt;run_id&gt; --sha &lt;head_sha&gt;
+</code></pre>
+<p><strong>Sign of success.</strong> <code>merge</code> prints <code>merged PR #&lt;n&gt;</code>, and <code>hstack status &lt;run_id&gt;</code> shows <code>MERGED</code>.</p>
+<p>If you decide not to publish, run <code>hstack close &lt;run_id&gt; --reason "&lt;why&gt;"</code>.</p>
+<h3 id="a9">Step 9. Keep the hidden test</h3>
+<p>After the merge, nothing runs the hidden test any more. Move it into the project as a normal test, on a new branch:</p>
+<pre><code class="language-sh">cd ~/code/hello-factory
+git switch main
+git pull
+git switch -c keep-shout-test
+cp -nv ~/.hstack/holdouts/hello-factory/shout/files/tests/hidden/test_shout.py tests/
+python3 -m unittest discover -s tests
+</code></pre>
+<p><strong>Sign of success.</strong> The output says <code>Ran</code> with one test more than before, and <code>OK</code>. Then open a normal pull request.</p>
+<p>The file goes into <code>tests/</code>, not <code>tests/hidden/</code>. This command does not look in a subfolder without an <code>__init__.py</code>, so a test there would never run. Wait with this step while another spec still lists the set, because a run is blocked when the repository already holds its hidden files.</p>
+<h3 id="where">What is where now</h3>
+<pre><code class="language-text">~/.hstack/
+├── repos/hello-factory.toml           you write it
+├── specs/hello-factory/*.md           you or `hstack ingest gh` write them
+├── holdouts/hello-factory/shout/      you write it
+├── ledger.db                          factory only: the record of every run
+├── runs/&lt;run_id&gt;/                     factory only: briefs, logs, pr-draft.json
+├── work/&lt;run_id&gt;/                     factory only: the private clone
+├── mirrors/, deps-cache/, locks/      factory only
+</code></pre>
+<h2 id="brownfield">Path B. An existing project</h2>
+<p>Do this in two stages. The skills change almost nothing in your repository, so begin there. Add the factory after the skills work for you.</p>
+<h3 id="b1">Stage 1. Add the skills</h3>
+<p><strong>1. Start with a question that cannot change anything.</strong></p>
+<pre><code class="language-text">/hstack:hugues-mode explain how &lt;feature&gt; works and where its tests are. don't change any code.
+</code></pre>
+<p><em>Sign of success:</em> the answer names real files, and <code>git status</code> is clean.</p>
+<p><strong>2. Read your own agent rules.</strong> Your <code>CLAUDE.md</code> or <code>AGENTS.md</code> stays in charge of project policy, such as branch names and pull request rules. Look for lines that conflict with hStack, such as "always commit to main" or "never use subagents". Fix the conflict in your file.</p>
+<p><strong>3. Choose the models.</strong> Run <code>/hstack:setup-hstack</code>. It writes only <code>.hstack/</code>. Commit that folder to share the choice with your team, or add it to <code>.gitignore</code> to keep it private.</p>
+<p><strong>4. Give agents a way to open your app.</strong></p>
+<pre><code class="language-text">/hstack:create-verification-skill
+</code></pre>
+<p>It writes a project skill named <code>verify-&lt;app&gt;</code> into the skills folder your project already uses, or <code>.claude/skills/</code> on Claude Code. The skill says how to start the app, use one feature and save proof.</p>
+<p><em>Sign of success:</em> the agent ran its own recipe once and shows you the evidence. An untested recipe is a draft.</p>
+<p><strong>5. Do one small, real task</strong> and read the evidence, not only the summary.</p>
+<pre><code class="language-text">/hstack:hugues-mode &lt;small bug&gt;. repro first, then fix. show me the failing and the passing output. stop before you push.
+</code></pre>
+<h3 id="b2">Stage 2. Add the factory</h3>
+<p>The factory adds no file to your repository, and it works in its own clone. The work is in telling it the truth about your project. Check each row before you write the config.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Why it matters</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>origin</code></td>
+<td>Only a plain GitHub HTTPS or <code>git@github.com:</code> address is accepted</td>
+<td>Change SSH aliases and <code>ssh://</code> addresses</td>
+</tr>
+<tr>
+<td>Base branch is green</td>
+<td>The builder starts before the base is tested. A red base wastes one builder attempt, and a green change can hide it</td>
+<td>Run your checks in a fresh clone first</td>
+</tr>
+<tr>
+<td>Tests work offline</td>
+<td>Tier 1 has no network</td>
+<td>Move network tests out of <code>tier1_commands</code>. Add <code>localhost</code> only if tests start a local server</td>
+</tr>
+<tr>
+<td>Dependencies</td>
+<td>They are installed once, outside the sandbox run, then copied</td>
+<td>List <code>lockfiles</code> and <code>install_commands</code></td>
+</tr>
+<tr>
+<td>Test settings</td>
+<td>A builder that edits them can fake a pass</td>
+<td>Protect files such as <code>conftest.py</code>, <code>pytest.ini</code> and <code>package.json</code> scripts</td>
+</tr>
+<tr>
+<td>Existing tests</td>
+<td>A builder could weaken a test</td>
+<td>Set <code>protected_existing_paths</code> to your test folders</td>
+</tr>
+<tr>
+<td>Formatter</td>
+<td>The builder cannot run one</td>
+<td>Set <code>format_commands</code> if <code>tier1_commands</code> checks the layout</td>
+</tr>
+<tr>
+<td>CI</td>
+<td><code>hstack merge</code> needs at least one passing check</td>
+<td>Make sure each pull request gets one</td>
+</tr>
+<tr>
+<td>Budgets</td>
+<td>A slow test suite can reach the time limit</td>
+<td>Raise <code>max_worker_timeout_s</code>, which also limits each test command</td>
+</tr>
+</tbody>
+</table></div>
+<p>For a Node project, the parts that differ from Path A look like this:</p>
+<pre><code class="language-toml">[setup]
+deps_cache_dir = &quot;~/.hstack/deps-cache/&lt;repo_id&gt;&quot;
+lockfiles = [&quot;package-lock.json&quot;]
+install_commands = [[&quot;npm&quot;, &quot;ci&quot;, &quot;--prefer-offline&quot;]]
+
+[verification]
+tier1_commands = [[&quot;npm&quot;, &quot;run&quot;, &quot;typecheck&quot;], [&quot;npm&quot;, &quot;test&quot;]]
+format_commands = [[&quot;npm&quot;, &quot;run&quot;, &quot;format&quot;]]
+protected_paths = [&quot;.github/**&quot;, &quot;package-lock.json&quot;, &quot;scripts/**&quot;]
+protected_existing_paths = [&quot;tests/**&quot;]
+protected_package_json_keys = [&quot;scripts&quot;]
+sandbox_allow = []
+</code></pre>
+<p>Leave out <code>format_commands</code> if you have no <code>format</code> script. Only <code>cargo fmt</code> has been seen working there so far.</p>
+<p>Some projects need more settings. The factory reference has a section for each:</p>
+<ul>
+<li><a href="https://github.com/hugues-vnsgn/hstack/blob/factory-v0.3.1/docs/FACTORY.md#gradle-and-android-repos">Gradle and Android</a></li>
+<li><a href="https://github.com/hugues-vnsgn/hstack/blob/factory-v0.3.1/docs/FACTORY.md#postgresql-in-tier-1">Tests that start PostgreSQL</a></li>
+<li><a href="https://github.com/hugues-vnsgn/hstack/blob/factory-v0.3.1/docs/FACTORY.md#let-workers-read-the-source-of-dependencies">Workers that must read the source of a dependency</a></li>
+<li><a href="https://github.com/hugues-vnsgn/hstack/blob/factory-v0.3.1/docs/FACTORY.md#fix-a-red-base">A work item that repairs a red base</a></li>
+</ul>
+<p><strong>Then prove the setup with a small work item:</strong></p>
+<ol>
+<li><code>hstack doctor --repo &lt;repo_id&gt;</code> ends with <code>doctor: PASS</code>.</li>
+<li>Open a small GitHub issue yourself. Only authors in <code>trusted_authors</code> are accepted, and the default is your <code>forge_account</code>.</li>
+<li><code>hstack ingest gh &lt;repo_id&gt; &lt;issue_number&gt;</code> prints the path of a new spec.</li>
+<li><code>hstack run &lt;that path&gt;</code> ends at <code>VERIFIED</code>.</li>
+<li>Read the diff, run the change, then publish and merge as in Path A. The pull request says <code>Closes &lt;owner&gt;/&lt;repo&gt;#&lt;n&gt;.</code>, so the merge closes the issue.</li>
+</ol>
+<h2 id="team">Set it up for a team</h2>
+<p>hStack has no server. Each developer installs it, and each computer keeps its own factory record. Decide what you share.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>Where it lives</th>
+<th>Share it?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The skills version</td>
+<td>Each person's host</td>
+<td>Agree on one tag, such as <code>v0.9.0</code>, and update together</td>
+</tr>
+<tr>
+<td>Models per role</td>
+<td><code>.hstack/models.md</code> in the project</td>
+<td>Commit it, or let each person choose. It names models that a teammate may not have. A role then uses its next alternative</td>
+</tr>
+<tr>
+<td>The <code>verify-&lt;app&gt;</code> skill</td>
+<td>The project's skills folder</td>
+<td>Commit it. Every agent on the project gains from it</td>
+</tr>
+<tr>
+<td>Project rules</td>
+<td><code>CLAUDE.md</code> or <code>AGENTS.md</code></td>
+<td>Commit them. They stay in charge of branch names and pull request rules</td>
+</tr>
+<tr>
+<td>The repo config</td>
+<td><code>~/.hstack/repos/&lt;repo_id&gt;.toml</code></td>
+<td>Share a template outside the repository. Each person sets <code>repo_path</code>, <code>forge_account</code> and <code>toolchain_path</code></td>
+</tr>
+<tr>
+<td>Holdout sets</td>
+<td><code>~/.hstack/holdouts/</code></td>
+<td>Share them in private. In the repository, the builder could read them</td>
+</tr>
+<tr>
+<td>The ledger, clones and logs</td>
+<td><code>~/.hstack/</code></td>
+<td>Never</td>
+</tr>
+</tbody>
+</table></div>
+<p>Four rules follow from the local record:</p>
+<ul>
+<li><strong>One person finishes a run.</strong> Only the computer that ran it can publish or merge it with <code>hstack</code>.</li>
+<li><strong>Review the pull request on GitHub as usual, but do not push to its branch.</strong> A new commit ends the run in <code>BLOCKED_PR_DRIFTED</code>. Turn a review comment into a new work item.</li>
+<li><strong>If a teammate merges the pull request on GitHub,</strong> run <code>hstack resume &lt;run_id&gt;</code>. It records the merge if the head commit still matches. GitHub does not check that the commit is the verified one, so prefer <code>hstack merge</code>.</li>
+<li><strong>Name whose issues you trust.</strong> <code>hstack ingest gh</code> accepts only issues by your <code>forge_account</code>. To accept a teammate's, add this table to the repo config. The list replaces the default, so include yourself:</li>
+</ul>
+<pre><code class="language-toml">[intake]
+trusted_authors = [&quot;&lt;your GitHub login&gt;&quot;, &quot;&lt;teammate's login&gt;&quot;]
+</code></pre>
+<p>An issue becomes an instruction to the builder. Add only people whose text you would run.</p>
+<h2 id="pitfalls">Common setup problems</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>builder and verifier share vendor</code></td>
+<td>Both roles use one vendor</td>
+<td>Use a second vendor, or set <code>allow_same_vendor_verifier = true</code> and treat <code>PASS</code> as advice</td>
+</tr>
+<tr>
+<td><code>missing key(s)</code></td>
+<td>A required key is not in the repo config</td>
+<td>Add it, even as an empty list</td>
+</tr>
+<tr>
+<td><code>unknown key(s)</code></td>
+<td>A typing mistake, or your <code>hstack</code> is older than the key</td>
+<td>Correct the key, or <a href="#update">update</a></td>
+</tr>
+<tr>
+<td><code>has no remote.origin.url</code></td>
+<td><code>repo_path</code> has no GitHub remote</td>
+<td>Add the remote</td>
+</tr>
+<tr>
+<td><code>is not in trusted_authors</code></td>
+<td>Somebody else wrote the issue</td>
+<td>Read the issue, then see <a href="#team">Set it up for a team</a></td>
+</tr>
+<tr>
+<td><code>base: green</code> from <code>check-holdout</code></td>
+<td>The hidden test passes on today's code, so it tests nothing new</td>
+<td>Test the new behavior</td>
+</tr>
+<tr>
+<td><code>reference: red</code> from <code>check-holdout</code></td>
+<td>The patch does not apply, or the test refuses a right change</td>
+<td>Fix the patch or the test</td>
+</tr>
+<tr>
+<td>The doctor passes on Linux, but no run starts</td>
+<td>Off macOS the doctor skips the sandbox check</td>
+<td>Use a Mac for the factory. The skills do not need one</td>
+</tr>
+</tbody>
+</table></div>
+<p>If a run started and then stopped, go to <a href="#blocked">When a run stops</a>.</p>
+<h1 id="part-3">Part 3. Command and prompt playbook</h1>
+<p>Skill commands below use the Claude Code form, <code>/hstack:&lt;name&gt;</code>. In Codex type <code>$hstack:&lt;name&gt;</code>. This comes from the source of Codex, and no run has shown it yet. In Antigravity and Cursor type <code>/&lt;name&gt;</code>.</p>
+<h2 id="commands">Command reference</h2>
+<h3 id="c-setup">Set up</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/hstack:setup-hstack</code></td>
+<td>Chooses a model for each role and writes <code>.hstack/models.md</code></td>
+</tr>
+<tr>
+<td><code>/hstack:hugues-help &lt;question&gt;</code></td>
+<td>Answers a question about the skills and gives you a prompt to send</td>
+</tr>
+<tr>
+<td><code>/hstack:create-verification-skill</code></td>
+<td>Writes a <code>verify-&lt;app&gt;</code> skill so agents can open and test your app</td>
+</tr>
+<tr>
+<td><code>hstack doctor [--repo &lt;repo_id&gt;]</code></td>
+<td>Checks the config, that each AI tool starts, the <code>agy</code> quota, the GitHub login, the sandbox and the ledger. <a href="#a5">It misses some faults</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="c-plan">Understand and plan</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/hstack:in-your-own-words &lt;request&gt;</code></td>
+<td>The agent repeats your goal, so you catch a misunderstanding early</td>
+</tr>
+<tr>
+<td><code>/hstack:sharpen &lt;prompt&gt;</code></td>
+<td>Rewrites your prompt to ask for deeper work. It does not do the task</td>
+</tr>
+<tr>
+<td><code>/hstack:how &lt;question&gt;</code></td>
+<td>Explains how code works today</td>
+</tr>
+<tr>
+<td><code>/hstack:why &lt;question&gt;</code></td>
+<td>Finds the reasons in commits and pull requests</td>
+</tr>
+<tr>
+<td><code>/hstack:architect &lt;change&gt;</code></td>
+<td>Settles types and module boundaries before code</td>
+</tr>
+<tr>
+<td><code>/hstack:hugues-mode turn this into a plan</code></td>
+<td>Writes a plan of small pull requests. It does not build them</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="c-build">Build</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/hstack:hugues-mode &lt;goal and check&gt;</code></td>
+<td>The default for any real task. Picks the playbook</td>
+</tr>
+<tr>
+<td><code>/hstack:tdd &lt;bug&gt;</code></td>
+<td>Writes the failing test first, when a cheap test is possible</td>
+</tr>
+<tr>
+<td><code>/hstack:arena &lt;task&gt;</code></td>
+<td>Several agents try the same task, and the best parts are combined</td>
+</tr>
+<tr>
+<td><code>/hstack:swarm &lt;task&gt;</code></td>
+<td>Several agents each take a different part, with one report</td>
+</tr>
+<tr>
+<td><code>/hstack:figure-it-out &lt;task&gt;</code></td>
+<td>Designs a procedure for large or unusual work</td>
+</tr>
+<tr>
+<td><code>hstack ingest gh &lt;repo_id&gt; &lt;issue_number&gt; [--refresh]</code></td>
+<td>Turns a GitHub issue into a spec</td>
+</tr>
+<tr>
+<td><code>hstack run &lt;spec.md&gt;</code></td>
+<td>Builds and checks one work item, up to <code>VERIFIED</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="c-verify">Test and review</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/hstack:interrogate &lt;branch or design&gt;</code></td>
+<td>Several reviewers try to break it. Only findings proven by a run count</td>
+</tr>
+<tr>
+<td><code>/hstack:blast-radius &lt;change&gt;</code></td>
+<td>Looks for breakage outside the diff</td>
+</tr>
+<tr>
+<td><code>/hstack:benchmark-checklist &lt;number&gt;</code></td>
+<td>Tests whether a speed claim is real</td>
+</tr>
+<tr>
+<td><code>/hstack:create-formal-verification-skill</code></td>
+<td>Writes a skill that proves a property tests rarely reach, such as a race</td>
+</tr>
+<tr>
+<td><code>/hstack:deslop</code>, <code>/hstack:no-comments</code></td>
+<td>Clean the code before review</td>
+</tr>
+<tr>
+<td><code>hstack check-holdout &lt;repo_id&gt; &lt;name&gt;</code></td>
+<td>Proves that a hidden test fails today and passes with a right change. Starts no AI and records no run</td>
+</tr>
+<tr>
+<td><code>hstack status [&lt;run_id&gt;]</code></td>
+<td>Lists runs, or shows one with its <code>next</code> command</td>
+</tr>
+<tr>
+<td><code>hstack status --watch</code>, <code>--json</code></td>
+<td>Shows active runs live, or as data. <code>LIVE</code> says whether a worker still runs</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="c-ship">Ship</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/hstack:hugues-mode open the pr</code></td>
+<td>Opens a pull request with evidence in its description</td>
+</tr>
+<tr>
+<td><code>/hstack:hugues-mode babysit this pr</code></td>
+<td>Works through threads and CI until it is ready. It does not merge</td>
+</tr>
+<tr>
+<td><code>/hstack:hugues-mode land the stack</code></td>
+<td>Verifies each pull request, then merges from the bottom up</td>
+</tr>
+<tr>
+<td><code>hstack publish &lt;run_id&gt; --sha &lt;head_sha&gt;</code></td>
+<td>Pushes a verified run and opens its pull request</td>
+</tr>
+<tr>
+<td><code>hstack merge &lt;run_id&gt; --sha &lt;head_sha&gt;</code></td>
+<td>Checks CI and the head commit, then squash-merges. A failed, pending, cancelled or missing check refuses the merge</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="c-maintain">Maintain and recover</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/hstack:ketchup</code></td>
+<td>Tells you what changed in this chat and what waits on you</td>
+</tr>
+<tr>
+<td><code>/hstack:recall &lt;topic&gt;</code></td>
+<td>Rebuilds your context from earlier chats</td>
+</tr>
+<tr>
+<td><code>/hstack:hugues-mode pause safely</code></td>
+<td>Commits a checkpoint and writes a resume note</td>
+</tr>
+<tr>
+<td><code>/hstack:hugues-mode take over this branch</code></td>
+<td>Continues earlier work without redoing it</td>
+</tr>
+<tr>
+<td><code>/hstack:correct</code></td>
+<td>Turns a mistake that agents repeat into a check that blocks it</td>
+</tr>
+<tr>
+<td><code>/hstack:maintain-verification-skill</code></td>
+<td>Updates the <code>verify-&lt;app&gt;</code> skill after the app changed</td>
+</tr>
+<tr>
+<td><code>hstack resume &lt;run_id&gt;</code></td>
+<td>Continues a run that crashed, ran out of quota or got no review. A builder that hit a usage limit gets its unfinished edits back</td>
+</tr>
+<tr>
+<td><code>hstack close &lt;run_id&gt; --reason "&lt;text&gt;"</code></td>
+<td>Ends a run you will not publish. It deletes nothing</td>
+</tr>
+<tr>
+<td><code>hstack override-verifier &lt;run_id&gt; --sha &lt;head_sha&gt; --reason "&lt;text&gt;"</code></td>
+<td>You only. Accepts a run whose verifier gave no answer</td>
+</tr>
+<tr>
+<td><code>hstack mcp</code></td>
+<td>Lets a chat read the live board. Add it with <code>claude mcp add --scope user hstack -- hstack mcp</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Every <code>hstack</code> command accepts <code>--home &lt;dir&gt;</code>, which is useful for a trial that must not touch your real ledger.</p>
+<h2 id="prompts">Prompt templates</h2>
+<p>A good prompt has a goal, a check that can pass or fail, and the proof you want to see. Add what you already know and any real limit. Leave out the list of steps, because the playbook has them.</p>
+<div class="shape">
+<p><strong>The basic form</strong></p>
+<pre><code class="language-text">/hstack:hugues-mode &lt;what you want or what is wrong&gt;. done means &lt;a check that can pass or fail&gt;. show me &lt;the proof&gt;. &lt;limits, such as &quot;don't push&quot;&gt;.
+</code></pre>
+</div>
+<h3 id="p-basic">Basic</h3>
+<h4>1. Understand code without changing it</h4>
+<ul>
+<li><strong>When.</strong> The code is new to you, or before any risky change.</li>
+<li><strong>Prompt.</strong></li>
+</ul>
+<pre><code class="language-text">/hstack:hugues-mode explain what happens when a user submits the signup form. name the files. don't change any code.
+</code></pre>
+<ul>
+<li><strong>You get.</strong> An explanation with file references. No diff and no pull request.</li>
+</ul>
+<h4>2. Fix a bug</h4>
+<ul>
+<li><strong>When.</strong> You can describe a wrong behavior.</li>
+<li><strong>Prompt.</strong></li>
+</ul>
+<pre><code class="language-text">/hstack:hugues-mode the csv export drops its last row since yesterday. failing job id is 4812. repro first, then fix. done means the 60k-row fixture exports every row. show me the row counts before and after.
+</code></pre>
+<ul>
+<li><strong>You get.</strong> The cause, a small fix, and the same check failing before and passing after. If a cheap test is possible, its commit comes before the fix.</li>
+</ul>
+<h4>3. Add a small feature</h4>
+<ul>
+<li><strong>When.</strong> One clear behavior is missing.</li>
+<li><strong>Prompt.</strong></li>
+</ul>
+<pre><code class="language-text">/hstack:hugues-mode add a --json flag to the report command. the text output stays byte-identical. the json parses. verify both on the sample project.
+</code></pre>
+<ul>
+<li><strong>You get.</strong> The change, the real output of both forms, and a list of open decisions.</li>
+</ul>
+<h3 id="p-mid">Intermediate</h3>
+<h4>4. Start a new app</h4>
+<ul>
+<li><strong>When.</strong> You have an idea and an empty folder.</li>
+<li><strong>Prompt.</strong></li>
+</ul>
+<pre><code class="language-text">/hstack:hugues-mode i want a web app where my family shares a shopping list. restate the goal first. then prototype two layouts behind a switcher and send me a screenshot of each. don't build the real app until i pick one.
+</code></pre>
+<ul>
+<li><strong>You get.</strong> A restated goal, two throwaway prototypes, screenshots and a recommendation. Follow with template 5.</li>
+</ul>
+<h4>5. Turn a chosen design into a plan</h4>
+<ul>
+<li><strong>When.</strong> The design is settled and needs more than one pull request.</li>
+<li><strong>Prompt.</strong></li>
+</ul>
+<pre><code class="language-text">/hstack:hugues-mode turn the design we picked into a plan. small prs that each land alone. each one names its own check. mark the ones that fit the factory. don't build anything yet.
+</code></pre>
+<ul>
+<li><strong>You get.</strong> A plan file, by default in the evidence store's <code>docs/</code> folder, with the order of the pull requests and a check for each. The playbook marks factory items only because the prompt asks for it.</li>
+</ul>
+<h4>6. Restructure code safely</h4>
+<ul>
+<li><strong>When.</strong> The code works but is hard to change.</li>
+<li><strong>Prompt.</strong></li>
+</ul>
+<pre><code class="language-text">/hstack:hugues-mode move the date parsing into one module, zero behavior change. record the current output first and prove it is the same after.
+</code></pre>
+<ul>
+<li><strong>You get.</strong> A test or snapshot that fixes the old behavior, then the move, then proof that nothing changed.</li>
+</ul>
+<h4>7. Get a skeptical review</h4>
+<ul>
+<li><strong>When.</strong> Before you merge something that matters.</li>
+<li><strong>Prompt.</strong></li>
+</ul>
+<pre><code class="language-text">/hstack:interrogate this branch. don't change anything. only real bugs and regressions, each with the command that proves it.
+</code></pre>
+<ul>
+<li><strong>You get.</strong> The stated intent, proven findings and a list of gaps. No fixes.</li>
+</ul>
+<h3 id="p-adv">Advanced</h3>
+<h4>8. Send an issue through the factory</h4>
+<ul>
+<li><strong>When.</strong> The issue is small, the repository has a config, and no command has to be run to make the change.</li>
+<li><strong>Prompt.</strong></li>
+</ul>
+<pre><code class="language-text">/hstack:hugues-mode run issue 42 of &lt;repo_id&gt; through the factory. draft a hidden test and a reference patch for the new behavior and show me both before you write them. stop at VERIFIED and show me the review verdict and head_sha. don't publish.
+</code></pre>
+<ul>
+<li><strong>You get.</strong> A spec in <code>~/.hstack/specs/</code>, a proven holdout set after your approval, a run at <code>VERIFIED</code> or a named blocker, and a review by a fresh agent that ran the change.</li>
+</ul>
+<h4>9. Approve a publish, then a merge</h4>
+<ul>
+<li><strong>When.</strong> You have read the verdict and the diff.</li>
+<li><strong>Prompt.</strong> Send these as two messages, and wait for CI between them.</li>
+</ul>
+<pre><code class="language-text">publish run &lt;run_id&gt; at &lt;head_sha&gt;.
+</code></pre>
+<pre><code class="language-text">ci is green. merge run &lt;run_id&gt; at &lt;head_sha&gt;.
+</code></pre>
+<ul>
+<li><strong>You get.</strong> A pull request, then a squash merge. One approval covers one action.</li>
+</ul>
+<h4>10. Work while you are away</h4>
+<ul>
+<li><strong>When.</strong> You have watched this kind of task succeed before, and the check can run without you.</li>
+<li><strong>Prompt.</strong></li>
+</ul>
+<pre><code class="language-text">/hstack:hugues-mode im going to bed. move every caller to the new parser in a fresh worktree off main. done means zero old callers, all parser tests pass and the old api is deleted. keep a decision log. you may commit but not push. if you are truly stuck, stop and write up why.
+</code></pre>
+<ul>
+<li><strong>You get.</strong> Commits in a separate worktree and a decision log, <code>decisions.tsv</code>, that you read in the morning. Ask <code>/hstack:show-me-your-work catch me up</code> for a summary.</li>
+</ul>
+<h4>11. Stop a repeated mistake</h4>
+<ul>
+<li><strong>When.</strong> You have corrected agents about the same thing twice.</li>
+<li><strong>Prompt.</strong></li>
+</ul>
+<pre><code class="language-text">/hstack:correct agents keep calling the database from the view layer. make that impossible and prove the check fails on the last real case.
+</code></pre>
+<ul>
+<li><strong>You get.</strong> A type, lint rule or test that blocks the mistake, shown failing on a real past example.</li>
+</ul>
+<h4>12. Bring a drifting run back</h4>
+<ul>
+<li><strong>When.</strong> The agent does something else, or claims success too early.</li>
+<li><strong>Prompt.</strong> Use one line.</li>
+</ul>
+<pre><code class="language-text">apply prove it works. run the real import and show me the written rows, not the build log.
+</code></pre>
+<ul>
+<li><strong>You get.</strong> The real check, or an honest "inconclusive".</li>
+</ul>
+<h2 id="habits">Habits that work</h2>
+<ul>
+<li><strong>Start each task with <code>/hstack:hugues-mode</code>.</strong> Nothing keeps the mode on for a whole chat. Say "new task" when the subject changes.</li>
+<li><strong>Give a check, not a mood.</strong> "Make it better" cannot fail. "All 60,000 rows are exported" can.</li>
+<li><strong>Say what the agent may do.</strong> State whether it may push, open a pull request or use a device.</li>
+<li><strong>Read the evidence.</strong> Look for command output, a screenshot or a before and after number.</li>
+<li><strong>Give agents a <code>verify-&lt;app&gt;</code> skill early.</strong> Otherwise you become the tester.</li>
+<li><strong>Keep factory items small.</strong> Name the files the builder will edit. If you cannot, the item is too big or unclear.</li>
+<li><strong>Write the hidden test before the run,</strong> and prove it with <code>hstack check-holdout</code>.</li>
+<li><strong>Name every case in the spec.</strong> Three of four later fixes in one project were about cases that the spec did not name, or about two requests at the same moment.</li>
+<li><strong>Match effort to risk.</strong> A typing mistake needs no playbook. A change to money, login or stored data needs a reviewer from another vendor.</li>
+<li><strong>Expect the agent to stop for your word.</strong> Installs, credentials, pushes, pull requests, merges, releases and messages to people wait for you.</li>
+</ul>
+<h2 id="mistakes">Mistakes to avoid</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Mistake</th>
+<th>What happens</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Listing the skills to use, in order</td>
+<td>The agent drops steps the playbook would keep</td>
+<td>State the goal</td>
+</tr>
+<tr>
+<td>Giving your theory of the cause first</td>
+<td>The agent searches only there</td>
+<td>Give the symptom first</td>
+</tr>
+<tr>
+<td>Accepting "tests pass" for a screen change</td>
+<td>Nobody opened the screen</td>
+<td>Ask for a screenshot of the changed flow</td>
+</tr>
+<tr>
+<td>Using the factory for work that needs an install or a migration tool</td>
+<td>The builder has no shell and cannot do it</td>
+<td>Use the Feature playbook</td>
+</tr>
+<tr>
+<td>Merging because the state says <code>VERIFIED</code></td>
+<td>Nobody has used the change yet. One such run had a secret in a log</td>
+<td>Run the change, or have a fresh reviewer run it</td>
+</tr>
+<tr>
+<td>Pushing a fix to a factory pull request</td>
+<td><code>BLOCKED_PR_DRIFTED</code>, and the run cannot be merged</td>
+<td>Write a new work item</td>
+</tr>
+<tr>
+<td>Running a final state again with <code>hstack resume</code></td>
+<td>It is refused</td>
+<td>Fix the cause, then <code>hstack run</code> again</td>
+</tr>
+<tr>
+<td>Editing files in <code>~/.hstack/runs/</code>, <code>work/</code> or <code>ledger.db</code></td>
+<td>You break the factory's record</td>
+<td>Use the commands. The one exception is removing a private path from <code>pr-draft.json</code> when <code>publish</code> asks for it</td>
+</tr>
+<tr>
+<td>Letting an agent type <code>override-verifier</code></td>
+<td>A missing review looks approved</td>
+<td>Type it yourself or resume the run</td>
+</tr>
+<tr>
+<td>Treating a same-vendor <code>PASS</code> as a full review</td>
+<td>The exam reviewer missed 6 of 19 bad changes</td>
+<td>Read the diff yourself</td>
+</tr>
+<tr>
+<td>Two agents in one checkout</td>
+<td>They overwrite each other</td>
+<td>One worktree per agent</td>
+</tr>
+</tbody>
+</table></div>
+<h1 id="part-4">Part 4. Diagrams</h1>
+<p>Colors are the same in both diagrams.</p>
+<div class="legend"><span class="k you">You decide</span><span class="k skill">Skills, in a chat</span><span class="k fac">Software factory</span><span class="k ext">GitHub</span></div>
+
+<h2 id="d1">From idea to delivery</h2>
+<p>The factory takes part only in its own lane. The table below follows the numbers.</p>
+<figure class="big"><svg xmlns="http://www.w3.org/2000/svg" id="dg-lifecycle" class="mermaid mermaid-flowchart" viewBox="0 0 828 3614" width="100%" role="img" aria-roledescription="flowchart" data-mermaid-version="13.0.0" style="max-width:828px;--_ff:var(--mermaid-fontFamily,system-ui,sans-serif);--_fs:var(--mermaid-fontSize,15px);--_mb:var(--mermaid-mainBkg,#eeeeee);--_nb:var(--mermaid-nodeBorder,#999999);--_nt:var(--mermaid-nodeTextColor,color(from color(from var(--_mb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.175)*1e9,1) 0 0 / 1) srgb calc(1 + -1*r) calc(1 + -1*r) calc(1 + -1*r)));--_sw:var(--mermaid-strokeWidth,1px);--_l:var(--mermaid-lineColor,#666666);--_ah:var(--mermaid-arrowheadColor,var(--_l));--_cb:var(--mermaid-clusterBkg,#fcfcfc);--_cs:var(--mermaid-clusterBorder,#707070);--_cw:var(--mermaid-clusterStrokeWidth,1px);--_tc:var(--mermaid-titleColor,#333333);--_feb:var(--mermaid-flowchartEdgeLabelBackground,var(--_el));--_el:var(--mermaid-edgeLabelBackground,var(--_bg));--_bg:var(--mermaid-background,#ffffff);--_fel:var(--mermaid-flowchartEdgeLabelColor,color(from color(from var(--_feb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.175)*1e9,1) 0 0 / 1) srgb calc(1 + -1*r) calc(1 + -1*r) calc(1 + -1*r)))" font-family="var(--_ff)" font-size="var(--_fs)"><g class="clusters"><g class="cluster" data-id="SK" data-ast="s:SK"><rect x="8" y="1630.75" width="220" height="688" fill="var(--_cb)" stroke="var(--_cs)" stroke-width="var(--_cw)"/><text class="cluster-label" fill="var(--_tc)" x="78.06" y="1653.75" text-anchor="middle">Skills lane</text></g><g class="cluster" data-id="FA" data-ast="s:FA"><rect x="278" y="1218.5" width="460.52" height="1512.5" fill="var(--_cb)" stroke="var(--_cs)" stroke-width="var(--_cw)"/><text class="cluster-label" fill="var(--_tc)" x="553.91" y="1241.5" text-anchor="middle">Factory lane</text></g></g><g class="edgePaths" fill="none" stroke="var(--_l)" stroke-width="var(--_sw)" stroke-linecap="round"><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_A_B_0" data-ast="e:A&gt;B"><path d="M506,110L506,153" fill="none"/><path class="marker" d="M506,160L502,152L510,152Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_B_C_0" data-ast="e:B&gt;C"><path d="M506,262L506,305" fill="none"/><path class="marker" d="M506,312L502,304L510,304Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_C_D_0" data-ast="e:C&gt;D"><path d="M506,414L506,457" fill="none"/><path class="marker" d="M506,464L502,456L510,456Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_D_E_0" data-ast="e:D&gt;E"><path d="M506,650L506,693" fill="none"/><path class="marker" d="M506,700L502,692L510,692Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_E_F_0" data-ast="e:E&gt;F"><path d="M506,802L506,845" fill="none"/><path class="marker" d="M506,852L502,844L510,844Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_G_H_0" data-ast="e:G&gt;H"><path d="M118,1786.75L118,1829.75" fill="none"/><path class="marker" d="M118,1836.75L114,1828.75L122,1828.75Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_H_I_0" data-ast="e:H&gt;I"><path d="M118,1974.75L118,2017.75" fill="none"/><path class="marker" d="M118,2024.75L114,2016.75L122,2016.75Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_I_J_0" data-ast="e:I&gt;J"><path d="M118,2126.75L118,2169.75" fill="none"/><path class="marker" d="M118,2176.75L114,2168.75L122,2168.75Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_K_K2_0" data-ast="e:K&gt;K2"><path d="M506,1392.5L506,1435.5" fill="none"/><path class="marker" d="M506,1442.5L502,1434.5L510,1434.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_K2_L_0" data-ast="e:K2&gt;L"><path d="M506,1664.5L506,1707.5" fill="none"/><path class="marker" d="M506,1714.5L502,1706.5L510,1706.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_L_M_0" data-ast="e:L&gt;M"><path d="M458.75,1798.5L458.75,1867.5" fill="none"/><path class="marker" d="M458.75,1874.5L454.75,1866.5L462.75,1866.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_M_N_0" data-ast="e:M&gt;N"><path d="M468,1976.5L468,1989.5A5,5 0 0,1 463,1994.5L396,1994.5A5,5 0 0,0 391,1999.5L391,2078" fill="none"/><path class="marker" d="M391,2085L387,2077L395,2077Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_N_O_0" data-ast="e:N&gt;O"><path d="M391,2169L391,2212" fill="none"/><path class="marker" d="M391,2219L387,2211L395,2211Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_O_P_0" data-ast="e:O&gt;P"><path d="M391,2303L391,2346" fill="none"/><path class="marker" d="M391,2353L387,2345L395,2345Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_P_Q_0" data-ast="e:P&gt;Q"><path d="M391,2539L391,2582" fill="none"/><path class="marker" d="M391,2589L387,2581L395,2581Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_M_L_0" data-ast="e:M&gt;L"><path d="M563.25,1874.5L563.25,1805.5" fill="none"/><path class="marker" d="M563.25,1798.5L567.25,1806.5L559.25,1806.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_M_X_0" data-ast="e:M&gt;X"><path d="M544,1976.5L544,1989.5A5,5 0 0,0 549,1994.5L616,1994.5A5,5 0 0,1 621,1999.5L621,2087" fill="none"/><path class="marker" d="M621,2094L617,2086L625,2086Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_F_G_0" data-ast="e:F&gt;G"><path d="M463.2,1085.2L463.2,1141A5,5 0 0,1 458.2,1146L123,1146A5,5 0 0,0 118,1151L118,1677.75" fill="none"/><path class="marker" d="M118,1684.75L114,1676.75L122,1676.75Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_F_K_0" data-ast="e:F&gt;K"><path d="M506,1128L506,1265.5" fill="none"/><path class="marker" d="M506,1272.5L502,1264.5L510,1264.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_J_R_0" data-ast="e:J&gt;R"><path d="M118,2278.75L118,2751A5,5 0 0,0 123,2756L193.5,2756A5,5 0 0,1 198.5,2761L198.5,2774" fill="none"/><path class="marker" d="M198.5,2781L194.5,2773L202.5,2773Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_Q_R_0" data-ast="e:Q&gt;R"><path d="M391,2691L391,2751A5,5 0 0,1 386,2756L279.5,2756A5,5 0 0,0 274.5,2761L274.5,2774" fill="none"/><path class="marker" d="M274.5,2781L270.5,2773L278.5,2773Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_R_S_0" data-ast="e:R&gt;S"><path d="M236.5,2847L236.5,2890" fill="none"/><path class="marker" d="M236.5,2897L232.5,2889L240.5,2889Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_S_T_0" data-ast="e:S&gt;T"><path d="M220.7,3067.2L220.7,3096A5,5 0 0,1 215.7,3101L142.91,3101A5,5 0 0,0 137.91,3106L137.91,3175.5" fill="none"/><path class="marker" d="M137.91,3182.5L133.91,3174.5L141.91,3174.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_S_U_0" data-ast="e:S&gt;U"><path d="M252.3,3067.2L252.3,3096A5,5 0 0,0 257.3,3101L514.76,3101A5,5 0 0,1 519.76,3106L519.76,3166.5" fill="none"/><path class="marker" d="M519.76,3173.5L515.76,3165.5L523.76,3165.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_T_V_0" data-ast="e:T&gt;V"><path d="M137.91,3248.5L137.91,3277.5A5,5 0 0,0 142.91,3282.5L458.76,3282.5A5,5 0 0,1 463.76,3287.5L463.76,3300.5" fill="none"/><path class="marker" d="M463.76,3307.5L459.76,3299.5L467.76,3299.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_U_V_0" data-ast="e:U&gt;V"><path d="M519.76,3257.5L519.76,3300.5" fill="none"/><path class="marker" d="M519.76,3307.5L515.76,3299.5L523.76,3299.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_V_F_0" data-ast="e:V&gt;F"><path d="M539.76,3307.5L539.76,3287.5A5,5 0 0,1 544.76,3282.5L768.52,3282.5A5,5 0 0,0 773.52,3277.5L773.52,1151A5,5 0 0,0 768.52,1146L553.8,1146A5,5 0 0,1 548.8,1141L548.8,1092.2" fill="none"/><path class="marker" d="M548.8,1085.2L552.8,1093.2L544.8,1093.2Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_V_W_0" data-ast="e:V&gt;W"><path d="M501.76,3373.5L501.76,3442.5" fill="none"/><path class="marker" d="M501.76,3449.5L497.76,3441.5L505.76,3441.5Z" fill="var(--_ah)" stroke="none"/></g></g><g class="edgeLabels"><g class="edgeLabel" data-id="L_M_L_0"><rect x="468.75" y="1827" width="188.99" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="563.25" y="1846" text-anchor="middle">red test or FAIL: fix round</text></g><g class="edgeLabel" data-id="L_M_X_0"><rect x="523.48" y="2012.5" width="195.05" height="44" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" text-anchor="middle" xml:space="preserve"><tspan x="621" y="2031.5">Diff Gate failure, red base,</tspan><tspan x="621" y="2049.5">or no rounds left</tspan></text></g><g class="edgeLabel" data-id="L_F_G_0"><rect x="101.43" y="1164" width="33.15" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="118" y="1183" text-anchor="middle">no</text></g><g class="edgeLabel" data-id="L_F_K_0"><rect x="486.22" y="1164" width="39.57" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="506" y="1183" text-anchor="middle">yes</text></g><g class="edgeLabel" data-id="L_S_T_0"><rect x="96.82" y="3119" width="82.17" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="137.91" y="3138" text-anchor="middle">skills lane</text></g><g class="edgeLabel" data-id="L_S_U_0"><rect x="471.28" y="3119" width="96.95" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="519.76" y="3138" text-anchor="middle">factory lane</text></g><g class="edgeLabel" data-id="L_V_F_0"><rect x="727.34" y="2977" width="92.37" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="773.52" y="2996" text-anchor="middle">more items</text></g><g class="edgeLabel" data-id="L_V_W_0"><rect x="450.16" y="3395" width="103.2" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="501.76" y="3414" text-anchor="middle">plan finished</text></g></g><g class="nodes" fill="var(--_nt)"><g class="node default you" data-id="A" data-ast="n:A" transform="translate(506,59)"><rect x="-90" y="-51" width="180" height="102" fill="#fde7c2" stroke="#a86400" stroke-width="var(--_sw)"/><text fill="#2a1a00" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-21">1. You describe</tspan><tspan x="0" y="-3">the idea and</tspan><tspan x="0" y="15">what done</tspan><tspan x="0" y="33">means</tspan></text></g><g class="node default skill" data-id="B" data-ast="n:B" transform="translate(506,211)"><rect x="-90" y="-51" width="180" height="102" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-21">2. Agent restates</tspan><tspan x="0" y="-3">the goal</tspan><tspan x="0" y="15">in-your-own-</tspan><tspan x="0" y="33">words, sharpen</tspan></text></g><g class="node default skill" data-id="C" data-ast="n:C" transform="translate(506,363)"><rect x="-90" y="-51" width="180" height="102" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-21">3. Design</tspan><tspan x="0" y="-3">architect, or the</tspan><tspan x="0" y="15">Prototype</tspan><tspan x="0" y="33">playbook</tspan></text></g><g class="node default you" data-id="D" data-ast="n:D" transform="translate(506,557)"><polygon points="0,-93 93,0 0,93 -93,0" fill="#fde7c2" stroke="#a86400" stroke-width="var(--_sw)"/><text fill="#2a1a00" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">4. You pick a</tspan><tspan x="0" y="15">design</tspan></text></g><g class="node default skill" data-id="E" data-ast="n:E" transform="translate(506,751)"><rect x="-90" y="-51" width="180" height="102" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-21">5. Plan of small</tspan><tspan x="0" y="-3">pull requests</tspan><tspan x="0" y="15">Multi-phase plan</tspan><tspan x="0" y="33">playbook</tspan></text></g><g class="node default skill" data-id="F" data-ast="n:F" transform="translate(506,990)"><polygon points="0,-138 138,0 0,138 -138,0" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-48">6. Next item:</tspan><tspan x="0" y="-30">does it fit the</tspan><tspan x="0" y="-12">factory?</tspan><tspan x="0" y="6">one change, no</tspan><tspan x="0" y="24">shell needed,</tspan><tspan x="0" y="42">repo config</tspan><tspan x="0" y="60">exists</tspan></text></g><g class="node default skill" data-id="G" data-ast="n:G" transform="translate(118,1735.75)"><rect x="-90" y="-51" width="180" height="102" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-21">7a. Build</tspan><tspan x="0" y="-3">Feature</tspan><tspan x="0" y="15">playbook, worker</tspan><tspan x="0" y="33">writes the code</tspan></text></g><g class="node default skill" data-id="H" data-ast="n:H" transform="translate(118,1905.75)"><rect x="-90" y="-69" width="180" height="138" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-39">8a. Open the app</tspan><tspan x="0" y="-21">and check the</tspan><tspan x="0" y="-3">changed flow</tspan><tspan x="0" y="15">control-ui,</tspan><tspan x="0" y="33">control-cli or</tspan><tspan x="0" y="51">verify-app</tspan></text></g><g class="node default skill" data-id="I" data-ast="n:I" transform="translate(118,2075.75)"><rect x="-90" y="-51" width="180" height="102" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-21">9a. Review</tspan><tspan x="0" y="-3">one fresh</tspan><tspan x="0" y="15">reviewer runs the</tspan><tspan x="0" y="33">change</tspan></text></g><g class="node default skill" data-id="J" data-ast="n:J" transform="translate(118,2227.75)"><rect x="-90" y="-51" width="180" height="102" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-21">10a. Open the</tspan><tspan x="0" y="-3">pull request</tspan><tspan x="0" y="15">then Babysit until</tspan><tspan x="0" y="33">ready</tspan></text></g><g class="node default skill" data-id="K" data-ast="n:K" transform="translate(506,1332.5)"><rect x="-90" y="-60" width="180" height="120" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-30">7b. Write the</tspan><tspan x="0" y="-12">spec, a hidden</tspan><tspan x="0" y="6">test</tspan><tspan x="0" y="24">and a reference</tspan><tspan x="0" y="42">patch</tspan></text></g><g class="node default you" data-id="K2" data-ast="n:K2" transform="translate(506,1553.5)"><polygon points="0,-111 111,0 0,111 -111,0" fill="#fde7c2" stroke="#a86400" stroke-width="var(--_sw)"/><text fill="#2a1a00" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-21">You approve the</tspan><tspan x="0" y="-3">hidden test</tspan><tspan x="0" y="15">and any config</tspan><tspan x="0" y="33">change</tspan></text></g><g class="node default fac" data-id="L" data-ast="n:L" transform="translate(506,1756.5)"><rect x="-90" y="-42" width="180" height="84" fill="#d8f0dd" stroke="#2a7a3f" stroke-width="var(--_sw)"/><text fill="#0b2e16" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">8b. hstack run</tspan><tspan x="0" y="6">builder edits a</tspan><tspan x="0" y="24">private clone</tspan></text></g><g class="node default fac" data-id="M" data-ast="n:M" transform="translate(506,1925.5)"><rect x="-90" y="-51" width="180" height="102" fill="#d8f0dd" stroke="#2a7a3f" stroke-width="var(--_sw)"/><text fill="#0b2e16" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-21">9b. Diff Gate,</tspan><tspan x="0" y="-3">Tier 1,</tspan><tspan x="0" y="15">holdout sets, Tier</tspan><tspan x="0" y="33">3 verifier</tspan></text></g><g class="node default fac" data-id="N" data-ast="n:N" transform="translate(391,2127)"><rect x="-90" y="-42" width="180" height="84" fill="#d8f0dd" stroke="#2a7a3f" stroke-width="var(--_sw)"/><text fill="#0b2e16" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">VERIFIED</tspan><tspan x="0" y="6">nothing pushed</tspan><tspan x="0" y="24">yet</tspan></text></g><g class="node default skill" data-id="O" data-ast="n:O" transform="translate(391,2261)"><rect x="-90" y="-42" width="180" height="84" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">10b. Fresh</tspan><tspan x="0" y="6">reviewer runs the</tspan><tspan x="0" y="24">change</tspan></text></g><g class="node default you" data-id="P" data-ast="n:P" transform="translate(391,2446)"><polygon points="0,-93 93,0 0,93 -93,0" fill="#fde7c2" stroke="#a86400" stroke-width="var(--_sw)"/><text fill="#2a1a00" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">You approve the</tspan><tspan x="0" y="15">publish</tspan></text></g><g class="node default fac" data-id="Q" data-ast="n:Q" transform="translate(391,2640)"><rect x="-90" y="-51" width="180" height="102" fill="#d8f0dd" stroke="#2a7a3f" stroke-width="var(--_sw)"/><text fill="#0b2e16" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-21">hstack publish</tspan><tspan x="0" y="-3">pushes and</tspan><tspan x="0" y="15">opens the pull</tspan><tspan x="0" y="33">request</tspan></text></g><g class="node default fac" data-id="X" data-ast="n:X" transform="translate(621,2127)"><rect x="-90" y="-33" width="180" height="66" fill="#d8f0dd" stroke="#2a7a3f" stroke-width="var(--_sw)"/><text fill="#0b2e16" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">BLOCKED</tspan><tspan x="0" y="15">this run is over</tspan></text></g><g class="node default ext" data-id="R" data-ast="n:R" transform="translate(236.5,2814)"><rect x="-90" y="-33" width="180" height="66" fill="#e9e6ee" stroke="#6b6280" stroke-width="var(--_sw)"/><text fill="#231d30" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">11. CI runs on the</tspan><tspan x="0" y="15">pull request</tspan></text></g><g class="node default you" data-id="S" data-ast="n:S" transform="translate(236.5,2990)"><polygon points="0,-93 93,0 0,93 -93,0" fill="#fde7c2" stroke="#a86400" stroke-width="var(--_sw)"/><text fill="#2a1a00" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">12. You approve</tspan><tspan x="0" y="15">the merge</tspan></text></g><g class="node default skill" data-id="T" data-ast="n:T" transform="translate(137.91,3215.5)"><rect x="-90" y="-33" width="180" height="66" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">Shipping</tspan><tspan x="0" y="15">playbook merges</tspan></text></g><g class="node default fac" data-id="U" data-ast="n:U" transform="translate(519.76,3215.5)"><rect x="-90" y="-42" width="180" height="84" fill="#d8f0dd" stroke="#2a7a3f" stroke-width="var(--_sw)"/><text fill="#0b2e16" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">hstack merge</tspan><tspan x="0" y="6">same commit, CI</tspan><tspan x="0" y="24">passed, squash</tspan></text></g><g class="node default ext" data-id="V" data-ast="n:V" transform="translate(501.76,3340.5)"><rect x="-90" y="-33" width="180" height="66" fill="#e9e6ee" stroke="#6b6280" stroke-width="var(--_sw)"/><text fill="#231d30" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">13. Merged on</tspan><tspan x="0" y="15">main</tspan></text></g><g class="node default skill" data-id="W" data-ast="n:W" transform="translate(501.76,3527.5)"><rect x="-90" y="-78" width="180" height="156" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-48">14. Clean up and</tspan><tspan x="0" y="-30">keep the lessons</tspan><tspan x="0" y="-12">hidden tests into</tspan><tspan x="0" y="6">the repository,</tspan><tspan x="0" y="24">worktree</tspan><tspan x="0" y="42">cleanup, reflect,</tspan><tspan x="0" y="60">correct</tspan></text></g></g></svg><details><summary>Mermaid source</summary><pre><code>flowchart TD
+  A[&quot;1. You describe the idea and what done means&quot;]:::you
+  B[&quot;2. Agent restates the goal&lt;br/&gt;in-your-own-words, sharpen&quot;]:::skill
+  C[&quot;3. Design&lt;br/&gt;architect, or the Prototype playbook&quot;]:::skill
+  D{&quot;4. You pick a design&quot;}:::you
+  E[&quot;5. Plan of small pull requests&lt;br/&gt;Multi-phase plan playbook&quot;]:::skill
+  F{&quot;6. Next item: does it fit the factory?&lt;br/&gt;one change, no shell needed, repo config exists&quot;}:::skill
+  A --&gt; B --&gt; C --&gt; D --&gt; E --&gt; F
+
+  subgraph SK[&quot;Skills lane&quot;]
+    direction TB
+    G[&quot;7a. Build&lt;br/&gt;Feature playbook, worker writes the code&quot;]:::skill
+    H[&quot;8a. Open the app and check the changed flow&lt;br/&gt;control-ui, control-cli or verify-app&quot;]:::skill
+    I[&quot;9a. Review&lt;br/&gt;one fresh reviewer runs the change&quot;]:::skill
+    J[&quot;10a. Open the pull request&lt;br/&gt;then Babysit until ready&quot;]:::skill
+    G --&gt; H --&gt; I --&gt; J
+  end
+
+  subgraph FA[&quot;Factory lane&quot;]
+    direction TB
+    K[&quot;7b. Write the spec, a hidden test&lt;br/&gt;and a reference patch&quot;]:::skill
+    K2{&quot;You approve the hidden test&lt;br/&gt;and any config change&quot;}:::you
+    L[&quot;8b. hstack run&lt;br/&gt;builder edits a private clone&quot;]:::fac
+    M[&quot;9b. Diff Gate, Tier 1,&lt;br/&gt;holdout sets, Tier 3 verifier&quot;]:::fac
+    N[&quot;VERIFIED&lt;br/&gt;nothing pushed yet&quot;]:::fac
+    O[&quot;10b. Fresh reviewer runs the change&quot;]:::skill
+    P{&quot;You approve the publish&quot;}:::you
+    Q[&quot;hstack publish&lt;br/&gt;pushes and opens the pull request&quot;]:::fac
+    K --&gt; K2 --&gt; L --&gt; M --&gt; N --&gt; O --&gt; P --&gt; Q
+    M -- &quot;red test or FAIL: fix round&quot; --&gt; L
+    M -- &quot;Diff Gate failure, red base,&lt;br/&gt;or no rounds left&quot; --&gt; X[&quot;BLOCKED&lt;br/&gt;this run is over&quot;]:::fac
+  end
+
+  F -- no --&gt; G
+  F -- yes --&gt; K
+  J --&gt; R[&quot;11. CI runs on the pull request&quot;]:::ext
+  Q --&gt; R
+  R --&gt; S{&quot;12. You approve the merge&quot;}:::you
+  S -- &quot;skills lane&quot; --&gt; T[&quot;Shipping playbook merges&quot;]:::skill
+  S -- &quot;factory lane&quot; --&gt; U[&quot;hstack merge&lt;br/&gt;same commit, CI passed, squash&quot;]:::fac
+  T --&gt; V[&quot;13. Merged on main&quot;]:::ext
+  U --&gt; V
+  V -- &quot;more items&quot; --&gt; F
+  V -- &quot;plan finished&quot; --&gt; W[&quot;14. Clean up and keep the lessons&lt;br/&gt;hidden tests into the repository,&lt;br/&gt;worktree cleanup, reflect, correct&quot;]:::skill
+  classDef you fill:#fde7c2,stroke:#a86400,color:#2a1a00
+  classDef skill fill:#dbe9fb,stroke:#2b62a8,color:#0c2242
+  classDef fac fill:#d8f0dd,stroke:#2a7a3f,color:#0b2e16
+  classDef ext fill:#e9e6ee,stroke:#6b6280,color:#231d30
+</code></pre></details></figure>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>What happens</th>
+<th>Factory's part</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 to 5</td>
+<td>You and the chat agent settle the goal, the design and the plan</td>
+<td>None. The factory cannot design or plan</td>
+</tr>
+<tr>
+<td>6</td>
+<td>The agent tests each item against the three conditions</td>
+<td>The repo config must exist</td>
+</tr>
+<tr>
+<td>7a to 10a</td>
+<td>A worker builds, the main agent checks the running app, and one fresh reviewer runs the change</td>
+<td>None</td>
+</tr>
+<tr>
+<td>7b</td>
+<td>The agent writes <code>~/.hstack/specs/&lt;repo_id&gt;/&lt;id&gt;.md</code> and drafts a holdout set with a reference patch</td>
+<td>It reads both when the run starts, records their hashes and proves the set</td>
+</tr>
+<tr>
+<td>8b to 9b</td>
+<td>The factory builds, commits and checks. A red test, a red holdout set or a <code>FAIL</code> starts a fix round, up to <code>max_fix_rounds</code>. A Diff Gate failure or a red base ends the run</td>
+<td>All of it. It records each step in <code>ledger.db</code></td>
+</tr>
+<tr>
+<td>10b</td>
+<td>A fresh reviewer runs the change and looks for cheating, such as a weakened test</td>
+<td>It only supplies the commit and the clone</td>
+</tr>
+<tr>
+<td>11</td>
+<td>GitHub runs your CI</td>
+<td>None. The factory reads the result at merge time</td>
+</tr>
+<tr>
+<td>12 to 13</td>
+<td>You approve, and the change lands</td>
+<td><code>hstack merge</code> refuses if the commit moved, or if a check failed, is pending, was cancelled or is missing</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Hidden tests move into the repository in a normal pull request. Old worktrees go, and lessons become checks</td>
+<td>None. The run history stays in <code>~/.hstack</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="d2">From issue to closed issue</h2>
+<p>A cream flag marks a file or record. A dotted arrow shows what a step reads or writes.</p>
+<figure class="big"><svg xmlns="http://www.w3.org/2000/svg" id="dg-bug" class="mermaid mermaid-flowchart" viewBox="0 0 1272 3204" width="100%" role="img" aria-roledescription="flowchart" data-mermaid-version="13.0.0" style="max-width:1272px;--_ff:var(--mermaid-fontFamily,system-ui,sans-serif);--_fs:var(--mermaid-fontSize,15px);--_mb:var(--mermaid-mainBkg,#eeeeee);--_nb:var(--mermaid-nodeBorder,#999999);--_nt:var(--mermaid-nodeTextColor,color(from color(from var(--_mb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.175)*1e9,1) 0 0 / 1) srgb calc(1 + -1*r) calc(1 + -1*r) calc(1 + -1*r)));--_sw:var(--mermaid-strokeWidth,1px);--_l:var(--mermaid-lineColor,#666666);--_ah:var(--mermaid-arrowheadColor,var(--_l));--_cb:var(--mermaid-clusterBkg,#fcfcfc);--_cs:var(--mermaid-clusterBorder,#707070);--_cw:var(--mermaid-clusterStrokeWidth,1px);--_tc:var(--mermaid-titleColor,#333333);--_feb:var(--mermaid-flowchartEdgeLabelBackground,var(--_el));--_el:var(--mermaid-edgeLabelBackground,var(--_bg));--_bg:var(--mermaid-background,#ffffff);--_fel:var(--mermaid-flowchartEdgeLabelColor,color(from color(from var(--_feb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.175)*1e9,1) 0 0 / 1) srgb calc(1 + -1*r) calc(1 + -1*r) calc(1 + -1*r)))" font-family="var(--_ff)" font-size="var(--_fs)"><g class="clusters"><g class="cluster" data-id="SK" data-ast="s:SK"><rect x="184.38" y="919.5" width="441" height="580" fill="var(--_cb)" stroke="var(--_cs)" stroke-width="var(--_cw)"/><text class="cluster-label" fill="var(--_tc)" x="404.88" y="942.5" text-anchor="middle">Skills lane: Bug fix playbook</text></g><g class="cluster" data-id="FA" data-ast="s:FA"><rect x="492.76" y="2055" width="530.5" height="914" fill="var(--_cb)" stroke="var(--_cs)" stroke-width="var(--_cw)"/><text class="cluster-label" fill="var(--_tc)" x="758.01" y="2078" text-anchor="middle">Factory lane: Factory run playbook</text></g></g><g class="edgePaths" fill="none" stroke="var(--_l)" stroke-width="var(--_sw)" stroke-linecap="round"><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_A_B_0" data-ast="e:A&gt;B"><path d="M613.57,77L613.57,97A5,5 0 0,0 618.57,102L678.64,102A5,5 0 0,1 683.64,107L683.64,120" fill="none"/><path class="marker" d="M683.64,127L679.64,119L687.64,119Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_B_C_0" data-ast="e:B&gt;C"><path d="M721.64,211L721.64,254" fill="none"/><path class="marker" d="M721.64,261L717.64,253L725.64,253Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_C_D_0" data-ast="e:C&gt;D"><path d="M723.32,381L723.32,446.5" fill="none"/><path class="marker" d="M723.32,453.5L719.32,445.5L727.32,445.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_D_E_0" data-ast="e:D&gt;E"><path d="M687.01,537.5L687.01,577A5,5 0 0,1 682.01,582L610.32,582A5,5 0 0,0 605.32,587L605.32,600" fill="none"/><path class="marker" d="M605.32,607L601.32,599L609.32,599Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_A1_B_0" data-ast="e:A1&gt;B"><path d="M829.7,77L829.7,97A5,5 0 0,1 824.7,102L764.64,102A5,5 0 0,0 759.64,107L759.64,120" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M759.64,127L755.64,119L763.64,119Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_C_C1_0" data-ast="e:C&gt;C1"><path d="M759.64,381L759.64,394A5,5 0 0,0 764.64,399L942.89,399A5,5 0 0,1 947.89,404L947.89,427" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M947.89,434L943.89,426L951.89,426Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_D1_D_0" data-ast="e:D1&gt;D"><path d="M951.14,355.5L951.14,404A5,5 0 0,1 946.14,409L768.01,409A5,5 0 0,0 763.01,414L763.01,446.5" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M763.01,453.5L759.01,445.5L767.01,445.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_D_D2_0" data-ast="e:D&gt;D2"><path d="M763.01,537.5L763.01,577A5,5 0 0,0 768.01,582L839.7,582A5,5 0 0,1 844.7,587L844.7,667.5" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M844.7,674.5L840.7,666.5L848.7,666.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_F_G_0" data-ast="e:F&gt;G"><path d="M332.38,1039.5L332.38,1059.5A5,5 0 0,0 337.38,1064.5L406.38,1064.5A5,5 0 0,1 411.38,1069.5L411.38,1082.5" fill="none"/><path class="marker" d="M411.38,1089.5L407.38,1081.5L415.38,1081.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_G_H_0" data-ast="e:G&gt;H"><path d="M449.38,1155.5L449.38,1168.5A5,5 0 0,0 454.38,1173.5L510.38,1173.5A5,5 0 0,1 515.38,1178.5L515.38,1198.5" fill="none"/><path class="marker" d="M515.38,1205.5L511.38,1197.5L519.38,1197.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_H_I_0" data-ast="e:H&gt;I"><path d="M452.88,1307.5L452.88,1350.5" fill="none"/><path class="marker" d="M452.88,1357.5L448.88,1349.5L456.88,1349.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_J_K_0" data-ast="e:J&gt;K"><path d="M850.76,2175L850.76,2218" fill="none"/><path class="marker" d="M850.76,2225L846.76,2217L854.76,2217Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_K_L_0" data-ast="e:K&gt;L"><path d="M789.26,2327L789.26,2370" fill="none"/><path class="marker" d="M789.26,2377L785.26,2369L793.26,2369Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_L_M_0" data-ast="e:L&gt;M"><path d="M665.26,2461L665.26,2504" fill="none"/><path class="marker" d="M665.26,2511L661.26,2503L669.26,2503Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_M_N_0" data-ast="e:M&gt;N"><path d="M665.26,2595L665.26,2638" fill="none"/><path class="marker" d="M665.26,2645L661.26,2637L669.26,2637Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_N_O_0" data-ast="e:N&gt;O"><path d="M665.26,2813L665.26,2856" fill="none"/><path class="marker" d="M665.26,2863L661.26,2855L669.26,2855Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_E_F_0" data-ast="e:E&gt;F"><path d="M578.72,802.4L578.72,842A5,5 0 0,1 573.72,847L299.38,847A5,5 0 0,0 294.38,852L294.38,966.5" fill="none"/><path class="marker" d="M294.38,973.5L290.38,965.5L298.38,965.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_E_J_0" data-ast="e:E&gt;J"><path d="M631.92,802.4L631.92,842A5,5 0 0,0 636.92,847L908.26,847A5,5 0 0,1 913.26,852L913.26,2102" fill="none"/><path class="marker" d="M913.26,2109L909.26,2101L917.26,2101Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_F_F1_0" data-ast="e:F&gt;F1"><path d="M245.38,1039.5L245.38,1512.5A5,5 0 0,1 240.38,1517.5L86.88,1517.5A5,5 0 0,0 81.88,1522.5L81.88,1617.5" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M81.88,1624.5L77.88,1616.5L85.88,1616.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_G_G1_0" data-ast="e:G&gt;G1"><path d="M365.38,1155.5L365.38,1168.5A5,5 0 0,1 360.38,1173.5L312.88,1173.5A5,5 0 0,0 307.88,1178.5L307.88,1512.5A5,5 0 0,1 302.88,1517.5L278.87,1517.5A5,5 0 0,0 273.87,1522.5L273.87,1575.5A4,4 0 0,0 277.87,1579.5A4,4 0 0,1 281.88,1583.5L281.88,1608.5" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M281.88,1615.5L277.88,1607.5L285.88,1607.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_H_H1_0" data-ast="e:H&gt;H1"><path d="M577.88,1307.5L577.88,1574.5A5,5 0 0,0 582.88,1579.5L713.63,1579.5A5,5 0 0,1 718.63,1584.5L718.63,1590.5" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M718.63,1597.5L714.63,1589.5L722.63,1589.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_J_J1_0" data-ast="e:J&gt;J1"><path d="M975.76,2175L975.76,2989A5,5 0 0,0 980.76,2994L1156.52,2994A5,5 0 0,1 1161.52,2999L1161.52,3012" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M1161.52,3019L1157.52,3011L1165.52,3011Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_K_K1_0" data-ast="e:K&gt;K1"><path d="M858.76,2327L858.76,2989A5,5 0 0,0 863.76,2994L879.66,2994A5,5 0 0,1 884.66,2999L884.66,3012" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M884.66,3019L880.66,3011L888.66,3011Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_L_L1_0" data-ast="e:L&gt;L1"><path d="M790.26,2461L790.26,2989A5,5 0 0,1 785.26,2994L609.5,2994A5,5 0 0,0 604.5,2999L604.5,3012" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M604.5,3019L600.5,3011L608.5,3011Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_I_P_0" data-ast="e:I&gt;P"><path d="M452.88,1459.5L452.88,1512.5A5,5 0 0,0 457.88,1517.5L501,1517.5A5,5 0 0,1 506,1522.5L506,1619" fill="none"/><path class="marker" d="M506,1626L502,1618L510,1618Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_O_P_0" data-ast="e:O&gt;P"><path d="M540.26,2863L540.26,1725.5A5,5 0 0,0 535.26,1720.5L535.13,1720.5A5,5 0 0,1 530.13,1715.5L530.13,1681" fill="none"/><path class="marker" d="M530.13,1674L534.13,1682L526.13,1682Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_P_Q_0" data-ast="e:P&gt;Q"><path d="M460,1674L460,1715.5A5,5 0 0,1 455,1720.5L347.67,1720.5A5,5 0 0,0 342.67,1725.5L342.67,1786" fill="none"/><path class="marker" d="M342.67,1793L338.67,1785L346.67,1785Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_Q_R_0" data-ast="e:Q&gt;R"><path d="M342.67,1979L342.67,2436" fill="none"/><path class="marker" d="M342.67,2443L338.67,2435L346.67,2435Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_P_G_0" data-ast="e:P&gt;G"><path d="M460,1626L460,1584.5A5,5 0 0,0 455,1579.5L376.9,1579.5A5,5 0 0,1 371.9,1574.5L371.9,1522.5A5,5 0 0,0 366.9,1517.5L332.88,1517.5A5,5 0 0,1 327.88,1512.5L327.88,1192.5A5,5 0 0,1 332.88,1187.5L376.38,1187.5A5,5 0 0,0 381.38,1182.5L381.38,1162.5" fill="none"/><path class="marker" d="M381.38,1155.5L385.38,1163.5L377.38,1163.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_P_S_0" data-ast="e:P&gt;S"><path d="M546.13,1674L546.13,1715.5A5,5 0 0,0 551.13,1720.5L714.76,1720.5A5,5 0 0,1 719.76,1725.5L719.76,1819" fill="none"/><path class="marker" d="M719.76,1826L715.76,1818L723.76,1818Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_S_L_0" data-ast="e:S&gt;L"><path d="M719.76,1946L719.76,2370" fill="none"/><path class="marker" d="M719.76,2377L715.76,2369L723.76,2369Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_R_R1_0" data-ast="e:R&gt;R1"><path d="M342.67,2581L342.67,2989A5,5 0 0,1 337.67,2994L267.74,2994A5,5 0 0,0 262.74,2999L262.74,3012" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M262.74,3019L258.74,3011L266.74,3011Z" fill="var(--_ah)" stroke="none"/></g></g><g class="edgeLabels"><g class="edgeLabel" data-id="L_E_F_0"><rect x="277.81" y="865" width="33.15" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="294.38" y="884" text-anchor="middle">no</text></g><g class="edgeLabel" data-id="L_E_J_0"><rect x="893.48" y="1637" width="39.57" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="913.26" y="1656" text-anchor="middle">yes</text></g><g class="edgeLabel" data-id="L_Q_R_0"><rect x="302.47" y="2000.5" width="80.39" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="342.67" y="2019.5" text-anchor="middle">approved</text></g><g class="edgeLabel" data-id="L_P_G_0"><rect x="283.87" y="1535.5" width="176.06" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="371.9" y="1554.5" text-anchor="middle">real problem, skills lane</text></g><g class="edgeLabel" data-id="L_P_S_0"><rect x="624.34" y="1738.5" width="190.84" height="26" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="719.76" y="1757.5" text-anchor="middle">real problem, factory lane</text></g></g><g class="nodes" fill="var(--_nt)"><g class="node default ext" data-id="A" data-ast="n:A" transform="translate(613.57,44)"><rect x="-90" y="-33" width="180" height="66" fill="#e9e6ee" stroke="#6b6280" stroke-width="var(--_sw)"/><text fill="#231d30" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">1. An issue</tspan><tspan x="0" y="15">arrives on GitHub</tspan></text></g><g class="node default skill" data-id="B" data-ast="n:B" transform="translate(721.64,169)"><rect x="-90" y="-42" width="180" height="84" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">2. Read and</tspan><tspan x="0" y="6">restate the</tspan><tspan x="0" y="24">problem</tspan></text></g><g class="node default skill" data-id="C" data-ast="n:C" transform="translate(721.64,321)"><rect x="-90" y="-60" width="180" height="120" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-30">3. Reproduce it in</tspan><tspan x="0" y="-12">the real app</tspan><tspan x="0" y="6">control-ui,</tspan><tspan x="0" y="24">control-cli or</tspan><tspan x="0" y="42">verify-app</tspan></text></g><g class="node default skill" data-id="D" data-ast="n:D" transform="translate(725.01,495.5)"><rect x="-90" y="-42" width="180" height="84" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">4. Find the cause</tspan><tspan x="0" y="6">rule out one idea</tspan><tspan x="0" y="24">at a time</tspan></text></g><g class="node default skill" data-id="E" data-ast="n:E" transform="translate(605.32,718)"><polygon points="0,-111 111,0 0,111 -111,0" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-21">5. Small fix, no</tspan><tspan x="0" y="-3">shell needed,</tspan><tspan x="0" y="15">repo config</tspan><tspan x="0" y="33">exists?</tspan></text></g><g class="node default file" data-id="A1" data-ast="n:A1" transform="translate(829.7,42.5)"><polygon points="-76.12,-34.5 76.13,-34.5 76.13,34.5 -76.12,34.5 -58.87,0" fill="#fffdf5" stroke="#9a9484" stroke-width="var(--_sw)"/><text fill="#3a372e" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">reads: issue text,</tspan><tspan x="0" y="6">CLAUDE.md or</tspan><tspan x="0" y="24">AGENTS.md</tspan></text></g><g class="node default file" data-id="C1" data-ast="n:C1" transform="translate(947.89,495.5)"><polygon points="-82.87,-61.5 82.88,-61.5 82.88,61.5 -82.87,61.5 -52.12,0" fill="#fffdf5" stroke="#9a9484" stroke-width="var(--_sw)"/><text fill="#3a372e" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-39">writes: repro</tspan><tspan x="0" y="-21">output or</tspan><tspan x="0" y="-3">screenshots</tspan><tspan x="0" y="15">~/hstack-</tspan><tspan x="0" y="33">evidence/date-</tspan><tspan x="0" y="51">task/</tspan></text></g><g class="node default file" data-id="D1" data-ast="n:D1" transform="translate(951.14,321)"><polygon points="-76.12,-34.5 76.13,-34.5 76.13,34.5 -76.12,34.5 -58.87,0" fill="#fffdf5" stroke="#9a9484" stroke-width="var(--_sw)"/><text fill="#3a372e" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">reads: source, git</tspan><tspan x="0" y="6">log, old pull</tspan><tspan x="0" y="24">requests</tspan></text></g><g class="node default file" data-id="D2" data-ast="n:D2" transform="translate(844.7,718)"><polygon points="-78.37,-43.5 78.38,-43.5 78.38,43.5 -78.37,43.5 -56.62,0" fill="#fffdf5" stroke="#9a9484" stroke-width="var(--_sw)"/><text fill="#3a372e" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-21">updates:</tspan><tspan x="0" y="-3">checklist.md in</tspan><tspan x="0" y="15">the evidence</tspan><tspan x="0" y="33">store</tspan></text></g><g class="node default skill" data-id="F" data-ast="n:F" transform="translate(294.38,1006.5)"><rect x="-90" y="-33" width="180" height="66" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">6a. Failing test</tspan><tspan x="0" y="15">first, if cheap</tspan></text></g><g class="node default skill" data-id="G" data-ast="n:G" transform="translate(411.38,1122.5)"><rect x="-90" y="-33" width="180" height="66" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">7a. Worker writes</tspan><tspan x="0" y="15">the smallest fix</tspan></text></g><g class="node default skill" data-id="H" data-ast="n:H" transform="translate(515.38,1256.5)"><rect x="-90" y="-51" width="180" height="102" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-21">8a. Repeat the</tspan><tspan x="0" y="-3">step 3 check,</tspan><tspan x="0" y="15">then one fresh</tspan><tspan x="0" y="33">reviewer runs it</tspan></text></g><g class="node default skill" data-id="I" data-ast="n:I" transform="translate(452.88,1408.5)"><rect x="-90" y="-51" width="180" height="102" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-21">9a. Open the pull</tspan><tspan x="0" y="-3">request</tspan><tspan x="0" y="15">with Closes #n in</tspan><tspan x="0" y="33">the text</tspan></text></g><g class="node default fac" data-id="J" data-ast="n:J" transform="translate(913.26,2142)"><rect x="-90" y="-33" width="180" height="66" fill="#d8f0dd" stroke="#2a7a3f" stroke-width="var(--_sw)"/><text fill="#0b2e16" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">6b. hstack ingest</tspan><tspan x="0" y="15">gh</tspan></text></g><g class="node default skill" data-id="K" data-ast="n:K" transform="translate(850.76,2276)"><rect x="-90" y="-51" width="180" height="102" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-21">7b. Hidden test</tspan><tspan x="0" y="-3">that fails today,</tspan><tspan x="0" y="15">and a patch that</tspan><tspan x="0" y="33">passes it</tspan></text></g><g class="node default fac" data-id="L" data-ast="n:L" transform="translate(727.76,2419)"><rect x="-90" y="-42" width="180" height="84" fill="#d8f0dd" stroke="#2a7a3f" stroke-width="var(--_sw)"/><text fill="#0b2e16" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">8b. hstack run:</tspan><tspan x="0" y="6">build, gates,</tspan><tspan x="0" y="24">verifier</tspan></text></g><g class="node default skill" data-id="M" data-ast="n:M" transform="translate(665.26,2553)"><rect x="-90" y="-42" width="180" height="84" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">9b. Fresh</tspan><tspan x="0" y="6">reviewer runs the</tspan><tspan x="0" y="24">fix</tspan></text></g><g class="node default you" data-id="N" data-ast="n:N" transform="translate(665.26,2729)"><polygon points="0,-84 84,0 0,84 -84,0" fill="#fde7c2" stroke="#a86400" stroke-width="var(--_sw)"/><text fill="#2a1a00" x="0" y="6" text-anchor="middle">You approve</text></g><g class="node default fac" data-id="O" data-ast="n:O" transform="translate(602.76,2896)"><rect x="-90" y="-33" width="180" height="66" fill="#d8f0dd" stroke="#2a7a3f" stroke-width="var(--_sw)"/><text fill="#0b2e16" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">10b. hstack</tspan><tspan x="0" y="15">publish</tspan></text></g><g class="node default file" data-id="F1" data-ast="n:F1" transform="translate(81.88,1650)"><polygon points="-73.87,-25.5 73.88,-25.5 73.88,25.5 -73.87,25.5 -61.12,0" fill="#fffdf5" stroke="#9a9484" stroke-width="var(--_sw)"/><text fill="#3a372e" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">creates: test file,</tspan><tspan x="0" y="15">first commit</tspan></text></g><g class="node default file" data-id="G1" data-ast="n:G1" transform="translate(281.88,1650)"><polygon points="-76.12,-34.5 76.13,-34.5 76.13,34.5 -76.12,34.5 -58.87,0" fill="#fffdf5" stroke="#9a9484" stroke-width="var(--_sw)"/><text fill="#3a372e" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">updates: source</tspan><tspan x="0" y="6">files, second</tspan><tspan x="0" y="24">commit</tspan></text></g><g class="node default file" data-id="H1" data-ast="n:H1" transform="translate(718.63,1650)"><polygon points="-80.62,-52.5 80.63,-52.5 80.63,52.5 -80.62,52.5 -54.37,0" fill="#fffdf5" stroke="#9a9484" stroke-width="var(--_sw)"/><text fill="#3a372e" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-30">updates:</tspan><tspan x="0" y="-12">checklist.md</tspan><tspan x="0" y="6">creates: verdict-</tspan><tspan x="0" y="24">n.md for each</tspan><tspan x="0" y="42">review</tspan></text></g><g class="node default file" data-id="J1" data-ast="n:J1" transform="translate(1161.52,3053.5)"><polygon points="-102.02,-34.5 102.02,-34.5 102.02,34.5 -102.02,34.5 -84.77,0" fill="#fffdf5" stroke="#9a9484" stroke-width="var(--_sw)"/><text fill="#3a372e" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-12">creates:</tspan><tspan x="0" y="6">~/.hstack/specs/repo/gh-</tspan><tspan x="0" y="24">n-title.md</tspan></text></g><g class="node default file" data-id="K1" data-ast="n:K1" transform="translate(884.66,3071.5)"><polygon points="-124.84,-52.5 124.84,-52.5 124.84,52.5 -124.84,52.5 -98.59,0" fill="#fffdf5" stroke="#9a9484" stroke-width="var(--_sw)"/><text fill="#3a372e" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-30">creates:</tspan><tspan x="0" y="-12">~/.hstack/holdouts/repo/name/</tspan><tspan x="0" y="6">updates: the</tspan><tspan x="0" y="24">spec's holdouts</tspan><tspan x="0" y="42">line</tspan></text></g><g class="node default file" data-id="L1" data-ast="n:L1" transform="translate(604.5,3107.5)"><polygon points="-105.31,-88.5 105.31,-88.5 105.31,88.5 -105.31,88.5 -61.06,0" fill="#fffdf5" stroke="#9a9484" stroke-width="var(--_sw)"/><text fill="#3a372e" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-66">creates:</tspan><tspan x="0" y="-48">runs/run_id/attempts/,</tspan><tspan x="0" y="-30">work/run_id/,</tspan><tspan x="0" y="-12">runs/run_id/pr-</tspan><tspan x="0" y="6">draft.json once</tspan><tspan x="0" y="24">VERIFIED</tspan><tspan x="0" y="42">updates:</tspan><tspan x="0" y="60">ledger.db,</tspan><tspan x="0" y="78">mirrors/repo.git</tspan></text></g><g class="node default ext" data-id="P" data-ast="n:P" transform="translate(498,1650)"><rect x="-90" y="-24" width="180" height="48" fill="#e9e6ee" stroke="#6b6280" stroke-width="var(--_sw)"/><text fill="#231d30" x="0" y="6" text-anchor="middle">11. CI and review</text></g><g class="node default you" data-id="Q" data-ast="n:Q" transform="translate(342.67,1886)"><polygon points="0,-93 93,0 0,93 -93,0" fill="#fde7c2" stroke="#a86400" stroke-width="var(--_sw)"/><text fill="#2a1a00" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">12. You approve</tspan><tspan x="0" y="15">the merge</tspan></text></g><g class="node default ext" data-id="R" data-ast="n:R" transform="translate(342.67,2512)"><rect x="-90" y="-69" width="180" height="138" fill="#e9e6ee" stroke="#6b6280" stroke-width="var(--_sw)"/><text fill="#231d30" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-39">13. Merged.</tspan><tspan x="0" y="-21">GitHub closes</tspan><tspan x="0" y="-3">the issue.</tspan><tspan x="0" y="15">Hidden tests</tspan><tspan x="0" y="33">move into the</tspan><tspan x="0" y="51">repository</tspan></text></g><g class="node default skill" data-id="S" data-ast="n:S" transform="translate(719.76,1886)"><rect x="-90" y="-60" width="180" height="120" fill="#dbe9fb" stroke="#2b62a8" stroke-width="var(--_sw)"/><text fill="#0c2242" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-30">Write a new work</tspan><tspan x="0" y="-12">item.</tspan><tspan x="0" y="6">Never push to</tspan><tspan x="0" y="24">the factory</tspan><tspan x="0" y="42">branch</tspan></text></g><g class="node default file" data-id="R1" data-ast="n:R1" transform="translate(262.74,3071.5)"><polygon points="-80.62,-52.5 80.63,-52.5 80.63,52.5 -80.62,52.5 -54.37,0" fill="#fffdf5" stroke="#9a9484" stroke-width="var(--_sw)"/><text fill="#3a372e" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-30">updates: main,</tspan><tspan x="0" y="-12">issue state,</tspan><tspan x="0" y="6">ledger.db to</tspan><tspan x="0" y="24">MERGED in the</tspan><tspan x="0" y="42">factory lane</tspan></text></g></g></svg><details><summary>Mermaid source</summary><pre><code>flowchart TD
+  A[&quot;1. An issue arrives on GitHub&quot;]:::ext
+  B[&quot;2. Read and restate the problem&quot;]:::skill
+  C[&quot;3. Reproduce it in the real app&lt;br/&gt;control-ui, control-cli or verify-app&quot;]:::skill
+  D[&quot;4. Find the cause&lt;br/&gt;rule out one idea at a time&quot;]:::skill
+  E{&quot;5. Small fix, no shell needed,&lt;br/&gt;repo config exists?&quot;}:::skill
+  A --&gt; B --&gt; C --&gt; D --&gt; E
+
+  A1&gt;&quot;reads: issue text,&lt;br/&gt;CLAUDE.md or AGENTS.md&quot;]:::file -.-&gt; B
+  C -.-&gt; C1&gt;&quot;writes: repro output or screenshots&lt;br/&gt;~/hstack-evidence/date-task/&quot;]:::file
+  D1&gt;&quot;reads: source, git log, old pull requests&quot;]:::file -.-&gt; D
+  D -.-&gt; D2&gt;&quot;updates: checklist.md in the evidence store&quot;]:::file
+
+  subgraph SK[&quot;Skills lane: Bug fix playbook&quot;]
+    direction TB
+    F[&quot;6a. Failing test first, if cheap&quot;]:::skill
+    G[&quot;7a. Worker writes the smallest fix&quot;]:::skill
+    H[&quot;8a. Repeat the step 3 check,&lt;br/&gt;then one fresh reviewer runs it&quot;]:::skill
+    I[&quot;9a. Open the pull request&lt;br/&gt;with Closes #n in the text&quot;]:::skill
+    F --&gt; G --&gt; H --&gt; I
+  end
+
+  subgraph FA[&quot;Factory lane: Factory run playbook&quot;]
+    direction TB
+    J[&quot;6b. hstack ingest gh&quot;]:::fac
+    K[&quot;7b. Hidden test that fails today,&lt;br/&gt;and a patch that passes it&quot;]:::skill
+    L[&quot;8b. hstack run: build, gates, verifier&quot;]:::fac
+    M[&quot;9b. Fresh reviewer runs the fix&quot;]:::skill
+    N{&quot;You approve&quot;}:::you
+    O[&quot;10b. hstack publish&quot;]:::fac
+    J --&gt; K --&gt; L --&gt; M --&gt; N --&gt; O
+  end
+
+  E -- no --&gt; F
+  E -- yes --&gt; J
+  F1&gt;&quot;creates: test file, first commit&quot;]:::file
+  G1&gt;&quot;updates: source files, second commit&quot;]:::file
+  F -.-&gt; F1
+  G -.-&gt; G1
+  H1&gt;&quot;updates: checklist.md&lt;br/&gt;creates: verdict-n.md for each review&quot;]:::file
+  H -.-&gt; H1
+  J -.-&gt; J1&gt;&quot;creates: ~/.hstack/specs/repo/gh-n-title.md&quot;]:::file
+  K -.-&gt; K1&gt;&quot;creates: ~/.hstack/holdouts/repo/name/&lt;br/&gt;updates: the spec&#x27;s holdouts line&quot;]:::file
+  L -.-&gt; L1&gt;&quot;creates: runs/run_id/attempts/, work/run_id/,&lt;br/&gt;runs/run_id/pr-draft.json once VERIFIED&lt;br/&gt;updates: ledger.db, mirrors/repo.git&quot;]:::file
+
+  I --&gt; P[&quot;11. CI and review&quot;]:::ext
+  O --&gt; P
+  P --&gt; Q{&quot;12. You approve the merge&quot;}:::you
+  Q -- &quot;approved&quot; --&gt; R[&quot;13. Merged. GitHub closes the issue.&lt;br/&gt;Hidden tests move into the repository&quot;]:::ext
+  P -- &quot;real problem, skills lane&quot; --&gt; G
+  P -- &quot;real problem, factory lane&quot; --&gt; S[&quot;Write a new work item.&lt;br/&gt;Never push to the factory branch&quot;]:::skill
+  S --&gt; L
+  R -.-&gt; R1&gt;&quot;updates: main, issue state,&lt;br/&gt;ledger.db to MERGED in the factory lane&quot;]:::file
+  classDef you fill:#fde7c2,stroke:#a86400,color:#2a1a00
+  classDef skill fill:#dbe9fb,stroke:#2b62a8,color:#0c2242
+  classDef fac fill:#d8f0dd,stroke:#2a7a3f,color:#0b2e16
+  classDef ext fill:#e9e6ee,stroke:#6b6280,color:#231d30
+  classDef file fill:#fffdf5,stroke:#9a9484,color:#3a372e
+</code></pre></details></figure>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Reads</th>
+<th>Creates</th>
+<th>Updates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 to 2. Receive and restate</td>
+<td>The issue, <code>CLAUDE.md</code> or <code>AGENTS.md</code>, <code>.hstack/models.md</code></td>
+<td><code>checklist.md</code> in the evidence store, for a run with workers or a pull request</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>3. Reproduce</td>
+<td>The <code>verify-&lt;app&gt;</code> skill, if you have one</td>
+<td>Command output, screenshots or video in the evidence store</td>
+<td><code>checklist.md</code></td>
+</tr>
+<tr>
+<td>4. Find the cause</td>
+<td>Source files, <code>git log</code>, earlier pull requests</td>
+<td>Temporary logging, removed later</td>
+<td><code>checklist.md</code></td>
+</tr>
+<tr>
+<td>6a. Failing test</td>
+<td>Existing tests</td>
+<td>A test file, committed first</td>
+<td><code>checklist.md</code></td>
+</tr>
+<tr>
+<td>7a. Fix</td>
+<td>The files named in the worker's brief</td>
+<td>Nothing new, in most cases</td>
+<td>Source files, in a second commit</td>
+</tr>
+<tr>
+<td>8a. Verify and review</td>
+<td>The step 3 evidence</td>
+<td>The passing output. <code>verdict-&lt;n&gt;.md</code> for each review</td>
+<td><code>checklist.md</code></td>
+</tr>
+<tr>
+<td>9a. Pull request</td>
+<td><code>checklist.md</code> and the verdicts, through <code>check_records.py</code></td>
+<td>The pull request</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>6b. Take in the issue</td>
+<td>The issue, <code>repos/&lt;repo_id&gt;.toml</code></td>
+<td><code>specs/&lt;repo_id&gt;/gh-&lt;n&gt;-&lt;title&gt;.md</code></td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>7b. Hidden test</td>
+<td>The spec</td>
+<td><code>holdouts/&lt;repo_id&gt;/&lt;name&gt;/</code>, with <code>reference.patch</code></td>
+<td>The <code>holdouts</code> line in the spec</td>
+</tr>
+<tr>
+<td>8b. Run</td>
+<td>Spec, repo config, holdout set</td>
+<td><code>runs/&lt;run_id&gt;/attempts/builder-1/</code> and <code>verifier-1/</code>, each with <code>brief.md</code>, <code>raw.json</code>, <code>stderr.txt</code> and <code>result.json</code>. Also <code>work/&lt;run_id&gt;/</code>, and <code>runs/&lt;run_id&gt;/pr-draft.json</code> once the run is <code>VERIFIED</code></td>
+<td><code>ledger.db</code>, <code>mirrors/&lt;repo_id&gt;.git</code></td>
+</tr>
+<tr>
+<td>9b. Review</td>
+<td>The base and head commits, the spec</td>
+<td><code>verdict-&lt;n&gt;.md</code> in the evidence store</td>
+<td><code>checklist.md</code></td>
+</tr>
+<tr>
+<td>10b. Publish</td>
+<td><code>runs/&lt;run_id&gt;/pr-draft.json</code>, <code>mirrors/&lt;repo_id&gt;.git</code></td>
+<td>A branch <code>hstack/&lt;id&gt;-&lt;8 characters&gt;</code> and the pull request</td>
+<td><code>ledger.db</code>, to <code>PR_OPENED</code></td>
+</tr>
+<tr>
+<td>12 to 13. Merge</td>
+<td>The head commit and CI result on GitHub</td>
+<td>The squash commit</td>
+<td><code>main</code>, the issue, and <code>ledger.db</code> to <code>MERGED</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Paths in the factory rows start at <code>~/.hstack/</code>.</p>
+<p>Two details matter here:</p>
+<ul>
+<li>The factory's builder cannot reproduce a bug, because it has no shell. The chat agent does that first, and the hidden test carries the result into the run.</li>
+<li>In the factory lane the closing line comes from the spec's <code>source</code> key, which <code>hstack ingest gh</code> writes. In the skills lane nothing in the pull request template adds it, so ask for <code>Closes #&lt;n&gt;</code> in your prompt.</li>
+</ul>
+<h1 id="part-5">Part 5. Update, repair and limits</h1>
+<h2 id="update">Update</h2>
+<p>The <a href="https://github.com/hugues-vnsgn/hstack/releases">releases page</a> has the notes of each version. Skills releases are tagged <code>v&lt;version&gt;</code>, and factory releases <code>factory-v&lt;version&gt;</code>. Pin a tag in both cases. The <code>main</code> branch holds changes that no release has checked.</p>
+<h3 id="update-skills">Update the skills</h3>
+<p>In Claude Code:</p>
+<pre><code class="language-sh">claude plugin marketplace remove hstack
+claude plugin marketplace add hugues-vnsgn/hstack#v0.9.0
+claude plugin install hstack@hstack
+</code></pre>
+<p>The first command also uninstalls the plugin, so run all three. Restart Claude Code and open a new session.</p>
+<p>In Codex:</p>
+<pre><code class="language-sh">codex plugin marketplace remove hstack
+codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.9.0
+codex plugin add hstack@hstack
+</code></pre>
+<p>In Google Antigravity, run the install command again. It replaces the installed copy. Cursor follows Claude Code after you reload its window.</p>
+<p>Before you update from 0.8.0, finish the runs that you started on it. The wording of several playbook steps changed, and <code>check_records.py --playbook</code> compares whole steps.</p>
+<h3 id="update-factory">Update the factory</h3>
+<ol>
+<li>Let active runs finish or stop.</li>
+<li>Stop <code>hstack status --watch</code> and every chat that uses <code>hstack mcp</code>.</li>
+<li>
+<p>Install the new tag:</p>
+<p><code>sh
+uv tool install "git+https://github.com/hugues-vnsgn/hstack@factory-v0.3.1"</code></p>
+</li>
+<li>
+<p>Run <code>hstack status</code> once, then <code>hstack doctor</code>.</p>
+</li>
+</ol>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>What changes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.3.0</td>
+<td>The ledger and the repo config stay as they are. <code>hstack merge</code> now needs <code>gh</code> 2.50.0 or newer. Update soon, because 0.3.1 closes a hole through which a worker could leave a command that <code>hstack</code> ran later</td>
+</tr>
+<tr>
+<td>0.2.0</td>
+<td>The ledger moves to version 4, and 0.2.0 cannot read it any more. <code>hstack</code> first saves a copy, such as <code>~/.hstack/ledger.db.v2-backup</code>. Read the <a href="https://github.com/hugues-vnsgn/hstack/releases/tag/factory-v0.3.0">notes of 0.3.0</a> first</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="blocked">When a run stops</h2>
+<p>Start with <code>hstack status &lt;run_id&gt;</code>. The <code>blocker</code> line gives the cause, and the <code>next</code> line gives the next step. The files of each AI worker are in <code>~/.hstack/runs/&lt;run_id&gt;/attempts/</code>.</p>
+<p>Two states can continue:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>Cause</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BLOCKED_BUILDER_QUOTA</code></td>
+<td>The builder hit its usage limit, or the <code>claude</code> login was refused</td>
+<td>Wait for the quota or <a href="#renew">renew the login</a>. Then run <code>hstack resume &lt;run_id&gt;</code>. The next builder starts with the saved edits</td>
+</tr>
+<tr>
+<td><code>BLOCKED_VERIFIER_UNAVAILABLE</code></td>
+<td>The verifier gave no verdict, or it could not check a rule about secrets, permissions, money or personal data</td>
+<td>Run <code>hstack resume &lt;run_id&gt;</code> to ask again. If the blocker names a rule, check that rule yourself first. If it holds, you can accept the run with <code>hstack override-verifier</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The others are final. Fix the cause, then start a new run with <code>hstack run &lt;spec.md&gt;</code>:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BLOCKED_BASELINE</code></td>
+<td>The install failed, your tests are red before any change, or a hidden test set failed its check</td>
+<td>Fix the command, the base branch or the set. If the work item itself repairs a red test, list that command in <code>allowed_failing_base_commands</code> in the spec</td>
+</tr>
+<tr>
+<td><code>BLOCKED_DIFF_GATE</code></td>
+<td>The builder touched a protected file or a lockfile</td>
+<td>Narrow the task, or allow that one path in the spec with <code>allowed_protected_paths</code>. A lockfile change always fails</td>
+</tr>
+<tr>
+<td><code>BLOCKED_CIRCUIT_BREAKER</code></td>
+<td>Still red after all fix rounds, or out of budget or time</td>
+<td>Split the task or make the spec clearer. If a hidden test stayed red, check the test first</td>
+</tr>
+<tr>
+<td><code>BLOCKED_PR_DRIFTED</code></td>
+<td>Somebody changed the pull request's branch</td>
+<td>Look at the pull request on GitHub, then write a new work item</td>
+</tr>
+<tr>
+<td><code>FAILED_WORKER</code></td>
+<td>The builder failed, or it changed nothing</td>
+<td>Read the last builder attempt</td>
+</tr>
+<tr>
+<td><code>ABORTED</code></td>
+<td>You closed the run or its pull request</td>
+<td>Nothing, unless you want to try again</td>
+</tr>
+</tbody>
+</table></div>
+<p>A run in another state can lose its engine, for example when the computer restarts. If <code>hstack status --watch</code> shows <code>BUSY</code> as <code>no</code> for a run that is not finished, run <code>hstack resume &lt;run_id&gt;</code>.</p>
+<p>If <code>hstack merge</code> refuses because of a check, the run stays <code>PR_OPENED</code>. Run that check again on GitHub, wait until it passes, and merge again.</p>
+<h3 id="renew">Renew the claude login</h3>
+<p>A <code>claude</code> worker cannot save a renewed login inside its sandbox. The factory renews it once by itself. If that fails, renew it by hand:</p>
+<pre><code class="language-sh">env -u CLAUDE_CONFIG_DIR claude -p &quot;Reply with ok.&quot;
+hstack resume &lt;run_id&gt;
+</code></pre>
+<p>If the first command says that you are not logged in, run <code>env -u CLAUDE_CONFIG_DIR claude auth login</code>.</p>
+<h2 id="privacy">What leaves your computer</h2>
+<ul>
+<li><strong>Your code goes to the AI vendors you choose.</strong> Each worker reads files from your project and sends them to its model. Check that your company allows that.</li>
+<li><strong>The factory writes to GitHub in two commands only,</strong> <code>publish</code> and <code>merge</code>, and in <code>resume</code> when it completes one of them. A pull request holds the spec's title and first paragraph, the verifier's findings, and the name and hash of each hidden test set.</li>
+<li><strong><code>hstack</code> refuses a home folder path</strong> in the spec's title and first paragraph. It hides secrets that it recognizes in logs. It cannot recognize each one.</li>
+<li><strong>Look for secrets in the diff before you publish.</strong> Only the verifier looks for them there.</li>
+<li><strong>Saved edits of a stopped builder stay on your disk,</strong> in <code>~/.hstack/mirrors/</code>. They are never pushed.</li>
+</ul>
+<h2 id="hosts">What was seen on each host</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Host</th>
+<th>Seen with 0.9.0</th>
+<th>Not seen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Claude Code</td>
+<td>Install, update, and a new session that ran a skill. Before the release, the same files completed two Feature runs</td>
+<td>A run of an installed 0.9.0 up to a push or a pull request</td>
+</tr>
+<tr>
+<td>Google Antigravity</td>
+<td>Install and update. Its Gemini models reviewed changes for Claude Code</td>
+<td>A session that runs a playbook</td>
+</tr>
+<tr>
+<td>Codex</td>
+<td>Install and update</td>
+<td>A session that uses a skill</td>
+</tr>
+<tr>
+<td>Cursor</td>
+<td>Nothing. It last worked with 0.5.8</td>
+<td>Everything</td>
+</tr>
+</tbody>
+</table></div>
+<p>Claude Code is the safest choice for a first try. The project keeps the full list in <a href="https://github.com/hugues-vnsgn/hstack/blob/main/docs/HOST-EVIDENCE.md">docs/HOST-EVIDENCE.md</a>.</p>
+<h2 id="limits">Known limits of the factory</h2>
+<ul>
+<li><strong>It needs macOS.</strong> Workers and Tier 1 run under <code>sandbox-exec</code>.</li>
+<li><strong>It takes one change at a time.</strong> It cannot design, plan, install a package or run a migration tool. While one run works in a repository, <code>hstack</code> refuses to start or change another run there.</li>
+<li><strong>A live worker can still be stuck.</strong> <code>LIVE</code> means that the process runs, not that it makes progress.</li>
+<li><strong>A red base can go unseen.</strong> When the builder's change is green, nothing tests the base.</li>
+<li><strong>Nothing merges by itself.</strong> Each publish and each merge is a command that you give or approve.</li>
+<li><strong>Some paths have only been tested, not seen in real use.</strong> Among them are <code>hstack override-verifier</code>, a real usage limit and a cancelled check on a live pull request. <a href="https://github.com/hugues-vnsgn/hstack/blob/factory-v0.3.1/docs/FACTORY.md#known-limits">Known limits</a> has the full list.</li>
+</ul>
+<h2 id="next">Where to look next</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>You want</th>
+<th>Go to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>An answer about a skill, inside a chat</td>
+<td><code>/hstack:hugues-help &lt;question&gt;</code></td>
+</tr>
+<tr>
+<td>Each command, config key and state of the factory</td>
+<td><a href="https://github.com/hugues-vnsgn/hstack/blob/factory-v0.3.1/docs/FACTORY.md">docs/FACTORY.md</a></td>
+</tr>
+<tr>
+<td>What changed in a version</td>
+<td><a href="https://github.com/hugues-vnsgn/hstack/releases">Releases</a></td>
+</tr>
+<tr>
+<td>The steps of a playbook</td>
+<td><a href="https://github.com/hugues-vnsgn/hstack/tree/v0.9.0/plugin/skills/hugues-mode/playbooks">The playbooks folder</a></td>
+</tr>
+<tr>
+<td>To report a problem</td>
+<td><a href="https://github.com/hugues-vnsgn/hstack/issues">Issues</a>. The repository is public, so leave out private names, paths and secrets</td>
+</tr>
+</tbody>
+</table></div>
+</main>
+</div>
+<script>
+document.querySelectorAll('main pre').forEach(p=>{
+  const c=p.querySelector('code');if(!c)return;
+  if(/^(\/hstack|publish run|ci is green|apply prove)/.test(c.textContent))p.classList.add('wrapit');
+  const b=document.createElement('button');b.className='copy';b.textContent='Copy';b.type='button';
+  b.onclick=()=>navigator.clipboard.writeText(c.textContent).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)});
+  p.append(b)});
+</script>
+</body>
+</html>

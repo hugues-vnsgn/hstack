@@ -9,6 +9,8 @@ The Factory run playbook in `hugues-mode` joins the two parts. With it, a coding
 
 Branch `legacy/0.5` is frozen at 0.5.18 as history and takes no new commits. `docs/` keeps the notes of the newest skills release and the newest factory release. The [releases page](https://github.com/hugues-vnsgn/hstack/releases) has the older ones.
 
+New to hStack? Read the [developer guide](docs/GUIDE.html). It covers the setup, a first task, prompts to copy, and what to do when a run stops. GitHub shows only its source, so download the file and open it in a browser.
+
 ## Get hStack
 
 Install the skills in each host you use, such as Claude Code or Codex. Install the factory to run work items with `hstack`. The Factory run playbook needs both.
