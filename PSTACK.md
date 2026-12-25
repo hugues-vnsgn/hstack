@@ -2,7 +2,7 @@
 
 hStack's skills started as a copy of [pstack](https://github.com/cursor/plugins/tree/main/pstack). The owner chooses what comes over from each new version. This page says how to check and keeps every choice.
 
-**Last checked:** 2026-12-22, pstack 0.15.51, commit `aa9d1dfe`. Nothing newer.
+**Last checked:** 2026-12-25, pstack 0.15.51, commit `aa9d1dfe`. Nothing newer in `cursor/plugins` up to `3f7f415a`.
 
 ## Check for updates
 
