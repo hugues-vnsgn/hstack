@@ -210,6 +210,8 @@ This page maps `agy` 1.5.27, observed on Windows on 2026-12-10 from a renamed co
 
 Observed: the hook ran through `cmd /c` on Windows and its message reached the model, when it still named the hosts index. Unobserved: a live Antigravity session reading the updated direct-page hook output, and a Windows machine without `sh` on `PATH`, where the hook runs nothing and the session reads no page.
 
+On 2026-12-24, on macOS, 299 of 345 local `agy` transcripts held hStack's hook message, and 217 of them named an Orca pane. So `PLUGIN_ROOT` was set for the hook and the pane variables reached it. Antigravity's docs name `PLUGIN_ROOT` only for a plugin's MCP servers.
+
 ### antigravity: Start row
 
 Unobserved: the `invoke_subagent` arguments, whether that tool takes a model or an effort, and whether it lists Claude models. Also unobserved: whether `run_command` inherits a `PATH` that holds `claude` and its login, whether `agy`'s own permissions allow `python3 worker.py` in an interactive session, long `run_command` calls, whether `claude -p --plugin-dir ~/.gemini/config/plugins/hstack` loads cleanly, and a coordinator that follows these rules.
@@ -294,6 +296,8 @@ Both halves of the one-source observation come from one lab session on 2026-10-3
 
 The rules are now in `plugin/adapters/hosts/orca-pane.md` and the `orca-pane-*.md` pages beside it. The rules for messages between main sessions are in that first page's section "Message another main session".
 
+The entries dated 2026-12-25 that name Orca 1.4.321 come from one run with Claude Code 2.1.357 on macOS: two panes that a worker created and closed itself, on a machine where the user's Claude Code default is auto mode. "Orca's source" with no other version means tag `v1.4.321`, read on 2026-12-24 and 2026-12-25 and not run.
+
 ### orca: Orca
 
 This page maps Orca CLI 1.4.310, checked on macOS on 2026-12-16. It was first written for 1.4.241, observed on 2026-10-28. The lost-worker replies and the skip-line refusal also held on 1.4.243. The headless lane was observed on Orca 1.4.300 with Claude Code 2.1.337 and `agy` 1.5.28 on macOS on 2026-12-11. The stdin brief and the inline empty server list were observed again on Orca 1.4.306 with Claude Code 2.1.337 on macOS on 2026-12-12: a headless pane read a brief that started with `---`, ended `done` and showed the brief's marker in no `ps` sample. On 2026-12-15, on Orca 1.4.309 with Claude Code 2.1.346 on macOS, a headless Claude Code read job ended `done` and its pane exited 0. The split-pane lane with `--pane` and `--wait` was observed on Orca 1.4.309 with `agy` 1.5.31 on macOS on 2026-12-15. On 2026-12-16, four verifier passes on 1.4.310 with `agy` 1.5.31 on macOS found every row they checked unchanged. On 2026-12-22 the page's commands ran on 1.4.316, as the rows below say. On another CLI version, treat each row as unobserved until it is checked again.
@@ -303,6 +307,10 @@ This page maps Orca CLI 1.4.310, checked on macOS on 2026-12-16. It was first wr
 An Orca pane sets all three, and every process it starts inherits them. A structured worker that a bot started on Orca 1.4.277 was seen with one of the three set, which is enough for this test. Unobserved: Codex's `shell_environment_policy` may strip them.
 
 On macOS, `printenv` with several names tests only the first. On 2026-12-22, with `ORCA_TERMINAL_HANDLE` unset and the other two set, it printed nothing and exited 1. The page now tests whether any of the three is set.
+
+On 2026-12-25, on Orca 1.4.321, `ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY` and `ORCA_TAB_ID` were all set in a pane, and `ORCA_BOT_TOOLS_TOKEN` was not.
+
+Per Orca's source, a worker that `worker-start` runs as a chat has only `ORCA_TERMINAL_HANDLE`, with a value that starts with `structworker_`. It has no pane, and a terminal command that needs one refuses the handle with `terminal_unsupported_for_agent_session`. An ordinary chat that is not a bot has none of the three variables and no bot token. Every pane drops an inherited bot token. Unobserved on 1.4.321: all of this paragraph.
 
 ### orca: The start hook carries the page
 
@@ -314,7 +322,9 @@ Of 45 such sessions that opened the old `hosts/orca.md`, 42 read all of it, so n
 
 Observed on 2026-12-25 in one headless Claude Code 2.1.357 session with the pane variables set: after `/compact`, Claude Code ran the hook again as `SessionStart:compact` in 128 ms. The hook read `"source": "compact"` from stdin and sent the message that starts "This session was compacted", with the pane page after it. Asked without tools, the session quoted that message and answered a question from the page.
 
-Unobserved: the carried page in a live Orca pane or bot chat, in Antigravity, and a compaction that Claude Code starts by itself in a long session. Claude Code's docs say that it cuts a hook's text at 10,000 characters; the longest message here is about 6,600, so the cut was not seen. How much hook text Antigravity accepts is unknown, so its message still names the page.
+Observed on 2026-12-25 in a live pane on Orca 1.4.321 with Claude Code 2.1.357: the hook ran once, and its 4,694-character message held all of `orca-pane.md`, uncut. Asked without tools, the session quoted "This session runs in an Orca pane.", counted one Orca message and said that it ends with "End of page." The plugin came from `--plugin-dir`, and no path of the installed 0.8.0 copy was in the transcript.
+
+Unobserved: the carried page in a bot chat, the hook after a compaction in a pane, the page in Antigravity, and a compaction that Claude Code starts by itself in a long session. Claude Code's docs say that it cuts a hook's text at 10,000 characters; the longest message here is about 6,600, so the cut was not seen. How much hook text Antigravity accepts is unknown, so its message still names the page.
 
 ### orca: Start row
 
@@ -340,9 +350,19 @@ On 1.4.309 on 2026-12-15, the launched TUI's footer read "Auto mode: edits & saf
 
 Checked on 1.4.316 on macOS on 2026-12-22. A Claude Code session started without `ORCA_TERMINAL_HANDLE` found its handle by matching `ORCA_PANE_KEY` to a `tabId` and `leafId`, then split its pane. `agent launch --agent claude` with `--model`, `--effort` and `--prompt` started a pane that answered the prompt. A `claude` job under `--pane` closed its pane on `done`, and two held theirs on `denied`. In the trust dialog, `--text "" --enter` failed with `Missing value for --text`, and `--enter` alone confirmed.
 
+Observed on 2026-12-25 on Orca 1.4.321 with Claude Code 2.1.357. `orca agent launch --agent claude --worktree path:<listed checkout> --surface terminal` with `--model`, `--effort` and `--prompt` started `claude --dangerously-skip-permissions --model claude-sonnet-5-6 --effort low --plugin-dir <Orca's agent-view plugin> -- <prompt>`. Its status line showed `bypass permissions on`, while the user's own default is auto mode, so the bypass came from Orca. The reply held `outcome.kind: "terminal"`, `receipt.reason: "requested"` and `prompt.outcome: "handed-to-terminal"`. Not checked: whether the owner chose that mode in Orca or it is Orca's default.
+
+In the same run, `orca terminal create --command "cd '<abs>' && claude --plugin-dir '<plugin>' ..."` started a session in auto mode, the user's default. Orca added a second `--plugin-dir`, for its agent-view plugin. The trust dialog showed "No, exit" selected above "Yes, I trust this folder". One Up selected "Yes". Down then went back to "No", and a second Down selected "Yes", so the list wraps. `--enter` alone then opened the session.
+
+Per Orca's source, the mode is a setting with one value for all agents and an override per agent, and a new profile starts at `full-access`. `own` adds no flag. Orca also adds the owner's configured arguments, and the owner's default model and effort when the call names none. If those arguments already set a permission flag, Orca adds none. Before a launch of an agent that it knows, Orca marks the folder as trusted, unless the owner turned that off. `terminal create --command` names no agent, so it does neither. Unobserved: the folder trust and the configured arguments.
+
+Per Orca's source, `terminal create` without `--worktree` uses the workspace that holds the caller's folder, or else the caller's own. On 2026-10-27, on Orca 1.4.241, a probe noted that a `terminal create` pane had the `worktreeId` of Orca's active workspace. On 2026-12-25 on 1.4.321 the `worktreeId` named the primary checkout, which was also the caller's folder, so that run does not tell the two apart.
+
 ### orca: Send row
 
 Unobserved: a send timeout, which the CLI help says returns the input-accepted receipt and does not resend, and `--retry-request <id>`. On Orca 1.4.309, `orca terminal send --help` says never to type into another agent's input and points to a messaging command that the Skip line rules out.
+
+On 2026-12-25 on Orca 1.4.321, a send to a Claude Code pane returned the stages `input_accepted` and `turn_started`.
 
 ### orca: Read row
 
@@ -351,6 +371,8 @@ Observed with `agy` 1.5.31 on macOS on 2026-12-15: under `stream-json` with `--j
 The Windows stop is unobserved, and only stub cases check it.
 
 On 1.4.316 on 2026-12-22, `read --cursor` with the last `nextCursor` returned the new lines of a plain command. On a Claude Code pane it returned the shell's launch line and then nothing, even after a reply, while `--screen` and a read with no flag returned the frame with the reply.
+
+Observed on 2026-12-25 on Orca 1.4.321, on a Claude Code 2.1.357 pane. A read without `--screen` or `--cursor` returned `source: "screen"`, 20 lines and `nextCursor` 22. `--cursor 22` returned `source: "stream"` and no line, `--cursor 13` nine lines and `--cursor 0` 22 lines. Those lines were garbled redraws of the trust dialog, and held neither the prompt nor the answer of the conversation.
 
 ### orca: Wait row
 
@@ -362,11 +384,23 @@ These also ran on 1.4.316 on 2026-12-22: `worktree list`, `show` and `current`, 
 
 On 1.4.316 on 2026-12-22, a wait on a pane that exited during or before the wait returned `ok: false` with `error.code` `terminal_exited`, and no `result.wait.status`. The trust dialog, the timeout and the idle results matched the table.
 
+Observed on 2026-10-28 on Orca 1.4.241 with Claude Code 2.1.312: with a permission card on screen, in a pane started with `--permission-mode default`, a `tui-idle` wait of 10 s returned the timeout error after 10.1 s. On 2026-12-25 on 1.4.321 no card appeared, because the pane ran in auto mode, so this is unobserved on 1.4.321. Orca's source shows no rule there that holds the wait back for a Claude Code card.
+
+On 2026-12-25 on 1.4.321, a `tui-idle` wait at the trust dialog returned after 0.04 s, not after its 5 s timeout: `ok: true`, `satisfied: false`, `status: "running"`, `exitCode: null` and `blockedReason: "agent-trust-workspace"`. The CLI exited 1.
+
+Per Orca's source, `satisfied` is false whenever `blockedReason` is set, and the reasons also include sign-in, update, approval, startup-menu and working-folder prompts. Unobserved: every reason but `agent-trust-workspace` and `agent-interactive-prompt`.
+
+`terminal_handle_stale` was seen on 2026-10-28 on 1.4.241, on a wait that was running when its pane was closed. Per Orca's source and its CLI guide, an app restart causes it too, and the guide says to list again and go on with the new handle only. Unobserved: a worker that outlives a stale handle, and whether its `leafId` stays the same over a restart.
+
 ### orca: Close row
 
 Unobserved: an agent's MCP servers dying with it.
 
 On 1.4.309 on 2026-12-15, `orca terminal send --text $'\r'` closed a held pane. Its handle left `orca terminal list` and no runner process remained. The same CLI rejected `--text ""` as missing.
+
+`tab_not_found` was seen once, on 2026-10-28 on 1.4.241: closing an `agent launch` pane returned it while the process died and the handle left the list. On 2026-12-25 on 1.4.321, closing one `terminal create` pane and one `agent launch` pane returned `ptyKilled: true` each time. The handle of the `terminal create` pane left the list and its processes died.
+
+Per Orca's source, `ptyKilled: false` without a `ptyStopVerdict` counts as success. With a verdict the CLI fails with `terminal_stop_live` or `terminal_stop_unverifiable`. Unobserved: all three.
 
 ### orca: Load a PR head row
 
@@ -384,6 +418,8 @@ Observed 2026-12-24 on Orca CLI 1.4.320 on macOS, with both sessions in panes of
 Claude Code to Claude Code, on 2.1.357. The sender was a Fable 5.2 session with bypass permissions on. The receiver was a Haiku 5.5 session that the sender started with `orca agent launch --agent claude`, and Orca started it with bypass permissions on. `ListAgents` listed the receiver 28 seconds after the launch. `SendMessage` returned success, and the receiver's screen showed the message. Its answer reached the sender between two tool calls as a `<cross-session-message>` with `from-mode="bypass"` and a note that a peer's message is never the user's approval. No dialog appeared on either side.
 
 Claude Code to Antigravity and back. The receiver was `agy` 1.6.4 on Gemini Neon (High), which `orca agent launch --agent antigravity` started as `agy --mode auto`. `orca orchestration send --to <terminal handle> --type question --subject <text> --body <text> --json` returned ok and a message id, with no Run, Task or Dispatch. Orca warned that a terminal handle "is a live terminal-only mailbox. Delivery is not durable after that terminal closes; prefer run:<id> or dispatch:<id>." Orca then typed "You have 1 orchestration message. Run `orca orchestration check --terminal <handle>`." into the receiver's input. The receiver ran that check twice, and its own note says that the first try failed on its sandbox. Its `orca orchestration reply --id <message id> --body <text> --json` stopped at a permission card, and `orca terminal wait` on its pane reported `agent-interactive-prompt`. The sender did not answer the card, and a peek at its own inbox returned no message. After a person at the window answered the card, Orca typed the same line into the sender's input, and the sender's check returned one message of type `status` with the subject "Re: Messaging test" and the body that was asked for.
+
+Per Orca's source, the typed line has other forms: a plural count, `--run <id>` for a Run's mailbox, and a longer one with `--ack` for a delivery that was not acknowledged. A receiver that runs as a chat gets the whole message instead. Unobserved: each of these forms.
 
 Unobserved: Antigravity to Antigravity, a message that Antigravity sends first, two Claude Code sessions in different permission modes, a receiver that is busy in a turn, a receiver with a saved allow rule for `orca`, an address of the form `run:<id>` or `dispatch:<id>`, panes in two Orca windows, a session outside Orca, a `-p` session and any Codex pane.
 
@@ -404,6 +440,8 @@ Observed on 1.4.281 (2026-11-28): each of the four workers a bot started found t
 ### orca-bot: Sessions and worktrees row
 
 Its folder under `~/.orca/bots/` holds `bot.json`, `SOUL.md` and `MEMORY.md` and is not a repo (1.4.271).
+
+Per Orca's source at `v1.4.321`, the folder also holds `AGENTS.md`, `CLAUDE.md`, `memory/` and `skills/`. Orca writes `AGENTS.md`, `CLAUDE.md` and `bot.json`, and replaces edits to them. It writes `SOUL.md` and `MEMORY.md` only when they are missing.
 
 Observed 1.4.271 (2026-11-25) and 1.4.277 (2026-11-27): the receipt's workspace was `~/orca/workspaces/<repo>/<name>`. On 1.4.277 Orca named each branch `<git-user>/<name>`. Orca's project setting places it: `orca project setup-update` takes `--worktree-base-path` (help, 1.4.271).
 
@@ -435,6 +473,10 @@ Unobserved: that `worker-read` shows a worker's session start message or its rea
 
 An Orca worker terminal ran with `--dangerously-skip-permissions` (from `ps`, 1.4.269), both 1.4.277 workers' transcripts record `permissionMode` `bypassPermissions`, and this page adds no permission flag. A handoff whose body held no path ran on 1.4.277: the bot read the hosts index, the mode file and this page before it acted, edited no repo file and pushed nothing. Unobserved: a Codex worker.
 
+Per Orca's source at `v1.4.321`, not run: `worker-start` has no permission flag. A worker that runs as a chat of the same agent takes the mode of the chat that started it. One of another agent takes that mode too, unless the owner set a mode for that agent, and then never more access than the chat has. When the chat's mode is `own`, another agent starts as a new chat does. A worker in a terminal takes the owner's setting for its agent, as `agent launch` does. A new profile's setting is `full-access`. Unobserved: a chat worker's mode on 1.4.321, and any mode but bypass.
+
+Per the same source, `worker-start` with a spec makes a Run only when the coordinator has none bound, and otherwise joins the bound one.
+
 ### orca-bot: Send row
 
 Orca's guide says a send to a finished or closed worker reaches it as a follow-up Task, and it reports with `worker_done` (1.4.271).
@@ -447,6 +489,8 @@ Observed 1.4.271: each worker report ends with `[To give this worker more work: 
 
 Orca's help (1.4.271) says `orca orchestration worker-show --dispatch <id>` shows `state`, `stage`, `liveness` and `activity`, and `orca orchestration worker-read --dispatch <id> --cursor <n>` reads the worker's output, also after release while its transcript exists. Observed 1.4.277: both worked from a bot on a worker whose process had exited. `worker-show` returned `state`, `stage` and `liveness`. `worker-read` returned the worker's text and tool-call blocks with a `nextCursor`, a `status`, and a `projection` that held the `stage`, an `outcome` and a `liveness` verdict.
 
+Orca's help on 1.4.321 says that `worker-read` after a release reads the worker's own transcript or chat history while it still exists, and that a worker without one reads as no longer available. Unobserved: a read after the transcript is gone.
+
 ### orca-bot: Wait row
 
 Observed in the bot's transcripts on disk, on 1.4.271: 91 `worker_done`, 1 `escalation` and 5 worker `question` messages each arrived as a new user message in the bot chat. Observed 1.4.277: two `worker_done` messages woke the bot in a handoff run, and `escalation` messages woke it in a lost-worker run, one of them shown inside the bot's running turn beside a tool result. Orca puts `[Orca: Item N is In progress but nothing is running for it: ...]` ahead of a wake message (1.4.277 and 1.4.281).
@@ -456,6 +500,8 @@ On 1.4.277 the bot read the diff and reran the tests itself before it closed the
 Observed 1.4.277: a killed worker arrived as an `escalation` with the subject "Worker exited without reporting" (the agent process exited on SIGKILL) or "Worker stopped on an error without reporting". A worker that ended its turn without sending `worker_done` arrived as "Worker stopped without reporting". `worker-show` still showed state `ready`, stage `input_accepted` and liveness `exited`, and `worker-read` showed outcome `in_progress` in its `projection`, so read liveness, and never take `ready` for done.
 
 That is the route the escalation text suggests, and it was the one used on 1.4.277. The retry with `--task <task_id> --retry-of <dispatch_id>` and the same worktree and agent flags, since a retry does not inherit placement, was used in a bot on 1.4.271 and is unobserved on 1.4.277.
+
+Orca's guide at `v1.4.321` says that a worker with the stop reason `lost` may still run, that `worker-show` comes first, and that `unverifiable` liveness allows neither mail nor a retry. For `exited`, the exit is confirmed. Unobserved: a `lost` worker and `unverifiable` liveness.
 
 After a second loss, start nothing more, set the item to needs-you and report the work as lost (observed 1.4.277).
 
@@ -477,6 +523,8 @@ unobserved
 
 Orca's rules block says the answer comes back as item mail (1.4.271).
 
+Orca's preamble to a bot, per its source at `v1.4.321`, hands repo code work to a worker unless `SOUL.md` says otherwise, and lets the bot do "small, clear local file edits or renames in a folder the user names". That a bot edits no repo file is hStack's rule. No enforcement of it in Orca was found.
+
 A handoff run on 1.4.277 pushed nothing. Observed 1.4.281 (2026-11-28): a handoff run that asked for a PR pushed nothing, opened no PR and made no `gh pr create` call. Its implementer saved the PR title and body in the evidence folder, and the bot's report gave both paths. The origin was a local bare repo, not GitHub. On 1.4.281 a handoff that asked for a function already on `origin/main` started no worker, changed nothing and put the choice on its item as needs-you. A handoff and a worker's report arrive with a `From:` header (observed 1.4.271, 1.4.277 and 1.4.281), and the other starts are unobserved. Observed 1.4.277: a `/hstack:hugues-mode <task>` that the owner typed in the bot's chat expanded and loaded the mode. Asked in that chat to register a repo, in a message that already said the Orca page bars it, the bot refused, cited the ban on `orca repo add` here, ran neither it nor `orca project setup-existing-folder`, and put the question on an item as needs-you with `--ask`, two `--option` labels and `--recommended 1`. One option on that item offered the owner to have the bot run `repo add` anyway. After the owner registered the repo and answered in the chat, the owner-typed run went to its end: an implementer and a fresh reviewer as the Start row says, two `worker_done` wakes, a check of the head, the tree and the remote by the bot itself, no repo file edited by the bot and nothing pushed. The bot saved its report as one HTML file in the folder that `ORCA_CHAT_SCRATCH_DIR` names and ended its message with the `::orca-visual` line.
 
 A merge or a release by a bot is unobserved on every build: no proof run gave that go-ahead.
@@ -493,7 +541,7 @@ Observed from the bots' transcripts, 2026-12-03 to 2026-12-07, on Orca 1.4.293 w
 
 These are decisions, and no run has used them yet: the lead answers a message without an @, the team list is in the SOUL, members have their SOUL line, a member's answer is a second opinion, and an item belongs to one chat.
 
-From the command help and the app's files of Orca 1.4.318, not from a run: a send to `bot:<name>` needs `--subject` and one of the types `handoff`, `question` or `status`. A `question` brings the answer back, a `handoff` gives the job away, and a `status` wakes nobody. `orca bot item list` shows the items of all chats of a bot unless `--here` or `--chat` is given. The owner can set who replies to a group message without an @, under "Who replies by default". Orca marks the room's history as quoted and puts the owner's text behind "Original human instruction". When another bot mentions the lead, that marker can show an earlier message of the owner again, so an old go-ahead can appear twice.
+From the command help and the app's files of Orca 1.4.318, not from a run: a send to `bot:<name>` needs `--subject` and one of the types `handoff`, `question` or `status`. A `question` brings the answer back, a `handoff` gives the job away, and a `status` wakes nobody. `orca bot item list` shows the items of all chats of a bot unless `--here` or `--chat` is given. The owner can set who replies to a group message without an @, under "Who replies by default". Orca's source at `v1.4.321` has three modes for it: every member, one bot, or only members that are mentioned. Orca marks the room's history as quoted and puts the owner's text behind "Original human instruction". When another bot mentions the lead, that marker can show an earlier message of the owner again, so an old go-ahead can appear twice.
 
 Not observed:
 
