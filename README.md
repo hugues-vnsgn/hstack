@@ -55,7 +55,7 @@ Cursor loads hStack from the Claude Code install. Install the skills for Claude 
 
 ### Install the factory
 
-Install the factory from a checkout of tag `factory-v0.3.0`, or of `main`. The Factory run playbook needs at least `factory-v0.2.0`, because it uses `hstack ingest gh`, holdout sets and the `next` line that `hstack status` prints for a blocked run.
+Install the factory from a checkout of tag `factory-v0.3.1`, or of `main`. The Factory run playbook needs at least `factory-v0.2.0`, because it uses `hstack ingest gh`, holdout sets and the `next` line that `hstack status` prints for a blocked run.
 
 #### Requirements
 
