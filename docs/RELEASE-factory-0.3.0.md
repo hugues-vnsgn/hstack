@@ -21,7 +21,7 @@ Observed on 2026-12-22 with Claude Code 2.1.354. A chat and `--watch` showed a l
 - **The login is renewed** ([#316](https://github.com/hugues-vnsgn/hstack/pull/316)). When a `claude` worker is refused, hStack renews the login once with a short `claude` call outside the sandbox, and starts that worker again. The refused worker's edits are lost.
 - **The ledger holds what a Claude review costs** ([#309](https://github.com/hugues-vnsgn/hstack/pull/309)).
 
-Observed from 2026-12-23 to 2026-12-25. 24 runs with a live Claude builder and a live Claude reviewer were published and merged in a private Rust repo, and 3 in this repository. A login ran out during one run. hStack renewed it in 4 seconds, and the run reached `VERIFIED` without help.
+Observed from 2026-12-23 to 2026-12-25. 24 runs with a live Claude builder and a live Claude reviewer were published and merged in a private Rust repo, and 3 in this repository. A login ran out during one run. hStack renewed it in 4 seconds, and the run reached `VERIFIED` without help. Unobserved: the renewal for a `claude` reviewer.
 
 ## Rules that the reviewer cannot check
 
@@ -32,13 +32,15 @@ Observed on 2026-12-23 on a private Rust repo. A change leaked a token through a
 
 ## Fewer wasted minutes and fix rounds
 
-- **The base is checked only when the head is red** ([#302](https://github.com/hugues-vnsgn/hstack/pull/302)), and then only with the commands that failed ([#356](https://github.com/hugues-vnsgn/hstack/pull/356)). The old base check took 5 of 12 minutes on average over 10 runs. The time saved on a real repo is not measured. A spec with `allowed_failing_base_commands` still checks the base first.
+- **The base is checked only when the head is red** ([#302](https://github.com/hugues-vnsgn/hstack/pull/302)), and then only up to the last command that failed ([#356](https://github.com/hugues-vnsgn/hstack/pull/356)). The old base check took 5 of 12 minutes on average over 10 runs. The time saved on a real repo is not measured. A spec with `allowed_failing_base_commands` still checks the base first.
 - **A fix round hears about every red command** ([#301](https://github.com/hugues-vnsgn/hstack/pull/301)), not only the first.
 - **`format_commands`** ([#310](https://github.com/hugues-vnsgn/hstack/pull/310)) formats the builder's change before Tier 1, for example with `cargo fmt --all`.
 - **One retry after a refused tool call** ([#281](https://github.com/hugues-vnsgn/hstack/pull/281)). The builder hears which tool was refused.
 - **A flaky test cannot hide a real failure** ([#278](https://github.com/hugues-vnsgn/hstack/pull/278)). The rerun uses the full command.
 - **The builder is told that later work items cannot change its tests** ([#351](https://github.com/hugues-vnsgn/hstack/pull/351)), so that it compares single fields and not whole answers.
 - **`sandbox_allow = ["localhost", "sysv_ipc"]`** lets a Tier 1 command start PostgreSQL. `sysv_ipc` is the new entry, and PostgreSQL needs both ([#296](https://github.com/hugues-vnsgn/hstack/pull/296)).
+
+Unobserved: a live builder that repairs several failures in one fix round, `format_commands` in a run with a live builder or with a formatter other than `cargo fmt`, the base check after a red head in a run with a live builder, and a full run on a repo whose tests start PostgreSQL.
 
 ## Hidden test sets
 
