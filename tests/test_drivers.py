@@ -2166,7 +2166,7 @@ def test_a_group_that_starts_a_process_during_the_kill_ends_as_a_whole(tmp_path:
 
 @pytest.mark.parametrize("off_by_s", [-3600, 3600])
 def test_reap_orphan_child_ignores_another_group_with_the_same_number(
-    tmp_path: Path, leaderless: int, off_by_s: int
+    tmp_path: Path, leaderless: int, off_by_s: int, caplog: pytest.LogCaptureFixture
 ) -> None:
     then = time.time() + off_by_s
     record = _record(tmp_path / "claude.child", leaderless, "sh", then)
@@ -2174,6 +2174,8 @@ def test_reap_orphan_child_ignores_another_group_with_the_same_number(
     assert "no longer runs" in reap_orphan_child(record)
     assert _group_runs(leaderless)
     assert not record.exists()
+    # A group that is younger than the kill can still be the run's own, so the owner has to look.
+    assert (f"kill -- -{leaderless}" in caplog.text) == (off_by_s < 0)
 
 
 def test_reap_orphan_child_ignores_an_unreadable_record(tmp_path: Path) -> None:
