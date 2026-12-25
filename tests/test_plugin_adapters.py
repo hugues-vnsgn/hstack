@@ -12,9 +12,7 @@ WORKERS = ADAPTERS / "workers.md"
 CODEX = ADAPTERS / "hosts/codex.md"
 CURSOR = ADAPTERS / "hosts/cursor.md"
 TOOLS = ADAPTERS / "tools.md"
-RECORDS = ADAPTERS / "records.md"
 PANE = ADAPTERS / "hosts/orca-pane.md"
-ONE_SHOT = ADAPTERS / "hosts/orca-pane-one-shot.md"
 INTERACTIVE = ADAPTERS / "hosts/orca-pane-interactive.md"
 PLUGIN = ADAPTERS.parent
 MANIFEST = PLUGIN / ".claude-plugin/plugin.json"
@@ -152,13 +150,6 @@ def test_a_page_stays_inside_the_limits_that_claude_and_antigravity_document(pag
     content = page.read_bytes()
     assert len(content.splitlines()) < 500
     assert len(content) <= 24_000
-
-
-@pytest.mark.parametrize("lane", [ONE_SHOT, INTERACTIVE], ids=lambda page: page.name)
-def test_a_session_in_an_orca_pane_reads_little_before_its_first_dispatch(lane: Path) -> None:
-    """Every page that it may have to open by then, tools.md included."""
-    pages = [HOST, TOOLS, RECORDS, WORKERS, PANE, lane]
-    assert sum(words(page.read_text(encoding="utf-8")) for page in pages) <= 3750
 
 
 @pytest.mark.parametrize("page", sorted(ADAPTERS.rglob("*.md")), ids=lambda page: page.name)

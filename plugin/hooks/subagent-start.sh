@@ -4,7 +4,7 @@ set -u
 if [ -z "${CLAUDE_PLUGIN_ROOT:-}" ]; then
     exit 0
 fi
-python3 -c '
+python3 -I -c '
 import json, sys
 try:
     event = json.load(sys.stdin)

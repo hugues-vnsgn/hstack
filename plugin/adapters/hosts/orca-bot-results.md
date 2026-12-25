@@ -2,7 +2,7 @@
 
 Read [orca-bot.md](orca-bot.md) first.
 
-- **`[Orca: Item N is In progress but nothing is running for it: ...]`** means compare again, not a finding.
+- **`[Orca: Item N is In progress but nothing is running for it: ...]`** means compare again per [Wait](orca-bot.md#wait), not a finding.
 - **A lost worker** arrives as an `escalation` with a stop reason, or shows `exited` or `lost`. Read `liveness`, because an exited worker can still show state `ready`. If the cause has changed, retry once with a send to the same dispatch, without `--item`. Only here do you reuse a worker. After a second loss, start nothing more, set the item to needs-you and report the work as lost.
 
 ## Send and read

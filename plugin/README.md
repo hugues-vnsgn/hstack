@@ -20,7 +20,11 @@ Type `/hugues-help` to ask what hStack can do in the current repository.
 
 ## What the hook does
 
-At session start, Antigravity runs `sh ./hooks/host-detect.sh antigravity` from the plugin folder. The script adds one message to the session. The message says that the session runs in Google Antigravity and names the Google Antigravity page to read before the first tool call. That page maps Claude Code's tool names to Antigravity's. In an Orca pane, the message also names the Orca pane page. In an Orca bot chat, it names the bot chat page and the `hugues-mode` skill. A worker that `worker.py` started gets neither. The hook changes no file and adds no step to a run.
+At session start, Antigravity runs `sh ./hooks/host-detect.sh antigravity` from the plugin folder. The script adds one message to the session. The message says that the session runs in Google Antigravity and names the Google Antigravity page to read before the first tool call. That page maps Claude Code's tool names to Antigravity's. In an Orca pane, the message also names the Orca pane page. In an Orca bot chat, it names the bot chat page and the `hugues-mode` skill. A worker that `worker.py` started gets neither.
+
+Claude Code runs the same script. Outside Orca it adds nothing at a session's start. In an Orca pane or bot chat its message holds that page's whole text, so the session has its rules before it opens a file. After a compaction the script sends the page again and names the host contract. It learns of a compaction through `python3`, so without it, or with a Windows build of Python that cannot wait on a pipe, the session gets the first message again. A worker that `worker.py` started gets nothing here either.
+
+The hook changes no file and adds no step to a run.
 
 ## Install
 

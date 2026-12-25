@@ -69,6 +69,7 @@ HOMES: Mapping[str, list[str]] = {
         "`CLAUDE_PLUGIN_ROOT` is unset in your shell.",
         "`orca orchestration worker-start`, `worker-show`, `worker-read`,",
         "`orca bot item add`, `set`, `comment`, `done`, `link`, `list` and",
+        "`orca agent installed` and `models`, to check that an alternative",
         "`orca worktree rm`, only as",
         "Not yet seen from a bot: a `question` to another bot, `item list",
         "The owner sets the worktree folder once with `--worktree-base-path`.",
@@ -131,7 +132,7 @@ HOMES: Mapping[str, list[str]] = {
         "`orca terminal create`, `split`, `send`, `read`, `wait`, `close`",
         "`orca worktree list`, `show` and `current`, to read only.",
         "Send to and close only panes that this run created.",
-        "To ask or answer another main session, read",
+        "`orca orchestration send`, `reply` and `check`, per",
         "The `orca-emulator` and `orca-emulator-android` skills are not",
         "Not yet seen: any Codex pane.",
         "Skipped in Orca: Runs, Tasks, Dispatches, `worker_done`, heartbeats",
@@ -293,6 +294,65 @@ def test_every_slice_is_in_the_index_of_its_own_card() -> None:
         assert slices == set(_index(card)) == set(TRIGGERS[card])
     own = {page.name for page in ADAPTERS.glob("*.md")} - {"host.md"}
     assert own == {page for page in _index("host.md") if "/" not in page}
+
+
+FORBIDS = re.compile(r"(?:- )?(?:Never|Do not|Skipped)\b")
+
+
+def _commands(text: str, listed: bool = False) -> set[str]:
+    """Each `orca` command that a text names in a code span, down to its last subcommand.
+
+    A sentence that forbids or skips is left out. With `listed`, a bare word after a command in
+    the same sentence is one more verb of its group, as in "`orca terminal create`, `split`".
+    """
+    found: set[str] = set()
+    for sentence in re.split(r"(?<=\.)\s+|\n", text):
+        if FORBIDS.match(sentence):
+            continue
+        group = ""
+        for span in re.findall(r"`([^`]+)`", sentence):
+            names = re.findall(r"\borca((?: [a-z][a-z-]*){2,3})(?![\w-])", span)
+            found.update(f"orca{name}" for name in names)
+            if names:
+                group = f"orca{names[-1]}".rsplit(" ", 1)[0]
+            elif listed and group and re.fullmatch(r"[a-z][a-z-]*", span):
+                found.add(f"{group} {span}")
+    return found
+
+
+def _allowed(kind: str) -> set[str]:
+    """The commands in the list of its card that says what a session may run."""
+    card = _pages()[f"hosts/orca-{kind}.md"]
+    return _commands(card.split("\n## What you may run\n")[1].split("\n## ")[0], listed=True)
+
+
+@pytest.mark.parametrize("card", CARDS)
+def test_what_an_index_row_names_is_on_the_page_that_it_sends_to(card: str) -> None:
+    """Rename a command in the row or on its page alone, and this fails."""
+    pages, index = _pages(), _index(card)
+    folder = Path(card).parent
+    for target in TRIGGERS[card]:
+        text = pages[(folder / target).as_posix()]
+        named = [span.split("...")[0].strip() for span in re.findall(r"`([^`]+)`", index[target])]
+        assert [name for name in named if name not in text] == [], target
+
+
+@pytest.mark.parametrize(
+    ("kind", "forbidden"),
+    [("pane", ["orca worktree create", "orca repo add"]), ("bot", ["orca repo add"])],
+)
+def test_an_orca_command_on_a_card_or_a_slice_is_one_that_the_card_allows(
+    kind: str, forbidden: list[str]
+) -> None:
+    """Rename a full `orca` command in the list, elsewhere on the card or on a slice alone, and
+    this fails. A verb written without `orca` is not checked."""
+    pages, allowed = _pages(), _allowed(kind)
+    assert allowed and not allowed & set(forbidden)
+    assert _commands(pages[f"hosts/orca-{kind}.md"]) - allowed == set()
+    for name in TRIGGERS[f"hosts/orca-{kind}.md"]:
+        used = _commands(pages[f"hosts/{name}"])
+        assert used, name
+        assert used - allowed == set(), name
 
 
 @pytest.mark.parametrize("kind", ["pane", "bot"])

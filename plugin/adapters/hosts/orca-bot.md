@@ -27,6 +27,7 @@ This page is not the whole rule for these steps. Read the file first, and again 
 
 - `orca orchestration worker-start`, `worker-show`, `worker-read`, `worker-release`, `send` and `reply`. Add no permission flag. Pass multiline text with a file flag, never a heredoc, which can hang the shell.
 - `orca bot item add`, `set`, `comment`, `done`, `link`, `list` and `show`, and `orca bot work list`.
+- `orca agent installed` and `models`, to check that an alternative can run.
 - `orca worktree rm`, only as [Finish](#finish) says.
 - Not yet seen from a bot: a `question` to another bot, `item list --here`, a send to a finished worker, a reply to a question, `worktree rm`, a merge, a release and a Carbon start.
 

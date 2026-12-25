@@ -21,7 +21,7 @@ This page is not the whole rule for these steps. Read the file first, and again 
 - `orca terminal create`, `split`, `send`, `read`, `wait`, `close` and `list`, and `orca agent launch`.
 - `orca worktree list`, `show` and `current`, to read only. Never run `orca worktree create` or `orca repo add`. Make checkouts with `git worktree add`.
 - Send to and close only panes that this run created. An observer only lists and reads.
-- To ask or answer another main session, read [Message another main session](#message-another-main-session).
+- `orca orchestration send`, `reply` and `check`, per [Message another main session](#message-another-main-session).
 - Do not use `orca emulator`. The `orca-emulator` and `orca-emulator-android` skills are not installed.
 - Not yet seen: any Codex pane.
 
