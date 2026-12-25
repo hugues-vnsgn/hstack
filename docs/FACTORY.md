@@ -5,7 +5,7 @@ The hStack AI Software Factory (`factory/`) is a stdlib-only Python Control Plan
 ## Requirements
 
 - Python 3.13 or newer and `uv`.
-- macOS with `/usr/bin/sandbox-exec` for Tier-1 execution and every worker CLI. Linux runs static checks and unit tests, and `hstack doctor` fails the `sandbox_exec` check when `sandbox-exec` is absent.
+- macOS with `/usr/bin/sandbox-exec` for Tier-1 execution and every worker CLI. Linux runs only static checks and unit tests. There `hstack doctor` skips the `sandbox_exec` check and shows it as passed, but no worker can start. On macOS the check fails when `sandbox-exec` is absent.
 - Authenticated `agy` CLI, `claude` CLI, or both. Each one can run the builder and the Tier-3 verifier.
 - Authenticated `gh` CLI, version 2.50.0 or later, for the target GitHub forge account. `hstack merge` refuses with an older one.
 

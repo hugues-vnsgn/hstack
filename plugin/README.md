@@ -28,6 +28,12 @@ The hook changes no file and adds no step to a run.
 
 ## Install
 
+Install a release from GitHub. Replace `<version>` with its number, such as `0.9.0`. On 2026-12-25, `agy` 1.6.4 on macOS installed 0.9.0 from its tag URL.
+
+```sh
+agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v<version>/plugin
+```
+
 To install from a checkout of the repository, replace the absolute path:
 
 ```sh
@@ -35,16 +41,10 @@ agy plugin validate "/absolute/path/to/hstack/plugin"
 agy plugin install "/absolute/path/to/hstack/plugin"
 ```
 
-To install from GitHub:
+To try changes that no release has checked, install from `main`:
 
 ```sh
 agy plugin install https://github.com/hugues-vnsgn/hstack/tree/main/plugin
-```
-
-To pin a release, replace `<version>` with its number, such as `0.5.18`. On 2026-12-21, `agy` on macOS installed 0.6.0 from its tag URL.
-
-```sh
-agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v<version>/plugin
 ```
 
 `validate` reports no error and three warnings. Antigravity skips the two files in `agents/` for their copies in `antigravity-agents/`, and it never reads `hooks/hooks.json`. Those files serve Claude Code and Cursor.

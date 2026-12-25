@@ -9,7 +9,7 @@ The Factory run playbook in `hugues-mode` joins the two parts. With it, a coding
 
 Branch `legacy/0.5` is frozen at 0.5.18 as history and takes no new commits. `docs/` keeps the notes of the newest skills release and the newest factory release. The [releases page](https://github.com/hugues-vnsgn/hstack/releases) has the older ones.
 
-New to hStack? Read the [developer guide](docs/GUIDE.html). It covers the setup, a first task, prompts to copy, and what to do when a run stops. GitHub shows only its source, so download the file and open it in a browser.
+New to hStack? Read the [developer guide](https://hugues-vnsgn.github.io/hstack/GUIDE.html). It covers the setup, a first task, prompts to copy, and what to do when a run stops. Its source is [`docs/GUIDE.html`](docs/GUIDE.html).
 
 ## Get hStack
 
@@ -62,7 +62,7 @@ Install the factory from a checkout of tag `factory-v0.3.1`, or of `main`. The F
 #### Requirements
 
 - Python 3.13 or newer and `uv`.
-- macOS with `/usr/bin/sandbox-exec` for Tier-1 execution. Linux runs static checks and unit tests, and `hstack doctor` reports a failure when `sandbox-exec` is absent.
+- macOS with `/usr/bin/sandbox-exec` for Tier-1 execution and every worker CLI. Linux runs only static checks and unit tests. There `hstack doctor` skips the `sandbox_exec` check and shows it as passed, but no worker can start.
 - Authenticated `agy` CLI, `claude` CLI, or both. Each one can run the builder and the verifier.
 - Authenticated `gh` CLI, version 2.50.0 or later, for the target GitHub forge account.
 
@@ -123,7 +123,7 @@ protected_package_json_keys = ["scripts"]
 sandbox_allow = ["localhost", "tmpdir_unix_sockets", "private_tmp_write", "bin_ps_no_sandbox"]
 ```
 
-Write a work item spec Markdown file with YAML frontmatter. Required keys are `id`, `repo`, and `title`. Optional keys are `base_branch` and `allowed_protected_paths`.
+Write a work item spec Markdown file with YAML frontmatter. Required keys are `id`, `repo`, and `title`. Optional keys are `base_branch`, `allowed_protected_paths`, `allowed_failing_base_commands`, `source`, and `holdouts`. [The factory guide](docs/FACTORY.md) explains each one.
 
 ```markdown
 ---
