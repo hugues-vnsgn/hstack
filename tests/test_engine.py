@@ -3079,9 +3079,10 @@ def test_unknown_allowed_failing_base_command_fails_closed_before_workers(rig: R
             rig,
             builder,
             StubVerifier([]),
-            allowed_failing_base_commands=(f"sh check.sh --token={LEAKED}",),
+            allowed_failing_base_commands=(f'sh check.sh --token={LEAKED} --password "a\'Zq9"',),
         )
     assert LEAKED not in str(caught.value)
+    assert "Zq9" not in str(caught.value)
     assert "[REDACTED]" in str(caught.value)
     assert rig.store.list_runs() == ()
 

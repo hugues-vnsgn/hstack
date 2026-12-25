@@ -4,6 +4,7 @@ import math
 import os
 import pwd
 import re
+import shlex
 import shutil
 import signal
 import stat
@@ -557,6 +558,41 @@ def _redact(lines: Sequence[str], line_end: str) -> str:
 def redact_secrets(text: str) -> str:
     """Hide the secrets in a text. A line whose U+FFFD characters split one goes away as a whole."""
     return _redact(replace_odd(text).split("\n"), "\n")
+
+
+def _hidden(text: str) -> set[int]:
+    return {at for _, secret, end in _strict_spans(text) for at in range(secret, end)}
+
+
+def redact_command(command: Sequence[str]) -> str:
+    """Give a command as shell text without its secrets.
+
+    Quoting can part a secret from the quotes around it, and a secret can stand in the word after
+    its name. So look at each word alone, at the plain text and at the quoted text. If a text hides
+    more of a word than the word alone does, hide the whole word.
+    """
+    words = [replace_odd(word) for word in command]
+    alone = [_hidden(word) for word in words]
+    whole: set[int] = set()
+    for parts in (words, [shlex.quote(word) for word in words]):
+        text = " ".join(parts)
+        if "\ufffd" in text and redact_secrets(text) != text:
+            return _MASK
+        hidden, start = _hidden(text), 0
+        for number, (word, part) in enumerate(zip(words, parts, strict=True)):
+            is_quoted = part != word
+            at = start + is_quoted
+            for place, char in enumerate(word):
+                if char == "'":
+                    # In quoted text this is `'"'"'`, and no part of a secret.
+                    at += 5 if is_quoted else 1
+                    continue
+                if at in hidden and place not in alone[number]:
+                    whole.add(number)
+                at += 1
+            start += len(part) + 1
+    shown = (_MASK if at in whole else redact_secrets(word) for at, word in enumerate(words))
+    return " ".join(word if word == _MASK else shlex.quote(word) for word in shown)
 
 
 def _write_atomic(path: Path, data: str | bytes) -> None:

@@ -36,6 +36,7 @@ from factory.drivers import (
     make_builder_driver,
     make_verifier_driver,
     reap_orphan_child,
+    redact_command,
     redact_secrets,
 )
 from factory.types import UncheckedRule, VerifierFinding, WorkerBeat
@@ -1770,6 +1771,34 @@ def test_redact_secrets_keeps_plain_text_and_json() -> None:
 )
 def test_redact_secrets_masks_quoted_values_exactly(text: str, expected: str) -> None:
     assert redact_secrets(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        (("npm", "test", "--", "a b", "it's", ""), """npm test -- 'a b' 'it'"'"'s' ''"""),
+        (("run", "token", "secret", "--token", "null"), "run token secret --token null"),
+        (("run", "--token", "abc", "x y"), "run --token [REDACTED] 'x y'"),
+        (("run", "--password", "it's a b", "x"), "run --password [REDACTED] x"),
+        (("run", "--api-key", "sk-Zq9Zq9Zq9.tail/b", "x"), "run --api-key [REDACTED] x"),
+        (("set", "API_TOKEN=", "ghp_Zq9Zq9Zq9-tail", "x"), "set API_TOKEN= [REDACTED] x"),
+        (("h", "Authorization:", "Bearer", "Zq9Zq9Zq9$a"), "h Authorization: Bearer [REDACTED]"),
+        (("set", "token", ":", "a b", "x"), "set token : [REDACTED] x"),
+        (("run", "--password", "=", "a b", "x"), "run --password [REDACTED] [REDACTED] x"),
+        (("ask", "a password:", "--password", "abc"), "ask 'a password:' [REDACTED] [REDACTED]"),
+        (("env", "PASSWORD", "=a b", "x"), "env PASSWORD [REDACTED] x"),
+        (("env", 'PASSWORD="a', 'b"', "x"), "env [REDACTED] [REDACTED] x"),
+        (("echo", "\ufffd", "--token", "abc"), "[REDACTED]"),
+        (("echo", "\ufffd", "x y"), "echo '\ufffd' 'x y'"),
+        (("run", "ghp_Zq9Zq9Zq9", "x"), "run [REDACTED] x"),
+        (("grep 'TOKEN=' a file",), """'grep '"'"'TOKEN='"'"' a file'"""),
+        (("sh", "-c", 'PASSWORD="a b"; run'), """sh -c 'PASSWORD="[REDACTED]"; run'"""),
+    ],
+)
+def test_redact_command_hides_whole_secrets_and_keeps_the_rest(
+    command: tuple[str, ...], expected: str
+) -> None:
+    assert redact_command(command) == expected
 
 
 @pytest.mark.parametrize(

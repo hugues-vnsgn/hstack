@@ -1,6 +1,7 @@
 """Which Tier 1 commands run on the base after a red head."""
 
 import json
+import shlex
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -244,3 +245,75 @@ def test_a_timeout_counts_as_failed_and_a_passed_flake_rerun_does_not(
     assert result.passed is False
     assert result.commands == ("pytest", "lint 'a b'", "slow")
     assert result.failed_commands == ("lint 'a b'", "slow")
+
+
+def test_a_quoted_password_in_a_command_reaches_no_record_brief_or_draft(rig: Rig) -> None:
+    secret = "Qk3vTz8mWp1xLr6dNb4s"
+    script = f"export PASSWORD='{secret}'; sh step.sh lint"
+    lint = ("sh", "-c", script, "lint", "--password", f"it's {secret}")
+    rig.write_repo_config(tier1_commands=(FORMAT, lint, TESTS))
+    rig.push_upstream(APP, "bad-lint\n", "break the lint")
+    builder = StubBuilder([edit(app("bad-tests")), edit(GOOD)])
+    verifier = StubVerifier([review()])
+
+    record = run_work_item(
+        rig.spec(allowed_failing_base_commands=(shlex.join(lint),)),
+        hstack_home=rig.home,
+        builder_driver=builder,
+        verifier_driver=verifier,
+    )
+
+    assert (record.state, record.fix_rounds_used) == (S.VERIFIED, 1)
+    (base,) = details(rig, record, "baseline_tier1")
+    assert "sh step.sh lint" in base["commands"][1]
+    title, body = rig.store.load_pr_draft(record.run_id)
+    briefs = [request.brief for request in builder.requests]
+    briefs += [request.brief for request in verifier.requests]
+    assert all("sh step.sh lint" in text for text in (*briefs, body))
+    for text in (json.dumps(rig.store.get_events(record.run_id)), title, body, *briefs):
+        assert secret not in text
+
+
+def test_a_command_that_the_config_gained_checks_the_whole_base_of_a_listed_spec(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig.push_upstream(APP, "bad-lint\n", "break the lint")
+    checks: list[int] = []
+
+    def die_on_the_head(*args: Any, **kwargs: Any) -> Any:
+        checks.append(1)
+        if len(checks) == 2:
+            raise SystemExit(137)
+        return run_tier1(*args, **kwargs)
+
+    with monkeypatch.context() as patched, pytest.raises(SystemExit):
+        patched.setattr(engine, "run_tier1", die_on_the_head)
+        run(rig, "bad-late", allowed=("sh step.sh lint",))
+    (crashed,) = rig.store.list_runs()
+    rig.write_repo_config(tier1_commands=(("sh", "step.sh", "late"), FORMAT, LINT, TESTS))
+    builder = StubBuilder([edit(GOOD)])
+
+    resumed = resume(rig, crashed.run_id, builder)
+
+    assert (resumed.state, resumed.fix_rounds_used) == (S.VERIFIED, 1)
+    assert steps_on(rig, crashed.base_sha) == [*ALL, "late", *ALL]
+    assert "### `sh step.sh lint`" in builder.requests[0].brief
+
+
+def test_the_base_event_lists_no_command_after_a_timeout(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = gates.run_sandboxed_command
+
+    def lint_hangs_on_the_base(command: tuple[str, ...], checkout: Path, *args: Any) -> Any:
+        if command == LINT and "bad-tests" not in (checkout / APP).read_text():
+            return CommandResult(command, None, "", "", 30.0, True)
+        return real(command, checkout, *args)
+
+    monkeypatch.setattr(gates, "run_sandboxed_command", lint_hangs_on_the_base)
+
+    record = run(rig, "bad-tests")
+
+    assert (record.state, record.fix_rounds_used) == (S.BLOCKED_BASELINE, 0)
+    (base,) = details(rig, record, "baseline_tier1")
+    assert (base["passed"], base["commands"]) == (False, ["sh step.sh format", "sh step.sh lint"])
