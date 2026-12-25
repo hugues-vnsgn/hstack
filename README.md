@@ -41,7 +41,7 @@ Keep the `--ref`. A Codex marketplace entry without a ref follows `main`. If an 
 
 #### Google Antigravity
 
-Install the release from GitHub. Observed on 2026-12-25 with `agy` 1.6.4 and `v0.9.0`.
+Install the release from GitHub. Observed on 2026-12-25 with `agy` 1.6.4 and `v0.9.0`. An Antigravity session that uses a 0.9.0 skill is unobserved.
 
 ```sh
 agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.9.0/plugin
