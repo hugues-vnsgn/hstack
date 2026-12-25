@@ -38,7 +38,7 @@ Observed on 2026-12-23 on a private Rust repo. A change leaked a token through a
 - **One retry after a refused tool call** ([#281](https://github.com/hugues-vnsgn/hstack/pull/281)). The builder hears which tool was refused.
 - **A flaky test cannot hide a real failure** ([#278](https://github.com/hugues-vnsgn/hstack/pull/278)). The rerun uses the full command.
 - **The builder is told that later work items cannot change its tests** ([#351](https://github.com/hugues-vnsgn/hstack/pull/351)), so that it compares single fields and not whole answers.
-- **`sandbox_allow = ["sysv_ipc"]`** lets a Tier 1 command start PostgreSQL ([#296](https://github.com/hugues-vnsgn/hstack/pull/296)).
+- **`sandbox_allow = ["localhost", "sysv_ipc"]`** lets a Tier 1 command start PostgreSQL. `sysv_ipc` is the new entry, and PostgreSQL needs both ([#296](https://github.com/hugues-vnsgn/hstack/pull/296)).
 
 ## Hidden test sets
 
@@ -64,7 +64,7 @@ Tests use a real `hstack` process and real signals, with stand-ins for the worke
 ## Upgrade notes
 
 - **The ledger moves to version 4** the first time a command opens it for writing. `hstack status` is one. The command prints where it put the copy, such as `~/.hstack/ledger.db.v2-backup` ([#304](https://github.com/hugues-vnsgn/hstack/pull/304)). Stop every `hstack` command and chat that uses the ledger before you install. Then run plain `hstack status` once, because the board does not upgrade a ledger.
-- **To go back to `0.2.0`,** follow [Way back after an upgrade](https://github.com/hugues-vnsgn/hstack/blob/factory-v0.3.0/docs/FACTORY.md#isolation-and-safety-properties). Runs that you made after the upgrade are not in the copy. Also take the settings that are new in `0.3.0` out of `~/.hstack/repos/*.toml`, such as `format_commands`, `read_only_dirs`, `allow_same_vendor_verifier` and `sysv_ipc`, and name two vendors again. `0.2.0` refuses a config with them.
+- **To go back to `0.2.0`,** follow [Way back after an upgrade](https://github.com/hugues-vnsgn/hstack/blob/factory-v0.3.0/docs/FACTORY.md#isolation-and-safety-properties). Runs that you made after the upgrade are not in the copy. Also take the settings that are new in `0.3.0` out of `~/.hstack/repos/*.toml`, such as `format_commands`, `read_only_dirs`, `allow_same_vendor_verifier` and `sysv_ipc`, and name two vendors again. `0.2.0` refuses a config with them. Move each `reference.patch` out of `~/.hstack/holdouts/` as well, because `0.2.0` refuses a set that holds one.
 - Observed on 2026-12-25 with a copy of a real ledger from `0.2.0`. All 9 runs, 110 events and 16 attempts were still there. `0.2.0` refused the new ledger and read the copy again.
 - **A red base can go unseen.** When the builder's change is green, nothing checks the base any more. A change that also repairs a red base can reach `VERIFIED`, and nothing says that the base was red.
 - **`hstack resume` refuses a config** that names other vendors than the run started with.
