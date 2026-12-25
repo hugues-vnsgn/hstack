@@ -19,4 +19,4 @@ After a timeout, idle or another `blockedReason`, read the screen. On Orca 1.4.2
 
 - A close returns `result.close.ptyKilled: true`, but `false` or `tab_not_found` can mean success. Confirm with `orca terminal list --json`, then log it. After `terminal_stop_...`, the process may still run.
 - A worker is lost when a send returns `terminal_not_writable`, or a wait or read shows `terminal_exited` or `exited`, before DONE. Confirm the list lacks the handle, never reuse it, and report the loss.
-- `terminal_handle_stale` can follow an Orca restart. If the list has the worker's `leafId` and a read shows it running, use only its new handle. Otherwise it is lost.
+- `terminal_handle_stale` can follow an Orca restart. If the list has the worker's `leafId` and a read shows it running, use only its new handle. Otherwise treat as `exited`.
