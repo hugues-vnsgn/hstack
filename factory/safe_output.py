@@ -619,7 +619,7 @@ def _parse_pr_checks(raw: object, token: str) -> list[tuple[str, str]]:
     return checks
 
 
-def _parse_pr_info(raw: object,owner_repo: str, what: str, token: str) -> PrInfo:
+def _parse_pr_info(raw: object, owner_repo: str, what: str, token: str) -> PrInfo:
     if not isinstance(raw, dict):
         raise SafeOutputError(f"{what} returned non-object PR payload")
     number = raw.get("number")
