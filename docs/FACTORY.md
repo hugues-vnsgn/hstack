@@ -1,4 +1,4 @@
-# hStack AI Software Factory (`0.2.0`)
+# hStack AI Software Factory (`0.3.0`)
 
 The hStack AI Software Factory (`factory/`) is a stdlib-only Python Control Plane that turns a Markdown work item spec into a verified, human-approved pull request and squash merge. The hStack skills ship from `plugin/` in the same repository, on their own release line. [Get hStack](../README.md#get-hstack) installs both.
 
@@ -146,7 +146,7 @@ Without the key, the config fails to load, and the error names the key:
 - **The ledger keeps the choice per run,** in `runs.allow_same_vendor_verifier`. The key alone does not relabel a run: with two vendors configured, its review stays `cross-vendor`.
 - **A run keeps the vendors it started with.** When a quota runs out in the middle of a run, `hstack resume` refuses a config that names other vendors. Nothing switches vendors by itself.
 - **Observed.** On 2026-12-23 on macOS with claude 2.1.356, the engine ran the real `claude` verifier in its real sandbox on a toy repo with a scripted builder. It returned `FAIL` on a misspelled greeting and `PASS` on the fixed one, in about 6 seconds each.
-- **Observed in full.** On 2026-12-23 and 2026-12-24, 24 runs on a private Rust repo had a live `claude` builder and a live `claude` verifier, and were published and merged.
+- **Observed in full.** From 2026-12-23 to 2026-12-25, 24 runs on a private Rust repo and 3 on this repository had a live `claude` builder and a live `claude` verifier, and were published and merged.
 
 ### Let workers read the source of dependencies
 
@@ -363,7 +363,8 @@ The set must be red on the base, and green on the base with each patch. The comm
 - **A set without a patch** still runs, and `hstack status` says that it is not proven.
 - **Who sees the patches.** No builder and no verifier. The briefs and the PR draft do not mention them.
 - **Observed.** On 2026-12-24 on macOS, `hstack check-holdout` ran on a set of this repository, in the real sandbox and with a real fetch from GitHub. It printed `base: red` and `reference: green`, and exited 0 after 34 seconds. With a second patch that does not help, it also printed `reference-2: red`, and exited 1.
-- **Unobserved.** A run with live workers and a reference patch. Tests cover it with stubs for the sandbox and the workers.
+- **Observed in a full run.** On 2026-12-24 on macOS, a run in this repository checked a set with two reference patches before its live `claude` builder started. It recorded `base: red`, `reference: green` and `reference-2: green`, and reached `VERIFIED`.
+- **Unobserved.** A set that fails this check in a run with live workers. Tests cover it with stubs for the sandbox and the workers.
 
 ### Move a hidden set into the repository
 
@@ -432,7 +433,7 @@ All eleven commands accept `--home <dir>` before or after the subcommand (defaul
 - `hstack resume <run_id>` reaps any orphaned worker process group, stops a Tier 1 command that a dead engine left running, removes that engine's [temporary folders](#temporary-folders-of-a-run), reconciles pending `push`, `pr_create`, or `pr_merge` actions against GitHub (`git ls-remote`, `gh pr list --state=all`, `gh pr view`), reconciles `PR_OPENED` drift, merges, or closes, and resumes quota-blocked, verifier-unavailable, or mid-run crashed states.
 - `hstack override-verifier <run_id> --sha <head_sha> --reason <text>` is the owner's command. A builder or coding agent never runs it. It records a single-line human override when a run is `BLOCKED_VERIFIER_UNAVAILABLE`, verifies pinned `spec_sha256`, writes an override PR draft, and transitions the run to `VERIFIED` with `override_sha` set.
 - `hstack merge <run_id> --sha <head_sha>` requires `PR_OPENED`, a passing Tier-3 verdict or matching `override_sha`, matching live `headRefOid` (transitioning to `BLOCKED_PR_DRIFTED` on mismatch, even if already merged), passing `gh pr checks`, and runs `gh pr merge --squash --match-head-commit=<head_sha>`.
-- `hstack close <run_id> --reason "<text>"` ends a run that the owner will not publish. An agent runs it only on the owner's go-ahead. It stops any worker or Tier 1 command that a dead engine left behind, removes that engine's [temporary folders](#temporary-folders-of-a-run), moves the run to `ABORTED` and records the reason, with secrets redacted, in the blocker. The run leaves the [Factory Board](#factory-board). The clone, the attempts and the history stay on disk, and nothing changes on GitHub. The command refuses a run that is already final, a run with a pending action (run `hstack resume <run_id>` first) and a run in `PR_OPENED` (close the PR on GitHub, then run `hstack resume <run_id>`). It needs `main`, because the `factory-v0.2.0` tag does not have it.
+- `hstack close <run_id> --reason "<text>"` ends a run that the owner will not publish. An agent runs it only on the owner's go-ahead. It stops any worker or Tier 1 command that a dead engine left behind, removes that engine's [temporary folders](#temporary-folders-of-a-run), moves the run to `ABORTED` and records the reason, with secrets redacted, in the blocker. The run leaves the [Factory Board](#factory-board). The clone, the attempts and the history stay on disk, and nothing changes on GitHub. The command refuses a run that is already final, a run with a pending action (run `hstack resume <run_id>` first) and a run in `PR_OPENED` (close the PR on GitHub, then run `hstack resume <run_id>`).
 - `hstack mcp` serves the [Factory Board](#factory-board) to a chat over stdio MCP.
 - `hstack check-holdout <repo_id> <name> [--base-branch <branch>]` fetches the base like `hstack run` and [runs a holdout set on it](#prove-that-a-set-can-pass), alone and with each reference patch. It prints one line per result and exits 0 only when the base is red and every patch is green. The default branch is `default_base_branch`. It starts no worker and records no run.
 
@@ -447,7 +448,7 @@ Each process that works on a run makes its temporary folders below one `hst-*` f
 
 ## Factory Board
 
-The board shows every run that can still move, and whether anything is working on it. It opens the ledger read-only, so it cannot start, resume, publish, merge or close a run. There are three ways to read it. All three need `main`, because the `factory-v0.2.0` tag does not have them.
+The board shows every run that can still move, and whether anything is working on it. It opens the ledger read-only, so it cannot start, resume, publish, merge or close a run. There are three ways to read it.
 
 - `hstack status --watch` redraws the active runs every 2 seconds until Ctrl-C.
 - `hstack status --json` prints the board once. `hstack status <run_id> --json` prints one run with all its attempts.
@@ -477,6 +478,8 @@ If a run is in `INTAKE`, `BASELINE_CHECKING`, `EXECUTING`, `DIFF_GATE`, `TIER1_C
   1. Stop every `hstack` process, including `hstack mcp` and `hstack status --watch`.
   2. Move `ledger.db` out of the folder, together with `ledger.db-wal` and `ledger.db-shm` if they exist.
   3. Copy the backup to `ledger.db`. It does not hold anything recorded after the upgrade.
+  4. Take the settings that the older `hstack` does not know out of `~/.hstack/repos/*.toml`. It refuses a config with an unknown key.
+  5. If the older `hstack` is `0.2.0`, move each `reference.patch`, `reference-2.patch` and so on out of the sets in `~/.hstack/holdouts/`. It refuses a set that holds one.
 - **Per-repo locking.** Mutating commands hold `~/.hstack/locks/<repo_id>.lock` (`0o600`, `fcntl.flock(LOCK_EX | LOCK_NB)`, `O_NOFOLLOW | O_CLOEXEC`) and fail fast with `RepoLockedError` on contention.
 - **Cross-vendor separation.** `DriversConfig`, SQLite `CHECK` constraints, and insert/update triggers enforce `builder_vendor != verifier_vendor`, except on a run whose repo sets `allow_same_vendor_verifier = true`, and matching per-role driver/vendor pairs (`claude` runs `anthropic`; `agy` runs `anthropic` or `google`).
 - **Builder isolation.** `AgyBuilderDriver` invokes `agy -p ... --mode accept-edits --settings '{"permissions":{"deny":["command(*)"]}}' --disable-slash-commands --output-format stream-json` so shell commands are hard-denied and returned as tool errors rather than aborting the turn. `ClaudeBuilderDriver` restricts tools to `Read,Edit,Write,Glob,Grep` with `--setting-sources project --strict-mcp-config --mcp-config '{"mcpServers":{}}'`. Builders never commit or push.
