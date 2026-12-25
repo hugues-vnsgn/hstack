@@ -29,11 +29,19 @@ added column cannot be `PRIMARY KEY` or `UNIQUE`, cannot default to
 `NOT NULL`, and cannot be a stored generated column. A dropped column cannot
 be indexed, keyed, or used in a constraint, view or trigger.
 
-Any other change uses the documented rebuild, in one transaction:
-foreign keys off, create `new_t`, copy rows, drop `t`, rename `new_t` to `t`,
-recreate indexes, triggers and views, run `PRAGMA foreign_key_check`, commit,
-foreign keys on. Never rename `t` away first: that rewrites references in
-triggers, views and foreign keys.
+Any other change uses the documented rebuild, in this order:
+
+1. Run `PRAGMA foreign_keys = OFF` before `BEGIN`. Inside a transaction it does
+   nothing. Dropping `t` then deletes child rows through `ON DELETE CASCADE`,
+   and `foreign_key_check` still passes. If the migration tool opens the
+   transaction itself, set the pragma on that connection before the tool does.
+2. In one transaction, check that `PRAGMA foreign_keys` returns 0, create
+   `new_t`, copy rows, drop `t`, rename `new_t` to `t`, recreate indexes,
+   triggers and views, run `PRAGMA foreign_key_check`, commit.
+3. Turn foreign keys back on.
+
+Never rename `t` away first: that rewrites references in triggers, views and
+foreign keys.
 
 ## Plans
 
