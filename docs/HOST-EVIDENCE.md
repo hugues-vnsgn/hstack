@@ -356,7 +356,7 @@ In the same run, `orca terminal create --command "cd '<abs>' && claude --plugin-
 
 Per Orca's source, the mode is a setting with one value for all agents and an override per agent, and a new profile starts at `full-access`. `own` adds no flag. Orca also adds the owner's configured arguments, and the owner's default model and effort when the call names none. If those arguments already set a permission flag, Orca adds none. Before a launch of an agent that it knows, Orca marks the folder as trusted, unless the owner turned that off. `terminal create --command` names no agent, so it does neither. Unobserved: the folder trust and the configured arguments.
 
-Per Orca's source, `terminal create` without `--worktree` uses the workspace that holds the caller's folder, or else the caller's own. On 2026-10-28, on a build that was not recorded, a session noted that a `terminal create` pane had the `worktreeId` of Orca's active workspace. On 2026-12-25 on 1.4.321 the `worktreeId` named the primary checkout, which was also the caller's folder, so that run does not tell the two apart.
+Per Orca's source, `terminal create` without `--worktree` uses the workspace that holds the caller's folder, or else the caller's own. On 2026-10-27, on Orca 1.4.241, a probe noted that a `terminal create` pane had the `worktreeId` of Orca's active workspace. On 2026-12-25 on 1.4.321 the `worktreeId` named the primary checkout, which was also the caller's folder, so that run does not tell the two apart.
 
 ### orca: Send row
 
