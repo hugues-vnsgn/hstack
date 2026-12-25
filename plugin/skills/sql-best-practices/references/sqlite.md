@@ -35,13 +35,16 @@ Any other change uses the documented rebuild, in this order:
    nothing. Dropping `t` then deletes child rows through `ON DELETE CASCADE`,
    and `foreign_key_check` still passes. If the migration tool opens the
    transaction itself, set the pragma on that connection before the tool does.
-2. Run `BEGIN IMMEDIATE`, so no other connection can change the schema, and check
-   that `PRAGMA foreign_keys` returns 0.
+2. Run `BEGIN IMMEDIATE`, so no other connection can change the schema, unless
+   the tool already opened the transaction. Either way, check that
+   `PRAGMA foreign_keys` returns 0, and stop if it does not.
 3. Save from `sqlite_schema` the SQL of the indexes on `t` and of every view and
    trigger in the database, not only those that name `t`. A view on another view
    also breaks the rename, and dropping a view deletes its `INSTEAD OF` triggers.
+   For an `AUTOINCREMENT` table, save its `seq` from `sqlite_sequence` too.
 4. Create `new_t`, copy rows, drop all triggers and views, drop `t`, rename
-   `new_t` to `t`, recreate the indexes, then the views, then the triggers.
+   `new_t` to `t`, recreate the indexes, then the views, then the triggers. Set
+   the saved `seq` again, or deleted ids are reused.
 5. Run `PRAGMA foreign_key_check`. Commit if it returns no rows, else roll back.
 6. Turn foreign keys back on.
 
