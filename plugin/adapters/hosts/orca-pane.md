@@ -29,7 +29,7 @@ Skipped in Orca: Runs, Tasks, Dispatches, `worker_done`, heartbeats and the `orc
 
 ## Worker panes
 
-- **Permission flags:** `orca agent launch` adds the flag of Orca's own mode for that agent, by default `--dangerously-skip-permissions`, whatever the user's mode. `orca terminal create` adds none. With it, add `--permission-mode bypassPermissions` only when the task says that the owner approved it. Otherwise pass no permission flag. Write on the Workers line the mode that the worker's screen shows, or else the user's default mode.
+- **Permission flags:** `orca agent launch` adds the flag of Orca's own mode for that agent, by default `--dangerously-skip-permissions`, whatever the user's mode. `orca terminal create` adds none. With it, add `--permission-mode bypassPermissions` only when the task says that the owner approved it. Otherwise pass no permission flag. Write on the Workers line the mode that the worker's screen shows, or else that it is unknown.
 - **An interactive `agy`,** only when the owner asks: `orca agent launch --agent antigravity`. In Orca's `full-access` mode, the default, it approves its own tool calls.
 - **Permission cards:** never answer a permission card. The trust dialog in step 1 of [an interactive start](orca-pane-interactive.md) is not one.
 - **Close:** after DONE and its evidence, run `orca terminal close --terminal <handle>`, never with `--all` or `--tab`. Close a round's panes before the next round opens any, except held headless panes.
