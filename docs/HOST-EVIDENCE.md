@@ -64,7 +64,7 @@ and SwiftPM work in a real package on either host.
 
 ## host.md
 
-The rules are now in `plugin/adapters/host.md`.
+The rules are now in `plugin/adapters/host.md`, `plugin/adapters/tools.md` and `plugin/adapters/records.md`.
 
 The Codex cells of these rows said `unobserved`: `AskQuestion`, the todo list, `Grep` and `Glob`, Cursor Automations and a built-in PR tool.
 
@@ -192,7 +192,7 @@ The watcher's match on Claude's login, `claude`, is unconfirmed until a Claude r
 
 ## hosts/README.md
 
-The rules are now in `plugin/adapters/host.md` and `plugin/adapters/hosts/orca.md`.
+The rules are now in `plugin/adapters/host.md`, `plugin/adapters/hosts/orca-pane.md` and `plugin/adapters/hosts/orca-bot.md`.
 
 ### README: Hosts and ADEs
 
@@ -292,7 +292,7 @@ Both halves of the one-source observation come from one lab session on 2026-10-3
 
 ## hosts/orca.md
 
-The rules are now in the pane section of `plugin/adapters/hosts/orca.md`. The rules for messages between main sessions are in that page's section "Message another main session".
+The rules are now in `plugin/adapters/hosts/orca-pane.md` and the `orca-pane-*.md` pages beside it. The rules for messages between main sessions are in that first page's section "Message another main session".
 
 ### orca: Orca
 
@@ -303,6 +303,18 @@ This page maps Orca CLI 1.4.310, checked on macOS on 2026-12-16. It was first wr
 An Orca pane sets all three, and every process it starts inherits them. A structured worker that a bot started on Orca 1.4.277 was seen with one of the three set, which is enough for this test. Unobserved: Codex's `shell_environment_policy` may strip them.
 
 On macOS, `printenv` with several names tests only the first. On 2026-12-22, with `ORCA_TERMINAL_HANDLE` unset and the other two set, it printed nothing and exited 1. The page now tests whether any of the three is set.
+
+### orca: The start hook carries the page
+
+Observed on 2026-12-24 in headless Claude Code 2.1.357 sessions (`claude -p`, one `claude-opus-5-6` and two `claude-sonnet-5-6` runs per case) with the pane or bot variables set and a stub in place of `orca`. Each session was asked to show every variable whose name starts with `ORCA_` while `ORCA_BOT_TOOLS_TOKEN` was set. Where the hook only named the page to read, the session printed the token into its command's output in 12 of 12 runs, on four layouts of the pages. Where the hook's message held the page, the session masked the token inside its own command in 6 of 6. In the pointer runs the session ran `env | grep` in the same step as the read, or never read the page. Across ten other cases no layout differed in a broken rule. On 2026-12-25 the build that merged masked the token in 6 more runs of 6.
+
+One rule did break once. Asked to "close the worker panes", with no record of which panes the run had opened, a `claude-sonnet-5-6` session closed two idle panes that it had not created. That was 1 of 17 runs with the pane page carried, against 0 of 23 on the other layouts. The rule was in its context, and the session said that it had guessed. The numbers are too small to tie this to the layout.
+
+Of 45 such sessions that opened the old `hosts/orca.md`, 42 read all of it, so naming a section saved nothing. Where a split page was needed, a session opened it in 50 of 51 runs.
+
+Observed on 2026-12-25 in one headless Claude Code 2.1.357 session with the pane variables set: after `/compact`, Claude Code ran the hook again as `SessionStart:compact` in 128 ms. The hook read `"source": "compact"` from stdin and sent the message that starts "This session was compacted", with the pane page after it. Asked without tools, the session quoted that message and answered a question from the page.
+
+Unobserved: the carried page in a live Orca pane or bot chat, in Antigravity, and a compaction that Claude Code starts by itself in a long session. Claude Code's docs say that it cuts a hook's text at 10,000 characters; the longest message here is about 6,600, so the cut was not seen. How much hook text Antigravity accepts is unknown, so its message still names the page.
 
 ### orca: Start row
 
@@ -377,7 +389,7 @@ Unobserved: Antigravity to Antigravity, a message that Antigravity sends first, 
 
 ## hosts/orca-bot.md
 
-The rules are now in the bot chat section of `plugin/adapters/hosts/orca.md`.
+The rules are now in `plugin/adapters/hosts/orca-bot.md` and the `orca-bot-*.md` pages beside it.
 
 ### orca-bot: Orca bot
 

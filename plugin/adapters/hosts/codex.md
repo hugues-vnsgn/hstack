@@ -7,4 +7,4 @@ You are running in Codex.
 **Sandbox.** Start Codex with `codex --add-dir <evidence store> --add-dir <worktree root>`, so that it can write there with the sandbox on. Otherwise ask to escalate each command that the sandbox blocks. Known ones are `adb`, `xcrun simctl`, the Gradle wrapper, `swift build`, `swift test`, and `git` index writes in a linked worktree.
 
 - Run commands directly, never through a wrapper script that runs arbitrary arguments.
-- Keep the [evidence store](../host.md#evidence-store). The one exception is `/tmp`, only when your final message names it.
+- Keep the [evidence store](../records.md#evidence-store). The one exception is `/tmp`, only when your final message names it.

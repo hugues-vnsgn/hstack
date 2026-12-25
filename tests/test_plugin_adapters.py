@@ -11,16 +11,18 @@ HOST = ADAPTERS / "host.md"
 WORKERS = ADAPTERS / "workers.md"
 CODEX = ADAPTERS / "hosts/codex.md"
 CURSOR = ADAPTERS / "hosts/cursor.md"
-ORCA = ADAPTERS / "hosts/orca.md"
+TOOLS = ADAPTERS / "tools.md"
+PANE = ADAPTERS / "hosts/orca-pane.md"
+INTERACTIVE = ADAPTERS / "hosts/orca-pane-interactive.md"
 PLUGIN = ADAPTERS.parent
 MANIFEST = PLUGIN / ".claude-plugin/plugin.json"
 MODE = PLUGIN / "skills/hugues-mode/SKILL.md"
 HOST_NOTES = PLUGIN / "skills/hugues-mode/references/host-notes.md"
-PANE = "In an Orca pane"
 PEERS = "Message another main session"
 HOSTS = ["Claude Code", "Codex", "Antigravity"]
 FEATURE = "Skill text says"
 ANSWER = r"(Native|Substitute|Skip)\b"
+LABELLED = r"(?m)^- \*\*(.+?)[:,]?\*\*(.*)$"
 # Each row's answers for Claude Code, Codex, Antigravity and Cursor, in that order.
 ANSWERS = {
     "`AskQuestion`": ("Native", "Native", "Native", "Native"),
@@ -59,7 +61,9 @@ def sections(page: Path) -> dict[str, str]:
 
 
 def tool_table(page: Path) -> list[dict[str, str]]:
-    lines = [line for line in sections(page)["Tools"].splitlines() if line.startswith("|")]
+    """The table on tools.md, or under `## Tools` on a host page that has its own answers."""
+    text = sections(page)["" if page == TOOLS else "Tools"]
+    lines = [line for line in text.splitlines() if line.startswith("|")]
     header, _, *rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in lines]
     return [dict(zip(header, row, strict=True)) for row in rows]
 
@@ -74,13 +78,17 @@ def answers() -> dict[str, tuple[str, ...]]:
     cursor = {row[FEATURE]: row["Cursor"] for row in tool_table(CURSOR)}
     return {
         row[FEATURE]: tuple(map(answer, (*(row[host] for host in HOSTS), cursor[row[FEATURE]])))
-        for row in tool_table(HOST)
+        for row in tool_table(TOOLS)
     }
 
 
 def substitutes() -> dict[str, str]:
-    """The list under the tool table: the text of each entry by its bold label."""
-    return dict(re.findall(r"(?m)^- \*\*(.+?)[:,]?\*\*(.*)$", sections(HOST)["Tools"]))
+    """The text of each entry by its bold label: what every session needs, then tools.md."""
+    texts = (sections(HOST)["Tools"], sections(TOOLS)[""])
+    found = [entry for text in texts for entry in re.findall(LABELLED, text)]
+    entries = dict(found)
+    assert len(entries) == len(found), "one label, one entry"
+    return entries
 
 
 def test_the_folder_holds_only_these_files() -> None:
@@ -91,44 +99,57 @@ def test_the_folder_holds_only_these_files() -> None:
     }
     assert found == {
         "host.md",
+        "records.md",
+        "tools.md",
         "workers.md",
         "worker.py",
         "hosts/antigravity.md",
         "hosts/codex.md",
         "hosts/cursor.md",
-        "hosts/orca.md",
+        "hosts/orca-bot-group.md",
+        "hosts/orca-bot-results.md",
+        "hosts/orca-bot-start.md",
+        "hosts/orca-bot.md",
+        "hosts/orca-pane-commands.md",
+        "hosts/orca-pane-interactive.md",
+        "hosts/orca-pane-one-shot.md",
+        "hosts/orca-pane.md",
     }
 
 
 @pytest.mark.parametrize(
     ("page", "limit"),
     [
-        ("host.md", 1300),
+        ("host.md", 1025),
+        ("records.md", 150),
+        ("tools.md", 250),
         ("workers.md", 1350),
         ("hosts/antigravity.md", 1000),
         ("hosts/codex.md", 125),
         ("hosts/cursor.md", 425),
+        ("hosts/orca-bot-group.md", 150),
+        ("hosts/orca-bot-results.md", 400),
+        ("hosts/orca-bot-start.md", 325),
+        ("hosts/orca-bot.md", 950),
+        ("hosts/orca-pane-commands.md", 225),
+        ("hosts/orca-pane-interactive.md", 275),
+        ("hosts/orca-pane-one-shot.md", 225),
+        ("hosts/orca-pane.md", 650),
     ],
 )
 def test_a_page_stays_short(page: str, limit: int) -> None:
     assert words((ADAPTERS / page).read_text(encoding="utf-8")) <= limit
 
 
-def test_the_orca_page_stays_inside_the_limits_that_claude_and_antigravity_document() -> None:
+@pytest.mark.parametrize("page", sorted(ADAPTERS.rglob("*.md")), ids=lambda page: page.name)
+def test_a_page_stays_inside_the_limits_that_claude_and_antigravity_document(page: Path) -> None:
     """Both docs keep a skill body under 500 lines, and Antigravity cuts one at 24,000 bytes.
 
     https://code.claude.com/docs/en/skills and https://antigravity.google/docs/skills/
     """
-    page = ORCA.read_bytes()
-    assert len(page.splitlines()) < 500
-    assert len(page) <= 24_000
-
-
-def test_a_session_in_an_orca_pane_reads_little_before_its_first_dispatch() -> None:
-    orca = sections(ORCA)
-    assert words(orca[PANE]) <= 1000
-    pages = [HOST.read_text(encoding="utf-8"), WORKERS.read_text(encoding="utf-8")]
-    assert sum(map(words, [*pages, orca[""], orca[PANE]])) <= 3750
+    content = page.read_bytes()
+    assert len(content.splitlines()) < 500
+    assert len(content) <= 24_000
 
 
 @pytest.mark.parametrize("page", sorted(ADAPTERS.rglob("*.md")), ids=lambda page: page.name)
@@ -139,7 +160,7 @@ def test_a_page_carries_no_date(page: Path) -> None:
 
 
 def test_the_tool_table_answers_every_host_in_every_row() -> None:
-    table = tool_table(HOST)
+    table = tool_table(TOOLS)
     assert len(table) >= 9
     for row in table:
         assert list(row) == [FEATURE, *HOSTS]
@@ -150,7 +171,7 @@ def test_the_tool_table_answers_every_host_in_every_row() -> None:
 def test_the_cursor_page_answers_every_row_of_the_tool_table() -> None:
     """Cursor's answers are on its own page, which no other host reads."""
     table = tool_table(CURSOR)
-    assert [row[FEATURE] for row in table] == [row[FEATURE] for row in tool_table(HOST)]
+    assert [row[FEATURE] for row in table] == [row[FEATURE] for row in tool_table(TOOLS)]
     for row in table:
         assert list(row) == [FEATURE, "Cursor"]
         assert re.match(ANSWER, row["Cursor"]), f"{row[FEATURE]}: {row['Cursor']!r}"
@@ -230,14 +251,14 @@ def test_every_host_page_is_in_the_hosts_folder() -> None:
 
 
 def test_a_pane_can_message_another_main_session_and_knows_what_its_word_is_worth() -> None:
-    """The rule has its own section, which a pane opens only to message a peer."""
-    orca = sections(ORCA)
+    """The rule has its own section on the page that every pane reads."""
+    orca = sections(PANE)
     assert PEERS in orca
     rule = orca[PEERS]
     assert words(rule) <= 150
     for name in ("`SendMessage`", "`orca orchestration send", "`orca terminal send", "go-ahead"):
         assert name in rule, name
-    pane = orca[PANE]
+    pane = orca["What you may run"]
     assert "(#message-another-main-session)" in pane
     skipped = next(line for line in pane.splitlines() if line.startswith("Skipped in Orca:"))
     assert "inboxes" not in skipped
@@ -258,5 +279,5 @@ def test_a_codex_command_names_a_skill_as_codex_does() -> None:
         for page, text in pages.items()
     }
     assert {name: found for name, found in short.items() if found} == {}
-    for page in (WORKERS, ORCA):
+    for page in (WORKERS, INTERACTIVE):
         assert f"`${plugin}:hugues-mode`" in pages[page]

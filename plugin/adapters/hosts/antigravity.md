@@ -25,7 +25,7 @@ A step that needs something only Claude Code has gets the [skip line](../host.md
 
 ### Start a worker
 
-- **Orca bot chat:** start every worker with [`worker-start`](orca.md#start-a-worker).
+- **Orca bot chat:** start every worker with [`worker-start`](orca-bot-start.md).
 - **Gemini:** use `invoke_subagent` when its `Model` list names the model and effort, as in `Gemini Neon (High)`. Its `TypeName` is `hugues-agent` for a code delegate or `hugues-comment-sicko` for Comment Sicko. Both can edit files and run commands. Otherwise, and for any other role, [start it through agy](#start-a-gemini-worker).
 - **Claude:** never pass a `claude-*` id to `invoke_subagent` or to `agy --model`, which spends a quota that hStack does not use. Write a `job.json` with `harness: claude` and run `python3 "<plugin>/adapters/worker.py" <job.json>` through `run_command`, per [the route](../workers.md#pick-the-route).
 - **Sandbox:** `run_command`'s sandbox hides `claude`, blocks `orca`, and keeps `worker.py` from files outside the workspace. As the coordinator, run all three with `BypassSandbox: true`. If Antigravity refuses, hold the step. If `claude` is still missing, take the next alternative.
@@ -48,11 +48,11 @@ Copy the head's `plugin/` folder to `.agents/plugins/<name>/` in a workspace. Th
 
 ## Call Gemini through agy
 
-`gemini-4-neon`, `gemini-4-carbon` and `gemini-4-hydrogen` run through `agy`, or [`worker-start`](orca.md#start-a-worker) in an Orca bot chat, never through another host's agent tool.
+`gemini-4-neon`, `gemini-4-carbon` and `gemini-4-hydrogen` run through `agy`, or [`worker-start`](orca-bot-start.md) in an Orca bot chat, never through another host's agent tool.
 
 ### Check that agy can run it
 
-In an Orca bot chat, run [its checks](orca.md#start-a-worker) instead.
+In an Orca bot chat, run [its checks](orca-bot-start.md) instead.
 
 1. Run `command -v agy`, then `agy models`. The list must hold `<model>-<effort>`, such as `gemini-4-neon-xhigh`. For a missing level, such as Carbon above `high`, use [the nearest](../workers.md#model-defaults-and-role-labels).
 2. Before `agy -p` or a batch, run `python3 "<plugin>/adapters/worker.py" --check-quota <model>-<effort>`. `"available": false` means an empty quota bucket. A single `worker.py` job checks this itself.
