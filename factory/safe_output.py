@@ -37,6 +37,8 @@ _GITHUB_REMOTE = re.compile(
 )
 _PR_URL = re.compile(r"https://github\.com/(?P<repo>[^/\s]+/[^/\s]+)/pull/(?P<number>[1-9][0-9]*)")
 _PR_STATES: dict[str, PrState] = {"OPEN": "OPEN", "MERGED": "MERGED", "CLOSED": "CLOSED"}
+_PASSING_BUCKETS = ("pass", "skipping")
+_REFUSING_BUCKETS = ("cancel", "fail", "pending")  # in the order the error names them
 _SYSTEM_PATH = ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
 _GH_PASSTHROUGH = ("HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL")
 _GH_AUTH_CONFIG = ("XDG_CONFIG_HOME", "GH_CONFIG_DIR")
@@ -377,6 +379,7 @@ def check_pr_checks(
                 "checks",
                 str(pr_number),
                 f"--repo={verified_repo}",
+                "--json=name,bucket",
             ],
             toolchain_path,
             token=token,
@@ -386,6 +389,19 @@ def check_pr_checks(
         raise SafeOutputError(
             f"gh pr checks failed with exit {proc.returncode}: "
             f"{_tail(proc.stderr or proc.stdout, token)}"
+        )
+    # With --json, gh exits 0 for failed, pending and cancelled checks too.
+    checks = _parse_pr_checks(_parse_gh_json(proc.stdout, "gh pr checks", token), token)
+    refusing = sorted(
+        (_REFUSING_BUCKETS.index(bucket), name, bucket)
+        for name, bucket in checks
+        if bucket in _REFUSING_BUCKETS
+    )
+    if refusing:
+        names = ", ".join(f"{_quoted(name, token)} ({bucket})" for _, name, bucket in refusing)
+        raise SafeOutputError(
+            f"gh pr checks: {len(refusing)} of {len(checks)} checks did not pass: "
+            f"{names[:_TAIL_CHARS]}"
         )
 
 
@@ -577,7 +593,33 @@ def _parse_gh_json(stdout: bytes, what: str, token: str) -> object:
         ) from None
 
 
-def _parse_pr_info(raw: object, owner_repo: str, what: str, token: str) -> PrInfo:
+def _parse_pr_checks(raw: object, token: str) -> list[tuple[str, str]]:
+    if not isinstance(raw, list):
+        raise SafeOutputError("gh pr checks returned non-array JSON")
+    if not raw:
+        raise SafeOutputError("gh pr checks returned an empty list of checks")
+    checks: list[tuple[str, str]] = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            raise SafeOutputError("gh pr checks returned a non-object check")
+        name, bucket = entry.get("name"), entry.get("bucket")
+        if not isinstance(name, str):
+            raise SafeOutputError("gh pr checks returned a check without a text name")
+        if not isinstance(bucket, str):
+            raise SafeOutputError(
+                "gh pr checks returned no text bucket for check "
+                f"{_quoted(name, token)[:_TAIL_CHARS]}"
+            )
+        if bucket not in _PASSING_BUCKETS and bucket not in _REFUSING_BUCKETS:
+            raise SafeOutputError(
+                f"gh pr checks returned unknown bucket {_quoted(bucket, token)[:_TAIL_CHARS]} "
+                f"for check {_quoted(name, token)[:_TAIL_CHARS]}"
+            )
+        checks.append((name, bucket))
+    return checks
+
+
+def _parse_pr_info(raw: object,owner_repo: str, what: str, token: str) -> PrInfo:
     if not isinstance(raw, dict):
         raise SafeOutputError(f"{what} returned non-object PR payload")
     number = raw.get("number")
@@ -722,3 +764,8 @@ def _tail(output: bytes, token: str | None = None) -> str:
 
 def _scrub(text: str, token: str | None) -> str:
     return redact_secrets(text if token is None else text.replace(token, _MASK))
+
+
+def _quoted(text: str, token: str) -> str:
+    """Give outside text on one line. Scrub it first, because an escape can split a secret."""
+    return repr(_scrub(text, token))

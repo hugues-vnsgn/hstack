@@ -2015,7 +2015,6 @@ def test_m1_json_run_is_imported_automatically_into_sqlite(rig: Rig) -> None:
 
     rig.forge.plan(
         pr_view={"stdout": json.dumps(_pr_payload(str(m1_run.head_sha), "OPEN"))},
-        pr_checks={"exit": 0},
         pr_merge={"exit": 0},
     )
     merged = merge_verified_run("ecd80f1a", str(m1_run.head_sha), hstack_home=rig.home)
@@ -2529,7 +2528,6 @@ def test_override_verifier_unblocks_publishes_and_merges_and_validates_inputs(ri
     publish_verified_run(verified.run_id, blocked.head_sha, hstack_home=rig.home)
     rig.forge.plan(
         pr_view={"stdout": json.dumps(_pr_payload(blocked.head_sha, "OPEN"))},
-        pr_checks={"exit": 0},
         pr_merge={"exit": 0},
     )
     merged = merge_verified_run(verified.run_id, blocked.head_sha, hstack_home=rig.home)
@@ -2561,7 +2559,6 @@ def test_merge_verified_run_enforces_verdict_drift_checks_and_squash_merge(rig: 
     assert opened.head_sha is not None
     rig.forge.plan(
         pr_view={"stdout": json.dumps(_pr_payload(opened.head_sha, "OPEN"))},
-        pr_checks={"exit": 0},
         pr_merge={"exit": 0},
     )
     merged = merge_verified_run(opened.run_id, opened.head_sha, hstack_home=rig.home)
@@ -2600,7 +2597,6 @@ def test_merge_verified_run_enforces_verdict_drift_checks_and_squash_merge(rig: 
                 _pr_payload(drifted_sha, "MERGED", drifted_open.pr_number, drifted_open.pr_url)
             )
         },
-        pr_checks={"exit": 0},
         pr_merge={"exit": 0},
     )
     with pytest.raises(PrDriftedError) as caught:
@@ -2679,7 +2675,7 @@ def test_merge_verified_run_enforces_verdict_drift_checks_and_squash_merge(rig: 
                 _pr_payload(merge_err.head_sha, "OPEN", merge_err.pr_number, merge_err.pr_url)
             )
         },
-        pr_checks={"exit": 0},
+        pr_checks={},
         pr_merge={"stderr": "HTTP 502", "exit": 1},
     )
     with pytest.raises(SafeOutputError, match="gh pr merge failed"):

@@ -549,7 +549,7 @@ def test_inspect_pr_and_check_pr_checks_enforce_clean_env_and_redaction(
 ) -> None:
     monkeypatch.setenv("GH_CONFIG_DIR", str(site.forge.toolchain / "gh-config"))
     payload = {"number": 42, "url": PR_URL, "state": "OPEN", "headRefOid": site.head_sha}
-    site.forge.plan(pr_view={"stdout": json.dumps(payload)}, pr_checks={"exit": 0})
+    site.forge.plan(pr_view={"stdout": json.dumps(payload)})
     info = inspect_pr("acme/widgets", 42, TOKEN, toolchain_path=site.forge.toolchain)
     assert info == PrInfo(42, PR_URL, "OPEN", site.head_sha)
     check_pr_checks("acme/widgets", 42, TOKEN, toolchain_path=site.forge.toolchain)
@@ -561,7 +561,13 @@ def test_inspect_pr_and_check_pr_checks_enforce_clean_env_and_redaction(
         "--repo=acme/widgets",
         "--json=number,url,state,headRefOid",
     ]
-    assert checks_call["argv"] == ["pr", "checks", "42", "--repo=acme/widgets"]
+    assert checks_call["argv"] == [
+        "pr",
+        "checks",
+        "42",
+        "--repo=acme/widgets",
+        "--json=name,bucket",
+    ]
     assert view_call["config_env"] == [] and checks_call["config_env"] == []
     assert view_call["gh_token"] == TOKEN and checks_call["gh_token"] == TOKEN
 
@@ -588,7 +594,6 @@ def test_merge_pr_happy_path_idempotent_merged_closed_checks_and_drift(site: Sit
                 {"number": 42, "url": PR_URL, "state": "OPEN", "headRefOid": site.head_sha}
             )
         },
-        pr_checks={"exit": 0},
         pr_merge={"exit": 0},
     )
     merged = merge_pr(opened, site.cfg, site.mirror, site.head_sha)
