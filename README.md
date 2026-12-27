@@ -76,6 +76,8 @@ Keep the `&&`. If the marketplace is missing, `omp plugin install hstack@hstack`
 
 Then type `/skill:hugues-mode` and the task. Workers run through the `claude` CLI and `agy`, so install and log in to at least one of them. Without either, workers run on your omp session's model, and hStack holds the final review until a Claude or Gemini model can do it.
 
+From any host except an Orca bot chat, a role can also run another vendor's model through omp, such as DeepSeek, but only if you name that model in `.hstack/models.md`, and your provider bills you per token. Observed on 2026-12-27 from Claude Code and omp. Codex and Antigravity are unobserved.
+
 ### Install the factory
 
 Install the factory from a checkout of tag `factory-v0.3.1`, or of `main`. The Factory run playbook needs at least `factory-v0.2.0`, because it uses `hstack ingest gh`, holdout sets and the `next` line that `hstack status` prints for a blocked run.

@@ -18,7 +18,7 @@ ALIASES = {"opus": "claude-opus-5-6", "sonnet": "claude-sonnet-5-6", "haiku": "c
 OFF_ANTHROPIC = ("CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY")
 PANE_VARIABLES = ("ORCA_TERMINAL_HANDLE", "ORCA_PANE_KEY", "ORCA_TAB_ID")
 BOT_VARIABLE = "ORCA_BOT_TOOLS_TOKEN"
-OTHER_CLIS = ("codex", "gemini", "omp", "cursor-agent", "opencode")
+OTHER_CLIS = ("codex", "gemini", "cursor-agent", "opencode")
 VENDORS = (("claude-", "Anthropic"), ("gemini-", "Google"))
 PARENT_VENDORS = ((re.compile("claude|opus|sonnet|haiku|fable", re.I), "Anthropic"), (re.compile("gemini", re.I), "Google"))
 SLUG = re.compile(r"^(claude-[a-z]+(-\d+)+|gemini-4-[a-z]+)$")
@@ -29,6 +29,7 @@ BUILDERS = ("feature, refactoring", "bug-fix", "perf-issue", "hillclimb")
 REVIEWS = ("interrogate reviewers", "arena cross-judge pool")
 AGENT_TOOL, AGY, ORCA_CLAUDE, ORCA_AGY = "the agent tool", "agy", "orca --agent claude", "orca --agent antigravity"
 CLAUDE_CLI = "claude CLI"
+OMP = "omp"
 PARENT = "the parent model"
 ORCA_AGENTS = {"claude": (ORCA_CLAUDE, "claude-"), "antigravity": (ORCA_AGY, "gemini-4-")}
 ROUTES = {
@@ -56,14 +57,23 @@ def context(env) -> str:
 
 
 def vendor(model: str) -> Optional[str]:
-    return next((name for prefix, name in VENDORS if model.startswith(prefix)), None)
+    """The model's vendor. For an omp id of a vendor that hStack has no name for, its family, such as deepseek."""
+    name = model.rsplit("/", 1)[-1]
+    known = next((vendor for prefix, vendor in VENDORS if name.startswith(prefix)), None)
+    return known or (family(name) if "/" in model else None)
+
+
+def family(name: str) -> str:
+    return re.split(r"[-:.\d]", name.lower(), maxsplit=1)[0] or name
 
 
 def home_vendor(parent: Optional[str]) -> Optional[str]:
-    """The parent chat's vendor, however its host writes the model, or its bare model name when hStack knows none."""
-    model = (parent or "").rsplit("/", 1)[-1]
+    """The parent chat's vendor, however its host writes the model, or the model's family when hStack knows none."""
+    if not parent:
+        return None
+    model = parent.rsplit("/", 1)[-1]
     known = next((name for pattern, name in PARENT_VENDORS if pattern.search(model)), None)
-    return known or model.split(":", 1)[0] or None
+    return known or family(model)
 
 
 def run(argv: list) -> tuple:
@@ -169,11 +179,30 @@ def claude_cli() -> dict:
     return {"route": CLAUDE_CLI, "models": {}, "error": error, "notes": [], "path": path}
 
 
-def other_clis(host: Optional[str]) -> list:
-    return [{"name": name, "path": shutil.which(name)} for name in OTHER_CLIS if name != host and shutil.which(name)]
+def omp_models(named: set, search: Optional[str]) -> dict:
+    """What omp lists for the models that the roles name, and for the ones the user searches for."""
+    source = {"route": OMP, "models": {}, "error": "", "notes": [], "path": shutil.which("omp")}
+    if not named and not search:
+        return source
+    out, source["error"] = run(["omp", "models", "--json"])
+    worker = load_worker()
+    try:
+        for entry in json.loads(out)["models"] if out else []:
+            model = entry["selector"]
+            asked = model in named or (search and search.lower() in model.lower())
+            if asked and not worker.model_not_for_omp(model):
+                source["models"][model] = [e for e in entry.get("thinking") or worker.EFFORTS if e in worker.EFFORTS]
+    except (ValueError, KeyError, TypeError):
+        source["error"] = "omp models --json printed another shape than expected"
+    return source
 
 
-def detect(models: list, efforts: Optional[list], env=None, host: Optional[str] = None) -> dict:
+def other_clis() -> list:
+    return [{"name": name, "path": shutil.which(name)} for name in OTHER_CLIS if shutil.which(name)]
+
+
+def detect(models: list, efforts: Optional[list], env=None, host: Optional[str] = None,
+           omp_named: frozenset = frozenset(), omp_search: Optional[str] = None) -> dict:
     env = os.environ if env is None else env
     where = context(env)
     local, labels = agy()
@@ -187,12 +216,14 @@ def detect(models: list, efforts: Optional[list], env=None, host: Optional[str] 
         orca_agents, orca_sources = orca()
         sources += orca_sources
     found = {"context": where, **({"host": host} if host else {})}
-    running = {route for route, _ in routes(found)}
+    if where != "bot" and (omp_named or omp_search or shutil.which("omp")):
+        sources.append(omp_models(omp_named, omp_search))
+    running = {OMP, *(route for route, _ in routes(found))}
     for source in sources:
         source["runs_here"] = source["route"] in running
     if where == "bot":
         check_orca_against_agy(sources)
-    return {**found, "sources": sources, "orca": orca_agents, "other_clis": other_clis(host)}
+    return {**found, "sources": sources, "orca": orca_agents, "other_clis": other_clis()}
 
 
 def source_for(sources: list, route: str) -> Optional[dict]:
@@ -229,7 +260,24 @@ def default_roles() -> str:
     return (SKILL / "SKILL.md").read_text(encoding="utf-8").split("### 5.", 1)[1].split("```", 2)[1]
 
 
+def omp_route(model: str, effort: str, found: dict) -> tuple:
+    refused, source = load_worker().model_not_for_omp(model), source_for(found["sources"], OMP)
+    if refused:
+        return None, refused
+    if source is None:
+        return None, "an Orca bot chat starts no worker through omp"
+    if source["error"]:
+        return None, source["error"]
+    if model not in source["models"]:
+        return None, "omp models does not list it"
+    offered = source["models"][model]
+    return (OMP, "billed per token by its provider") if effort in offered else (
+        None, f"not offered at {effort}: omp offers {', '.join(offered)}")
+
+
 def route_for(model: str, effort: str, found: dict) -> tuple:
+    if "/" in model:
+        return omp_route(model, effort, found)
     for route, family in routes(found):
         source = source_for(found["sources"], route)
         if route == CLAUDE_CLI and model.startswith(family):
@@ -280,7 +328,8 @@ def vendors_here(found: dict) -> list:
 def run_order(role: str, alternatives: list, host: Optional[str]) -> list:
     if host != "antigravity" or role in PANELS:
         return alternatives
-    return sorted(alternatives, key=lambda alternative: not alternative[0].startswith("gemini-4-"))
+    own = iter(sorted((a for a in alternatives if "/" not in a[0]), key=lambda a: not a[0].startswith("gemini-4-")))
+    return [a if "/" in a[0] else next(own) for a in alternatives]
 
 
 def seat_vendor(seat: dict) -> Optional[str]:
@@ -404,6 +453,9 @@ def render(full: dict) -> str:
         if source["route"] == CLAUDE_CLI and not source["error"]:
             models = f"claude at {source['path']}" + (". Any claude-* id starts through worker.py with harness claude, "
                                                      "unverified unless Orca's claude agent lists it" if source["runs_here"] else "")
+        if source["route"] == OMP and not source["error"]:
+            models = models or (f"omp at {source['path']}, which runs only a <provider>/<model-id> that the user "
+                                "names. No listed model is named here")
         if source["error"] and not models:
             out.append(f"- {source['route']}: {source['error']}")
         else:
@@ -474,9 +526,9 @@ def main(argv: Optional[list] = None) -> int:
     parser.add_argument("--parent", help="the parent chat's model ID")
     parser.add_argument("--roles", help="a models file to show; - reads stdin")
     parser.add_argument("--host", choices=sorted(HOST_ROUTES), help="the host setup runs in, when its rules differ")
+    parser.add_argument("--omp-search", help="also list omp's models whose id holds this text")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-    found = detect(listed(args.agent_tool), listed(args.efforts) or None, host=args.host)
     if args.roles == "-":
         roles = sys.stdin.read()
     elif args.roles:
@@ -485,6 +537,9 @@ def main(argv: Optional[list] = None) -> int:
         roles = Path(".hstack/models.md").read_text(encoding="utf-8")
     else:
         roles = default_roles()
+    named = frozenset(model for seats in parse_roles(roles).values() for seat in seats for model, _ in seat if "/" in model)
+    found = detect(listed(args.agent_tool), listed(args.efforts) or None, host=args.host,
+                   omp_named=named, omp_search=args.omp_search)
     full = report(found, roles, args.parent)
     sys.stdout.write(json.dumps(full, indent=2) + "\n" if args.json else render(full))
     return 0

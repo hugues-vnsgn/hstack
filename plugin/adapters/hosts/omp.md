@@ -1,32 +1,34 @@
 # omp
 
-You are running in omp (Oh My Pi). Read this page before any other tool call. The columns in [tools.md](../tools.md) are for other hosts, and [Tools](#tools) below holds yours.
+omp is Oh My Pi. If your session runs in it, read this page before any other tool call. On another host, read only [Call a model through omp](#call-a-model-through-omp).
 
-- The user starts a skill with `/skill:<name>`, as in `/skill:hugues-mode <task>`.
-- Read a bundled skill at its absolute path under `<plugin>`, never as `skill://<name>`. A project's own skill of the same name hides hStack's there.
-- No hStack start hook runs here. Make the [Orca check](../workers.md#check-for-orca-first) yourself, before you start a worker or run an `orca` command.
-- By default omp asks nobody before it runs a tool. That silence is no go-ahead for what [the user decides](../host.md#what-this-page-can-change).
+If your brief starts by naming `worker.md`, you are a worker, not the lead. Do that one job, and of the sections below read only [Tools](#tools).
+
+- The user starts a skill with `/skill:<name> <task>`.
+- Read a bundled skill at its absolute path under `<plugin>`, never as `skill://<name>`, where a project's own skill hides hStack's.
+- No hStack start hook runs here, so make the [Orca check](../workers.md#check-for-orca-first) before you start a worker or run an `orca` command.
+- By default omp runs every tool without asking. That is no go-ahead for what [the user decides](../host.md#what-this-page-can-change).
 
 ## Start a worker
 
-Take the role's model from the models file, then the row for omp in [Pick the route](../workers.md#pick-the-route).
+Follow omp's row in [Pick the route](../workers.md#pick-the-route).
 
 - **Orca bot chat:** start every worker with [`worker-start`](orca-bot-start.md).
-- **`claude-*`:** write a `job.json` with `harness: claude` and `plugin_dir` set to `<plugin>`, and run `python3 "<plugin>/adapters/worker.py" <job.json>` through `bash`. Set its other fields as the list "For that Claude job" in [Antigravity's rules](antigravity.md#start-a-worker) says.
+- **`claude-*`:** run `python3 "<plugin>/adapters/worker.py" <job.json>` through `bash`, with `harness: claude` in the job. Set its other fields as "For that Claude job" in [Antigravity's rules](antigravity.md#start-a-worker) says.
 - **`gemini-4-*`:** [call Gemini through agy](antigravity.md#call-gemini-through-agy).
 - **Never buy a Claude or Gemini model through omp's own provider or gateway.** It bills per token. So never start such a role with `task`, and never ask for or change the user's `task.perCallModel` setting.
-- **Time:** `bash` stops a command after 300 seconds unless you pass `timeout`. Pass at least the job's `timeout_s` plus 60. The most it takes is 3600.
-- **Wait:** a result arrives by itself. With nothing independent left, call `wait`. Never poll or `sleep`.
+- **Time:** `bash` stops a command after 300 seconds by default. Pass a `timeout` of at least the job's `timeout_s` plus 60, at most 3600.
+- **Wait:** a result arrives by itself. When idle, call `wait`. Never poll or `sleep`.
 
 **Use `task` only** when the role names `inherit-parent`, or when the CLI of each of its models is missing, logged out or out of quota. It runs on your session's model at the host's effort, and the Workers line says so.
 
-- Put one entry per worker in `tasks`. Set `agent` to `hugues-agent` or `hugues-comment-sicko` for those roles and leave it out for any other. Never use omp's `scout`, `sonic` or `reviewer`, which may run on another model.
+- Put one entry per worker in `tasks`. Set `agent` only for `hugues-agent` and `hugues-comment-sicko`. Never use omp's `scout`, `sonic` or `reviewer`.
 - `task` has no field for a model, an effort or a checkout. Name the checkout in the brief.
-- A `task` worker cannot start workers of its own.
+- A `task` worker cannot start workers.
 
 ### Hold the final review
 
-Only a `claude-*` or `gemini-4-*` model, run through its CLI, may do the final review or give any other verdict that approves code. If neither can run, [hold](../host.md#skip-a-step) that step until one can. Your session's model never approves its own code, not through `task`, an `inherit-parent` seat or omp's own `reviewer`. Until then, open no PR and do not call the work done.
+Only a `claude-*` or `gemini-4-*` model, run through its CLI, may give a verdict that approves code, as the final review does. Until one can, [hold](../host.md#skip-a-step) that step, open no PR and do not call the work done. Your session's model never approves its own code, not through `task`, an `inherit-parent` seat or omp's `reviewer`.
 
 ### Load a PR head
 
@@ -34,18 +36,26 @@ Start `omp --plugin-dir <worktree>/plugin`, and check that `<plugin>` is in that
 
 Not yet seen: messaging or closing a `task` worker.
 
+## Call a model through omp
+
+A model written `<provider>/<model-id>` runs only as a `worker.py` job with `harness: omp`.
+
+- **Use one only where the models file or the user names it.** It bills the user per token. `max_cost_usd` caps a job.
+- **It never approves code that it built.** Give that review to another model, or [hold](../host.md#skip-a-step) it.
+- With `read` or `edit` access it has no shell without an `allow` rule. With one, list the allowed commands in the brief, one per call, with no chain, pipe, redirect or variable. Any other command ends the run denied.
+
 ## Tools
 
-Native, Substitute and Skip mean what [tools.md](../tools.md) says, and its list names each substitute. The tool names were seen in omp. The other answers come from the rules.
+[tools.md](../tools.md) explains each answer and names each substitute. Its columns are for other hosts.
 
 | Skill text says | omp |
 |---|---|
 | `AskQuestion` | Native: `ask`, which shows a form |
 | Todo list | Native: `todo` |
-| Files, search, Git | Native: `read`, `grep`, `glob`, `edit`, `write`, `bash` and `web_search` |
+| Files, search, Git | Native: `read`, `grep`, `glob`, `edit`, `write`, `bash`, `web_search` |
 | Built-in PR tool | Substitute |
 | "Control skill", `cursor-team-kit` | Substitute |
-| `/loop` | Substitute: only the user types omp's own `/loop`, and it repeats after each turn, not on a timer |
+| `/loop` | Substitute: omp's own `/loop` is the user's, and repeats after each turn, not on a timer |
 | Bugbot | Substitute |
 | Cloud agent | Substitute |
 | Cursor Automations | Skip |

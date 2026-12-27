@@ -329,6 +329,29 @@ Observed 2026-12-27: no message of hStack's start hook reached a session, even i
 - From omp's documentation: `bash` stops a command after 300 seconds by default and takes at most 3600. After 60 seconds a command goes on in the background, and its result arrives by itself.
 - Unobserved: messaging or closing a `task` worker.
 
+### omp: A worker that another host starts
+
+`worker.py` with `harness: omp`. Observed 2026-12-27 with `vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214`, in 40 runs in scratch repositories that cost $0.08 together. The commands ran in a shell outside omp.
+
+- **Brief.** `omp -p` read a brief of 265,111 bytes from stdin whole, and `ps` showed none of it. A brief that starts with `/help` or holds `@AGENTS.md` reached the model as text.
+- **Model.** `--model` with a provider took only an exact id. An unknown one ended with exit 1, no output and `Model "..." not found`.
+- **Answer.** `--mode json` prints one event per line, and the last is `agent_end`. The answer is in the `tool_execution_end` event of the `yield` tool, at `result.details.data`, with `status` `success`. A model that gives up sends `status` `aborted` and an `error`, and omp exits 4. An answer that breaks the schema comes back to the model as an error, with two more tries.
+- **Refused tool.** It shows as a `tool_execution_end` event with `isError` and the text `Tool "bash" requires approval but no interactive UI available`, or `Tool "write" is blocked by user policy`, or `Tool "bash" is blocked by tool policy`. The run still exited 0 and answered `done`.
+- **Read.** With `--no-tools --tools=read,grep,glob` the model listed only those tools and `yield`. The user's MCP servers gave it none, and it knew the codeword in the project's `AGENTS.md`.
+- **Edit.** With `--approval-mode write`, `write` and `edit` passed without a question. They also changed a file outside the working directory, and nothing refused that. The default `edit` tool could not delete or rename a file.
+- **Reads outside the working directory.** A `read` job and an `edit` job each read and searched `<plugin>/skills/hugues-mode/worker.md` there, and neither was refused.
+- **Allowed commands.** `bash.patterns` in a `--config` file allowed single commands. `git status *` did not match a bare `git status`. omp refused `git status && touch made.txt`, a redirect, a pipe, a leading `X=1` and a `$(...)`, and ran `git commit --allow-empty -m "a; b & c"`.
+- **A project's own settings.** A repository's `.omp/config.yml` that allows `touch *` widened a run whose `--config` file set `tools.approval.bash` to `prompt`, and `touch` ran. With a last rule `*: prompt` in the `--config` file, omp refused it.
+- **Skills.** By default the user's own skills were listed. With `skills.enablePiUser` and `skills.enableAgentsUser` off they were gone, and the project's skills stayed.
+- **Limits.** `--max-time` ended a run with exit 1 and `Deadline exceeded`, and took 2.5 seconds as well. `--max-cost` ended one with exit 3 and a `notice` event, after the request that passed the cap.
+- **Stops.** A SIGTERM to `worker.py` left no `omp` process. After a SIGKILL of `worker.py`, omp had ended by itself when `--wait` looked for it.
+- **No login.** omp printed its session line, then a stack trace with `error: No API key found for ...`, and exited 1.
+- From omp's documentation: `yolo` is the default approval mode, the first matching rule in `bash.patterns` wins, and `retry.modelFallback` can move a run to another model.
+- Observed 2026-12-27, sent from a Claude Code session with `--pane` in an Orca split: an `edit` job with three `allow` rules wrote a failing test, fixed the bug, ran the tests and committed. It ended `done` in 26 seconds and cost about $0.003. An earlier try did the same work but ended `denied`, because its brief separated the allowed commands with `;` and the model chained two of them.
+- Observed 2026-12-27: an omp session started a `read` job with `harness: omp`, and it ended `done` in 8 seconds.
+- Observed 2026-12-27: a project extension that wrote a file when it loaded did so in a plain `omp -p` run, and did not with `--no-tools --tools read,grep,glob`, which `worker.py` passes. omp's `--help` says that `--no-tools` loads no MCP, LSP, extensions, custom tools or memory. Memory was not tried.
+- Unobserved: an omp worker that Codex or Antigravity starts, an omp worker on Windows, an answer in sections, an answer that still breaks the schema after its last try, and a user's own `AGENTS.md` or rules in a worker.
+
 ### omp: Orca pane
 
 Observed 2026-12-27: `orca terminal send --wait-submit 20` to an omp pane returned only `input_accepted`, with the provider `unsupported`, so `turn_started` never shows there. `orca terminal wait --for tui-idle` was satisfied after the turn ended.

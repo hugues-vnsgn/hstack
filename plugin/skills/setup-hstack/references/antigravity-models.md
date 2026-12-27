@@ -34,7 +34,8 @@ Run step 1 as written. The script then applies these rules.
 
 Show **Roles** as the script prints it. Each single-model role shows its
 `gemini-4-*` alternatives first, in line order, then its other alternatives in
-line order. Panel seats and `arena cross-judge pool` keep their order. A
+line order. A [model that runs through omp](omp-models.md#models-that-run-through-omp)
+keeps its place in the line. Panel seats and `arena cross-judge pool` keep their order. A
 `claude-*` alternative runs through the `claude CLI` when `claude` was found. Without
 it, each `claude-*` alternative has no route, and the reason says so.
 
