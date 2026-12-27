@@ -64,7 +64,7 @@ def vendor(model: str) -> Optional[str]:
 
 
 def family(name: str) -> str:
-    return re.split(r"[-:.\d]", name, maxsplit=1)[0] or name
+    return re.split(r"[-:.\d]", name.lower(), maxsplit=1)[0] or name
 
 
 def home_vendor(parent: Optional[str]) -> Optional[str]:

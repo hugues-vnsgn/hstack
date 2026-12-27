@@ -248,6 +248,16 @@ def test_an_edit_job_that_changed_a_file_outside_its_cwd_fails(
     assert ("outside cwd: " + path in status["reason"]) is (state == "failed")
 
 
+def test_a_file_outside_the_cwd_is_named_beside_a_denial(rig: WorkerRig) -> None:
+    """After a denied run the lead reads `git status`, which shows no file outside the checkout."""
+    wrote = omp_call("write", {"path": "../a.py", "content": "x"})
+    denied = omp_call("bash", {"command": "touch x"}, REFUSED, is_error=True)
+    status = rig.run(rig.job("omp", access="edit"), omp_stream(*wrote, *denied, *omp_answer()))
+    assert (status["state"], status["denials"]) == ("failed", ["bash"])
+    assert "outside cwd: ../a.py" in status["reason"]
+    assert "permission denials: bash" in status["reason"]
+
+
 def test_a_write_that_failed_outside_the_cwd_changed_nothing(rig: WorkerRig) -> None:
     call = omp_call("write", {"path": "/etc/a", "content": "x"}, "EACCES", is_error=True)
     job = rig.job("omp", access="edit")
@@ -355,3 +365,17 @@ def test_an_omp_job_past_its_deadline_ends_in_a_timeout(rig: WorkerRig) -> None:
     path = rig.write_job(rig.job("omp", timeout_s=0.3))
     assert rig.cli(path, constants={"GRACE_S": 0}).code == 0
     assert rig.status()["state"] == "timeout"
+
+
+def test_a_file_outside_the_cwd_is_named_after_a_timeout(rig: WorkerRig) -> None:
+    rig.plan(omp_stream(*omp_call("write", {"path": "../a.py", "content": "x"})), sleep=30)
+    path = rig.write_job(rig.job("omp", access="edit", timeout_s=1))
+    assert rig.cli(path, constants={"GRACE_S": 0}).code == 0
+    status = rig.status()
+    assert status["state"] == "timeout"
+    assert "outside cwd: ../a.py" in status["reason"]
+
+
+def test_a_gateway_with_claude_in_its_name_runs_another_vendors_model(rig: WorkerRig) -> None:
+    job = rig.job("omp", model="claude-gateway/deepseek/deepseek-v9")
+    assert rig.run(job, OMP_STREAM)["state"] == "done"

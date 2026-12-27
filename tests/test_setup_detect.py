@@ -708,6 +708,14 @@ def test_a_search_never_offers_a_claude_or_gemini_model_of_omps_provider(rig: De
     assert list(source(full, "omp")["models"]) == [OMP_ID, f"{OMP_ID}-plain"]
 
 
+def test_one_vendor_in_two_spellings_is_one_vendor(rig: DetectRig) -> None:
+    other = "other-gateway/deepseek-ai/DeepSeek-V9"
+    omp_lists(rig, json.dumps({"models": [{"selector": name} for name in (OMP_ID, other)]}))
+    full = rig.full(f"bug-fix: {OMP_ID} high\ninterrogate reviewers: {other} high\n")
+    assert runs(full, "bug-fix")[1] == "omp"
+    assert ("bug-fix", "interrogate reviewers") in flags(full)
+
+
 @pytest.mark.parametrize(
     ("value", "reason"),
     [

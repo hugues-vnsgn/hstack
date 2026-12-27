@@ -222,7 +222,8 @@ def omp_command(job: Job, prompt: str, schema_text: str) -> tuple:
 
 
 def model_not_for_omp(model: str) -> str:
-    if OWN_CLI_MODEL.search(model):
+    *providers, name = model.split("/")
+    if OWN_CLI_MODEL.search(name) or "anthropic" in map(str.lower, providers):
         return (f"omp runs no Claude or Gemini model for hStack, because its provider bills per token: start {model} "
                 "through its own CLI, with harness claude or antigravity")
     return ""
@@ -313,6 +314,17 @@ def omp_error(events: list, messages: list, stderr: str) -> str:
     return "omp ended without an answer: " + next(iter(aborted + notices + errors + printed), "no reason shown")
 
 
+def omp_outside(job: Job, stdout: str) -> list:
+    """The paths outside cwd that an edit job changed. omp's write mode lets its tools leave cwd."""
+    if job["access"] != "edit":
+        return []
+    try:
+        paths = omp_writes(json_objects(stdout))
+    except ValueError:
+        return []
+    return [path for path in paths if "://" in path or not is_under(Path(job["cwd"]), path)]
+
+
 def omp_writes(events: list) -> list:
     """The paths that the write and edit tools changed, without omp's own local:// notes."""
     given = {event["toolCallId"]: event["args"] for event in events if event.get("type") == "tool_execution_start"}
@@ -333,15 +345,11 @@ def omp_parse(job: Job, stdout: str, stderr: str) -> Parsed:
                 if event.get("type") == "message_end" and event["message"].get("role") == "assistant"]
     ended = [event for event in events if event.get("type") == "tool_execution_end" and event.get("isError")]
     answers = [answer for answer in map(omp_answer, events) if answer and answer.get("status") == "success"]
-    outside = [path for path in omp_writes(events) if "://" in path or not is_under(Path(job["cwd"]), path)]
-    error = "" if answers else omp_error(events, messages, stderr)
-    if outside and job["access"] == "edit":
-        error = "edit access changed files outside cwd: " + ", ".join(outside)
     texts = ["".join(part["text"] for part in message["content"] if part["type"] == "text").strip()
              for message in messages]
     usage = [message["usage"] for message in messages]
     return Parsed(
-        harness_error=error,
+        harness_error="" if answers else omp_error(events, messages, stderr),
         structured=answers[-1].get("data") if answers else None,
         text=next((text for text in reversed(texts) if text), None),
         denials=[event["toolName"] for event in ended
@@ -960,12 +968,13 @@ class Harness(NamedTuple):
     model: Callable = lambda job: job["model"]  # the model id that the CLI gets
     has_quota: bool = False
     progress: Optional[type] = None
+    outside: Callable = lambda job, stdout: []  # the paths outside cwd that the job changed against its access level
 
 
 HARNESS: dict = {
     "claude": Harness(claude_command, claude_parse, claude_access),
     "antigravity": Harness(agy_command, agy_parse, AGY_ACCESS.get, agy_refusal, agy_model, True, AgyProgress),
-    "omp": Harness(omp_command, omp_parse, omp_access, omp_refusal, progress=OmpProgress),
+    "omp": Harness(omp_command, omp_parse, omp_access, omp_refusal, progress=OmpProgress, outside=omp_outside),
 }
 
 
@@ -1110,7 +1119,18 @@ def execute(job: Job, cmd: list, flags: list, stdin_text: Optional[str], out_dir
     (out_dir / f"{job['id']}.raw.json").write_text(stdout, encoding="utf-8")
     (out_dir / f"{job['id']}.stderr.txt").write_text(stderr, encoding="utf-8")
     if timed_out:
-        return {"argv_flags": flags, "exit": None, "state": "timeout", "reason": f"no exit within {limit} s"}
+        result = {"argv_flags": flags, "exit": None, "state": "timeout", "reason": f"no exit within {limit} s"}
+    else:
+        result = judge(job, flags, code, stdout, stderr)
+    outside = HARNESS[job["harness"]].outside(job, stdout)
+    if outside:
+        # Before every other reason, because git status in the checkout does not show these files.
+        result["reason"] = f"edit access changed files outside cwd: {', '.join(outside)}; {result['reason']}"
+        result["state"] = "timeout" if timed_out else "failed"
+    return result
+
+
+def judge(job: Job, flags: list, code: int, stdout: str, stderr: str) -> dict:
     try:
         parsed = HARNESS[job["harness"]].parse(job, stdout, stderr)
     except ValueError:
@@ -1254,7 +1274,8 @@ def help_text() -> str:
             "claude, `Bash(git commit *)`: without the * a rule matches only that exact command. claude needs no rule "
             "for git status, log, diff or show. For antigravity, `command(git commit)`: a command prefix, with no *. For "
             "omp, `git commit *`: without the * it matches only that exact command, and with it never the bare one. "
-            "omp refuses a chain, pipe, redirect or variable. Without a rule, an omp job has no shell tool."),
+            "omp refuses a chain, pipe, redirect or variable. Without a rule, an omp job with read or edit access has no "
+            "shell tool. With owner-approved access it runs any command, and allow changes nothing."),
         "plugin_dir": "Optional. Folder a claude job loads with --plugin-dir, trimmed or not.",
         "skip_quota_check": (
             "Optional, default false. An antigravity job first checks its model's quota pool. An empty bucket ends the "
@@ -1267,7 +1288,8 @@ def help_text() -> str:
     access = {
         "read": access_flags("read"),
         "edit": access_flags("edit") + (
-            " omp can also write outside cwd. Such a job ends failed, and the reason names the paths."),
+            " omp can also write outside cwd. Such a job ends failed, or timeout past the deadline, and the reason names "
+            "the paths. A job that a signal stopped does not name them."),
         "owner-approved": access_flags("owner-approved") + " Only when the task states that the owner approved it.",
     }
     states = {
