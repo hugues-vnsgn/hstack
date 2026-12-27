@@ -680,6 +680,21 @@ def test_a_model_with_a_slash_runs_through_omp_on_every_host(
     assert rig.calls().count(LIST_OMP) == 1
 
 
+def test_antigravity_keeps_a_model_for_omp_in_the_place_the_user_gave_it(rig: DetectRig) -> None:
+    """Antigravity runs Gemini before Claude, but the user put the omp model where it stands."""
+    omp_lists(rig)
+    rig.agy()
+    rig.stub("claude")
+    roles = (
+        f"bug-fix: {OMP_ID} high or claude-opus-5-6 high or gemini-4-neon high\n"
+        f"hillclimb: claude-opus-5-6 high or gemini-4-neon high or {OMP_ID} high\n"
+    )
+    full = rig.full(roles, host="antigravity", agent_tool="")
+    assert runs(full, "bug-fix")[0] == f"{OMP_ID} high"
+    assert seat(full, "bug-fix")["fallbacks"][0]["model"] == "gemini-4-neon"
+    assert runs(full, "hillclimb")[0] == "gemini-4-neon high"
+
+
 def test_an_orca_bot_takes_the_alternative_after_a_model_for_omp(rig: DetectRig) -> None:
     omp_lists(rig)
     rig.orca()

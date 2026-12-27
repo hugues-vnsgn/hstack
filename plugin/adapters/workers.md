@@ -79,7 +79,7 @@ A role's line in the file overrides the default and any model named in arena, sw
 
 **Pick the model,** in this order:
 
-1. Keep the line's order. Never reorder the file. Only in Antigravity, a single-model role (the first two rows above) tries its `gemini-4-*` alternatives first.
+1. Keep the line's order. Never reorder the file. Only in Antigravity, a single-model role (the first two rows above) tries its `gemini-4-*` alternatives before `claude-*` ones.
 2. Take the first alternative that the host's tool lists and accepts, or that the CLI of its [route](#pick-the-route) runs. When Claude Code's Agent tool takes only aliases, `claude-opus-5-6 xhigh` or `claude-opus-5-6-xhigh` becomes `model: "opus"` and `effort: "xhigh"`. Drop a `-fast` ending.
 3. If none is accepted, use `inherit-parent` at the first alternative's effort. But if the skill requires a family, mark the seat blocked and ask for a choice. Never call a blocked seat done. In omp, [hold the final review](hosts/omp.md#hold-the-final-review).
 4. For `inherit-parent` or `auto`, leave out `model`. This holds only for the role that names it.

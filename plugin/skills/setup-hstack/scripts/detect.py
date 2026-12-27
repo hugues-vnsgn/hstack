@@ -328,7 +328,8 @@ def vendors_here(found: dict) -> list:
 def run_order(role: str, alternatives: list, host: Optional[str]) -> list:
     if host != "antigravity" or role in PANELS:
         return alternatives
-    return sorted(alternatives, key=lambda alternative: not alternative[0].startswith("gemini-4-"))
+    own = iter(sorted((a for a in alternatives if "/" not in a[0]), key=lambda a: not a[0].startswith("gemini-4-")))
+    return [a if "/" in a[0] else next(own) for a in alternatives]
 
 
 def seat_vendor(seat: dict) -> Optional[str]:
