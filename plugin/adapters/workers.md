@@ -32,8 +32,7 @@ Also:
 
 | Role | Claude Code | Codex |
 |---|---|---|
-| `hugues-agent` | `subagent_type: "hstack:hugues-agent"` | A fresh worker that follows `<plugin>/agents/hugues-agent.md` |
-| `hugues-comment-sicko` | `subagent_type: "hstack:hugues-comment-sicko"` | A fresh worker that follows `<plugin>/agents/hugues-comment-sicko.md`, never a generic one |
+| `hugues-agent`, `hugues-comment-sicko` | `subagent_type: "hstack:<role>"` | A fresh worker that follows `<plugin>/agents/<role>.md`, never a generic one |
 | A skill's own worker | The type that the skill names | A fresh worker with the skill's prompt |
 
 - Never replace a skill's own worker with `hugues-agent`. Fill the placeholders in its prompt file. Keep its read-only setting, model, worker count, order and isolation.
@@ -46,6 +45,7 @@ Also:
 | Claude Code | Agent tool | `worker.py` or `agy -p` |
 | Codex | Its agent tool. If that rejects the ID, the next alternative | `worker.py` or `agy -p` |
 | Antigravity | `worker.py` with `harness: claude` | `invoke_subagent`, `worker.py` or `agy -p`, as [antigravity.md](hosts/antigravity.md#start-a-worker) says |
+| omp | `worker.py` with `harness: claude` | `worker.py` or `agy -p` |
 | Orca bot chat, any host | `worker-start --agent claude` | `worker-start --agent antigravity` |
 
 - In an Orca pane, run every `worker.py` job with `--pane` [in a split](hosts/orca-pane-one-shot.md), and never `agy -p`.
@@ -54,20 +54,20 @@ Also:
 - `python3 "<plugin>/adapters/worker.py" --help` explains the job file, states and exit codes. [Call Gemini through agy](hosts/antigravity.md#call-gemini-through-agy) lists the checks to run first.
 - **Access.** Use `read` for research and review, `edit` to change files or write repros, and `owner-approved` only when the task says the owner approved it.
 - **Commands.** One command outside the access and `allow` ends a run `denied`. List every command the job needs in `allow`, and tell the worker in the brief to run no other. [Gemini](hosts/antigravity.md#start-a-gemini-worker) needs exact wording. If you cannot list them, use an agent-tool worker.
-- **Rejected runs.** Before you discard a `denied` or `failed` run, read its answer in `structured` and `text`. If `git status` shows that a rejected run changed files, start the next alternative in a fresh checkout of the same base.
+- **Rejected runs.** Before you discard a `denied` or `failed` run, read its answer in `structured` and `text`. If `git status` shows that it changed files, start the next alternative in a fresh checkout of the same base.
 - Never retry around a permission denial or a classifier block.
 - Start an interactive `agy` pane only when the owner asks. Its answer is never a verdict.
 
 ## Model defaults and role labels
 
-**Find the models file** before you pick a model. Read the first that exists:
+**Find the models file.** Read the first that exists:
 
 1. `.hstack/models.md` in this worktree.
 2. `<main>/.hstack/models.md`, for a linked worktree.
 3. `.huguesstack/models.md` here, then in `<main>`. Tell the user to move it.
 4. The defaults below.
 
-`<main>` is `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`, but only when `git -C <main> rev-parse --show-toplevel` prints `<main>`.
+`<main>` is `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`, only when `git -C <main> rev-parse --show-toplevel` prints `<main>`.
 
 | Role labels | Default |
 |---|---|
@@ -80,8 +80,8 @@ A role's line in the file overrides the default and any model named in arena, sw
 **Pick the model,** in this order:
 
 1. Keep the line's order, and never reorder the file. Only in Antigravity, a single-model role (the first two rows above) tries its `gemini-4-*` alternatives first, then the others.
-2. Take the first alternative that the host's tool lists and accepts, or that `agy` runs. When Claude Code's Agent tool takes only aliases, `claude-opus-5-6 xhigh` or `claude-opus-5-6-xhigh` becomes `model: "opus"` and `effort: "xhigh"`. Drop a `-fast` ending.
-3. If none is accepted, use `inherit-parent` at the first alternative's effort. But if the skill requires a family, mark the seat blocked and ask for a choice. Never call a blocked seat done.
+2. Take the first alternative that the tool or CLI of its [route](#pick-the-route) accepts. When Claude Code's Agent tool takes only aliases, `claude-opus-5-6 xhigh` or `claude-opus-5-6-xhigh` becomes `model: "opus"` and `effort: "xhigh"`. Drop a `-fast` ending.
+3. If none is accepted, use `inherit-parent` at the first alternative's effort. But if the skill requires a family, mark the seat blocked and ask for a choice. Never call a blocked seat done. In omp, [hold the final review](hosts/omp.md#hold-the-final-review).
 4. For `inherit-parent` or `auto`, leave out `model`. This holds only for the role that names it.
 5. If the tool then rejects your pick, use the skill's own fallback. If that runs out, leave out `model` and say so.
 
@@ -102,7 +102,7 @@ A model is rejected when an error calls it invalid or omits it from the valid li
 
 ## Subagent fields
 
-Drop a Cursor field with no row, and say so. Never drop `subagent_type`, `model`, `effort` or `isolation`, and never pass what the tool's schema rejects. In Codex, only the last two rows are known, and not `SendMessage`: its message tool is unobserved.
+Drop a Cursor field with no row, and say so. Never drop `subagent_type`, `model`, `effort` or `isolation`, and never pass what the tool's schema rejects. In Codex, only the last two rows are known, and its message tool is unobserved.
 
 | Cursor field | Claude Code |
 |---|---|
