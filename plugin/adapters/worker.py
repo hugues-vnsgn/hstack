@@ -28,7 +28,7 @@ EFFORTS = ("low", "medium", "high", "xhigh")
 REQUIRED = ("id", "harness", "brief", "cwd", "model", "effort", "access", "schema_path", "out_dir")
 PATHS = ("brief", "cwd", "schema_path", "out_dir", "plugin_dir")
 FLAGS = ("trim_claude", "skip_quota_check")
-DEFAULTS = {"timeout_s": 600, "max_turns": 20}
+DEFAULTS = {"timeout_s": 600, "max_turns": 20, "max_cost_usd": 1}
 GRACE_S = 30
 DRAIN_S = 2
 POLL_S = 1
@@ -51,6 +51,8 @@ SECRET_PATTERN = re.compile(
     r"|private\s+key|(?:token|secret|password|passwd|api[_-]?key|authorization)\s*[:=]"
     r"|--(?:token|secret|password|api-key)\b|://[^/\s:@]+:[^/\s@]+@)"
 )
+OWN_CLI_MODEL = re.compile(r"claude|anthropic|opus|sonnet|haiku|fable|gemini", re.I)
+OMP_REFUSAL = re.compile(r'Tool "[^"]+" (?:requires approval|is blocked by) ')
 
 
 class Job(TypedDict, total=False):
@@ -65,6 +67,7 @@ class Job(TypedDict, total=False):
     out_dir: str
     timeout_s: float
     max_turns: int
+    max_cost_usd: float
     allow: list
     plugin_dir: str
     skip_quota_check: bool
@@ -124,6 +127,19 @@ AGY_ACCESS = {
     "owner-approved": ["--dangerously-skip-permissions"],
 }
 
+# omp's own default mode is yolo, so every level names its mode.
+OMP_ACCESS = {
+    "read": (["--approval-mode", "always-ask"], ["read", "grep", "glob"]),
+    "edit": (["--approval-mode", "write"], ["read", "grep", "glob", "edit", "write"]),
+    "owner-approved": (["--approval-mode", "yolo"], ["read", "grep", "glob", "edit", "write", "bash"]),
+}
+# Settings that could start another model, or load the user's own skills into the job.
+OMP_SETTINGS = {
+    "retry": {"modelFallback": False},
+    "advisor": {"enabled": False},
+    "skills": {"enablePiUser": False, "enableAgentsUser": False},
+}
+
 
 def claude_command(job: Job, prompt: str, schema_text: str) -> tuple:
     flags, tools = CLAUDE_ACCESS[job["access"]]
@@ -135,11 +151,16 @@ def claude_command(job: Job, prompt: str, schema_text: str) -> tuple:
     tools = tools + job["allow"]
     if tools:
         cmd += ["--allowedTools", ",".join(tools)]
-    if trims_claude(job):
+    if job.get("trim_claude", True):
         cmd += ["--setting-sources", "project", "--strict-mcp-config", "--mcp-config", EMPTY_MCP]
     if job.get("plugin_dir"):
         cmd += ["--plugin-dir", job["plugin_dir"]]
     return cmd, prompt
+
+
+def claude_access(access: str) -> list:
+    flags, tools = CLAUDE_ACCESS[access]
+    return [*flags, *(["--allowedTools", ",".join(tools)] if tools else [])]
 
 
 def model_effort(model: str) -> Optional[str]:
@@ -174,6 +195,56 @@ def agy_command(job: Job, prompt: str, schema_text: str) -> tuple:
     return cmd, None
 
 
+def omp_access(access: str) -> list:
+    flags, tools = OMP_ACCESS[access]
+    return ["--no-tools", "--tools", ",".join(tools), *flags]
+
+
+def omp_settings(job: Job) -> dict:
+    if not job["allow"] or job["access"] == "owner-approved":
+        return OMP_SETTINGS
+    # The first match wins, so the last rule keeps a project's own .omp/config.yml from allowing more.
+    rules = [{"match": rule, "approval": "allow"} for rule in job["allow"]] + [{"match": "*", "approval": "prompt"}]
+    return {**OMP_SETTINGS, "tools": {"approval": {"bash": "prompt"}}, "bash": {"patterns": rules}}
+
+
+def omp_command(job: Job, prompt: str, schema_text: str) -> tuple:
+    flags, tools = OMP_ACCESS[job["access"]]
+    if job["allow"] and "bash" not in tools:
+        tools = [*tools, "bash"]
+    settings = Path(job["out_dir"]) / f"{job['id']}.omp.yml"
+    write_atomic(settings, json.dumps(omp_settings(job), indent=2) + "\n")
+    return [shutil.which("omp") or "omp", "-p", "--model", job["model"], "--thinking", job["effort"],
+            "--mode", "json", "--output-schema", job["schema_path"],
+            "--no-session", "--no-title", "--no-prewalk", "--config", str(settings),
+            "--max-time", str(job["timeout_s"]), "--max-cost", str(job["max_cost_usd"]),
+            "--no-tools", "--tools", ",".join(tools), *flags], prompt
+
+
+def model_not_for_omp(model: str) -> str:
+    if OWN_CLI_MODEL.search(model):
+        return (f"omp runs no Claude or Gemini model for hStack, because its provider bills per token: start {model} "
+                "through its own CLI, with harness claude or antigravity")
+    return ""
+
+
+def omp_refusal(job: Job, prompt: str) -> dict:
+    blocked = model_not_for_omp(job["model"])
+    if blocked:
+        return {"state": "blocked", "reason": blocked}
+    if "/" not in job["model"]:
+        return {"state": "failed", "reason": f"omp needs an exact <provider>/<model-id>, and guesses at {job['model']}"}
+    return {}
+
+
+def agy_refusal(job: Job, prompt: str) -> dict:
+    blocked = claude_on_agy(job["model"])
+    if blocked:
+        return {"state": "blocked", "reason": blocked}
+    too_long = agy_brief_problem(prompt)
+    return {"state": "failed", "reason": too_long} if too_long else {}
+
+
 def claude_error(d: dict) -> str:
     if d.get("is_error") or d.get("api_error"):
         return "claude reported an error: " + str(d.get("api_error") or d.get("result") or "is_error")
@@ -182,7 +253,8 @@ def claude_error(d: dict) -> str:
     return ""
 
 
-def claude_parse(d: dict, stderr: str) -> Parsed:
+def claude_parse(job: Job, stdout: str, stderr: str) -> Parsed:
+    d = last_result(stdout)
     u = d.get("usage") or {}
     return Parsed(
         harness_error=claude_error(d),
@@ -197,7 +269,8 @@ def claude_parse(d: dict, stderr: str) -> Parsed:
         session=d.get("session_id"))
 
 
-def agy_parse(d: dict, stderr: str) -> Parsed:
+def agy_parse(job: Job, stdout: str, stderr: str) -> Parsed:
+    d = last_result(stdout)
     if "event" in d and "status" not in d:
         return Parsed(
             harness_error="agy stream ended without a result event",
@@ -224,18 +297,59 @@ def agy_parse(d: dict, stderr: str) -> Parsed:
         session=d.get("conversation_id"))
 
 
-HARNESS: dict = {
-    "claude": (claude_command, claude_parse),
-    "antigravity": (agy_command, agy_parse),
-}
+def omp_answer(event: dict) -> Optional[dict]:
+    """The details of a yield call that omp accepted. Its status is success or aborted."""
+    if event.get("type") != "tool_execution_end" or event.get("toolName") != "yield" or event.get("isError"):
+        return None
+    return event["result"]["details"]
 
 
-def build_command(job: Job, prompt: str, schema_text: str) -> tuple:
-    return HARNESS[job["harness"]][0](job, prompt, schema_text)
+def omp_error(events: list, messages: list, stderr: str) -> str:
+    """Why omp ended without an answer."""
+    aborted = [answer["error"] for answer in map(omp_answer, events) if answer and answer.get("error")]
+    notices = [event["message"] for event in events if event.get("type") == "notice" and event.get("level") == "error"]
+    errors = [message["errorMessage"] for message in messages[-1:] if message.get("errorMessage")]
+    printed = re.findall(r"(?im)^error: (.+)$", stderr)
+    return "omp ended without an answer: " + next(iter(aborted + notices + errors + printed), "no reason shown")
 
 
-def trims_claude(job: Job) -> bool:
-    return job["harness"] == "claude" and job.get("trim_claude", True)
+def omp_writes(events: list) -> list:
+    """The paths that the write and edit tools changed, without omp's own local:// notes."""
+    given = {event["toolCallId"]: event["args"] for event in events if event.get("type") == "tool_execution_start"}
+    paths = []
+    for event in events:
+        if event.get("type") != "tool_execution_end" or event.get("isError"):
+            continue
+        if event["toolName"] == "write":
+            paths.append(given[event["toolCallId"]]["path"])
+        elif event["toolName"] == "edit":
+            paths += event["result"]["details"].get("editedPaths", [])
+    return [path for path in paths if not path.startswith("local://")]
+
+
+def omp_parse(job: Job, stdout: str, stderr: str) -> Parsed:
+    events = json_objects(stdout)
+    messages = [event["message"] for event in events
+                if event.get("type") == "message_end" and event["message"].get("role") == "assistant"]
+    ended = [event for event in events if event.get("type") == "tool_execution_end" and event.get("isError")]
+    answers = [answer for answer in map(omp_answer, events) if answer and answer.get("status") == "success"]
+    outside = [path for path in omp_writes(events) if "://" in path or not is_under(Path(job["cwd"]), path)]
+    error = "" if answers else omp_error(events, messages, stderr)
+    if outside and job["access"] == "edit":
+        error = "edit access changed files outside cwd: " + ", ".join(outside)
+    texts = ["".join(part["text"] for part in message["content"] if part["type"] == "text").strip()
+             for message in messages]
+    usage = [message["usage"] for message in messages]
+    return Parsed(
+        harness_error=error,
+        structured=answers[-1].get("data") if answers else None,
+        text=next((text for text in reversed(texts) if text), None),
+        denials=[event["toolName"] for event in ended
+                 if any(OMP_REFUSAL.match(part.get("text", "")) for part in event["result"]["content"])],
+        usage={"input": sum(u["input"] for u in usage), "output": sum(u["output"] for u in usage),
+               "cache_read": sum(u["cacheRead"] for u in usage), "cache_create": sum(u["cacheWrite"] for u in usage),
+               "cost_usd": sum(u["cost"]["total"] for u in usage), "turns": len(messages)},
+        session=next((event["id"] for event in events if event.get("type") == "session"), None))
 
 
 def unwrap_result(value: dict) -> Optional[dict]:
@@ -246,7 +360,7 @@ def unwrap_result(value: dict) -> Optional[dict]:
     return None
 
 
-def last_result(stdout: str) -> dict:
+def json_objects(stdout: str) -> list:
     decoder = json.JSONDecoder()
     found = []
     index = 0
@@ -262,29 +376,33 @@ def last_result(stdout: str) -> dict:
             continue
         found.extend(value if isinstance(value, list) else [value])
     objects = [value for value in found if isinstance(value, dict)]
+    if not objects:
+        raise ValueError("stdout holds no JSON object")
+    return objects
+
+
+def last_result(stdout: str) -> dict:
+    objects = json_objects(stdout)
     results = [unwrapped for value in objects for unwrapped in (unwrap_result(value),) if unwrapped is not None]
     if results:
         return results[-1]
-    if objects:
-        last = objects[-1]
-        if "event" in last and "conversation_id" not in last:
-            session = next((o["conversation_id"] for o in reversed(objects)
-                            if isinstance(o.get("conversation_id"), str)), None)
-            if session is not None:
-                return {**last, "conversation_id": session}
-        return last
-    raise ValueError("stdout holds no JSON object")
+    last = objects[-1]
+    if "event" in last and "conversation_id" not in last:
+        session = next((o["conversation_id"] for o in reversed(objects)
+                        if isinstance(o.get("conversation_id"), str)), None)
+        if session is not None:
+            return {**last, "conversation_id": session}
+    return last
 
 
-def parse_output(harness: str, stdout: str, stderr: str) -> Parsed:
-    return HARNESS[harness][1](last_result(stdout), stderr)
+def is_under(root: Path, entry: str) -> bool:
+    root = root.resolve()
+    path = (root / os.path.expanduser(entry)).resolve()
+    return path == root or root in path.parents
 
 
 def exists_under(root: Path, entry: object) -> bool:
-    if not isinstance(entry, str) or not entry:
-        return False
-    path = (root / entry).resolve()
-    return (path == root or root in path.parents) and path.exists()
+    return isinstance(entry, str) and bool(entry) and is_under(root, entry) and (root / entry).exists()
 
 
 def check_files(job: Job, state: str, reason: str, structured: object) -> tuple:
@@ -346,11 +464,12 @@ def check_job(job: object) -> Job:
         raise ValueError("unknown access " + job["access"])
     if job["effort"] not in EFFORTS:
         raise ValueError("unknown effort " + job["effort"])
-    if model_effort(job["model"]) not in (None, job["effort"]):
+    if "/" not in job["model"] and model_effort(job["model"]) not in (None, job["effort"]):
         raise ValueError(f"model {job['model']} does not run at effort {job['effort']}")
     job = {**DEFAULTS, **job, "allow": [] if job.get("allow") is None else job["allow"]}
-    if isinstance(job["timeout_s"], bool) or not isinstance(job["timeout_s"], (int, float)) or job["timeout_s"] <= 0:
-        raise ValueError("timeout_s must be a positive number")
+    for key in ("timeout_s", "max_cost_usd"):
+        if isinstance(job[key], bool) or not isinstance(job[key], (int, float)) or job[key] <= 0:
+            raise ValueError(f"{key} must be a positive number")
     if isinstance(job["max_turns"], bool) or not isinstance(job["max_turns"], int) or job["max_turns"] <= 0:
         raise ValueError("max_turns must be a positive integer")
     if not isinstance(job["allow"], list) or not all(isinstance(rule, str) for rule in job["allow"]):
@@ -745,6 +864,8 @@ def show(line: str, stream: object) -> None:
 
 
 class Progress:
+    """Shows a run's steps in its pane. Each CLI's own class reads that CLI's events."""
+
     def __init__(self, out: object, cwd: str):
         self.out = out
         self.cwd = cwd
@@ -781,7 +902,16 @@ class Progress:
             payload = json.loads(stripped)
         except ValueError:
             return
-        if not isinstance(payload, dict) or payload.get("event") != "step_update":
+        if isinstance(payload, dict):
+            self.handle_event(payload)
+
+    def handle_event(self, payload: dict) -> None:
+        raise NotImplementedError
+
+
+class AgyProgress(Progress):
+    def handle_event(self, payload: dict) -> None:
+        if payload.get("event") != "step_update":
             return
         step = payload.get("step_update")
         if not isinstance(step, dict):
@@ -806,6 +936,37 @@ class Progress:
             delta = step.get("text_delta")
             if isinstance(delta, str):
                 self.answer += delta
+
+
+class OmpProgress(Progress):
+    def handle_event(self, payload: dict) -> None:
+        answer = omp_answer(payload)
+        if answer:
+            self.answer = json.dumps(answer["data"]) if "data" in answer else str(answer.get("error", ""))
+        name = payload.get("toolName")
+        started, failed = payload.get("type") == "tool_execution_start", payload.get("isError")
+        if name == "yield" or not (started or failed):
+            return
+        step = {"tool_name": name, "state": "ERROR" if failed else "ACTIVE",
+                "tool_info": {"parameters": payload.get("args")}}
+        show(format_tool_step(step, self.cwd), self.out)
+
+
+class Harness(NamedTuple):
+    command: Callable                    # (job, prompt, schema_text) -> (argv, stdin text or None)
+    parse: Callable                      # (job, stdout, stderr) -> Parsed
+    access: Callable                     # (access level) -> the flags it gives the CLI
+    refusal: Callable = lambda job, prompt: {}  # the state and reason that end the job before the CLI starts, or {}
+    model: Callable = lambda job: job["model"]  # the model id that the CLI gets
+    has_quota: bool = False
+    progress: Optional[type] = None
+
+
+HARNESS: dict = {
+    "claude": Harness(claude_command, claude_parse, claude_access),
+    "antigravity": Harness(agy_command, agy_parse, AGY_ACCESS.get, agy_refusal, agy_model, True, AgyProgress),
+    "omp": Harness(omp_command, omp_parse, omp_access, omp_refusal, progress=OmpProgress),
+}
 
 
 def is_tty(stream: object) -> bool:
@@ -951,7 +1112,7 @@ def execute(job: Job, cmd: list, flags: list, stdin_text: Optional[str], out_dir
     if timed_out:
         return {"argv_flags": flags, "exit": None, "state": "timeout", "reason": f"no exit within {limit} s"}
     try:
-        parsed = parse_output(job["harness"], stdout, stderr)
+        parsed = HARNESS[job["harness"]].parse(job, stdout, stderr)
     except ValueError:
         return {"argv_flags": flags, "exit": code, "state": "failed",
                 "reason": "stdout is not JSON: " + (stdout[:200] + stderr[:200]).strip()}
@@ -964,28 +1125,24 @@ def run_job(job: Job, out: Optional[object] = None) -> Result:
     out_dir = Path(job["out_dir"])
     prompt = Path(job["brief"]).read_text(encoding="utf-8")
     schema_text = Path(job["schema_path"]).read_text(encoding="utf-8")
-    cmd, stdin_text = build_command(job, prompt, schema_text)
+    harness = HARNESS[job["harness"]]
     result: Result = {key: job[key] for key in ("id", "harness", "model", "effort", "access")}
-    flags = [arg for arg in cmd[1:] if arg.startswith("--") and arg != prompt]
     started = time.monotonic()
-    quota = None
-    agy = job["harness"] == "antigravity"
-    blocked = claude_on_agy(job["model"]) if agy else ""
-    refused = agy_brief_problem(prompt) if agy and not blocked else ""
-    progress = Progress(out, job["cwd"]) if out is not None and agy else None
-    if agy and not (blocked or refused):
-        if progress is not None:
-            show(f"[{job['id']}] {agy_model(job)} ({job['access']})", out)
+    refused = harness.refusal(job, prompt)
+    progress = harness.progress(out, job["cwd"]) if out is not None and harness.progress and not refused else None
+    if progress is not None:
+        show(f"[{job['id']}] {harness.model(job)} ({job['access']})", out)
+    if harness.has_quota and not refused:
         quota = ({"check": "skipped", "available": True}
-                 if job.get("skip_quota_check") else check_quota(agy_model(job)))
+                 if job.get("skip_quota_check") else check_quota(harness.model(job)))
         result["quota_check"] = quota["check"]
-    if blocked:
-        result.update(exit=None, state="blocked", reason=blocked)
-    elif refused:
-        result.update(exit=None, state="failed", reason=refused)
-    elif quota and not quota["available"]:
-        result.update(exit=None, state="blocked", reason="agy quota: " + quota["reason"])
+        if not quota["available"]:
+            refused = {"state": "blocked", "reason": "agy quota: " + quota["reason"]}
+    if refused:
+        result.update(exit=None, **refused)
     else:
+        cmd, stdin_text = harness.command(job, prompt, schema_text)
+        flags = [arg for arg in cmd[1:] if arg.startswith("--") and arg != prompt]
         result.update(execute(job, cmd, flags, stdin_text, out_dir, progress=progress))
     result["duration_s"] = round(time.monotonic() - started, 2)
     write_atomic(out_dir / f"{job['id']}.status.json", json.dumps(result, indent=2) + "\n")
@@ -1042,9 +1199,7 @@ def help_section(title: str, names: object, about: dict, note: str = "") -> str:
 
 
 def access_flags(access: str) -> str:
-    flags, tools = CLAUDE_ACCESS[access]
-    claude = [*flags, *(["--allowedTools", ",".join(tools)] if tools else [])]
-    return f"claude: {' '.join(claude)}; antigravity: {' '.join(AGY_ACCESS[access])}."
+    return "; ".join(f"{name}: {' '.join(harness.access(access))}" for name, harness in HARNESS.items()) + "."
 
 
 def help_text() -> str:
@@ -1052,10 +1207,10 @@ def help_text() -> str:
     commands = {
         "<job.json>": "Run the job, write its status file last and print one summary line.",
         "--pane": (
-            "The same run in a terminal pane, started as `worker.py --pane <job.json>; exit`. An antigravity job "
-            "prints `[<id>] <model> (<access>)`, a `[tool] <name> <detail>` line per tool step and the answer at the "
-            "end. A claude job prints no progress. On done the runner exits, and `; exit` closes the pane. On any "
-            f"other result, a bad job file included, it prints `{PANE_HOLD}` and holds until Enter or a signal. "
+            "The same run in a terminal pane, started as `worker.py --pane <job.json>; exit`. An antigravity "
+            "or omp job prints `[<id>] <model> (<access>)`, a `[tool] <name> <detail>` line per tool step and the "
+            "answer at the end. A claude job prints no progress. On done the runner exits, and `; exit` closes the "
+            f"pane. On any other result, a bad job file included, it prints `{PANE_HOLD}` and holds until Enter or a signal. "
             "Ctrl-C stops the run, writes its status file and holds. SIGTERM or SIGHUP stops the run and writes its "
             "status file without a hold. Without --pane the runner never holds."),
         "--wait": (
@@ -1069,15 +1224,17 @@ def help_text() -> str:
     }
     fields = {
         "id": "Names the files of this run in out_dir, so it is one file name.",
-        "harness": f"{' or '.join(HARNESS)}.",
+        "harness": f"{', '.join(HARNESS)}.",
         "brief": (
             f"Path of the prompt file. Over {AGY_BRIEF_LIMIT:,} bytes, the limit on this OS, an antigravity job ends "
-            "failed before agy starts."),
+            "failed before agy starts. claude and omp read the brief on stdin."),
         "cwd": "Folder the CLI runs in.",
         "model": (
             "Model id for the harness. An antigravity job takes gemini-4-neon or gemini-4-neon-high, and a level in the "
             "id must match effort. A claude-* model with harness antigravity ends blocked before agy starts, and "
-            "the reason names the Claude CLI route."),
+            "the reason names the Claude CLI route. An omp job takes the exact <provider>/<model-id> that `omp models` "
+            "lists. A Claude or Gemini model there ends blocked before omp starts, because omp's provider bills it per "
+            "token."),
         "effort": f"{', '.join(EFFORTS)}.",
         "access": f"{', '.join(CLAUDE_ACCESS)}. See Access levels.",
         "schema_path": (
@@ -1089,32 +1246,40 @@ def help_text() -> str:
             f"Optional, default {DEFAULTS['timeout_s']}. Seconds for the run. The deadline is timeout_s plus {GRACE_S} "
             "seconds."),
         "max_turns": f"Optional, default {DEFAULTS['max_turns']}. Turn limit of a claude job.",
+        "max_cost_usd": (
+            f"Optional, default {DEFAULTS['max_cost_usd']}. Dollars that an omp job may spend. omp then sends no new "
+            "request, and the job ends failed."),
         "allow": (
             "Optional, default none. List of allow rules added to the access level, in the harness's own syntax. For "
             "claude, `Bash(git commit *)`: without the * a rule matches only that exact command. claude needs no rule "
-            "for git status, log, diff or show. For antigravity, `command(git commit)`: a command prefix, with no *."),
+            "for git status, log, diff or show. For antigravity, `command(git commit)`: a command prefix, with no *. For "
+            "omp, `git commit *`: without the * it matches only that exact command, and with it never the bare one. "
+            "omp refuses a chain, pipe, redirect or variable. Without a rule, an omp job has no shell tool."),
         "plugin_dir": "Optional. Folder a claude job loads with --plugin-dir, trimmed or not.",
         "skip_quota_check": (
             "Optional, default false. An antigravity job first checks its model's quota pool. An empty bucket ends the "
             "job blocked, naming the bucket and its reset. An unreadable check never blocks. true skips the check."),
         "trim_claude": (
             "Optional, default true. A claude job loads no user settings, plugins, hooks or MCP servers, and still "
-            "loads the project's settings. false keeps the full setup. The runner never passes --bare."),
+            "loads the project's settings. false keeps the full setup. The runner never passes --bare. An omp job never "
+            "loads the user's MCP servers, extensions, skills or memory."),
     }
     access = {
         "read": access_flags("read"),
-        "edit": access_flags("edit"),
+        "edit": access_flags("edit") + (
+            " omp can also write outside cwd. Such a job ends failed, and the reason names the paths."),
         "owner-approved": access_flags("owner-approved") + " Only when the task states that the owner approved it.",
     }
     states = {
         "done": "The worker answered done.",
-        "blocked": "The worker answered blocked, or the runner did not start agy: empty quota or a claude-* model.",
+        "blocked": "The worker answered blocked, or the runner did not start the CLI: an empty agy quota, or a "
+                   "Claude or Gemini model on a CLI that hStack does not use for it.",
         "denied": "A tool was denied, even when the worker answered done or agy reported SUCCESS.",
         "failed": (
             "The CLI did not start, exited non-zero even after a done answer, reported an error or gave no usable "
             f"answer. Or an {edits} job answered done with a files_changed path that is missing under cwd or outside "
-            "it. Or a signal stopped the run. Any other error, such as a bad job field, also ends here, with the "
-            "exception's type and message in reason."),
+            "it, or an omp job with edit access wrote outside cwd. Or a signal stopped the run. Any other error, such "
+            "as a bad job field, also ends here, with the exception's type and message in reason."),
         "timeout": (
             f"The CLI had not exited at the deadline, timeout_s plus {GRACE_S} seconds, so the runner stopped it and "
             "its whole process group."),
@@ -1133,15 +1298,19 @@ def help_text() -> str:
         "denials": "The denied tools.",
         "usage": "input, output, cache_read, cache_create, cost_usd and turns.",
         "session": "The CLI's session id.",
-        "exit": "The CLI's exit code, or null when it did not start or was stopped.",
+        "exit": (
+            "The CLI's exit code, or null when it did not start or was stopped. omp exits 3 at max_cost_usd and 4 "
+            "without an answer that fits the schema."),
         "duration_s": "Seconds the job took.",
         "quota_check": "Antigravity only: ok, exhausted, unreadable, unknown-model or skipped.",
         "signal": "Name of the signal. Only after a stop by signal.",
     }
     files = {
         "<id>.raw.json": (
-            "The CLI's raw stdout. For antigravity it holds one JSON event per line, and the last is the result event."),
+            "The CLI's raw stdout. For antigravity and omp it holds one JSON event per line. For antigravity the last "
+            "is the result event."),
         "<id>.stderr.txt": "The CLI's raw stderr.",
+        "<id>.omp.yml": "The settings of an omp job, with its allow rules.",
     }
     run_exits = {
         "0": "The status file is written, whatever its state.",
@@ -1158,7 +1327,7 @@ def help_text() -> str:
         "2": "The job file is unreadable, or it has no usable id, a relative out_dir or a bad timeout_s.",
     }
     return "\n\n".join([
-        "Run one headless Claude Code or Antigravity worker and write its result to <out_dir>/<id>.status.json.",
+        "Run one headless Claude Code, Antigravity or omp worker and write its result to <out_dir>/<id>.status.json.",
         "Usage:\n  worker.py [--pane] <job.json>\n  worker.py --wait <job.json>\n"
         "  worker.py --check-quota <agy model id>\n  worker.py --help",
         help_section("Commands", commands, commands),

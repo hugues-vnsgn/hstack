@@ -34,6 +34,8 @@ SCHEMA = {
 }
 USAGE = (TESTS / "fixtures/agy/agy-1.5.28-usage.json").read_text(encoding="utf-8")
 STREAM = (TESTS / "fixtures/agy/agy-1.5.31-stream.ndjson").read_text(encoding="utf-8")
+OMP_STREAM = (TESTS / "fixtures/omp/omp-19.8.14-stream.ndjson").read_text(encoding="utf-8")
+OMP_MODEL = "some-gateway/deepseek/deepseek-v9"
 
 
 def claude_result(**fields: Any) -> dict[str, Any]:
@@ -79,6 +81,39 @@ def agy_stream(*steps: Mapping[str, Any], **result: Any) -> str:
         *({"event": "step_update", "step_update": step} for step in steps),
         {"event": "result", "result": agy_result(**result)},
     )
+
+
+def omp_call(
+    tool: str,
+    args: Mapping[str, Any],
+    text: str = "",
+    details: Mapping[str, Any] | None = None,
+    is_error: bool = False,
+) -> list[dict[str, Any]]:
+    """The two events of one tool call, as omp prints them."""
+    call = {"toolCallId": f"call_{tool}_{json.dumps(args)}", "toolName": tool}
+    result = {"content": [{"type": "text", "text": text}], "details": details or {}}
+    return [
+        {"type": "tool_execution_start", **call, "args": args},
+        {"type": "tool_execution_end", **call, "result": result, "isError": is_error},
+    ]
+
+
+def omp_answer(status: str = "done", **fields: Any) -> list[dict[str, Any]]:
+    data = {"status": status, "summary": "main", **fields}
+    return omp_call("yield", {"data": data}, details={"data": data, "status": "success"})
+
+
+def omp_message(text: str = "", **fields: Any) -> dict[str, Any]:
+    cost = {"input": 0.001, "output": 0.002, "cacheRead": 0, "cacheWrite": 0, "total": 0.003}
+    usage = {"input": 10, "output": 20, "cacheRead": 30, "cacheWrite": 0, "cost": cost}
+    content = [{"type": "thinking", "thinking": "..."}, {"type": "text", "text": text}]
+    message = {"role": "assistant", "content": content, "usage": usage, **fields}
+    return {"type": "message_end", "message": message}
+
+
+def omp_stream(*events: Mapping[str, Any]) -> str:
+    return ndjson({"type": "session", "id": "o-1"}, *events, {"type": "agent_end"})
 
 
 def usage_with(**fractions: float) -> str:
@@ -146,7 +181,7 @@ class WorkerRig:
         self.native = self.root / "native"
         for folder in (self.workspace, self.bin, self.native):
             folder.mkdir()
-        for name in ("claude", "agy"):
+        for name in ("claude", "agy", "omp"):
             # macOS spends about 0.3 s checking each new executable, so the stubs are links.
             (self.bin / name).symlink_to(TESTS / "fake_agent.sh")
             (self.native / name).symlink_to("/bin/bash")
@@ -177,7 +212,10 @@ class WorkerRig:
 
     def job(self, harness: str = "claude", **fields: Any) -> dict[str, Any]:
         """A job with every required field. A field set to ... is left out."""
-        agy = {"model": "gemini-4-hydrogen", "skip_quota_check": True}
+        defaults: dict[str, dict[str, Any]] = {
+            "antigravity": {"model": "gemini-4-hydrogen", "skip_quota_check": True},
+            "omp": {"model": OMP_MODEL},
+        }
         job = {
             "id": "job-1",
             "harness": harness,
@@ -189,7 +227,7 @@ class WorkerRig:
             "schema_path": str(self.schema),
             "out_dir": str(self.out_dir),
             "timeout_s": 60,
-            **(agy if harness == "antigravity" else {}),
+            **defaults.get(harness, {}),
             **fields,
         }
         return {key: value for key, value in job.items() if value is not ...}

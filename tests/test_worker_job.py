@@ -13,6 +13,8 @@ from worker_rig import (
     agy_result,
     claude_result,
     ndjson,
+    omp_answer,
+    omp_stream,
     options,
     usage_with,
 )
@@ -158,10 +160,11 @@ def test_every_cli_runs_in_the_jobs_cwd_marked_as_a_worker_with_no_hindsight_hoo
 ) -> None:
     rig.run(rig.job(), claude_result())
     rig.run(rig.job("antigravity", skip_quota_check=False), agy_result(), usage=USAGE)
-    claude, usage, agy = rig.calls()
-    assert (claude["cwd"], agy["cwd"]) == (str(rig.workspace), str(rig.workspace))
+    rig.run(rig.job("omp"), omp_stream(*omp_answer()))
+    claude, usage, agy, omp = rig.calls()
+    assert {call["cwd"] for call in (claude, agy, omp)} == {str(rig.workspace)}
     assert usage["argv"] == ["usage", "--output-format", "json"]
-    for call in (claude, usage, agy):
+    for call in (claude, usage, agy, omp):
         assert call["env"] == {
             "HINDSIGHT_DISABLE_HOOKS": "1",
             "HSTACK_WORKER": "1",
@@ -495,6 +498,8 @@ def test_a_status_file_that_cannot_be_written_exits_2_and_leaves_no_temporary_fi
         ("claude", {"max_turns": 1.5}, "max_turns"),
         ("claude", {"max_turns": True}, "max_turns"),
         ("claude", {"max_turns": 0}, "max_turns"),
+        ("omp", {"max_cost_usd": 0}, "max_cost_usd"),
+        ("omp", {"max_cost_usd": "1"}, "max_cost_usd"),
         ("claude", {"plugin_dir": 7}, "plugin_dir"),
         ("claude", {"trim_claude": "false"}, "trim_claude"),
         ("claude", {"skip_quota_check": None}, "skip_quota_check"),

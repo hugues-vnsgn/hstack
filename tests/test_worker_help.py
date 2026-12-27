@@ -47,6 +47,7 @@ def test_help_describes_every_job_field_the_code_reads(worker: Any) -> None:
 def test_help_shows_an_allow_rule_for_each_cli_that_matches_a_command_with_arguments() -> None:
     rules = re.findall(r"`(\w+\(.+?\))`", help_rows("Job fields")["allow"])
     assert rules == ["Bash(git commit *)", "command(git commit)"]
+    assert "For omp, `git commit *`:" in help_rows("Job fields")["allow"]
 
 
 def test_the_schema_that_help_shows_asks_for_an_answer_the_runner_accepts(worker: Any) -> None:
@@ -57,7 +58,7 @@ def test_the_schema_that_help_shows_asks_for_an_answer_the_runner_accepts(worker
     for status in schema["properties"]["status"]["enum"]:
         answer = {"status": status, "summary": "why"}
         output = json.dumps({"status": "SUCCESS", "structured_output": answer})
-        parsed = worker.parse_output("antigravity", output, "")
+        parsed = worker.HARNESS["antigravity"].parse({}, output, "")
         assert worker.classify(parsed, 0) == (status, "why")
 
 
@@ -69,6 +70,9 @@ def test_help_describes_every_state_and_status_key(worker: Any) -> None:
 def test_help_gives_the_flags_of_each_access_level(worker: Any) -> None:
     levels = help_rows("Access levels")
     assert levels.keys() == worker.CLAUDE_ACCESS.keys() == worker.AGY_ACCESS.keys()
+    assert levels.keys() == worker.OMP_ACCESS.keys()
+    for level, mode in (("read", "always-ask"), ("edit", "write"), ("owner-approved", "yolo")):
+        assert f"--approval-mode {mode}" in levels[level].split("omp: ")[1]
     assert "--permission-mode dontAsk --allowedTools Read,Glob,Grep" in levels["read"]
     assert "--mode accept-edits" in levels["edit"]
     assert "--dangerously-skip-permissions" in levels["owner-approved"]
