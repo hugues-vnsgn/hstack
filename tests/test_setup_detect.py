@@ -738,6 +738,7 @@ def test_one_vendor_in_two_spellings_is_one_vendor(rig: DetectRig) -> None:
         ("some-gateway/google/gemini-4-neon high", "omp runs no Claude or Gemini model"),
         ("some-gateway/deepseek/gone high", "omp models does not list it"),
         (f"{OMP_ID} xhigh", "not offered at xhigh: omp offers low, medium, high"),
+        (f"{OMP_ID}-plain max", "not offered at max: omp offers low, medium, high, xhigh"),
     ],
 )
 def test_a_value_that_omp_cannot_or_may_not_run_has_no_route(

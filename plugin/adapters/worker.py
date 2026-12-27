@@ -1282,8 +1282,9 @@ def help_text() -> str:
             "job blocked, naming the bucket and its reset. An unreadable check never blocks. true skips the check."),
         "trim_claude": (
             "Optional, default true. A claude job loads no user settings, plugins, hooks or MCP servers, and still "
-            "loads the project's settings. false keeps the full setup. The runner never passes --bare. An omp job never "
-            "loads the user's MCP servers, extensions, skills or memory."),
+            "loads the project's settings. false keeps the full setup. The runner never passes --bare. An omp job loads "
+            "none of the user's MCP servers or skills. By omp's own help it loads no extensions or memory either. "
+            "hStack has tried that with a project's extension only."),
     }
     access = {
         "read": access_flags("read"),

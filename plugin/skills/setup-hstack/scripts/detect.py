@@ -185,13 +185,13 @@ def omp_models(named: set, search: Optional[str]) -> dict:
     if not named and not search:
         return source
     out, source["error"] = run(["omp", "models", "--json"])
-    refused = load_worker().model_not_for_omp
+    worker = load_worker()
     try:
         for entry in json.loads(out)["models"] if out else []:
             model = entry["selector"]
             asked = model in named or (search and search.lower() in model.lower())
-            if asked and not refused(model):
-                source["models"][model] = [e for e in entry.get("thinking") or EFFORTS if e in EFFORTS]
+            if asked and not worker.model_not_for_omp(model):
+                source["models"][model] = [e for e in entry.get("thinking") or worker.EFFORTS if e in worker.EFFORTS]
     except (ValueError, KeyError, TypeError):
         source["error"] = "omp models --json printed another shape than expected"
     return source
