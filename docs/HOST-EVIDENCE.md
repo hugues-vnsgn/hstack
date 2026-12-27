@@ -347,7 +347,9 @@ Observed 2026-12-27: no message of hStack's start hook reached a session, even i
 - **Stops.** A SIGTERM to `worker.py` left no `omp` process. After a SIGKILL of `worker.py`, omp had ended by itself when `--wait` looked for it.
 - **No login.** omp printed its session line, then a stack trace with `error: No API key found for ...`, and exited 1.
 - From omp's documentation: `yolo` is the default approval mode, the first matching rule in `bash.patterns` wins, and `retry.modelFallback` can move a run to another model.
-- Unobserved: an omp worker that `worker.py` starts from an omp session, from Antigravity or in an Orca split, an omp worker on Windows, an answer in sections, an answer that still breaks the schema after its last try, and a user's own `AGENTS.md` or rules in a worker.
+- Observed 2026-12-27, sent from a Claude Code session with `--pane` in an Orca split: an `edit` job with three `allow` rules wrote a failing test, fixed the bug, ran the tests and committed. It ended `done` in 26 seconds and cost about $0.003. An earlier try did the same work but ended `denied`, because its brief separated the allowed commands with `;` and the model chained two of them.
+- Observed 2026-12-27: an omp session started a `read` job with `harness: omp`, and it ended `done` in 8 seconds.
+- Unobserved: an omp worker that Antigravity starts, an omp worker on Windows, an answer in sections, an answer that still breaks the schema after its last try, and a user's own `AGENTS.md` or rules in a worker.
 
 ### omp: Orca pane
 

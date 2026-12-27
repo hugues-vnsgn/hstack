@@ -135,7 +135,7 @@ def test_the_folder_holds_only_these_files() -> None:
         ("hosts/antigravity.md", 1000),
         ("hosts/codex.md", 125),
         ("hosts/cursor.md", 425),
-        ("hosts/omp.md", 550),
+        ("hosts/omp.md", 600),
         ("hosts/orca-bot-group.md", 150),
         ("hosts/orca-bot-results.md", 400),
         ("hosts/orca-bot-start.md", 325),

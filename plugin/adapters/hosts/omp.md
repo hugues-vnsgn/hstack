@@ -2,7 +2,7 @@
 
 omp is Oh My Pi. If your session runs in it, read this page before any other tool call. On another host, read only [Call a model through omp](#call-a-model-through-omp).
 
-If your brief starts by naming `worker.md`, you are a worker, not the lead. Do that one job, and follow only this list and [Tools](#tools):
+If your brief starts by naming `worker.md`, you are a worker, not the lead. Do that one job, and of the sections below read only [Tools](#tools).
 
 - The user starts a skill with `/skill:<name> <task>`.
 - Read a bundled skill at its absolute path under `<plugin>`, never as `skill://<name>`, where a project's own skill hides hStack's.
@@ -42,7 +42,7 @@ A model written `<provider>/<model-id>` runs only as a `worker.py` job with `har
 
 - **Use one only where the models file or the user names it.** It bills the user per token. `max_cost_usd` caps a job.
 - **It never approves code that it built.** Give that review to another model, or [hold](../host.md#skip-a-step) it.
-- Without an `allow` rule it has no shell, so it cannot delete or rename a file.
+- Without an `allow` rule it has no shell. With one, list the allowed commands in the brief, one per call, with no chain, pipe, redirect or variable. Any other command ends the run denied.
 
 ## Tools
 
