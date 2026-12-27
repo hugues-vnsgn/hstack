@@ -1323,7 +1323,7 @@ def help_text() -> str:
         "session": "The CLI's session id.",
         "exit": (
             "The CLI's exit code, or null when it did not start or was stopped. omp exits 3 at max_cost_usd and 4 "
-            "without an answer that fits the schema."),
+            "when the worker gives up without an answer."),
         "duration_s": "Seconds the job took.",
         "quota_check": "Antigravity only: ok, exhausted, unreadable, unknown-model or skipped.",
         "signal": "Name of the signal. Only after a stop by signal.",

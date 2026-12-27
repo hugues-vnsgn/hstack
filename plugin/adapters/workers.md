@@ -79,8 +79,8 @@ A role's line in the file overrides the default and any model named in arena, sw
 
 **Pick the model,** in this order:
 
-1. Keep the line's order. Never reorder the file. Only in Antigravity, a single-model role (the first two rows above) tries its `gemini-4-*` alternatives before `claude-*` ones.
-2. Take the first alternative that the host's tool lists and accepts, or that the CLI of its [route](#pick-the-route) runs. When Claude Code's Agent tool takes only aliases, `claude-opus-5-6 xhigh` or `claude-opus-5-6-xhigh` becomes `model: "opus"` and `effort: "xhigh"`. Drop a `-fast` ending.
+1. Keep the line's order. Never reorder the file. Only in Antigravity, a single-model role (first two rows above) tries its `gemini-4-*` alternatives before `claude-*` ones.
+2. Take the first alternative that the host's tool lists and accepts, or that the CLI of its [route](#pick-the-route) runs. When Claude Code's Agent tool takes only aliases, `claude-opus-5-6 xhigh` or `claude-opus-5-6-xhigh` becomes `model: "opus"` and `effort: "xhigh"`. Drop a `-fast` ending, except from `<provider>/<model-id>`.
 3. If none is accepted, use `inherit-parent` at the first alternative's effort. But if the skill requires a family, mark the seat blocked and ask for a choice. Never call a blocked seat done. In omp, [hold the final review](hosts/omp.md#hold-the-final-review).
 4. For `inherit-parent` or `auto`, leave out `model`. This holds only for the role that names it.
 5. If the tool then rejects your pick, use the skill's own fallback. If that runs out, leave out `model` and say so.
@@ -91,7 +91,7 @@ A model is rejected when an error calls it invalid or omits it from the valid li
 
 1. Start from the role's level. Panel seats and verification keep it. For another role, raise it one step, up to `xhigh`, for the hardest work. Lower it one step for judgment, two or more for routine work.
 2. If the family has no such level, use its nearest one.
-3. If the tool rejects your change, use the role's own value and say so. If it rejects that too, use the skill's fallback, or the next alternative when there is none.
+3. If the tool rejects your change, use the role's own value and say so. If it rejects that too, use the skill's fallback, or the next alternative if none.
 4. If the tool has no effort setting, the worker runs at the host's effort. Say so.
 
 **Run a panel.** Start one worker per entry, `inherit-parent` included. Report two runs of one model as separate processes, not families.
