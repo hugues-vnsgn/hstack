@@ -298,8 +298,10 @@ The rules are in `plugin/adapters/hosts/omp.md`. Each entry dated 2026-12-27 com
 
 ### omp: Live runs
 
-- One bug fix, led from an omp session: TODO-LEAD-LIVE
-- One run with two workers at the same time: TODO-LEAD-LIVE
+- One bug fix, led by DeepSeek V4.1 Flash from `omp -p '/skill:hugues-mode ...'` in an Orca pane, with this branch loaded. The session read `host.md`, then `omp.md`, with no start hook. It ran the Bug fix playbook to a failing test, a fix and a review. `gemini-4-neon` built it through `worker.py` in 138 seconds, and `claude-opus-5-6` reviewed it, both with `--pane` in an Orca split. The session cost about $0.11 on the owner's gateway.
+- The first Claude builder of that run ended `denied`, because `access: edit` refused to read `worker.md` outside the job's `cwd`. A small job repeated the denial, and the same job with `Read` allowed ended `done`. `worker.py` now allows `Read`, `Glob` and `Grep` for `edit`. In a repeat of the bug fix with that change, outside Orca, the first Claude builder ended `done`.
+- One setup run, `/skill:setup-hstack` with `omp -p`, outside Orca. It passed `--host omp` to the script, found the `claude` CLI and `agy`, and wrote every role with its Claude and Gemini alternatives and no `inherit-parent`.
+- One run with two workers at the same time, typed into an omp session in an Orca pane. Two `claude-opus-5-6` builders ran in the same 33 seconds, each in its own worktree. Reviews by `claude-opus-5-6` failed one change twice for real defects, fresh workers fixed them, and the last review passed. The first two rounds of builders ended `denied`: the first for the same `Read`, the second because the job did not allow the `python3 -c` command that tried the change. The session cost about $0.16.
 
 ### omp: Detect the host
 
@@ -324,7 +326,7 @@ Observed 2026-12-27: no message of hStack's start hook reached a session, even i
 - Observed 2026-12-27: a worker's id and `resolvedModel` were in the JSON event stream only, so the parent model did not see them.
 - Observed 2026-12-27: `omp -p` hung in a background shell until it got `</dev/null`.
 - From omp's documentation: `bash` stops a command after 300 seconds by default and takes at most 3600. After 60 seconds a command goes on in the background, and its result arrives by itself.
-- Unobserved: a Gemini worker, `worker.py --pane`, a job that outlasts 60 seconds, a run in which neither CLI works, and messaging or closing a `task` worker.
+- Unobserved: messaging or closing a `task` worker.
 
 ### omp: Orca pane
 
@@ -334,8 +336,9 @@ Observed 2026-12-27: `orca terminal send --wait-submit 20` to an omp pane return
 
 - Observed 2026-12-27: `ask` shows an HTML form, and `todo` is a list with `init`, `start` and `done`. The tools for files and the shell are `read`, `grep`, `glob`, `edit`, `write` and `bash`, and `web_search` searches the web. A `-p` session did not list `ask`. `wait` blocks, and results arrive by themselves.
 - Observed 2026-12-27: the default approval mode is `yolo`, which asks nothing. `--approval-mode write` refused `bash` where no screen could ask.
-- From omp's documentation: the user's `/loop` sends a prompt again after each turn. The paths of skills and past sessions come from there too.
-- Unobserved: a setup run in omp, and an omp session that leads an Orca bot chat.
+- From omp's documentation: the user's `/loop` sends a prompt again after each turn. The paths of skills come from there too.
+- Observed 2026-12-27: a session file is `~/.omp/agent/sessions/<folder>/<timestamp>_<session>.jsonl`, with `-Codes-hstack` as the folder for `~/Codes/hstack`. Its subagents' files are in the folder `<timestamp>_<session>/` beside it, and `PI_SESSION_FILE` is set in its shell.
+- Unobserved: a setup interview typed into omp's screen, and an omp session that leads an Orca bot chat.
 
 ## hosts/orca.md
 
