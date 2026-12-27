@@ -55,7 +55,7 @@ Also:
 - **Access.** Use `read` for research and review, `edit` to change files or write repros, and `owner-approved` only when the task says the owner approved it.
 - **Commands.** One command outside the access and `allow` ends a run `denied`. List every command the job needs in `allow`, and tell the worker in the brief to run no other. [Gemini](hosts/antigravity.md#start-a-gemini-worker) needs exact wording. If you cannot list them, use an agent-tool worker.
 - **Rejected runs.** Before you discard a `denied` or `failed` run, read its answer in `structured` and `text`. If `git status` shows that it changed files, start the next alternative in a fresh checkout of the same base.
-- Never retry around a permission denial or a classifier block.
+- Never retry around a denial or classifier block.
 - Start an interactive `agy` pane only when the owner asks. Its answer is never a verdict.
 
 ## Model defaults and role labels

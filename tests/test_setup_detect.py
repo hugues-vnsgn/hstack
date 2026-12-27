@@ -625,11 +625,19 @@ def test_a_parent_of_an_unknown_vendor_is_another_vendor_than_every_seat(rig: De
     assert "every seat that runs here is on deepseek-v9 or inherit-parent" in text
 
 
-def test_a_parent_behind_a_provider_path_keeps_its_vendor(rig: DetectRig) -> None:
+@pytest.mark.parametrize(
+    ("parent", "seat_model"),
+    [
+        ("some-gateway/anthropic/claude-opus-5-6:high", "claude-opus-5-6"),
+        ("amazon-bedrock/us.anthropic.claude-opus-5-6-v1:0", "claude-opus-5-6"),
+        ("opus", "claude-opus-5-6"),
+        ("Gemini Neon (High)", "gemini-4-neon"),
+    ],
+)
+def test_a_parent_keeps_its_vendor_however_its_host_writes_it(
+    rig: DetectRig, parent: str, seat_model: str
+) -> None:
     rig.stub("claude")
-    full = omp(
-        rig,
-        "interrogate reviewers: claude-opus-5-6 high\n",
-        parent="some-gateway/anthropic/claude-opus-5-6:high",
-    )
+    rig.agy(usage=AGY_USAGE)
+    full = omp(rig, f"interrogate reviewers: {seat_model} high\n", parent=parent)
     assert [listed["second_vendor"] for listed in full["seats"]] == [False]

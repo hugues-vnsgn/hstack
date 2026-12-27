@@ -19,7 +19,7 @@ Install the skills in each host you use, such as Claude Code or Codex. Install t
 
 Pin each host to a release tag. A host that follows `main` with no ref gets skills changes that no release has checked. Each command carries a label. Observed means that it ran on the maintainer's Mac.
 
-Claude Code, Google Antigravity, Orca and omp have full support: every skills release is run live in each of them first. For omp, that starts with the first release after 0.9.0.
+Claude Code, Google Antigravity, Orca and omp have full support. From the first release after 0.9.0 on, every skills release is run live in each of them first.
 
 #### Claude Code
 

@@ -20,6 +20,7 @@ PANE_VARIABLES = ("ORCA_TERMINAL_HANDLE", "ORCA_PANE_KEY", "ORCA_TAB_ID")
 BOT_VARIABLE = "ORCA_BOT_TOOLS_TOKEN"
 OTHER_CLIS = ("codex", "gemini", "omp", "cursor-agent", "opencode")
 VENDORS = (("claude-", "Anthropic"), ("gemini-", "Google"))
+PARENT_VENDORS = ((re.compile("claude|opus|sonnet|haiku|fable", re.I), "Anthropic"), (re.compile("gemini", re.I), "Google"))
 SLUG = re.compile(r"^(claude-[a-z]+(-\d+)+|gemini-4-[a-z]+)$")
 AGY_ID = re.compile(r"^(gemini-4-[a-z]+)-(low|medium|high|xhigh)$")
 ROLE_LINE = re.compile(r"^([a-z][a-z, -]+): (.+)$", re.M)
@@ -59,9 +60,10 @@ def vendor(model: str) -> Optional[str]:
 
 
 def home_vendor(parent: Optional[str]) -> Optional[str]:
-    """The parent chat's vendor, or its bare model name when hStack knows no vendor for it."""
-    name = (parent or "").rsplit("/", 1)[-1].split(":", 1)[0]
-    return vendor(name) or name or None
+    """The parent chat's vendor, however its host writes the model, or its bare model name when hStack knows none."""
+    parent = parent or ""
+    known = next((name for pattern, name in PARENT_VENDORS if pattern.search(parent)), None)
+    return known or parent.rsplit("/", 1)[-1].split(":", 1)[0] or None
 
 
 def run(argv: list) -> tuple:
