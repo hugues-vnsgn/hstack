@@ -43,8 +43,8 @@ Also:
 | You run in | `claude-*` | `gemini-4-neon`, `-carbon`, `-hydrogen` | `<provider>/<id>`, [through omp](hosts/omp.md#call-a-model-through-omp) |
 |---|---|---|---|
 | Claude Code | Agent tool | `worker.py` or `agy -p` | `worker.py` |
-| Codex | Its agent tool. If that rejects the ID, the next alternative | `worker.py` or `agy -p` | `worker.py` |
-| Antigravity | `worker.py` with `harness: claude` | `invoke_subagent`, `worker.py` or `agy -p`, as [antigravity.md](hosts/antigravity.md#start-a-worker) says | `worker.py` |
+| Codex | Its agent tool, else the next alternative | `worker.py` or `agy -p` | `worker.py` |
+| Antigravity | `worker.py` with `harness: claude` | `invoke_subagent`, `worker.py` or `agy -p`, per [antigravity.md](hosts/antigravity.md#start-a-worker) | `worker.py` |
 | omp | `worker.py` with `harness: claude` | `worker.py` or `agy -p` | `worker.py` |
 | Orca bot chat, any host | `worker-start --agent claude` | `worker-start --agent antigravity` | None |
 
@@ -79,7 +79,7 @@ A role's line in the file overrides the default and any model named in arena, sw
 
 **Pick the model,** in this order:
 
-1. Keep the line's order, and never reorder the file. Only in Antigravity, a single-model role (the first two rows above) tries its `gemini-4-*` alternatives first, then the others.
+1. Keep the line's order. Never reorder the file. Only in Antigravity, a single-model role (the first two rows above) tries its `gemini-4-*` alternatives first.
 2. Take the first alternative that the host's tool lists and accepts, or that the CLI of its [route](#pick-the-route) runs. When Claude Code's Agent tool takes only aliases, `claude-opus-5-6 xhigh` or `claude-opus-5-6-xhigh` becomes `model: "opus"` and `effort: "xhigh"`. Drop a `-fast` ending.
 3. If none is accepted, use `inherit-parent` at the first alternative's effort. But if the skill requires a family, mark the seat blocked and ask for a choice. Never call a blocked seat done. In omp, [hold the final review](hosts/omp.md#hold-the-final-review).
 4. For `inherit-parent` or `auto`, leave out `model`. This holds only for the role that names it.
