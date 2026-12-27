@@ -51,10 +51,10 @@ Also:
 - In an Orca pane, run every `worker.py` job with `--pane` [in a split](hosts/orca-pane-one-shot.md), and never `agy -p`.
 - Not yet seen: Codex rejecting a Claude ID or running `agy`.
 - When a step requires Claude, as Factory run's review does, take no other model. Outside Claude Code and Orca bot chats, start it with `worker.py` and `harness: claude`.
-- `python3 "<plugin>/adapters/worker.py" --help` explains the job file, states and exit codes. [Call Gemini through agy](hosts/antigravity.md#call-gemini-through-agy) lists the checks to run first.
+- `python3 "<plugin>/adapters/worker.py" --help` explains jobs, states and exit codes. [Call Gemini through agy](hosts/antigravity.md#call-gemini-through-agy) lists the checks to run first.
 - **Access.** Use `read` for research and review, `edit` to change files or write repros, and `owner-approved` only when the task says the owner approved it.
-- **Commands.** One command outside the access and `allow` ends a run `denied`. List every command the job needs in `allow`, and tell the worker in the brief to run no other. [Gemini](hosts/antigravity.md#start-a-gemini-worker) needs exact wording. If you cannot list them, use an agent-tool worker.
-- **Rejected runs.** Before you discard a `denied` or `failed` run, read its answer in `structured` and `text`. If `git status` shows that it changed files, start the next alternative in a fresh checkout of the same base.
+- **Commands.** One command outside the access and `allow` ends a run `denied`. List every command the job needs in `allow`, and say in the brief to run no other. [Gemini](hosts/antigravity.md#start-a-gemini-worker) needs exact wording. If you cannot list them, use an agent-tool worker.
+- **Rejected runs.** Before you discard a `denied` or `failed` run, read its `structured` and `text`. If `git status` shows that it changed files, start the next alternative in a fresh checkout of the same base.
 - Never retry around a denial or classifier block.
 - Start an interactive `agy` pane only when the owner asks. Its answer is never a verdict.
 
@@ -80,7 +80,7 @@ A role's line in the file overrides the default and any model named in arena, sw
 **Pick the model,** in this order:
 
 1. Keep the line's order, and never reorder the file. Only in Antigravity, a single-model role (the first two rows above) tries its `gemini-4-*` alternatives first, then the others.
-2. Take the first alternative that the tool or CLI of its [route](#pick-the-route) accepts. When Claude Code's Agent tool takes only aliases, `claude-opus-5-6 xhigh` or `claude-opus-5-6-xhigh` becomes `model: "opus"` and `effort: "xhigh"`. Drop a `-fast` ending.
+2. Take the first alternative that the host's tool lists and accepts, or that the CLI of its [route](#pick-the-route) runs. When Claude Code's Agent tool takes only aliases, `claude-opus-5-6 xhigh` or `claude-opus-5-6-xhigh` becomes `model: "opus"` and `effort: "xhigh"`. Drop a `-fast` ending.
 3. If none is accepted, use `inherit-parent` at the first alternative's effort. But if the skill requires a family, mark the seat blocked and ask for a choice. Never call a blocked seat done. In omp, [hold the final review](hosts/omp.md#hold-the-final-review).
 4. For `inherit-parent` or `auto`, leave out `model`. This holds only for the role that names it.
 5. If the tool then rejects your pick, use the skill's own fallback. If that runs out, leave out `model` and say so.
