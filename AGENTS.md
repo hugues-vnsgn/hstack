@@ -40,5 +40,8 @@ the playbook's gates. A merge of a PR that touches `factory/`, `tests/`, `.githu
 `plugin/` needs the owner's go-ahead for that task. For such a merge, an autopilot grant
 counts only for the task it names, and a grant for a whole run does not cover it.
 
+Run every skills release live in Claude Code, Google Antigravity, Orca and omp before you
+publish it.
+
 Before a skills release, check pstack for updates as [PSTACK.md](PSTACK.md) says. After a
 release, delete that line's older notes from `docs/`. The GitHub release keeps them.

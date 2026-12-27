@@ -2,7 +2,7 @@
 
 hStack ships two parts from this repository, each on its own release line.
 
-- **The skills.** `plugin/` holds 67 skills and two agents for Claude Code, Codex, Cursor and Google Antigravity. The `hugues-mode` skill matches each coding task to a playbook, such as Bug fix or Feature, and ends the task in evidence you can check. Skills releases tag `v<version>`.
+- **The skills.** `plugin/` holds 67 skills and two agents for Claude Code, Codex, Cursor, Google Antigravity and omp. The `hugues-mode` skill matches each coding task to a playbook, such as Bug fix or Feature, and ends the task in evidence you can check. Skills releases tag `v<version>`.
 - **The factory.** `factory/` is a stdlib-only Python Control Plane that installs the `hstack` command. It turns a Markdown work item spec into a verified, human-approved pull request and squash merge. Factory releases tag `factory-v<version>`.
 
 The Factory run playbook in `hugues-mode` joins the two parts. With it, a coding agent drives one factory work item from spec to merge, and the owner approves each write, publish and merge.
@@ -18,6 +18,8 @@ Install the skills in each host you use, such as Claude Code or Codex. Install t
 ### Install the skills
 
 Pin each host to a release tag. A host that follows `main` with no ref gets skills changes that no release has checked. Each command carries a label. Observed means that it ran on the maintainer's Mac.
+
+Claude Code, Google Antigravity, Orca and omp have full support: every skills release is run live in each of them first. For omp, that starts with the first release after 0.9.0.
 
 #### Claude Code
 
@@ -54,6 +56,25 @@ The install replaces an installed copy in place, so you do not need to uninstall
 #### Cursor
 
 Cursor loads hStack from the Claude Code install. Install the skills for Claude Code, then reload the Cursor window. Observed with 0.5.8 on 2026-11-01, unobserved with 0.9.0.
+
+#### omp
+
+omp (Oh My Pi) needs the first skills release after 0.9.0, because 0.9.0 has no page for omp. Until then, start omp from a checkout. Observed on 2026-12-27 with omp 19.8.14.
+
+```sh
+omp --plugin-dir "/absolute/path/to/hstack/plugin"
+```
+
+omp cannot pin a marketplace to a release tag. Clone the tag and add the clone instead. Observed on 2026-12-27 with `v0.9.0` in an empty home folder. omp copies the plugin into its own cache.
+
+```sh
+git clone --depth 1 --branch v<version> https://github.com/hugues-vnsgn/hstack.git "/absolute/path/to/clone"
+omp plugin marketplace add "/absolute/path/to/clone" && omp plugin install hstack@hstack
+```
+
+Keep the `&&`. If the marketplace is missing, `omp plugin install hstack@hstack` looks for the npm package `hstack`, which belongs to someone else. After the install, `omp plugin list` must show `hstack@hstack` at the version you cloned. An update of an installed copy is unobserved.
+
+Then type `/skill:hugues-mode` and the task. Workers run through the `claude` CLI and `agy`, so install and log in to at least one of them. Without either, workers run on your omp session's model, and hStack holds the final review until a Claude or Gemini model can do it.
 
 ### Install the factory
 
