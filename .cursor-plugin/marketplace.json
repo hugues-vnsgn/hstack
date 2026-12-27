@@ -10,7 +10,7 @@
   "plugins": [
     {
       "name": "hstack",
-      "description": "Routes each coding task to a playbook and ends it in checked evidence, with optional mobile guidance, in Claude Code, Codex, Cursor and Google Antigravity.",
+      "description": "Routes each coding task to a playbook and ends it in checked evidence, with optional mobile guidance, in Claude Code, Codex, Cursor, Google Antigravity and omp.",
       "source": "plugin"
     }
   ]

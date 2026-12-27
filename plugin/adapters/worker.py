@@ -114,7 +114,7 @@ class Parsed(NamedTuple):
 
 CLAUDE_ACCESS = {
     "read": (["--permission-mode", "dontAsk"], ["Read", "Glob", "Grep"]),
-    "edit": (["--permission-mode", "acceptEdits"], []),
+    "edit": (["--permission-mode", "acceptEdits"], ["Read", "Glob", "Grep"]),
     "owner-approved": (["--permission-mode", "bypassPermissions"], []),
 }
 

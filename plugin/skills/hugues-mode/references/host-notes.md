@@ -29,7 +29,7 @@ Every loop tick rereads its playbook, because a long run drifts from it.
 
 ## Project skill paths
 
-Where a skill names a `.cursor/skills` path in the project, use the folder that the project already uses for skills. If it has none, use `.claude/skills` on Claude Code and `.agents/skills` on Codex and Antigravity. The personal `~/.cursor/skills` is `~/.claude/skills` on Claude Code, `~/.agents/skills` on Codex and `~/.gemini/config/skills` on Antigravity.
+Where a skill names a `.cursor/skills` path in the project, use the folder that the project already uses for skills. If it has none, use `.claude/skills` on Claude Code and `.agents/skills` on Codex, Antigravity and omp. The personal `~/.cursor/skills` is `~/.claude/skills` on Claude Code, `~/.agents/skills` on Codex and omp, and `~/.gemini/config/skills` on Antigravity.
 
 - Find the project root from the project's instructions and layout.
 - Keep categories and the user's edits. An update changes the skill where it is and never moves it.
@@ -47,6 +47,7 @@ Where a skill names `agent-transcripts/` or says that the system prompt gives th
 | Claude Code | `projects/<slug>/<session>.jsonl` in `$CLAUDE_CONFIG_DIR`, else in `~/.claude`. `<slug>` is the folder where the session started, with `-` for every character that is not a letter or digit, so each worktree has its own. Two folders can share a slug, so check `cwd` in the file. `$CLAUDE_CODE_SESSION_ID` is this session. Its subagents are in `<session>/subagents/`. |
 | Codex | `sessions/<year>/<month>/<day>/rollout-*.jsonl` in `$CODEX_HOME`, else in `~/.codex`, for all projects together. Many are there only as `rollout-*.jsonl.zst`, and some in both forms, so count each session once. Plain `rg` skips the compressed ones without a word, so search with `rg -z -c` and read with `zstd -dc`. Do not add `-l` to `-z`, because `rg` then leaves out files that match. Read past the first line only if it has this workspace as `payload.cwd`. The file name ends in the session id, and `$CODEX_THREAD_ID` is the one of this session. A subagent has its own file, which names its parent in `payload.parent_thread_id`. |
 | Antigravity | `~/.gemini/antigravity-cli/brain/<conversation>/.system_generated/logs/transcript.jsonl`, or the same under `~/.gemini/antigravity/` for the desktop app. Long records are cut there and whole in `transcript_full.jsonl` beside it. `$ANTIGRAVITY_CONVERSATION_ID` is this chat. Where its subagents are is not known. No field names the workspace, so open only a chat whose id the user or this run gave you. |
+| omp | `~/.omp/agent/sessions/<folder>/<timestamp>_<session>.jsonl`. `<folder>` is the path where the session started, below the home folder, with `-` for each `/`. A title line can come first. The `session` line after it holds `cwd`, so check that. `$PI_SESSION_FILE` is this session's file. Its subagents are in the folder `<timestamp>_<session>/`. |
 | Cursor | [Read past chats](../../../adapters/hosts/cursor.md#read-past-chats) |
 
 - Read only this workspace's transcripts, never another project's history.
