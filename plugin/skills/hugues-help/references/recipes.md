@@ -1,6 +1,6 @@
 # Prompts worth copying
 
-Swap in the real paths, skills, and done checks. Informal wording works. These use the short slash form. In Claude Code, type the plugin prefix, as in `/hstack:hugues-mode`. In Codex, type `$hstack:hugues-mode`.
+Swap in the real paths, skills, and done checks. Informal wording works. These use the short slash form. In Claude Code, type the plugin prefix, as in `/hstack:hugues-mode`. In Codex, type `$hstack:hugues-mode`. In omp, type `/skill:hugues-mode`.
 
 ## Understand
 

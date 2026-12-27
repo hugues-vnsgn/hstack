@@ -19,6 +19,8 @@ This file maps questions to the skills and guide pages that hold the answers. Th
 
 Commands in this file use the short slash form. The user types the plugin prefix in Claude Code, as in `/hstack:how`, and `$` with the same prefix in Codex, as in `$hstack:how`.
 
+In omp, the user types `/skill:` and the bare name, as in `/skill:how`. An omp session starts its workers through the `claude` CLI and `agy`, and holds the final review when neither can run, per [its page](../../adapters/hosts/omp.md).
+
 ## Find out what they need
 
 Infer the need from the message and the conversation. A named situation, such as "which skill reviews a PR?", goes straight to its section. If the need is still unclear, ask one multiple-choice question with the host's question tool (`AskUserQuestion` in Claude Code), then answer only the section they pick:
