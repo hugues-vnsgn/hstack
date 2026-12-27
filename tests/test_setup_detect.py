@@ -569,3 +569,67 @@ def test_outside_antigravity_the_claude_cli_is_no_route(rig: DetectRig) -> None:
     full = rig.full()
     assert "host" not in full
     assert [found["route"] for found in full["sources"]] == ["the agent tool", "agy"]
+
+
+DEEPSEEK = "some-gateway/deepseek/deepseek-v9:high"
+
+
+def omp(rig: DetectRig, roles: str | None = None, **kwargs: Any) -> dict[str, Any]:
+    kwargs = {"host": "omp", "parent": DEEPSEEK, "agent_tool": "", **kwargs}
+    return rig.full(roles, **kwargs)
+
+
+def test_in_omp_each_role_keeps_its_order_and_runs_through_the_claude_cli_or_agy(
+    rig: DetectRig,
+) -> None:
+    rig.agy()
+    rig.stub("claude")
+    rig.stub("omp")
+    full = omp(rig)
+    for role in (*BUILDERS, "judgment and prose"):
+        assert runs(full, role) == ("claude-opus-5-6 xhigh", "claude CLI", UNVERIFIED_CLI)
+        assert [line["route"] for line in seat(full, role)["fallbacks"]] == ["agy"]
+    assert runs(full, "arena runners", 3) == ("gemini-4-neon high", "agy", "")
+    assert (full["vendors_here"], full["flags"]) == (["Anthropic", "Google"], [])
+    text = rig.text(host="omp", parent=DEEPSEEK, agent_tool="")
+    assert "- host: omp\n" in text
+    assert "- omp at " not in text
+
+
+def test_in_omp_a_model_that_its_own_tool_lists_never_runs_there(rig: DetectRig) -> None:
+    """omp's task tool starts a model on the user's provider, which bills per token."""
+    rig.agy()
+    roles = "bug-fix: claude-opus-5-6 high or gemini-4-neon high\nhillclimb: claude-opus-5-6 high\n"
+    full = omp(rig, roles, agent_tool="claude-opus-5-6,gemini-4-neon")
+    assert source(full, "the agent tool")["runs_here"] is False
+    assert runs(full, "bug-fix") == ("gemini-4-neon high", "agy", "")
+    assert runs(full, "hillclimb") == ("inherit-parent high", "the parent model", "")
+
+
+def test_in_omp_without_a_cli_every_role_runs_on_the_session_and_no_review_does_better(
+    rig: DetectRig,
+) -> None:
+    full = omp(rig)
+    assert {seat(full, role)["runs"]["route"] for role in full["roles"]} == {"the parent model"}
+    assert (full["vendors_here"], flags(full)) == ([], EVERY_PAIR)
+
+
+def test_a_parent_of_an_unknown_vendor_is_another_vendor_than_every_seat(rig: DetectRig) -> None:
+    rig.agy(usage=AGY_USAGE)
+    rig.stub("claude")
+    full = omp(rig, "bug-fix: inherit-parent high\ninterrogate reviewers: claude-opus-5-6 high\n")
+    [listed] = full["seats"]
+    assert (listed["vendor"], listed["second_vendor"]) == ("Anthropic", True)
+    assert full["flags"] == []
+    text = rig.text("swarm workers: inherit-parent high\n", host="omp", parent=DEEPSEEK)
+    assert "every seat that runs here is on deepseek-v9 or inherit-parent" in text
+
+
+def test_a_parent_behind_a_provider_path_keeps_its_vendor(rig: DetectRig) -> None:
+    rig.stub("claude")
+    full = omp(
+        rig,
+        "interrogate reviewers: claude-opus-5-6 high\n",
+        parent="some-gateway/anthropic/claude-opus-5-6:high",
+    )
+    assert [listed["second_vendor"] for listed in full["seats"]] == [False]

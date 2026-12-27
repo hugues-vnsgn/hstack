@@ -35,7 +35,11 @@ ROUTES = {
     "pane": ((AGENT_TOOL, ""), (AGY, "gemini-4-")),
     "bot": ((ORCA_CLAUDE, "claude-"), (ORCA_AGY, "gemini-4-")),
 }
-HOST_ROUTES = {"antigravity": ((AGENT_TOOL, "gemini-4-"), (AGY, "gemini-4-"), (CLAUDE_CLI, "claude-"))}
+HOST_ROUTES = {
+    "antigravity": ((AGENT_TOOL, "gemini-4-"), (AGY, "gemini-4-"), (CLAUDE_CLI, "claude-")),
+    "omp": ((AGY, "gemini-4-"), (CLAUDE_CLI, "claude-")),
+}
+HOST_NAMES = {"antigravity": "Antigravity", "omp": "omp"}
 TIMEOUT_S = 60
 
 
@@ -52,6 +56,12 @@ def context(env) -> str:
 
 def vendor(model: str) -> Optional[str]:
     return next((name for prefix, name in VENDORS if model.startswith(prefix)), None)
+
+
+def home_vendor(parent: Optional[str]) -> Optional[str]:
+    """The parent chat's vendor, or its bare model name when hStack knows no vendor for it."""
+    name = (parent or "").rsplit("/", 1)[-1].split(":", 1)[0]
+    return vendor(name) or name or None
 
 
 def run(argv: list) -> tuple:
@@ -143,10 +153,12 @@ def orca() -> tuple:
 
 
 def host_filter(source: dict, host: str) -> None:
-    family = dict(HOST_ROUTES[host])[source["route"]]
+    family = dict(HOST_ROUTES[host]).get(source["route"])
+    if family is None:
+        return
     for model in [model for model in source["models"] if not model.startswith(family)]:
         del source["models"][model]
-        source["notes"].append(f"{model} is not counted for {source['route']}: in {host.capitalize()} it starts only {family}* ids")
+        source["notes"].append(f"{model} is not counted for {source['route']}: in {HOST_NAMES[host]} it starts only {family}* ids")
 
 
 def claude_cli() -> dict:
@@ -155,8 +167,8 @@ def claude_cli() -> dict:
     return {"route": CLAUDE_CLI, "models": {}, "error": error, "notes": [], "path": path}
 
 
-def other_clis() -> list:
-    return [{"name": name, "path": shutil.which(name)} for name in OTHER_CLIS if shutil.which(name)]
+def other_clis(host: Optional[str]) -> list:
+    return [{"name": name, "path": shutil.which(name)} for name in OTHER_CLIS if name != host and shutil.which(name)]
 
 
 def detect(models: list, efforts: Optional[list], env=None, host: Optional[str] = None) -> dict:
@@ -178,7 +190,7 @@ def detect(models: list, efforts: Optional[list], env=None, host: Optional[str] 
         source["runs_here"] = source["route"] in running
     if where == "bot":
         check_orca_against_agy(sources)
-    return {**found, "sources": sources, "orca": orca_agents, "other_clis": other_clis()}
+    return {**found, "sources": sources, "orca": orca_agents, "other_clis": other_clis(host)}
 
 
 def source_for(sources: list, route: str) -> Optional[dict]:
@@ -279,7 +291,7 @@ def same_vendor_flags(table: dict, found: dict, parent: Optional[str], cache: di
     for builder in BUILDERS:
         if builder not in table:
             continue
-        own = seat_vendor(table[builder][0]) or (vendor(parent) if parent else None)
+        own = seat_vendor(table[builder][0]) or home_vendor(parent)
         for line in REVIEWS:
             if line not in table:
                 continue
@@ -331,7 +343,7 @@ def read_quota(model: str, effort: str, cache: dict) -> dict:
 
 
 def listed_seats(shown: dict, parent: Optional[str], cache: dict) -> list:
-    home = vendor(parent) if parent else None
+    home = home_vendor(parent)
     listed = []
     for role, role_seats in shown.items():
         for number, seat in enumerate(role_seats, 1):
@@ -383,7 +395,7 @@ def render(full: dict) -> str:
     names = {"plain": "no Orca variable", "pane": "an Orca pane", "bot": "an Orca bot"}
     out = ["## CLIs found", f"- context: {names[full['context']]}"]
     if full.get("host"):
-        out.append(f"- host: {full['host'].capitalize()}")
+        out.append(f"- host: {HOST_NAMES[full['host']]}")
     for source in full["sources"]:
         state = "runs here" if source["runs_here"] else "listed only, no start here"
         models = "; ".join(f"{model} at {', '.join(efforts)}" for model, efforts in source["models"].items())
@@ -433,7 +445,7 @@ def render(full: dict) -> str:
     if full["parent"] is None:
         out.append("- no --parent given, so no seat is marked as a second vendor")
     elif not any(seat["second_vendor"] for seat in full["seats"]):
-        out.append(f"- no seat runs on a second vendor: every seat that runs here is on {vendor(full['parent'])} or inherit-parent")
+        out.append(f"- no seat runs on a second vendor: every seat that runs here is on {home_vendor(full['parent'])} or inherit-parent")
     for seat in full["seats"]:
         label = f"{seat['role']}, seat {seat['seat']}" if seat["seat"] else seat["role"]
         if seat["model"] == "inherit-parent":

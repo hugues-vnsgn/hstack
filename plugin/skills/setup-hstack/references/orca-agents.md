@@ -47,7 +47,7 @@ go on with step 1's sets.
 
 | Family | Vendor | Route in a pane | Route in a bot |
 |---|---|---|---|
-| `claude-*` | Anthropic | The host's agent tool, when step 1 detected the id there. In Google Antigravity, the `claude CLI` route of [Antigravity model roles](antigravity-models.md#what-to-detect) | `worker-start --agent claude`, per [Start a worker](../../../adapters/hosts/orca-bot-start.md) |
+| `claude-*` | Anthropic | The host's agent tool, when step 1 detected the id there. In Google Antigravity and in omp, the `claude CLI` route of [Antigravity model roles](antigravity-models.md#what-to-detect) | `worker-start --agent claude`, per [Start a worker](../../../adapters/hosts/orca-bot-start.md) |
 | `gemini-4-*` | Google | In Google Antigravity, `invoke_subagent` when step 1 detected the id there. Otherwise `agy` through the [headless lane](../../../adapters/hosts/orca-pane-one-shot.md), per [Call Gemini through agy](../../../adapters/hosts/antigravity.md#call-gemini-through-agy) | `worker-start --agent antigravity`, per the same page |
 
 A route runs here when something detected it and this session can start it. A
