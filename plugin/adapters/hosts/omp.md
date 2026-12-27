@@ -31,7 +31,7 @@ Only a `claude-*` or `gemini-4-*` model, run through its CLI, may do the final r
 
 Start `omp --plugin-dir <worktree>/plugin`, and check that `<plugin>` is in that worktree.
 
-Not yet seen: messaging or closing a `task` worker, and a held review.
+Not yet seen: messaging or closing a `task` worker.
 
 ## Tools
 

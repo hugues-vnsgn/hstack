@@ -102,7 +102,7 @@ A model is rejected when an error calls it invalid or omits it from the valid li
 
 ## Subagent fields
 
-Drop a Cursor field with no row, and say so. Never drop `subagent_type`, `model`, `effort` or `isolation`, and never pass what the tool's schema rejects. In Codex, only the last two rows are known, and its message tool is unobserved.
+Drop a Cursor field with no row, and say so. Never drop `subagent_type`, `model`, `effort` or `isolation`, and never pass what the tool's schema rejects. In Codex, only the last two rows are known, and not `SendMessage`: its message tool is unobserved.
 
 | Cursor field | Claude Code |
 |---|---|
