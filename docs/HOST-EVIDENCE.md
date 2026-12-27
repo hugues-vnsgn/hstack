@@ -292,6 +292,51 @@ Observed in the IDE on 2026-10-30: Cursor's shell wrapper adds a `Co-authored-by
 
 Both halves of the one-source observation come from one lab session on 2026-10-30 with both sources present, observed in Cursor 3.27.22 with a third-party auth extension: that session loaded `hstack` from the local copy (`loadUserLocalPlugin`) and from `~/.claude/plugins/cache/hstack/hstack/0.5.6` (`loadClaudePlugin hstack@hstack`), and ran the `host-detect.sh` hook once per copy. Route A, loading from Claude Code's install, is observed. A second session on 2026-11-01, with hStack installed in Claude Code at `~/.claude/plugins/cache/hstack/hstack/0.5.8` and no local copy, recorded `loadClaudePlugin hstack@hstack loaded` and `loadUserLocalPlugins completed in 5.0ms (0 plugins loaded)`, with no `loadUserLocalPlugin hstack` line. Stock Cursor is unobserved, and so is the free plan without the third-party auth extension.
 
+## hosts/omp.md
+
+The rules are in `plugin/adapters/hosts/omp.md`. Each entry dated 2026-12-27 comes from omp 19.8.14 on macOS, in one-shot `omp -p` runs on a DeepSeek model unless it names a pane. "omp's documentation" means the pages of `can1357/oh-my-pi`, read on 2026-12-27 and not run.
+
+### omp: Live runs
+
+- One bug fix, led from an omp session: TODO-LEAD-LIVE
+- One run with two workers at the same time: TODO-LEAD-LIVE
+
+### omp: Detect the host
+
+Observed 2026-12-27: the shell of an omp session holds `OMPCODE`, and `CLAUDECODE` too. That was also so in an interactive session that Orca started in a pane, with no Claude Code session above it. What sets `CLAUDECODE` there was not traced. So `OMPCODE` decides, whatever `CLAUDECODE` says.
+
+A `claude` or `agy` worker that omp starts inherits `OMPCODE`, as every child process does. So the row in `host.md` also names omp's shell tool, `bash`. Claude Code's is `Bash` and Antigravity's is `run_command`. `HSTACK_WORKER` does not settle it, because only `worker.py` sets that variable, and a session can also start `agy -p` itself.
+
+Observed 2026-12-27: no message of hStack's start hook reached a session, even in an Orca pane.
+
+### omp: Load and install
+
+- Observed 2026-12-27: `omp --plugin-dir <worktree>/plugin` loaded a branch, with its skills and with the agents `hugues-agent` and `hugues-comment-sicko`. None had an `hstack:` prefix. The model's skill list named only `setup-hstack` from hStack.
+- Observed 2026-12-27: `/skill:hugues-mode <text>` expanded in `-p` too, and `skill://hugues-mode` led to the plugin's file. On omp 18.13.1 (2026-10-27), a project's own skill of the same name hid hStack's under `skill://`.
+- Observed 2026-12-27, in empty home folders: `omp plugin marketplace add` took a clone of tag `v0.9.0`, and `omp plugin install hstack@hstack` then installed 0.9.0 into omp's cache. `hugues-vnsgn/hstack` worked too, but it follows `main`. A `#v0.9.0` ending and a `/tree/v0.9.0` URL failed. The raw URL of `marketplace.json` was added, but its plugin did not install.
+- Observed 2026-12-27: without the marketplace, `omp plugin install hstack@hstack` went on to the npm package `hstack`, which is not this project. It failed on the tag and installed nothing.
+- Unobserved: an update of an installed copy, and which copy wins when `--plugin-dir` names a second one. On omp 18.13.1, `omp plugin install --force` copied a local marketplace again. omp's documentation puts `--plugin-dir` first.
+
+### omp: Start a worker
+
+- Observed 2026-12-27: a session ran `worker.py` through `bash` in the foreground, with `harness: claude`, `claude-opus-5-6` and `read` access. The job ended `done` in 3.4 seconds.
+- Observed 2026-12-27: the `task` tool took `context` and `tasks`, and each task took `task`, `solutionSpace`, `agent`, `name` and `wake`. It had no field for a model or an effort. `hugues-agent` ran on the model of its parent. A model per call needs the user's own `task.perCallModel` setting. `task.maxRecursionDepth` was 1.
+- Observed 2026-12-27: a worker's id and `resolvedModel` were in the JSON event stream only, so the parent model did not see them.
+- Observed 2026-12-27: `omp -p` hung in a background shell until it got `</dev/null`.
+- From omp's documentation: `bash` stops a command after 300 seconds by default and takes at most 3600. After 60 seconds a command goes on in the background, and its result arrives by itself.
+- Unobserved: a Gemini worker, `worker.py --pane`, a job that outlasts 60 seconds, a run in which neither CLI works, and messaging or closing a `task` worker.
+
+### omp: Orca pane
+
+Observed 2026-12-27: `orca terminal send --wait-submit 20` to an omp pane returned only `input_accepted`, with the provider `unsupported`, so `turn_started` never shows there. `orca terminal wait --for tui-idle` was satisfied after the turn ended.
+
+### omp: Tools
+
+- Observed 2026-12-27: `ask` shows an HTML form, and `todo` is a list with `init`, `start` and `done`. The tools for files and the shell are `read`, `grep`, `glob`, `edit`, `write` and `bash`, and `web_search` searches the web. A `-p` session did not list `ask`. `wait` blocks, and results arrive by themselves.
+- Observed 2026-12-27: the default approval mode is `yolo`, which asks nothing. `--approval-mode write` refused `bash` where no screen could ask.
+- From omp's documentation: the user's `/loop` sends a prompt again after each turn. The paths of skills and past sessions come from there too.
+- Unobserved: a setup run in omp, and an omp session that leads an Orca bot chat.
+
 ## hosts/orca.md
 
 The rules are now in `plugin/adapters/hosts/orca-pane.md` and the `orca-pane-*.md` pages beside it. The rules for messages between main sessions are in that first page's section "Message another main session".
