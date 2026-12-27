@@ -622,7 +622,7 @@ def test_a_parent_of_an_unknown_vendor_is_another_vendor_than_every_seat(rig: De
     assert (listed["vendor"], listed["second_vendor"]) == ("Anthropic", True)
     assert full["flags"] == []
     text = rig.text("swarm workers: inherit-parent high\n", host="omp", parent=DEEPSEEK)
-    assert "every seat that runs here is on deepseek-v9 or inherit-parent" in text
+    assert "every seat that runs here is on deepseek or inherit-parent" in text
 
 
 def test_a_gateways_name_is_not_the_parents_vendor(rig: DetectRig) -> None:
@@ -648,3 +648,99 @@ def test_a_parent_keeps_its_vendor_however_its_host_writes_it(
     rig.agy(usage=AGY_USAGE)
     full = omp(rig, f"interrogate reviewers: {seat_model} high\n", parent=parent)
     assert [listed["second_vendor"] for listed in full["seats"]] == [False]
+
+
+OMP_ID = "some-gateway/deepseek/deepseek-v9"
+OMP_LISTED = {
+    OMP_ID: ["minimal", "low", "medium", "high"],
+    "some-gateway/deepseek/deepseek-v9-plain": None,
+    "some-gateway/anthropic/claude-opus-5.6": ["low", "medium", "high", "xhigh"],
+    "some-gateway/google/gemini-4-neon": ["low", "medium", "high", "xhigh"],
+}
+OMP_MODELS = json.dumps(
+    {"models": [{"selector": name, "thinking": levels} for name, levels in OMP_LISTED.items()]}
+)
+LIST_OMP = ["omp", "models", "--json"]
+
+
+def omp_lists(rig: DetectRig, reply: str = OMP_MODELS) -> None:
+    rig.stub("omp", **{"models --json": reply})
+
+
+@pytest.mark.parametrize("host", [None, "antigravity", "omp"])
+@pytest.mark.parametrize("where", ["plain", "pane"])
+def test_a_model_with_a_slash_runs_through_omp_on_every_host(
+    rig: DetectRig, host: str | None, where: str
+) -> None:
+    omp_lists(rig)
+    roles = f"bug-fix: {OMP_ID} high or claude-opus-5-6 high\n"
+    full = rig.full(roles, where, host=host)
+    assert runs(full, "bug-fix") == (f"{OMP_ID} high", "omp", "billed per token by its provider")
+    assert source(full, "omp")["models"] == {OMP_ID: ["low", "medium", "high"]}
+    assert rig.calls().count(LIST_OMP) == 1
+
+
+def test_an_orca_bot_takes_the_alternative_after_a_model_for_omp(rig: DetectRig) -> None:
+    omp_lists(rig)
+    rig.orca()
+    full = rig.full(f"bug-fix: {OMP_ID} high or claude-opus-5-6 high\n", "bot")
+    assert runs(full, "bug-fix")[:2] == ("claude-opus-5-6 high", "orca --agent claude")
+    assert "Orca bot" in seat(full, "bug-fix")["fallbacks"][0]["reason"]
+    assert LIST_OMP not in rig.calls()
+
+
+def test_omps_models_are_read_only_when_a_role_names_one_or_the_user_asks(rig: DetectRig) -> None:
+    omp_lists(rig)
+    text = rig.text()
+    assert rig.calls() == []
+    assert "- omp (runs here): omp at " in text
+    assert "only a <provider>/<model-id> that the user names" in text
+    assert "deepseek" not in text
+    asked = rig.text(extra=("--omp-search", "DeepSeek"))
+    assert rig.calls() == [LIST_OMP]
+    for name in ("deepseek-v9 at low, medium, high;", "deepseek-v9-plain at low"):
+        assert name in asked
+
+
+def test_a_search_never_offers_a_claude_or_gemini_model_of_omps_provider(rig: DetectRig) -> None:
+    omp_lists(rig)
+    full = json.loads(rig.text(extra=("--json", "--omp-search", "some-gateway")))
+    assert list(source(full, "omp")["models"]) == [OMP_ID, f"{OMP_ID}-plain"]
+
+
+@pytest.mark.parametrize(
+    ("value", "reason"),
+    [
+        ("some-gateway/anthropic/claude-opus-5.6 high", "omp runs no Claude or Gemini model"),
+        ("some-gateway/google/gemini-4-neon high", "omp runs no Claude or Gemini model"),
+        ("some-gateway/deepseek/gone high", "omp models does not list it"),
+        (f"{OMP_ID} xhigh", "not offered at xhigh: omp offers low, medium, high"),
+    ],
+)
+def test_a_value_that_omp_cannot_or_may_not_run_has_no_route(
+    rig: DetectRig, value: str, reason: str
+) -> None:
+    omp_lists(rig)
+    full = rig.full(f"bug-fix: {value} or claude-opus-5-6 high\n")
+    assert runs(full, "bug-fix")[1] == "the agent tool"
+    [fallback] = seat(full, "bug-fix")["fallbacks"]
+    assert fallback["route"] is None
+    assert reason in fallback["reason"]
+
+
+def test_a_named_model_says_why_it_has_no_route_when_omp_cannot_list(rig: DetectRig) -> None:
+    roles = f"bug-fix: {OMP_ID} high or claude-opus-5-6 high\n"
+    assert "omp is not on PATH" in seat(rig.full(roles), "bug-fix")["fallbacks"][0]["reason"]
+    omp_lists(rig, "not JSON")
+    assert "another shape" in seat(rig.full(roles), "bug-fix")["fallbacks"][0]["reason"]
+
+
+def test_a_builder_that_runs_through_omp_is_its_own_vendor(rig: DetectRig) -> None:
+    """Its reviewer must run on another vendor, whatever the parent chat runs on."""
+    omp_lists(rig)
+    builder = f"bug-fix: {OMP_ID} high\n"
+    other = rig.full(builder + "interrogate reviewers: claude-opus-5-6 high\n")
+    assert flags(other) == []
+    same = rig.full(builder + f"interrogate reviewers: {OMP_ID}-plain high\n")
+    assert flags(same) == [("bug-fix", "interrogate reviewers")]
+    assert same["flags"][0]["vendor"] == "deepseek"
