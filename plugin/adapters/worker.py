@@ -1289,8 +1289,8 @@ def help_text() -> str:
     access = {
         "read": access_flags("read"),
         "edit": access_flags("edit") + (
-            " omp can also write outside cwd. Such a job ends failed, or timeout past the deadline, and the reason names "
-            "the paths. A job that a signal stopped does not name them."),
+            " omp's file tools can also write outside cwd. Such a job ends failed, or timeout past the deadline, and the "
+            "reason names the paths. Not named: a write by an allowed command, and any in a job that a signal stopped."),
         "owner-approved": access_flags("owner-approved") + " Only when the task states that the owner approved it.",
     }
     states = {
@@ -1323,7 +1323,7 @@ def help_text() -> str:
         "session": "The CLI's session id.",
         "exit": (
             "The CLI's exit code, or null when it did not start or was stopped. omp exits 3 at max_cost_usd and 4 "
-            "without an answer that fits the schema."),
+            "when the worker gives up without an answer."),
         "duration_s": "Seconds the job took.",
         "quota_check": "Antigravity only: ok, exhausted, unreadable, unknown-model or skipped.",
         "signal": "Name of the signal. Only after a stop by signal.",
