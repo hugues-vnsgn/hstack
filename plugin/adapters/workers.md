@@ -40,13 +40,13 @@ Also:
 
 ## Pick the route
 
-| You run in | `claude-*` | `gemini-4-neon`, `-carbon`, `-hydrogen` |
-|---|---|---|
-| Claude Code | Agent tool | `worker.py` or `agy -p` |
-| Codex | Its agent tool. If that rejects the ID, the next alternative | `worker.py` or `agy -p` |
-| Antigravity | `worker.py` with `harness: claude` | `invoke_subagent`, `worker.py` or `agy -p`, as [antigravity.md](hosts/antigravity.md#start-a-worker) says |
-| omp | `worker.py` with `harness: claude` | `worker.py` or `agy -p` |
-| Orca bot chat, any host | `worker-start --agent claude` | `worker-start --agent antigravity` |
+| You run in | `claude-*` | `gemini-4-neon`, `-carbon`, `-hydrogen` | `<provider>/<id>`, [through omp](hosts/omp.md#call-a-model-through-omp) |
+|---|---|---|---|
+| Claude Code | Agent tool | `worker.py` or `agy -p` | `worker.py` |
+| Codex | Its agent tool. If that rejects the ID, the next alternative | `worker.py` or `agy -p` | `worker.py` |
+| Antigravity | `worker.py` with `harness: claude` | `invoke_subagent`, `worker.py` or `agy -p`, as [antigravity.md](hosts/antigravity.md#start-a-worker) says | `worker.py` |
+| omp | `worker.py` with `harness: claude` | `worker.py` or `agy -p` | `worker.py` |
+| Orca bot chat, any host | `worker-start --agent claude` | `worker-start --agent antigravity` | None |
 
 - In an Orca pane, run every `worker.py` job with `--pane` [in a split](hosts/orca-pane-one-shot.md), and never `agy -p`.
 - Not yet seen: Codex rejecting a Claude ID or running `agy`.
@@ -94,7 +94,7 @@ A model is rejected when an error calls it invalid or omits it from the valid li
 3. If the tool rejects your change, use the role's own value and say so. If it rejects that too, use the skill's fallback, or the next alternative when there is none.
 4. If the tool has no effort setting, the worker runs at the host's effort. Say so.
 
-**Run a panel.** Start one worker per entry, `inherit-parent` included. Report two runs of one model as separate processes, not two families.
+**Run a panel.** Start one worker per entry, `inherit-parent` included. Report two runs of one model as separate processes, not families.
 
 **On every call,** pass an explicit model and effort, `run_in_background: true` if in the schema (also to steer or resume, `false` to block), agent mode, and paths, not pasted text.
 

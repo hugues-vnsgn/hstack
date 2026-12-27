@@ -215,13 +215,41 @@ def route_table() -> dict[str, list[str]]:
 
 def test_in_omp_a_role_runs_through_its_own_cli_and_never_through_omps_provider() -> None:
     """omp's provider and gateway bill per token, and its `task` tool runs on them."""
-    claude, gemini = route_table()["omp"]
+    claude, gemini, _ = route_table()["omp"]
     assert "`harness: claude`" in claude
     assert "`agy -p`" in gemini
     assert "`task`" not in claude + gemini
     [rule] = [line for line in OMP.read_text(encoding="utf-8").splitlines() if "gateway" in line]
     assert "**Never buy a Claude or Gemini model through omp's own provider or gateway.**" in rule
     assert "never start such a role with `task`" in rule
+
+
+def test_a_model_that_runs_through_omp_has_a_route_on_every_host_and_is_never_a_default() -> None:
+    """The user's provider bills it per token, so only the user may name one."""
+    header, _, *rows = route_table().items()
+    assert "`<provider>/<id>`" in header[1][2]
+    assert "(hosts/omp.md#call-a-model-through-omp)" in header[1][2]
+    cells = {host: cells[2] for host, cells in rows}
+    bot = cells.pop("Orca bot chat, any host")
+    assert (set(cells.values()), bot) == ({"`worker.py`"}, "None")
+    rule = sections(OMP)["Call a model through omp"]
+    assert "`harness: omp`" in rule
+    assert "**Use one only where the models file or the user names it.**" in rule
+    assert "**It never approves code that it built.**" in rule
+    defaults = sections(WORKERS)["Model defaults and role labels"].split("| Role labels |")[1]
+    setup = (PLUGIN / "skills/setup-hstack/SKILL.md").read_text(encoding="utf-8")
+    shape, tiers = setup.split("```")[1], setup.split("## Model tiers")[1].split("\n## ")[0]
+    levels = r"`?([\w./-]+)`? (?:low|medium|high|xhigh)\b"
+    named = [re.findall(levels, text) for text in (defaults.split("\n\n")[0], shape)]
+    assert all(named)
+    assert [model for models in named for model in models if "/" in model] == []
+    assert "deepseek" not in tiers.lower()
+
+
+def test_a_worker_that_runs_in_omp_does_not_take_itself_for_the_lead() -> None:
+    """worker.py's omp inherits what makes the contract send a session to this page."""
+    before = sections(OMP)[""]
+    assert "If your brief starts by naming `worker.md`, you are a worker, not the lead." in before
 
 
 def test_in_omp_the_sessions_model_never_approves_its_own_code() -> None:
