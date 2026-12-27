@@ -61,9 +61,9 @@ def vendor(model: str) -> Optional[str]:
 
 def home_vendor(parent: Optional[str]) -> Optional[str]:
     """The parent chat's vendor, however its host writes the model, or its bare model name when hStack knows none."""
-    parent = parent or ""
-    known = next((name for pattern, name in PARENT_VENDORS if pattern.search(parent)), None)
-    return known or parent.rsplit("/", 1)[-1].split(":", 1)[0] or None
+    model = (parent or "").rsplit("/", 1)[-1]
+    known = next((name for pattern, name in PARENT_VENDORS if pattern.search(model)), None)
+    return known or model.split(":", 1)[0] or None
 
 
 def run(argv: list) -> tuple:

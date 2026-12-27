@@ -23,6 +23,7 @@ Run step 1 as written, with these flags on every `scripts/detect.py` run in step
 - Pass `--agent-tool ""` even if the user's settings give `task` a model field. A model started there costs the user money per token.
 - The `claude CLI` route starts every `claude-*` alternative. It exists when `command -v claude` finds `claude`. The script never runs `claude`, so each one stays unverified, as [Antigravity model roles](antigravity-models.md#what-stays-unverified) says.
 - `agy` starts the `gemini-4-*` ids that `agy models` lists.
+- In an Orca bot, the bot's own routes stand, and the `claude CLI` route does not start workers there.
 
 ## What to show
 

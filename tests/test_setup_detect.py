@@ -625,6 +625,13 @@ def test_a_parent_of_an_unknown_vendor_is_another_vendor_than_every_seat(rig: De
     assert "every seat that runs here is on deepseek-v9 or inherit-parent" in text
 
 
+def test_a_gateways_name_is_not_the_parents_vendor(rig: DetectRig) -> None:
+    rig.stub("claude")
+    parent = "claude-gateway/deepseek/deepseek-v9:high"
+    full = omp(rig, "interrogate reviewers: claude-opus-5-6 high\n", parent=parent)
+    assert [listed["second_vendor"] for listed in full["seats"]] == [True]
+
+
 @pytest.mark.parametrize(
     ("parent", "seat_model"),
     [

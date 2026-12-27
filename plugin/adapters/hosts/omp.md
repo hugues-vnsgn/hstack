@@ -11,13 +11,14 @@ You are running in omp (Oh My Pi). Read this page before any other tool call. Th
 
 Take the role's model from the models file, then the row for omp in [Pick the route](../workers.md#pick-the-route).
 
+- **Orca bot chat:** start every worker with [`worker-start`](orca-bot-start.md).
 - **`claude-*`:** write a `job.json` with `harness: claude` and `plugin_dir` set to `<plugin>`, and run `python3 "<plugin>/adapters/worker.py" <job.json>` through `bash`. Set its other fields as the list "For that Claude job" in [Antigravity's rules](antigravity.md#start-a-worker) says.
 - **`gemini-4-*`:** [call Gemini through agy](antigravity.md#call-gemini-through-agy).
 - **Never buy a Claude or Gemini model through omp's own provider or gateway.** It bills per token. So never start such a role with `task`, and never ask for or change the user's `task.perCallModel` setting.
 - **Time:** `bash` stops a command after 300 seconds unless you pass `timeout`. Pass at least the job's `timeout_s` plus 60. The most it takes is 3600.
 - **Wait:** a result arrives by itself. With nothing independent left, call `wait`. Never poll or `sleep`.
 
-**When no CLI can run the role,** because `claude` and `agy` are each missing, logged out or out of quota, start it with `task`, and only then. It runs on your session's model at the host's effort, and the Workers line says so.
+**Use `task` only** when the role names `inherit-parent`, or when the CLI of each of its models is missing, logged out or out of quota. It runs on your session's model at the host's effort, and the Workers line says so.
 
 - Put one entry per worker in `tasks`. Set `agent` to `hugues-agent` or `hugues-comment-sicko` for those roles and leave it out for any other. Never use omp's `scout`, `sonic` or `reviewer`, which may run on another model.
 - `task` has no field for a model, an effort or a checkout. Name the checkout in the brief.
