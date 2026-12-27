@@ -97,9 +97,9 @@ Cursor window.
 
 All runs are from 2026-12-27 on macOS, with Claude Code 2.1.358, Orca 1.4.324, `agy`
 1.6.4 and omp 19.8.14. The plugin files were those of this release, loaded from a folder
-and not installed. After the runs, only one sentence of `worker.py --help` changed. The
-task was the one from 0.9.0, a new delete command in a small notes
-app that talks to a server. It deletes data, so the rule for risky changes applies.
+and not installed. After the runs, only the help text of `worker.py` changed. The task
+was the one from 0.9.0, a new delete command in a small notes app that talks to a
+server. It deletes data, so the rule for risky changes applies.
 After each run, the finished command was tried by hand against the server, also with the
 server down, and it worked. `check_records.py --playbook` passed for each.
 
@@ -121,7 +121,7 @@ These runs used the text of one change at a time, not the release. All are from
 |---|---|---|
 | omp in an Orca pane | One bug fix (#375) | A failing test, a fix and a review. Gemini 4 Neon built it and Opus 5.6 reviewed it, both in an Orca split. The session cost about $0.11. The first Claude builder was refused, which led to the change for `edit` jobs above. |
 | omp in an Orca pane | Two changes at once (#375) | Two Opus 5.6 builders worked at the same time, each in its own worktree. The reviews failed one change twice for real defects, and the third passed. The session cost about $0.16. |
-| omp, with `claude` and `agy` logged out | One bug fix (#375) | DeepSeek built it. The session held the final review and said so. |
+| omp, with stand-ins for `claude` and `agy` that said they were logged out | One bug fix (#375) | DeepSeek built it. The session held the final review and said so. |
 | omp | One setup run (#375) | Every role kept its Claude and Gemini models. |
 | Claude Code in an Orca pane | One DeepSeek job through omp (#376) | A failing test, a fix and a commit in 26 seconds, for about $0.003. |
 | `worker.py` in a shell | 40 omp jobs (#376) | They covered access, allow rules, refused tools, the cost and time limits, and stops, for $0.08 together. |
@@ -134,6 +134,8 @@ These runs used the text of one change at a time, not the release. All are from
   or your own `AGENTS.md`.
 - **omp as the lead:** nobody has typed a setup interview into its screen, led an Orca bot
   chat with it, or updated an installed copy.
+- **Logged-out CLIs in omp:** seen only with the stand-ins above, not with a real `claude`
+  or `agy` that was logged out.
 - **Small changes in omp:** in the run above, the session's own model wrote the code. The
   rule for a small change asks for one writer and does not say that it must be a worker.
 - **Same vendor twice:** setup compares omp models by name. It counts OpenAI's `gpt` and
