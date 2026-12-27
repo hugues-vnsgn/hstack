@@ -19,8 +19,9 @@ newest version.
   default names one. Your provider bills each token, and `max_cost_usd` caps a job at $1
   unless you change it.
 - **Writes outside the folder (#376).** omp does not stop an `edit` job from writing
-  outside its folder. `worker.py` ends such a job `failed`, or `timeout` past the
-  deadline, and names the paths.
+  outside its folder. When it does so with omp's file tools, `worker.py` ends the job
+  `failed`, or `timeout` past the deadline, and names the paths. It does not see a write
+  by a shell command that you allowed.
 - **Setup knows omp (#375, #376).** `/setup-hstack` keeps every role's models in omp and
   shows which CLI starts each. It lists omp's models only when you ask for one.
 - **Claude `edit` jobs can read outside their folder (#375).** Such a job from
@@ -96,7 +97,8 @@ Cursor window.
 
 All runs are from 2026-12-27 on macOS, with Claude Code 2.1.358, Orca 1.4.324, `agy`
 1.6.4 and omp 19.8.14. The plugin files were those of this release, loaded from a folder
-and not installed. The task was the one from 0.9.0, a new delete command in a small notes
+and not installed. After the runs, only one sentence of `worker.py --help` changed. The
+task was the one from 0.9.0, a new delete command in a small notes
 app that talks to a server. It deletes data, so the rule for risky changes applies.
 After each run, the finished command was tried by hand against the server, also with the
 server down, and it worked. `check_records.py --playbook` passed for each.
@@ -105,7 +107,7 @@ server down, and it worked. `check_records.py --playbook` passed for each.
 |---|---|---|
 | Claude Code, headless, `auto` mode | The Feature playbook and step 1 of Shipping | 11 steps done and 1 skipped with a reason. Opus 5.6 built it and Gemini 4 Hydrogen reviewed it through `worker.py`. Nothing was refused. $2.30. |
 | Claude Code in an Orca pane, `auto` mode | The same task | 10 steps done and 3 skipped with a reason. The start hook gave the session the whole page for panes. Opus 5.6 built it, and Gemini 4 Hydrogen reviewed it in a split. $2.28. |
-| omp in an Orca pane, one-shot, DeepSeek V4.1 Flash | The same task | 7 steps done and 2 skipped with a reason. The session wrote the code itself instead of giving it to a worker. Opus 5.6 failed the first version for a real defect, a note that the server did not hold could not be deleted. The session fixed it, and a fresh Opus 5.6 passed it. Both review jobs ended `denied`, each after a refused command, but both gave a full answer. $0.11 on the gateway, without the Claude reviews. |
+| omp in an Orca pane, one-shot, DeepSeek V4.1 Flash | The same task | 7 steps done and 2 skipped with a reason. The session wrote the code itself instead of giving it to a worker. Opus 5.6 failed the first version for a real defect, a note that the server did not hold could not be deleted. The session fixed it, and a fresh Opus 5.6 passed it. Both review jobs ended `denied`, because each tried something that it was not allowed to do, but both gave a full answer. $0.11 on the gateway, without the Claude reviews. |
 | Antigravity in an Orca pane, `auto` mode, Gemini 4 Neon | The same task | 7 steps done and 1 skipped with a reason. A Gemini 4 Neon subagent built it, and Opus 5.6 reviewed it through `worker.py` in a split that closed itself. Nothing was refused to the reviewer. |
 
 The source checks pass with 3,779 tests on macOS.
