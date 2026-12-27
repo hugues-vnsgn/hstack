@@ -31,7 +31,7 @@ def rig(tmp_path: Path) -> Iterator[WorkerRig]:
     ("access", "expected"),
     [
         ("read", {"--permission-mode": "dontAsk", "--allowedTools": "Read,Glob,Grep"}),
-        ("edit", {"--permission-mode": "acceptEdits"}),
+        ("edit", {"--permission-mode": "acceptEdits", "--allowedTools": "Read,Glob,Grep"}),
         ("owner-approved", {"--permission-mode": "bypassPermissions"}),
     ],
 )
@@ -64,7 +64,7 @@ def test_a_claude_job_passes_its_allow_rules_turns_and_plugin_dir(rig: WorkerRig
     read, edit = [options(call["argv"]) for call in rig.calls()]
     assert read["--allowedTools"] == "Read,Glob,Grep,Bash(git status:*)"
     assert (read["--max-turns"], read["--plugin-dir"]) == ("4", "/opt/plugin")
-    assert edit["--allowedTools"] == rule
+    assert edit["--allowedTools"] == "Read,Glob,Grep,Bash(git status:*)"
 
 
 def test_a_job_and_its_wait_read_a_tilde_as_the_home_folder(rig: WorkerRig) -> None:

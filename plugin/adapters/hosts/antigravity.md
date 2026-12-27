@@ -32,10 +32,10 @@ A step that needs something only Claude Code has gets the [skip line](../host.md
 
 For that Claude job (`worker.py --help` lists its fields):
 
-- Set `plugin_dir` to `<plugin>`, so the worker loads hStack.
-- Read-only commands, such as `git diff`, `ls` and `cat`, need no rule.
-- To run tests or commit, add an `allow` rule per command, ending in ` *`, such as `Bash(pytest *)`, `Bash(git add *)` and `Bash(git commit *)`. Without the `*`, `git commit -m` is refused.
-- A variable in front of an allowed command ends the run denied.
+- Set `plugin_dir` to `<plugin>`.
+- Inside `cwd`, read-only commands such as `git diff`, `ls` and `cat` need no rule. Outside it, use `Read`.
+- To try, test or commit the change, add an `allow` rule per command, ending in ` *`, such as `Bash(python3 *)`, `Bash(git add *)` and `Bash(git commit *)`. Without the `*`, `git commit -m` is refused.
+- A variable before an allowed command ends the run denied.
 - Never allow a rebase or a push.
 - For a code delegate, raise `timeout_s` above 600.
 - Judge the run by its status file, not its exit code.
