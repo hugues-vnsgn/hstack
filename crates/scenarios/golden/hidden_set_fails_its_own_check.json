@@ -4,7 +4,7 @@
       "args": ["status","--json"],
       "exit": 0,
       "stderr": "",
-      "stdout": {"events_cursor":3,"generated_at":"<time>","runs":[]}
+      "stdout": {"events_cursor":7,"generated_at":"<time>","runs":[]}
     },
     "each": [
       {
@@ -15,11 +15,11 @@
           "attempts": [],
           "base_branch": "main",
           "base_sha": "<commit-1>",
-          "block_reason": "Holdout set greets failed its own check (base: red, reference: red). Fix the set, then run `hstack check-holdout widgets greets`",
+          "block_reason": "Holdout set wrong failed its own check (base: red, reference: green, reference-2: red). Fix the set, then run `hstack check-holdout widgets wrong --base-branch main`",
           "branch_name": "hstack/wi-1-<run-1:8>",
           "fix_rounds_used": 0,
           "head_sha": null,
-          "next": "this run is final. Read the blocker. Fix the failing [setup] command o...#203cbd28abd13865",
+          "next": "this run is final. Read the blocker. Fix the failing [setup] command or holdout set, or make Tier 1 green on main (see \"Fix a red base\" in docs/FACTORY.md), then hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
           "pr_draft_title": null,
@@ -28,6 +28,31 @@
           "repo_id": "widgets",
           "review": "cross-vendor",
           "run_id": "<run-1>",
+          "state": "BLOCKED_BASELINE",
+          "work_item_id": "wi-1"
+        }
+      },
+      {
+        "args": ["status","<run-2>","--json"],
+        "exit": 0,
+        "stderr": "",
+        "stdout": {
+          "attempts": [],
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": "Holdout set always-green failed its own check (base: green, reference: red). Fix the set, then run `hstack check-holdout widgets always-green --base-branch main`",
+          "branch_name": "hstack/wi-1-<run-2:8>",
+          "fix_rounds_used": 0,
+          "head_sha": null,
+          "next": "this run is final. Read the blocker. Fix the failing [setup] command or holdout set, or make Tier 1 green on main (see \"Fix a red base\" in docs/FACTORY.md), then hstack run <root>/specs/wi-1.md",
+          "override_sha": null,
+          "pending_action": null,
+          "pr_draft_title": null,
+          "pr_url": null,
+          "repo_busy": false,
+          "repo_id": "widgets",
+          "review": "cross-vendor",
+          "run_id": "<run-2>",
           "state": "BLOCKED_BASELINE",
           "work_item_id": "wi-1"
         }
@@ -72,6 +97,24 @@
         ],
         "program": "git",
         "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
       }
     ],
     "prs": []
@@ -79,7 +122,7 @@
   "left": {
     "cache": [".promote.lock","<cache>","_npm-cache"],
     "home": ["deps-cache","holdouts","ledger.db","locks","mirrors","repos","runs"],
-    "runs": ["<run-1>"],
+    "runs": ["<run-1>","<run-2>"],
     "tmp": []
   },
   "notes": {},
@@ -90,8 +133,91 @@
       "events": [
         {
           "detail": {
-            "holdouts": {"greets":"098a423fddd635b107119354e3b05b2e691f7070e3930a91d6903c57b0f9bc7f"},
-            "holdouts_with_reference": ["greets"]
+            "holdouts": {
+              "greets": "aa2dc025ea25597620c7459f34a4924d16f25c53359443a7ea01b6a02656d8a3",
+              "wrong": "c7a2dd85ddc497a27f22584a3e7d3912e9a870061d7b0d585b89cf0f8ac4325d"
+            },
+            "holdouts_with_reference": ["greets","wrong"]
+          },
+          "event_id": 1,
+          "from_state": "INTAKE",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "BASELINE_CHECKING"
+        },
+        {
+          "detail": {
+            "gate": "holdout_reference",
+            "passed": true,
+            "set": "greets",
+            "sha256": "aa2dc025ea25597620c7459f34a4924d16f25c53359443a7ea01b6a02656d8a3",
+            "summary": ["base: red","reference: green"]
+          },
+          "event_id": 2,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "gate": "holdout_reference",
+            "passed": false,
+            "set": "wrong",
+            "sha256": "c7a2dd85ddc497a27f22584a3e7d3912e9a870061d7b0d585b89cf0f8ac4325d",
+            "summary": ["base: red","reference: green","reference-2: red"]
+          },
+          "event_id": 3,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "reason": "Holdout set wrong failed its own check (base: red, reference: green, reference-2: red). Fix the set, then run `hstack check-holdout widgets wrong --base-branch main`"
+          },
+          "event_id": 4,
+          "from_state": "BASELINE_CHECKING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "BLOCKED_BASELINE"
+        }
+      ],
+      "files": {},
+      "record": [
+        {
+          "allow_same_vendor_verifier": 0,
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": "Holdout set wrong failed its own check (base: red, reference: green, reference-2: red). Fix the set, then run `hstack check-holdout widgets wrong --base-branch main`",
+          "branch_name": "hstack/wi-1-<run-1:8>",
+          "builder_vendor": "anthropic",
+          "clone_path": "<home>/work/<run-1>",
+          "fix_rounds_used": 0,
+          "head_sha": null,
+          "override_sha": null,
+          "pending_action": null,
+          "pr_number": null,
+          "pr_url": null,
+          "repo_id": "widgets",
+          "spec_path": "<root>/specs/wi-1.md",
+          "spec_sha256": "7d70196ab7203406f0eb5916f79ac88e441e3f4119ce5ac9f4c816c745770079",
+          "state": "BLOCKED_BASELINE",
+          "updated_at": "<time>",
+          "verifier_vendor": "google",
+          "work_item_id": "wi-1"
+        }
+      ]
+    },
+    {
+      "attempts": [],
+      "clone": null,
+      "events": [
+        {
+          "detail": {
+            "holdouts": {"always-green":"9447adeb12360f64742828144b40162f9f642f7288f3a5246ac41c5f3e6937a4"},
+            "holdouts_with_reference": ["always-green"]
           },
           "event_id": 1,
           "from_state": "INTAKE",
@@ -103,9 +229,9 @@
           "detail": {
             "gate": "holdout_reference",
             "passed": false,
-            "set": "greets",
-            "sha256": "098a423fddd635b107119354e3b05b2e691f7070e3930a91d6903c57b0f9bc7f",
-            "summary": ["base: red","reference: red"]
+            "set": "always-green",
+            "sha256": "9447adeb12360f64742828144b40162f9f642f7288f3a5246ac41c5f3e6937a4",
+            "summary": ["base: green","reference: red"]
           },
           "event_id": 2,
           "from_state": null,
@@ -115,7 +241,7 @@
         },
         {
           "detail": {
-            "reason": "Holdout set greets failed its own check (base: red, reference: red). Fix the set, then run `hstack check-holdout widgets greets`"
+            "reason": "Holdout set always-green failed its own check (base: green, reference: red). Fix the set, then run `hstack check-holdout widgets always-green --base-branch main`"
           },
           "event_id": 3,
           "from_state": "BASELINE_CHECKING",
@@ -130,10 +256,10 @@
           "allow_same_vendor_verifier": 0,
           "base_branch": "main",
           "base_sha": "<commit-1>",
-          "block_reason": "Holdout set greets failed its own check (base: red, reference: red). Fix the set, then run `hstack check-holdout widgets greets`",
-          "branch_name": "hstack/wi-1-<run-1:8>",
+          "block_reason": "Holdout set always-green failed its own check (base: green, reference: red). Fix the set, then run `hstack check-holdout widgets always-green --base-branch main`",
+          "branch_name": "hstack/wi-1-<run-2:8>",
           "builder_vendor": "anthropic",
-          "clone_path": "<home>/work/<run-1>",
+          "clone_path": "<home>/work/<run-2>",
           "fix_rounds_used": 0,
           "head_sha": null,
           "override_sha": null,
@@ -142,7 +268,7 @@
           "pr_url": null,
           "repo_id": "widgets",
           "spec_path": "<root>/specs/wi-1.md",
-          "spec_sha256": "b4d7f450bbef01ce8c4bcd713cd3d586516661565861e97099d8791940c511cc",
+          "spec_sha256": "2278f560b57a00cf301b1780c0882d51229bcd59e933824726bbacb709b75ab8",
           "state": "BLOCKED_BASELINE",
           "updated_at": "<time>",
           "verifier_vendor": "google",
@@ -165,8 +291,25 @@
         "branch      hstack/wi-1-<run-1:8>",
         "head_sha    -",
         "fix rounds  0",
-        "blocker     Holdout set greets failed its own check (base: red, reference: red). Fix the set, then run `hstack check-holdout widgets greets`",
-        "next        this run is final. Read the blocker. Fix the failing [setu...#249b2a1860ff779a"
+        "blocker     Holdout set wrong failed its own check (base: red, reference: green, reference-2: red). Fix the set, then run `hstack check-holdout widgets wrong --base-branch main`",
+        "next        this run is final. Read the blocker. Fix the failing [setup] command or holdout set, or make Tier 1 green on main (see \"Fix a red base\" in docs/FACTORY.md), then hstack run <root>/specs/wi-1.md"
+      ]
+    },
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-2>",
+        "state       BLOCKED_BASELINE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-2:8>",
+        "head_sha    -",
+        "fix rounds  0",
+        "blocker     Holdout set always-green failed its own check (base: green, reference: red). Fix the set, then run `hstack check-holdout widgets always-green --base-branch main`",
+        "next        this run is final. Read the blocker. Fix the failing [setup] command or holdout set, or make Tier 1 green on main (see \"Fix a red base\" in docs/FACTORY.md), then hstack run <root>/specs/wi-1.md"
       ]
     }
   ]

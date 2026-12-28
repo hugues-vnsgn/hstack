@@ -36,6 +36,10 @@ pub const ALL: &[Scenario] = &[
         play: publish_refused,
     },
     Scenario {
+        name: "pending_push_with_a_private_path",
+        play: private_path_in_a_pending_push,
+    },
+    Scenario {
         name: "merge_killed",
         play: merge_killed,
     },
@@ -60,6 +64,32 @@ pub const ALL: &[Scenario] = &[
         play: pr_closed_or_merged,
     },
 ];
+
+#[derive(Clone, Copy)]
+enum Head {
+    OfTheRun,
+    Another,
+}
+
+impl Head {
+    fn of(self, run: &Run) -> &str {
+        match self {
+            Self::OfTheRun => run.head(),
+            Self::Another => &run.base,
+        }
+    }
+}
+
+/// What people do to a pull request on GitHub, and the state that the run gets.
+const PR_CHANGES: [(&str, Head, &str); 3] = [
+    ("CLOSED", Head::OfTheRun, "ABORTED"),
+    ("MERGED", Head::OfTheRun, "MERGED"),
+    ("MERGED", Head::Another, "BLOCKED_PR_DRIFTED"),
+];
+
+fn code_of(state: &str) -> i32 {
+    i32::from(state != "MERGED")
+}
 
 fn opened(world: &mut World) -> Result<Run> {
     let run = world.run_to("VERIFIED")?;
@@ -101,13 +131,20 @@ fn killed_around_the_pr(world: &mut World) -> Result<()> {
 
 fn publish_calls_fail(world: &mut World) -> Result<()> {
     let run = world.run_to("VERIFIED")?;
-    world.plan(json!({"git push": {"exit": 1, "stderr": "remote: Permission denied\n"}}))?;
+    world.full_text = true;
+    // A token without a known form is masked because hStack knows it.
+    let token = "opaque-Value-9f3c2a7d5b1e8064";
+    world.forge(|forge| forge["token"] = json!(token))?;
+    let denied =
+        format!("remote: Permission denied for {token} beside ghp_Heron0123456789abcdef\n");
+    world.plan(json!({"git push": {"exit": 1, "stderr": denied}}))?;
     world.then(1, "publish", &run, "VERIFIED")?;
     for verb in ["publish", "close"] {
         world.then(1, verb, &run, "VERIFIED")?;
     }
     world.then(1, "resume", &run, "VERIFIED")?;
-    world.plan(json!({"gh pr create": {"exit": 1, "stderr": "HTTP 502\n"}}))?;
+    let refused = format!("HTTP 502 for {token} beside ghp_Heron0123456789abcdef\n");
+    world.plan(json!({"gh pr create": {"exit": 1, "stderr": refused}}))?;
     world.then(1, "resume", &run, "VERIFIED")?;
     world.plan(json!({"gh pr create": {"stdout": "created\n"}}))?;
     world.then(1, "resume", &run, "VERIFIED")?;
@@ -116,8 +153,7 @@ fn publish_calls_fail(world: &mut World) -> Result<()> {
 
     // `gh` cannot start, so hStack knows that nothing was written and forgets the action.
     let run = world.run_to("VERIFIED")?;
-    let broken = world.write_file("broken-program", "#!/no/such/program\n")?;
-    executable(&broken)?;
+    world.write_program("broken-program", "#!/no/such/program\n")?;
     world.plan(json!({"git push": {"breaks": "gh"}}))?;
     world.then(1, "publish", &run, "VERIFIED")?;
     let gh = world.toolchain().join("gh");
@@ -125,15 +161,6 @@ fn publish_calls_fail(world: &mut World) -> Result<()> {
     world.plan(json!({}))?;
     world.then(0, "publish", &run, "PR_OPENED")?;
     Ok(())
-}
-
-#[cfg(unix)]
-fn executable(path: &str) -> Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    Ok(fs::set_permissions(
-        path,
-        fs::Permissions::from_mode(0o755),
-    )?)
 }
 
 /// GitHub did what it was asked, and hStack hears only of an error.
@@ -170,17 +197,20 @@ fn finds_another_branch(world: &mut World) -> Result<()> {
 }
 
 fn finds_a_pr(world: &mut World) -> Result<()> {
-    for (number, state, after) in [(7, "OPEN", "PR_OPENED"), (8, "CLOSED", "ABORTED")] {
-        let run = world.run_to("VERIFIED")?;
-        killed(world, "publish", &run, "git push", "after")?;
-        let pr = json!({"number": number, "state": state, "branch": run.branch,
-            "head": run.head(), "url": format!("https://github.com/acme/widgets/pull/{number}")});
-        world.forge(|forge| forge["prs"] = json!([pr]))?;
-        world.then(i32::from(after == "ABORTED"), "resume", &run, after)?;
-    }
-    // GitHub answers with something that is no list of pull requests.
     let run = world.run_to("VERIFIED")?;
     killed(world, "publish", &run, "gh pr create", "after")?;
+    for pending in ["pr_create", "push"] {
+        let change = format!(", pending_action = '{pending}'");
+        for (state, head, after) in PR_CHANGES {
+            let copy = world.copy_run(&run, &change)?;
+            show_pr(world, state, head.of(&run))?;
+            world.then(code_of(after), "resume", &copy, after)?;
+        }
+        let copy = world.copy_run(&run, &change)?;
+        show_pr(world, "OPEN", run.head())?;
+        world.then(0, "resume", &copy, "PR_OPENED")?;
+    }
+    // GitHub answers with something that is no list of pull requests.
     let pr = json!({"number": 9, "url": "https://github.com/acme/other/pull/9", "state": "OPEN",
         "headRefOid": run.head()});
     for answer in [
@@ -191,6 +221,29 @@ fn finds_a_pr(world: &mut World) -> Result<()> {
         world.plan(json!({"gh pr list": {"stdout": answer}}))?;
         world.then(1, "resume", &run, "VERIFIED")?;
     }
+    Ok(())
+}
+
+/// hStack looks at the draft again before a resume pushes. The refusal takes the pending action
+/// back, so the owner can close the run or mend the draft.
+fn private_path_in_a_pending_push(world: &mut World) -> Result<()> {
+    world.full_text = true;
+    let run = world.run_to("VERIFIED")?;
+    killed(world, "publish", &run, "git push", "before")?;
+    let path = world
+        .home()
+        .join("runs")
+        .join(&run.id)
+        .join("pr-draft.json");
+    let draft = fs::read_to_string(&path)?;
+    let mut private: Value = serde_json::from_str(&draft)?;
+    private["title"] = json!("Move /Users/someone/private/spec.md");
+    fs::write(&path, private.to_string())?;
+    world.then(1, "resume", &run, "VERIFIED")?;
+    let copy = world.copy_run(&run, "")?;
+    world.then(0, "close", &copy, "ABORTED")?;
+    fs::write(&path, &draft)?;
+    world.then(0, "publish", &run, "PR_OPENED")?;
     Ok(())
 }
 
@@ -225,6 +278,7 @@ fn publish_refused(world: &mut World) -> Result<()> {
         world.then(1, "publish", &run, "VERIFIED")?;
     }
     fs::remove_file(&path)?;
+    world.expect(0, &["status", &run.id])?;
     world.then(1, "publish", &run, "VERIFIED")?;
     fs::write(&path, &draft)?;
 
@@ -264,18 +318,27 @@ fn merge_call_fails(world: &mut World) -> Result<()> {
     Ok(())
 }
 
-fn move_pr(world: &World, change: impl Fn(&mut Value)) -> Result<()> {
+fn show_pr(world: &World, state: &str, head: &str) -> Result<()> {
     world.forge(|forge| {
-        for pr in forge["prs"].as_array_mut().into_iter().flatten() {
-            if pr["state"] == "OPEN" {
-                change(pr);
-            }
-        }
+        forge["prs"][0]["state"] = json!(state);
+        forge["prs"][0]["head"] = json!(head);
     })
 }
 
-fn close_pr(world: &World) -> Result<()> {
-    move_pr(world, |pr| pr["state"] = json!("CLOSED"))
+/// Try `verb` on a copy of the run for each thing that can happen to its pull request.
+fn changed_on_github(world: &mut World, run: &Run, verb: &str) -> Result<()> {
+    for (state, head, after) in PR_CHANGES {
+        let copy = world.copy_run(run, "")?;
+        show_pr(world, state, head.of(run))?;
+        world.then(code_of(after), verb, &copy, after)?;
+    }
+    let copy = world.copy_run(run, "")?;
+    show_pr(world, "OPEN", run.head())?;
+    move_branch(world, run)?;
+    world.then(1, verb, &copy, "BLOCKED_PR_DRIFTED")?;
+    let branch = format!("refs/heads/{}", run.branch);
+    world.git(&world.origin(), &["update-ref", &branch, run.head()])?;
+    Ok(())
 }
 
 fn move_branch(world: &World, run: &Run) -> Result<()> {
@@ -287,19 +350,22 @@ fn move_branch(world: &World, run: &Run) -> Result<()> {
 fn pending_merge_overtaken(world: &mut World) -> Result<()> {
     let run = opened(world)?;
     killed(world, "merge", &run, "gh pr merge", "before")?;
-    close_pr(world)?;
-    world.then(1, "resume", &run, "ABORTED")?;
-    let run = opened(world)?;
-    killed(world, "merge", &run, "gh pr merge", "before")?;
-    move_branch(world, &run)?;
-    world.then(1, "resume", &run, "BLOCKED_PR_DRIFTED")?;
+    changed_on_github(world, &run, "resume")?;
+    world.then(0, "resume", &run, "PR_OPENED")?;
     Ok(())
 }
 
 fn merge_checks(world: &mut World) -> Result<()> {
     let run = opened(world)?;
+    let verdict =
+        |verdict: &str| format!("UPDATE attempts SET verdict = '{verdict}' WHERE attempt_id = 2");
+    world.change_ledger(&verdict("FAIL"))?;
+    world.then(1, "merge", &run, "PR_OPENED")?;
+    world.change_ledger(&verdict("PASS"))?;
+
     let check = |name: &str, bucket: &str| json!({"name": name, "bucket": bucket});
     for checks in [
+        json!([check("test", "cancel"), check("test", "pass")]),
         json!([check("lint", "pass"), check("test", "fail")]),
         json!([check("test", "pending")]),
         json!([
@@ -322,7 +388,14 @@ fn merge_checks(world: &mut World) -> Result<()> {
         world.plan(json!({"gh pr checks": answer}))?;
         world.then(1, "merge", &run, "PR_OPENED")?;
     }
+    // Skipped checks are enough, so this gets as far as the merge.
+    world.forge(|forge| forge["checks"] = json!([check("docs", "skipping")]))?;
+    world.plan(json!({"gh pr merge": {"exit": 1, "stderr": "HTTP 502\n"}}))?;
+    world.then(1, "merge", &run, "PR_OPENED")?;
     world.plan(json!({}))?;
+    world.then(0, "resume", &run, "PR_OPENED")?;
+    // The next merge removes what a killed one left.
+    killed(world, "merge", &run, "gh pr view", "before")?;
     let good = json!([check("test", "pass"), check("docs", "skipping")]);
     world.forge(|forge| forge["checks"] = good)?;
     world.then(0, "merge", &run, "MERGED")?;
@@ -330,23 +403,17 @@ fn merge_checks(world: &mut World) -> Result<()> {
 }
 
 fn pr_drifted(world: &mut World) -> Result<()> {
-    for verb in ["merge", "resume"] {
-        let run = opened(world)?;
-        move_branch(world, &run)?;
-        world.then(1, verb, &run, "BLOCKED_PR_DRIFTED")?;
-        world.then(1, "resume", &run, "BLOCKED_PR_DRIFTED")?;
-    }
+    let run = opened(world)?;
+    let copy = world.copy_run(&run, "")?;
+    move_branch(world, &run)?;
+    world.then(1, "merge", &run, "BLOCKED_PR_DRIFTED")?;
+    world.then(1, "resume", &run, "BLOCKED_PR_DRIFTED")?;
+    world.then(1, "resume", &copy, "BLOCKED_PR_DRIFTED")?;
     Ok(())
 }
 
 fn pr_closed_or_merged(world: &mut World) -> Result<()> {
-    for verb in ["merge", "resume"] {
-        let run = opened(world)?;
-        close_pr(world)?;
-        world.then(1, verb, &run, "ABORTED")?;
-        let run = opened(world)?;
-        move_pr(world, |pr| pr["state"] = json!("MERGED"))?;
-        world.then(0, verb, &run, "MERGED")?;
-    }
-    Ok(())
+    let run = opened(world)?;
+    changed_on_github(world, &run, "merge")?;
+    changed_on_github(world, &run, "resume")
 }

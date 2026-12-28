@@ -5,7 +5,7 @@
       "exit": 0,
       "stderr": "",
       "stdout": {
-        "events_cursor": 32,
+        "events_cursor": 50,
         "generated_at": "<time>",
         "runs": [
           {
@@ -21,7 +21,29 @@
               "role": "verifier",
               "status": "done"
             },
-            "next": "hstack publish <run-3> --sha <commit-5>",
+            "next": "hstack publish <run-4> --sha <commit-7>",
+            "pr_url": null,
+            "repo_busy": false,
+            "repo_id": "widgets",
+            "review": "cross-vendor",
+            "run_id": "<run-4>",
+            "state": "VERIFIED",
+            "work_item_id": "wi-1"
+          },
+          {
+            "attempt": {
+              "age_s": null,
+              "attempt_id": 3,
+              "driver": "agy",
+              "effort": "high",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "done"
+            },
+            "next": "hstack publish <run-3> --sha <commit-6>",
             "pr_url": null,
             "repo_busy": false,
             "repo_id": "widgets",
@@ -209,9 +231,23 @@
             {
               "age_s": null,
               "attempt_id": 2,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": "<commit-6>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "done",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 3,
               "driver": "agy",
               "effort": "high",
-              "head_sha": "<commit-5>",
+              "head_sha": "<commit-6>",
               "heartbeat_at": "<time>",
               "last_activity": null,
               "liveness": null,
@@ -225,9 +261,9 @@
           "base_sha": "<commit-1>",
           "block_reason": null,
           "branch_name": "hstack/wi-1-<run-3:8>",
-          "fix_rounds_used": 0,
-          "head_sha": "<commit-5>",
-          "next": "hstack publish <run-3> --sha <commit-5>",
+          "fix_rounds_used": 1,
+          "head_sha": "<commit-6>",
+          "next": "hstack publish <run-3> --sha <commit-6>",
           "override_sha": null,
           "pending_action": null,
           "pr_draft_title": "Greet the whole world",
@@ -239,6 +275,60 @@
           "state": "VERIFIED",
           "work_item_id": "wi-1"
         }
+      },
+      {
+        "args": ["status","<run-4>","--json"],
+        "exit": 0,
+        "stderr": "",
+        "stdout": {
+          "attempts": [
+            {
+              "age_s": null,
+              "attempt_id": 1,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": "<commit-7>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "done",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-7>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "done",
+              "verdict": "PASS"
+            }
+          ],
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": null,
+          "branch_name": "hstack/wi-1-<run-4:8>",
+          "fix_rounds_used": 0,
+          "head_sha": "<commit-7>",
+          "next": "hstack publish <run-4> --sha <commit-7>",
+          "override_sha": null,
+          "pending_action": null,
+          "pr_draft_title": "Greet the whole world",
+          "pr_url": null,
+          "repo_busy": false,
+          "repo_id": "widgets",
+          "review": "cross-vendor",
+          "run_id": "<run-4>",
+          "state": "VERIFIED",
+          "work_item_id": "wi-1"
+        }
       }
     ]
   },
@@ -247,7 +337,8 @@
     "mirror": [
       "refs/heads/hstack/wi-1-<run-1:8> <commit-3>",
       "refs/heads/hstack/wi-1-<run-2:8> <commit-4>",
-      "refs/heads/hstack/wi-1-<run-3:8> <commit-5>"
+      "refs/heads/hstack/wi-1-<run-3:8> <commit-6>",
+      "refs/heads/hstack/wi-1-<run-4:8> <commit-7>"
     ]
   },
   "commits": [
@@ -269,11 +360,11 @@
     },
     {
       "author": "hStack Control Plane <hstack-control-plane@local>",
-      "changes": ["M\tsrc/app.txt"],
+      "changes": ["M\tsrc/app.txt","A\tsrc/new.txt"],
       "committer": "hStack Control Plane <hstack-control-plane@local>",
       "message": ["Greet the whole world","","hStack run <run-1>, work item wi-1, round 1."],
       "parents": ["<commit-1>"],
-      "tree": "ca4508204ad1e5a59b34fe9348a4f2c5cc7400de"
+      "tree": "dbdea2166c54e2f64e49dbb73d6b5b2fd6094bab"
     },
     {
       "author": "hStack Control Plane <hstack-control-plane@local>",
@@ -281,15 +372,15 @@
       "committer": "hStack Control Plane <hstack-control-plane@local>",
       "message": ["Format the change","","hStack run <run-1>, work item wi-1, round 1."],
       "parents": ["<commit-2>"],
-      "tree": "1ef4122bd425e46a47cc805e0421333a9dc467bd"
+      "tree": "df98705f0a5cfdfc7b9a18467ced79127868acf4"
     },
     {
       "author": "hStack Control Plane <hstack-control-plane@local>",
-      "changes": ["M\tsrc/app.txt"],
+      "changes": ["M\tpackage.json","M\tsrc/app.txt"],
       "committer": "hStack Control Plane <hstack-control-plane@local>",
       "message": ["Greet the whole world","","hStack run <run-2>, work item wi-1, round 1."],
       "parents": ["<commit-1>"],
-      "tree": "1ef4122bd425e46a47cc805e0421333a9dc467bd"
+      "tree": "a7673d00cffe005a1f5fe2331b3593478895ff5b"
     },
     {
       "author": "hStack Control Plane <hstack-control-plane@local>",
@@ -297,19 +388,61 @@
       "committer": "hStack Control Plane <hstack-control-plane@local>",
       "message": ["Greet the whole world","","hStack run <run-3>, work item wi-1, round 1."],
       "parents": ["<commit-1>"],
+      "tree": "ca4508204ad1e5a59b34fe9348a4f2c5cc7400de"
+    },
+    {
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "changes": ["M\tsrc/app.txt"],
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Greet the whole world","","hStack run <run-3>, work item wi-1, round 2."],
+      "parents": ["<commit-5>"],
+      "tree": "1ef4122bd425e46a47cc805e0421333a9dc467bd"
+    },
+    {
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "changes": ["M\tsrc/app.txt"],
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Greet the whole world","","hStack run <run-4>, work item wi-1, round 1."],
+      "parents": ["<commit-1>"],
       "tree": "fdcf4288e9073e822955287ecc0fa30b66d2b629"
     },
     {
       "author": "hStack Control Plane <hstack-control-plane@local>",
       "changes": ["M\tsrc/app.txt"],
       "committer": "hStack Control Plane <hstack-control-plane@local>",
-      "message": ["Format the change","","hStack run <run-3>, work item wi-1, round 1."],
-      "parents": ["<commit-5>"],
+      "message": ["Format the change","","hStack run <run-4>, work item wi-1, round 1."],
+      "parents": ["<commit-7>"],
       "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    },
+    {
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "changes": ["M\tpackage.json"],
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Format the change","","hStack run <run-2>, work item wi-1, round 1."],
+      "parents": ["<commit-4>"],
+      "tree": "492ae160d8f26329b37de1a0245e68221260dd9d"
     }
   ],
   "forge": {
     "calls": [
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
       {
         "args": ["auth","token","--user","octo"],
         "config_folders": [true,true],
@@ -370,7 +503,7 @@
   "left": {
     "cache": [".promote.lock","<cache>","_npm-cache"],
     "home": ["deps-cache","ledger.db","locks","mirrors","repos","runs","work"],
-    "runs": ["<run-1>","<run-2>","<run-3>"],
+    "runs": ["<run-1>","<run-2>","<run-3>","<run-4>"],
     "tmp": []
   },
   "notes": {},
@@ -443,7 +576,12 @@
           "to_state": "DIFF_GATE"
         },
         {
-          "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+          "detail": {
+            "changed_files": ["src/app.txt","src/new.txt"],
+            "gate": "diff_gate",
+            "passed": true,
+            "violations": []
+          },
           "event_id": 4,
           "from_state": null,
           "head_sha": "<commit-2>",
@@ -451,7 +589,12 @@
           "to_state": null
         },
         {
-          "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+          "detail": {
+            "changed_files": ["src/app.txt","src/new.txt"],
+            "gate": "diff_gate",
+            "passed": true,
+            "violations": []
+          },
           "event_id": 5,
           "from_state": null,
           "head_sha": "<commit-3>",
@@ -462,12 +605,13 @@
           "detail": {
             "files": ["src/app.txt"],
             "gate": "format",
-            "left_out": ["README.md","src/made.txt"],
+            "left_out": ["config/settings.yml","src/new.txt","src/made.txt"],
             "passed": false,
             "summary": [
-              "config fault: the formatter may only rewrite files of the change, so these edits were left out: README.md, src/made.txt",
-              "- `widget format-also README.md`: exit 0 in <seconds>",
-              "- `widget format-also src/made.txt`: exit 0 in <seconds>"
+              "config fault: the formatter may only rewrite files of the change, so these edits were left out: config/settings.yml, src/new.txt, src/made.txt",
+              "- `widget format-also config/settings.yml`: exit 0 in <seconds>",
+              "- `widget format-also src/made.txt`: exit 0 in <seconds>",
+              "- `widget format-link src/new.txt`: exit 0 in <seconds>"
             ]
           },
           "event_id": 6,
@@ -666,6 +810,13 @@
           "@@ -1 +1 @@",
           "-hello",
           "+hello world",
+          "diff --git a/src/new.txt b/src/new.txt",
+          "new file mode 100644",
+          "index 0000000..3e75765",
+          "--- /dev/null",
+          "+++ b/src/new.txt",
+          "@@ -0,0 +1 @@",
+          "+new",
           "```"
         ],
         "attempts/verifier-1/quota.json": {"check":"ok","reason":""},
@@ -834,7 +985,12 @@
           "to_state": "DIFF_GATE"
         },
         {
-          "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+          "detail": {
+            "changed_files": ["package.json","src/app.txt"],
+            "gate": "diff_gate",
+            "passed": true,
+            "violations": []
+          },
           "event_id": 4,
           "from_state": null,
           "head_sha": "<commit-4>",
@@ -843,19 +999,36 @@
         },
         {
           "detail": {
-            "files": [],
-            "gate": "format",
-            "left_out": [],
+            "changed_files": ["package.json","src/app.txt"],
+            "gate": "diff_gate",
             "passed": false,
-            "summary": [
-              "the formatter failed, so the change stays as the builder left it",
-              "- `widget format-fails`: exit 3 in <seconds>",
-              "- no flake rerun possible",
-              "end of stderr:",
-              "formatter: cannot parse src/app.txt"
+            "violations": [
+              {
+                "detail": "head blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
+                "path": "package.json",
+                "rule": "protected_package_json_key",
+                "status": "M"
+              }
             ]
           },
           "event_id": 5,
+          "from_state": null,
+          "head_sha": "<commit-9>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "files": [],
+            "gate": "format",
+            "left_out": ["package.json"],
+            "passed": false,
+            "summary": [
+              "config fault: the formatted files break the diff gate: protected_packa...#c6303e1046b07073",
+              "- `widget format-also package.json`: exit 0 in <seconds>"
+            ]
+          },
+          "event_id": 6,
           "from_state": null,
           "head_sha": "<commit-4>",
           "kind": "gate_result",
@@ -863,7 +1036,7 @@
         },
         {
           "detail": {},
-          "event_id": 6,
+          "event_id": 7,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-4>",
           "kind": "transition",
@@ -879,7 +1052,7 @@
               "- `widget lint`: exit 0 in <seconds>"
             ]
           },
-          "event_id": 7,
+          "event_id": 8,
           "from_state": null,
           "head_sha": "<commit-4>",
           "kind": "gate_result",
@@ -887,7 +1060,7 @@
         },
         {
           "detail": {},
-          "event_id": 8,
+          "event_id": 9,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-4>",
           "kind": "transition",
@@ -904,7 +1077,7 @@
             "unchecked": [],
             "verdict": "PASS"
           },
-          "event_id": 9,
+          "event_id": 10,
           "from_state": null,
           "head_sha": "<commit-4>",
           "kind": "gate_result",
@@ -912,7 +1085,7 @@
         },
         {
           "detail": {"verdict":"PASS"},
-          "event_id": 10,
+          "event_id": 11,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-4>",
           "kind": "transition",
@@ -1020,6 +1193,13 @@
           "## Diff at <commit-4>",
           "",
           "```diff",
+          "diff --git a/package.json b/package.json",
+          "index d03f4d5..37c1981 100644",
+          "--- a/package.json",
+          "+++ b/package.json",
+          "@@ -1 +1 @@",
+          "-{\"name\": \"widgets\", \"scripts\": {\"test\": \"widget check\"}}",
+          "+{\"name\": \"widgets\", \"scripts\": {\"test\": \"widget check\"}, \"version\": \"2.0.0\"}",
           "diff --git a/src/app.txt b/src/app.txt",
           "index ce01362..3b18e51 100644",
           "--- a/src/app.txt",
@@ -1137,14 +1317,33 @@
           "verdict": null
         },
         {
-          "artifact_dir": "<home>/runs/<run-3>/attempts/verifier-1",
+          "artifact_dir": "<home>/runs/<run-3>/attempts/builder-2",
           "attempt_id": 2,
+          "cost_usd": 0.25,
+          "driver": "claude",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-6>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "started_at": "<time>",
+          "status": "done",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-3>/attempts/verifier-1",
+          "attempt_id": 3,
           "cost_usd": null,
           "driver": "agy",
           "duration_s": "<number>",
           "effort": "high",
           "finished_at": "<time>",
-          "head_sha": "<commit-5>",
+          "head_sha": "<commit-6>",
           "heartbeat_at": "<time>",
           "last_activity": null,
           "model": "gemini-4-neon",
@@ -1156,7 +1355,7 @@
           "verdict": "PASS"
         }
       ],
-      "clone": {"edits":[],"head":"<commit-5>"},
+      "clone": {"edits":[],"head":"<commit-6>"},
       "events": [
         {
           "detail": {},
@@ -1192,19 +1391,88 @@
         },
         {
           "detail": {
-            "changed_files": [],
-            "gate": "diff_gate",
+            "files": [],
+            "gate": "format",
+            "left_out": [],
             "passed": false,
-            "violations": [
-              {
-                "detail": "<commit-1>..<commit-6> changes no files",
-                "path": "",
-                "rule": "empty_diff",
-                "status": ""
-              }
+            "summary": [
+              "the formatter failed, so the change stays as the builder left it",
+              "- `widget format-fails`: exit 3 in <seconds>",
+              "- no flake rerun possible",
+              "end of stderr:",
+              "formatter: cannot parse src/app.txt"
             ]
           },
           "event_id": 5,
+          "from_state": null,
+          "head_sha": "<commit-5>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 6,
+          "from_state": "DIFF_GATE",
+          "head_sha": "<commit-5>",
+          "kind": "transition",
+          "to_state": "TIER1_CHECKING"
+        },
+        {
+          "detail": {
+            "failed_commands": ["widget lint"],
+            "gate": "head_tier1",
+            "passed": false,
+            "summary": [
+              "Tier 1 FAIL",
+              "- `widget check`: exit 0 in <seconds>",
+              "- `widget lint`: exit 1 in <seconds>",
+              "- no flake rerun possible",
+              "end of stderr:",
+              "src/app.txt: trailing space"
+            ]
+          },
+          "event_id": 7,
+          "from_state": null,
+          "head_sha": "<commit-5>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "commands": ["widget check","widget lint"],
+            "gate": "baseline_tier1",
+            "passed": true,
+            "summary": [
+              "Tier 1 PASS",
+              "- `widget check`: exit 0 in <seconds>",
+              "- `widget lint`: exit 0 in <seconds>"
+            ]
+          },
+          "event_id": 8,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"failure":"Tier 1 is red","fix_round":1},
+          "event_id": 9,
+          "from_state": "TIER1_CHECKING",
+          "head_sha": "<commit-5>",
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 10,
+          "from_state": "EXECUTING",
+          "head_sha": "<commit-6>",
+          "kind": "transition",
+          "to_state": "DIFF_GATE"
+        },
+        {
+          "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+          "event_id": 11,
           "from_state": null,
           "head_sha": "<commit-6>",
           "kind": "gate_result",
@@ -1214,24 +1482,27 @@
           "detail": {
             "files": [],
             "gate": "format",
-            "left_out": ["src/app.txt"],
+            "left_out": [],
             "passed": false,
             "summary": [
-              "config fault: the formatted files break the diff gate: empty_diff (diff): <commit-1>..<commit-6> changes no files",
-              "- `widget format`: exit 0 in <seconds>"
+              "the formatter failed, so the change stays as the builder left it",
+              "- `widget format-fails`: exit 3 in <seconds>",
+              "- no flake rerun possible",
+              "end of stderr:",
+              "formatter: cannot parse src/app.txt"
             ]
           },
-          "event_id": 6,
+          "event_id": 12,
           "from_state": null,
-          "head_sha": "<commit-5>",
+          "head_sha": "<commit-6>",
           "kind": "gate_result",
           "to_state": null
         },
         {
           "detail": {},
-          "event_id": 7,
+          "event_id": 13,
           "from_state": "DIFF_GATE",
-          "head_sha": "<commit-5>",
+          "head_sha": "<commit-6>",
           "kind": "transition",
           "to_state": "TIER1_CHECKING"
         },
@@ -1239,19 +1510,23 @@
           "detail": {
             "gate": "head_tier1",
             "passed": true,
-            "summary": ["Tier 1 PASS","- `widget check`: exit 0 in <seconds>"]
+            "summary": [
+              "Tier 1 PASS",
+              "- `widget check`: exit 0 in <seconds>",
+              "- `widget lint`: exit 0 in <seconds>"
+            ]
           },
-          "event_id": 8,
+          "event_id": 14,
           "from_state": null,
-          "head_sha": "<commit-5>",
+          "head_sha": "<commit-6>",
           "kind": "gate_result",
           "to_state": null
         },
         {
           "detail": {},
-          "event_id": 9,
+          "event_id": 15,
           "from_state": "TIER1_CHECKING",
-          "head_sha": "<commit-5>",
+          "head_sha": "<commit-6>",
           "kind": "transition",
           "to_state": "TIER3_REVIEWING"
         },
@@ -1266,17 +1541,17 @@
             "unchecked": [],
             "verdict": "PASS"
           },
-          "event_id": 10,
+          "event_id": 16,
           "from_state": null,
-          "head_sha": "<commit-5>",
+          "head_sha": "<commit-6>",
           "kind": "gate_result",
           "to_state": null
         },
         {
           "detail": {"verdict":"PASS"},
-          "event_id": 11,
+          "event_id": 17,
           "from_state": "TIER3_REVIEWING",
-          "head_sha": "<commit-5>",
+          "head_sha": "<commit-6>",
           "kind": "transition",
           "to_state": "VERIFIED"
         }
@@ -1348,8 +1623,113 @@
           "stdin": "<brief.md>"
         },
         "attempts/builder-1/worker.sb": "<cage>",
+        "attempts/builder-2/brief.md": [
+          "# Greet the whole world",
+          "",
+          "Work item `wi-1` in repo `widgets`, based on `main`.",
+          "",
+          "## Spec",
+          "",
+          "## Problem",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## Acceptance Criteria",
+          "",
+          "- [ ] src/app.txt says hello world.",
+          "",
+          "## Rules",
+          "",
+          "- You have no shell. Use only built-in file read, edit, write, directory listing and search tools inside this checkout; never run shell commands.",
+          "- Do not commit, push or touch `.git/`. The Control Plane commits your edits.",
+          "- Do not change lockfiles, protected paths, existing files under `tests/` or `package.json` scripts. The Diff Gate rejects such a diff before any check runs.",
+          "- Protected paths this work item may change: none.",
+          "- New test files are welcome. Leave only the edits the spec needs.",
+          "- Later work items add fields and columns, and they cannot change your...#4c5ca5eeee5991e8",
+          "",
+          "## Fix round",
+          "",
+          "Your previous commit failed the check below. Fix the cause and keep the rest.",
+          "",
+          "Tier 1 failed on `<commit-5>`.",
+          "",
+          "```text",
+          "Tier 1 FAIL",
+          "- `widget check`: exit 0 in <seconds>",
+          "- `widget lint`: exit 1 in <seconds>",
+          "- no flake rerun possible",
+          "end of stderr:",
+          "src/app.txt: trailing space",
+          "```"
+        ],
+        "attempts/builder-2/raw.json": {
+          "api_error_status": null,
+          "is_error": false,
+          "num_turns": 4,
+          "permission_denials": [],
+          "result": "done",
+          "session_id": "claude-session",
+          "subtype": "success",
+          "total_cost_usd": 0.25,
+          "type": "result"
+        },
+        "attempts/builder-2/result.json": {
+          "artifact_dir": "<home>/runs/<run-3>/attempts/builder-2",
+          "budget_exceeded": false,
+          "cost_usd": 0.25,
+          "denials": [],
+          "duration_s": "<number>",
+          "login_refused": false,
+          "quota_exhausted": false,
+          "reason": "claude finished",
+          "session_id": "claude-session",
+          "status": "done",
+          "turns": 4
+        },
+        "attempts/builder-2/stderr.txt": "",
+        "attempts/builder-2/tmp/call.json": {
+          "args": [
+            "-p",
+            "--model",
+            "claude-opus-5-6",
+            "--effort",
+            "high",
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--no-session-persistence",
+            "--max-turns",
+            "30",
+            "--max-budget-usd",
+            "5.00",
+            "--tools",
+            "Read,Edit,Write,Glob,Grep",
+            "--permission-mode",
+            "acceptEdits",
+            "--setting-sources",
+            "project",
+            "--strict-mcp-config",
+            "--mcp-config",
+            "{\"mcpServers\":{}}"
+          ],
+          "cwd": "<home>/work/<run-3>",
+          "cwd_entries": [
+            ".git",
+            ".gitignore",
+            "README.md",
+            "config",
+            "package-lock.json",
+            "package.json",
+            "src",
+            "tests"
+          ],
+          "env": "<json>#853419d9c951fedb",
+          "stdin": "<brief.md>"
+        },
+        "attempts/builder-2/worker.sb": "<cage>",
         "attempts/verifier-1/brief.md": [
-          "# Tier-3 review of commit <commit-5>",
+          "# Tier-3 review of commit <commit-6>",
           "",
           "You are the cross-vendor reviewer. Judge whether the diff below, at this commit only, meets the spec. Do not run commands, edit files or call tools.",
           "",
@@ -1376,18 +1756,19 @@
           "```text",
           "Tier 1 PASS",
           "- `widget check`: exit 0 in <seconds>",
+          "- `widget lint`: exit 0 in <seconds>",
           "```",
           "",
-          "## Diff at <commit-5>",
+          "## Diff at <commit-6>",
           "",
           "```diff",
           "diff --git a/src/app.txt b/src/app.txt",
-          "index ce01362..c867320 100644",
+          "index ce01362..3b18e51 100644",
           "--- a/src/app.txt",
           "+++ b/src/app.txt",
           "@@ -1 +1 @@",
           "-hello",
-          "+hello  ",
+          "+hello world",
           "```"
         ],
         "attempts/verifier-1/quota.json": {"check":"ok","reason":""},
@@ -1437,7 +1818,7 @@
             "",
             "## What changed",
             "",
-            "hStack run `<run-3>` committed `<commit-5>` on `hstack/wi-1-<run-3:8>` from `<commit-1>` after 0 fix rounds.",
+            "hStack run `<run-3>` committed `<commit-6>` on `hstack/wi-1-<run-3:8>` from `<commit-1>` after 1 fix round.",
             "",
             "## Scope",
             "",
@@ -1445,8 +1826,8 @@
             "",
             "## Verification",
             "",
-            "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-5>`.",
-            "- Tier 3 cross-vendor review (google): PASS at `<commit-5>`, 0 findings."
+            "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-6>`.",
+            "- Tier 3 cross-vendor review (google): PASS at `<commit-6>`, 0 findings."
           ],
           "title": "Greet the whole world"
         }
@@ -1460,8 +1841,369 @@
           "branch_name": "hstack/wi-1-<run-3:8>",
           "builder_vendor": "anthropic",
           "clone_path": "<home>/work/<run-3>",
+          "fix_rounds_used": 1,
+          "head_sha": "<commit-6>",
+          "override_sha": null,
+          "pending_action": null,
+          "pr_number": null,
+          "pr_url": null,
+          "repo_id": "widgets",
+          "spec_path": "<root>/specs/wi-1.md",
+          "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
+          "state": "VERIFIED",
+          "updated_at": "<time>",
+          "verifier_vendor": "google",
+          "work_item_id": "wi-1"
+        }
+      ]
+    },
+    {
+      "attempts": [
+        {
+          "artifact_dir": "<home>/runs/<run-4>/attempts/builder-1",
+          "attempt_id": 1,
+          "cost_usd": 0.25,
+          "driver": "claude",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-7>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "started_at": "<time>",
+          "status": "done",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-4>/attempts/verifier-1",
+          "attempt_id": 2,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-7>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": "<number>",
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "done",
+          "vendor": "google",
+          "verdict": "PASS"
+        }
+      ],
+      "clone": {"edits":[],"head":"<commit-7>"},
+      "events": [
+        {
+          "detail": {},
+          "event_id": 1,
+          "from_state": "INTAKE",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "BASELINE_CHECKING"
+        },
+        {
+          "detail": {},
+          "event_id": 2,
+          "from_state": "BASELINE_CHECKING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 3,
+          "from_state": "EXECUTING",
+          "head_sha": "<commit-7>",
+          "kind": "transition",
+          "to_state": "DIFF_GATE"
+        },
+        {
+          "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+          "event_id": 4,
+          "from_state": null,
+          "head_sha": "<commit-7>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "changed_files": [],
+            "gate": "diff_gate",
+            "passed": false,
+            "violations": [
+              {
+                "detail": "<commit-1>..<commit-8> changes no files",
+                "path": "",
+                "rule": "empty_diff",
+                "status": ""
+              }
+            ]
+          },
+          "event_id": 5,
+          "from_state": null,
+          "head_sha": "<commit-8>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "files": [],
+            "gate": "format",
+            "left_out": ["src/app.txt"],
+            "passed": false,
+            "summary": [
+              "config fault: the formatted files break the diff gate: empty_diff (diff): <commit-1>..<commit-8> changes no files",
+              "- `widget format`: exit 0 in <seconds>"
+            ]
+          },
+          "event_id": 6,
+          "from_state": null,
+          "head_sha": "<commit-7>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 7,
+          "from_state": "DIFF_GATE",
+          "head_sha": "<commit-7>",
+          "kind": "transition",
+          "to_state": "TIER1_CHECKING"
+        },
+        {
+          "detail": {
+            "gate": "head_tier1",
+            "passed": true,
+            "summary": ["Tier 1 PASS","- `widget check`: exit 0 in <seconds>"]
+          },
+          "event_id": 8,
+          "from_state": null,
+          "head_sha": "<commit-7>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 9,
+          "from_state": "TIER1_CHECKING",
+          "head_sha": "<commit-7>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": [],
+            "findings": [],
+            "gate": "tier3",
+            "passed": true,
+            "reason": "agy verdict PASS",
+            "status": "done",
+            "unchecked": [],
+            "verdict": "PASS"
+          },
+          "event_id": 10,
+          "from_state": null,
+          "head_sha": "<commit-7>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"verdict":"PASS"},
+          "event_id": 11,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-7>",
+          "kind": "transition",
+          "to_state": "VERIFIED"
+        }
+      ],
+      "files": {
+        "attempts/builder-1/brief.md": "<same as attempts/builder-1/brief.md of <run-1>>",
+        "attempts/builder-1/raw.json": {
+          "api_error_status": null,
+          "is_error": false,
+          "num_turns": 4,
+          "permission_denials": [],
+          "result": "done",
+          "session_id": "claude-session",
+          "subtype": "success",
+          "total_cost_usd": 0.25,
+          "type": "result"
+        },
+        "attempts/builder-1/result.json": {
+          "artifact_dir": "<home>/runs/<run-4>/attempts/builder-1",
+          "budget_exceeded": false,
+          "cost_usd": 0.25,
+          "denials": [],
+          "duration_s": "<number>",
+          "login_refused": false,
+          "quota_exhausted": false,
+          "reason": "claude finished",
+          "session_id": "claude-session",
+          "status": "done",
+          "turns": 4
+        },
+        "attempts/builder-1/stderr.txt": "",
+        "attempts/builder-1/tmp/call.json": {
+          "args": [
+            "-p",
+            "--model",
+            "claude-opus-5-6",
+            "--effort",
+            "high",
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--no-session-persistence",
+            "--max-turns",
+            "30",
+            "--max-budget-usd",
+            "5.00",
+            "--tools",
+            "Read,Edit,Write,Glob,Grep",
+            "--permission-mode",
+            "acceptEdits",
+            "--setting-sources",
+            "project",
+            "--strict-mcp-config",
+            "--mcp-config",
+            "{\"mcpServers\":{}}"
+          ],
+          "cwd": "<home>/work/<run-4>",
+          "cwd_entries": [
+            ".git",
+            ".gitignore",
+            "README.md",
+            "config",
+            "package-lock.json",
+            "package.json",
+            "src",
+            "tests"
+          ],
+          "env": "<json>#e2e1f969e150fa0b",
+          "stdin": "<brief.md>"
+        },
+        "attempts/builder-1/worker.sb": "<cage>",
+        "attempts/verifier-1/brief.md": [
+          "# Tier-3 review of commit <commit-7>",
+          "",
+          "You are the cross-vendor reviewer. Judge whether the diff below, at this commit only, meets the spec. Do not run commands, edit files or call tools.",
+          "",
+          "Answer with JSON only: {\"verdict\": \"PASS\" or \"FAIL\", \"findings\": [{\"se...#2c4f4713c37937e2",
+          "Return FAIL with at least one blocking finding when the diff misses th...#42ba886a0bd8aca4",
+          "Go through the rules of the spec. Two rules that contradict each other are a blocking finding that names both.",
+          "When you cannot decide a rule from what you can read, for example beca...#2950db038fad8604",
+          "`concerns` is `secrets` for passwords, tokens and keys, `permissions` ...#357bbeb96744cfc3",
+          "List only a rule that this diff could break, and no rule that a passing Tier 1 test already decides. An empty `unchecked` list is the normal answer.",
+          "",
+          "## Spec: Greet the whole world",
+          "",
+          "## Problem",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## Acceptance Criteria",
+          "",
+          "- [ ] src/app.txt says hello world.",
+          "",
+          "## Tier 1 summary",
+          "",
+          "```text",
+          "Tier 1 PASS",
+          "- `widget check`: exit 0 in <seconds>",
+          "```",
+          "",
+          "## Diff at <commit-7>",
+          "",
+          "```diff",
+          "diff --git a/src/app.txt b/src/app.txt",
+          "index ce01362..c867320 100644",
+          "--- a/src/app.txt",
+          "+++ b/src/app.txt",
+          "@@ -1 +1 @@",
+          "-hello",
+          "+hello  ",
+          "```"
+        ],
+        "attempts/verifier-1/quota.json": {"check":"ok","reason":""},
+        "attempts/verifier-1/raw.json": "<same as attempts/verifier-1/raw.json of <run-1>>",
+        "attempts/verifier-1/result.json": {
+          "artifact_dir": "<home>/runs/<run-4>/attempts/verifier-1",
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "agy verdict PASS",
+          "session_id": "agy-session",
+          "status": "done",
+          "unchecked": [],
+          "verdict": "PASS"
+        },
+        "attempts/verifier-1/stderr.txt": "",
+        "attempts/verifier-1/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "gemini-4-neon-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-4>/attempts/verifier-1/verdict.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": "<json>#2f70e8be138cbb64",
+          "stdin": ""
+        },
+        "attempts/verifier-1/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-1/worker.sb": "<cage>",
+        "pr-draft.json": {
+          "body": [
+            "## Why",
+            "",
+            "The greeting in src/app.txt is too short.",
+            "Users expect the whole world to be greeted.",
+            "",
+            "## What changed",
+            "",
+            "hStack run `<run-4>` committed `<commit-7>` on `hstack/wi-1-<run-4:8>` from `<commit-1>` after 0 fix rounds.",
+            "",
+            "## Scope",
+            "",
+            "Work item `wi-1` in `widgets`, against `main`.",
+            "",
+            "## Verification",
+            "",
+            "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-7>`.",
+            "- Tier 3 cross-vendor review (google): PASS at `<commit-7>`, 0 findings."
+          ],
+          "title": "Greet the whole world"
+        }
+      },
+      "record": [
+        {
+          "allow_same_vendor_verifier": 0,
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": null,
+          "branch_name": "hstack/wi-1-<run-4:8>",
+          "builder_vendor": "anthropic",
+          "clone_path": "<home>/work/<run-4>",
           "fix_rounds_used": 0,
-          "head_sha": "<commit-5>",
+          "head_sha": "<commit-7>",
           "override_sha": null,
           "pending_action": null,
           "pr_number": null,
@@ -1491,7 +2233,28 @@
         "branch      hstack/wi-1-<run-1:8>",
         "head_sha    <commit-3>",
         "fix rounds  0",
-        "formatter   config fault: the formatter may only rewrite files of the change, so these edits were left out: README.md, src/made.txt",
+        "formatter   config fault: the formatter may only rewrite files of the change, so these edits were left out: config/settings.yml, src/new.txt, src/made.txt",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high done PASS at <commit-3>",
+        "pr draft    Greet the whole world",
+        "next        hstack publish <run-1> --sha <commit-3>"
+      ]
+    },
+    {
+      "args": ["status","<run-1>"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       VERIFIED",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-3>",
+        "fix rounds  0",
+        "formatter   config fault: the formatter may only rewrite files of the change, so these edits were left out: config/settings.yml, src/new.txt, src/made.txt",
         "attempts",
         "   1 builder  claude-opus-5-6 high done at <commit-2>",
         "   2 verifier gemini-4-neon high done PASS at <commit-3>",
@@ -1512,7 +2275,7 @@
         "branch      hstack/wi-1-<run-2:8>",
         "head_sha    <commit-4>",
         "fix rounds  0",
-        "formatter   the formatter failed, so the change stays as the builder left it",
+        "formatter   config fault: the formatted files break the diff gate: pro...#2a1b7a31b74b80d1",
         "attempts",
         "   1 builder  claude-opus-5-6 high done at <commit-4>",
         "   2 verifier gemini-4-neon high done PASS at <commit-4>",
@@ -1531,14 +2294,36 @@
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
         "branch      hstack/wi-1-<run-3:8>",
-        "head_sha    <commit-5>",
-        "fix rounds  0",
-        "formatter   config fault: the formatted files break the diff gate: empty_diff (diff): <commit-1>..<commit-6> changes no files",
+        "head_sha    <commit-6>",
+        "fix rounds  1",
+        "formatter   the formatter failed, so the change stays as the builder left it",
         "attempts",
         "   1 builder  claude-opus-5-6 high done at <commit-5>",
-        "   2 verifier gemini-4-neon high done PASS at <commit-5>",
+        "   2 builder  claude-opus-5-6 high done at <commit-6>",
+        "   3 verifier gemini-4-neon high done PASS at <commit-6>",
         "pr draft    Greet the whole world",
-        "next        hstack publish <run-3> --sha <commit-5>"
+        "next        hstack publish <run-3> --sha <commit-6>"
+      ]
+    },
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": [
+        "run         <run-4>",
+        "state       VERIFIED",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-4:8>",
+        "head_sha    <commit-7>",
+        "fix rounds  0",
+        "formatter   config fault: the formatted files break the diff gate: empty_diff (diff): <commit-1>..<commit-8> changes no files",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-7>",
+        "   2 verifier gemini-4-neon high done PASS at <commit-7>",
+        "pr draft    Greet the whole world",
+        "next        hstack publish <run-4> --sha <commit-7>"
       ]
     }
   ]

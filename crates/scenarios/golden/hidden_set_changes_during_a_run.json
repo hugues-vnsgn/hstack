@@ -5,7 +5,7 @@
       "exit": 0,
       "stderr": "",
       "stdout": {
-        "events_cursor": 34,
+        "events_cursor": 37,
         "generated_at": "<time>",
         "runs": [
           {
@@ -972,8 +972,42 @@
           "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
         },
         {
-          "detail": {"reason":"read it"},
+          "detail": {
+            "gate": "holdout",
+            "passed": false,
+            "set": "greets",
+            "sha256": "d6a3b4707317b4d39b528abeb7e151cda27cf6b4ae749c700b25b0a99deddeb2"
+          },
           "event_id": 11,
+          "from_state": null,
+          "head_sha": "<commit-3>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"gate":"holdout","passed":true,"set":"greets","sha256":"another set"},
+          "event_id": 12,
+          "from_state": null,
+          "head_sha": "<commit-3>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "gate": "holdout",
+            "passed": true,
+            "set": "greets",
+            "sha256": "d6a3b4707317b4d39b528abeb7e151cda27cf6b4ae749c700b25b0a99deddeb2"
+          },
+          "event_id": 13,
+          "from_state": null,
+          "head_sha": "<commit-3>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"reason":"read it"},
+          "event_id": 14,
           "from_state": null,
           "head_sha": "<commit-3>",
           "kind": "override",
@@ -981,7 +1015,7 @@
         },
         {
           "detail": {"override_sha":"<commit-3>","reason":"read it"},
-          "event_id": 12,
+          "event_id": 15,
           "from_state": "BLOCKED_VERIFIER_UNAVAILABLE",
           "head_sha": "<commit-3>",
           "kind": "transition",
@@ -1619,6 +1653,18 @@
         "   2 verifier gemini-4-neon high failed at <commit-3>",
         "next        hstack resume <run-3> (owner only: hstack override-verifier <run-3> --sha <commit-3> --reason \"<text>\")"
       ]
+    },
+    {
+      "args": ["override-verifier","<run-3>","--sha","<commit-3>","--reason","read it"],
+      "exit": 1,
+      "stderr": "hstack: run <run-3> has no passing holdout result for every pinned set at <commit-3>; refusing to override verifier",
+      "stdout": ""
+    },
+    {
+      "args": ["override-verifier","<run-3>","--sha","<commit-3>","--reason","read it"],
+      "exit": 1,
+      "stderr": "hstack: run <run-3> has no passing holdout result for every pinned set at <commit-3>; refusing to override verifier",
+      "stdout": ""
     },
     {
       "args": ["override-verifier","<run-3>","--sha","<commit-3>","--reason","read it"],

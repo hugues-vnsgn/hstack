@@ -924,6 +924,34 @@
       "exit": 0,
       "stderr": "",
       "stdout": "merged PR #42 https://github.com/acme/widgets/pull/42 at <commit-2>"
+    },
+    {
+      "args": ["status"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": [
+        "RUN                               STATE                         REVIEW        WORK ITEM                 CREATED",
+        "<run-1>  MERGED                        cross-vendor  wi-1                      <time>"
+      ]
+    },
+    {
+      "args": ["status","<run-1>"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       MERGED",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "pr          https://github.com/acme/widgets/pull/42",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high done PASS at <commit-2>"
+      ]
     }
   ]
 }

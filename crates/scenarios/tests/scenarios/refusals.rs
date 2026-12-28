@@ -239,6 +239,10 @@ fn specs(world: &mut World) -> Result<()> {
             with("allowed_failing_base_commands:\n  - make all"),
         ),
         (
+            "a command with a secret that Tier 1 does not run",
+            with("allowed_failing_base_commands:\n  - make --token=ghp_Heron0123456789abcdef"),
+        ),
+        (
             "a source that is no issue",
             with("source: https://a.example/1"),
         ),
@@ -332,6 +336,17 @@ fn private_paths(world: &mut World) -> Result<()> {
         let path = world.write_spec(&spec)?;
         world.refused(text, &["run", &path])?;
     }
+
+    // The place of temporary files is private too, and it can change after the run started.
+    let spec = Spec {
+        title: "Fix src/cli.ts for /homepage as in /srv/scratch/probe".into(),
+        ..Spec::default()
+    };
+    world.agy(json!({"verifier-1": {"exit": 1}}))?;
+    let run = world.run_spec_to(&spec, "BLOCKED_VERIFIER_UNAVAILABLE")?;
+    let scratch = [("TMPDIR", OsStr::new("/srv/scratch"))];
+    let done = world.hstack_with(&["resume", &run.id], &scratch)?;
+    ensure!(done.exit == 1, "the resume ended with {}", done.exit);
     Ok(())
 }
 

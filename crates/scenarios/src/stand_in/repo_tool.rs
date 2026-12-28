@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 
@@ -9,18 +10,42 @@ use crate::hold::hold_if_armed;
 
 const APP: &str = "src/app.txt";
 
-pub fn widget(root: &Path, args: &[String]) -> Result<u8> {
+pub fn widget(root: &Path, program: &str, args: &[String]) -> Result<u8> {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let step = args.first().copied().unwrap_or_default();
     let tmp = tmp_dir()?;
+    if root.join("keep/alone").exists() && another_waits(root) {
+        eprintln!("a step of the killed run still waits");
+        return Ok(1);
+    }
     hold_if_armed(root, step, &tmp)?;
     match args.as_slice() {
         ["install"] => install(),
         ["check", ..] => check(root, &tmp),
-        ["lint"] => lint(),
+        ["build"] => {
+            fs::write("built.txt", "built\n")?;
+            Ok(0)
+        }
+        ["check-built"] if !Path::new("built.txt").is_file() => {
+            eprintln!("nothing is built");
+            Ok(1)
+        }
+        ["check-built"] => check(root, &tmp),
+        ["lint"] => lint(root, &tmp),
+        ["behind"] => {
+            Command::new(program).arg("wait").spawn()?;
+            Ok(0)
+        }
+        ["wait"] => Ok(0),
         ["format"] => format(),
         ["format-also", other] => {
             fs::write(other, "written by the formatter\n")?;
+            format()
+        }
+        #[cfg(unix)]
+        ["format-link", path] => {
+            fs::remove_file(path)?;
+            std::os::unix::fs::symlink("app.txt", path)?;
             format()
         }
         ["format-fails"] => {
@@ -28,6 +53,7 @@ pub fn widget(root: &Path, args: &[String]) -> Result<u8> {
             Ok(3)
         }
         ["expect", file] => expect(file),
+        ["cannot-read", path] => Ok(u8::from(fs::read(path).is_ok())),
         ["env"] => env(),
         ["probe", path] => probe(path),
         _ => bail!("unknown arguments {args:?}"),
@@ -50,6 +76,19 @@ pub fn npm(args: &[String]) -> Result<u8> {
     }
     println!("all tests passed");
     Ok(0)
+}
+
+/// Look for the marker of a waiting step in the temporary folders of the commands.
+fn another_waits(root: &Path) -> bool {
+    fn marker_below(folder: &Path, depth: u8) -> bool {
+        let Ok(entries) = fs::read_dir(folder) else {
+            return false;
+        };
+        entries.flatten().any(|entry| {
+            entry.file_name() == "held" || (depth > 0 && marker_below(&entry.path(), depth - 1))
+        })
+    }
+    marker_below(&root.join("tmp"), 3)
 }
 
 fn tmp_dir() -> Result<PathBuf> {
@@ -87,7 +126,7 @@ fn check(root: &Path, tmp: &Path) -> Result<u8> {
         fs::write(marker, "used\n")?;
     }
     let text = fs::read_to_string(APP)?;
-    if text == "hello\n" {
+    if text == "hello\n" || text.starts_with("BROKEN base") {
         hold_if_armed(root, "check-base", tmp)?;
     }
     if text.contains("BROKEN") {
@@ -99,8 +138,11 @@ fn check(root: &Path, tmp: &Path) -> Result<u8> {
     Ok(0)
 }
 
-fn lint() -> Result<u8> {
+fn lint(root: &Path, tmp: &Path) -> Result<u8> {
     let text = fs::read_to_string(APP)?;
+    if text == "hello\n" {
+        hold_if_armed(root, "lint-base", tmp)?;
+    }
     if text.lines().any(|line| line.ends_with(' ')) {
         eprintln!("{APP}: trailing space");
         return Ok(1);
@@ -117,6 +159,11 @@ fn format() -> Result<u8> {
 
 /// Compare the greeting with a file of the hidden test set.
 fn expect(file: &str) -> Result<u8> {
+    if fs::exists("hidden-tests-ran")? {
+        eprintln!("this checkout was used before");
+        return Ok(1);
+    }
+    fs::write("hidden-tests-ran", "")?;
     if fs::read_to_string(file)? == fs::read_to_string(APP)? {
         return Ok(0);
     }
@@ -155,7 +202,7 @@ fn probe(path: &str) -> Result<u8> {
     }
     say(
         "run ps",
-        std::process::Command::new("/bin/ps")
+        Command::new("/bin/ps")
             .output()
             .is_ok_and(|ps| ps.status.success()),
     );
