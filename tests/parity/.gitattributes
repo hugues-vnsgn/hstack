@@ -1,0 +1,2 @@
+# The last column is empty until a test is ported.
+port-table.tsv whitespace=-blank-at-eol

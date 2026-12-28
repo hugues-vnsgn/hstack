@@ -1,0 +1,62 @@
+{"id": "doctor-command-exits-zero-when-healthy-and-one-when-failing", "ok": {"check": "ok", "reason": ""}}
+{"id": "doctor-command-exits-zero-when-healthy-and-one-when-failing-2", "ok": {"check": "ok", "reason": ""}}
+{"id": "odd-characters-from-a-failed-builder-end-the-run-with-a-readable-reason", "ok": {"check": "unreadable", "reason": "agy usage exited 1"}}
+{"id": "odd-characters-from-a-failed-verifier-end-the-run-with-a-readable-reason", "ok": {"check": "unreadable", "reason": "agy usage exited 1"}}
+{"id": "agy-output-nested-too-deeply-is-a-failed-attempt", "ok": {"check": "ok", "reason": ""}}
+{"id": "agy-output-nested-too-deeply-is-a-failed-attempt-2", "ok": {"check": "ok", "reason": ""}}
+{"id": "agy-denials-and-quota-show-where-an-odd-character-was", "ok": {"check": "exhausted", "reason": "gemini\ufffd-5h at 0%, resets 2026-12-19T00:00:00Z"}}
+{"id": "an-activity-line-names-only-the-newest-tool-and-its-path", "ok": {"check": "ok", "reason": ""}}
+{"id": "check-agy-quota-uses-per-vendor-groups", "ok": {"check": "ok", "reason": ""}}
+{"id": "check-agy-quota-uses-per-vendor-groups-2", "ok": {"check": "exhausted", "reason": "gemini-5h at 0%, resets 2026-12-19T00:00:00Z"}}
+{"id": "check-agy-quota-uses-per-vendor-groups-3", "ok": {"check": "exhausted", "reason": "claude-5h at 0%, resets 2026-12-19T00:00:00Z"}}
+{"id": "check-agy-quota-uses-per-vendor-groups-4", "ok": {"check": "ok", "reason": ""}}
+{"id": "agy-builder-argv-success-and-artifacts", "ok": {"check": "ok", "reason": ""}}
+{"id": "agy-builder-denials-on-success-return-done", "ok": {"check": "ok", "reason": ""}}
+{"id": "agy-builder-preflight-quota-blocks", "ok": {"check": "exhausted", "reason": "claude-5h at 0%, resets 2026-12-19T00:00:00Z"}}
+{"id": "agy-builder-preflight-quota-blocks-2", "ok": {"check": "exhausted", "reason": "gemini-5h at 0%, resets 2026-12-19T00:00:00Z"}}
+{"id": "agy-verifier-supports-anthropic-vendor-and-quota-group", "ok": {"check": "ok", "reason": ""}}
+{"id": "every-driver-runs-its-cli-under-the-attempt-worker-profile", "ok": {"check": "ok", "reason": ""}}
+{"id": "every-driver-runs-its-cli-under-the-attempt-worker-profile-2", "ok": {"check": "ok", "reason": ""}}
+{"id": "the-verifier-beats-but-its-quota-check-does-not", "ok": {"check": "ok", "reason": ""}}
+{"id": "agy-stream-verdicts-are-done", "ok": {"check": "ok", "reason": ""}}
+{"id": "agy-exhausted-quota-blocks-before-running", "ok": {"check": "exhausted", "reason": "gemini-5h at 0%, resets 2026-12-19T00:00:00Z"}}
+{"id": "agy-exhausted-quota-blocks-before-running-2", "ok": {"check": "exhausted", "reason": "gemini-weekly at 0%, resets 2026-12-19T00:00:00Z"}}
+{"id": "agy-unreadable-quota-proceeds", "ok": {"check": "unreadable", "reason": "agy usage unreadable: IndexError"}}
+{"id": "agy-unreadable-quota-proceeds-2", "ok": {"check": "unreadable", "reason": "agy usage unreadable: IndexError"}}
+{"id": "agy-unreadable-quota-proceeds-3", "ok": {"check": "unreadable", "reason": "agy usage unreadable: TypeError"}}
+{"id": "agy-unreadable-quota-proceeds-4", "ok": {"check": "unreadable", "reason": "agy usage unreadable: IndexError"}}
+{"id": "agy-unreadable-quota-proceeds-5", "ok": {"check": "unreadable", "reason": "agy usage lists no Gemini Models group"}}
+{"id": "agy-unreadable-quota-proceeds-6", "ok": {"check": "unreadable", "reason": "agy usage unreadable: TypeError"}}
+{"id": "run-doctor-passes-when-healthy-and-reports-every-failure-mode", "ok": {"check": "ok", "reason": ""}}
+{"id": "run-doctor-passes-when-healthy-and-reports-every-failure-mode-2", "ok": {"check": "exhausted", "reason": "gemini-4-neon at 0%, resets 2026-12-20T00:00:00Z"}}
+{"id": "run-doctor-passes-when-healthy-and-reports-every-failure-mode-3", "ok": {"check": "ok", "reason": ""}}
+{"id": "run-doctor-passes-when-healthy-and-reports-every-failure-mode-4", "ok": {"check": "ok", "reason": ""}}
+{"id": "run-doctor-passes-when-healthy-and-reports-every-failure-mode-5", "ok": {"check": "exhausted", "reason": "claude-opus-5-5 at 0%, resets 2026-12-20T00:00:00Z"}}
+{"id": "run-doctor-passes-when-healthy-and-reports-every-failure-mode-6", "ok": {"check": "ok", "reason": ""}}
+{"id": "edge-ok", "ok": {"check": "ok", "reason": ""}}
+{"id": "edge-empty-bucket", "ok": {"check": "exhausted", "reason": "a at 0%, resets ?"}}
+{"id": "edge-empty-with-reset", "ok": {"check": "exhausted", "reason": "a at 0%, resets 2026-12-28T00:00:00Z; b at 0%, resets ?"}}
+{"id": "edge-no-id", "ok": {"check": "exhausted", "reason": "None at 0%, resets ?"}}
+{"id": "edge-no-buckets", "ok": {"check": "ok", "reason": ""}}
+{"id": "edge-buckets-null", "ok": {"check": "unreadable", "reason": "agy usage lists no Gemini Models group"}}
+{"id": "edge-other-group", "ok": {"check": "unreadable", "reason": "agy usage lists no Gemini Models group"}}
+{"id": "edge-groups-null", "ok": {"check": "unreadable", "reason": "agy usage unreadable: TypeError"}}
+{"id": "edge-group-is-text", "ok": {"check": "unreadable", "reason": "agy usage lists no Gemini Models group"}}
+{"id": "edge-no-command", "ok": {"check": "unreadable", "reason": "agy usage unreadable: TypeError"}}
+{"id": "edge-command-null", "ok": {"check": "unreadable", "reason": "agy usage unreadable: TypeError"}}
+{"id": "edge-bucket-is-text", "ok": {"check": "unreadable", "reason": "agy usage unreadable: TypeError"}}
+{"id": "edge-fraction-text", "ok": {"check": "unreadable", "reason": "agy usage unreadable: TypeError"}}
+{"id": "edge-fraction-true", "ok": {"check": "unreadable", "reason": "agy usage unreadable: TypeError"}}
+{"id": "edge-fraction-missing", "ok": {"check": "unreadable", "reason": "agy usage unreadable: TypeError"}}
+{"id": "edge-nothing", "ok": {"check": "unreadable", "reason": "agy usage unreadable: IndexError"}}
+{"id": "edge-not-json", "ok": {"check": "unreadable", "reason": "agy usage unreadable: IndexError"}}
+{"id": "edge-a-list", "ok": {"check": "unreadable", "reason": "agy usage unreadable: IndexError"}}
+{"id": "edge-secret-in-id", "ok": {"check": "exhausted", "reason": "token=[REDACTED] at 0%, resets ?"}}
+{"id": "edge-fraction-nan", "ok": {"check": "unreadable", "reason": "agy usage unreadable: TypeError"}}
+{"id": "edge-two-documents", "ok": {"check": "exhausted", "reason": "a at 0%, resets ?"}}
+{"id": "edge-too-deep", "ok": {"check": "unreadable", "reason": "agy usage unreadable: IndexError"}}
+{"id": "edge-no-exit-code", "ok": {"check": "unreadable", "reason": "agy usage exited None"}}
+{"id": "edge-claude-model", "ok": {"check": "unreadable", "reason": "agy usage lists no Claude and GPT models group"}}
+{"id": "edge-unknown-model", "ok": {"check": "unreadable", "reason": "no agy quota group for gpt-6"}}
+{"id": "edge-model-with-space", "ok": {"check": "unreadable", "reason": "no agy quota group for claude opus"}}
+{"id": "edge-model-prefix-only", "ok": {"check": "unreadable", "reason": "no agy quota group for claude-"}}

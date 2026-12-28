@@ -8,7 +8,7 @@ permissions:
 jobs:
   maintenance:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -19,7 +19,12 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.13.9'
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --component clippy,rustfmt
+          rustup default 1.100.0
       - name: Run every source check
         env:
+          CARGO_BUILD_JOBS: '4'
           UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/hstack-factory-venv
         run: ./scripts/check-all.sh

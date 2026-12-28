@@ -1,49 +1,65 @@
-//! Repository configuration and work item specifications.
+//! Reading what the owner wrote: repo configs, work item specs and hidden test sets.
+//!
+//! From `factory/config.py`. Everything is checked here, at the border. What the other modules get
+//! is a type of [`crate::types`] that keeps its own rules.
+//!
+//! An unknown key is refused, because a typo in a rule must not switch the rule off. The keys of a
+//! file are checked in the order of 0.3.1, so a file with two faults names the same one.
 
-pub mod holdout;
-pub mod repo;
-pub mod spec;
-mod toml;
-mod values;
+mod holdout;
+mod repo;
+mod spec;
 
-#[cfg(test)]
-mod test_support;
+use std::path::{Path, PathBuf};
 
-#[cfg(test)]
-pub(crate) static TEST_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub use holdout::load_holdout_set;
+pub use repo::{load_repo_config, resolve_repo_config};
+pub use spec::{load_spec_and_repo, load_work_item_spec, parse_work_item_spec};
 
-use std::fmt;
+use crate::os::fs::FsError;
+use crate::pystr::repr;
+use crate::types::HstackHome;
 
-/// The message explaining a configuration or work item spec problem.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ConfigError {
-    message: String,
+/// Why a file of the owner cannot be used.
+#[derive(Debug, thiserror::Error)]
+pub enum ConfigError {
+    /// `what` is `repo config` or `spec`.
+    #[error("{}: cannot read {what}: {source}", path.display())]
+    Unreadable {
+        path: PathBuf,
+        what: &'static str,
+        source: FsError,
+    },
+    /// `problem` names the key or the line, and what is wrong there.
+    #[error("{}: {problem}", path.display())]
+    Invalid { path: PathBuf, problem: String },
+    #[error("holdout set {} at {}: {problem}", repr(name), folder.display())]
+    HoldoutSet {
+        name: String,
+        folder: PathBuf,
+        problem: String,
+    },
+    /// A name that no config file can have.
+    #[error("repo id must be a lowercase slug, got {}", repr(.0))]
+    RepoId(String),
+    #[error("cannot find the home folder: {0}")]
+    NoUserHome(#[from] std::io::Error),
 }
 
-impl ConfigError {
-    /// Creates an error with `message`.
-    pub fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-        }
-    }
+/// The hStack home as the user named it: `--home`, else `HSTACK_HOME`, else `~/.hstack`.
+///
+/// A leading `~` is filled in. An `HSTACK_HOME` of only spaces counts as not set. Links stay, so
+/// [`resolve_home`] must follow before anything uses it.
+///
+/// # Errors
+///
+/// If it needs the user's home folder and the system does not know it.
+pub fn hstack_home(given: Option<&Path>) -> Result<PathBuf, ConfigError> {
+    let _ = given;
+    todo!()
 }
 
-impl fmt::Display for ConfigError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
-    }
+/// The hStack home without links, as every other module needs it. The folder may not exist yet.
+pub fn resolve_home(home: &Path) -> HstackHome {
+    HstackHome::new(crate::os::fs::resolve(home))
 }
-
-impl std::error::Error for ConfigError {}
-
-pub use holdout::{HoldoutSet, load_holdout_set};
-pub use repo::{
-    BudgetsConfig, DriversConfig, RepoConfig, SetupConfig, VerificationConfig, default_hstack_home,
-    load_repo_config, resolve_repo_config,
-};
-pub use spec::{
-    WorkItemSpec, github_issue_reference, load_spec_and_repo, load_work_item_spec,
-    parse_work_item_spec,
-};
-pub use values::ConfigInt;
