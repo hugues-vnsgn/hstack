@@ -261,7 +261,7 @@ def test_in_an_orca_pane_a_model_that_runs_through_omp_gets_a_terminal_of_its_ow
     assert "[an omp terminal](orca-pane-omp.md)" in sections(OMP)["Call a model through omp"]
     page = OMP_PANE.read_text(encoding="utf-8")
     assert "Never run it through `worker.py` here." in page
-    [launch] = re.findall(r'`(orca terminal create [^`]*)`', page)
+    [launch] = re.findall(r"`(orca terminal create [^`]*)`", page)
     # exec turns the end of omp into terminal_exited, and only omp's own flag caps the cost.
     parts = ("&& exec omp ", "--model <provider>/<id> ", "--thinking ", "--max-cost ")
     for part in (*parts, "--config '<rules>' ", "--approval-mode write "):
@@ -282,8 +282,16 @@ def test_the_rules_of_an_omp_terminal_are_those_that_worker_py_gives_its_own_omp
     rules.pop("skills")  # The terminal is the owner's own omp, so it keeps the owner's skills.
     # A person can type in a terminal, so what stands on the input line must be theirs.
     assert json.loads(shown) == {**rules, "composer": {"predictions": False}}
-    tools = [*worker.OMP_ACCESS["edit"][1], "bash"]
-    assert f"--no-tools --tools {','.join(tools)} '" in OMP_PANE.read_text(encoding="utf-8")
+    job = {"id": "job", "out_dir": str(tmp_path), "schema_path": "schema", "timeout_s": 60}
+    job |= {"access": "edit", "allow": ["git commit *"], "effort": "<effort>", "max_cost_usd": 1}
+    command, _ = worker.omp_command({**job, "model": "<provider>/<id>"}, "brief", "")
+    given = " ".join(command[1:]).replace(str(tmp_path / "job.omp.yml"), "'<rules>'")
+    page = OMP_PANE.read_text(encoding="utf-8")
+    [launch] = re.findall(r"exec omp (.*?) 'Read <brief>", page)
+    # What only a run without a screen needs: one answer as JSON, no session and a deadline.
+    headless = {"-p", "--mode json", "--output-schema schema", "--no-session", "--max-time 60"}
+    flags = r"--?[a-z][^ ]*(?: (?!-)[^ ]+)?"
+    assert set(re.findall(flags, launch)) == set(re.findall(flags, given)) - headless
 
 
 def test_every_lane_to_omp_keeps_claude_and_gemini_off_its_provider() -> None:
