@@ -94,12 +94,12 @@ impl DiffEntry {
     }
 }
 
-/// Reads what `git diff --name-status -z` prints.
+/// Reads what `git diff --name-status -z` prints. A trailing NUL is optional, and an unknown
+/// status letter is left to the gate rules.
 ///
 /// # Errors
 ///
-/// If it does not end with a NUL, and for a status that this does not know, such as an unmerged
-/// file.
+/// If a status is not ASCII or is empty, and if a record has fewer paths than its status needs.
 pub fn parse_name_status(output: &[u8]) -> Result<Vec<DiffEntry>, GitError> {
     let mut fields: Vec<&[u8]> = output.split(|byte| *byte == 0).collect();
     if fields.last().is_some_and(|field| field.is_empty()) {

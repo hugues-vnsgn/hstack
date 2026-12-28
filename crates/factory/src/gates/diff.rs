@@ -85,24 +85,26 @@ pub fn json_equal(left: &Value, right: &Value) -> bool {
     }
 }
 
-fn read_json_object(
+fn read_json_object<E>(
     side: Side,
     path: &RepoPath,
-    read_file: &impl Fn(Side, &RepoPath) -> Option<Vec<u8>>,
-) -> Option<Map<String, Value>> {
-    let bytes = read_file(side, path)?;
-    match crate::text::json::parse_unique(&bytes) {
+    read_file: &impl Fn(Side, &RepoPath) -> Result<Option<Vec<u8>>, E>,
+) -> Result<Option<Map<String, Value>>, E> {
+    let Some(bytes) = read_file(side, path)? else {
+        return Ok(None);
+    };
+    Ok(match crate::text::json::parse_unique(&bytes) {
         Ok(Value::Object(map)) => Some(map),
         _ => None,
-    }
+    })
 }
 
-fn package_json_violations(
+fn package_json_violations<E>(
     entry: &DiffEntry,
     keys: &[String],
     allowed_protected_paths: &[String],
-    read_file: &impl Fn(Side, &RepoPath) -> Option<Vec<u8>>,
-) -> Vec<DiffViolation> {
+    read_file: &impl Fn(Side, &RepoPath) -> Result<Option<Vec<u8>>, E>,
+) -> Result<Vec<DiffViolation>, E> {
     let rule = "protected_package_json_key";
     let kind = entry.status.chars().next().unwrap_or('\0');
     let mut violations = Vec::new();
@@ -113,12 +115,12 @@ fn package_json_violations(
         let in_base = path == &entry.path && kind != 'A' && kind != 'C';
         let in_head = Some(path) == entry.new_path.as_ref().or(Some(&entry.path)) && kind != 'D';
         let base_obj = if in_base {
-            read_json_object(Side::Base, path, read_file)
+            read_json_object(Side::Base, path, read_file)?
         } else {
             Some(Map::new())
         };
         let head_obj = if in_head {
-            read_json_object(Side::Head, path, read_file)
+            read_json_object(Side::Head, path, read_file)?
         } else {
             Some(Map::new())
         };
@@ -156,7 +158,7 @@ fn package_json_violations(
             }
         }
     }
-    violations
+    Ok(violations)
 }
 
 /// The rules of the Diff Gate over entries that a caller already has.
@@ -169,9 +171,33 @@ pub fn run_diff_gate_rules(
     allowed_protected_paths: &[String],
     read_file: impl Fn(Side, &RepoPath) -> Option<Vec<u8>>,
 ) -> DiffGateResult {
+    let result = run_diff_gate_rules_with(
+        entries,
+        base_sha,
+        head_sha,
+        verification,
+        setup,
+        allowed_protected_paths,
+        |side, path| Ok::<_, std::convert::Infallible>(read_file(side, path)),
+    );
+    match result {
+        Ok(value) => value,
+        Err(never) => match never {},
+    }
+}
+
+pub(super) fn run_diff_gate_rules_with<E>(
+    entries: &[DiffEntry],
+    base_sha: &str,
+    head_sha: &str,
+    verification: &VerificationConfig,
+    setup: &SetupConfig,
+    allowed_protected_paths: &[String],
+    read_file: impl Fn(Side, &RepoPath) -> Result<Option<Vec<u8>>, E>,
+) -> Result<DiffGateResult, E> {
     if entries.is_empty() {
         let detail = format!("{base_sha}..{head_sha} changes no files");
-        return DiffGateResult {
+        return Ok(DiffGateResult {
             changed_files: Vec::new(),
             violations: vec![DiffViolation {
                 path: String::new(),
@@ -179,7 +205,7 @@ pub fn run_diff_gate_rules(
                 rule: "empty_diff".to_owned(),
                 detail,
             }],
-        };
+        });
     }
     let mut changed_files = Vec::new();
     let mut seen = HashSet::new();
@@ -256,13 +282,13 @@ pub fn run_diff_gate_rules(
                 &verification.protected_package_json_keys,
                 allowed_protected_paths,
                 &read_file,
-            ));
+            )?);
         }
     }
-    DiffGateResult {
+    Ok(DiffGateResult {
         changed_files,
         violations,
-    }
+    })
 }
 
 #[cfg(test)]
@@ -306,5 +332,43 @@ mod tests {
         assert_eq!(violation.path, "package.json");
         assert_eq!(violation.rule, "protected_package_json_key");
         assert_eq!(violation.detail, "package.json key 'bin' changed");
+    }
+
+    #[test]
+    fn a_file_read_error_is_an_error_of_the_gate() {
+        let path = RepoPath::new(b"package.json".to_vec());
+        let entry = DiffEntry {
+            status: "M".to_owned(),
+            path,
+            new_path: None,
+        };
+        let verification = VerificationConfig {
+            tier1_commands: Vec::new(),
+            protected_paths: Vec::new(),
+            protected_existing_paths: Vec::new(),
+            protected_package_json_keys: vec!["scripts".to_owned()],
+            sandbox_allow: Vec::new(),
+            format_commands: Vec::new(),
+        };
+        let setup = SetupConfig {
+            deps_cache_dir: PathBuf::from("deps"),
+            lockfiles: Vec::new(),
+            install_commands: Vec::new(),
+            cache_dirs: Vec::new(),
+            env: EnvTemplates::default(),
+        };
+        let error = match run_diff_gate_rules_with(
+            &[entry],
+            "base",
+            "head",
+            &verification,
+            &setup,
+            &[],
+            |_, _| Err("git show failed"),
+        ) {
+            Ok(_) => panic!("a read error is returned"),
+            Err(error) => error,
+        };
+        assert_eq!(error, "git show failed");
     }
 }

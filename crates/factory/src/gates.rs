@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use crate::git::GitError;
+use crate::git::{GitError, Mirror};
 use crate::os::cage::{Cage, CageError, CheckCage, ReadyCage};
 use crate::os::fs::{FsError, resolve};
 use crate::os::process::{
@@ -25,6 +25,7 @@ use crate::types::{
 };
 
 mod diff;
+use diff::run_diff_gate_rules_with;
 mod failed;
 mod paths;
 mod tier1;
@@ -62,22 +63,30 @@ pub enum GateError {
 ///
 /// If Git cannot compare the two.
 pub fn run_diff_gate(
-    repo: &Path,
+    mirror: &Mirror,
     base: &CommitId,
     head: &CommitId,
     verification: &VerificationConfig,
     setup: &SetupConfig,
     allowed_protected_paths: &[String],
 ) -> Result<DiffGateResult, GateError> {
-    let _ = (
-        repo,
-        base,
-        head,
+    let entries = mirror.changes(base, head)?;
+    let result = run_diff_gate_rules_with(
+        &entries,
+        base.as_str(),
+        head.as_str(),
         verification,
         setup,
         allowed_protected_paths,
-    );
-    todo!("git from hStack's own PATH and with its own variables, as in 0.3.1")
+        |side, path| {
+            let commit = match side {
+                Side::Base => base,
+                Side::Head => head,
+            };
+            mirror.file(commit, path)
+        },
+    )?;
+    Ok(result)
 }
 
 /// A checkout with a cage around it, ready to run commands of the repo.
@@ -237,7 +246,7 @@ mod tests {
     use std::time::Instant;
 
     use super::*;
-    use crate::os::testing::{another_hstack, make_link};
+    use crate::os::testing::{another_hstack, ask_python, make_link, set_mode, write_program};
     use crate::types::{
         AttemptRole, BudgetsConfig, DriverName, DriversConfig, EffortLevel, Ended, HstackHome,
         RunId, SandboxAllow, TIER1_ENV_KEYS, TrustedAuthors, WorkerConfig,
@@ -700,5 +709,330 @@ mod tests {
             .expect("a result");
         assert_eq!(result.end, Ended::Exited(0));
         std::fs::write(output, result.stdout).expect("the probe writes");
+    }
+
+    fn git_command(folder: &Path, args: &[&str]) -> String {
+        let output = std::process::Command::new("git")
+            .current_dir(folder)
+            .args([
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.invalid",
+            ])
+            .args(args)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_AUTHOR_NAME", "Test")
+            .env("GIT_AUTHOR_EMAIL", "test@example.invalid")
+            .env("GIT_COMMITTER_NAME", "Test")
+            .env("GIT_COMMITTER_EMAIL", "test@example.invalid")
+            .output()
+            .expect("git starts");
+        assert!(
+            output.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8_lossy(&output.stdout).trim().to_owned()
+    }
+
+    fn init_work(folder: &Path) -> PathBuf {
+        std::fs::create_dir_all(folder).expect("a work folder");
+        git_command(folder, &["init", "-q", "-b", "main"]);
+        folder.to_owned()
+    }
+
+    fn commit_staged(work: &Path, message: &str, add_all: bool) -> CommitId {
+        if add_all {
+            git_command(work, &["add", "-A"]);
+        }
+        git_command(work, &["commit", "-q", "--no-verify", "-m", message]);
+        git_command(work, &["rev-parse", "HEAD"])
+            .parse()
+            .expect("a commit id")
+    }
+
+    fn mirror_for(work: &Path, home: &HstackHome, repo: &RepoConfig) -> Mirror {
+        let mirror_path = home.mirror(&repo.repo_id);
+        std::fs::create_dir_all(mirror_path.parent().expect("mirror parent"))
+            .expect("the mirror parent");
+        std::fs::create_dir_all(home.root()).expect("the home folder");
+        git_command(
+            home.root(),
+            &[
+                "clone",
+                "-q",
+                "--bare",
+                work.to_str().expect("a work path"),
+                mirror_path.to_str().expect("a mirror path"),
+            ],
+        );
+        Mirror::at(home, repo)
+    }
+
+    fn gate_configuration() -> (VerificationConfig, SetupConfig) {
+        let verification = VerificationConfig {
+            tier1_commands: Vec::new(),
+            protected_paths: vec!["tests/**".to_owned()],
+            protected_existing_paths: vec!["tests/**".to_owned()],
+            protected_package_json_keys: Vec::new(),
+            sandbox_allow: Vec::new(),
+            format_commands: Vec::new(),
+        };
+        let setup = SetupConfig {
+            deps_cache_dir: PathBuf::from("/deps"),
+            lockfiles: Vec::new(),
+            install_commands: Vec::new(),
+            cache_dirs: Vec::new(),
+            env: EnvTemplates::default(),
+        };
+        (verification, setup)
+    }
+
+    fn python_gate(
+        repo: &Path,
+        base: &CommitId,
+        head: &CommitId,
+        verification: &VerificationConfig,
+        setup: &SetupConfig,
+    ) -> serde_json::Value {
+        const SCRIPT: &str = r#"import json, os, sys
+os.environ["GIT_CONFIG_GLOBAL"] = "/dev/null"
+os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
+from pathlib import Path
+from factory.gates import run_diff_gate
+from factory.types import SetupConfig, VerificationConfig
+d = json.loads(sys.argv[1])
+r = run_diff_gate(Path(d["repo"]), d["base"], d["head"],
+    VerificationConfig((("true",),), tuple(d["protected_paths"]), tuple(d["protected_existing_paths"]), tuple(d["protected_package_json_keys"]), ()),
+    SetupConfig(Path("/deps"), tuple(d["lockfiles"]), ()),
+    tuple(d["allowed"]))
+print(json.dumps({"passed": r.passed, "changed_files": list(r.changed_files), "violations": [{"path": v.path, "status": v.status, "rule": v.rule, "detail": v.detail} for v in r.violations]}))
+"#;
+        ask_python(
+            SCRIPT,
+            &serde_json::json!({
+                "repo": repo.to_string_lossy(),
+                "base": base.as_str(),
+                "head": head.as_str(),
+                "protected_paths": verification.protected_paths,
+                "protected_existing_paths": verification.protected_existing_paths,
+                "protected_package_json_keys": verification.protected_package_json_keys,
+                "lockfiles": setup.lockfiles,
+                "allowed": [],
+            }),
+        )
+    }
+
+    fn gate_value(result: &DiffGateResult) -> serde_json::Value {
+        serde_json::json!({
+            "passed": result.passed(),
+            "changed_files": result
+                .changed_files
+                .iter()
+                .map(|path| path.to_text().into_owned())
+                .collect::<Vec<_>>(),
+            "violations": result
+                .violations
+                .iter()
+                .map(|item| serde_json::json!({
+                    "path": item.path,
+                    "status": item.status,
+                    "rule": item.rule,
+                    "detail": item.detail,
+                }))
+                .collect::<Vec<_>>(),
+        })
+    }
+
+    fn compare_with_python(
+        work: &Path,
+        base: CommitId,
+        head: CommitId,
+        home: &HstackHome,
+        repo: &RepoConfig,
+        verification: &VerificationConfig,
+        setup: &SetupConfig,
+    ) {
+        let mirror = mirror_for(work, home, repo);
+        let rust =
+            run_diff_gate(&mirror, &base, &head, verification, setup, &[]).expect("the Rust gate");
+        let python = python_gate(mirror.path(), &base, &head, verification, setup);
+        assert_eq!(gate_value(&rust), python);
+    }
+
+    #[test]
+    fn non_sha_revisions_are_rejected() {
+        let upper = "A".repeat(40);
+        for sha in ["HEAD", "--output=/tmp/x", "abc", upper.as_str()] {
+            let error = sha.parse::<CommitId>().expect_err("a non-sha is refused");
+            assert!(error.to_string().contains("sha"), "{sha}: {error}");
+        }
+    }
+
+    #[test]
+    fn planted_hooks_are_ignored() {
+        let folder = tempfile::tempdir().expect("a temp folder");
+        let toolchain = folder.path().join("toolchain");
+        std::fs::create_dir_all(&toolchain).expect("a toolchain");
+        let repo = repo(&toolchain, EnvTemplates::default(), 30);
+        let work = init_work(&folder.path().join("work"));
+        std::fs::write(
+            work.join("package.json"),
+            "{\"name\":\"app\",\"scripts\":{\"test\":\"x\"}}\n",
+        )
+        .expect("a package file");
+        let base = commit_staged(&work, "base", true);
+        std::fs::write(
+            work.join("package.json"),
+            "{\"name\":\"app\",\"description\":\"x\",\"scripts\":{\"test\":\"x\"}}\n",
+        )
+        .expect("a package file");
+        let head = commit_staged(&work, "head", true);
+        let home = HstackHome::new(folder.path().join("home"));
+        let mirror = mirror_for(&work, &home, &repo);
+        let hooks = mirror.path().join("hooks");
+        std::fs::create_dir_all(&hooks).expect("a hooks folder");
+        let marker = folder.path().join("hook-ran");
+        for name in [
+            "post-checkout",
+            "reference-transaction",
+            "post-index-change",
+            "pre-commit",
+        ] {
+            write_program(
+                &hooks.join(name),
+                &format!("#!/bin/sh\necho {name} >> '{}'\n", marker.display()),
+            );
+        }
+        git_command(
+            mirror.path(),
+            &[
+                "config",
+                "core.hooksPath",
+                hooks.to_str().expect("a hook path"),
+            ],
+        );
+        let log = folder.path().join("git-args");
+        write_program(
+            &toolchain.join("git"),
+            &format!(
+                "#!/bin/sh\nfor word in \"$@\"; do printf '%s\\n' \"$word\"; done >> '{}'\n\
+                 printf '%s\\n' --- >> '{}'\nexec /usr/bin/git \"$@\"\n",
+                log.display(),
+                log.display()
+            ),
+        );
+        let mirror = Mirror::at(&home, &repo);
+        let verification = VerificationConfig {
+            tier1_commands: Vec::new(),
+            protected_paths: Vec::new(),
+            protected_existing_paths: Vec::new(),
+            protected_package_json_keys: vec!["scripts".to_owned()],
+            sandbox_allow: Vec::new(),
+            format_commands: Vec::new(),
+        };
+        let setup = SetupConfig {
+            deps_cache_dir: PathBuf::from("/deps"),
+            lockfiles: Vec::new(),
+            install_commands: Vec::new(),
+            cache_dirs: Vec::new(),
+            env: EnvTemplates::default(),
+        };
+        let result =
+            run_diff_gate(&mirror, &base, &head, &verification, &setup, &[]).expect("the gate");
+        assert!(result.passed(), "{:?}", result.violations);
+        assert!(!marker.exists());
+        let calls = std::fs::read_to_string(&log).expect("the call log");
+        for call in calls.split("---\n").filter(|call| !call.is_empty()) {
+            let words: Vec<&str> = call.lines().collect();
+            let flag = words
+                .iter()
+                .position(|word| *word == "-c")
+                .expect("a -c option");
+            assert_eq!(words[flag + 1], "core.hooksPath=/dev/null", "{words:?}");
+            let command = words
+                .iter()
+                .position(|word| matches!(*word, "diff" | "show"))
+                .expect("a diff or show");
+            assert!(flag < command, "{words:?}");
+        }
+    }
+
+    #[test]
+    fn a_changed_file_mode_matches_python() {
+        let folder = tempfile::tempdir().expect("a temp folder");
+        let home = HstackHome::new(folder.path().join("home"));
+        let repo = repo(Path::new("/usr/bin"), EnvTemplates::default(), 30);
+        let work = init_work(&folder.path().join("work"));
+        let tests = work.join("tests");
+        std::fs::create_dir_all(&tests).expect("a tests folder");
+        let file = tests.join("a.test.ts");
+        std::fs::write(&file, "x\n").expect("a test file");
+        let base = commit_staged(&work, "base", true);
+        set_mode(&file, 0o755);
+        let head = commit_staged(&work, "mode", true);
+        let (verification, setup) = gate_configuration();
+        compare_with_python(&work, base, head, &home, &repo, &verification, &setup);
+    }
+
+    #[test]
+    fn a_file_that_becomes_a_link_matches_python() {
+        let folder = tempfile::tempdir().expect("a temp folder");
+        let home = HstackHome::new(folder.path().join("home"));
+        let repo = repo(Path::new("/usr/bin"), EnvTemplates::default(), 30);
+        let work = init_work(&folder.path().join("work"));
+        let tests = work.join("tests");
+        std::fs::create_dir_all(&tests).expect("a tests folder");
+        std::fs::create_dir_all(work.join("src")).expect("a src folder");
+        std::fs::write(work.join("src/a.ts"), "x\n").expect("a source file");
+        let link = tests.join("link.test.ts");
+        std::fs::write(&link, "../src/a.ts").expect("a regular file");
+        let base = commit_staged(&work, "base", true);
+        std::fs::remove_file(&link).expect("the old file");
+        make_link(Path::new("../src/a.ts"), &link);
+        let head = commit_staged(&work, "link", true);
+        let (verification, setup) = gate_configuration();
+        compare_with_python(&work, base, head, &home, &repo, &verification, &setup);
+    }
+
+    #[test]
+    fn a_changed_submodule_matches_python() {
+        let folder = tempfile::tempdir().expect("a temp folder");
+        let home = HstackHome::new(folder.path().join("home"));
+        let repo = repo(Path::new("/usr/bin"), EnvTemplates::default(), 30);
+        let library = init_work(&folder.path().join("library"));
+        std::fs::write(library.join("lib.txt"), "one\n").expect("a library file");
+        let first: CommitId = commit_staged(&library, "one", true);
+        std::fs::write(library.join("lib.txt"), "two\n").expect("a library file");
+        let second: CommitId = commit_staged(&library, "two", true);
+        let work = init_work(&folder.path().join("work"));
+        std::fs::create_dir_all(work.join("src")).expect("a src folder");
+        std::fs::write(work.join("src/a.ts"), "x\n").expect("a source file");
+        git_command(&work, &["add", "-A"]);
+        git_command(
+            &work,
+            &[
+                "update-index",
+                "--add",
+                "--cacheinfo",
+                &format!("160000,{first},lib"),
+            ],
+        );
+        let base = commit_staged(&work, "base", false);
+        git_command(
+            &work,
+            &[
+                "update-index",
+                "--cacheinfo",
+                &format!("160000,{second},lib"),
+            ],
+        );
+        let head = commit_staged(&work, "submodule", false);
+        let (verification, setup) = gate_configuration();
+        compare_with_python(&work, base, head, &home, &repo, &verification, &setup);
     }
 }
