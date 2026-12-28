@@ -1,10 +1,11 @@
 # hStack
 
-hStack ships two parts from this repository. `factory/` is the AI Software Factory Control
-Plane, a stdlib-only Python package that releases as `factory-v*`. `plugin/` holds the
-hStack skills, which release as `v*`. `tests/` covers the factory and the skills'
-references to `hstack` commands. Branch `legacy/0.5` is frozen history and takes no new
-commits. This file holds only what the checks cannot enforce.
+hStack ships two parts from this repository, in one release, `v*`. `crates/factory` is the
+AI Software Factory Control Plane, the Rust program `hstack`, and `crates/scenarios` judges
+it from outside. `plugin/` holds the hStack skills. `tests/` covers the skills, the scripts
+and the old Python factory. That one is in `factory/`, takes no changes, and goes away in the
+next pull request. Branch `legacy/0.5` is frozen history and takes no new commits. This file
+holds only what the checks cannot enforce.
 
 ## Checks
 
@@ -36,12 +37,13 @@ On a mismatch or refusal, stop and tell the owner.
 
 Pushing, opening a PR, merging and releasing each need the owner's go-ahead for the
 current task. An operator's autopilot grant is that go-ahead for the run's PRs, within
-the playbook's gates. A merge of a PR that touches `factory/`, `tests/`, `.github/` or
-`plugin/` needs the owner's go-ahead for that task. For such a merge, an autopilot grant
-counts only for the task it names, and a grant for a whole run does not cover it.
+the playbook's gates. A merge of a PR that touches `crates/`, `factory/`, `tests/`,
+`.github/` or `plugin/` needs the owner's go-ahead for that task. For such a merge, an
+autopilot grant counts only for the task it names, and a grant for a whole run does not
+cover it.
 
-Run every skills release live in Claude Code, Google Antigravity, Orca and omp before you
-publish it.
+Run the skills of every release live in Claude Code, Google Antigravity, Orca and omp before
+you publish it.
 
-Before a skills release, check pstack for updates as [PSTACK.md](PSTACK.md) says. After a
-release, delete that line's older notes from `docs/`. The GitHub release keeps them.
+Before a release, check pstack for updates as [PSTACK.md](PSTACK.md) says. After a release,
+delete the older notes from `docs/`. The GitHub release keeps them.
