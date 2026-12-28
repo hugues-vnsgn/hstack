@@ -269,10 +269,10 @@ fn compile_segment(segment: &[u32], out: &mut Vec<Token>) {
     }
 }
 
-fn compile_pattern(tokens: &[u32]) -> (usize, Vec<Token>) {
+fn compile_pattern(tokens: &[u32]) -> Vec<Token> {
     let root = root_len(tokens);
     let segments = body_segments(tokens);
-    let mut out = Vec::new();
+    let mut out = vec![Token::Slash; root];
     for (index, segment) in segments.iter().enumerate() {
         let last = index + 1 == segments.len();
         if *segment == [STAR] {
@@ -296,7 +296,7 @@ fn compile_pattern(tokens: &[u32]) -> (usize, Vec<Token>) {
             }
         }
     }
-    (root, out)
+    out
 }
 
 fn class_has(token: &Token, code: u32) -> bool {
@@ -393,13 +393,8 @@ pub(crate) fn full_match_bytes(path: &[u8], pattern: &str, lower: bool) -> bool 
         path_tokens = lower_tokens(&path_tokens);
         pattern_tokens = lower_tokens(&pattern_tokens);
     }
-    let path_root = &path_tokens[..root_len(&path_tokens)];
-    let (pattern_root_len, compiled) = compile_pattern(&pattern_tokens);
-    if path_root != &pattern_tokens[..pattern_root_len] {
-        return false;
-    }
-    let path_body = &path_tokens[root_len(&path_tokens)..];
-    match_tokens(path_body, &compiled)
+    let compiled = compile_pattern(&pattern_tokens);
+    match_tokens(&path_tokens, &compiled)
 }
 
 fn segment_match(path: &[u32], pattern: &[u32]) -> bool {
@@ -468,4 +463,32 @@ pub fn is_package_json(path: &crate::types::RepoPath) -> bool {
 
 pub fn is_package_json_str(path: &str) -> bool {
     is_package_json(&crate::types::RepoPath::new(path.as_bytes().to_vec()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn globstar_alone_matches_absolute_and_root_paths() {
+        for pattern in ["**", "**/", "**//", "**/**"] {
+            for path in ["/a", "/", "//", "/a/b", "a", "a/b", ""] {
+                assert!(
+                    full_match_bytes(path.as_bytes(), pattern, false),
+                    "{path:?} matches {pattern:?}"
+                );
+            }
+        }
+        for path in ["/", "//", "/a", "//a", "/a/b"] {
+            assert!(full_match_bytes(path.as_bytes(), "/**", false));
+        }
+        assert!(!full_match_bytes(b"a", "/**", false));
+        assert!(full_match_bytes(b"//", "//**", false));
+        assert!(full_match_bytes(b"//a", "//**", false));
+        assert!(!full_match_bytes(b"/a", "//**", false));
+        assert!(!full_match_bytes(b"/a", "**/a", false));
+        assert!(full_match_bytes(b"//a", "**/a", false));
+        assert!(full_match_bytes(b"/a", "/**/*", false));
+        assert!(!full_match_bytes(b"//a", "/**/*", false));
+    }
 }
