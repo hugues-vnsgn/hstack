@@ -169,3 +169,22 @@ fn delete(folder: &std::path::Path, name: &[u8]) {
     shell.stdin.take().unwrap().write_all(&script).unwrap();
     assert!(shell.wait().is_ok());
 }
+
+/// What a repo opens for its checks stays closed for its formatter, whose result is published.
+#[test]
+fn a_formatter_gets_none_of_what_the_checks_may_do() {
+    let Some(rig) = Rig::new() else { return };
+    let leave = ": > /private/tmp/hstack-rig-$$ && rm /private/tmp/hstack-rig-$$";
+    rig.configure(&Repo {
+        tier1: vec![argv(&["sh", "-c", &format!("{leave} && sh check.sh")])],
+        sandbox_allow: &["private_tmp_write"],
+        ..with_formatter(&format!(
+            "if {leave}; then echo open >> src/app.txt; fi; true"
+        ))
+    });
+    let run = rig.run(&Builder::new().edits(edit(&[GOOD])), &Verifier::passes());
+    assert_eq!(run.state, RunState::Verified, "{:?}", run.block_reason);
+    let format = rig.details(&run, GateName::Format);
+    assert_eq!(format[0]["passed"], true);
+    assert_eq!(format[0]["files"], json!([]));
+}

@@ -4,6 +4,7 @@
 //! a blocked state, exits 1. A wrong command line exits 2, and a signal gives the exit code that a
 //! shell expects.
 
+use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -159,11 +160,16 @@ pub fn main() -> ExitCode {
         Err(error) => match Stopped::cause_of(&error) {
             Some(Stopped(signal)) => ExitCode::from(signal.exit_code()),
             None => {
-                eprintln!("hstack: {}", redact_secrets(&error.to_string()));
+                say(&redact_secrets(&error.to_string()));
                 ExitCode::FAILURE
             }
         },
     }
+}
+
+/// Tells the user on stderr. A run goes on if nobody reads it any more.
+fn say(message: &str) {
+    let _ = writeln!(std::io::stderr(), "hstack: {message}");
 }
 
 /// Prints what other modules log, such as an upgrade of the ledger, as `hstack: <message>`.
@@ -177,7 +183,7 @@ fn show_notices() {
 
         fn log(&self, record: &log::Record<'_>) {
             if self.enabled(record.metadata()) {
-                eprintln!("hstack: {}", record.args());
+                say(&record.args().to_string());
             }
         }
 
@@ -218,7 +224,6 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
         }
         Command::Publish { run_id: _, sha: _ } => todo!("engine::publish_verified_run"),
         Command::Doctor { repo } => {
-            use std::io::Write as _;
             let home = resolve_home(&home);
             let report = crate::engine::run_doctor(&home, repo.as_ref())?;
             let mut out = std::io::stdout().lock();
@@ -265,7 +270,6 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
                 issue_number,
                 refresh,
             )?;
-            use std::io::Write as _;
             writeln!(std::io::stdout().lock(), "{}", path.display())?;
             Ok(ExitCode::SUCCESS)
         }
@@ -285,7 +289,6 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
             name,
             base_branch,
         } => {
-            use std::io::Write as _;
             let home = resolve_home(&home);
             let check =
                 crate::engine::check_holdout(&home, &repo_id, &name, base_branch.as_deref())?;

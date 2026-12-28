@@ -167,6 +167,10 @@ fn results() -> Vec<(char, Value)> {
             let result = with(&base, "commands", commands);
             found.push((commit, with(&result, "allowed_failures", failures)));
         }
+        for said in ["red", "still red"] {
+            let failures = json!([{"command": "lint", "output_tail": said}]);
+            found.push((commit, with(&base, "allowed_failures", failures)));
+        }
         found.push((commit, with(&base, "allowed_failures", json!([]))));
         found.push((commit, with(&base, "allowed_failures", json!([7]))));
         found.push((commit, base));
@@ -254,6 +258,11 @@ fn cases() -> Vec<(Vec<EventRecord>, Option<CommitId>)> {
         let mut other_kind = gate(result);
         other_kind.kind = EventKind::SafeOutputDone;
         cases.push((vec![other_kind], Some(sha('b'))));
+    }
+    // Of two results of the same gate that differ in one thing, the later one counts.
+    for pair in results.windows(2) {
+        let events: Vec<EventRecord> = pair.iter().map(gate).collect();
+        cases.push((events, Some(sha('b'))));
     }
     let begun = Some(RunState::BaselineChecking);
     let beginnings = beginnings();

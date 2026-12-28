@@ -92,3 +92,19 @@ fn a_run_takes_its_home_before_and_after_the_command_and_knows_the_folder_of_the
         assert!(!user.join("~").exists());
     }
 }
+
+#[test]
+fn a_message_that_nobody_can_read_does_not_change_the_exit_code() {
+    let (_folder, user) = user();
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let done = Command::new(env!("CARGO_BIN_EXE_hstack"))
+        .args(["run", "missing.md"])
+        .current_dir(&user)
+        .env("HOME", &user)
+        .env_remove("HSTACK_HOME")
+        .stderr(writer)
+        .status()
+        .unwrap();
+    assert_eq!(done.code(), Some(1));
+}

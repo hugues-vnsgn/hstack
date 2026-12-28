@@ -319,3 +319,14 @@ fn a_set_whose_test_the_base_already_has_fails_its_own_check() {
     let detail = rig.details(&run, GateName::HoldoutReference).remove(0);
     assert_eq!(detail["summary"], "base: red\nreference: red");
 }
+
+#[test]
+fn a_set_has_the_dependencies_of_the_repo() {
+    let Some(rig) = Rig::new() else { return };
+    make_set(&rig, &[]);
+    let check = format!("test -f node_modules/dep/index.txt && sh {HIDDEN}");
+    let commands = json!([["sh", "-c", check]]);
+    let manifest = format!("files = [\"{HIDDEN}\"]\ncommands = {commands}\n");
+    write(&folder(&rig), "holdout.toml", manifest);
+    passes(&rig);
+}

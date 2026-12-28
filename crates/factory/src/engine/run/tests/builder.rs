@@ -3,7 +3,9 @@ use crate::engine::EngineError;
 use crate::engine::run::tests::rig::{APP, BAD, GOOD, Item, Rig};
 use crate::engine::run::tests::workers::{Builder, Verifier, edit};
 use crate::git::testing::{git, write};
-use crate::types::{AttemptStatus, BuilderEnd, EndStatus, GateName, RunState};
+use crate::types::{
+    AttemptOutcome, AttemptStatus, BuilderEnd, EndStatus, GateName, RunState, Timestamp,
+};
 
 #[test]
 fn a_stopped_builder_is_never_committed() {
@@ -301,4 +303,45 @@ fn a_clone_that_a_killed_hstack_made_is_used_again() {
     });
     let resumed = rig.resume(&run.run_id, &builder, &Verifier::passes());
     assert_eq!(resumed.unwrap().state, RunState::Verified);
+}
+
+/// The names of the files come from a builder, and the reason is shown on a terminal.
+#[test]
+fn no_control_character_of_a_file_name_is_kept_with_the_saved_edits() {
+    let Some(rig) = Rig::new() else { return };
+    let odd = ("config/\u{1b}[2J.yml", "level: 9\n");
+    let stopped = edit(&[GOOD, odd]).ends(BuilderEnd::QuotaExhausted);
+    let blocked = rig.run(&Builder::new().edits(stopped), &Verifier::new());
+    let builder = Builder::new().edits(edit(&[GOOD]));
+    let run = rig
+        .resume(&blocked.run_id, &builder, &Verifier::passes())
+        .unwrap();
+    let details = rig.details(&run, GateName::UnfinishedWork);
+    let summary = details[1]["summary"].as_str().unwrap();
+    assert!(summary.contains("config/"), "{summary}");
+    assert!(!summary.contains(char::is_control), "{summary:?}");
+}
+
+/// The next step would work beside an attempt that still seems to run.
+#[test]
+fn a_run_stops_if_the_end_of_an_attempt_is_not_on_record() {
+    let Some(rig) = Rig::new() else { return };
+    let builder = Builder::new().acts(|request| {
+        let run = rig.last_run();
+        let outcome = AttemptOutcome {
+            status: EndStatus::Failed,
+            verdict: None,
+            cost_usd: None,
+            duration_s: None,
+            finished_at: Timestamp::now(),
+        };
+        let attempt = &rig.attempts(&run)[0];
+        rig.ledger()
+            .finish_attempt(&run.run_id, attempt.attempt_id, None, outcome)
+            .unwrap();
+        Ok(edit(&[GOOD]).make(request))
+    });
+    let ended = rig.try_run(&Item::default(), &builder, &Verifier::new());
+    assert!(ended.unwrap_err().to_string().contains("already finished"));
+    assert_eq!(rig.last_run().state, RunState::Executing);
 }

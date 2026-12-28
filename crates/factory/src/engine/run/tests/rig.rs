@@ -64,6 +64,7 @@ pub(super) struct Repo {
     pub(super) setup: &'static str,
     pub(super) tier1: Vec<Vec<String>>,
     pub(super) format: Vec<Vec<String>>,
+    pub(super) sandbox_allow: &'static [&'static str],
 }
 
 impl Default for Repo {
@@ -77,6 +78,7 @@ impl Default for Repo {
             setup: "",
             tier1: vec![argv(&["sh", "check.sh"])],
             format: Vec::new(),
+            sandbox_allow: &[],
         }
     }
 }
@@ -249,7 +251,7 @@ format_commands = {format}
 protected_paths = ["config/**"]
 protected_existing_paths = ["tests/**"]
 protected_package_json_keys = ["scripts"]
-sandbox_allow = []
+sandbox_allow = {sandbox_allow}
 "#,
             repo.builder.0,
             repo.builder.1,
@@ -265,6 +267,7 @@ sandbox_allow = []
             setup = repo.setup,
             tier1 = json!(repo.tier1),
             format = json!(repo.format),
+            sandbox_allow = json!(repo.sandbox_allow),
         );
         write(self.home.root(), "repos/widgets.toml", config);
     }
