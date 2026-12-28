@@ -21,7 +21,7 @@ use rustix::process::getuid;
 use crate::os::cage::{
     Access, Cage, CageError, CheckCage, Login, Probe, ReadyCage, WorkerCage, check_path,
 };
-use crate::os::fs::{FsError, resolve, write_atomic};
+use crate::os::fs::{FsError, resolve, temporary_folder, write_atomic};
 use crate::os::process::{
     Command, Env, Exit, ProcessError, SystemTools, ask_system, run_caged, search_path,
 };
@@ -459,9 +459,10 @@ fn check_cage(
     start: impl Fn(&Command<'_>, &ReadyCage) -> Result<Exit, ProcessError>,
 ) -> Result<(), String> {
     let shown = |error: &dyn std::error::Error| error.to_string();
+    let system = temporary_folder().ok_or("no usable temporary folder")?;
     let folder = tempfile::Builder::new()
         .prefix("hstack-doctor-sb-")
-        .tempdir()
+        .tempdir_in(system)
         .map_err(|error| shown(&error))?;
     let root = resolve(folder.path());
     let [home, checkout, tmp] = ["home", "tier1", "tmp"].map(|name| root.join(name));

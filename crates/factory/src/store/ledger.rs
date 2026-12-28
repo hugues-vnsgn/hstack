@@ -2,12 +2,13 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, Params, Transaction, TransactionBehavior, params};
 use serde_json::{Value, json};
 
-use crate::os::fs::{FsError, write_atomic};
+use crate::os::fs::{FsError, temporary_folder, write_atomic};
 use crate::store::json_import::{JsonRun, read_runs};
 use crate::store::{Fault, StoreError, file, rows};
 use crate::text::json::{dump, dump_pretty, python_text};
@@ -650,12 +651,15 @@ impl Ledger {
         };
         let mut folder = tempfile::Builder::new();
         folder.prefix(".ledger-check-");
-        let folder = if home.is_dir() {
-            folder.tempdir_in(home)
+        let place = if home.is_dir() {
+            Some(home.to_owned())
         } else {
-            folder.tempdir()
+            temporary_folder()
         };
-        let folder = folder.map_err(failed)?;
+        let folder = place
+            .ok_or_else(|| ErrorKind::NotFound.into())
+            .and_then(|place| folder.tempdir_in(place))
+            .map_err(failed)?;
         let probe = Self::new(HstackHome::new(folder.path().to_owned()));
         probe.make_sure_it_exists()?;
         let found = probe.read(modes)?;

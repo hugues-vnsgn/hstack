@@ -168,12 +168,13 @@ fn doctor_command_exits_zero_when_healthy_and_one_when_failing() {
 #[test]
 fn a_temporary_folder_that_is_gone_stops_nothing() {
     let (_folder, root, home, user) = site();
-    for named in [root.join("gone"), PathBuf::new()] {
+    let gone = root.join("gone");
+    for (named, home) in [(&gone, &home), (&PathBuf::new(), &home), (&gone, &gone)] {
         let done = Command::new(env!("CARGO_BIN_EXE_hstack"))
             .args(["doctor", "--home", &home.to_string_lossy()])
             .current_dir(&root)
             .env("HOME", &user)
-            .env("TMPDIR", &named)
+            .env("TMPDIR", named)
             .env_remove("TEMP")
             .env_remove("TMP")
             .env_remove("HSTACK_HOME")
@@ -181,6 +182,12 @@ fn a_temporary_folder_that_is_gone_stops_nothing() {
             .unwrap();
         assert_eq!(String::from_utf8(done.stderr).unwrap(), "", "{named:?}");
         let said = String::from_utf8(done.stdout).unwrap();
-        assert!(said.contains("PASS  agy_quota:"), "{said}");
+        assert!(said.contains("PASS  sqlite_ledger"), "{said}");
+        let is_caged = said.contains("PASS  sandbox_exec");
+        assert_eq!(is_caged, hstack_factory::os::cage::IS_SUPPORTED, "{said}");
+        // A home that is not there has no config, so nothing names the tools of this test.
+        if home != &gone {
+            assert!(said.contains("PASS  agy_quota:"), "{said}");
+        }
     }
 }
