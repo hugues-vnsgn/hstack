@@ -144,7 +144,8 @@ class Posting:
                 return
             left = self.report.intent_at + SETTLE_S - time.time()
             if not self.report.certain and left > 0:
-                raise TooEarly(f"{write.name} may still arrive from the run before. Run post again in {left:.0f} seconds")
+                raise TooEarly(f"{write.name} may still arrive from the run before. Run post again in "
+                               f"{left:.0f} seconds")
 
         def attempt() -> dict:
             write.check()

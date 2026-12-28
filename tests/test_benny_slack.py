@@ -344,6 +344,25 @@ def test_a_first_message_from_a_form_is_a_report(desk: Desk) -> None:
     assert "\nRemoving the last item breaks the page.\n" in seen["brief"]
 
 
+def test_half_an_emoji_in_a_message_stops_nothing(desk: Desk) -> None:
+    desk.slack.messages[0]["text"] = "It breaks \ud83d here."
+    desk.judge()
+    assert desk.post().code == 0
+    assert "It breaks ? here." in desk.issues()[0]["body"]
+
+
+def test_a_thread_too_long_to_read_is_not_judged(desk: Desk) -> None:
+    for number in range(4):
+        desk.slack.say(f"Me too {number}", user="UOTHER")
+    desk.slack.page = 1
+    desk.constants = {"benny_slack.PAGES": 4}
+    done = desk.run("triage", "--permalink", LINK)
+    assert done.code == 1 and "The thread has more than" in done.err
+    assert desk.seen() == []
+    desk.constants = {"benny_slack.PAGES": 5}
+    desk.judge()
+
+
 # Gate 1. A process that dies anywhere
 
 

@@ -235,7 +235,8 @@ def read_text(message: dict) -> str:
     text = text.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
     files = [f"[Attachment that you cannot open: {file.get('mimetype') or 'unknown type'}, "
              f"{' '.join((file.get('name') or 'no name').split())}]" for file in message.get("files") or ()]
-    return "\n".join(filter(None, (text, *files)))
+    # JSON can hold half of a surrogate pair, which no file takes.
+    return "\n".join(filter(None, (text, *files))).encode("utf-8", "replace").decode()
 
 
 def read_report(slack: Slack, thread: Thread) -> str:
