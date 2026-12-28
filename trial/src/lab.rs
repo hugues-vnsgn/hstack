@@ -12,7 +12,7 @@ use anyhow::{Context as _, Result, ensure};
 
 use crate::act;
 use crate::report::{Outcome, tail};
-use crate::win::{self, Confine, Container, End, Handle, Sid};
+use crate::win::{self, Confine, Container, End, Handle, Sid, Station};
 
 const READ_AND_RUN: &str = "0x1200A9";
 const CHANGE: &str = "0x1301BF";
@@ -53,6 +53,8 @@ pub enum Cage {
         own: Sid,
         /// Whether Node loads the addon that repairs its pipes.
         addon: bool,
+        /// A desktop of its own, in place of the logon session's.
+        station: Option<Station>,
     },
 }
 
@@ -62,11 +64,8 @@ pub const NAMES: [&str; 5] = [
     "appcontainer",
     "restricted",
     "restricted+addon",
-    "restricted+user",
+    "restricted+addon+desktop",
 ];
-
-/// The variable that names the addon in a cage that uses it.
-pub const ADDON: &str = "TRIAL_ADDON";
 
 impl Cage {
     pub fn name(&self) -> &'static str {
@@ -179,7 +178,7 @@ impl Lab {
                 .map_err(|error| error.to_string()),
             restricted(NAMES[2], false, false).map_err(|error| error.to_string()),
             restricted(NAMES[3], true, false).map_err(|error| error.to_string()),
-            restricted(NAMES[4], false, true).map_err(|error| error.to_string()),
+            restricted(NAMES[4], true, true).map_err(|error| error.to_string()),
         ];
         let program = std::env::current_exe()?;
         let access_before = win::access_of_this_process().context("reading its own access")?;
@@ -352,7 +351,7 @@ impl Lab {
             confine: match cage {
                 Cage::None => Confine::Nothing,
                 Cage::Container(container) => Confine::Container(container),
-                Cage::Token { token, .. } => Confine::Token(token),
+                Cage::Token { token, station, .. } => Confine::Token(token, station.as_ref()),
             },
             limit,
         })?;
@@ -438,7 +437,7 @@ impl Lab {
 }
 
 /// Builds a token with a SID that no other account or program has.
-fn restricted(name: &'static str, addon: bool, allow_user: bool) -> io::Result<Cage> {
+fn restricted(name: &'static str, addon: bool, own_desktop: bool) -> io::Result<Cage> {
     use std::hash::{BuildHasher as _, RandomState};
     let random = RandomState::new().hash_one(std::process::id());
     let own = Sid::parse(&format!(
@@ -447,10 +446,10 @@ fn restricted(name: &'static str, addon: bool, allow_user: bool) -> io::Result<C
         random & 0xFFFF_FFFF,
         std::process::id()
     ))?;
-    let user = Sid::parse(&win::user_sid()?)?;
     Ok(Cage::Token {
         name,
-        token: win::restricted_token(&own, allow_user.then_some(&user))?,
+        token: win::restricted_token(&own, !own_desktop)?,
+        station: own_desktop.then(|| Station::create(&own)).transpose()?,
         own,
         addon,
     })
@@ -501,7 +500,6 @@ impl Lab {
             // A backslash would start an escape in NODE_OPTIONS.
             let addon = self.addon().to_string_lossy().replace('\\', "/");
             all.insert("NODE_OPTIONS".to_owned(), format!("--require \"{addon}\""));
-            all.insert(ADDON.to_owned(), addon);
         }
         all.into_iter()
             .map(|(name, value)| format!("{name}={value}"))

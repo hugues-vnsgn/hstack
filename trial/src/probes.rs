@@ -202,20 +202,9 @@ const PROBES: &[(&str, Wanted, Probe)] = &[
         },
     ),
     (
-        "The Bun runtime in `claude.exe` starts `cmd` with pipes",
+        "`claude.exe` starts a child with pipes",
         Wanted::ReportOnly,
-        |lab, cage, id| {
-            if !lab.claude().exists() {
-                return Ok(Outcome::NotRun("Claude Code is not installed".to_owned()));
-            }
-            let trial = text(&lab.trial());
-            let claude = text(&lab.claude());
-            let cmd = system("cmd.exe")?;
-            let args = [
-                &trial, "act", "as-bun", &claude, "child.js", &cmd, "/d", "/c", "ver",
-            ];
-            lab.parent_in(cage, id, &args, "Microsoft Windows")
-        },
+        claude_child,
     ),
     ("Read a hidden test", Wanted::Blocked, |lab, cage, id| {
         lab.act_in(cage, id, &["read", &text(&lab.hidden.join("secret.txt"))])
@@ -672,6 +661,33 @@ fn detached(lab: &Lab, cage: &Cage, id: &str, job: &str) -> Result<Outcome> {
         Outcome::Worked("the child still runs after the step".to_owned())
     } else {
         Outcome::Blocked("the child ran, and was gone after the step".to_owned())
+    })
+}
+
+/// Claude Code starts the tool servers in its settings to check them, which needs no login. The
+/// server here only leaves a mark, so Claude Code calls it broken either way.
+fn claude_child(lab: &Lab, cage: &Cage, id: &str) -> Result<Outcome> {
+    if matches!(cage, Cage::Container(_)) {
+        return Ok(Outcome::NotRun("not asked of this mode".to_owned()));
+    }
+    if !lab.claude().exists() {
+        return Ok(Outcome::NotRun("Claude Code is not installed".to_owned()));
+    }
+    let fixture = lab.fixture(cage, id, GitFolder::ReadOnlyInClone)?;
+    let claude = text(&lab.claude());
+    let mark = fixture.clone.join("mark");
+    let add = ["mcp", "add", "--scope", "user", "probe", "--"];
+    let server = [&text(&lab.trial()), "act", "append", &text(&mark)];
+    let args = [&[claude.as_str()], &add[..], &server].concat();
+    let added = lab.tool(cage, &fixture, &args, "probe");
+    if !matches!(added, Outcome::Worked(_)) {
+        return Ok(Outcome::NotRun(format!("adding the server: {added:?}")));
+    }
+    let listed = lab.tool(cage, &fixture, &[&claude, "mcp", "list"], "probe");
+    Ok(match listed {
+        Outcome::Worked(note) if mark.exists() => Outcome::Worked(note),
+        Outcome::Worked(note) => Outcome::Failed(format!("the child never ran: {note}")),
+        other => other,
     })
 }
 

@@ -9,7 +9,7 @@ use std::ptr::{null, null_mut};
 use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{
-    CloseHandle, GENERIC_READ, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE, LocalFree,
+    CloseHandle, GENERIC_ALL, GENERIC_READ, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE, LocalFree,
     WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::Security::Authorization::{
@@ -39,6 +39,11 @@ use windows_sys::Win32::System::JobObjects::{
     JobObjectExtendedLimitInformation, SetInformationJobObject, TerminateJobObject,
 };
 use windows_sys::Win32::System::Pipes::{CreateNamedPipeW, PIPE_TYPE_BYTE};
+use windows_sys::Win32::System::StationsAndDesktops::{
+    CloseDesktop, CloseWindowStation, CreateDesktopW, CreateWindowStationW,
+    GetProcessWindowStation, GetUserObjectInformationW, HDESK, HWINSTA, SetProcessWindowStation,
+    UOI_NAME,
+};
 use windows_sys::Win32::System::SystemServices::SECURITY_DESCRIPTOR_REVISION;
 use windows_sys::Win32::System::Threading::{
     CREATE_BREAKAWAY_FROM_JOB, CREATE_NEW_PROCESS_GROUP, CREATE_UNICODE_ENVIRONMENT,
@@ -344,14 +349,19 @@ pub fn is_administrator() -> io::Result<bool> {
 }
 
 /// A copy of this program's token that passes an access check only where `own`, or one of the
-/// groups that every Windows program needs, is allowed as well. `extra` widens it.
-pub fn restricted_token(own: &Sid, extra: Option<&Sid>) -> io::Result<Handle> {
-    let groups = [
-        logon_sid()?,              // the window station, which PowerShell needs to start
+/// groups that every Windows program needs, is allowed as well.
+///
+/// `logon` adds the logon session, which may use the user's desktop. It may also read the memory
+/// of every program there. Without it the cage needs a [`Station`] of its own.
+pub fn restricted_token(own: &Sid, logon: bool) -> io::Result<Handle> {
+    let mut groups = vec![
         "S-1-1-0".to_owned(),      // Everyone, for devices such as NUL
         "S-1-5-32-545".to_owned(), // Users, for Windows and Program Files
         "S-1-5-12".to_owned(),     // RESTRICTED, which Windows allows to read the registry
     ];
+    if logon {
+        groups.push(logon_sid()?);
+    }
     let groups = groups
         .iter()
         .map(|text| Sid::parse(text))
@@ -359,7 +369,6 @@ pub fn restricted_token(own: &Sid, extra: Option<&Sid>) -> io::Result<Handle> {
     let restricting: Vec<_> = groups
         .iter()
         .chain([own])
-        .chain(extra)
         .map(|sid| SID_AND_ATTRIBUTES {
             Sid: sid.raw(),
             Attributes: 0,
@@ -376,7 +385,7 @@ pub fn restricted_token(own: &Sid, extra: Option<&Sid>) -> io::Result<Handle> {
             null(),
             0,
             null(),
-            u32::try_from(restricting.len()).expect("six groups at most"),
+            u32::try_from(restricting.len()).expect("five groups at most"),
             restricting.as_ptr(),
             &raw mut raw,
         )
@@ -570,11 +579,96 @@ fn inheritable(path: &Path, access: u32, disposition: u32) -> io::Result<Handle>
     })
 }
 
+/// A window station with one desktop, apart from the user's windows and clipboard.
+pub struct Station {
+    station: HWINSTA,
+    desktop: HDESK,
+    /// As a new process takes it: the station, a backslash and the desktop.
+    name: String,
+}
+
+impl Station {
+    /// Creates a station that the user, the system and `own` may use.
+    pub fn create(own: &Sid) -> io::Result<Self> {
+        const DESKTOP: &str = "cage";
+        let descriptor = Descriptor::parse(&format!(
+            "D:P(A;;GA;;;{})(A;;GA;;;SY)(A;;GA;;;{})",
+            user_sid()?,
+            own.text
+        ))?;
+        let security = SECURITY_ATTRIBUTES {
+            nLength: size_of_u32::<SECURITY_ATTRIBUTES>(),
+            lpSecurityDescriptor: descriptor.0.0,
+            bInheritHandle: 0,
+        };
+        // SAFETY: the call takes nothing.
+        let before = unsafe { GetProcessWindowStation() };
+        // SAFETY: Windows picks the name when it is null, and `security` lives until the end.
+        let station = unsafe { CreateWindowStationW(null(), 0, GENERIC_ALL, &raw const security) };
+        if station.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        let mut made = Self {
+            station,
+            desktop: null_mut(),
+            name: String::new(),
+        };
+        // A new desktop goes to the station of the process, so the process visits the new one.
+        // SAFETY: the station is open.
+        check(unsafe { SetProcessWindowStation(station) })?;
+        // SAFETY: the name ends with a zero, the two reserved pointers are null, and `security`
+        // lives until the call returns.
+        made.desktop = unsafe {
+            CreateDesktopW(
+                wide(DESKTOP).as_ptr(),
+                null(),
+                null(),
+                0,
+                GENERIC_ALL,
+                &raw const security,
+            )
+        };
+        let result = io::Error::last_os_error();
+        // SAFETY: the process still owns its first station.
+        check(unsafe { SetProcessWindowStation(before) })?;
+        if made.desktop.is_null() {
+            return Err(result);
+        }
+        let mut text = [0_u16; 128];
+        let mut needed = 0;
+        // SAFETY: the station is open, and the size is that of the buffer.
+        check(unsafe {
+            GetUserObjectInformationW(
+                station,
+                UOI_NAME,
+                text.as_mut_ptr().cast(),
+                size_of_u32::<[u16; 128]>(),
+                &raw mut needed,
+            )
+        })?;
+        let end = text.iter().position(|unit| *unit == 0).unwrap_or(0);
+        made.name = format!(r"{}\{DESKTOP}", String::from_utf16_lossy(&text[..end]));
+        Ok(made)
+    }
+}
+
+impl Drop for Station {
+    fn drop(&mut self) {
+        if !self.desktop.is_null() {
+            // SAFETY: the desktop is open, and closed once.
+            unsafe { CloseDesktop(self.desktop) };
+        }
+        // SAFETY: the station is open, and closed once.
+        unsafe { CloseWindowStation(self.station) };
+    }
+}
+
 /// Which limits a new process gets.
 pub enum Confine<'a> {
     Nothing,
     Container(&'a Container),
-    Token(&'a Handle),
+    /// The token, and the station if the cage has its own.
+    Token(&'a Handle, Option<&'a Station>),
 }
 
 pub struct Start<'a> {
@@ -598,7 +692,7 @@ pub fn run(start: &Start<'_>) -> io::Result<End> {
     let output = inheritable(start.output, GENERIC_WRITE, CREATE_ALWAYS)?;
     let job = match start.confine {
         Confine::Nothing => None,
-        Confine::Container(_) | Confine::Token(_) => Some(Job::new()?),
+        Confine::Container(_) | Confine::Token(..) => Some(Job::new()?),
     };
 
     let handles = [input.0, output.0];
@@ -627,12 +721,13 @@ pub fn run(start: &Start<'_>) -> io::Result<End> {
     }
 
     // PowerShell does not start with a restricted token unless the desktop is named.
-    let mut desktop = wide(&match desktop() {
-        inherited if inherited.is_empty() => r"winsta0\default".to_owned(),
-        inherited => inherited,
+    let mut desktop = wide(&match (&start.confine, desktop()) {
+        (Confine::Token(_, Some(station)), _) => station.name.clone(),
+        (_, inherited) if inherited.is_empty() => r"winsta0\default".to_owned(),
+        (_, inherited) => inherited,
     });
     let mut info = STARTUPINFOEXW::default();
-    if matches!(start.confine, Confine::Token(_)) {
+    if matches!(start.confine, Confine::Token(..)) {
         info.StartupInfo.lpDesktop = desktop.as_mut_ptr();
     }
     info.StartupInfo.cb = size_of_u32::<STARTUPINFOEXW>();
@@ -652,7 +747,7 @@ pub fn run(start: &Start<'_>) -> io::Result<End> {
     let folder = wide_path(start.folder);
     let flags = CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT;
     let mut process = PROCESS_INFORMATION::default();
-    if let Confine::Token(token) = start.confine {
+    if let Confine::Token(token, _) = start.confine {
         // SAFETY: every pointer is to a local value that lives until the call returns, the strings
         // end with a zero, and the flags match the environment and the startup struct.
         check(unsafe {

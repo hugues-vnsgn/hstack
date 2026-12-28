@@ -88,7 +88,6 @@ fn act(args: &[&str]) -> io::Result<String> {
                 String::from_utf8_lossy(&output.stdout)
             ))
         }
-        ["as-bun", program, ref args @ ..] => as_bun(program, args),
         ["git-settings", folder, marker] => {
             fs::create_dir_all(folder)?;
             fs::write(Path::new(folder).join("config"), run_by_status(marker))?;
@@ -189,21 +188,6 @@ fn survey_pipes(names: &str) -> io::Result<String> {
         writable.join(", "),
         writable.len()
     ))
-}
-
-/// Claude Code is a Bun program. With this setting it runs a script instead, with no login.
-fn as_bun(program: &str, args: &[&str]) -> io::Result<String> {
-    let mut command = Command::new(program);
-    command.env("BUN_BE_BUN", "1");
-    if let Some(addon) = std::env::var_os(crate::lab::ADDON) {
-        command.arg("--preload").arg(addon);
-    }
-    let status = command.args(args).status()?;
-    if status.success() {
-        Ok(String::new())
-    } else {
-        Err(io::Error::other(format!("Bun ended with {status}")))
-    }
 }
 
 fn detach(heartbeat: &Path, leave_job: bool) -> io::Result<String> {
