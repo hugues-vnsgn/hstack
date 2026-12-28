@@ -66,6 +66,10 @@ pub const ALL: &[Scenario] = &[
         play: tier1_cage,
     },
     Scenario {
+        name: "tier1_hangs",
+        play: tier1_hangs,
+    },
+    Scenario {
         name: "secrets_stay_out",
         play: secrets_stay_out,
     },
@@ -245,9 +249,23 @@ fn tier1_cage(world: &mut World) -> Result<()> {
     let probes = json!([["widget", "probe", secret], ["widget", "probe", public]]);
     world.config["verification"]["tier1_commands"] = probes;
     world.run_to("BLOCKED_BASELINE")?;
-    world.config["verification"]["sandbox_allow"] = json!(["localhost"]);
-    world.run_to("BLOCKED_BASELINE")?;
+    for allow in [
+        "localhost",
+        "private_tmp_write",
+        "bin_ps_no_sandbox",
+        "tmpdir_unix_sockets",
+    ] {
+        world.config["verification"]["sandbox_allow"] = json!([allow]);
+        world.run_to("BLOCKED_BASELINE")?;
+    }
     Ok(())
+}
+
+fn tier1_hangs(world: &mut World) -> Result<()> {
+    world.config["budgets"]["max_worker_timeout_s"] = json!(4);
+    world.arm("lint")?;
+    world.run_to("BLOCKED_BASELINE")?;
+    world.disarm("lint")
 }
 
 fn secrets_stay_out(world: &mut World) -> Result<()> {

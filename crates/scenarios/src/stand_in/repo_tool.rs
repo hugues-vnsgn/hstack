@@ -141,9 +141,31 @@ fn probe(path: &str) -> Result<u8> {
     };
     println!("read of {path}: {read}");
     let socket = std::net::TcpListener::bind(("127.0.0.1", 0));
-    println!(
-        "listen on localhost: {}",
-        if socket.is_ok() { "allowed" } else { "denied" }
+    let say = |what: &str, done: bool| {
+        println!("{what}: {}", if done { "allowed" } else { "denied" });
+    };
+    say("listen on localhost", socket.is_ok());
+    let shared = PathBuf::from(format!(
+        "/private/tmp/hstack-stand-in-{}",
+        std::process::id()
+    ));
+    say("write to /private/tmp", fs::write(&shared, "").is_ok());
+    if shared.exists() {
+        fs::remove_file(shared)?;
+    }
+    say(
+        "run ps",
+        std::process::Command::new("/bin/ps")
+            .output()
+            .is_ok_and(|ps| ps.status.success()),
     );
+    #[cfg(unix)]
+    {
+        // A whole path would be too long for a socket.
+        std::env::set_current_dir(tmp_dir()?)?;
+        let socket =
+            std::os::unix::net::UnixListener::bind(format!("socket-{}", std::process::id()));
+        say("socket in TMPDIR", socket.is_ok());
+    }
     Ok(1)
 }

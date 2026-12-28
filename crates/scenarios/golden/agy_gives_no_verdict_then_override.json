@@ -1476,8 +1476,17 @@
         "attempts/verifier-10/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
         "attempts/verifier-10/quota.json": {"check":"ok","reason":""},
         "attempts/verifier-10/raw.json": [
-          "{\"event\":\"init\",\"init\":{\"expanded_commands\":[{\"name\":\"plan\",\"type\":\"system\"}]}}",
-          "{\"conversation_id\":\"agy-session\",\"event\":\"result\",\"result\":{\"denied_ac...#301d7b0fde128796"
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {"findings":[],"unchecked":[],"verdict":"MAYBE"}
+            }
+          }
         ],
         "attempts/verifier-10/result.json": {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-10",
@@ -1518,8 +1527,17 @@
         "attempts/verifier-11/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
         "attempts/verifier-11/quota.json": {"check":"ok","reason":""},
         "attempts/verifier-11/raw.json": [
-          "{\"event\":\"init\",\"init\":{\"expanded_commands\":[{\"name\":\"plan\",\"type\":\"system\"}]}}",
-          "{\"conversation_id\":\"agy-session\",\"event\":\"result\",\"result\":{\"denied_ac...#c1de74eadf413e8e"
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {"confidence":1,"findings":[],"unchecked":[],"verdict":"PASS"}
+            }
+          }
         ],
         "attempts/verifier-11/result.json": {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-11",
@@ -1560,8 +1578,21 @@
         "attempts/verifier-12/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
         "attempts/verifier-12/quota.json": {"check":"ok","reason":""},
         "attempts/verifier-12/raw.json": [
-          "{\"event\":\"init\",\"init\":{\"expanded_commands\":[{\"name\":\"plan\",\"type\":\"system\"}]}}",
-          "{\"conversation_id\":\"agy-session\",\"event\":\"result\",\"result\":{\"denied_ac...#533027ea2748a7e8"
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {
+                "findings": [{"message":"wrong","path":"src/app.txt","severity":"blocking"}],
+                "unchecked": [],
+                "verdict": "PASS"
+              }
+            }
+          }
         ],
         "attempts/verifier-12/result.json": {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-12",
@@ -1602,8 +1633,17 @@
         "attempts/verifier-13/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
         "attempts/verifier-13/quota.json": {"check":"ok","reason":""},
         "attempts/verifier-13/raw.json": [
-          "{\"event\":\"init\",\"init\":{\"expanded_commands\":[{\"name\":\"plan\",\"type\":\"system\"}]}}",
-          "{\"conversation_id\":\"agy-session\",\"event\":\"result\",\"result\":{\"denied_ac...#8a9ad2b251ef74f9"
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {"findings":[],"unchecked":[],"verdict":"PASS"}
+            }
+          }
         ],
         "attempts/verifier-13/result.json": {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-13",
@@ -1644,8 +1684,27 @@
         "attempts/verifier-14/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
         "attempts/verifier-14/quota.json": {"check":"ok","reason":""},
         "attempts/verifier-14/raw.json": [
-          "{\"event\":\"init\",\"init\":{\"expanded_commands\":[{\"name\":\"plan\",\"type\":\"system\"}]}}",
-          "{\"conversation_id\":\"agy-session\",\"event\":\"result\",\"result\":{\"denied_ac...#1c8f5ad5700d3657"
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {
+                "findings": [],
+                "unchecked": [
+                  {
+                    "concerns": "secrets",
+                    "reason": "the framework is not here",
+                    "rule": "Never log the token."
+                  }
+                ],
+                "verdict": "PASS"
+              }
+            }
+          }
         ],
         "attempts/verifier-14/result.json": {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-14",
@@ -1692,7 +1751,7 @@
         "attempts/verifier-2/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
         "attempts/verifier-2/quota.json": {"check":"ok","reason":""},
         "attempts/verifier-2/raw.json": [
-          "{\"event\":\"init\",\"init\":{\"expanded_commands\":[{\"name\":\"plan\",\"type\":\"system\"}]}}",
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
           "all fine, it passes"
         ],
         "attempts/verifier-2/result.json": {
@@ -1734,8 +1793,8 @@
         "attempts/verifier-3/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
         "attempts/verifier-3/quota.json": {"check":"ok","reason":""},
         "attempts/verifier-3/raw.json": [
-          "{\"event\":\"init\",\"init\":{\"expanded_commands\":[{\"name\":\"plan\",\"type\":\"system\"}]}}",
-          "{\"event\": \"init\", \"init\": {}}"
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {"event":"init","init":{}}
         ],
         "attempts/verifier-3/result.json": {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-3",
@@ -1776,8 +1835,18 @@
         "attempts/verifier-4/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
         "attempts/verifier-4/quota.json": {"check":"ok","reason":""},
         "attempts/verifier-4/raw.json": [
-          "{\"event\":\"init\",\"init\":{\"expanded_commands\":[{\"name\":\"plan\",\"type\":\"system\"}]}}",
-          "{\"conversation_id\":\"agy-session\",\"event\":\"result\",\"result\":{\"denied_ac...#ba763f5e473ef2c1"
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "error": "the model stopped",
+              "num_turns": 3,
+              "status": "ERROR",
+              "structured_output": {"findings":[],"unchecked":[],"verdict":"PASS"}
+            }
+          }
         ],
         "attempts/verifier-4/result.json": {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-4",
@@ -1818,8 +1887,17 @@
         "attempts/verifier-5/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
         "attempts/verifier-5/quota.json": {"check":"ok","reason":""},
         "attempts/verifier-5/raw.json": [
-          "{\"event\":\"init\",\"init\":{\"expanded_commands\":[{\"name\":\"plan\",\"type\":\"system\"}]}}",
-          "{\"conversation_id\":\"agy-session\",\"event\":\"result\",\"result\":{\"denied_ac...#253a980248a6e7e5"
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [{"action":"command","tool_input":{}}],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {"findings":[],"unchecked":[],"verdict":"PASS"}
+            }
+          }
         ],
         "attempts/verifier-5/result.json": {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-5",
@@ -1899,8 +1977,17 @@
         "attempts/verifier-7/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
         "attempts/verifier-7/quota.json": {"check":"ok","reason":""},
         "attempts/verifier-7/raw.json": [
-          "{\"event\":\"init\",\"init\":{\"expanded_commands\":[]}}",
-          "{\"conversation_id\":\"agy-session\",\"event\":\"result\",\"result\":{\"denied_ac...#8a9ad2b251ef74f9"
+          {"event":"init","init":{"expanded_commands":[]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {"findings":[],"unchecked":[],"verdict":"PASS"}
+            }
+          }
         ],
         "attempts/verifier-7/result.json": {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-7",

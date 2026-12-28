@@ -318,8 +318,29 @@
           "- Later work items add fields and columns, and they cannot change your...#4c5ca5eeee5991e8"
         ],
         "attempts/builder-1/raw.json": [
-          "{\"message\":{\"content\":[{\"input\":{\"file_path\":\"<home>/work/<run-1>/src/app.txt\"},\"name\":\"Edit\",\"type\":\"tool_use\"}]},\"type\":\"assistant\"}",
-          "{\"api_error_status\":null,\"is_error\":false,\"num_turns\":4,\"permission_de...#c8edf3a674749293"
+          {
+            "message": {
+              "content": [
+                {
+                  "input": {"file_path":"<home>/work/<run-1>/src/app.txt"},
+                  "name": "Edit",
+                  "type": "tool_use"
+                }
+              ]
+            },
+            "type": "assistant"
+          },
+          {
+            "api_error_status": null,
+            "is_error": false,
+            "num_turns": 4,
+            "permission_denials": [],
+            "result": "done",
+            "session_id": "claude-session",
+            "subtype": "success",
+            "total_cost_usd": 0.25,
+            "type": "result"
+          }
         ],
         "attempts/builder-1/result.json": {
           "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
@@ -420,8 +441,17 @@
         ],
         "attempts/verifier-1/quota.json": {"check":"ok","reason":""},
         "attempts/verifier-1/raw.json": [
-          "{\"event\":\"init\",\"init\":{\"expanded_commands\":[{\"name\":\"plan\",\"type\":\"system\"}]}}",
-          "{\"conversation_id\":\"agy-session\",\"event\":\"result\",\"result\":{\"denied_ac...#8a9ad2b251ef74f9"
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {"findings":[],"unchecked":[],"verdict":"PASS"}
+            }
+          }
         ],
         "attempts/verifier-1/result.json": {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",

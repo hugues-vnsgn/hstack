@@ -436,7 +436,7 @@
       ],
       "files": {
         "attempts/builder-1/brief.md": "<same as attempts/builder-1/brief.md of <run-1>>",
-        "attempts/builder-1/raw.json": "Segmentation fault",
+        "attempts/builder-1/raw.json": ["Segmentation fault"],
         "attempts/builder-1/result.json": {
           "artifact_dir": "<home>/runs/<run-2>/attempts/builder-1",
           "budget_exceeded": false,

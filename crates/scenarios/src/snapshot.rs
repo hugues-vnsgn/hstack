@@ -147,12 +147,7 @@ fn collect(
             "worker.sb" => json!("<cage>"),
             "verdict.schema.json" if !world.full_text => json!(names.hash(&text)),
             "call.json" => call(world, &path, &text, names)?,
-            name if [".json", ".child"].iter().any(|end| name.ends_with(end)) => {
-                match serde_json::from_str(&text) {
-                    Ok(value) => names.value(&value),
-                    Err(_) => names.lines(&text),
-                }
-            }
+            name if [".json", ".child"].iter().any(|end| name.ends_with(end)) => names.json(&text),
             _ => names.lines(&text),
         };
         files.insert(

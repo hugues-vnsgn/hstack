@@ -196,11 +196,12 @@ fn mcp_session(world: &mut World) -> Result<()> {
         ),
     );
     let answers = world.converse(&["mcp"], &lines)?;
-    for (question, answer) in asked.iter().zip(&answers) {
-        world
-            .notes
-            .insert(question.replace(&run.id, "RUN"), read(answer)?);
-    }
+    let session = asked.iter().zip(&answers).map(|(asked, answer)| {
+        let asked: Value = serde_json::from_str(asked).unwrap_or_else(|_| json!(asked));
+        Ok(json!({"asked": asked, "answer": read(answer)?}))
+    });
+    let session = session.collect::<Result<Vec<_>>>()?;
+    world.notes.insert("session".into(), json!(session));
     Ok(())
 }
 

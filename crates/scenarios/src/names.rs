@@ -207,7 +207,22 @@ impl Names {
     /// Stand in for a JSON text that other scenarios show whole.
     pub(crate) fn hash(&mut self, text: &str) -> String {
         let value: Value = serde_json::from_str(text).unwrap_or_default();
-        format!("<json>#{:016x}", fnv(value.to_string().as_bytes()))
+        format!(
+            "<json>#{:016x}",
+            fnv(self.value(&value).to_string().as_bytes())
+        )
+    }
+
+    /// Name JSON, or lines of it, or a text that only claims to be JSON.
+    pub(crate) fn json(&mut self, text: &str) -> Value {
+        if let Ok(value) = serde_json::from_str(text) {
+            return self.value(&value);
+        }
+        let mut line = |line: &str| match serde_json::from_str(line) {
+            Ok(value) => self.value(&value),
+            Err(_) => json!(self.text(line)),
+        };
+        text.lines().map(&mut line).collect()
     }
 
     /// Name a text. One with several lines becomes a list of lines.
@@ -227,6 +242,10 @@ impl Names {
             Value::Array(items) => items.iter().map(|item| self.value(item)).collect(),
             Value::Object(fields) => {
                 let mut named = Map::new();
+                // The names depend on the order of the fields, and another crate can switch on the
+                // feature of `serde_json` that keeps fields in the order of the text.
+                let mut fields: Vec<_> = fields.iter().collect();
+                fields.sort_by_key(|(key, _)| *key);
                 for (key, value) in fields {
                     let measured =
                         matches!(key.as_str(), "duration_s" | "age_s" | "pid" | "started");

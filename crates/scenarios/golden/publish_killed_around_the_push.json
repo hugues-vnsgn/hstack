@@ -747,8 +747,17 @@
         ],
         "attempts/verifier-1/quota.json": {"check":"ok","reason":""},
         "attempts/verifier-1/raw.json": [
-          "{\"event\":\"init\",\"init\":{\"expanded_commands\":[{\"name\":\"plan\",\"type\":\"system\"}]}}",
-          "{\"conversation_id\":\"agy-session\",\"event\":\"result\",\"result\":{\"denied_ac...#8a9ad2b251ef74f9"
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {"findings":[],"unchecked":[],"verdict":"PASS"}
+            }
+          }
         ],
         "attempts/verifier-1/result.json": {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",

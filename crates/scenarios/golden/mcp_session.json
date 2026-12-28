@@ -395,965 +395,186 @@
     "tmp": []
   },
   "notes": {
-    "": {"error":{"code":-32700,"message":"not valid JSON"},"id":null,"jsonrpc":"2.0"},
-    "[]": {"error":{"code":-32600,"message":"not a JSON-RPC 2.0 request"},"id":null,"jsonrpc":"2.0"},
-    "not JSON": {"error":{"code":-32700,"message":"not valid JSON"},"id":null,"jsonrpc":"2.0"},
-    "{\"id\":\"a-text\",\"jsonrpc\":\"2.0\",\"method\":\"ping\"}": {"id":"a-text","jsonrpc":"2.0","result":{}},
-    "{\"id\":1,\"jsonrpc\":\"1.0\",\"method\":\"ping\"}": {"error":{"code":-32600,"message":"not a JSON-RPC 2.0 request"},"id":null,"jsonrpc":"2.0"},
-    "{\"id\":1,\"jsonrpc\":\"2.0\",\"method\":\"initialize\",\"params\":{\"capabilities\":{},\"protocolVersion\":\"2025-06-18\"}}": {
-      "id": 1,
-      "jsonrpc": "2.0",
-      "result": {
-        "capabilities": {"tools":{}},
-        "protocolVersion": "2025-06-18",
-        "serverInfo": {"name":"hstack","version":"<version>"}
-      }
-    },
-    "{\"id\":10,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"cursor\":0},\"name\":\"events_since\"}}": {
-      "id": 10,
-      "jsonrpc": "2.0",
-      "result": {
-        "content": [{"text":"<structuredContent>","type":"text"}],
-        "structuredContent": {
-          "events": [
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 1,
-              "from_state": "INTAKE",
-              "head_sha": null,
-              "kind": "transition",
-              "run_id": "<run-1>",
-              "to_state": "BASELINE_CHECKING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 2,
-              "from_state": "BASELINE_CHECKING",
-              "head_sha": null,
-              "kind": "transition",
-              "run_id": "<run-1>",
-              "to_state": "EXECUTING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"denials":[],"status":"done"},
-              "event_id": 3,
-              "from_state": "EXECUTING",
-              "head_sha": "<commit-2>",
-              "kind": "transition",
-              "run_id": "<run-1>",
-              "to_state": "DIFF_GATE"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-              "event_id": 4,
-              "from_state": null,
-              "head_sha": "<commit-2>",
-              "kind": "gate_result",
-              "run_id": "<run-1>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 5,
-              "from_state": "DIFF_GATE",
-              "head_sha": "<commit-2>",
-              "kind": "transition",
-              "run_id": "<run-1>",
-              "to_state": "TIER1_CHECKING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {
-                "gate": "head_tier1",
-                "passed": true,
-                "summary": [
-                  "Tier 1 PASS",
-                  "- `widget check`: exit 0 in <seconds>",
-                  "- `widget lint`: exit 0 in <seconds>"
-                ]
-              },
-              "event_id": 6,
-              "from_state": null,
-              "head_sha": "<commit-2>",
-              "kind": "gate_result",
-              "run_id": "<run-1>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 7,
-              "from_state": "TIER1_CHECKING",
-              "head_sha": "<commit-2>",
-              "kind": "transition",
-              "run_id": "<run-1>",
-              "to_state": "TIER3_REVIEWING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {
-                "denials": [],
-                "findings": [],
-                "gate": "tier3",
-                "passed": false,
-                "reason": "agy exited 1: ",
-                "status": "failed",
-                "unchecked": [],
-                "verdict": null
-              },
-              "event_id": 8,
-              "from_state": null,
-              "head_sha": "<commit-2>",
-              "kind": "gate_result",
-              "run_id": "<run-1>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"reason":"verifier failed: agy exited 1: "},
-              "event_id": 9,
-              "from_state": "TIER3_REVIEWING",
-              "head_sha": "<commit-2>",
-              "kind": "transition",
-              "run_id": "<run-1>",
-              "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 1,
-              "from_state": "INTAKE",
-              "head_sha": null,
-              "kind": "transition",
-              "run_id": "<run-2>",
-              "to_state": "BASELINE_CHECKING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 2,
-              "from_state": "BASELINE_CHECKING",
-              "head_sha": null,
-              "kind": "transition",
-              "run_id": "<run-2>",
-              "to_state": "EXECUTING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"denials":[],"status":"done"},
-              "event_id": 3,
-              "from_state": "EXECUTING",
-              "head_sha": "<commit-3>",
-              "kind": "transition",
-              "run_id": "<run-2>",
-              "to_state": "DIFF_GATE"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-              "event_id": 4,
-              "from_state": null,
-              "head_sha": "<commit-3>",
-              "kind": "gate_result",
-              "run_id": "<run-2>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 5,
-              "from_state": "DIFF_GATE",
-              "head_sha": "<commit-3>",
-              "kind": "transition",
-              "run_id": "<run-2>",
-              "to_state": "TIER1_CHECKING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {
-                "gate": "head_tier1",
-                "passed": true,
-                "summary": [
-                  "Tier 1 PASS",
-                  "- `widget check`: exit 0 in <seconds>",
-                  "- `widget lint`: exit 0 in <seconds>"
-                ]
-              },
-              "event_id": 6,
-              "from_state": null,
-              "head_sha": "<commit-3>",
-              "kind": "gate_result",
-              "run_id": "<run-2>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 7,
-              "from_state": "TIER1_CHECKING",
-              "head_sha": "<commit-3>",
-              "kind": "transition",
-              "run_id": "<run-2>",
-              "to_state": "TIER3_REVIEWING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {
-                "denials": [],
-                "findings": [],
-                "gate": "tier3",
-                "passed": true,
-                "reason": "agy verdict PASS",
-                "status": "done",
-                "unchecked": [],
-                "verdict": "PASS"
-              },
-              "event_id": 8,
-              "from_state": null,
-              "head_sha": "<commit-3>",
-              "kind": "gate_result",
-              "run_id": "<run-2>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"verdict":"PASS"},
-              "event_id": 9,
-              "from_state": "TIER3_REVIEWING",
-              "head_sha": "<commit-3>",
-              "kind": "transition",
-              "run_id": "<run-2>",
-              "to_state": "VERIFIED"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"action":"push","branch":"hstack/wi-1-<run-2:8>"},
-              "event_id": 10,
-              "from_state": null,
-              "head_sha": "<commit-3>",
-              "kind": "safe_output_intent",
-              "run_id": "<run-2>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"action":"push","branch":"hstack/wi-1-<run-2:8>"},
-              "event_id": 11,
-              "from_state": null,
-              "head_sha": "<commit-3>",
-              "kind": "safe_output_done",
-              "run_id": "<run-2>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-2:8>"},
-              "event_id": 12,
-              "from_state": null,
-              "head_sha": "<commit-3>",
-              "kind": "safe_output_intent",
-              "run_id": "<run-2>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {
-                "action": "pr_create",
-                "branch_name": "hstack/wi-1-<run-2:8>",
-                "pr_number": 42,
-                "pr_url": "https://github.com/acme/widgets/pull/42"
-              },
-              "event_id": 13,
-              "from_state": null,
-              "head_sha": "<commit-3>",
-              "kind": "safe_output_done",
-              "run_id": "<run-2>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 14,
-              "from_state": "VERIFIED",
-              "head_sha": "<commit-3>",
-              "kind": "transition",
-              "run_id": "<run-2>",
-              "to_state": "PR_OPENED"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 1,
-              "from_state": "INTAKE",
-              "head_sha": null,
-              "kind": "transition",
-              "run_id": "<run-3>",
-              "to_state": "BASELINE_CHECKING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 2,
-              "from_state": "BASELINE_CHECKING",
-              "head_sha": null,
-              "kind": "transition",
-              "run_id": "<run-3>",
-              "to_state": "EXECUTING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"denials":[],"status":"done"},
-              "event_id": 3,
-              "from_state": "EXECUTING",
-              "head_sha": "<commit-4>",
-              "kind": "transition",
-              "run_id": "<run-3>",
-              "to_state": "DIFF_GATE"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-              "event_id": 4,
-              "from_state": null,
-              "head_sha": "<commit-4>",
-              "kind": "gate_result",
-              "run_id": "<run-3>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 5,
-              "from_state": "DIFF_GATE",
-              "head_sha": "<commit-4>",
-              "kind": "transition",
-              "run_id": "<run-3>",
-              "to_state": "TIER1_CHECKING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {
-                "gate": "head_tier1",
-                "passed": true,
-                "summary": [
-                  "Tier 1 PASS",
-                  "- `widget check`: exit 0 in <seconds>",
-                  "- `widget lint`: exit 0 in <seconds>"
-                ]
-              },
-              "event_id": 6,
-              "from_state": null,
-              "head_sha": "<commit-4>",
-              "kind": "gate_result",
-              "run_id": "<run-3>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 7,
-              "from_state": "TIER1_CHECKING",
-              "head_sha": "<commit-4>",
-              "kind": "transition",
-              "run_id": "<run-3>",
-              "to_state": "TIER3_REVIEWING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {
-                "denials": [],
-                "findings": [],
-                "gate": "tier3",
-                "passed": true,
-                "reason": "agy verdict PASS",
-                "status": "done",
-                "unchecked": [],
-                "verdict": "PASS"
-              },
-              "event_id": 8,
-              "from_state": null,
-              "head_sha": "<commit-4>",
-              "kind": "gate_result",
-              "run_id": "<run-3>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"verdict":"PASS"},
-              "event_id": 9,
-              "from_state": "TIER3_REVIEWING",
-              "head_sha": "<commit-4>",
-              "kind": "transition",
-              "run_id": "<run-3>",
-              "to_state": "VERIFIED"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"reason":"closed by the owner: not needed"},
-              "event_id": 10,
-              "from_state": "VERIFIED",
-              "head_sha": "<commit-4>",
-              "kind": "transition",
-              "run_id": "<run-3>",
-              "to_state": "ABORTED"
-            }
-          ],
-          "events_cursor": 33
-        }
-      }
-    },
-    "{\"id\":11,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"cursor\":3},\"name\":\"events_since\"}}": {
-      "id": 11,
-      "jsonrpc": "2.0",
-      "result": {
-        "content": [{"text":"<structuredContent>","type":"text"}],
-        "structuredContent": {
-          "events": [
-            {
-              "created_at": "<time>",
-              "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-              "event_id": 4,
-              "from_state": null,
-              "head_sha": "<commit-2>",
-              "kind": "gate_result",
-              "run_id": "<run-1>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 5,
-              "from_state": "DIFF_GATE",
-              "head_sha": "<commit-2>",
-              "kind": "transition",
-              "run_id": "<run-1>",
-              "to_state": "TIER1_CHECKING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {
-                "gate": "head_tier1",
-                "passed": true,
-                "summary": [
-                  "Tier 1 PASS",
-                  "- `widget check`: exit 0 in <seconds>",
-                  "- `widget lint`: exit 0 in <seconds>"
-                ]
-              },
-              "event_id": 6,
-              "from_state": null,
-              "head_sha": "<commit-2>",
-              "kind": "gate_result",
-              "run_id": "<run-1>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 7,
-              "from_state": "TIER1_CHECKING",
-              "head_sha": "<commit-2>",
-              "kind": "transition",
-              "run_id": "<run-1>",
-              "to_state": "TIER3_REVIEWING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {
-                "denials": [],
-                "findings": [],
-                "gate": "tier3",
-                "passed": false,
-                "reason": "agy exited 1: ",
-                "status": "failed",
-                "unchecked": [],
-                "verdict": null
-              },
-              "event_id": 8,
-              "from_state": null,
-              "head_sha": "<commit-2>",
-              "kind": "gate_result",
-              "run_id": "<run-1>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"reason":"verifier failed: agy exited 1: "},
-              "event_id": 9,
-              "from_state": "TIER3_REVIEWING",
-              "head_sha": "<commit-2>",
-              "kind": "transition",
-              "run_id": "<run-1>",
-              "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 1,
-              "from_state": "INTAKE",
-              "head_sha": null,
-              "kind": "transition",
-              "run_id": "<run-2>",
-              "to_state": "BASELINE_CHECKING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 2,
-              "from_state": "BASELINE_CHECKING",
-              "head_sha": null,
-              "kind": "transition",
-              "run_id": "<run-2>",
-              "to_state": "EXECUTING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"denials":[],"status":"done"},
-              "event_id": 3,
-              "from_state": "EXECUTING",
-              "head_sha": "<commit-3>",
-              "kind": "transition",
-              "run_id": "<run-2>",
-              "to_state": "DIFF_GATE"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-              "event_id": 4,
-              "from_state": null,
-              "head_sha": "<commit-3>",
-              "kind": "gate_result",
-              "run_id": "<run-2>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 5,
-              "from_state": "DIFF_GATE",
-              "head_sha": "<commit-3>",
-              "kind": "transition",
-              "run_id": "<run-2>",
-              "to_state": "TIER1_CHECKING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {
-                "gate": "head_tier1",
-                "passed": true,
-                "summary": [
-                  "Tier 1 PASS",
-                  "- `widget check`: exit 0 in <seconds>",
-                  "- `widget lint`: exit 0 in <seconds>"
-                ]
-              },
-              "event_id": 6,
-              "from_state": null,
-              "head_sha": "<commit-3>",
-              "kind": "gate_result",
-              "run_id": "<run-2>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 7,
-              "from_state": "TIER1_CHECKING",
-              "head_sha": "<commit-3>",
-              "kind": "transition",
-              "run_id": "<run-2>",
-              "to_state": "TIER3_REVIEWING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {
-                "denials": [],
-                "findings": [],
-                "gate": "tier3",
-                "passed": true,
-                "reason": "agy verdict PASS",
-                "status": "done",
-                "unchecked": [],
-                "verdict": "PASS"
-              },
-              "event_id": 8,
-              "from_state": null,
-              "head_sha": "<commit-3>",
-              "kind": "gate_result",
-              "run_id": "<run-2>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"verdict":"PASS"},
-              "event_id": 9,
-              "from_state": "TIER3_REVIEWING",
-              "head_sha": "<commit-3>",
-              "kind": "transition",
-              "run_id": "<run-2>",
-              "to_state": "VERIFIED"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"action":"push","branch":"hstack/wi-1-<run-2:8>"},
-              "event_id": 10,
-              "from_state": null,
-              "head_sha": "<commit-3>",
-              "kind": "safe_output_intent",
-              "run_id": "<run-2>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"action":"push","branch":"hstack/wi-1-<run-2:8>"},
-              "event_id": 11,
-              "from_state": null,
-              "head_sha": "<commit-3>",
-              "kind": "safe_output_done",
-              "run_id": "<run-2>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-2:8>"},
-              "event_id": 12,
-              "from_state": null,
-              "head_sha": "<commit-3>",
-              "kind": "safe_output_intent",
-              "run_id": "<run-2>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {
-                "action": "pr_create",
-                "branch_name": "hstack/wi-1-<run-2:8>",
-                "pr_number": 42,
-                "pr_url": "https://github.com/acme/widgets/pull/42"
-              },
-              "event_id": 13,
-              "from_state": null,
-              "head_sha": "<commit-3>",
-              "kind": "safe_output_done",
-              "run_id": "<run-2>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 14,
-              "from_state": "VERIFIED",
-              "head_sha": "<commit-3>",
-              "kind": "transition",
-              "run_id": "<run-2>",
-              "to_state": "PR_OPENED"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 1,
-              "from_state": "INTAKE",
-              "head_sha": null,
-              "kind": "transition",
-              "run_id": "<run-3>",
-              "to_state": "BASELINE_CHECKING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 2,
-              "from_state": "BASELINE_CHECKING",
-              "head_sha": null,
-              "kind": "transition",
-              "run_id": "<run-3>",
-              "to_state": "EXECUTING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"denials":[],"status":"done"},
-              "event_id": 3,
-              "from_state": "EXECUTING",
-              "head_sha": "<commit-4>",
-              "kind": "transition",
-              "run_id": "<run-3>",
-              "to_state": "DIFF_GATE"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-              "event_id": 4,
-              "from_state": null,
-              "head_sha": "<commit-4>",
-              "kind": "gate_result",
-              "run_id": "<run-3>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 5,
-              "from_state": "DIFF_GATE",
-              "head_sha": "<commit-4>",
-              "kind": "transition",
-              "run_id": "<run-3>",
-              "to_state": "TIER1_CHECKING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {
-                "gate": "head_tier1",
-                "passed": true,
-                "summary": [
-                  "Tier 1 PASS",
-                  "- `widget check`: exit 0 in <seconds>",
-                  "- `widget lint`: exit 0 in <seconds>"
-                ]
-              },
-              "event_id": 6,
-              "from_state": null,
-              "head_sha": "<commit-4>",
-              "kind": "gate_result",
-              "run_id": "<run-3>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {},
-              "event_id": 7,
-              "from_state": "TIER1_CHECKING",
-              "head_sha": "<commit-4>",
-              "kind": "transition",
-              "run_id": "<run-3>",
-              "to_state": "TIER3_REVIEWING"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {
-                "denials": [],
-                "findings": [],
-                "gate": "tier3",
-                "passed": true,
-                "reason": "agy verdict PASS",
-                "status": "done",
-                "unchecked": [],
-                "verdict": "PASS"
-              },
-              "event_id": 8,
-              "from_state": null,
-              "head_sha": "<commit-4>",
-              "kind": "gate_result",
-              "run_id": "<run-3>",
-              "to_state": null
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"verdict":"PASS"},
-              "event_id": 9,
-              "from_state": "TIER3_REVIEWING",
-              "head_sha": "<commit-4>",
-              "kind": "transition",
-              "run_id": "<run-3>",
-              "to_state": "VERIFIED"
-            },
-            {
-              "created_at": "<time>",
-              "detail": {"reason":"closed by the owner: not needed"},
-              "event_id": 10,
-              "from_state": "VERIFIED",
-              "head_sha": "<commit-4>",
-              "kind": "transition",
-              "run_id": "<run-3>",
-              "to_state": "ABORTED"
-            }
-          ],
-          "events_cursor": 33
-        }
-      }
-    },
-    "{\"id\":12,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"cursor\":-1},\"name\":\"events_since\"}}": {
-      "error": {"code":-32602,"message":"bad arguments for tool: events_since"},
-      "id": 12,
-      "jsonrpc": "2.0"
-    },
-    "{\"id\":13,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"cursor\":true},\"name\":\"events_since\"}}": {
-      "error": {"code":-32602,"message":"bad arguments for tool: events_since"},
-      "id": 13,
-      "jsonrpc": "2.0"
-    },
-    "{\"id\":14,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"cursor\":1,\"limit\":2},\"name\":\"events_since\"}}": {
-      "error": {"code":-32602,"message":"bad arguments for tool: events_since"},
-      "id": 14,
-      "jsonrpc": "2.0"
-    },
-    "{\"id\":15,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{},\"name\":\"merge\"}}": {"error":{"code":-32602,"message":"unknown tool: merge"},"id":15,"jsonrpc":"2.0"},
-    "{\"id\":16,\"jsonrpc\":\"2.0\",\"method\":\"resources/list\",\"params\":{}}": {"error":{"code":-32601,"message":"unknown method: resources/list"},"id":16,"jsonrpc":"2.0"},
-    "{\"id\":17,\"jsonrpc\":\"2.0\",\"method\":\"ping\",\"params\":[]}": {
-      "error": {"code":-32602,"message":"params and its _meta must be objects"},
-      "id": 17,
-      "jsonrpc": "2.0"
-    },
-    "{\"id\":18,\"jsonrpc\":\"2.0\",\"method\":\"server/discover\",\"params\":{\"_meta\":...#bfeeb3baf24cfc54": {
-      "id": 18,
-      "jsonrpc": "2.0",
-      "result": {
-        "_meta": {"io.modelcontextprotocol/serverInfo":{"name":"hstack","version":"<version>"}},
-        "cacheScope": "public",
-        "capabilities": {"tools":{}},
-        "resultType": "complete",
-        "supportedVersions": ["2026-07-28","2025-11-25","2025-06-18"],
-        "ttlMs": 3600000
-      }
-    },
-    "{\"id\":19,\"jsonrpc\":\"2.0\",\"method\":\"server/discover\",\"params\":{}}": {
-      "error": {
-        "code": -32602,
-        "message": "_meta needs io.modelcontextprotocol/protocolVersion and io.modelcontextprotocol/clientCapabilities"
-      },
-      "id": 19,
-      "jsonrpc": "2.0"
-    },
-    "{\"id\":2,\"jsonrpc\":\"2.0\",\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"1999-01-01\"}}": {
-      "id": 2,
-      "jsonrpc": "2.0",
-      "result": {
-        "capabilities": {"tools":{}},
-        "protocolVersion": "2025-11-25",
-        "serverInfo": {"name":"hstack","version":"<version>"}
-      }
-    },
-    "{\"id\":20,\"jsonrpc\":\"2.0\",\"method\":\"server/discover\",\"params\":{\"_meta\":...#d816759abd53648f": {
-      "error": {
-        "code": -32022,
-        "data": {"requested":"2030-01-01","supported":["2026-07-28","2025-11-25","2025-06-18"]},
-        "message": "Unsupported protocol version"
-      },
-      "id": 20,
-      "jsonrpc": "2.0"
-    },
-    "{\"id\":21,\"jsonrpc\":\"2.0\",\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io....#23a8a5dbda83a3c3": {
-      "id": 21,
-      "jsonrpc": "2.0",
-      "result": {
-        "_meta": {"io.modelcontextprotocol/serverInfo":{"name":"hstack","version":"<version>"}},
-        "cacheScope": "public",
-        "resultType": "complete",
-        "tools": [
-          {
-            "annotations": {"readOnlyHint":true},
-            "description": "Show every hStack factory run that can still move, with its latest att...#08ab822d485b9dff",
-            "inputSchema": {"additionalProperties":false,"properties":{},"required":[],"type":"object"},
-            "name": "board"
-          },
-          {
-            "annotations": {"readOnlyHint":true},
-            "description": "Show one factory run: its commits, blocker, PR, every attempt and the ...#b62b8eec913c2a28",
-            "inputSchema": {
-              "additionalProperties": false,
-              "properties": {"run_id":{"description":"A run_id from board or events_since.","type":"string"}},
-              "required": ["run_id"],
-              "type": "object"
-            },
-            "name": "run_detail"
-          },
-          {
-            "annotations": {"readOnlyHint":true},
-            "description": "List up to 50 ledger events of all runs after a cursor, oldest first. ...#e65c023f52a465b0",
-            "inputSchema": {
-              "additionalProperties": false,
-              "properties": {"cursor":{"description":"An events_cursor.","minimum":0,"type":"integer"}},
-              "required": ["cursor"],
-              "type": "object"
-            },
-            "name": "events_since"
+    "session": [
+      {
+        "answer": {
+          "id": 1,
+          "jsonrpc": "2.0",
+          "result": {
+            "capabilities": {"tools":{}},
+            "protocolVersion": "2025-06-18",
+            "serverInfo": {"name":"hstack","version":"<version>"}
           }
-        ],
-        "ttlMs": 3600000
-      }
-    },
-    "{\"id\":22,\"jsonrpc\":\"2.0\",\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io....#ab599d1941cef495": {
-      "error": {
-        "code": -32602,
-        "message": "_meta needs io.modelcontextprotocol/protocolVersion and io.modelcontextprotocol/clientCapabilities"
+        },
+        "asked": {
+          "id": 1,
+          "jsonrpc": "2.0",
+          "method": "initialize",
+          "params": {"capabilities":{},"protocolVersion":"2025-06-18"}
+        }
       },
-      "id": 22,
-      "jsonrpc": "2.0"
-    },
-    "{\"id\":23,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"_meta\":{\"io....#28e855292d655bc1": {
-      "id": 23,
-      "jsonrpc": "2.0",
-      "result": {
-        "_meta": {"io.modelcontextprotocol/serverInfo":{"name":"hstack","version":"<version>"}},
-        "content": [{"text":"<structuredContent>","type":"text"}],
-        "resultType": "complete",
-        "structuredContent": {"events":[],"events_cursor":1000000}
-      }
-    },
-    "{\"id\":24,\"jsonrpc\":\"2.0\",\"method\":\"initialize\",\"params\":{\"_meta\":{\"io....#c9d42eb94f4f8e88": {"error":{"code":-32601,"message":"unknown method: initialize"},"id":24,"jsonrpc":"2.0"},
-    "{\"id\":3,\"jsonrpc\":\"2.0\",\"method\":\"ping\",\"params\":{}}": {"id":3,"jsonrpc":"2.0","result":{}},
-    "{\"id\":4,\"jsonrpc\":\"2.0\",\"method\":\"tools/list\",\"params\":{}}": {
-      "id": 4,
-      "jsonrpc": "2.0",
-      "result": {
-        "tools": [
-          {
-            "annotations": {"readOnlyHint":true},
-            "description": "Show every hStack factory run that can still move, with its latest att...#08ab822d485b9dff",
-            "inputSchema": {"additionalProperties":false,"properties":{},"required":[],"type":"object"},
-            "name": "board"
-          },
-          {
-            "annotations": {"readOnlyHint":true},
-            "description": "Show one factory run: its commits, blocker, PR, every attempt and the ...#b62b8eec913c2a28",
-            "inputSchema": {
-              "additionalProperties": false,
-              "properties": {"run_id":{"description":"A run_id from board or events_since.","type":"string"}},
-              "required": ["run_id"],
-              "type": "object"
-            },
-            "name": "run_detail"
-          },
-          {
-            "annotations": {"readOnlyHint":true},
-            "description": "List up to 50 ledger events of all runs after a cursor, oldest first. ...#e65c023f52a465b0",
-            "inputSchema": {
-              "additionalProperties": false,
-              "properties": {"cursor":{"description":"An events_cursor.","minimum":0,"type":"integer"}},
-              "required": ["cursor"],
-              "type": "object"
-            },
-            "name": "events_since"
+      {
+        "answer": {
+          "id": 2,
+          "jsonrpc": "2.0",
+          "result": {
+            "capabilities": {"tools":{}},
+            "protocolVersion": "2025-11-25",
+            "serverInfo": {"name":"hstack","version":"<version>"}
           }
-        ]
-      }
-    },
-    "{\"id\":5,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{},\"name\":\"board\"}}": {
-      "id": 5,
-      "jsonrpc": "2.0",
-      "result": {
-        "content": [{"text":"<structuredContent>","type":"text"}],
-        "structuredContent": {
-          "events_cursor": 33,
-          "generated_at": "<time>",
-          "runs": [
-            {
-              "attempt": {
-                "age_s": null,
-                "attempt_id": 2,
-                "driver": "agy",
-                "effort": "high",
-                "heartbeat_at": "<time>",
-                "last_activity": null,
-                "liveness": null,
-                "model": "gemini-4-neon",
-                "role": "verifier",
-                "status": "done"
+        },
+        "asked": {"id":2,"jsonrpc":"2.0","method":"initialize","params":{"protocolVersion":"1999-01-01"}}
+      },
+      {
+        "answer": {"id":3,"jsonrpc":"2.0","result":{}},
+        "asked": {"id":3,"jsonrpc":"2.0","method":"ping","params":{}}
+      },
+      {
+        "answer": {
+          "id": 4,
+          "jsonrpc": "2.0",
+          "result": {
+            "tools": [
+              {
+                "annotations": {"readOnlyHint":true},
+                "description": "Show every hStack factory run that can still move, with its latest att...#08ab822d485b9dff",
+                "inputSchema": {"additionalProperties":false,"properties":{},"required":[],"type":"object"},
+                "name": "board"
               },
+              {
+                "annotations": {"readOnlyHint":true},
+                "description": "Show one factory run: its commits, blocker, PR, every attempt and the ...#b62b8eec913c2a28",
+                "inputSchema": {
+                  "additionalProperties": false,
+                  "properties": {"run_id":{"description":"A run_id from board or events_since.","type":"string"}},
+                  "required": ["run_id"],
+                  "type": "object"
+                },
+                "name": "run_detail"
+              },
+              {
+                "annotations": {"readOnlyHint":true},
+                "description": "List up to 50 ledger events of all runs after a cursor, oldest first. ...#e65c023f52a465b0",
+                "inputSchema": {
+                  "additionalProperties": false,
+                  "properties": {"cursor":{"description":"An events_cursor.","minimum":0,"type":"integer"}},
+                  "required": ["cursor"],
+                  "type": "object"
+                },
+                "name": "events_since"
+              }
+            ]
+          }
+        },
+        "asked": {"id":4,"jsonrpc":"2.0","method":"tools/list","params":{}}
+      },
+      {
+        "answer": {
+          "id": 5,
+          "jsonrpc": "2.0",
+          "result": {
+            "content": [{"text":"<structuredContent>","type":"text"}],
+            "structuredContent": {
+              "events_cursor": 33,
+              "generated_at": "<time>",
+              "runs": [
+                {
+                  "attempt": {
+                    "age_s": null,
+                    "attempt_id": 2,
+                    "driver": "agy",
+                    "effort": "high",
+                    "heartbeat_at": "<time>",
+                    "last_activity": null,
+                    "liveness": null,
+                    "model": "gemini-4-neon",
+                    "role": "verifier",
+                    "status": "done"
+                  },
+                  "next": "hstack merge <run-2> --sha <commit-3>",
+                  "pr_url": "https://github.com/acme/widgets/pull/42",
+                  "repo_busy": false,
+                  "repo_id": "widgets",
+                  "review": "cross-vendor",
+                  "run_id": "<run-2>",
+                  "state": "PR_OPENED",
+                  "work_item_id": "wi-1"
+                },
+                {
+                  "attempt": {
+                    "age_s": null,
+                    "attempt_id": 2,
+                    "driver": "agy",
+                    "effort": "high",
+                    "heartbeat_at": "<time>",
+                    "last_activity": null,
+                    "liveness": null,
+                    "model": "gemini-4-neon",
+                    "role": "verifier",
+                    "status": "failed"
+                  },
+                  "next": "hstack resume <run-1> (owner only: hstack override-verifier <run-1> --sha <commit-2> --reason \"<text>\")",
+                  "pr_url": null,
+                  "repo_busy": false,
+                  "repo_id": "widgets",
+                  "review": "cross-vendor",
+                  "run_id": "<run-1>",
+                  "state": "BLOCKED_VERIFIER_UNAVAILABLE",
+                  "work_item_id": "wi-1"
+                }
+              ]
+            }
+          }
+        },
+        "asked": {"id":5,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{},"name":"board"}}
+      },
+      {
+        "answer": {
+          "id": 6,
+          "jsonrpc": "2.0",
+          "result": {
+            "content": [{"text":"<structuredContent>","type":"text"}],
+            "structuredContent": {
+              "attempts": [
+                {
+                  "age_s": null,
+                  "attempt_id": 1,
+                  "driver": "claude",
+                  "effort": "high",
+                  "head_sha": "<commit-3>",
+                  "heartbeat_at": "<time>",
+                  "last_activity": null,
+                  "liveness": null,
+                  "model": "claude-opus-5-6",
+                  "role": "builder",
+                  "status": "done",
+                  "verdict": null
+                },
+                {
+                  "age_s": null,
+                  "attempt_id": 2,
+                  "driver": "agy",
+                  "effort": "high",
+                  "head_sha": "<commit-3>",
+                  "heartbeat_at": "<time>",
+                  "last_activity": null,
+                  "liveness": null,
+                  "model": "gemini-4-neon",
+                  "role": "verifier",
+                  "status": "done",
+                  "verdict": "PASS"
+                }
+              ],
+              "base_branch": "main",
+              "base_sha": "<commit-1>",
+              "block_reason": null,
+              "branch_name": "hstack/wi-1-<run-2:8>",
+              "fix_rounds_used": 0,
+              "head_sha": "<commit-3>",
               "next": "hstack merge <run-2> --sha <commit-3>",
+              "override_sha": null,
+              "pending_action": null,
+              "pr_draft_title": null,
               "pr_url": "https://github.com/acme/widgets/pull/42",
               "repo_busy": false,
               "repo_id": "widgets",
@@ -1361,110 +582,1098 @@
               "run_id": "<run-2>",
               "state": "PR_OPENED",
               "work_item_id": "wi-1"
-            },
-            {
-              "attempt": {
-                "age_s": null,
-                "attempt_id": 2,
-                "driver": "agy",
-                "effort": "high",
-                "heartbeat_at": "<time>",
-                "last_activity": null,
-                "liveness": null,
-                "model": "gemini-4-neon",
-                "role": "verifier",
-                "status": "failed"
-              },
-              "next": "hstack resume <run-1> (owner only: hstack override-verifier <run-1> --sha <commit-2> --reason \"<text>\")",
-              "pr_url": null,
-              "repo_busy": false,
-              "repo_id": "widgets",
-              "review": "cross-vendor",
-              "run_id": "<run-1>",
-              "state": "BLOCKED_VERIFIER_UNAVAILABLE",
-              "work_item_id": "wi-1"
             }
-          ]
-        }
-      }
-    },
-    "{\"id\":6,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"run_id\":\"RUN\"},\"name\":\"run_detail\"}}": {
-      "id": 6,
-      "jsonrpc": "2.0",
-      "result": {
-        "content": [{"text":"<structuredContent>","type":"text"}],
-        "structuredContent": {
-          "attempts": [
-            {
-              "age_s": null,
-              "attempt_id": 1,
-              "driver": "claude",
-              "effort": "high",
-              "head_sha": "<commit-3>",
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "claude-opus-5-6",
-              "role": "builder",
-              "status": "done",
-              "verdict": null
-            },
-            {
-              "age_s": null,
-              "attempt_id": 2,
-              "driver": "agy",
-              "effort": "high",
-              "head_sha": "<commit-3>",
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "gemini-4-neon",
-              "role": "verifier",
-              "status": "done",
-              "verdict": "PASS"
-            }
-          ],
-          "base_branch": "main",
-          "base_sha": "<commit-1>",
-          "block_reason": null,
-          "branch_name": "hstack/wi-1-<run-2:8>",
-          "fix_rounds_used": 0,
-          "head_sha": "<commit-3>",
-          "next": "hstack merge <run-2> --sha <commit-3>",
-          "override_sha": null,
-          "pending_action": null,
-          "pr_draft_title": null,
-          "pr_url": "https://github.com/acme/widgets/pull/42",
-          "repo_busy": false,
-          "repo_id": "widgets",
-          "review": "cross-vendor",
-          "run_id": "<run-2>",
-          "state": "PR_OPENED",
-          "work_item_id": "wi-1"
-        }
-      }
-    },
-    "{\"id\":7,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"run_id\":\"no-such-run\"},\"name\":\"run_detail\"}}": {
-      "id": 7,
-      "jsonrpc": "2.0",
-      "result": {"content":[{"text":"no run no-such-run in <home>/ledger.db","type":"text"}],"isError":true}
-    },
-    "{\"id\":8,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{\"run_id\":\"../x\"},\"name\":\"run_detail\"}}": {
-      "id": 8,
-      "jsonrpc": "2.0",
-      "result": {
-        "content": [
-          {
-            "text": "run id '../x' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit",
-            "type": "text"
           }
-        ],
-        "isError": true
+        },
+        "asked": {
+          "id": 6,
+          "jsonrpc": "2.0",
+          "method": "tools/call",
+          "params": {"arguments":{"run_id":"<run-2>"},"name":"run_detail"}
+        }
+      },
+      {
+        "answer": {
+          "id": 7,
+          "jsonrpc": "2.0",
+          "result": {
+            "content": [{"text":"no run no-such-run in <home>/ledger.db","type":"text"}],
+            "isError": true
+          }
+        },
+        "asked": {
+          "id": 7,
+          "jsonrpc": "2.0",
+          "method": "tools/call",
+          "params": {"arguments":{"run_id":"no-such-run"},"name":"run_detail"}
+        }
+      },
+      {
+        "answer": {
+          "id": 8,
+          "jsonrpc": "2.0",
+          "result": {
+            "content": [
+              {
+                "text": "run id '../x' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit",
+                "type": "text"
+              }
+            ],
+            "isError": true
+          }
+        },
+        "asked": {
+          "id": 8,
+          "jsonrpc": "2.0",
+          "method": "tools/call",
+          "params": {"arguments":{"run_id":"../x"},"name":"run_detail"}
+        }
+      },
+      {
+        "answer": {
+          "error": {"code":-32602,"message":"bad arguments for tool: run_detail"},
+          "id": 9,
+          "jsonrpc": "2.0"
+        },
+        "asked": {"id":9,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{},"name":"run_detail"}}
+      },
+      {
+        "answer": {
+          "id": 10,
+          "jsonrpc": "2.0",
+          "result": {
+            "content": [{"text":"<structuredContent>","type":"text"}],
+            "structuredContent": {
+              "events": [
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 1,
+                  "from_state": "INTAKE",
+                  "head_sha": null,
+                  "kind": "transition",
+                  "run_id": "<run-1>",
+                  "to_state": "BASELINE_CHECKING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 2,
+                  "from_state": "BASELINE_CHECKING",
+                  "head_sha": null,
+                  "kind": "transition",
+                  "run_id": "<run-1>",
+                  "to_state": "EXECUTING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"denials":[],"status":"done"},
+                  "event_id": 3,
+                  "from_state": "EXECUTING",
+                  "head_sha": "<commit-2>",
+                  "kind": "transition",
+                  "run_id": "<run-1>",
+                  "to_state": "DIFF_GATE"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+                  "event_id": 4,
+                  "from_state": null,
+                  "head_sha": "<commit-2>",
+                  "kind": "gate_result",
+                  "run_id": "<run-1>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 5,
+                  "from_state": "DIFF_GATE",
+                  "head_sha": "<commit-2>",
+                  "kind": "transition",
+                  "run_id": "<run-1>",
+                  "to_state": "TIER1_CHECKING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {
+                    "gate": "head_tier1",
+                    "passed": true,
+                    "summary": [
+                      "Tier 1 PASS",
+                      "- `widget check`: exit 0 in <seconds>",
+                      "- `widget lint`: exit 0 in <seconds>"
+                    ]
+                  },
+                  "event_id": 6,
+                  "from_state": null,
+                  "head_sha": "<commit-2>",
+                  "kind": "gate_result",
+                  "run_id": "<run-1>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 7,
+                  "from_state": "TIER1_CHECKING",
+                  "head_sha": "<commit-2>",
+                  "kind": "transition",
+                  "run_id": "<run-1>",
+                  "to_state": "TIER3_REVIEWING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {
+                    "denials": [],
+                    "findings": [],
+                    "gate": "tier3",
+                    "passed": false,
+                    "reason": "agy exited 1: ",
+                    "status": "failed",
+                    "unchecked": [],
+                    "verdict": null
+                  },
+                  "event_id": 8,
+                  "from_state": null,
+                  "head_sha": "<commit-2>",
+                  "kind": "gate_result",
+                  "run_id": "<run-1>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"reason":"verifier failed: agy exited 1: "},
+                  "event_id": 9,
+                  "from_state": "TIER3_REVIEWING",
+                  "head_sha": "<commit-2>",
+                  "kind": "transition",
+                  "run_id": "<run-1>",
+                  "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 1,
+                  "from_state": "INTAKE",
+                  "head_sha": null,
+                  "kind": "transition",
+                  "run_id": "<run-2>",
+                  "to_state": "BASELINE_CHECKING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 2,
+                  "from_state": "BASELINE_CHECKING",
+                  "head_sha": null,
+                  "kind": "transition",
+                  "run_id": "<run-2>",
+                  "to_state": "EXECUTING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"denials":[],"status":"done"},
+                  "event_id": 3,
+                  "from_state": "EXECUTING",
+                  "head_sha": "<commit-3>",
+                  "kind": "transition",
+                  "run_id": "<run-2>",
+                  "to_state": "DIFF_GATE"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+                  "event_id": 4,
+                  "from_state": null,
+                  "head_sha": "<commit-3>",
+                  "kind": "gate_result",
+                  "run_id": "<run-2>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 5,
+                  "from_state": "DIFF_GATE",
+                  "head_sha": "<commit-3>",
+                  "kind": "transition",
+                  "run_id": "<run-2>",
+                  "to_state": "TIER1_CHECKING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {
+                    "gate": "head_tier1",
+                    "passed": true,
+                    "summary": [
+                      "Tier 1 PASS",
+                      "- `widget check`: exit 0 in <seconds>",
+                      "- `widget lint`: exit 0 in <seconds>"
+                    ]
+                  },
+                  "event_id": 6,
+                  "from_state": null,
+                  "head_sha": "<commit-3>",
+                  "kind": "gate_result",
+                  "run_id": "<run-2>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 7,
+                  "from_state": "TIER1_CHECKING",
+                  "head_sha": "<commit-3>",
+                  "kind": "transition",
+                  "run_id": "<run-2>",
+                  "to_state": "TIER3_REVIEWING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {
+                    "denials": [],
+                    "findings": [],
+                    "gate": "tier3",
+                    "passed": true,
+                    "reason": "agy verdict PASS",
+                    "status": "done",
+                    "unchecked": [],
+                    "verdict": "PASS"
+                  },
+                  "event_id": 8,
+                  "from_state": null,
+                  "head_sha": "<commit-3>",
+                  "kind": "gate_result",
+                  "run_id": "<run-2>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"verdict":"PASS"},
+                  "event_id": 9,
+                  "from_state": "TIER3_REVIEWING",
+                  "head_sha": "<commit-3>",
+                  "kind": "transition",
+                  "run_id": "<run-2>",
+                  "to_state": "VERIFIED"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"action":"push","branch":"hstack/wi-1-<run-2:8>"},
+                  "event_id": 10,
+                  "from_state": null,
+                  "head_sha": "<commit-3>",
+                  "kind": "safe_output_intent",
+                  "run_id": "<run-2>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"action":"push","branch":"hstack/wi-1-<run-2:8>"},
+                  "event_id": 11,
+                  "from_state": null,
+                  "head_sha": "<commit-3>",
+                  "kind": "safe_output_done",
+                  "run_id": "<run-2>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-2:8>"},
+                  "event_id": 12,
+                  "from_state": null,
+                  "head_sha": "<commit-3>",
+                  "kind": "safe_output_intent",
+                  "run_id": "<run-2>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {
+                    "action": "pr_create",
+                    "branch_name": "hstack/wi-1-<run-2:8>",
+                    "pr_number": 42,
+                    "pr_url": "https://github.com/acme/widgets/pull/42"
+                  },
+                  "event_id": 13,
+                  "from_state": null,
+                  "head_sha": "<commit-3>",
+                  "kind": "safe_output_done",
+                  "run_id": "<run-2>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 14,
+                  "from_state": "VERIFIED",
+                  "head_sha": "<commit-3>",
+                  "kind": "transition",
+                  "run_id": "<run-2>",
+                  "to_state": "PR_OPENED"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 1,
+                  "from_state": "INTAKE",
+                  "head_sha": null,
+                  "kind": "transition",
+                  "run_id": "<run-3>",
+                  "to_state": "BASELINE_CHECKING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 2,
+                  "from_state": "BASELINE_CHECKING",
+                  "head_sha": null,
+                  "kind": "transition",
+                  "run_id": "<run-3>",
+                  "to_state": "EXECUTING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"denials":[],"status":"done"},
+                  "event_id": 3,
+                  "from_state": "EXECUTING",
+                  "head_sha": "<commit-4>",
+                  "kind": "transition",
+                  "run_id": "<run-3>",
+                  "to_state": "DIFF_GATE"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+                  "event_id": 4,
+                  "from_state": null,
+                  "head_sha": "<commit-4>",
+                  "kind": "gate_result",
+                  "run_id": "<run-3>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 5,
+                  "from_state": "DIFF_GATE",
+                  "head_sha": "<commit-4>",
+                  "kind": "transition",
+                  "run_id": "<run-3>",
+                  "to_state": "TIER1_CHECKING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {
+                    "gate": "head_tier1",
+                    "passed": true,
+                    "summary": [
+                      "Tier 1 PASS",
+                      "- `widget check`: exit 0 in <seconds>",
+                      "- `widget lint`: exit 0 in <seconds>"
+                    ]
+                  },
+                  "event_id": 6,
+                  "from_state": null,
+                  "head_sha": "<commit-4>",
+                  "kind": "gate_result",
+                  "run_id": "<run-3>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 7,
+                  "from_state": "TIER1_CHECKING",
+                  "head_sha": "<commit-4>",
+                  "kind": "transition",
+                  "run_id": "<run-3>",
+                  "to_state": "TIER3_REVIEWING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {
+                    "denials": [],
+                    "findings": [],
+                    "gate": "tier3",
+                    "passed": true,
+                    "reason": "agy verdict PASS",
+                    "status": "done",
+                    "unchecked": [],
+                    "verdict": "PASS"
+                  },
+                  "event_id": 8,
+                  "from_state": null,
+                  "head_sha": "<commit-4>",
+                  "kind": "gate_result",
+                  "run_id": "<run-3>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"verdict":"PASS"},
+                  "event_id": 9,
+                  "from_state": "TIER3_REVIEWING",
+                  "head_sha": "<commit-4>",
+                  "kind": "transition",
+                  "run_id": "<run-3>",
+                  "to_state": "VERIFIED"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"reason":"closed by the owner: not needed"},
+                  "event_id": 10,
+                  "from_state": "VERIFIED",
+                  "head_sha": "<commit-4>",
+                  "kind": "transition",
+                  "run_id": "<run-3>",
+                  "to_state": "ABORTED"
+                }
+              ],
+              "events_cursor": 33
+            }
+          }
+        },
+        "asked": {
+          "id": 10,
+          "jsonrpc": "2.0",
+          "method": "tools/call",
+          "params": {"arguments":{"cursor":0},"name":"events_since"}
+        }
+      },
+      {
+        "answer": {
+          "id": 11,
+          "jsonrpc": "2.0",
+          "result": {
+            "content": [{"text":"<structuredContent>","type":"text"}],
+            "structuredContent": {
+              "events": [
+                {
+                  "created_at": "<time>",
+                  "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+                  "event_id": 4,
+                  "from_state": null,
+                  "head_sha": "<commit-2>",
+                  "kind": "gate_result",
+                  "run_id": "<run-1>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 5,
+                  "from_state": "DIFF_GATE",
+                  "head_sha": "<commit-2>",
+                  "kind": "transition",
+                  "run_id": "<run-1>",
+                  "to_state": "TIER1_CHECKING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {
+                    "gate": "head_tier1",
+                    "passed": true,
+                    "summary": [
+                      "Tier 1 PASS",
+                      "- `widget check`: exit 0 in <seconds>",
+                      "- `widget lint`: exit 0 in <seconds>"
+                    ]
+                  },
+                  "event_id": 6,
+                  "from_state": null,
+                  "head_sha": "<commit-2>",
+                  "kind": "gate_result",
+                  "run_id": "<run-1>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 7,
+                  "from_state": "TIER1_CHECKING",
+                  "head_sha": "<commit-2>",
+                  "kind": "transition",
+                  "run_id": "<run-1>",
+                  "to_state": "TIER3_REVIEWING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {
+                    "denials": [],
+                    "findings": [],
+                    "gate": "tier3",
+                    "passed": false,
+                    "reason": "agy exited 1: ",
+                    "status": "failed",
+                    "unchecked": [],
+                    "verdict": null
+                  },
+                  "event_id": 8,
+                  "from_state": null,
+                  "head_sha": "<commit-2>",
+                  "kind": "gate_result",
+                  "run_id": "<run-1>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"reason":"verifier failed: agy exited 1: "},
+                  "event_id": 9,
+                  "from_state": "TIER3_REVIEWING",
+                  "head_sha": "<commit-2>",
+                  "kind": "transition",
+                  "run_id": "<run-1>",
+                  "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 1,
+                  "from_state": "INTAKE",
+                  "head_sha": null,
+                  "kind": "transition",
+                  "run_id": "<run-2>",
+                  "to_state": "BASELINE_CHECKING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 2,
+                  "from_state": "BASELINE_CHECKING",
+                  "head_sha": null,
+                  "kind": "transition",
+                  "run_id": "<run-2>",
+                  "to_state": "EXECUTING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"denials":[],"status":"done"},
+                  "event_id": 3,
+                  "from_state": "EXECUTING",
+                  "head_sha": "<commit-3>",
+                  "kind": "transition",
+                  "run_id": "<run-2>",
+                  "to_state": "DIFF_GATE"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+                  "event_id": 4,
+                  "from_state": null,
+                  "head_sha": "<commit-3>",
+                  "kind": "gate_result",
+                  "run_id": "<run-2>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 5,
+                  "from_state": "DIFF_GATE",
+                  "head_sha": "<commit-3>",
+                  "kind": "transition",
+                  "run_id": "<run-2>",
+                  "to_state": "TIER1_CHECKING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {
+                    "gate": "head_tier1",
+                    "passed": true,
+                    "summary": [
+                      "Tier 1 PASS",
+                      "- `widget check`: exit 0 in <seconds>",
+                      "- `widget lint`: exit 0 in <seconds>"
+                    ]
+                  },
+                  "event_id": 6,
+                  "from_state": null,
+                  "head_sha": "<commit-3>",
+                  "kind": "gate_result",
+                  "run_id": "<run-2>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 7,
+                  "from_state": "TIER1_CHECKING",
+                  "head_sha": "<commit-3>",
+                  "kind": "transition",
+                  "run_id": "<run-2>",
+                  "to_state": "TIER3_REVIEWING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {
+                    "denials": [],
+                    "findings": [],
+                    "gate": "tier3",
+                    "passed": true,
+                    "reason": "agy verdict PASS",
+                    "status": "done",
+                    "unchecked": [],
+                    "verdict": "PASS"
+                  },
+                  "event_id": 8,
+                  "from_state": null,
+                  "head_sha": "<commit-3>",
+                  "kind": "gate_result",
+                  "run_id": "<run-2>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"verdict":"PASS"},
+                  "event_id": 9,
+                  "from_state": "TIER3_REVIEWING",
+                  "head_sha": "<commit-3>",
+                  "kind": "transition",
+                  "run_id": "<run-2>",
+                  "to_state": "VERIFIED"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"action":"push","branch":"hstack/wi-1-<run-2:8>"},
+                  "event_id": 10,
+                  "from_state": null,
+                  "head_sha": "<commit-3>",
+                  "kind": "safe_output_intent",
+                  "run_id": "<run-2>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"action":"push","branch":"hstack/wi-1-<run-2:8>"},
+                  "event_id": 11,
+                  "from_state": null,
+                  "head_sha": "<commit-3>",
+                  "kind": "safe_output_done",
+                  "run_id": "<run-2>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-2:8>"},
+                  "event_id": 12,
+                  "from_state": null,
+                  "head_sha": "<commit-3>",
+                  "kind": "safe_output_intent",
+                  "run_id": "<run-2>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {
+                    "action": "pr_create",
+                    "branch_name": "hstack/wi-1-<run-2:8>",
+                    "pr_number": 42,
+                    "pr_url": "https://github.com/acme/widgets/pull/42"
+                  },
+                  "event_id": 13,
+                  "from_state": null,
+                  "head_sha": "<commit-3>",
+                  "kind": "safe_output_done",
+                  "run_id": "<run-2>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 14,
+                  "from_state": "VERIFIED",
+                  "head_sha": "<commit-3>",
+                  "kind": "transition",
+                  "run_id": "<run-2>",
+                  "to_state": "PR_OPENED"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 1,
+                  "from_state": "INTAKE",
+                  "head_sha": null,
+                  "kind": "transition",
+                  "run_id": "<run-3>",
+                  "to_state": "BASELINE_CHECKING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 2,
+                  "from_state": "BASELINE_CHECKING",
+                  "head_sha": null,
+                  "kind": "transition",
+                  "run_id": "<run-3>",
+                  "to_state": "EXECUTING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"denials":[],"status":"done"},
+                  "event_id": 3,
+                  "from_state": "EXECUTING",
+                  "head_sha": "<commit-4>",
+                  "kind": "transition",
+                  "run_id": "<run-3>",
+                  "to_state": "DIFF_GATE"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+                  "event_id": 4,
+                  "from_state": null,
+                  "head_sha": "<commit-4>",
+                  "kind": "gate_result",
+                  "run_id": "<run-3>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 5,
+                  "from_state": "DIFF_GATE",
+                  "head_sha": "<commit-4>",
+                  "kind": "transition",
+                  "run_id": "<run-3>",
+                  "to_state": "TIER1_CHECKING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {
+                    "gate": "head_tier1",
+                    "passed": true,
+                    "summary": [
+                      "Tier 1 PASS",
+                      "- `widget check`: exit 0 in <seconds>",
+                      "- `widget lint`: exit 0 in <seconds>"
+                    ]
+                  },
+                  "event_id": 6,
+                  "from_state": null,
+                  "head_sha": "<commit-4>",
+                  "kind": "gate_result",
+                  "run_id": "<run-3>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {},
+                  "event_id": 7,
+                  "from_state": "TIER1_CHECKING",
+                  "head_sha": "<commit-4>",
+                  "kind": "transition",
+                  "run_id": "<run-3>",
+                  "to_state": "TIER3_REVIEWING"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {
+                    "denials": [],
+                    "findings": [],
+                    "gate": "tier3",
+                    "passed": true,
+                    "reason": "agy verdict PASS",
+                    "status": "done",
+                    "unchecked": [],
+                    "verdict": "PASS"
+                  },
+                  "event_id": 8,
+                  "from_state": null,
+                  "head_sha": "<commit-4>",
+                  "kind": "gate_result",
+                  "run_id": "<run-3>",
+                  "to_state": null
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"verdict":"PASS"},
+                  "event_id": 9,
+                  "from_state": "TIER3_REVIEWING",
+                  "head_sha": "<commit-4>",
+                  "kind": "transition",
+                  "run_id": "<run-3>",
+                  "to_state": "VERIFIED"
+                },
+                {
+                  "created_at": "<time>",
+                  "detail": {"reason":"closed by the owner: not needed"},
+                  "event_id": 10,
+                  "from_state": "VERIFIED",
+                  "head_sha": "<commit-4>",
+                  "kind": "transition",
+                  "run_id": "<run-3>",
+                  "to_state": "ABORTED"
+                }
+              ],
+              "events_cursor": 33
+            }
+          }
+        },
+        "asked": {
+          "id": 11,
+          "jsonrpc": "2.0",
+          "method": "tools/call",
+          "params": {"arguments":{"cursor":3},"name":"events_since"}
+        }
+      },
+      {
+        "answer": {
+          "error": {"code":-32602,"message":"bad arguments for tool: events_since"},
+          "id": 12,
+          "jsonrpc": "2.0"
+        },
+        "asked": {
+          "id": 12,
+          "jsonrpc": "2.0",
+          "method": "tools/call",
+          "params": {"arguments":{"cursor":-1},"name":"events_since"}
+        }
+      },
+      {
+        "answer": {
+          "error": {"code":-32602,"message":"bad arguments for tool: events_since"},
+          "id": 13,
+          "jsonrpc": "2.0"
+        },
+        "asked": {
+          "id": 13,
+          "jsonrpc": "2.0",
+          "method": "tools/call",
+          "params": {"arguments":{"cursor":true},"name":"events_since"}
+        }
+      },
+      {
+        "answer": {
+          "error": {"code":-32602,"message":"bad arguments for tool: events_since"},
+          "id": 14,
+          "jsonrpc": "2.0"
+        },
+        "asked": {
+          "id": 14,
+          "jsonrpc": "2.0",
+          "method": "tools/call",
+          "params": {"arguments":{"cursor":1,"limit":2},"name":"events_since"}
+        }
+      },
+      {
+        "answer": {"error":{"code":-32602,"message":"unknown tool: merge"},"id":15,"jsonrpc":"2.0"},
+        "asked": {"id":15,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{},"name":"merge"}}
+      },
+      {
+        "answer": {"error":{"code":-32601,"message":"unknown method: resources/list"},"id":16,"jsonrpc":"2.0"},
+        "asked": {"id":16,"jsonrpc":"2.0","method":"resources/list","params":{}}
+      },
+      {
+        "answer": {
+          "error": {"code":-32602,"message":"params and its _meta must be objects"},
+          "id": 17,
+          "jsonrpc": "2.0"
+        },
+        "asked": {"id":17,"jsonrpc":"2.0","method":"ping","params":[]}
+      },
+      {
+        "answer": {
+          "id": 18,
+          "jsonrpc": "2.0",
+          "result": {
+            "_meta": {"io.modelcontextprotocol/serverInfo":{"name":"hstack","version":"<version>"}},
+            "cacheScope": "public",
+            "capabilities": {"tools":{}},
+            "resultType": "complete",
+            "supportedVersions": ["2026-07-28","2025-11-25","2025-06-18"],
+            "ttlMs": 3600000
+          }
+        },
+        "asked": {
+          "id": 18,
+          "jsonrpc": "2.0",
+          "method": "server/discover",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/clientCapabilities": {},
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+            }
+          }
+        }
+      },
+      {
+        "answer": {
+          "error": {
+            "code": -32602,
+            "message": "_meta needs io.modelcontextprotocol/protocolVersion and io.modelcontextprotocol/clientCapabilities"
+          },
+          "id": 19,
+          "jsonrpc": "2.0"
+        },
+        "asked": {"id":19,"jsonrpc":"2.0","method":"server/discover","params":{}}
+      },
+      {
+        "answer": {
+          "error": {
+            "code": -32022,
+            "data": {"requested":"2030-01-01","supported":["2026-07-28","2025-11-25","2025-06-18"]},
+            "message": "Unsupported protocol version"
+          },
+          "id": 20,
+          "jsonrpc": "2.0"
+        },
+        "asked": {
+          "id": 20,
+          "jsonrpc": "2.0",
+          "method": "server/discover",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/clientCapabilities": {},
+              "io.modelcontextprotocol/protocolVersion": "2030-01-01"
+            }
+          }
+        }
+      },
+      {
+        "answer": {
+          "id": 21,
+          "jsonrpc": "2.0",
+          "result": {
+            "_meta": {"io.modelcontextprotocol/serverInfo":{"name":"hstack","version":"<version>"}},
+            "cacheScope": "public",
+            "resultType": "complete",
+            "tools": [
+              {
+                "annotations": {"readOnlyHint":true},
+                "description": "Show every hStack factory run that can still move, with its latest att...#08ab822d485b9dff",
+                "inputSchema": {"additionalProperties":false,"properties":{},"required":[],"type":"object"},
+                "name": "board"
+              },
+              {
+                "annotations": {"readOnlyHint":true},
+                "description": "Show one factory run: its commits, blocker, PR, every attempt and the ...#b62b8eec913c2a28",
+                "inputSchema": {
+                  "additionalProperties": false,
+                  "properties": {"run_id":{"description":"A run_id from board or events_since.","type":"string"}},
+                  "required": ["run_id"],
+                  "type": "object"
+                },
+                "name": "run_detail"
+              },
+              {
+                "annotations": {"readOnlyHint":true},
+                "description": "List up to 50 ledger events of all runs after a cursor, oldest first. ...#e65c023f52a465b0",
+                "inputSchema": {
+                  "additionalProperties": false,
+                  "properties": {"cursor":{"description":"An events_cursor.","minimum":0,"type":"integer"}},
+                  "required": ["cursor"],
+                  "type": "object"
+                },
+                "name": "events_since"
+              }
+            ],
+            "ttlMs": 3600000
+          }
+        },
+        "asked": {
+          "id": 21,
+          "jsonrpc": "2.0",
+          "method": "tools/list",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/clientCapabilities": {},
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+            }
+          }
+        }
+      },
+      {
+        "answer": {
+          "error": {
+            "code": -32602,
+            "message": "_meta needs io.modelcontextprotocol/protocolVersion and io.modelcontextprotocol/clientCapabilities"
+          },
+          "id": 22,
+          "jsonrpc": "2.0"
+        },
+        "asked": {
+          "id": 22,
+          "jsonrpc": "2.0",
+          "method": "tools/list",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/clientCapabilities": null,
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+            }
+          }
+        }
+      },
+      {
+        "answer": {
+          "id": 23,
+          "jsonrpc": "2.0",
+          "result": {
+            "_meta": {"io.modelcontextprotocol/serverInfo":{"name":"hstack","version":"<version>"}},
+            "content": [{"text":"<structuredContent>","type":"text"}],
+            "resultType": "complete",
+            "structuredContent": {"events":[],"events_cursor":1000000}
+          }
+        },
+        "asked": {
+          "id": 23,
+          "jsonrpc": "2.0",
+          "method": "tools/call",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/clientCapabilities": {},
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+            },
+            "arguments": {"cursor":1000000},
+            "name": "events_since"
+          }
+        }
+      },
+      {
+        "answer": {"error":{"code":-32601,"message":"unknown method: initialize"},"id":24,"jsonrpc":"2.0"},
+        "asked": {
+          "id": 24,
+          "jsonrpc": "2.0",
+          "method": "initialize",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/clientCapabilities": {},
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+            }
+          }
+        }
+      },
+      {
+        "answer": {"id":"a-text","jsonrpc":"2.0","result":{}},
+        "asked": {"id":"a-text","jsonrpc":"2.0","method":"ping"}
+      },
+      {
+        "answer": {"error":{"code":-32600,"message":"not a JSON-RPC 2.0 request"},"id":null,"jsonrpc":"2.0"},
+        "asked": {"id":null,"jsonrpc":"2.0","method":"ping"}
+      },
+      {
+        "answer": {"error":{"code":-32600,"message":"not a JSON-RPC 2.0 request"},"id":null,"jsonrpc":"2.0"},
+        "asked": {"id":true,"jsonrpc":"2.0","method":"ping"}
+      },
+      {
+        "answer": {"error":{"code":-32600,"message":"not a JSON-RPC 2.0 request"},"id":null,"jsonrpc":"2.0"},
+        "asked": {"id":1,"jsonrpc":"1.0","method":"ping"}
+      },
+      {
+        "answer": {"error":{"code":-32600,"message":"not a JSON-RPC 2.0 request"},"id":null,"jsonrpc":"2.0"},
+        "asked": []
+      },
+      {
+        "answer": {"error":{"code":-32700,"message":"not valid JSON"},"id":null,"jsonrpc":"2.0"},
+        "asked": "not JSON"
+      },
+      {
+        "answer": {"error":{"code":-32700,"message":"not valid JSON"},"id":null,"jsonrpc":"2.0"},
+        "asked": ""
       }
-    },
-    "{\"id\":9,\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"arguments\":{},\"name\":\"run_detail\"}}": {"error":{"code":-32602,"message":"bad arguments for tool: run_detail"},"id":9,"jsonrpc":"2.0"},
-    "{\"id\":null,\"jsonrpc\":\"2.0\",\"method\":\"ping\"}": {"error":{"code":-32600,"message":"not a JSON-RPC 2.0 request"},"id":null,"jsonrpc":"2.0"},
-    "{\"id\":true,\"jsonrpc\":\"2.0\",\"method\":\"ping\"}": {"error":{"code":-32600,"message":"not a JSON-RPC 2.0 request"},"id":null,"jsonrpc":"2.0"}
+    ]
   },
   "runs": [
     {
@@ -1736,8 +1945,17 @@
         ],
         "attempts/verifier-1/quota.json": {"check":"ok","reason":""},
         "attempts/verifier-1/raw.json": [
-          "{\"event\":\"init\",\"init\":{\"expanded_commands\":[{\"name\":\"plan\",\"type\":\"system\"}]}}",
-          "{\"conversation_id\":\"agy-session\",\"event\":\"result\",\"result\":{\"denied_ac...#8a9ad2b251ef74f9"
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {"findings":[],"unchecked":[],"verdict":"PASS"}
+            }
+          }
         ],
         "attempts/verifier-1/result.json": {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",

@@ -782,8 +782,28 @@
         ],
         "attempts/verifier-1/quota.json": {"check":"ok","reason":""},
         "attempts/verifier-1/raw.json": [
-          "{\"event\":\"init\",\"init\":{\"expanded_commands\":[{\"name\":\"plan\",\"type\":\"system\"}]}}",
-          "{\"conversation_id\":\"agy-session\",\"event\":\"result\",\"result\":{\"denied_ac...#ffd7f2ad01ccea73"
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {
+                "findings": [
+                  {
+                    "line": 1,
+                    "message": "greets only half the world",
+                    "path": "src/app.txt",
+                    "severity": "blocking"
+                  }
+                ],
+                "unchecked": [{"concerns":"other","reason":"no benchmark","rule":"Greet within 10 ms."}],
+                "verdict": "FAIL"
+              }
+            }
+          }
         ],
         "attempts/verifier-1/result.json": {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
@@ -873,8 +893,21 @@
         ],
         "attempts/verifier-2/quota.json": {"check":"ok","reason":""},
         "attempts/verifier-2/raw.json": [
-          "{\"event\":\"init\",\"init\":{\"expanded_commands\":[{\"name\":\"plan\",\"type\":\"system\"}]}}",
-          "{\"conversation_id\":\"agy-session\",\"event\":\"result\",\"result\":{\"denied_ac...#451561879e02f6c4"
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {
+                "findings": [{"message":"add a dot","path":"src/app.txt","severity":"non-blocking"}],
+                "unchecked": [{"concerns":"other","reason":"no benchmark","rule":"Greet within 10 ms."}],
+                "verdict": "PASS"
+              }
+            }
+          }
         ],
         "attempts/verifier-2/result.json": {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-2",
