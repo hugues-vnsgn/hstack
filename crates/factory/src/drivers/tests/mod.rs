@@ -33,7 +33,7 @@ const NEW_LOGIN: &str = r#"{"access_token": "new", "expires_at": 1}"#;
 const SECRET: &str = concat!("ghp", "_abcdefghijklmnopqrstuvwxyz0123456789");
 
 /// Whether a tool can start here. Without a cage nothing does.
-fn has_cage() -> bool {
+pub(crate) fn has_cage() -> bool {
     if !cage::IS_SUPPORTED {
         eprintln!("NOT RUN: this system has no cage for a worker yet");
     }
@@ -41,7 +41,7 @@ fn has_cage() -> bool {
 }
 
 /// The program that `stand_in.rs` becomes. It is built once for each content of that file.
-fn stand_in() -> &'static Path {
+pub(crate) fn stand_in() -> &'static Path {
     static PROGRAM: OnceLock<PathBuf> = OnceLock::new();
     PROGRAM.get_or_init(|| {
         let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/drivers/tests/stand_in.rs");
@@ -265,7 +265,7 @@ impl Task {
 }
 
 /// What `agy usage` writes if so much is left for the models of both vendors.
-fn usage(google: f64, anthropic: f64) -> String {
+pub(crate) fn usage(google: f64, anthropic: f64) -> String {
     let bucket = |id: &str, left: f64| json!([{"id": id, "remaining_fraction": left, "reset_time": "2026-12-19T00:00:00Z"}]);
     let groups = json!([
         {"name": "Claude and GPT models", "buckets": bucket("claude-5h", anthropic)},
@@ -279,7 +279,7 @@ fn pass() -> Value {
 }
 
 /// The last event of a `claude` that did its work, with other fields.
-fn claude_result(more: Value) -> String {
+pub(crate) fn claude_result(more: Value) -> String {
     let mut event = json!({
         "type": "result", "subtype": "success", "is_error": false, "result": "done",
         "total_cost_usd": 0.42, "num_turns": 7, "session_id": "sess-1", "permission_denials": [],
@@ -292,7 +292,7 @@ fn claude_result(more: Value) -> String {
 }
 
 /// The events of an `agy` in plan mode that did its work.
-fn agy_result(answer: &Value) -> String {
+pub(crate) fn agy_result(answer: &Value) -> String {
     let init = json!({"expanded_commands": [{"name": "plan", "type": "system"}]});
     let result = json!({"status": "SUCCESS", "structured_output": answer, "denied_actions": [],
         "num_turns": 3});
