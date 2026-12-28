@@ -201,7 +201,8 @@ fn elapsed(text: &str) -> Option<Duration> {
     ))
 }
 
-/// Reads a line of `ps -o pgid=,pid=,etime=,comm=` if it is about a process of the group.
+/// Reads a line of `ps -o pgid=,stat=,pid=,etime=,comm=` if it is about a process of the group that
+/// is not dead. A dead one has lost its name, and would hide what it has left behind.
 fn group_member(line: &str, leader: u32) -> Option<GroupMember> {
     let mut rest = line;
     let mut word = || {
@@ -209,9 +210,9 @@ fn group_member(line: &str, leader: u32) -> Option<GroupMember> {
         rest = after;
         Some(word)
     };
-    let (group, pid, age) = (word()?, word()?, word()?);
+    let (group, state, pid, age) = (word()?, word()?, word()?, word()?);
     let program = Path::new(rest.trim());
-    (group.parse() == Ok(leader)).then_some(())?;
+    (group.parse() == Ok(leader) && !state.starts_with('Z')).then_some(())?;
     Some(GroupMember {
         pid: pid.parse().ok()?,
         name: program.file_name()?.to_str()?.to_owned(),
@@ -314,7 +315,7 @@ impl System for Unix {
     }
 
     fn group_of(leader: u32) -> io::Result<Vec<GroupMember>> {
-        let listed = ask_system("ps", &["-A", "-o", "pgid=,pid=,etime=,comm="])?;
+        let listed = ask_system("ps", &["-A", "-o", "pgid=,stat=,pid=,etime=,comm="])?;
         let members = listed.lines().filter_map(|line| group_member(line, leader));
         Ok(members.collect())
     }
@@ -542,7 +543,7 @@ mod tests {
 
     #[test]
     fn a_line_of_ps_gives_a_member_of_its_group() {
-        let line = "  500   501 01:02 /Applications/A b.app/Contents/A b  ";
+        let line = "  500 S+    501 01:02 /Applications/A b.app/Contents/A b  ";
         let member = group_member(line, 500).unwrap();
         assert_eq!((member.pid, member.name.as_str()), (501, "A b"));
         assert_eq!(member.age, Duration::from_secs(62));
@@ -550,9 +551,10 @@ mod tests {
         for broken in [
             "",
             "500",
-            "500 501 00:01",
-            "500 x 00:01 sh",
-            "500 501 now sh",
+            "500 S 501 00:01",
+            "500 S x 00:01 sh",
+            "500 S 501 now sh",
+            "500 Z 501 00:01 <defunct>",
         ] {
             assert!(group_member(broken, 500).is_none(), "{broken}");
         }
