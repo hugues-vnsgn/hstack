@@ -3,10 +3,16 @@
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
+use std::thread;
+use std::time::{Duration, Instant};
 
+pub(crate) use rustix::process::Signal;
+use rustix::process::{Pid, kill_process, kill_process_group, test_kill_process_group};
 use serde_json::Value;
+
+use crate::os::unix::group_id;
 
 /// A call of Python with the `factory` package of 0.3.1, which is the reference of this crate.
 ///
@@ -42,6 +48,57 @@ pub(crate) fn ask_python(script: &str, given: &Value) -> Value {
     let complaint = String::from_utf8_lossy(&done.stderr);
     assert!(done.status.success(), "{complaint}");
     serde_json::from_slice(&done.stdout).expect("the script prints JSON")
+}
+
+/// Starts one test of this program as a process of its own, to stand in for an hStack that someone
+/// stops or kills. The test is `#[ignore]`, and it finds its job in the variables that the caller
+/// adds. `module` is what `module_path!()` gives there.
+pub(crate) fn another_hstack(module: &str, test: &str) -> Command {
+    let own = std::env::current_exe().expect("a test has a program");
+    let (_, module) = module.split_once("::").expect("a module lies in a crate");
+    let mut command = Command::new(own);
+    command.args(["--exact", &format!("{module}::{test}"), "--ignored"]);
+    command.args(["--nocapture", "--quiet"]);
+    command.stdin(Stdio::null()).stdout(Stdio::null());
+    command
+}
+
+/// Asks again until the answer is yes, for at most 20 seconds.
+pub(crate) fn soon(mut is_so: impl FnMut() -> bool) -> bool {
+    let started = Instant::now();
+    while !is_so() {
+        if started.elapsed() > Duration::from_secs(20) {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    true
+}
+
+/// The number in a file that a started script writes, once it is there.
+pub(crate) fn number_in(file: &Path) -> u32 {
+    let read = || fs::read_to_string(file).ok()?.trim().parse().ok();
+    assert!(soon(|| read().is_some()), "no number in {}", file.display());
+    read().expect("it was there a moment ago")
+}
+
+/// Ends a process group that a test started, whatever becomes of the test.
+pub(crate) struct EndsGroup(pub(crate) u32);
+
+impl Drop for EndsGroup {
+    fn drop(&mut self) {
+        if let Some(group) = group_id(self.0) {
+            let _ = kill_process_group(group, Signal::KILL);
+        }
+    }
+}
+
+pub(crate) fn group_runs(group: u32) -> bool {
+    group_id(group).is_some_and(|group| test_kill_process_group(group).is_ok())
+}
+
+pub(crate) fn send(signal: Signal, to: &Child) {
+    kill_process(Pid::from_child(to), signal).expect("it runs");
 }
 
 /// Makes a link with the name `link` that leads to `target`, which need not exist.

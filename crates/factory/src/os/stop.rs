@@ -8,10 +8,14 @@
 //! So whoever turns an error into a state of a run must first ask [`Stopped::cause_of`] and let the
 //! error through if hStack must end.
 
-use std::time::Duration;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use crate::os::Current;
 use crate::os::system::System;
+
+/// How often a wait looks for a signal.
+pub(super) const CHECK_EVERY: Duration = Duration::from_millis(20);
 
 /// How someone asked hStack to end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,8 +87,17 @@ pub fn signal() -> Option<StopSignal> {
 ///
 /// [`Stopped`] if a signal came, also before the call.
 pub fn sleep(time: Duration) -> Result<(), Stopped> {
-    let _ = time;
-    todo!()
+    let started = Instant::now();
+    loop {
+        if let Some(signal) = signal() {
+            return Err(Stopped(signal));
+        }
+        let left = time.saturating_sub(started.elapsed());
+        if left.is_zero() {
+            return Ok(());
+        }
+        thread::sleep(left.min(CHECK_EVERY));
+    }
 }
 
 #[cfg(test)]
@@ -98,6 +111,15 @@ mod tests {
         assert_eq!(Stopped::cause_of(&process), Some(stopped));
         assert_eq!(Stopped::cause_of(&stopped), Some(stopped));
         assert_eq!(Stopped::cause_of(&std::io::Error::other("no")), None);
+    }
+
+    #[test]
+    fn a_wait_without_a_signal_takes_its_time() {
+        let started = Instant::now();
+        let time = Duration::from_millis(50);
+        assert_eq!(sleep(time), Ok(()));
+        assert!(started.elapsed() >= time);
+        assert_eq!(signal(), None);
     }
 
     #[test]
