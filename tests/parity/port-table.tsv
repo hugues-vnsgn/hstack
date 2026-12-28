@@ -452,22 +452,22 @@ test_gates.py	test_parse_name_status_handles_renames_and_copies	diff gate	parity
 test_gates.py	test_copy_allows_new_test_file_but_unknown_status_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
 test_gates.py	test_non_sha_revisions_are_rejected	diff gate	rust:gates		
 test_gates.py	test_planted_hooks_are_ignored	diff gate	rust:gates	a planted hook needs a real repository	
-test_gates.py	test_profile_is_default_deny	tier 1 cage	parity:tier1_cage		
-test_gates.py	test_profile_allows_only_metadata_of_home_ancestors	tier 1 cage	parity:tier1_cage		
-test_gates.py	test_profile_has_no_metadata_rules_outside_home	tier 1 cage	parity:tier1_cage		
-test_gates.py	test_localhost_uses_three_separate_rules	tier 1 cage	parity:tier1_cage		
-test_gates.py	test_combined_network_rule_is_never_emitted	tier 1 cage	parity:tier1_cage		
-test_gates.py	test_sysv_ipc_adds_exactly_the_shared_memory_and_semaphore_rules	tier 1 cage	parity:tier1_cage		
-test_gates.py	test_opt_in_toggles	tier 1 cage	parity:tier1_cage		
-test_gates.py	test_each_toggle_adds_only_its_rules	tier 1 cage	parity:tier1_cage		
-test_gates.py	test_sqlite_rule_admits_only_this_users_temp_dir	tier 1 cage	parity:tier1_cage		
-test_gates.py	test_sqlite_rule_refuses_a_temp_dir_that_overlaps_home	tier 1 cage	parity:tier1_cage		
-test_gates.py	test_profile_rejects_injection	tier 1 cage	parity:tier1_cage		
-test_gates.py	test_profile_rejects_roots_that_expose_home	tier 1 cage	parity:tier1_cage		
+test_gates.py	test_profile_is_default_deny	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
+test_gates.py	test_profile_allows_only_metadata_of_home_ancestors	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
+test_gates.py	test_profile_has_no_metadata_rules_outside_home	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
+test_gates.py	test_localhost_uses_three_separate_rules	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
+test_gates.py	test_combined_network_rule_is_never_emitted	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
+test_gates.py	test_sysv_ipc_adds_exactly_the_shared_memory_and_semaphore_rules	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
+test_gates.py	test_opt_in_toggles	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
+test_gates.py	test_each_toggle_adds_only_its_rules	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
+test_gates.py	test_sqlite_rule_admits_only_this_users_temp_dir	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
+test_gates.py	test_sqlite_rule_refuses_a_temp_dir_that_overlaps_home	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
+test_gates.py	test_profile_rejects_injection	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
+test_gates.py	test_profile_rejects_roots_that_expose_home	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
 test_gates.py	test_profile_rejects_unknown_allow	tier 1 cage	rust:types	an unknown entry cannot be built in Rust; repo_config holds the refusal of the text	
-test_gates.py	test_tier1_env_exact_keys_and_no_leaks	tier 1	rust:gates		
-test_gates.py	test_tier1_env_resolves_tmp_dir	tier 1	rust:gates		
-test_gates.py	test_tier1_env_rejects_path_separator_in_toolchain	tier 1	rust:gates		
+test_gates.py	test_tier1_env_exact_keys_and_no_leaks	tier 1	rust:gates		gates::tests::tier1_env_exact_keys_and_no_leaks
+test_gates.py	test_tier1_env_resolves_tmp_dir	tier 1	rust:gates		gates::tests::tier1_env_resolves_tmp_dir
+test_gates.py	test_tier1_env_rejects_path_separator_in_toolchain	tier 1	rust:gates		gates::tests::tier1_env_rejects_path_separator_in_toolchain
 test_gates.py	test_parse_failed_test_files_node26	tier 1	parity:failed_test_files		gates_parity::failed_test_files
 test_gates.py	test_parse_failed_test_files_strips_ansi_and_url_escapes	tier 1	parity:failed_test_files		gates_parity::failed_test_files
 test_gates.py	test_parse_failed_test_files_pytest	tier 1	parity:failed_test_files		gates_parity::failed_test_files
@@ -490,15 +490,15 @@ test_gates.py	test_run_tier1_timeout_kills_process_group	tier 1	rust:os::process
 test_gates.py	test_a_command_outlives_many_beats_and_its_lost_record_but_not_its_time_limit	tier 1	rust:os::process		os::process::unix_tests::a_program_outlives_many_beats_and_its_lost_record_but_not_its_time_limit
 test_gates.py	test_run_tier1_timeout_of_the_flake_rerun_ends_tier1	tier 1	parity:tier1_summary		gates_parity::tier1_summary
 test_gates.py	test_run_tier1_kills_a_lingering_child_when_its_command_exits_0	tier 1	rust:os::process		os::process::unix_tests::nothing_of_a_program_outlives_a_normal_end
-test_gates.py	test_run_sandboxed_command_passes_profile_and_env	tier 1	rust:gates		
+test_gates.py	test_run_sandboxed_command_passes_profile_and_env	tier 1	rust:gates		gates::tests::run_sandboxed_command_passes_profile_and_env
 test_gates.py	test_run_tier1_allowed_failure_first_still_runs_later_commands	tier 1	parity:tier1_summary		gates_parity::tier1_summary
 test_gates.py	test_run_tier1_allowed_command_passing_records_no_allowed_failure	tier 1	parity:tier1_summary		gates_parity::tier1_summary
 test_gates.py	test_run_tier1_allowed_failure_still_fails_when_later_unlisted_command_fails	tier 1	parity:tier1_summary		gates_parity::tier1_summary
 test_gates.py	test_run_tier1_allowed_failure_skips_flake_rerun_and_runs_next_command	tier 1	parity:tier1_summary		gates_parity::tier1_summary
 test_gates.py	test_run_tier1_allowed_failure_redacts_secrets_in_command_and_tail	tier 1	parity:tier1_summary		gates_parity::tier1_summary
-test_gates.py	test_run_sandboxed_command_replaces_invalid_utf8	tier 1	rust:gates		
-test_gates.py	test_tier1_env_expands_templates_and_keeps_factory_keys	tier 1	rust:gates		
-test_gates.py	test_run_tier1_uses_the_given_tmp_dir_and_env_templates	tier 1	rust:gates		
+test_gates.py	test_run_sandboxed_command_replaces_invalid_utf8	tier 1	rust:gates		gates::tests::run_sandboxed_command_replaces_invalid_utf8
+test_gates.py	test_tier1_env_expands_templates_and_keeps_factory_keys	tier 1	rust:gates		gates::tests::tier1_env_expands_templates_and_keeps_factory_keys
+test_gates.py	test_run_tier1_uses_the_given_tmp_dir_and_env_templates	tier 1	rust:gates		gates::tests::run_tier1_uses_the_given_tmp_dir_and_env_templates
 test_gates.py	test_parse_gradle_failure_returns_the_failing_class_reports	tier 1	parity:failed_test_files		gates_parity::failed_test_files
 test_gates.py	test_a_gradle_report_that_cannot_be_read_counts_as_failed	tier 1	parity:failed_test_files	an encoding that only Python knows may give another list, see README.md	gates_parity::failed_test_files
 test_gates.py	test_run_tier1_reruns_the_gradle_command_when_a_test_class_failed	tier 1	parity:tier1_summary		gates_parity::tier1_summary
@@ -673,19 +673,19 @@ test_safe_output.py	test_merge_pr_happy_path_idempotent_merged_closed_checks_and
 test_safe_output.py	test_standalone_publish_primitives_enforce_state_and_repo_before_io	forge	rust:forge		
 test_safe_output.py	test_open_verified_pr_rejects_invalid_branch_names_before_gh	forge	parity:gh_pr		
 test_safe_output.py	test_ambiguous_write_outcomes_raise_safe_output_unknown_error	forge	rust:forge		
-test_sandbox.py	test_agy_profile_grants_exactly_its_workspace_attempt_dirs_and_binary	worker cage	parity:worker_cage		
-test_sandbox.py	test_claude_profile_adds_only_keychain_config_and_lock_paths_from_the_owner_home	worker cage	parity:worker_cage		
-test_sandbox.py	test_no_later_rule_opens_what_the_git_folder_rules_close	worker cage	parity:worker_cage	the order of the rules counts, so the text must be equal	
-test_sandbox.py	test_a_read_only_workspace_is_readable_and_never_writable	worker cage	parity:worker_cage		
-test_sandbox.py	test_read_dirs_add_one_read_grant_and_nothing_else	worker cage	parity:worker_cage		
-test_sandbox.py	test_worker_profiles_never_name_cli_state_or_the_owner_home_tree	worker cage	parity:worker_cage		
-test_sandbox.py	test_worker_profiles_grant_no_read_that_reaches_the_holdout_root	worker cage	parity:worker_cage		
-test_sandbox.py	test_verifier_read_files_are_literal_reads_only	worker cage	parity:worker_cage		
-test_sandbox.py	test_odd_but_safe_paths_render_inside_quotes	worker cage	parity:worker_cage		
-test_sandbox.py	test_paths_that_could_break_out_of_a_profile_string_are_refused	worker cage	parity:worker_cage		
-test_sandbox.py	test_a_writable_root_that_holds_the_worker_home_is_refused	worker cage	parity:worker_cage		
-test_sandbox.py	test_a_profile_without_a_binary_is_refused	worker cage	parity:worker_cage		
-test_sandbox.py	test_a_nul_byte_in_a_binary_or_read_file_is_refused	worker cage	parity:worker_cage		
+test_sandbox.py	test_agy_profile_grants_exactly_its_workspace_attempt_dirs_and_binary	worker cage	parity:worker_cage		os::macos::profile_tests::worker_cage
+test_sandbox.py	test_claude_profile_adds_only_keychain_config_and_lock_paths_from_the_owner_home	worker cage	parity:worker_cage		os::macos::profile_tests::worker_cage
+test_sandbox.py	test_no_later_rule_opens_what_the_git_folder_rules_close	worker cage	parity:worker_cage	the order of the rules counts, so the text must be equal	os::macos::profile_tests::worker_cage
+test_sandbox.py	test_a_read_only_workspace_is_readable_and_never_writable	worker cage	parity:worker_cage		os::macos::profile_tests::worker_cage
+test_sandbox.py	test_read_dirs_add_one_read_grant_and_nothing_else	worker cage	parity:worker_cage		os::macos::profile_tests::worker_cage
+test_sandbox.py	test_worker_profiles_never_name_cli_state_or_the_owner_home_tree	worker cage	parity:worker_cage		os::macos::profile_tests::worker_cage
+test_sandbox.py	test_worker_profiles_grant_no_read_that_reaches_the_holdout_root	worker cage	parity:worker_cage		os::macos::profile_tests::worker_cage
+test_sandbox.py	test_verifier_read_files_are_literal_reads_only	worker cage	parity:worker_cage		os::macos::profile_tests::worker_cage
+test_sandbox.py	test_odd_but_safe_paths_render_inside_quotes	worker cage	parity:worker_cage		os::macos::profile_tests::worker_cage
+test_sandbox.py	test_paths_that_could_break_out_of_a_profile_string_are_refused	worker cage	parity:worker_cage		os::macos::profile_tests::worker_cage
+test_sandbox.py	test_a_writable_root_that_holds_the_worker_home_is_refused	worker cage	parity:worker_cage		os::macos::profile_tests::worker_cage
+test_sandbox.py	test_a_profile_without_a_binary_is_refused	worker cage	parity:worker_cage		os::macos::profile_tests::worker_cage
+test_sandbox.py	test_a_nul_byte_in_a_binary_or_read_file_is_refused	worker cage	parity:worker_cage		os::macos::profile_tests::worker_cage
 test_sandbox.py	test_sandbox_argv_wraps_the_command_after_a_double_dash	worker cage	rust:os::cage		os::macos::live_tests::a_worker_cage_starts_its_program_and_no_other
 test_sandbox_live.py	test_sandbox_hard_exit_gate	cage, live	rust:os::cage	macOS only, with the real sandbox-exec	os::macos::live_tests::every_attack_on_a_check_cage_fails
 test_sandbox_live.py	test_tier1_dir_inside_home_is_usable_while_home_stays_denied	cage, live	rust:os::cage		os::macos::live_tests::a_checkout_in_the_home_folder_is_usable_and_the_rest_of_it_is_closed

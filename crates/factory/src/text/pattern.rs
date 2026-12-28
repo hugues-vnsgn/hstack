@@ -8,10 +8,10 @@ use std::ops::Range;
 use pcre2::bytes::{CaptureLocations, Regex, RegexBuilder};
 
 /// What `\w` holds in Python, for use inside of `[...]`.
-pub(super) const WORD: &str = r"\p{L}\p{N}_";
+pub(crate) const WORD: &str = r"\p{L}\p{N}_";
 
 /// What `\s` holds in Python, for use inside of `[...]`.
-pub(super) const SPACE: &str = concat!(
+pub(crate) const SPACE: &str = concat!(
     r"\x{9}-\x{d}\x{1c}-\x{20}\x{85}\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}",
     r"\x{202f}\x{205f}\x{3000}"
 );
@@ -34,16 +34,16 @@ pub(super) fn any_case(pattern: &str) -> String {
 ///
 /// Whoever gets this hides the whole text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct GaveUp;
+pub(crate) struct GaveUp;
 
 #[derive(Debug, Clone)]
-pub(super) struct Pattern(Regex);
+pub(crate) struct Pattern(Regex);
 
 impl Pattern {
     /// # Panics
     ///
     /// If PCRE2 refuses the pattern. Each one is written in this crate, and a name in it is escaped.
-    pub(super) fn new(pattern: &str) -> Self {
+    pub(crate) fn new(pattern: &str) -> Self {
         let regex = RegexBuilder::new()
             .utf(true)
             .ucp(true)
@@ -54,7 +54,7 @@ impl Pattern {
     }
 
     /// The first match that starts at `from` or later. A look-behind sees what stands before.
-    pub(super) fn find(&self, text: &str, from: usize) -> Result<Option<Range<usize>>, GaveUp> {
+    pub(crate) fn find(&self, text: &str, from: usize) -> Result<Option<Range<usize>>, GaveUp> {
         match self.0.find_at(text.as_bytes(), from) {
             Ok(found) => Ok(found.map(|found| found.start()..found.end())),
             Err(_) => Err(GaveUp),
@@ -62,11 +62,11 @@ impl Pattern {
     }
 
     /// Where the match ends that starts at `at`, or `at` if there is none. For a pattern with `\G`.
-    pub(super) fn end(&self, text: &str, at: usize) -> Result<usize, GaveUp> {
+    pub(crate) fn end(&self, text: &str, at: usize) -> Result<usize, GaveUp> {
         Ok(self.find(text, at)?.map_or(at, |found| found.end))
     }
 
-    pub(super) fn groups(&self) -> Groups<'_> {
+    pub(crate) fn groups(&self) -> Groups<'_> {
         Groups {
             pattern: self,
             found: None,
@@ -75,7 +75,7 @@ impl Pattern {
 }
 
 /// Finds matches together with their groups.
-pub(super) struct Groups<'p> {
+pub(crate) struct Groups<'p> {
     pattern: &'p Pattern,
     /// Costly to make, so it waits for the first match and serves all others.
     found: Option<CaptureLocations>,
@@ -83,7 +83,7 @@ pub(super) struct Groups<'p> {
 
 impl Groups<'_> {
     /// As [`Pattern::find`]. After it, [`Groups::get`] tells about the same match.
-    pub(super) fn find(&mut self, text: &str, from: usize) -> Result<Option<Range<usize>>, GaveUp> {
+    pub(crate) fn find(&mut self, text: &str, from: usize) -> Result<Option<Range<usize>>, GaveUp> {
         let Some(whole) = self.pattern.find(text, from)? else {
             return Ok(None);
         };
@@ -96,7 +96,7 @@ impl Groups<'_> {
     }
 
     /// The place of a group of the last match, if it took part.
-    pub(super) fn get(&self, group: usize) -> Option<Range<usize>> {
+    pub(crate) fn get(&self, group: usize) -> Option<Range<usize>> {
         let (start, end) = self.found.as_ref()?.get(group)?;
         Some(start..end)
     }

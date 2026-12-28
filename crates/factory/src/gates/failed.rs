@@ -2,188 +2,79 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 use roxmltree::{Document, NodeType, ParsingOptions};
 
-use crate::pystr::is_space;
+use crate::text::pattern::{Pattern, SPACE, WORD};
 
 use super::paths::suffix_match;
 
-const ANSI_ESCAPE: char = '\u{1b}';
-const CROSS: char = '\u{2716}';
 const GRADLE_TEST_FAILURE: &str = "> There were failing tests.";
+
+static ANSI: LazyLock<Pattern> = LazyLock::new(|| Pattern::new(r"\x1b\[[0-9;?]*[A-Za-z]"));
+static TEST_AT: LazyLock<Pattern> = LazyLock::new(|| {
+    Pattern::new(&format!(
+        r"(?<![{WORD}])test at (?:file://)?([^{SPACE}]+?):\d+:\d+"
+    ))
+});
+static CROSS: LazyLock<Pattern> =
+    LazyLock::new(|| Pattern::new(&format!("\\x{{2716}}[{SPACE}]+([^{SPACE}]+)")));
+static FILE_URL: LazyLock<Pattern> =
+    LazyLock::new(|| Pattern::new(&format!(r"file://([^{SPACE}]+?):\d+:\d+")));
+static PYTEST_FAILED: LazyLock<Pattern> = LazyLock::new(|| {
+    Pattern::new(&format!(
+        r"(?m)^(?:FAILED|ERROR) ([^{SPACE}]+?\.py)(?:::|[{SPACE}]|$)"
+    ))
+});
+static TEST_NAME: LazyLock<Pattern> =
+    LazyLock::new(|| Pattern::new(r"(^|[._-])(test|spec)s?([._-]|$)"));
+static GRADLE_FAILURE: LazyLock<Pattern> = LazyLock::new(|| {
+    Pattern::new(&format!(
+        r"(?m)^\* What went wrong:\n(?:Execution failed for task '(:[{WORD}.:-]+)'(?: \(registered by [^)\n]*\))?\.\n)?(.*)$"
+    ))
+});
 
 fn strip_ansi(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
-    let mut at = 0;
-    while at < text.len() {
-        if text[at..].starts_with(ANSI_ESCAPE) {
-            let mut scan = at + ANSI_ESCAPE.len_utf8();
-            if text[scan..].starts_with('[') {
-                scan += 1;
-                while scan < text.len() {
-                    let Some((ch, length)) =
-                        text[scan..].chars().next().map(|ch| (ch, ch.len_utf8()))
-                    else {
-                        break;
-                    };
-                    if ch.is_ascii_digit() || matches!(ch, ';' | '?') {
-                        scan += length;
-                    } else {
-                        break;
-                    }
-                }
-                if scan < text.len() {
-                    let Some((ch, length)) =
-                        text[scan..].chars().next().map(|ch| (ch, ch.len_utf8()))
-                    else {
-                        unreachable!();
-                    };
-                    if ch.is_ascii_alphabetic() {
-                        at = scan + length;
-                        continue;
-                    }
-                }
+    let mut copy = 0;
+    let mut from = 0;
+    loop {
+        match ANSI.find(text, from) {
+            Ok(Some(found)) => {
+                out.push_str(&text[copy..found.start]);
+                copy = found.end;
+                from = found.end;
             }
+            Ok(None) => break,
+            Err(_) => return text.to_owned(),
         }
-        let Some((ch, length)) = text[at..].chars().next().map(|ch| (ch, ch.len_utf8())) else {
-            break;
-        };
-        out.push(ch);
-        at += length;
     }
+    out.push_str(&text[copy..]);
     out
 }
 
-fn is_word(ch: char) -> bool {
-    ch.is_alphanumeric() || ch == '_'
-}
-
-fn decimal_pair(text: &str, at: usize) -> Option<usize> {
-    if !text[at..].starts_with(':') {
-        return None;
-    }
-    let mut scan = at + 1;
-    let digits_start = scan;
-    while scan < text.len() {
-        let ch = text[scan..].chars().next()?;
-        if !ch.is_ascii_digit() {
-            break;
-        }
-        scan += ch.len_utf8();
-    }
-    if scan == digits_start || !text[scan..].starts_with(':') {
-        return None;
-    }
-    scan += 1;
-    let second_start = scan;
-    while scan < text.len() {
-        let ch = text[scan..].chars().next()?;
-        if !ch.is_ascii_digit() {
-            break;
-        }
-        scan += ch.len_utf8();
-    }
-    if scan == second_start {
-        None
-    } else {
-        Some(scan)
-    }
-}
-
-/// The group `(\S+?):\d+:\d+` starting at `start`, with the match end.
-fn colon_location(text: &str, start: usize) -> Option<(usize, usize)> {
-    if start >= text.len() {
-        return None;
-    }
-    let first = text[start..].chars().next()?;
-    if is_space(first) {
-        return None;
-    }
-    let mut end = start;
-    while end < text.len() {
-        let ch = text[end..].chars().next()?;
-        if is_space(ch) {
-            break;
-        }
-        end += ch.len_utf8();
-        if let Some(finish) = decimal_pair(text, end) {
-            return Some((end, finish));
-        }
-    }
-    None
-}
-
-fn candidate_test_at(text: &str) -> Vec<String> {
+fn group_matches(pattern: &Pattern, text: &str) -> Vec<String> {
     let mut found = Vec::new();
-    let mut at = 0;
-    while at < text.len() {
-        let prefix = "test at ";
-        if text[at..].starts_with(prefix) {
-            let boundary = at == 0
-                || text[..at]
-                    .chars()
-                    .next_back()
-                    .is_some_and(|before| !is_word(before));
-            if boundary {
-                let mut start = at + prefix.len();
-                if text[start..].starts_with("file://") {
-                    start += "file://".len();
-                }
-                if let Some((path_end, finish)) = colon_location(text, start) {
-                    found.push(text[start..path_end].to_owned());
-                    at = finish;
-                    continue;
-                }
-            }
+    let mut groups = pattern.groups();
+    let mut from = 0;
+    loop {
+        let whole = match groups.find(text, from) {
+            Ok(Some(whole)) => whole,
+            Ok(None) => break,
+            Err(_) => return Vec::new(),
+        };
+        if let Some(place) = groups.get(1) {
+            found.push(text[place].to_owned());
         }
-        let Some(ch) = text[at..].chars().next() else {
-            break;
-        };
-        at += ch.len_utf8();
-    }
-    found
-}
-
-fn candidate_cross(text: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut at = 0;
-    while at < text.len() {
-        let Some(relative) = text[at..].find(CROSS) else {
-            break;
-        };
-        let mark = at + relative;
-        let mut scan = mark + CROSS.len_utf8();
-        let mut had_space = false;
-        while scan < text.len() {
-            let Some(ch) = text[scan..].chars().next() else {
+        if whole.end == from {
+            let Some(ch) = text[from..].chars().next() else {
                 break;
             };
-            if is_space(ch) {
-                had_space = true;
-                scan += ch.len_utf8();
-            } else {
-                break;
-            }
+            from += ch.len_utf8();
+        } else {
+            from = whole.end;
         }
-        if had_space {
-            let start = scan;
-            while scan < text.len() {
-                let Some(ch) = text[scan..].chars().next() else {
-                    break;
-                };
-                if is_space(ch) {
-                    break;
-                }
-                scan += ch.len_utf8();
-            }
-            if scan > start {
-                found.push(text[start..scan].to_owned());
-                at = scan;
-                continue;
-            }
-        }
-        at = mark + CROSS.len_utf8();
     }
     found
 }
@@ -215,65 +106,6 @@ fn unquote(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn candidate_file_url(text: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut at = 0;
-    while at < text.len() {
-        let Some(relative) = text[at..].find("file://") else {
-            break;
-        };
-        let mark = at + relative;
-        let start = mark + "file://".len();
-        if let Some((path_end, finish)) = colon_location(text, start) {
-            found.push(unquote(&text[start..path_end]));
-            at = finish;
-            continue;
-        }
-        at = mark + 1;
-    }
-    found
-}
-
-fn candidate_pytest(text: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut start = 0;
-    while start <= text.len() {
-        let end = text[start..].find('\n').map_or(text.len(), |at| start + at);
-        let line = &text[start..end];
-        let prefixed = line
-            .strip_prefix("FAILED ")
-            .or_else(|| line.strip_prefix("ERROR "));
-        if let Some(rest) = prefixed {
-            let path_start = line.len() - rest.len();
-            let mut scan = path_start;
-            while scan < line.len() {
-                let Some(ch) = line[scan..].chars().next() else {
-                    break;
-                };
-                if is_space(ch) {
-                    break;
-                }
-                if scan > path_start && line[scan..].starts_with(".py") {
-                    let after = scan + 3;
-                    let delimiter = after == line.len()
-                        || line[after..].starts_with("::")
-                        || line[after..].chars().next().is_some_and(is_space);
-                    if delimiter {
-                        found.push(line[path_start..after].to_owned());
-                        break;
-                    }
-                }
-                scan += ch.len_utf8();
-            }
-        }
-        if end == text.len() {
-            break;
-        }
-        start = end + 1;
-    }
-    found
-}
-
 fn looks_like_test(relative: &str) -> bool {
     let parts: Vec<&str> = relative
         .split('/')
@@ -288,115 +120,37 @@ fn looks_like_test(relative: &str) -> bool {
     {
         return true;
     }
-    let chars: Vec<char> = file.chars().collect();
-    for start in 0..chars.len() {
-        if start > 0 && !matches!(chars[start - 1], '.' | '_' | '-') {
-            continue;
-        }
-        for word in ["test", "spec"] {
-            let wanted: Vec<char> = word.chars().collect();
-            if chars.get(start..start + wanted.len()) != Some(wanted.as_slice()) {
-                continue;
-            }
-            let mut after = start + wanted.len();
-            if chars.get(after) == Some(&'s') {
-                after += 1;
-            }
-            if after == chars.len() || matches!(chars[after], '.' | '_' | '-') {
-                return true;
-            }
-        }
-    }
-    false
+    TEST_NAME.find(file, 0).is_ok_and(|found| found.is_some())
 }
 
-fn decode_utf16(bytes: &[u8], little: bool) -> Option<String> {
-    if !bytes.len().is_multiple_of(2) {
-        return None;
-    }
-    let units: Vec<u16> = bytes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|pair| {
-            if little {
-                u16::from_le_bytes([pair[0], pair[1]])
-            } else {
-                u16::from_be_bytes([pair[0], pair[1]])
-            }
-        })
-        .collect();
-    char::decode_utf16(units)
-        .collect::<Result<String, _>>()
-        .ok()
-}
-
-fn declared_encoding(bytes: &[u8]) -> Option<String> {
-    if !bytes.starts_with(b"<?xml") {
-        return None;
-    }
-    let end = bytes.windows(2).position(|pair| pair == b"?>")?;
-    let header: String = bytes[..end].iter().map(|byte| char::from(*byte)).collect();
-    let lower = header.to_ascii_lowercase();
-    let mut at = lower.find("encoding")? + "encoding".len();
-    let bytes_lower = lower.as_bytes();
-    while at < bytes_lower.len() && bytes_lower[at].is_ascii_whitespace() {
-        at += 1;
-    }
-    if bytes_lower.get(at) != Some(&b'=') {
-        return None;
-    }
-    at += 1;
-    while at < bytes_lower.len() && bytes_lower[at].is_ascii_whitespace() {
-        at += 1;
-    }
-    let quote = *bytes_lower.get(at)?;
-    if quote != b'"' && quote != b'\'' {
-        return None;
-    }
-    at += 1;
-    let finish = bytes_lower[at..].iter().position(|byte| *byte == quote)? + at;
-    let encoding: String = header[at..finish].to_owned();
-    Some(encoding.to_ascii_lowercase())
-}
-
-fn decode_xml(bytes: &[u8]) -> Option<String> {
-    if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
-        let text = std::str::from_utf8(rest).ok()?;
-        return Some(text.strip_prefix('\u{feff}').unwrap_or(text).to_owned());
-    }
-    if let Some(rest) = bytes.strip_prefix(&[0xFF, 0xFE]) {
-        let text = decode_utf16(rest, true)?;
-        return Some(text.strip_prefix('\u{feff}').unwrap_or(&text).to_owned());
-    }
-    if let Some(rest) = bytes.strip_prefix(&[0xFE, 0xFF]) {
-        let text = decode_utf16(rest, false)?;
-        return Some(text.strip_prefix('\u{feff}').unwrap_or(&text).to_owned());
-    }
-    let encoding = declared_encoding(bytes);
-    let text = match encoding.as_deref() {
-        None | Some("utf-8" | "utf8") => std::str::from_utf8(bytes).ok()?.to_owned(),
-        Some("iso-8859-1" | "iso_8859-1" | "latin-1" | "latin1") => {
-            bytes.iter().map(|byte| char::from(*byte)).collect()
-        }
-        Some("us-ascii" | "ascii") => {
-            if bytes.iter().any(|byte| !byte.is_ascii()) {
-                return None;
-            }
-            std::str::from_utf8(bytes).ok()?.to_owned()
-        }
-        Some("utf-16" | "utf-16le" | "utf-16be" | "utf16") => {
-            if encoding.as_deref() == Some("utf-16le") || encoding.as_deref() == Some("utf16") {
-                decode_utf16(bytes, true)?
-            } else if encoding.as_deref() == Some("utf-16be") {
-                decode_utf16(bytes, false)?
-            } else {
-                return None;
-            }
-        }
-        Some(_) => return None,
+fn utf8_declaration(text: &str) -> bool {
+    let Some(rest) = text.strip_prefix("<?xml") else {
+        return true;
     };
-    Some(text.strip_prefix('\u{feff}').unwrap_or(&text).to_owned())
+    let Some(end) = rest.find("?>") else {
+        return true;
+    };
+    let header = rest[..end].to_ascii_lowercase();
+    let Some(at) = header.find("encoding") else {
+        return true;
+    };
+    let tail = &header[at + "encoding".len()..];
+    let Some(equals) = tail.find('=') else {
+        return true;
+    };
+    let tail = tail[equals + 1..].trim_start();
+    let quote = tail.chars().next();
+    if !matches!(quote, Some('"' | '\'')) {
+        return true;
+    }
+    let Some(quote) = quote else {
+        return true;
+    };
+    let tail = &tail[quote.len_utf8()..];
+    let Some(end) = tail.find(quote) else {
+        return true;
+    };
+    matches!(&tail[..end], "utf-8" | "utf8")
 }
 
 fn has_failed_testcase(report: &Path) -> bool {
@@ -409,14 +163,18 @@ fn has_failed_testcase(report: &Path) -> bool {
     let Ok(bytes) = std::fs::read(report) else {
         return true;
     };
-    let Some(text) = decode_xml(&bytes) else {
+    let Ok(text) = std::str::from_utf8(&bytes) else {
         return true;
     };
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    if !utf8_declaration(text) {
+        return true;
+    }
     let options = ParsingOptions {
         allow_dtd: true,
         ..ParsingOptions::default()
     };
-    let Ok(document) = Document::parse_with_options(&text, options) else {
+    let Ok(document) = Document::parse_with_options(text, options) else {
         return true;
     };
     document.descendants().any(|node| {
@@ -438,104 +196,27 @@ struct GradleFailure {
 
 fn gradle_failures(text: &str) -> Vec<GradleFailure> {
     let mut failures = Vec::new();
-    let prefix = "* What went wrong:\n";
-    let execution = "Execution failed for task '";
-    let registered = " (registered by ";
-    let mut at = 0;
-    while at < text.len() {
-        if text[at..].starts_with(prefix) {
-            let after = at + prefix.len();
-            let mut consumed = false;
-            if text[after..].starts_with(execution) {
-                let content_start = after + execution.len();
-                let content = &text[content_start..];
-                let mut task_end = 0;
-                let mut first = true;
-                for (offset, ch) in content.char_indices() {
-                    let allowed = if first {
-                        ch == ':'
-                    } else {
-                        is_word(ch) || matches!(ch, '.' | ':' | '-')
-                    };
-                    if !allowed {
-                        task_end = offset;
-                        break;
-                    }
-                    first = false;
-                    task_end = offset + ch.len_utf8();
-                }
-                let task_text = &content[..task_end];
-                let stop = task_end;
-                let after_task_quote = content_start + stop;
-                let task_ok = task_text.len() >= 2
-                    && task_text.starts_with(':')
-                    && text[after_task_quote..].starts_with('\'');
-                if task_ok {
-                    let quote = after_task_quote + 1;
-                    let rest = &text[quote..];
-                    let mut cause_start = None;
-                    if rest.starts_with(".\n") {
-                        cause_start = Some(quote + 2);
-                    } else if rest.starts_with(registered) {
-                        let search_start = quote + registered.len();
-                        if let Some(close) = text[search_start..].find(')') {
-                            let close_at = search_start + close;
-                            if !text[search_start..close_at].contains('\n')
-                                && text[close_at + 1..].starts_with(".\n")
-                            {
-                                cause_start = Some(close_at + 3);
-                            }
-                        }
-                    }
-                    if let Some(cause_start) = cause_start {
-                        let cause_end = text[cause_start..]
-                            .find('\n')
-                            .map_or(text.len(), |offset| cause_start + offset);
-                        failures.push(GradleFailure {
-                            task: Some(task_text.to_owned()),
-                            cause: text[cause_start..cause_end].to_owned(),
-                        });
-                        at = if cause_end < text.len() {
-                            cause_end + 1
-                        } else {
-                            text.len()
-                        };
-                        consumed = true;
-                    }
-                }
-            }
-            if !consumed {
-                let line_end = text[after..]
-                    .find('\n')
-                    .map_or(text.len(), |offset| after + offset);
-                failures.push(GradleFailure {
-                    task: None,
-                    cause: text[after..line_end].to_owned(),
-                });
-                at = if line_end < text.len() {
-                    line_end + 1
-                } else {
-                    text.len()
-                };
-                consumed = true;
-            }
-            if consumed {
-                continue;
-            }
-        }
-        let Some(ch) = text[at..].chars().next() else {
-            break;
+    let mut groups = GRADLE_FAILURE.groups();
+    let mut from = 0;
+    loop {
+        let whole = match groups.find(text, from) {
+            Ok(Some(whole)) => whole,
+            Ok(None) => break,
+            Err(_) => return Vec::new(),
         };
-        if ch == '\n' {
-            at += 1;
-        } else {
-            at += ch.len_utf8();
-            // Jump to the next line start; matches are anchored by `^`.
-            if let Some(next) = text[at..].find('\n') {
-                at += next + 1;
-            } else {
+        let task = groups.get(1).map(|place| text[place].to_owned());
+        let cause = groups
+            .get(2)
+            .map(|place| text[place].to_owned())
+            .unwrap_or_default();
+        failures.push(GradleFailure { task, cause });
+        if whole.end == from {
+            let Some(ch) = text[from..].chars().next() else {
                 break;
-            }
+            };
+            from += ch.len_utf8();
+        } else {
+            from = whole.end;
         }
     }
     failures
@@ -622,16 +303,16 @@ pub fn parse_failed_test_files(output: &str, repo_dir: &Path) -> Vec<String> {
         return gradle;
     }
     let mut candidates = Vec::new();
-    for raw in candidate_test_at(&text) {
+    for raw in group_matches(&TEST_AT, &text) {
         candidates.push((raw, false));
     }
-    for raw in candidate_cross(&text) {
+    for raw in group_matches(&CROSS, &text) {
         candidates.push((raw, false));
     }
-    for raw in candidate_file_url(&text) {
-        candidates.push((raw, true));
+    for raw in group_matches(&FILE_URL, &text) {
+        candidates.push((unquote(&raw), true));
     }
-    for raw in candidate_pytest(&text) {
+    for raw in group_matches(&PYTEST_FAILED, &text) {
         candidates.push((raw, false));
     }
     let mut found = Vec::new();

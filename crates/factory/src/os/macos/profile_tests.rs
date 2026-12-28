@@ -6,6 +6,9 @@ use tempfile::{TempDir, tempdir};
 use super::*;
 use crate::os::testing::{ask_python, make_link};
 
+#[path = "../../../tests/support/mod.rs"]
+mod support;
+
 const LOCKS: [&str; 2] = [".oauth_refresh.lock", ".storage-write.lock"];
 
 /// The rules that the driver for `claude` asks for, in `home`.
@@ -400,4 +403,124 @@ fn a_path_that_could_end_its_quotes_is_refused() {
     }
     use std::os::unix::ffi::OsStrExt;
     assert!(check_path(Path::new(OsStr::from_bytes(b"/\xff"))).is_err());
+}
+
+fn path_list(args: &Value, key: &str) -> Result<Vec<PathBuf>, String> {
+    support::arg(args, key)
+        .as_array()
+        .ok_or_else(|| format!("{key} is not a list"))?
+        .iter()
+        .map(|value| {
+            value
+                .as_str()
+                .map(PathBuf::from)
+                .ok_or_else(|| format!("{key} holds a non-string"))
+        })
+        .collect()
+}
+
+fn tier1_cage_dispatch(_call: &str, args: &Value) -> Result<Value, String> {
+    let words: Vec<String> = support::arg(args, "sandbox_allow")
+        .as_array()
+        .ok_or_else(|| "sandbox_allow is not a list".to_owned())?
+        .iter()
+        .map(|value| {
+            value
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| "sandbox_allow entry is not a string".to_owned())
+        })
+        .collect::<Result<_, _>>()?;
+    let known: std::collections::BTreeSet<String> =
+        SandboxAllow::ALL.iter().map(ToString::to_string).collect();
+    let unknown: std::collections::BTreeSet<String> = words
+        .iter()
+        .filter(|word| !known.contains(*word))
+        .cloned()
+        .collect();
+    if !unknown.is_empty() {
+        let shown = unknown
+            .iter()
+            .map(|word| crate::pystr::repr(word))
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Err(format!("unknown sandbox_allow entries: [{shown}]"));
+    }
+    let allow: Vec<SandboxAllow> = words
+        .iter()
+        .map(|word| word.parse::<SandboxAllow>().expect("a known entry"))
+        .collect();
+    let user_temp = PathBuf::from(support::arg_str(args, "user_temp_dir"));
+    let cage = CheckCage {
+        checkout: PathBuf::from(support::arg_str(args, "checkout")),
+        tmp: PathBuf::from(support::arg_str(args, "tmp")),
+        hidden_home: PathBuf::from(support::arg_str(args, "home")),
+        allow,
+    };
+    check_profile(&cage, || Ok(user_temp.clone()))
+        .map(Value::String)
+        .map_err(|error| error.to_string())
+}
+
+fn worker_cage_dispatch(_call: &str, args: &Value) -> Result<Value, String> {
+    let cli = support::arg_str(args, "cli");
+    let home = PathBuf::from(support::arg_str(args, "home"));
+    let login = match cli {
+        "claude" => Login::UserHome {
+            read: vec![home.join(".claude.json")],
+            locks: LOCKS
+                .iter()
+                .map(|name| home.join(".claude").join(name))
+                .collect(),
+        },
+        "agy" => Login::OwnHome,
+        other => return Err(format!("unknown cli {other}")),
+    };
+    let read_only = support::arg(args, "read_only_workspace")
+        .as_bool()
+        .ok_or_else(|| "read_only_workspace is not a bool".to_owned())?;
+    let cage = WorkerCage {
+        workspace: PathBuf::from(support::arg_str(args, "workspace")),
+        workspace_access: if read_only {
+            Access::ReadOnly
+        } else {
+            Access::ReadWrite
+        },
+        tmp: PathBuf::from(support::arg_str(args, "tmp")),
+        home,
+        login,
+        programs: path_list(args, "binaries")?,
+        read_files: path_list(args, "read_files")?,
+        read_dirs: path_list(args, "read_dirs")?,
+    };
+    let text = worker_profile(&cage).map_err(|error| error.to_string())?;
+    let real = getuid().as_raw();
+    let case_uid = support::arg(args, "uid")
+        .as_u64()
+        .ok_or_else(|| "uid is not an integer".to_owned())? as u32;
+    let text = if case_uid == real {
+        text
+    } else {
+        text.replace(
+            &format!("messages/{real}\""),
+            &format!("messages/{case_uid}\""),
+        )
+    };
+    Ok(Value::String(text))
+}
+
+#[test]
+fn tier1_cage() {
+    let (report, _lock) =
+        support::run_area_without_env("tier1_cage", &tier1_cage_dispatch, &|_id, _outcome| None);
+    eprintln!("{}", report.summary("tier1_cage"));
+    report.assert_clean("tier1_cage");
+}
+
+#[test]
+fn worker_cage() {
+    let (report, _lock) =
+        support::run_area_without_env("worker_cage", &worker_cage_dispatch, &|_id, _outcome| None);
+    eprintln!("{}", report.summary("worker_cage"));
+    report.assert_clean("worker_cage");
 }
