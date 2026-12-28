@@ -17,6 +17,8 @@ use crate::store::StoreError;
 use crate::text::redact::redact_secrets;
 use crate::types::{CommitId, Reason, RunId, Slug};
 
+mod status;
+
 /// hStack Control Plane.
 #[derive(Debug, Parser)]
 #[command(name = "hstack", version, infer_long_args = true)]
@@ -144,6 +146,8 @@ enum CliError {
     /// The output is gone, or the system refused something at the start.
     #[error("{0}")]
     System(#[from] std::io::Error),
+    #[error("{0}")]
+    Stopped(#[from] Stopped),
 }
 
 /// Runs the command that the user typed and gives the exit code of the program.
@@ -186,7 +190,7 @@ fn show_notices() {
 }
 
 fn run(args: Args) -> Result<ExitCode, CliError> {
-    let _home = crate::config::hstack_home(args.home.as_deref())?;
+    let home = crate::config::hstack_home(args.home.as_deref())?;
     if !matches!(args.command, Command::Mcp) {
         stop::listen()?;
     }
@@ -195,10 +199,13 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
     match args.command {
         Command::Run { spec: _ } => todo!("engine::run_work_item"),
         Command::Status {
-            run_id: _,
-            json: _,
-            watch: _,
-        } => todo!("board, or the ledger's runs"),
+            run_id,
+            json,
+            watch,
+        } => {
+            status::run(&home, run_id.as_ref(), json, watch)?;
+            Ok(ExitCode::SUCCESS)
+        }
         Command::Publish { run_id: _, sha: _ } => todo!("engine::publish_verified_run"),
         Command::Doctor { repo: _ } => todo!("engine::run_doctor"),
         Command::Resume { run_id: _ } => todo!("engine::resume_run"),
@@ -224,7 +231,17 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
         } => {
             todo!("forge::ingest::ingest_github_issue")
         }
-        Command::Mcp => todo!("mcp::serve with a read-only ledger"),
+        Command::Mcp => {
+            let ledger = crate::store::Ledger::read_only(crate::config::resolve_home(&home));
+            let stdin = std::io::stdin();
+            crate::mcp::serve_owned(
+                &ledger,
+                env!("CARGO_PKG_VERSION"),
+                stdin.lock(),
+                std::io::stdout(),
+            )?;
+            Ok(ExitCode::SUCCESS)
+        }
         Command::CheckHoldout {
             repo_id: _,
             name: _,
