@@ -572,7 +572,7 @@ Workers never get `CLAUDE_CONFIG_DIR`. In a shell that sets it, a plain `claude`
 The skills and the factory have one version and one release, `v<version>`. A maintainer starts `.github/workflows/release.yml` by hand on `main`, with the version as its only input. It has three jobs:
 
 1. `check` runs `scripts/release_check.py`. The version fields of `Cargo.toml` and of the plugin and marketplace manifests must equal the version, `docs/RELEASE-<version>.md` must not be empty, and `origin` must not have the tag yet.
-2. `program` builds `hstack` on a Mac with Apple silicon. It checks what `hstack --version` prints, that macOS 11 is the oldest system it is built for, and that it needs no library from outside macOS. Then it runs all 104 scenarios against that program, and packs it with the license and a checksum.
+2. `program` builds `hstack` on a Mac with Apple silicon. It checks what `hstack --version` prints, that macOS 11 is the oldest system it is built for, and that it needs no library from outside macOS. Then it runs all 104 scenarios against that program, and packs it with its license, the licenses of the libraries inside it, and a checksum.
 3. `release` pushes the annotated tag and publishes the release with both files, as GitHub's latest.
 
 On any other branch, only `check` and `program` run, so you can try a release and publish nothing.
