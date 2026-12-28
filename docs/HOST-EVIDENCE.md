@@ -357,6 +357,19 @@ Observed 2026-12-27: no message of hStack's start hook reached a session, even i
 
 Observed 2026-12-27: `orca terminal send --wait-submit 20` to an omp pane returned only `input_accepted`, with the provider `unsupported`, so `turn_started` never shows there. `orca terminal wait --for tui-idle` was satisfied after the turn ended.
 
+omp as a worker in its own terminal. Observed 2026-12-28 on macOS with Orca 1.4.324, omp 19.8.15 and `vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214`, in scratch repositories.
+
+- **Two leads.** Claude Code 2.1.358 on `claude-opus-5-6` and `agy` 1.6.4 on `gemini-4-neon-high` each led a bug fix in an Orca pane, with this branch loaded. The prompt named the models file and not how to start omp. Each lead ran `orca terminal create` with `exec omp`, sent a second task to the same session, ran the test itself and closed the terminal. No worker cost more than about $0.02. Both runs were repeated after two changes of the start command. `--no-title` and `--no-prewalk` came later, and one omp terminal ran a small job with the full command. Each lead wrote a settings file that allowed only the test command, and saw no question from omp. One link in `antigravity.md` was reworded later too.
+- **Cost cap.** With `--max-cost 0.0001`, an open omp stopped after one tool call and showed `Cost cap reached`. `orca agent launch` has no option that passes this flag.
+- **omp ends.** After `/exit`, a wait returned `terminal_exited` when the command was `exec omp`. Without `exec` the shell stayed open and the wait timed out.
+- **Command rules.** With a settings file that allowed `ls` and `git commit *` and `--approval-mode write`, an open omp ran both without a question. It asked on its screen before `touch made.txt`, `ls && touch made.txt` and `git push --dry-run`, and a wait returned `blockedReason` `agent-interactive-prompt`. Nothing ran while it asked.
+- **Wrong model.** omp opened, showed `No model selected` and was idle.
+- **Tools.** With `--no-tools --tools read,grep,glob,edit,write,bash` the model listed only those six tools, and the screen showed no MCP server. The command rules still held. Without `edit` and `bash` it had no shell and wrote its report. By default omp connected the user's MCP servers.
+- **No rules.** Without that file and flag omp asked nothing, and one worker chained three commands in one call.
+- **Input line.** By default an idle omp showed a guess at the next prompt, which looks like typed text. With `composer.predictions` off the line stayed empty after two turns, and text sent without Enter showed there.
+- **A checkout made with `git worktree add`.** `orca worktree list` left it out, but `orca agent launch --worktree path:<abs>` started omp in it.
+- Unobserved: an answer to such a question, a provider error with `retry.modelFallback` off, `--no-prewalk` where the user's settings turn prewalk on, an omp terminal that the owner names, a Codex lead, an omp lead, and Windows.
+
 ### omp: Tools
 
 - Observed 2026-12-27: `ask` shows an HTML form, and `todo` is a list with `init`, `start` and `done`. The tools for files and the shell are `read`, `grep`, `glob`, `edit`, `write` and `bash`, and `web_search` searches the web. A `-p` session did not list `ask`. `wait` blocks, and results arrive by themselves.

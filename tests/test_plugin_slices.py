@@ -123,6 +123,19 @@ HOMES: Mapping[str, list[str]] = {
         "Take the model, the effort and the `hugues-mode/SKILL.md` it read",
         "In your evidence store, record its handle, worktree path, DONE",
     ],
+    "hosts/orca-pane-omp.md": [
+        "so the owner can watch it and type to it.",
+        "omp then asks on its screen before any other command,",
+        "whose last line is `DONE`, or `BLOCKED` below the reason.",
+        "`--no-tools` keeps the owner's MCP servers and extensions out.",
+        "`No model selected` means a wrong id or no login:",
+        "`Cost cap reached` ends the work.",
+        "On `agent-interactive-prompt`, tell the owner what omp asks and do not answer.",
+        "Leave out `--wait-submit`, which proves nothing for omp,",
+        "Text on the input line is the owner's draft: do not send, and ask the owner.",
+        "in the repository's checkouts with one from before step 3.",
+        "Never close it.",
+    ],
     "hosts/orca-pane-one-shot.md": [
         "It has no trust dialog and needs no send.",
         "Before every launch, rewrite the file or change its `id`.",
@@ -205,6 +218,7 @@ UNCONDITIONAL: Mapping[str, list[str]] = {
         "Pass `--json` to every `orca` command and read the result.",
         "Never run `orca worktree create` or `orca repo add`.",
         "Send to and close only panes that this run created. An observer only lists and reads.",
+        "Exception: send to an owner-named omp terminal.",
         "only when the task says that the owner approved it. Otherwise pass no permission flag",
         "**An interactive `agy`,** only when the owner asks",
         "never answer a permission card",
@@ -247,6 +261,7 @@ TRIGGERS: Mapping[str, Mapping[str, list[str]]] = {
     "hosts/orca-pane.md": {
         "orca-pane-commands.md": ["`orca terminal read`", "`wait`", "`send`", "`close`", "exited"],
         "orca-pane-one-shot.md": ["`worker.py`", "`orca terminal split`"],
+        "orca-pane-omp.md": ["`<provider>/<id>`", "omp terminal"],
         "orca-pane-interactive.md": ["`orca agent launch`", "`orca terminal create`", "trust"],
     },
     "hosts/orca-bot.md": {
@@ -367,7 +382,7 @@ def test_an_orca_command_on_a_card_or_a_slice_is_one_that_the_card_allows(
 @pytest.mark.parametrize("kind", ["pane", "bot"])
 def test_a_slice_that_a_link_opened_first_sends_the_session_to_its_card(kind: str) -> None:
     pages = list((ADAPTERS / "hosts").glob(f"orca-{kind}-*.md"))
-    assert len(pages) == 3
+    assert len(pages) == len(TRIGGERS[f"hosts/orca-{kind}.md"])
     for page in pages:
         first = page.read_text(encoding="utf-8").split("\n\n")[1]
         assert first.startswith(f"Read [orca-{kind}.md](orca-{kind}.md) first."), page.name
