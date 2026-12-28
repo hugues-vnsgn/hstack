@@ -530,9 +530,8 @@ fn name_status() {
 
 /// The answers come from a Mac, where `A` and `a` name one file. Two cases have both names.
 fn tells_case_apart() -> bool {
-    let folder = tempfile::tempdir().expect("a folder");
-    std::fs::write(folder.path().join("a"), "").expect("a file");
-    !folder.path().join("A").exists()
+    let package = Path::new(env!("CARGO_MANIFEST_DIR"));
+    !package.join("SRC").exists()
 }
 
 #[test]
