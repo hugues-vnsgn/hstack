@@ -1,4 +1,5 @@
 import json
+import re
 import shlex
 import sys
 from collections.abc import Iterator
@@ -96,6 +97,8 @@ def test_an_isolated_agy_job_joins_no_server_and_leaves_its_folder_for_nothing(
 ) -> None:
     rig.run(rig.job("antigravity", isolated=True), agy_result())
     flags = options(rig.calls()[0]["argv"])
+    name = flags["--agent"]
+    assert name and re.fullmatch(r"hstack-reader-[0-9a-f]{8}", name)
     assert json.loads(flags.pop("--settings") or "") == {
         "allowNonWorkspaceAccess": False,
         "permissions": {
@@ -112,10 +115,11 @@ def test_an_isolated_agy_job_joins_no_server_and_leaves_its_folder_for_nothing(
         "--no-server": None,
         "--sandbox": None,
         "--add-dir": str(rig.out_dir / "job-1.agent"),
-        "--agent": "hstack-reader",
+        "--agent": name,
     }
-    agent = rig.out_dir / "job-1.agent/.agents/agents/hstack-reader.md"
-    assert "\ntools: [read_file, finish]\n" in agent.read_text(encoding="utf-8")
+    agent = (rig.out_dir / f"job-1.agent/.agents/agents/{name}.md").read_text(encoding="utf-8")
+    assert f"\nname: {name}\n" in agent
+    assert "\ntools: [read_file, finish]\n" in agent
 
 
 READ = {"step_type": "tool", "state": "DONE", "tool_name": "read_file"}

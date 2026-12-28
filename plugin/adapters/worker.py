@@ -13,6 +13,7 @@ except ImportError:
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import signal
 import subprocess
@@ -133,7 +134,7 @@ AGY_ISOLATED = {
 # No setting turns off agy's web search and subagents. An agent's own tool list does, but keeps the MCP resource tools.
 AGY_READER = """\
 ---
-name: hstack-reader
+name: {name}
 description: Reads the files of one project and answers.
 tools: [read_file, finish]
 model: inherit
@@ -220,11 +221,13 @@ def agy_command(job: Job, prompt: str, schema_text: str) -> tuple:
            "--print-timeout", f"{job['timeout_s']}s", *AGY_ACCESS[job["access"]]]
     if job.get("isolated"):
         folder = Path(job["out_dir"]) / f"{job['id']}.agent"
-        agent = folder / ".agents" / "agents" / "hstack-reader.md"
+        # A name that the project cannot know, or its own agent of that name could replace this one.
+        name = f"hstack-reader-{secrets.token_hex(4)}"
+        agent = folder / ".agents" / "agents" / f"{name}.md"
         agent.parent.mkdir(parents=True, exist_ok=True)
-        write_atomic(agent, AGY_READER)
+        write_atomic(agent, AGY_READER.format(name=name))
         cmd += ["--no-server", "--sandbox", "--settings", json.dumps(AGY_ISOLATED),
-                "--add-dir", str(folder), "--agent", "hstack-reader"]
+                "--add-dir", str(folder), "--agent", name]
     elif job["allow"]:
         cmd += ["--settings", json.dumps({"permissions": {"allow": job["allow"]}})]
     return cmd, None
@@ -277,7 +280,7 @@ def omp_command(job: Job, prompt: str, schema_text: str) -> tuple:
         tools = [*tools, "bash"]
     settings = Path(job["out_dir"]) / f"{job['id']}.omp.yml"
     write_atomic(settings, json.dumps(omp_settings(job), indent=2) + "\n")
-    project = ["--untrusted-project", "--cwd", job["cwd"]] if job.get("isolated") else []
+    project = ["--untrusted-project", "--cwd", str(Path(job["cwd"]).resolve())] if job.get("isolated") else []
     return [shutil.which("omp") or "omp", "-p", "--model", job["model"], "--thinking", job["effort"], *project,
             "--mode", "json", "--output-schema", job["schema_path"],
             "--no-session", "--no-title", "--no-prewalk", "--config", str(settings),
@@ -1370,7 +1373,8 @@ def help_text() -> str:
             "environment variables, except names such as HOME and PATH, and gets tools to read files under cwd only. "
             "agy also reads its own plugins. It needs read access, and takes no allow, plugin_dir or trim_claude false. "
             "claude and omp load no MCP server. agy still starts yours and can list and read their resources. An agy "
-            "job that did anything but read files and answer ends failed after the run, and the reason names the step. "
+            "job that did anything but read files and answer ends failed after the run, or timeout past the deadline, and "
+            "the reason names the step. "
             "omp closes what lies beside cwd when the job starts, but not what appears there later. Each CLI keeps its "
             "own login."),
     }
