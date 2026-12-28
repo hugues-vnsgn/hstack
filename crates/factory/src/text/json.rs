@@ -3,8 +3,8 @@
 //! The bytes count: a hash of this text names a folder of the dependency cache, and a run that one
 //! program began can go on in the other.
 //!
-//! The reader is our own, because `serde_json` calls itself for each level. At 1000 levels it needs
-//! up to 1 MB of stack, and all of the main thread's on Windows.
+//! The reader is our own, because `serde_json` calls itself for each level. At 1000 levels it takes
+//! more than half a megabyte of stack, and the main thread on Windows has only one.
 
 use std::borrow::Cow;
 use std::io;
@@ -740,6 +740,8 @@ mod tests {
             for text in [
                 lists(1001, ""),
                 lists(1000, "1"),
+                // Python reads this one to its end, so the reader does too.
+                lists(9_000, ""),
                 lists(200_000, ""),
                 "[".repeat(200_000).into_bytes(),
                 format!("{}1{}", "{\"a\":".repeat(50_000), "}".repeat(50_000)).into_bytes(),

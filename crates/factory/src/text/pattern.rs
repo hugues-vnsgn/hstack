@@ -119,6 +119,18 @@ mod tests {
     }
 
     #[test]
+    fn the_engine_is_the_one_that_answered_all_cases() {
+        // `pcre2::version` names what the crate was written for. Only a pattern can ask the library.
+        let version = Pattern::new("(?(VERSION=10.46)this|other)");
+        assert_eq!(
+            version.find("other this", 0),
+            Ok(Some(6..10)),
+            "Either a PCRE2 of this system was linked, then build with PCRE2_SYS_STATIC=1. Or the \
+             crate brought a new one, then ask all cases of tests/parity again and change this."
+        );
+    }
+
+    #[test]
     fn a_space_is_what_python_takes_for_one() {
         let spaces: Vec<char> = (0..=0x10_ffff)
             .filter_map(char::from_u32)
