@@ -11,6 +11,7 @@
 //!    moving a folder that holds one. hStack runs Git there later, without a cage, and Git would
 //!    run a planted hook.
 //! 3. Nothing that the program starts outlives it, because [`super::process::run_caged`] stops it.
+//!    That page names the one gap, which 0.3.1 has too.
 
 use std::path::{Path, PathBuf};
 
@@ -88,13 +89,7 @@ pub struct CheckCage {
 
 /// Rules that this system enforces on every program that [`super::process::run_caged`] starts under
 /// them. Dropping it takes back what the system had to change for them.
-pub struct ReadyCage(
-    #[expect(
-        dead_code,
-        reason = "run_caged starts programs with it once it has a body"
-    )]
-    Box<dyn Confinement>,
-);
+pub struct ReadyCage(pub(super) Box<dyn Confinement>);
 
 /// Why there is no cage. Then nothing starts.
 #[derive(Debug, thiserror::Error)]
@@ -140,8 +135,10 @@ pub const IS_SUPPORTED: bool = CurrentCages::IS_SUPPORTED;
 ///
 /// [`CageError::UnsafePath`].
 pub fn check_path(path: &Path) -> Result<(), CageError> {
-    let _ = path;
-    todo!("look for the characters of CurrentCages::UNSAFE_IN_PATHS")
+    match path.to_str() {
+        Some(text) if !text.contains(CurrentCages::UNSAFE_IN_PATHS) => Ok(()),
+        _ => Err(CageError::UnsafePath(path.to_string_lossy().into_owned())),
+    }
 }
 
 /// Starts two small programs in a [`CheckCage`] and says whether it let one work and kept the other

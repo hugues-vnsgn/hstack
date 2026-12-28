@@ -1,8 +1,4 @@
-#![expect(
-    dead_code,
-    reason = "the functions of this module call these once they have bodies"
-)]
-
+use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -10,6 +6,7 @@ use std::time::Duration;
 
 use crate::os::Unsupported;
 use crate::os::cage::{Cage, CageError, Probe};
+use crate::os::fs::FsError;
 use crate::os::process::{Command, SystemTools};
 use crate::os::stop::StopSignal;
 use crate::types::{DoctorCheck, SandboxAllow};
@@ -31,12 +28,17 @@ pub(super) trait System {
     /// Starts a program without a cage, so that [`Child::stop_all`] reaches everything it starts.
     ///
     /// The program gets the given variables and no others, and it cannot read from the terminal.
-    fn start(_command: &Command<'_>) -> io::Result<Box<dyn Child>> {
-        Err(not_yet("starting a program"))
+    ///
+    /// The error names what could not be found, the program or its folder.
+    fn start(command: &Command<'_>) -> Result<Box<dyn Child>, FsError> {
+        Err(FsError::new(
+            &command.program,
+            not_yet("starting a program"),
+        ))
     }
 
     /// Looks for a program by name in the folders of a `PATH`.
-    fn find_program(_name: &str, _path: &std::ffi::OsStr) -> io::Result<Option<PathBuf>> {
+    fn find_program(_name: &OsStr, _path: &OsStr) -> io::Result<Option<PathBuf>> {
         Err(not_yet("finding a program"))
     }
 
@@ -174,7 +176,7 @@ fn not_yet(what: &'static str) -> io::Error {
 /// The rules of a cage, ready to start programs under. Dropping it takes back what it changed.
 pub(super) trait Confinement {
     /// Starts a program as [`System::start`] does, under the rules from its first instruction on.
-    fn start(&self, command: &Command<'_>) -> io::Result<Box<dyn Child>>;
+    fn start(&self, command: &Command<'_>) -> Result<Box<dyn Child>, FsError>;
 }
 
 /// A program that hStack started, together with everything that it starts.
@@ -193,7 +195,7 @@ pub(super) trait Child {
     fn wait(&mut self, limit: Duration) -> io::Result<Option<i32>>;
 
     /// Ends the program and everything that it started, and waits until none of it is left. Does
-    /// nothing if nothing runs.
+    /// nothing if nothing runs. Dropping the value does the same.
     fn stop_all(&mut self);
 }
 
