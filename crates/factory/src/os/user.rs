@@ -12,7 +12,8 @@ use crate::os::system::System;
 ///
 /// If the system does not know the user.
 pub fn home() -> io::Result<PathBuf> {
-    Current::home_of(None)
+    // Without a slash at its end, because `text::private_paths` looks for the folder as text.
+    Ok(Current::home_of(None)?.components().collect())
 }
 
 /// The login name: `USER`, or what the system knows if that is not set.
@@ -27,18 +28,19 @@ pub fn name() -> io::Result<String> {
     }
 }
 
-/// Puts the home folder in the place of a leading `~` or `~<user>`, as a shell does.
+/// Puts the home folder in the place of a leading `~` or `~<user>`, as `Path.expanduser` of Python
+/// does. So it also does that after a leading `./`.
 ///
 /// # Errors
 ///
 /// If the system does not know that user.
 pub fn expand_home(path: &Path) -> io::Result<PathBuf> {
-    let mut parts = path.components();
+    let mut parts = path.components().filter(|part| *part != Component::CurDir);
     let first = match parts.next() {
-        Some(Component::Normal(first)) => first.to_str().and_then(|name| name.strip_prefix('~')),
-        _ => None,
+        Some(Component::Normal(first)) => first.to_string_lossy(),
+        _ => return Ok(path.to_owned()),
     };
-    let folder = match first {
+    let folder = match first.strip_prefix('~') {
         None => return Ok(path.to_owned()),
         Some("") => home()?,
         Some(user) => Current::home_of(Some(user))?,
@@ -62,52 +64,89 @@ mod tests {
     #[ignore = "another test starts it as a process of its own"]
     fn says_who_runs_it() {
         if let Some(file) = std::env::var_os("HSTACK_TEST_FILE") {
-            let expand = |path: &str| expand_home(Path::new(path)).unwrap();
-            let own = format!("~{}/a", Current::user_name().unwrap());
+            let paths = fs::read(&file).unwrap();
+            let paths: Vec<PathBuf> = serde_json::from_slice(&paths).unwrap();
+            let expanded = paths.iter().map(|path| expand_home(path).ok());
             let said = json!([
-                home().unwrap(),
                 name().unwrap(),
-                expand("~"),
-                expand("~/a b/c"),
-                expand(&own),
-                expand("/a/~/b"),
-                expand("a/~"),
+                home().unwrap(),
+                expanded.collect::<Vec<_>>()
             ]);
             fs::write(file, said.to_string()).unwrap();
         }
     }
 
+    const PYTHON: &str = "
+import json, os, pwd, sys
+from pathlib import Path
+home, paths = json.loads(sys.argv[1])
+os.environ.pop('HOME', None)
+if home is not None:
+    os.environ['HOME'] = home
+def expanded(path):
+    try:
+        return str(Path(path).expanduser())
+    except RuntimeError:
+        return None
+print(json.dumps([str(Path.home()), [expanded(path) for path in paths]]))";
+
     #[test]
     fn the_user_is_found_with_and_without_variables() {
-        let known = "import json, os, pwd; me = pwd.getpwuid(os.getuid()); \
-            print(json.dumps([me.pw_dir, me.pw_name]))";
-        let known = ask_python(known, &json!(null));
-        let (own_home, own_name) = (known[0].as_str().unwrap(), &known[1]);
+        let own_name = "import json, os, pwd; print(json.dumps(pwd.getpwuid(os.getuid()).pw_name))";
+        let own_name = ask_python(own_name, &json!(null));
+        let own = format!("~{}/a", own_name.as_str().unwrap());
+        let paths = json!([
+            "~",
+            "~/",
+            "~/a b//c/",
+            "~/../a",
+            "~/~",
+            "./~/a",
+            ".//./~",
+            own,
+            "~root",
+            "~root/a",
+            "~no such user",
+            "~no such user/a",
+            "/a/~/b",
+            "/~",
+            "a/~",
+            "../~/a",
+        ]);
         let folder = tempdir().unwrap();
-        for (variables, home, name) in [
-            (&[("HOME", "/h"), ("USER", "me")][..], "/h", &json!("me")),
-            (&[("HOME", ""), ("USER", "")], own_home, own_name),
-            (&[], own_home, own_name),
+        let file = folder.path().join("said");
+        // 0.3.1 takes `/` for the home folder if `HOME` is empty. Then it would not protect the
+        // folder of the user.
+        for (home, as_in_python) in [
+            (Some("/h"), Some("/h")),
+            (Some("/h/"), Some("/h/")),
+            (Some("/h//x/./y/.."), Some("/h//x/./y/..")),
+            (Some("h"), Some("h")),
+            (Some(""), None),
+            (None, None),
         ] {
-            let file = folder.path().join("said");
-            let status = another_hstack(module_path!(), "says_who_runs_it")
-                .env_remove("HOME")
-                .env_remove("USER")
-                .envs(variables.iter().copied())
-                .env("HSTACK_TEST_FILE", &file)
-                .status();
+            fs::write(&file, paths.to_string()).unwrap();
+            let mut hstack = another_hstack(module_path!(), "says_who_runs_it");
+            hstack.env("HSTACK_TEST_FILE", &file).env_remove("HOME");
+            let status = hstack.envs(home.map(|home| ("HOME", home))).status();
             assert!(status.unwrap().success());
             let said: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
-            let expected = json!([
-                home,
-                name,
-                home,
-                format!("{home}/a b/c"),
-                format!("{own_home}/a"),
-                "/a/~/b",
-                "a/~",
-            ]);
-            assert_eq!(said, expected);
+            let expected = ask_python(PYTHON, &json!([as_in_python, paths]));
+            assert_eq!(json!([said[1], said[2]]), expected, "{home:?}");
+        }
+
+        for (user, expected) in [
+            (Some("me"), &json!("me")),
+            (Some(""), &own_name),
+            (None, &own_name),
+        ] {
+            fs::write(&file, "[]").unwrap();
+            let mut hstack = another_hstack(module_path!(), "says_who_runs_it");
+            hstack.env("HSTACK_TEST_FILE", &file).env_remove("USER");
+            let status = hstack.envs(user.map(|user| ("USER", user))).status();
+            assert!(status.unwrap().success());
+            let said: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+            assert_eq!(&said[0], expected);
         }
     }
 
