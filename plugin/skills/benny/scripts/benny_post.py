@@ -11,7 +11,8 @@ import json
 import time
 
 import benny_slack
-from benny_slack import Place, RateLimited, ReplyRefused, Slack, SlackUnclear, Thread
+from benny_slack import (RATE_LIMIT, Place, RateLimited, ReplyRefused, Slack, SlackRefused, SlackUnclear,
+                         Thread)
 from benny_store import Refused, Report, State, Store, Unfinished
 import benny_tracker
 from benny_tracker import GhUnclear
@@ -94,7 +95,7 @@ class Posting:
 
         def look() -> dict | None:
             url = benny_tracker.find(verdict["repo"], self.report.key, self.report.intent_at)
-            return {"ticket_url": url, "reason": ""} if url else None
+            return {"ticket_url": url, "reason": verdict["earlier"]} if url else None
 
         def check() -> None:
             self.check_tracker()
@@ -105,19 +106,21 @@ class Posting:
         self.write(Write(
             "The ticket", State.TICKET_INTENDED, State.TICKETED, look, check,
             lambda: {"ticket_url": benny_tracker.create(verdict["repo"], verdict["title"], verdict["body"]),
-                     "reason": ""}))
+                     "reason": verdict["earlier"]}))
 
     def answer(self) -> None:
         text, link = finished_reply(self.report)
+        earlier = json.loads(self.report.verdict)["earlier"]
 
         def look() -> dict | None:
             ts = self.slack.verdict_in(self.slack.thread(self.place))
-            return {"reply_ts": ts, "reason": ""} if ts else None
+            return {"reply_ts": ts, "reason": earlier} if ts else None
 
         try:
             self.write(Write(
                 "The reply", State.REPLY_INTENDED, State.REPLIED, look, self.check_thread,
-                lambda: {"reply_ts": self.slack.reply(self.report.channel, self.report.ts, text, link), "reason": ""}))
+                lambda: {"reply_ts": self.slack.reply(self.report.channel, self.report.ts, text, link),
+                         "reason": earlier}))
         except (Gone, ReplyRefused) as error:
             if self.report.state == State.JUDGED:
                 raise
@@ -162,7 +165,12 @@ class Posting:
                                      "seconds") from None
                 return found
 
-        changes = benny_slack.patiently(attempt)
+        try:
+            changes = benny_slack.patiently(attempt)
+        except SlackRefused as error:
+            if error.code == RATE_LIMIT:
+                raise Unfinished(f"{error}. Nothing was posted. Run post again later") from None
+            raise
         self.report = self.store.move(self.report, write.done, certain=1, **changes)
 
     def check_tracker(self) -> None:

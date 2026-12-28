@@ -23,7 +23,8 @@ PAGES = 20
 MARKER_START = "[benny:"
 # After one of these, Slack may have done a part of the work.
 MAYBE_DONE = {"internal_error", "fatal_error", "service_unavailable", "request_timeout"}
-RATE_LIMITS = {"ratelimited", "rate_limited"}
+RATE_LIMIT = "ratelimited"
+RATE_LIMITS = {RATE_LIMIT, "rate_limited"}
 FROM_PEOPLE = {None, "file_share", "me_message", "thread_broadcast"}  # The subtypes of a person's message.
 PERMALINK = re.compile(r"https://([a-z0-9][a-z0-9-]*\.slack\.com)/archives/([CG][A-Z0-9]+)/p(\d{10})(\d{6})")
 REPLY_LINK = "this link names a reply. Copy the link of the first message of its thread"
@@ -47,7 +48,7 @@ class RateLimited(SlackRefused):
     """Slack said not now."""
 
     def __init__(self, method: str, wait_s: int) -> None:
-        super().__init__(method, "ratelimited")
+        super().__init__(method, RATE_LIMIT)
         self.wait_s = wait_s
 
 

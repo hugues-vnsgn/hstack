@@ -304,11 +304,18 @@ def test_a_title_that_the_reply_could_not_hold_gets_a_fixed_one(desk: Desk, titl
 def test_long_ticket_lists_and_a_long_thread_fit_the_brief(desk: Desk) -> None:
     desk.tracker([ticket(n, "\u8ca8" * 250, body="\u8ca8" * 900) for n in range(1, 151)])
     desk.slack.messages[0]["text"] = "It breaks. " * 4_000
-    desk.judge()
+    out = desk.judge()
     [seen] = desk.seen()
     listed = re.findall(r"^- (\d+): ", seen["brief"], re.M)
     assert listed[0] == "150" and 5 < len(listed) < 20
     assert len(seen["brief"].encode()) < 128_000
+    assert f"Compared only with the {len(listed)} newest open tickets." in out
+
+
+@pytest.mark.parametrize(("tickets", "cut"), [(99, False), (100, True)])
+def test_a_list_that_may_be_cut_is_named(desk: Desk, tickets: int, cut: bool) -> None:
+    desk.tracker([ticket(n, "x", body="") for n in range(1, tickets + 1)])
+    assert ("Compared only with the 100 newest open tickets." in desk.judge()) is cut
 
 
 # What the model gets
@@ -694,7 +701,7 @@ def test_a_rate_limit_that_lasts_keeps_the_ticket_and_the_next_post_sends_at_onc
     desk.judge()
     desk.slack.always = {"chat.postMessage": "429"}
     done = desk.post()
-    assert done.code == 1 and "ratelimited" in done.err
+    assert done.code == 1 and "ratelimited" in done.err and "Run post again" in done.err
     assert desk.status().startswith("reply_intended")
     assert 1 < len(desk.slack.posts()) < 10
     desk.slack.always = {}
@@ -770,10 +777,16 @@ def test_after_an_undo_a_new_triage_can_reply(desk: Desk) -> None:
     desk.post()
     done = desk.post()
     assert done.code == 1 and "is_archived" in done.out and "run triage" in done.out
-    desk.judge()
+    for _ in range(2):  # A second triage keeps the old ticket's URL too.
+        desk.judge()
+        assert desk.status().startswith(f"judged  {LINK}  ticket: none  reason: ")
+        assert FIRST in desk.status()
+    desk.slack.faults = {"chat.postMessage": ["429"]}
     assert desk.post().code == 0
     assert [issue["state"] for issue in desk.issues()] == ["CLOSED", "OPEN"]
-    assert "issues/2" in desk.slack.posts()[-1]["text"]
+    assert len(desk.slack.replies()) == 1
+    assert "issues/2" in desk.slack.replies()[0]["text"]
+    assert re.fullmatch(rf"replied .+ticket: \S+/2  reason: .*{FIRST}.*\n", desk.status())
 
 
 @pytest.mark.parametrize(

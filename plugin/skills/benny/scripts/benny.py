@@ -722,6 +722,13 @@ def read_place(options: argparse.Namespace, project: str) -> tuple[benny_slack.P
     return place, machine
 
 
+def closed_before(old: Report) -> str:
+    """The tickets that earlier tries for this report created and closed. The row itself holds only the newest one."""
+    known = json.loads(old.verdict)["earlier"]
+    closed = f"An earlier try closed {old.ticket_url}" if old.state == State.UNDONE and old.ticket_url else ""
+    return ". ".join(filter(None, (known, closed)))
+
+
 def triage_thread(options: argparse.Namespace, repo: Path, config: Config, revision: str, run: Path) -> int:
     """Judge a report in Slack and save the verdict for `post`. It writes nothing to Slack or the tracker."""
     place, machine = read_place(options, config.project)
@@ -737,20 +744,25 @@ def triage_thread(options: argparse.Namespace, repo: Path, config: Config, revis
         report = check_report(benny_slack.read_report(slack, read_unanswered(slack, place)))
         if files and not machine.public_ok and not benny_tracker.is_private(machine.repo):
             raise Refused(public(machine.repo))
-        tickets = fit_tickets(benny_tracker.open_tickets(machine.repo)) if machine.repo else ()
+        listed = benny_tracker.open_tickets(machine.repo) if machine.repo else []
+        tickets = fit_tickets(listed)
         answer, verdict = ask(repo, revision, config, report, run, tickets, files)
         key = secrets.token_hex(16)
+        earlier = closed_before(old) if old else ""
         store.judge(Report(
             machine.team_id, place.channel, place.ts, place.permalink, State.JUDGED, key, str(run),
             json.dumps({
                 "reply": verdict.reply, "link": verdict.link, "repo": machine.repo if verdict.would_file else "",
-                "title": verdict.ticket_title,
+                "title": verdict.ticket_title, "earlier": earlier,
                 "body": benny_tracker.write_body(verdict.finding, tuple(map(plain, answer.evidence)), revision, report,
                                                  place.permalink, key),
-            }), int(time.time())))
+            }), int(time.time()), reason=earlier))
     show(answer, verdict)
     if verdict.would_file:
         print(f"\nThe ticket would go to {machine.repo}: {verdict.ticket_title}")
+    if len(tickets) < len(listed) or len(listed) == benny_tracker.LISTED:
+        print(f"\nCompared only with the {len(tickets)} newest open tickets. An older one may be about the same "
+              "problem.")
     print("\nThis verdict is saved. To post exactly this reply, run post with the same link.")
     return 0
 
