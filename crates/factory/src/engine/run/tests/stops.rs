@@ -1,9 +1,10 @@
 //! Someone stops hStack in a step that turns a failure into a result. The stop must not become one.
 
 use std::env;
+use std::process::Command;
 
 use crate::engine::run::tests::rig::{HALF, Item, Rig};
-use crate::engine::run::tests::workers::{Builder, Verifier, edit};
+use crate::engine::run::tests::workers::{Builder, Review, Verifier, edit};
 use crate::os::stop::{self, StopSignal, Stopped};
 use crate::os::testing::{Signal, another_hstack, send, soon};
 use crate::types::{AttemptStatus, BuilderEnd, GateName, RunState};
@@ -21,7 +22,17 @@ fn works_until_someone_stops_it() {
     };
     let rig = Rig::at(root.into());
     stop::listen().unwrap();
-    let (builder, verifier) = (builder(), Verifier::new());
+    // Only a worker of the last test gets as far as a review.
+    let builder = match env::var("HSTACK_TEST_REVIEW") {
+        Ok(_) => Builder::new().edits(edit(&[HALF])),
+        Err(_) => builder(),
+    };
+    let verifier = Verifier::new().acts(|request| {
+        let own = std::process::id().to_string();
+        let sent = Command::new("kill").args(["-TERM", &own]).status();
+        assert!(sent.unwrap().success() && soon(|| stop::signal().is_some()));
+        Ok(Review::fail().give(request))
+    });
     let done = match env::var("HSTACK_TEST_RUN") {
         Ok(run_id) => rig.resume(&run_id.parse().unwrap(), &builder, &verifier),
         Err(_) => rig.try_run(&Item::default(), &builder, &verifier),
@@ -97,4 +108,18 @@ fn a_stop_becomes_no_result_of_a_step() {
         rig.results(&run, GateName::UnfinishedWork).len(),
     );
     assert_eq!(after, before);
+}
+
+/// The stop comes when the verdict is there and before the next step.
+#[test]
+fn no_step_begins_after_a_stop() {
+    let Some(rig) = Rig::new() else { return };
+    let status = another_hstack(module_path!(), "works_until_someone_stops_it")
+        .env("HSTACK_TEST_RIG", &rig.root)
+        .env("HSTACK_TEST_REVIEW", "1")
+        .status();
+    assert!(status.unwrap().success());
+    let run = rig.last_run();
+    assert_eq!((run.state, run.fix_rounds_used), (RunState::Executing, 1));
+    assert_eq!(rig.attempts(&run).len(), 2);
 }

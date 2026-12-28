@@ -30,7 +30,7 @@ use crate::engine::{EngineError, Workers, refused};
 use crate::forge::{parse_github_repo, read_token};
 use crate::git::{DepsCache, ForgeRemote, Git, Mirror, WorkerClone};
 use crate::os::fs::{FsError, resolve};
-use crate::os::stop::Stopped;
+use crate::os::stop::{self, Stopped};
 use crate::os::user;
 use crate::pystr::{lines, repr};
 use crate::scratch::Scratch;
@@ -295,6 +295,10 @@ impl Work<'_> {
                 | RunState::FailedWorker
                 | RunState::Aborted => return Ok(self.record),
             };
+            // A step can write to the ledger before it starts a program that would notice this.
+            if let Some(signal) = stop::signal() {
+                return Err(Stopped(signal).into());
+            }
             self.record = step(&mut self)?;
         }
     }
