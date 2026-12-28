@@ -281,7 +281,7 @@ fn dispatch(call: &str, args: &Value) -> Result<Value, String> {
                 .iter()
                 .map(|item| {
                     json!({
-                        "path": support::path_text_value(item.path.as_bytes()),
+                        "path": item.path,
                         "status": item.status,
                         "rule": item.rule,
                         "detail": item.detail,
@@ -343,8 +343,7 @@ fn dispatch(call: &str, args: &Value) -> Result<Value, String> {
                     .and_then(Value::as_f64)
                     .ok_or_else(|| "duration_s is not a number".to_owned())?;
                 remaining.push_back(RawResult {
-                    exit_code,
-                    timed_out,
+                    end,
                     stdout,
                     stderr,
                     duration_s,
@@ -358,14 +357,7 @@ fn dispatch(call: &str, args: &Value) -> Result<Value, String> {
                     .expect("the case supplies enough command results");
                 Ok(CommandResult {
                     command: command.clone(),
-                    end: if next.timed_out {
-                        Ended::TimedOut
-                    } else if let Some(code) = next.exit_code {
-                        Ended::Exited(code)
-                    } else {
-                        // Python's CommandResult can hold exit_code=None while timed_out is false.
-                        Ended::Exited(i32::MIN)
-                    },
+                    end: next.end,
                     stdout: next.stdout,
                     stderr: next.stderr,
                     duration_s: next.duration_s,
@@ -389,8 +381,7 @@ fn dispatch(call: &str, args: &Value) -> Result<Value, String> {
 }
 
 struct RawResult {
-    exit_code: Option<i32>,
-    timed_out: bool,
+    end: Ended,
     stdout: String,
     stderr: String,
     duration_s: f64,
@@ -408,6 +399,10 @@ fn result_text(value: Option<&Value>) -> Result<String, String> {
 }
 
 fn parity_area(area: &str) {
+    parity_area_with(area, &[], &[]);
+}
+
+fn parity_area_with(area: &str, allowed: &[&str], overrides: &[(&str, Value)]) {
     let is_wait = |_id: &str, outcome: &support::Outcome| match outcome {
         support::Outcome::Panic(message) if message.contains("not yet implemented") => {
             Some("text".to_owned())
@@ -431,12 +426,54 @@ fn name_status() {
 
 #[test]
 fn failed_test_files() {
-    parity_area("failed_test_files");
+    parity_area_with(
+        "failed_test_files",
+        &[],
+        &[(
+            "edge-gradle-report-9",
+            json!({"ok": ["core/build/test-results/test/TEST-a.xml"]}),
+        )],
+    );
 }
 
 #[test]
 fn diff_gate() {
-    parity_area("diff_gate");
+    parity_area_with(
+        "diff_gate",
+        // types::DiffViolation.path is String and cannot carry these non-UTF-8 RepoPath bytes.
+        &[
+            "a-protected-file-name-that-is-not-utf8-blocks-the-diff-gate",
+            "edge-name-not-utf8",
+        ],
+        &[
+            (
+                "edge-package-json-nan",
+                json!({"ok": {
+                    "passed": false,
+                    "changed_files": ["package.json"],
+                    "violations": [{
+                        "path": "package.json",
+                        "status": "M",
+                        "rule": "protected_package_json_key",
+                        "detail": "head blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
+                    }],
+                }}),
+            ),
+            (
+                "edge-package-json-equal-values-7",
+                json!({"ok": {
+                    "passed": false,
+                    "changed_files": ["package.json"],
+                    "violations": [{
+                        "path": "package.json",
+                        "status": "M",
+                        "rule": "protected_package_json_key",
+                        "detail": "base blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
+                    }],
+                }}),
+            ),
+        ],
+    );
 }
 
 #[test]

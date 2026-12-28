@@ -11,13 +11,17 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::git::GitError;
-use crate::os::cage::{CageError, ReadyCage};
-use crate::os::fs::FsError;
-use crate::os::process::{Env, PathEntryError, ProcessError};
+use crate::os::cage::{Cage, CageError, CheckCage, ReadyCage};
+use crate::os::fs::{FsError, resolve};
+use crate::os::process::{
+    ChildRecord, Command, Env, PathEntryError, ProcessError, SystemTools, Until, run_caged,
+    search_path,
+};
 use crate::scratch::Scratch;
+use crate::text::redact::decode_output;
 use crate::types::{
-    Argv, CommandResult, CommitId, DiffGateResult, RepoConfig, SandboxAllow, SetupConfig,
-    Tier1Result, VerificationConfig,
+    Argv, CommandResult, CommitId, DiffGateResult, EnvTemplates, RepoConfig, SandboxAllow,
+    SetupConfig, Tier1Result, VerificationConfig,
 };
 
 mod diff;
@@ -25,7 +29,7 @@ mod failed;
 mod paths;
 mod tier1;
 
-pub use diff::{DiffGateRules, RuleViolation, Side, json_equal, run_diff_gate_rules};
+pub use diff::{Side, json_equal, run_diff_gate_rules};
 pub use failed::parse_failed_test_files;
 pub use paths::{
     is_package_json, is_package_json_str, path_matches, path_protected, repo_path_matches,
@@ -109,8 +113,27 @@ impl<'a> CheckRoom<'a> {
         allow: &[SandboxAllow],
         scratch: &'a Scratch,
     ) -> Result<Self, GateError> {
-        let _ = (repo, folder, allow, scratch);
-        todo!()
+        let checkout = resolve(&folder.join("checkout"));
+        let tmp_path = folder.join("tmp");
+        std::fs::create_dir_all(&tmp_path)
+            .map_err(|source| GateError::File(FsError::new(&tmp_path, source)))?;
+        let tmp = resolve(&tmp_path);
+        let env = build_tier1_env(&repo.toolchain_path, &tmp, &repo.setup.env)?;
+        let hidden_home = crate::os::user::home()?;
+        let cage = CheckCage {
+            checkout: checkout.clone(),
+            tmp,
+            hidden_home,
+            allow: allow.to_vec(),
+        };
+        let cage = Cage::Check(cage).ready(&folder.join("profile"))?;
+        Ok(Self {
+            checkout,
+            env,
+            timeout: repo.budgets.max_worker_timeout(),
+            cage,
+            scratch,
+        })
     }
 
     /// Runs one command to its end. It also ends when its time is up, or once hStack must stop.
@@ -121,15 +144,26 @@ impl<'a> CheckRoom<'a> {
     ///
     /// If it could not start. Whatever its exit code, that it ran is a result.
     pub fn run(&self, command: &Argv) -> Result<CommandResult, GateError> {
-        let _ = (
-            command,
-            &self.checkout,
-            &self.env,
-            self.timeout,
-            &self.cage,
-            self.scratch,
-        );
-        todo!()
+        let record_path = self.scratch.command_record();
+        let mut running = Command::new(command.program(), &self.env, self.timeout)
+            .args(command.args().iter().cloned())
+            .cwd(&self.checkout)
+            .until(Until::OutputEnds);
+        if let Some(path) = &record_path {
+            let name = Path::new(command.program())
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_else(|| command.program());
+            running = running.record(ChildRecord { path, name });
+        }
+        let exit = run_caged(&running, &self.cage, None)?;
+        Ok(CommandResult {
+            command: command.clone(),
+            end: exit.end,
+            stdout: decode_output(&exit.stdout),
+            stderr: decode_output(&exit.stderr),
+            duration_s: exit.duration.as_secs_f64(),
+        })
     }
 
     /// Runs commands one after the other and sums them up.

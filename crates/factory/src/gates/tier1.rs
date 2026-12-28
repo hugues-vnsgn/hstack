@@ -13,8 +13,6 @@ use super::paths::suffix_match;
 
 const SUMMARY_TAIL_CHARS: usize = 2000;
 const SUMMARY_MAX_FILES: usize = 10;
-/// Stands for Python's `exit_code=None` while `timed_out=False`, which no process returns.
-const NO_EXIT_CODE: i32 = i32::MIN;
 
 fn is_npm_test(args: &[String]) -> bool {
     if args.first().map(String::as_str) == Some("test") {
@@ -51,7 +49,6 @@ pub fn allows_flake_rerun(command: &Argv, failed: &[String]) -> bool {
 fn describe(result: &CommandResult) -> String {
     let state = match result.end {
         Ended::TimedOut => "timed out".to_owned(),
-        Ended::Exited(code) if code == NO_EXIT_CODE => "exit None".to_owned(),
         Ended::Exited(code) => format!("exit {code}"),
     };
     format!(

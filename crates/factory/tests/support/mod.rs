@@ -1,4 +1,6 @@
 #![allow(dead_code)]
+// SAFETY: every environment change in this test-only module runs under ENV_LOCK.
+#![allow(unsafe_code)]
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -488,6 +490,7 @@ pub struct Report {
     pub total: usize,
     pub answers: usize,
     pub allowed: usize,
+    pub skipped: usize,
     pub waits: Vec<(String, String)>,
     pub differences: Vec<String>,
 }
@@ -536,8 +539,13 @@ impl Report {
                     .join(", ")
             )
         };
+        let skipped = if self.skipped == 0 {
+            String::new()
+        } else {
+            format!(", {} skipped", self.skipped)
+        };
         format!(
-            "{area}: {} cases, {} differences, {} allowed{waits}",
+            "{area}: {} cases, {} differences, {} allowed{skipped}{waits}",
             self.total,
             self.differences.len(),
             self.allowed
@@ -578,9 +586,10 @@ pub fn run_area_with(
     let lock = ENV_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let env_guard = EnvGuard::capture();
+    let env_guard = isolate_env.then(EnvGuard::capture);
     let mut total = 0usize;
     let mut allowed = 0usize;
+    let mut skipped = 0usize;
     let mut waits = Vec::new();
     let mut differences = Vec::new();
     for line in cases_text.lines() {
@@ -596,6 +605,10 @@ pub fn run_area_with(
             .get("call")
             .and_then(Value::as_str)
             .expect("case has call");
+        if skips.iter().any(|(skip_id, _)| *skip_id == id) {
+            skipped += 1;
+            continue;
+        }
         let tree = case.get("tree").cloned();
         let directory = tree
             .as_ref()
@@ -638,9 +651,13 @@ pub fn run_area_with(
                     None => decoded,
                 }
             });
-        env_guard.apply(env.as_object());
+        if let Some(guard) = &env_guard {
+            guard.apply(env.as_object());
+        }
         let outcome = run_call(call, &args, dispatch);
-        env_guard.restore();
+        if let Some(guard) = &env_guard {
+            guard.restore();
+        }
         drop(directory);
         let mut failure_note = None;
         let matches = if let Some(override_value) = &override_value {
@@ -720,6 +737,7 @@ pub fn run_area_with(
         total,
         answers: answers.len(),
         allowed,
+        skipped,
         waits,
         differences,
     };

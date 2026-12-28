@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 
 use crate::git::DiffEntry;
 use crate::pystr::repr;
-use crate::types::{RepoPath, SetupConfig, VerificationConfig};
+use crate::types::{DiffGateResult, DiffViolation, RepoPath, SetupConfig, VerificationConfig};
 
 use super::paths::{is_package_json, repo_path_matches, repo_path_protected};
 
@@ -17,28 +17,6 @@ const EXISTING_FILE_STATUS: &[char] = &['D', 'M', 'R', 'T'];
 pub enum Side {
     Base,
     Head,
-}
-
-/// One rule that a change breaks.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RuleViolation {
-    pub path: RepoPath,
-    pub status: String,
-    pub rule: String,
-    pub detail: String,
-}
-
-/// What the Diff Gate rules decide about a list of entries.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DiffGateRules {
-    pub changed_files: Vec<RepoPath>,
-    pub violations: Vec<RuleViolation>,
-}
-
-impl DiffGateRules {
-    pub fn passed(&self) -> bool {
-        self.violations.is_empty()
-    }
 }
 
 fn number_parts(number: &serde_json::Number) -> NumberValue {
@@ -124,7 +102,7 @@ fn package_json_violations(
     keys: &[String],
     allowed_protected_paths: &[String],
     read_file: &impl Fn(Side, &RepoPath) -> Option<Vec<u8>>,
-) -> Vec<RuleViolation> {
+) -> Vec<DiffViolation> {
     let rule = "protected_package_json_key";
     let kind = entry.status.chars().next().unwrap_or('\0');
     let mut violations = Vec::new();
@@ -149,8 +127,8 @@ fn package_json_violations(
             let detail = format!(
                 "{side} blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed"
             );
-            violations.push(RuleViolation {
-                path: path.clone(),
+            violations.push(DiffViolation {
+                path: path.to_text().into_owned(),
                 status: entry.status.clone(),
                 rule: rule.to_owned(),
                 detail,
@@ -174,8 +152,8 @@ fn package_json_violations(
                     _ => true,
                 };
             if changed {
-                violations.push(RuleViolation {
-                    path: path.clone(),
+                violations.push(DiffViolation {
+                    path: path.to_text().into_owned(),
                     status: entry.status.clone(),
                     rule: rule.to_owned(),
                     detail: format!("package.json key {} changed", repr(key)),
@@ -195,13 +173,13 @@ pub fn run_diff_gate_rules(
     setup: &SetupConfig,
     allowed_protected_paths: &[String],
     read_file: impl Fn(Side, &RepoPath) -> Option<Vec<u8>>,
-) -> DiffGateRules {
+) -> DiffGateResult {
     if entries.is_empty() {
         let detail = format!("{base_sha}..{head_sha} changes no files");
-        return DiffGateRules {
+        return DiffGateResult {
             changed_files: Vec::new(),
-            violations: vec![RuleViolation {
-                path: RepoPath::new(Vec::new()),
+            violations: vec![DiffViolation {
+                path: String::new(),
                 status: String::new(),
                 rule: "empty_diff".to_owned(),
                 detail,
@@ -225,8 +203,8 @@ pub fn run_diff_gate_rules(
             .next()
             .is_some_and(|kind| KNOWN_STATUS.contains(&kind))
         {
-            violations.push(RuleViolation {
-                path: entry.path.clone(),
+            violations.push(DiffViolation {
+                path: entry.path.to_text().into_owned(),
                 status: entry.status.clone(),
                 rule: "unsupported_status".to_owned(),
                 detail: "unknown diff status".to_owned(),
@@ -236,8 +214,8 @@ pub fn run_diff_gate_rules(
     for entry in entries {
         for path in entry.touched() {
             if repo_path_protected(path, &setup.lockfiles) {
-                violations.push(RuleViolation {
-                    path: path.clone(),
+                violations.push(DiffViolation {
+                    path: path.to_text().into_owned(),
                     status: entry.status.clone(),
                     rule: "lockfile".to_owned(),
                     detail: "lockfile changes always fail DIFF_GATE".to_owned(),
@@ -250,8 +228,8 @@ pub fn run_diff_gate_rules(
             if repo_path_protected(path, &verification.protected_paths)
                 && !repo_path_matches(path, allowed_protected_paths)
             {
-                violations.push(RuleViolation {
-                    path: path.clone(),
+                violations.push(DiffViolation {
+                    path: path.to_text().into_owned(),
                     status: entry.status.clone(),
                     rule: "protected_path".to_owned(),
                     detail: "path is protected".to_owned(),
@@ -268,8 +246,8 @@ pub fn run_diff_gate_rules(
             && repo_path_protected(&entry.path, &verification.protected_existing_paths)
             && !repo_path_matches(&entry.path, allowed_protected_paths)
         {
-            violations.push(RuleViolation {
-                path: entry.path.clone(),
+            violations.push(DiffViolation {
+                path: entry.path.to_text().into_owned(),
                 status: entry.status.clone(),
                 rule: "protected_existing_path".to_owned(),
                 detail: "existing file is protected".to_owned(),
@@ -286,7 +264,7 @@ pub fn run_diff_gate_rules(
             ));
         }
     }
-    DiffGateRules {
+    DiffGateResult {
         changed_files,
         violations,
     }
