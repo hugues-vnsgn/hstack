@@ -1,0 +1,21 @@
+# Where a report goes when another team owns the cause. Copy this file, and replace every placeholder.
+# A route needs evidence from the report or the source. A keyword match alone is not enough.
+
+[[routes]]
+name = "billing-example"
+# Ends the sentence "This belongs to ...". Name the place in words, without a mention.
+destination = "the billing team, in the billing-help channel"
+
+[routes.match]
+product_areas = ["billing-area-placeholder"]
+code_paths = ["billing-code-path-placeholder"]
+error_signatures = ["billing-error-placeholder"]
+
+[[routes]]
+name = "desktop-example"
+destination = "the desktop team, in the desktop-help channel"
+
+[routes.match]
+product_areas = ["desktop-area-placeholder"]
+code_paths = ["desktop-code-path-placeholder"]
+error_signatures = ["desktop-error-placeholder"]
