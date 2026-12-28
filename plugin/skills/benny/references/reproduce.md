@@ -59,7 +59,7 @@ Look in the report, the linked ticket, the project's open pull requests and the 
 Read [control-adapter.md](control-adapter.md). Then invoke the project's `verify-<app>` skill through the host's native mechanism, as the [host contract](../../../adapters/host.md#reach-a-skill) says.
 
 1. Check all seven capabilities. If the project has no `verify-<app>` skill, or a capability is missing, the outcome is `blocked`.
-2. Find the feature file in the skill's `features/` map that matches the reported user path, and read it before you drive the app. If no file covers the feature, the outcome is `blocked`. Do not invent a path or a selector, not even when you can see the control in the source.
+2. Find the feature file in the skill's `features/` map that matches the reported user path, and read it before you drive the app. Read the skill and the map from the user's checkout, whatever revision you test. If no file covers the feature, the outcome is `blocked`. Do not invent a path or a selector, not even when you can see the control in the source.
 
 A blocked run ends here: write `result.json` as [step 8](#8-write-the-result) shows. It starts no app and creates no worktree, so there is nothing to clean up or compare.
 
@@ -92,7 +92,7 @@ For each attempt:
 1. Start the recording.
 2. Drive the reported path through real UI actions, up to the point where the correct and the broken state diverge.
 3. Observe the final state, and save a screenshot of it.
-4. Cross-check a real state value through a second, read-only view, such as the stored record or the console log.
+4. Cross-check a real state value through a second, read-only view, such as the stored record or the console log. Save its raw output as a file, with the visible text of the page or screen and any error.
 5. Stop the recording. It must show the path and the final state.
 6. Reset, so that the next attempt is independent.
 
@@ -107,7 +107,7 @@ The budget is 60 minutes, unless the user names another.
 
 ## 7. Review the evidence
 
-Only for a broken state seen twice. Give a fresh reader the final screenshots, a still from the end of each recording, a screenshot from just before the deciding action, and your two sentences on the correct and the broken state. Do not say what you concluded. The reader is a read-only [worker](../../../adapters/workers.md) on a model that can read images. It answers one question: does the evidence visibly show the broken final state?
+Only for a broken state seen twice. Give a fresh reader, for each attempt, the final screenshot, a still from the end of the recording, a screenshot from just before the deciding action and the raw output of the state check. Add your two sentences on the correct and the broken state. Do not say what you concluded, and give the files names that do not say it either. The reader is a read-only [worker](../../../adapters/workers.md) on a model that can read images. It answers one question: do the images and the raw output agree, in both attempts, on the broken final state? A blank page needs the raw output most, because a failed capture looks the same.
 
 - **Yes:** the outcome is `reproduced`.
 - **No or uncertain:** capture better evidence once and ask a new reader. If the answer is the same, the outcome is `not_reproduced`.
@@ -119,7 +119,7 @@ A worker starts no worker. If you are one, write the outcome `reproduced` with `
 1. Run the adapter's cleanup.
 2. Remove the worktree with `git -C "<project>" worktree remove "<worktree>"`. If Git refuses because of build output, check with `git status` in the worktree that nothing else is there, then add `--force`.
 3. Compare `git -C "<project>" status --porcelain` with the output from step 5. They must be equal. If they differ, tell the user what changed and do not repair it yourself.
-4. Open the evidence files once more after the cleanup, then write `<evidence>/result.json`. A blocked run writes it too, with an empty `attempts` list, and an empty `feature` if no file matched. Paths are relative to `<evidence>`.
+4. After the cleanup, open each file that `result.json` will name, to see that it still exists and shows what you say. Then write `<evidence>/result.json`. A blocked run writes it too, with an empty `attempts` list, and an empty `feature` if no file matched. Paths are relative to `<evidence>`.
 
 ```json
 {
@@ -136,12 +136,14 @@ A worker starts no worker. If you are one, write the outcome `reproduced` with `
 		{
 			"observed": "broken",
 			"state_check": "GET /api/cart returned [] while the page was blank",
+			"state_file": "attempt-1/state.json",
 			"screenshot": "attempt-1/final.png",
 			"recording": "attempt-1/path.webm"
 		},
 		{
 			"observed": "broken",
 			"state_check": "GET /api/cart returned [] while the page was blank",
+			"state_file": "attempt-2/state.json",
 			"screenshot": "attempt-2/final.png",
 			"recording": "attempt-2/path.webm"
 		}
@@ -153,6 +155,7 @@ A worker starts no worker. If you are one, write the outcome `reproduced` with `
 
 - `reason` is empty only for `reproduced`.
 - `observed` is `correct`, `broken` or `not_reached`.
+- `state_check` says in one sentence what the raw output shows, and `state_file` names the file.
 - `media_check` is `yes`, `no`, `pending` or `not_needed`.
 
 Tell the user the outcome first, then the two final states, the evidence folder and anything left running or on disk. For `blocked`, say what would unblock it.
