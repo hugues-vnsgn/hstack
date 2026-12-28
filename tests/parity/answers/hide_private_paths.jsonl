@@ -1,0 +1,535 @@
+{"id": "the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head", "ok": "Greet the whole world"}
+{"id": "the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head-2", "ok": "The greeting in src/app.txt is too short."}
+{"id": "the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head-3", "ok": "Users expect the whole world to be greeted."}
+{"id": "the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head-4", "ok": "## What changed\n\nhStack run `heron001` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-heron001` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head-5", "ok": "## What changed\n\nhStack run `heron001` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-heron001` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 2 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head-6", "ok": "## What changed\n\nhStack run `heron001` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-heron001` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 3 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "a-spec-with-listed-commands-checks-the-whole-base-before-the-builder", "ok": "## What changed\n\nhStack run `heron001` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-heron001` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 2 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Listed Tier 1 command red on base `1cb0df35e77d61622940971e9dc8387719b37dbf`: `sh step.sh lint`. Every Tier 1 command passed on head `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "the-base-check-stops-after-the-last-command-that-failed-on-the-head", "ok": "Greet the whole world"}
+{"id": "the-base-check-stops-after-the-last-command-that-failed-on-the-head-2", "ok": "The greeting in src/app.txt is too short."}
+{"id": "the-base-check-stops-after-the-last-command-that-failed-on-the-head-3", "ok": "Users expect the whole world to be greeted."}
+{"id": "the-base-check-stops-after-the-last-command-that-failed-on-the-head-4", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "a-listed-command-keeps-the-full-check-before-the-builder", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Listed Tier 1 command red on base `784ed38fdb1ad0498a159b15b710563ee43d1d88`: `sh step.sh lint`. Every Tier 1 command passed on head `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "a-quoted-password-in-a-command-reaches-no-record-brief-or-draft", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Listed Tier 1 command red on base `784ed38fdb1ad0498a159b15b710563ee43d1d88`: `sh -c 'export PASSWORD='[REDACTED]'\"'[REDACTED]'\"'\"'; sh step.sh lint' lint --password [REDACTED]`. Every Tier 1 command passed on head `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "run-status-publish-and-merge-through-the-cli", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "run-status-publish-and-merge-through-the-cli-2", "ok": "## Why"}
+{"id": "run-status-publish-and-merge-through-the-cli-3", "ok": ""}
+{"id": "run-status-publish-and-merge-through-the-cli-4", "ok": "## What changed"}
+{"id": "run-status-publish-and-merge-through-the-cli-5", "ok": "hStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds."}
+{"id": "run-status-publish-and-merge-through-the-cli-6", "ok": "## Scope"}
+{"id": "run-status-publish-and-merge-through-the-cli-7", "ok": "Work item `wi-1` in `widgets`, against `main`."}
+{"id": "run-status-publish-and-merge-through-the-cli-8", "ok": "## Verification"}
+{"id": "run-status-publish-and-merge-through-the-cli-9", "ok": "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`."}
+{"id": "run-status-publish-and-merge-through-the-cli-10", "ok": "- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "run-status-publish-and-merge-through-the-cli-11", "ok": "Greet the whole world\n\nhStack run 19c8851f5b00bca22505be1702a210ec, work item wi-1, round 1.\n\n"}
+{"id": "the-ledger-stores-what-each-claude-review-cost", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 same-vendor review (anthropic): advice only, PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings. No second vendor checked this change."}
+{"id": "a-resumed-same-vendor-run-keeps-its-label-in-feedback-and-override", "ok": "## What changed\n\nhStack run `same-crash` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-same-cra` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 same-vendor review bypassed by human override at `19c8851f5b00bca22505be1702a210ecd11a935d`: read it myself."}
+{"id": "resume-asks-the-verifier-again-with-the-folder-that-was-missing", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 same-vendor review (anthropic): advice only, PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings. No second vendor checked this change."}
+{"id": "override-verifier-unblocks-publishes-and-merges-and-validates-inputs", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review bypassed by human override at `1cb0df35e77d61622940971e9dc8387719b37dbf`: owner reviewed manually with [REDACTED]."}
+{"id": "override-verifier-unblocks-publishes-and-merges-and-validates-inputs-2", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review bypassed by human override at `1cb0df35e77d61622940971e9dc8387719b37dbf`: manual sign-off."}
+{"id": "override-verifier-unblocks-publishes-and-merges-and-validates-inputs-3", "ok": "- Tier 3 cross-vendor review bypassed by human override at `19c8851f5b00bca22505be1702a210ecd11a935d`: owner reviewed manually with [REDACTED]."}
+{"id": "pr-draft-adds-single-closes-line-at-end-of-why-only-when-source-is-set", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "ingest-gh-allows-exact-64kib-and-valid-whitespace-bodies", "ok": {"$sha256": "bf718b6f653bebc184e1479f1935b8da974d701b893afcf49e701f3e2f9f9c5a", "characters": 65536}}
+{"id": "ingest-gh-allows-exact-64kib-and-valid-whitespace-bodies-2", "ok": {"$sha256": "80ad92d4f363d1af78eed07669eecdbb4410e28d38875188de8feeb30b98d6d9", "characters": 32768}}
+{"id": "ingest-gh-allows-exact-64kib-and-valid-whitespace-bodies-3", "ok": "Line 1\tindented"}
+{"id": "ingest-gh-allows-exact-64kib-and-valid-whitespace-bodies-4", "ok": "Line 2"}
+{"id": "ingest-gh-allows-exact-64kib-and-valid-whitespace-bodies-5", "ok": "Line 3"}
+{"id": "ingest-gh-allows-exact-64kib-and-valid-whitespace-bodies-6", "ok": "---"}
+{"id": "ingest-gh-allows-exact-64kib-and-valid-whitespace-bodies-7", "ok": "Body starting with a horizontal rule."}
+{"id": "ingest-gh-allows-exact-64kib-and-valid-whitespace-bodies-8", "ok": "id: smuggled"}
+{"id": "ingest-gh-allows-exact-64kib-and-valid-whitespace-bodies-9", "ok": "still the body"}
+{"id": "ingest-gh-allows-exact-64kib-and-valid-whitespace-bodies-10", "ok": "no trailing newline"}
+{"id": "ingest-gh-never-sets-holdouts-even-when-the-issue-asks", "ok": "holdouts: [x]"}
+{"id": "ingest-gh-never-sets-holdouts-even-when-the-issue-asks-2", "ok": "holdouts: [behavior]"}
+{"id": "ingest-gh-round-trips-tricky-titles-through-load-spec-and-repo", "ok": "Fix \"--sha\" flag"}
+{"id": "ingest-gh-round-trips-tricky-titles-through-load-spec-and-repo-2", "ok": "\"npm test\" fails on \"phase4\""}
+{"id": "ingest-gh-round-trips-tricky-titles-through-load-spec-and-repo-3", "ok": "Don't skip 'empty' values'"}
+{"id": "ingest-gh-round-trips-tricky-titles-through-load-spec-and-repo-4", "ok": "Fix C:\\temp\\foo\\nbar"}
+{"id": "ingest-gh-round-trips-tricky-titles-through-load-spec-and-repo-5", "ok": "Fix indented title"}
+{"id": "ingest-gh-round-trips-tricky-titles-through-load-spec-and-repo-6", "ok": "padded title"}
+{"id": "ingest-gh-round-trips-tricky-titles-through-load-spec-and-repo-7", "ok": "Fix: colon [brackets] #hash"}
+{"id": "ingest-gh-round-trips-tricky-titles-through-load-spec-and-repo-8", "ok": "[bug] - # not a list"}
+{"id": "ingest-gh-round-trips-tricky-titles-through-load-spec-and-repo-9", "ok": "'quoted'"}
+{"id": "ingest-gh-round-trips-tricky-titles-through-load-spec-and-repo-10", "ok": "Caf\u00e9 na\u00efve r\u00e9sum\u00e9"}
+{"id": "ingest-gh-round-trips-tricky-titles-through-load-spec-and-repo-11", "ok": "\u65e5\u672c\u8a9e\u306e\u30d0\u30b0\u4fee\u6b63"}
+{"id": "ingest-gh-round-trips-tricky-titles-through-load-spec-and-repo-12", "ok": "???"}
+{"id": "ingest-gh-round-trips-tricky-titles-through-load-spec-and-repo-13", "ok": "allowed_failing_base_commands: [sh check.sh]"}
+{"id": "ingest-gh-derives-a-stable-bounded-slug-id-from-the-title", "ok": "Fix: --sha & `foo_bar` (v2.0)!"}
+{"id": "ingest-gh-derives-a-stable-bounded-slug-id-from-the-title-2", "ok": "\u65e5\u672c\u8a9e"}
+{"id": "ingest-gh-derives-a-stable-bounded-slug-id-from-the-title-3", "ok": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"}
+{"id": "ingest-gh-body-cannot-set-allowed-failing-base-commands", "ok": "allowed_failing_base_commands: [\"sh check.sh\"]"}
+{"id": "ingest-gh-body-cannot-set-allowed-failing-base-commands-2", "ok": "allowed_protected_paths: [\"config/**\"]"}
+{"id": "ingest-gh-body-cannot-set-allowed-failing-base-commands-3", "ok": "Fix the lint error."}
+{"id": "end-to-end-ingest-run-and-publish-links-pr-to-issue", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/gh-42-greet-the-whole-world-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `gh-42-greet-the-whole-world` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "end-to-end-ingest-run-and-publish-links-pr-to-issue-2", "ok": "Closes acme/widgets#42."}
+{"id": "end-to-end-ingest-run-and-publish-links-pr-to-issue-3", "ok": "hStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/gh-42-greet-the-whole-world-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds."}
+{"id": "end-to-end-ingest-run-and-publish-links-pr-to-issue-4", "ok": "Work item `gh-42-greet-the-whole-world` in `widgets`, against `main`."}
+{"id": "end-to-end-ingest-run-and-publish-links-pr-to-issue-5", "ok": "Greet the whole world\n\nhStack run 19c8851f5b00bca22505be1702a210ec, work item gh-42-greet-the-whole-world, round 1.\n\n"}
+{"id": "a-run-that-starts-with-an-ended-login-renews-it-and-reaches-verified", "ok": "Greet the whole world"}
+{"id": "a-run-that-starts-with-an-ended-login-renews-it-and-reaches-verified-2", "ok": "The greeting in src/app.txt is too short."}
+{"id": "a-run-that-starts-with-an-ended-login-renews-it-and-reaches-verified-3", "ok": "Users expect the whole world to be greeted."}
+{"id": "a-run-that-starts-with-an-ended-login-renews-it-and-reaches-verified-4", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 same-vendor review (anthropic): advice only, PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings. No second vendor checked this change."}
+{"id": "a-login-that-ends-in-a-fix-round-pauses-the-run-and-resume-keeps-the-first-change", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 same-vendor review (anthropic): advice only, PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings. No second vendor checked this change."}
+{"id": "a-cancelled-check-stops-the-merge-until-it-ran-again", "ok": "## What changed\n\nhStack run `checks01` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-checks01` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "a-cancelled-check-stops-the-merge-until-it-ran-again-2", "ok": "hStack run `checks01` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-checks01` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 0 fix rounds."}
+{"id": "a-cancelled-check-stops-the-merge-until-it-ran-again-3", "ok": "Greet the whole world\n\nhStack run checks01, work item wi-1, round 1.\n\n"}
+{"id": "pr-draft-stays-within-forty-lines", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 50 findings.\n  - unchecked [other] Greet within 10 ms. (no benchmark is readable)\n  - [non-blocking] `f0.txt:0` nit\n  - [non-blocking] `f1.txt:1` nit\n  - [non-blocking] `f2.txt:2` nit\n  - [non-blocking] `f3.txt:3` nit\n  - [non-blocking] `f4.txt:4` nit\n  - [non-blocking] `f5.txt:5` nit\n  - [non-blocking] `f6.txt:6` nit\n  - and 43 more"}
+{"id": "pr-draft-is-scrubbed-single-line-and-capped", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS [REDACTED], run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 50 findings.\n  - [non-blocking] `f0.txt:0` leaks [REDACTED] second line\n  - [non-blocking] `f1.txt:1` leaks [REDACTED] second line\n  - [non-blocking] `f2.txt:2` leaks [REDACTED] second line\n  - [non-blocking] `f3.txt:3` leaks [REDACTED] second line\n  - [non-blocking] `f4.txt:4` leaks [REDACTED] second line\n  - [non-blocking] `f5.txt:5` leaks [REDACTED] second line\n  - [non-blocking] `f6.txt:6` leaks [REDACTED] second line\n  - [non-blocking] `f7.txt:7` leaks [REDACTED] second line\n  - and 42 more"}
+{"id": "pr-draft-masks-a-secret-beside-an-odd-character", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Listed Tier 1 command red on base `784ed38fdb1ad0498a159b15b710563ee43d1d88`: `[REDACTED]`. Every Tier 1 command passed on head `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- [REDACTED], run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 1 findings.\n  - [nit] `[REDACTED]` [REDACTED]"}
+{"id": "pr-draft-holds-no-nul-byte-so-it-always-saves", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS\ufffd, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 1 findings.\n  - [non-blocking] `src/app\ufffd.txt:1` nit\ufffd here"}
+{"id": "tier3-event-secrets-stay-out-of-the-status-file", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 1 findings.\n  - unchecked [other] Hide [REDACTED]. (saw [REDACTED] here)\n  - [non-blocking] `src/[REDACTED].txt:1` saw [REDACTED]"}
+{"id": "resume-reaps-orphan-builder-wipes-dirty-clone-and-verifies", "ok": "## What changed\n\nhStack run `crashed-builder` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-crashed-` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "resume-after-crash-during-verifier-before-and-after-verdict", "ok": "## What changed\n\nhStack run `vcrash1-before` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-vcrash1-` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "resume-after-crash-during-verifier-before-and-after-verdict-2", "ok": "## What changed\n\nhStack run `vcrash2-pass` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-vcrash2-` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "resume-after-crash-during-verifier-before-and-after-verdict-3", "ok": "## What changed\n\nhStack run `vcrash3-fail` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-vcrash3-` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "a-layout-error-reaches-the-hidden-tests-without-a-fix-round", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Holdout set `greeting` passed at `1cb0df35e77d61622940971e9dc8387719b37dbf` (sha256 `502dade36da8`).\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "a-layout-error-reaches-the-hidden-tests-without-a-fix-round-2", "ok": "## Why"}
+{"id": "a-layout-error-reaches-the-hidden-tests-without-a-fix-round-3", "ok": ""}
+{"id": "a-layout-error-reaches-the-hidden-tests-without-a-fix-round-4", "ok": "## What changed"}
+{"id": "a-layout-error-reaches-the-hidden-tests-without-a-fix-round-5", "ok": "hStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds."}
+{"id": "a-layout-error-reaches-the-hidden-tests-without-a-fix-round-6", "ok": "## Scope"}
+{"id": "a-layout-error-reaches-the-hidden-tests-without-a-fix-round-7", "ok": "Work item `wi-1` in `widgets`, against `main`."}
+{"id": "a-layout-error-reaches-the-hidden-tests-without-a-fix-round-8", "ok": "## Verification"}
+{"id": "a-layout-error-reaches-the-hidden-tests-without-a-fix-round-9", "ok": "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`."}
+{"id": "a-layout-error-reaches-the-hidden-tests-without-a-fix-round-10", "ok": "- Holdout set `greeting` passed at `19c8851f5b00bca22505be1702a210ecd11a935d` (sha256 `502dade36da8`)."}
+{"id": "a-layout-error-reaches-the-hidden-tests-without-a-fix-round-11", "ok": "- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "a-layout-error-reaches-the-hidden-tests-without-a-fix-round-12", "ok": "Format the change\n\nhStack run 19c8851f5b00bca22505be1702a210ec, work item wi-1, round 1.\n\nGreet the whole world\n\nhStack run 19c8851f5b00bca22505be1702a210ec, work item wi-1, round 1.\n\n"}
+{"id": "spec-without-base-branch-uses-the-repo-default", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `release`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "a-fix-round-run-verifies-and-publishes-on-either-store", "ok": "hStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 1 fix round."}
+{"id": "a-fix-round-run-verifies-and-publishes-on-either-store-2", "ok": "Greet the whole world\n\nhStack run 19c8851f5b00bca22505be1702a210ec, work item wi-1, round 2.\n\nGreet the whole world\n\nhStack run 19c8851f5b00bca22505be1702a210ec, work item wi-1, round 1.\n\n"}
+{"id": "pass-with-only-non-blocking-findings-verifies", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 1 findings.\n  - [non-blocking] `src/app.txt:1` consider a comma"}
+{"id": "an-override-draft-shows-the-reason-and-the-unchecked-rule", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review bypassed by human override at `1cb0df35e77d61622940971e9dc8387719b37dbf`: read the log by hand.\n  - unchecked [secrets] Never log the token. (the framework source is not readable)"}
+{"id": "pass-with-only-other-unchecked-rules-verifies-and-shows-them", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings.\n  - unchecked [other] Greet within 10 ms. (no benchmark is readable)"}
+{"id": "a-crash-right-after-the-verdict-is-stored-keeps-the-whole-review", "ok": "## What changed\n\nhStack run `crashed1` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-crashed1` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 1 findings.\n  - unchecked [other] Greet within 10 ms. (no benchmark is readable)\n  - [non-blocking] `src/app.txt:1` greets only half the world"}
+{"id": "a-crash-right-after-the-verdict-is-stored-keeps-the-whole-review-2", "ok": "## What changed\n\nhStack run `crashed1` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-crashed1` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "a-secret-beside-an-odd-character-stays-masked-in-a-finding", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 5 findings.\n  - [non-blocking] `HOME=[path]]:1` see HOME=[path]]\n  - [non-blocking] `dump x\ufffd[REDACTED] end:1` see dump x\ufffd[REDACTED] end\n  - [non-blocking] `dump x\ufffd[REDACTED] end:1` see dump x\ufffd[REDACTED] end\n  - [non-blocking] `[REDACTED]:1` [REDACTED]\n  - [non-blocking] `[REDACTED]:1` [REDACTED]"}
+{"id": "a-good-set-runs-as-before-and-no-worker-or-draft-learns-of-a-patch", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Holdout set `loud-greeting` passed at `1cb0df35e77d61622940971e9dc8387719b37dbf` (sha256 `67bb2c01d7b4`).\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "a-remembered-pass-ends-when-the-set-or-the-base-changes", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Holdout set `loud-greeting` passed at `1cb0df35e77d61622940971e9dc8387719b37dbf` (sha256 `67bb2c01d7b4`).\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "a-set-without-a-patch-goes-straight-to-the-builder-and-status-says-not-proven", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Holdout set `loud-greeting` passed at `1cb0df35e77d61622940971e9dc8387719b37dbf` (sha256 `a7b648bc0b78`).\n- Holdout set `quiet-greeting` passed at `1cb0df35e77d61622940971e9dc8387719b37dbf` (sha256 `4f682940518e`).\n- Holdout set `shy-greeting` passed at `1cb0df35e77d61622940971e9dc8387719b37dbf` (sha256 `dc2147137545`).\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "a-run-starts-the-builder-only-for-a-set-that-passes-its-check", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Holdout set `shout-empty` passed at `1cb0df35e77d61622940971e9dc8387719b37dbf` (sha256 `818c2d98e7c7`).\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "resume-repeats-a-check-that-did-not-finish", "ok": "## What changed\n\nhStack run `stopped` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-stopped` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Holdout set `shout-empty` passed at `19c8851f5b00bca22505be1702a210ecd11a935d` (sha256 `818c2d98e7c7`).\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "a-failing-holdout-set-gets-a-fix-round-that-carries-no-holdout-content", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Holdout set `shout-empty` passed at `1cb0df35e77d61622940971e9dc8387719b37dbf` (sha256 `fda91bfb037b`).\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "override-verifier-requires-a-passing-holdout-result-at-the-head", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Holdout set `shout-empty` passed at `1cb0df35e77d61622940971e9dc8387719b37dbf` (sha256 `fda91bfb037b`).\n- Tier 3 cross-vendor review bypassed by human override at `1cb0df35e77d61622940971e9dc8387719b37dbf`: verifier down."}
+{"id": "without-the-key-runs-record-no-holdout-trace", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "without-the-key-briefs-and-drafts-keep-their-pinned-bytes", "ok": "## What changed\n\nhStack run `rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr` committed `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb` on `hstack/wi-1-rrrrrrrr` from `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`.\n- Tier 3 cross-vendor review (google): PASS at `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`, 1 findings.\n  - [non-blocking] `src/app.txt:2` nit"}
+{"id": "without-the-key-briefs-and-drafts-keep-their-pinned-bytes-2", "ok": "## What changed\n\nhStack run `rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr` committed `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb` on `hstack/wi-1-rrrrrrrr` from `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`.\n- Tier 3 cross-vendor review bypassed by human override at `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`: verifier down."}
+{"id": "without-the-key-briefs-and-drafts-keep-their-pinned-bytes-3", "ok": "## What changed\n\nhStack run `rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr` committed `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb` on `hstack/wi-1-rrrrrrrr` from `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Listed Tier 1 command red on base `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`: `npm run typecheck`. Every Tier 1 command passed on head `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`.\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`.\n- Tier 3 cross-vendor review (google): PASS at `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`, 1 findings.\n  - [non-blocking] `src/app.txt:2` nit"}
+{"id": "without-the-key-briefs-and-drafts-keep-their-pinned-bytes-4", "ok": "## What changed\n\nhStack run `rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr` committed `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb` on `hstack/wi-1-rrrrrrrr` from `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Listed Tier 1 command red on base `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`: `npm run typecheck`. Every Tier 1 command passed on head `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`.\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`.\n- Tier 3 cross-vendor review bypassed by human override at `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`: verifier down."}
+{"id": "ingest-gh-supports-ssh-origin-and-home-flag-positions", "ok": "Greet the whole world"}
+{"id": "ingest-gh-supports-ssh-origin-and-home-flag-positions-2", "ok": "The greeting in src/app.txt is too short."}
+{"id": "ingest-gh-is-idempotent-and-requires-refresh-on-diff", "ok": "Updated body content."}
+{"id": "run-refuses-a-private-path-in-the-title-before-any-work", "ok": "Move [path]"}
+{"id": "run-refuses-a-private-path-in-the-first-paragraph-and-names-the-line", "ok": "Greet the whole world"}
+{"id": "run-refuses-a-private-path-in-the-first-paragraph-and-names-the-line-2", "ok": "The greeting is too short."}
+{"id": "run-refuses-a-private-path-in-the-first-paragraph-and-names-the-line-3", "ok": "See [path] for it."}
+{"id": "text-that-is-not-copied-may-hold-a-private-path", "ok": "The greeting in src/app.txt is too short."}
+{"id": "text-that-is-not-copied-may-hold-a-private-path-2", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "text-that-is-not-copied-may-hold-a-private-path-3", "ok": "## Why"}
+{"id": "text-that-is-not-copied-may-hold-a-private-path-4", "ok": ""}
+{"id": "text-that-is-not-copied-may-hold-a-private-path-5", "ok": "## What changed"}
+{"id": "text-that-is-not-copied-may-hold-a-private-path-6", "ok": "hStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds."}
+{"id": "text-that-is-not-copied-may-hold-a-private-path-7", "ok": "## Scope"}
+{"id": "text-that-is-not-copied-may-hold-a-private-path-8", "ok": "Work item `wi-1` in `widgets`, against `main`."}
+{"id": "text-that-is-not-copied-may-hold-a-private-path-9", "ok": "## Verification"}
+{"id": "text-that-is-not-copied-may-hold-a-private-path-10", "ok": "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`."}
+{"id": "text-that-is-not-copied-may-hold-a-private-path-11", "ok": "- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "text-that-is-not-copied-may-hold-a-private-path-12", "ok": "Greet the whole world\n\nhStack run 19c8851f5b00bca22505be1702a210ec, work item wi-1, round 1.\n\n"}
+{"id": "ingest-refuses-a-private-path-in-the-title-or-the-first-paragraph", "ok": "See [path]."}
+{"id": "ingest-refuses-a-private-path-in-the-title-or-the-first-paragraph-2", "ok": "Too short."}
+{"id": "intake-refuses-every-private-path-and-no-other-text", "ok": "See [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-2", "ok": "See [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-3", "ok": "See `[path]`"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-4", "ok": "See **[path]**"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-5", "ok": "See ***[path]***"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-6", "ok": "See *[path]*."}
+{"id": "intake-refuses-every-private-path-and-no-other-text-7", "ok": "See [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-8", "ok": "See [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-9", "ok": "See host:[path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-10", "ok": "See clang [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-11", "ok": "See [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-12", "ok": "See [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-13", "ok": "See [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-14", "ok": "See [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-15", "ok": "See **[path]**"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-16", "ok": "See [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-17", "ok": "See [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-18", "ok": "See cat log>[path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-19", "ok": "See [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-20", "ok": "See [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-21", "ok": "See [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-22", "ok": "See [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-23", "ok": "See [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-24", "ok": "See [path]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-25", "ok": "See src/cli.ts"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-26", "ok": "See src/home/page.tsx"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-27", "ok": "See ./home/page and ../tmp/cache"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-28", "ok": "See packages/web/tmp/cache"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-29", "ok": "See **/home/page*.tsx"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-30", "ok": "See **/tmp/cache/test*.ts"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-31", "ok": "See */tmp/cache/test*.{ts,tsx}"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-32", "ok": "See [\"**/tmp/cache\",\"**/home/page\"]"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-33", "ok": "See src//tmp/cache"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-34", "ok": "See s3://tmp/cache"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-35", "ok": "See $ROOT/tmp and ${ROOT}/tmp/cache"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-36", "ok": "See @/home/page"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-37", "ok": "See https://example.com:8080/home/page"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-38", "ok": "See https://example.com/login?next=/home/page"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-39", "ok": "See /homepage"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-40", "ok": "See /home/"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-41", "ok": "See /Users"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-42", "ok": "See /Users/<name> or /Users/..."}
+{"id": "intake-refuses-every-private-path-and-no-other-text-43", "ok": "See GET /users/42"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-44", "ok": "See /tmp"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-45", "ok": "See /tmpfs/cache"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-46", "ok": "See /var/log/app.log"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-47", "ok": "See /usr/local/bin and /opt/homebrew/bin"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-48", "ok": "See ~5 seconds, ~ and ~/"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-49", "ok": "See HEAD~1"}
+{"id": "intake-refuses-every-private-path-and-no-other-text-50", "ok": "See C:\\temp\\foo"}
+{"id": "a-private-path-after-a-tag-or-an-at-sign-is-hidden", "ok": "<code>[path]</code>"}
+{"id": "a-private-path-after-a-tag-or-an-at-sign-is-hidden-2", "ok": "<br>[path]"}
+{"id": "a-private-path-after-a-tag-or-an-at-sign-is-hidden-3", "ok": "<BR>[path]"}
+{"id": "a-private-path-after-a-tag-or-an-at-sign-is-hidden-4", "ok": "<br/>[path]"}
+{"id": "a-private-path-after-a-tag-or-an-at-sign-is-hidden-5", "ok": "</p>[path]"}
+{"id": "a-private-path-after-a-tag-or-an-at-sign-is-hidden-6", "ok": "<a href=\"x\">[path]</a>"}
+{"id": "a-private-path-after-a-tag-or-an-at-sign-is-hidden-7", "ok": "<li>[path], <b>new</b>"}
+{"id": "a-private-path-after-a-tag-or-an-at-sign-is-hidden-8", "ok": "<file>[path]</file>"}
+{"id": "a-private-path-after-a-tag-or-an-at-sign-is-hidden-9", "ok": "<Path>[path] and more</path>"}
+{"id": "a-private-path-after-a-tag-or-an-at-sign-is-hidden-10", "ok": "<path>[path]"}
+{"id": "a-private-path-after-a-tag-or-an-at-sign-is-hidden-11", "ok": "@[path]"}
+{"id": "a-private-path-after-a-tag-or-an-at-sign-is-hidden-12", "ok": "@[path]"}
+{"id": "a-private-path-after-a-tag-or-an-at-sign-is-hidden-13", "ok": "@[path]"}
+{"id": "a-private-path-after-a-tag-or-an-at-sign-is-hidden-14", "ok": "@[path]"}
+{"id": "a-private-path-after-a-tag-or-an-at-sign-is-hidden-15", "ok": "@[path]"}
+{"id": "a-private-path-after-a-tag-or-an-at-sign-is-hidden-16", "ok": "x@[path]"}
+{"id": "a-path-after-a-placeholder-or-an-import-alias-stays", "ok": "<repo>/tmp/x"}
+{"id": "a-path-after-a-placeholder-or-an-import-alias-stays-2", "ok": "<repo>/home/page and <repo>/Users/List.tsx"}
+{"id": "a-path-after-a-placeholder-or-an-import-alias-stays-3", "ok": "<repo>/tmp/x or <code>src/x</code>"}
+{"id": "a-path-after-a-placeholder-or-an-import-alias-stays-4", "ok": "<code><repo>/tmp/x</code>"}
+{"id": "a-path-after-a-placeholder-or-an-import-alias-stays-5", "ok": "<code>/homepage</code>"}
+{"id": "a-path-after-a-placeholder-or-an-import-alias-stays-6", "ok": "@/home/page"}
+{"id": "a-path-after-a-placeholder-or-an-import-alias-stays-7", "ok": "@/home/someone-else"}
+{"id": "a-path-after-a-placeholder-or-an-import-alias-stays-8", "ok": "@/root/layout"}
+{"id": "a-path-after-a-placeholder-or-an-import-alias-stays-9", "ok": "@/users/list"}
+{"id": "a-path-after-a-placeholder-or-an-import-alias-stays-10", "ok": "@/Users"}
+{"id": "a-path-after-a-placeholder-or-an-import-alias-stays-11", "ok": "@scope/tmp/x"}
+{"id": "resume-refuses-an-accepted-spec-that-now-holds-a-private-path", "ok": "Move /srv/scratch/probe"}
+{"id": "resume-refuses-an-accepted-spec-that-now-holds-a-private-path-2", "ok": "Move [path]"}
+{"id": "a-finding-shows-a-placeholder-in-the-draft-and-the-ledger-keeps-the-path", "ok": "Users expect the whole world to be greeted."}
+{"id": "a-finding-shows-a-placeholder-in-the-draft-and-the-ledger-keeps-the-path-2", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 1 findings.\n  - [non-blocking] `[path]:3` compare [path] with '[path] b.md', ok"}
+{"id": "an-odd-character-does-not-show-a-private-path-in-the-draft", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 1 findings.\n[path]"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden", "ok": "see\nx\ufffd\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-2", "ok": "see\nx\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-3", "ok": "see\nx*\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-4", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-5", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-6", "ok": "see\n@\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-7", "ok": "see\nx\ufffd\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-8", "ok": "see\nURL=https://a.example\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-9", "ok": "see\nx\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-10", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-11", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-12", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-13", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-14", "ok": "see\nx\ufffd\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-15", "ok": "see\nURL=https://a.example\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-16", "ok": "see\nx\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-17", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-18", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-19", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-20", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-21", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-22", "ok": "see\nURL=https://a.example\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-23", "ok": "see\nx\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-24", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-25", "ok": "see\nx*\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-26", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-27", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-28", "ok": "see\n@\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-29", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-30", "ok": "see\nURL=https://a.example\ufffd\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-31", "ok": "see\nURL=https://a.example\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-32", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-33", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-34", "ok": "see\nx*\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-35", "ok": "see\nsrc/\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-36", "ok": "see\n@\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-37", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-38", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-39", "ok": "see\nURL=https://a.example\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-40", "ok": "see\nx\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-41", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-42", "ok": "see\n@\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-43", "ok": "see\nx\ufffd\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-44", "ok": "see\nURL=https://a.example\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-45", "ok": "see\nx\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-46", "ok": "see\nx*\ufffd[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-47", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-48", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-49", "ok": "see\n[path]\nend"}
+{"id": "a-private-path-between-two-odd-characters-is-hidden-50", "ok": "see\n[path]\nend"}
+{"id": "an-odd-character-ends-a-web-address-but-not-a-repo-path", "ok": "URL=https://a.example\ufffdHOME=[path]"}
+{"id": "an-odd-character-ends-a-web-address-but-not-a-repo-path-2", "ok": "[path]"}
+{"id": "an-odd-character-ends-a-web-address-but-not-a-repo-path-3", "ok": "s\ufffdrc/Users/x.ts"}
+{"id": "an-odd-character-ends-a-web-address-but-not-a-repo-path-4", "ok": "https://a.exam\ufffdple/Users/x"}
+{"id": "masks-that-run-one-after-the-other-show-no-secret-and-no-path", "ok": "  - [nit] `src/a.txt:3` [REDACTED]"}
+{"id": "masks-that-run-one-after-the-other-show-no-secret-and-no-path-2", "ok": "[REDACTED]"}
+{"id": "masks-that-run-one-after-the-other-show-no-secret-and-no-path-3", "ok": "[path]"}
+{"id": "masks-that-run-one-after-the-other-show-no-secret-and-no-path-4", "ok": "[path]"}
+{"id": "masks-that-run-one-after-the-other-show-no-secret-and-no-path-5", "ok": "[path]"}
+{"id": "an-override-reason-shows-a-placeholder-in-the-draft", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review bypassed by human override at `1cb0df35e77d61622940971e9dc8387719b37dbf`: owner read [path]."}
+{"id": "tier1-text-shows-a-placeholder-in-the-draft", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Listed Tier 1 command red on base `784ed38fdb1ad0498a159b15b710563ee43d1d88`: `sh [path] --all`. Every Tier 1 command passed on head `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 1 PASS in [path], run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "publish-refuses-an-edited-draft-before-any-push", "ok": "Because."}
+{"id": "publish-refuses-an-edited-draft-before-any-push-2", "ok": "- nit in [path]"}
+{"id": "a-run-whose-pending-push-is-refused-publishes-after-the-draft-is-fixed", "ok": "See [path]."}
+{"id": "a-run-whose-pending-push-is-refused-publishes-after-the-draft-is-fixed-2", "ok": "See src/app.txt."}
+{"id": "a-private-path-in-a-commit-message-is-never-pushed", "ok": "Move the probe"}
+{"id": "a-private-path-in-a-commit-message-is-never-pushed-2", "ok": "## Why"}
+{"id": "a-private-path-in-a-commit-message-is-never-pushed-3", "ok": ""}
+{"id": "a-private-path-in-a-commit-message-is-never-pushed-4", "ok": "The greeting in src/app.txt is too short."}
+{"id": "a-private-path-in-a-commit-message-is-never-pushed-5", "ok": "Users expect the whole world to be greeted."}
+{"id": "a-private-path-in-a-commit-message-is-never-pushed-6", "ok": "## What changed"}
+{"id": "a-private-path-in-a-commit-message-is-never-pushed-7", "ok": "hStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds."}
+{"id": "a-private-path-in-a-commit-message-is-never-pushed-8", "ok": "## Scope"}
+{"id": "a-private-path-in-a-commit-message-is-never-pushed-9", "ok": "Work item `wi-1` in `widgets`, against `main`."}
+{"id": "a-private-path-in-a-commit-message-is-never-pushed-10", "ok": "## Verification"}
+{"id": "a-private-path-in-a-commit-message-is-never-pushed-11", "ok": "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`."}
+{"id": "a-private-path-in-a-commit-message-is-never-pushed-12", "ok": "- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "a-private-path-in-a-commit-message-is-never-pushed-13", "ok": "Move [path]\n\nhStack run 19c8851f5b00bca22505be1702a210ec, work item wi-1, round 1.\n\n"}
+{"id": "a-path-under-the-hstack-home-is-private-wherever-that-home-is", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS in [path] and /srv/hstack-docs/x, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "a-path-under-the-hstack-home-is-private-wherever-that-home-is-2", "ok": "Greet the whole world"}
+{"id": "a-path-under-the-hstack-home-is-private-wherever-that-home-is-3", "ok": "See [path]"}
+{"id": "the-commit-message-keeps-a-normal-repo-path", "ok": "Fix src/cli.ts for /homepage"}
+{"id": "publish-pushes-the-pinned-sha-and-opens-the-pr", "ok": "Greet the whole world"}
+{"id": "publish-pushes-the-pinned-sha-and-opens-the-pr-2", "ok": "## Why"}
+{"id": "publish-pushes-the-pinned-sha-and-opens-the-pr-3", "ok": ""}
+{"id": "publish-pushes-the-pinned-sha-and-opens-the-pr-4", "ok": "The greeting is too short."}
+{"id": "publish-pushes-the-pinned-sha-and-opens-the-pr-5", "ok": "greet the world\n\n"}
+{"id": "override-verifier-and-resume-and-doctor-commands-end-to-end", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review bypassed by human override at `1cb0df35e77d61622940971e9dc8387719b37dbf`: manual owner review."}
+{"id": "override-verifier-and-resume-and-doctor-commands-end-to-end-2", "ok": "- Tier 3 cross-vendor review bypassed by human override at `19c8851f5b00bca22505be1702a210ecd11a935d`: manual owner review."}
+{"id": "real-drivers-run-the-toolchain-binaries-end-to-end", "ok": "Greet the whole world"}
+{"id": "real-drivers-run-the-toolchain-binaries-end-to-end-2", "ok": "The greeting in src/app.txt is too short."}
+{"id": "real-drivers-run-the-toolchain-binaries-end-to-end-3", "ok": "Users expect the whole world to be greeted."}
+{"id": "real-drivers-run-the-toolchain-binaries-end-to-end-4", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "real-drivers-run-the-toolchain-binaries-end-to-end-5", "ok": "## Why"}
+{"id": "real-drivers-run-the-toolchain-binaries-end-to-end-6", "ok": ""}
+{"id": "real-drivers-run-the-toolchain-binaries-end-to-end-7", "ok": "## What changed"}
+{"id": "real-drivers-run-the-toolchain-binaries-end-to-end-8", "ok": "hStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds."}
+{"id": "real-drivers-run-the-toolchain-binaries-end-to-end-9", "ok": "## Scope"}
+{"id": "real-drivers-run-the-toolchain-binaries-end-to-end-10", "ok": "Work item `wi-1` in `widgets`, against `main`."}
+{"id": "real-drivers-run-the-toolchain-binaries-end-to-end-11", "ok": "## Verification"}
+{"id": "real-drivers-run-the-toolchain-binaries-end-to-end-12", "ok": "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`."}
+{"id": "real-drivers-run-the-toolchain-binaries-end-to-end-13", "ok": "- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "real-drivers-run-the-toolchain-binaries-end-to-end-14", "ok": "Greet the whole world\n\nhStack run 19c8851f5b00bca22505be1702a210ec, work item wi-1, round 1.\n\n"}
+{"id": "ingest-gh-refuses-a-retitled-issue-only-within-its-own-repo", "ok": "Old title"}
+{"id": "ingest-gh-refuses-a-retitled-issue-only-within-its-own-repo-2", "ok": "New title"}
+{"id": "hstack-home-expands-the-user-directory", "ok": "Greet the whole world\n\nhStack run 19c8851f5b00bca22505be1702a210ec, work item wi-1, round 1.\n\n"}
+{"id": "a-co-authored-by-title-is-stripped-from-the-commit-and-the-draft", "ok": "wi-1"}
+{"id": "a-claude-verifier-reads-a-checkout-of-the-head-without-its-git-data", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (anthropic): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "the-next-builder-starts-with-the-edits-and-can-finish-them", "ok": "## What changed\n\nhStack run `stopped1` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-stopped1` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "a-stop-in-a-fix-round-keeps-the-commit-and-the-edits", "ok": "## What changed\n\nhStack run `stopped1` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-stopped1` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "two-stops-in-a-fix-round-add-up-and-the-next-round-starts-from-the-commit", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 2 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "resume-completes-crashed-diff-gate-and-tier1-checking-runs", "ok": "## What changed\n\nhStack run `mid-diff_gate` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-8fd0e29f` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "resume-completes-crashed-diff-gate-and-tier1-checking-runs-2", "ok": "## What changed\n\nhStack run `mid-tier1_checking` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-8fd0e29f` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "red-base-listed-command-verifies-when-head-is-green", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Listed Tier 1 command red on base `784ed38fdb1ad0498a159b15b710563ee43d1d88`: `sh lint.sh`. Every Tier 1 command passed on head `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "red-base-listed-command-still-red-on-head-gets-fix-round-and-never-verifies", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 1 fix round.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Listed Tier 1 command red on base `784ed38fdb1ad0498a159b15b710563ee43d1d88`: `sh lint.sh`. Every Tier 1 command passed on head `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "resume-and-override-reload-recorded-base-failures-consistently", "ok": "## What changed\n\nhStack run `rbresume1` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-rbresume` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Listed Tier 1 command red on base `1cb0df35e77d61622940971e9dc8387719b37dbf`: `sh lint.sh`. Every Tier 1 command passed on head `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "resume-and-override-reload-recorded-base-failures-consistently-2", "ok": "## What changed\n\nhStack run `rboverr1` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-rboverr1` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Listed Tier 1 command red on base `1cb0df35e77d61622940971e9dc8387719b37dbf`: `sh lint.sh`. Every Tier 1 command passed on head `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review bypassed by human override at `19c8851f5b00bca22505be1702a210ecd11a935d`: owner verified red base fix."}
+{"id": "resume-and-override-reload-recorded-base-failures-consistently-3", "ok": "## What changed\n\nhStack run `rbbase01` committed `19c8851f5b00bca22505be1702a210ecd11a935d` on `hstack/wi-1-rbbase01` from `1cb0df35e77d61622940971e9dc8387719b37dbf` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Listed Tier 1 command red on base `1cb0df35e77d61622940971e9dc8387719b37dbf`: `sh lint.sh`. Every Tier 1 command passed on head `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `19c8851f5b00bca22505be1702a210ecd11a935d`.\n- Tier 3 cross-vendor review (google): PASS at `19c8851f5b00bca22505be1702a210ecd11a935d`, 0 findings."}
+{"id": "pr-draft-scrubs-base-failure-commands-and-handles-backticks", "ok": "## What changed\n\nhStack run `19c8851f5b00bca22505be1702a210ec` committed `1cb0df35e77d61622940971e9dc8387719b37dbf` on `hstack/wi-1-19c8851f` from `784ed38fdb1ad0498a159b15b710563ee43d1d88` after 0 fix rounds.\n\n## Scope\n\nWork item `wi-1` in `widgets`, against `main`.\n\n## Verification\n\n- Listed Tier 1 command red on base `784ed38fdb1ad0498a159b15b710563ee43d1d88`: ``sh -c 'echo `hi` [REDACTED]'``. Every Tier 1 command passed on head `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 1 PASS, run in a sandboxed depth-1 checkout of `1cb0df35e77d61622940971e9dc8387719b37dbf`.\n- Tier 3 cross-vendor review (google): PASS at `1cb0df35e77d61622940971e9dc8387719b37dbf`, 0 findings."}
+{"id": "edge-empty", "ok": "\n"}
+{"id": "edge-empty-2", "ok": "/"}
+{"id": "edge-empty-3", "ok": "~"}
+{"id": "edge-empty-4", "ok": "$HOME"}
+{"id": "edge-each-root", "ok": "[path]"}
+{"id": "edge-each-root-2", "ok": "[path]"}
+{"id": "edge-each-root-3", "ok": "[path]"}
+{"id": "edge-each-root-4", "ok": "/Users/"}
+{"id": "edge-each-root-5", "ok": "/Users"}
+{"id": "edge-each-root-6", "ok": "[path]"}
+{"id": "edge-each-root-7", "ok": "/home/"}
+{"id": "edge-each-root-8", "ok": "[path]"}
+{"id": "edge-each-root-9", "ok": "[path]"}
+{"id": "edge-each-root-10", "ok": "/rooted"}
+{"id": "edge-each-root-11", "ok": "/root-x"}
+{"id": "edge-each-root-12", "ok": "/root.x"}
+{"id": "edge-each-root-13", "ok": "/tmp"}
+{"id": "edge-each-root-14", "ok": "/tmp/"}
+{"id": "edge-each-root-15", "ok": "[path]"}
+{"id": "edge-each-root-16", "ok": "[path]"}
+{"id": "edge-each-root-17", "ok": "[path]"}
+{"id": "edge-each-root-18", "ok": "/tmp/$x"}
+{"id": "edge-each-root-19", "ok": "[path]"}
+{"id": "edge-each-root-20", "ok": "/private/x"}
+{"id": "edge-each-root-21", "ok": "[path]"}
+{"id": "edge-each-root-22", "ok": "/var/x"}
+{"id": "edge-each-root-23", "ok": "[path]"}
+{"id": "edge-each-root-24", "ok": "[path]"}
+{"id": "edge-each-root-25", "ok": "[path]"}
+{"id": "edge-each-root-26", "ok": "~x"}
+{"id": "edge-each-root-27", "ok": "~/"}
+{"id": "edge-each-root-28", "ok": "[path]"}
+{"id": "edge-each-root-29", "ok": "[path]"}
+{"id": "edge-each-root-30", "ok": "$HOMER/x"}
+{"id": "edge-each-root-31", "ok": "[path]"}
+{"id": "edge-each-root-32", "ok": "[path]"}
+{"id": "edge-each-root-33", "ok": "[path]"}
+{"id": "edge-each-root-34", "ok": "C:\\Windows"}
+{"id": "edge-each-root-35", "ok": "\\\\server\\Users\\r"}
+{"id": "edge-each-root-36", "ok": "/USERS/robin/x"}
+{"id": "edge-each-root-37", "ok": "/Tmp/x"}
+{"id": "edge-before-a-path", "ok": "a/tmp/x"}
+{"id": "edge-before-a-path-2", "ok": "./tmp/x"}
+{"id": "edge-before-a-path-3", "ok": "../tmp/x"}
+{"id": "edge-before-a-path-4", "ok": "[path]"}
+{"id": "edge-before-a-path-5", "ok": "-i/tmp/x"}
+{"id": "edge-before-a-path-6", "ok": "--dir=[path]"}
+{"id": "edge-before-a-path-7", "ok": "[path]"}
+{"id": "edge-before-a-path-8", "ok": "[path]"}
+{"id": "edge-before-a-path-9", "ok": "file:[path]"}
+{"id": "edge-before-a-path-10", "ok": "http:///tmp/x"}
+{"id": "edge-before-a-path-11", "ok": "https://h/tmp/x"}
+{"id": "edge-before-a-path-12", "ok": "HTTPS://h/Users/r"}
+{"id": "edge-before-a-path-13", "ok": "ftp://h/tmp/x"}
+{"id": "edge-before-a-path-14", "ok": "([path])"}
+{"id": "edge-before-a-path-15", "ok": "[[path]]"}
+{"id": "edge-before-a-path-16", "ok": "{[path]}"}
+{"id": "edge-before-a-path-17", "ok": "<[path]>"}
+{"id": "edge-before-a-path-18", "ok": "`[path]`"}
+{"id": "edge-before-a-path-19", "ok": "\"[path]\""}
+{"id": "edge-before-a-path-20", "ok": "'[path]'"}
+{"id": "edge-before-a-path-21", "ok": ":[path]"}
+{"id": "edge-before-a-path-22", "ok": "a:[path]"}
+{"id": "edge-before-a-path-23", "ok": "=[path]"}
+{"id": "edge-before-a-path-24", "ok": "%/tmp/x"}
+{"id": "edge-before-a-path-25", "ok": ")/tmp/x"}
+{"id": "edge-before-a-path-26", "ok": "]/tmp/x"}
+{"id": "edge-before-a-path-27", "ok": "}/tmp/x"}
+{"id": "edge-before-a-path-28", "ok": "\\/tmp/x"}
+{"id": "edge-before-a-path-29", "ok": "@[path]"}
+{"id": "edge-before-a-path-30", "ok": "@/home/page"}
+{"id": "edge-before-a-path-31", "ok": "@/root"}
+{"id": "edge-before-a-path-32", "ok": "@[path]"}
+{"id": "edge-before-a-path-33", "ok": "\u00e9[path]"}
+{"id": "edge-before-a-path-34", "ok": "\u6587[path]"}
+{"id": "edge-before-a-path-35", "ok": "|[path]"}
+{"id": "edge-before-a-path-36", "ok": "[path]"}
+{"id": "edge-before-a-path-37", "ok": "[path]"}
+{"id": "edge-before-a-path-38", "ok": "/mnt/cc/Users/r/x"}
+{"id": "edge-before-a-path-39", "ok": "[path]"}
+{"id": "edge-before-a-path-40", "ok": "[path]"}
+{"id": "edge-before-a-path-41", "ok": "--[path]"}
+{"id": "edge-before-a-path-42", "ok": "-[path]"}
+{"id": "edge-globs", "ok": "*/tmp/x"}
+{"id": "edge-globs-2", "ok": "**/tmp/x"}
+{"id": "edge-globs-3", "ok": "**/tmp/x*.ts"}
+{"id": "edge-globs-4", "ok": "**[path]**"}
+{"id": "edge-globs-5", "ok": "*[path]*"}
+{"id": "edge-globs-6", "ok": "**[path]** and"}
+{"id": "edge-globs-7", "ok": "*/tmp/x*.ts"}
+{"id": "edge-globs-8", "ok": "***[path]***"}
+{"id": "edge-globs-9", "ok": "**/tmp/x**/y"}
+{"id": "edge-globs-10", "ok": "**Path:** [path]"}
+{"id": "edge-globs-11", "ok": "**/tmp/x\n**"}
+{"id": "edge-globs-12", "ok": "*[path] b*"}
+{"id": "edge-globs-13", "ok": "**/tmp/x*/y**"}
+{"id": "edge-tags", "ok": "<b>[path]</b>"}
+{"id": "edge-tags-2", "ok": "<repo>/tmp/x"}
+{"id": "edge-tags-3", "ok": "<repo>/Users/r/x"}
+{"id": "edge-tags-4", "ok": "<code>[path]</code>"}
+{"id": "edge-tags-5", "ok": "<Path>[path]</Path>"}
+{"id": "edge-tags-6", "ok": "<path>/tmp/x</other>"}
+{"id": "edge-tags-7", "ok": "</b>[path]"}
+{"id": "edge-tags-8", "ok": "<br>[path]"}
+{"id": "edge-tags-9", "ok": "<h1>[path]"}
+{"id": "edge-tags-10", "ok": "<h7>/tmp/x"}
+{"id": "edge-tags-11", "ok": "<my-repo>[path]"}
+{"id": "edge-tags-12", "ok": "<a.b>/home/x y"}
+{"id": "edge-tags-13", "ok": "<repo>/tmp/x\ufffdy"}
+{"id": "edge-tags-14", "ok": "<BR>[path]"}
+{"id": "edge-end-of-a-path", "ok": "[path]."}
+{"id": "edge-end-of-a-path-2", "ok": "[path], y"}
+{"id": "edge-end-of-a-path-3", "ok": "[path];y"}
+{"id": "edge-end-of-a-path-4", "ok": "[path]:3:4"}
+{"id": "edge-end-of-a-path-5", "ok": "[path])"}
+{"id": "edge-end-of-a-path-6", "ok": "[path]?!"}
+{"id": "edge-end-of-a-path-7", "ok": "[path]|y"}
+{"id": "edge-end-of-a-path-8", "ok": "[path]*y"}
+{"id": "edge-end-of-a-path-9", "ok": "[path] y"}
+{"id": "edge-end-of-a-path-10", "ok": "[path]"}
+{"id": "edge-end-of-a-path-11", "ok": "[path] y z/w"}
+{"id": "edge-end-of-a-path-12", "ok": "[path] d"}
+{"id": "edge-end-of-a-path-13", "ok": "[path]"}
+{"id": "edge-end-of-a-path-14", "ok": "[path]"}
+{"id": "edge-end-of-a-path-15", "ok": "[path]\ty"}
+{"id": "edge-end-of-a-path-16", "ok": "[path]\u00a0y"}
+{"id": "edge-end-of-a-path-17", "ok": "[path]\ny"}
+{"id": "edge-end-of-a-path-18", "ok": "[path]\u2028y"}
+{"id": "edge-end-of-a-path-19", "ok": "[path] z"}
+{"id": "edge-end-of-a-path-20", "ok": "[path]..."}
+{"id": "edge-end-of-a-path-21", "ok": "[path]"}
+{"id": "edge-end-of-a-path-22", "ok": "[path]"}
+{"id": "edge-end-of-a-path-23", "ok": "[path]]}"}
+{"id": "edge-end-of-a-path-24", "ok": "[path]\"y"}
+{"id": "edge-end-of-a-path-25", "ok": "[path]'y"}
+{"id": "edge-end-of-a-path-26", "ok": "[path]`y"}
+{"id": "edge-end-of-a-path-27", "ok": "[path]<y>"}
+{"id": "edge-many", "ok": "[path] [path]"}
+{"id": "edge-many-2", "ok": "[path]:[path]"}
+{"id": "edge-many-3", "ok": "[path],[path]"}
+{"id": "edge-many-4", "ok": "[path]\n[path]"}
+{"id": "edge-many-5", "ok": "diff [path]"}
+{"id": "edge-own-home", "ok": "[path]"}
+{"id": "edge-own-home-2", "ok": "[path]"}
+{"id": "edge-own-home-3", "ok": "/opt/robins/x"}
+{"id": "edge-own-home-4", "ok": "[path]"}
+{"id": "edge-own-home-5", "ok": "/opt/robin.bak"}
+{"id": "edge-own-home-6", "ok": "a/opt/robin/x"}
+{"id": "edge-own-home-7", "ok": "<repo>[path]"}
+{"id": "edge-own-home-8", "ok": "@[path]"}
+{"id": "edge-own-home-9", "ok": "https://h/opt/robin/x"}
+{"id": "edge-hstack-home", "ok": "[path]"}
+{"id": "edge-hstack-home-2", "ok": "[path]"}
+{"id": "edge-hstack-home-3", "ok": "/srv/hsx"}
+{"id": "edge-hstack-home-4", "ok": "/srv/hs-2"}
+{"id": "edge-hstack-home-from-the-environment", "ok": "[path]"}
+{"id": "edge-hstack-home-from-the-environment-2", "ok": "/srv/hs/runs"}
+{"id": "edge-a-home-that-is-the-root", "ok": "/srv/x"}
+{"id": "edge-a-home-that-is-the-root-2", "ok": "[path]"}
+{"id": "edge-a-home-that-is-the-root-3", "ok": "/"}
+{"id": "edge-a-relative-home", "ok": "rel/x"}
+{"id": "edge-a-relative-home-2", "ok": "/rel/x"}
+{"id": "edge-a-home-with-pattern-signs", "ok": "[path]"}
+{"id": "edge-a-home-with-pattern-signs-2", "ok": "/srv/aXb+c/x"}
+{"id": "edge-temp-folder", "ok": "[path]"}
+{"id": "edge-temp-folder-2", "ok": "/scratch/t"}
+{"id": "edge-temp-folder-3", "ok": "/scratch/t/"}
+{"id": "edge-temp-folder-4", "ok": "/scratch/t2/x"}
+{"id": "edge-odd-characters", "ok": "/tm\u0000p/x"}
+{"id": "edge-odd-characters-2", "ok": "[path]"}
+{"id": "edge-odd-characters-3", "ok": "[path]"}
+{"id": "edge-odd-characters-4", "ok": "[path]"}
+{"id": "edge-odd-characters-5", "ok": "[path]\nnext [path]\nplain"}
+{"id": "edge-odd-characters-6", "ok": "a\ufffdb\nplain"}
+{"id": "edge-odd-characters-7", "ok": "[path]"}
+{"id": "edge-odd-characters-8", "ok": "[path]"}
+{"id": "edge-odd-characters-9", "ok": "[path]"}
+{"id": "edge-odd-characters-10", "ok": "https://h\ufffd[path]"}
+{"id": "edge-odd-characters-11", "ok": "\ufffd/usr/lib\nx"}
+{"id": "edge-odd-characters-12", "ok": "[path]"}
+{"id": "edge-long", "ok": {"$sha256": "c4ccd6148d6679623e73853b5da528aa7b2d75e1bd92d6799ff2a4f6cf657ee5", "characters": 100000}}
+{"id": "edge-long-2", "ok": {"$sha256": "70f773c8fa592aca22775f4fa20950c7724e3ab5c4a3e60d1de6c26eb42b92d8", "characters": 140000}}
+{"id": "edge-long-3", "ok": {"$sha256": "255dc5ea374f64a57c569a46de9fb4420764738edf5e04166b892ecf037213fe", "characters": 100000}}
+{"id": "edge-long-4", "ok": {"$sha256": "b99dcb648aec5a84bd138738b313e9d2f6b24d0ced4a19526a088eca89b6b1e1", "characters": 150000}}
+{"id": "edge-long-5", "ok": {"$sha256": "4db26b160a82f67c4868bd06b8b028f21c8ca5f25615b996326cc40c092633bf", "characters": 100000}}
+{"id": "edge-long-6", "ok": {"$sha256": "efb009b35bd7a050253144712dc982192faf6ddb02cab26d642d2fc604b00d38", "characters": 160000}}
+{"id": "edge-long-7", "ok": {"$sha256": "220fd8722138e49eee4f904e931ef16e0237c0ace62e24c9765bacc5ea63063a", "characters": 100000}}
+{"id": "edge-long-8", "ok": {"$sha256": "e205e8514acea8cc56c12bf2a05136a2c9d58896a80591f378ae77827ea9969a", "characters": 120000}}
+{"id": "edge-long-9", "ok": "[path]"}
+{"id": "edge-long-10", "ok": {"$sha256": "96cb47a0432c8be6351196715976b18000834c34063c9315bd32b583420ae4ef", "characters": 140000}}
+{"id": "edge-long-11", "ok": {"$sha256": "867cbe9687aff4f5127da5cd6fa686282f46a98d3ef21b0834399c5b35eca72f", "characters": 120005}}
+{"id": "edge-long-12", "ok": "[path]"}
+{"id": "edge-long-13", "ok": {"$sha256": "9898f77bbbdb62dfc199c58e752b245e07f3c363576c4a470aa5a59124a7e48d", "characters": 120005}}
+{"id": "edge-long-14", "ok": {"$sha256": "3f42864375ff7c9328331989a149c0f635371db14109061d47df97b1d4d27264", "characters": 140000}}
+{"id": "edge-long-15", "ok": {"$sha256": "f799b49be162571cc978309d39114e49ac204558098950ca7ac16bae3e10d7ed", "characters": 100000}}
+{"id": "edge-long-16", "ok": {"$sha256": "434d1898cd07be4fd91ab7caa6aa657093e5b69276204977c67b1ddefe238b29", "characters": 160000}}

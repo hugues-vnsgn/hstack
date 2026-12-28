@@ -1,0 +1,10 @@
+{"id": "a-byte-in-an-old-encoding-keeps-the-rest-of-a-workers-output", "ok": {"stdout": "caf\ufffd ok\n", "stderr": "\ufffd\n"}}
+{"id": "plain", "ok": {"stdout": "a\n", "stderr": "b\n"}}
+{"id": "nothing", "ok": {"stdout": "", "stderr": ""}}
+{"id": "nul", "ok": {"stdout": "a\ufffdb", "stderr": ""}}
+{"id": "cut-character", "ok": {"stdout": "a\ufffd", "stderr": ""}}
+{"id": "bad-runs", "ok": {"stdout": "\ufffd(\ufffd \ufffd(\ufffd( \ufffd\ufffd \ufffd\ufffd\ufffd \ufffd\ufffd\ufffd\ufffd \ufffd\ufffd \ufffd", "stderr": ""}}
+{"id": "crlf-stays", "ok": {"stdout": "a\r\nb\rc\n", "stderr": ""}}
+{"id": "bom", "ok": {"stdout": "\ufeffa", "stderr": ""}}
+{"id": "wide", "ok": {"stdout": "\u6587\ud83c\udf89", "stderr": ""}}
+{"id": "long", "ok": {"stdout": {"$sha256": "bf81ea39eab87ba2eb6a5b783f7bb0ed112cf13f981ee434d267363243416479", "characters": 300000}, "stderr": ""}}
