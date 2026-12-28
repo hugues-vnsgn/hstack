@@ -88,7 +88,7 @@ test_clone.py	test_deps_cache_failed_install_leaves_no_cache	git	rust:git
 test_clone.py	test_deps_cache_missing_lockfile_and_no_installs	git	rust:git		
 test_clone.py	test_tier1_checkouts_are_depth1_and_carry_base_deps	git	rust:git		
 test_clone.py	test_tier1_checkout_without_deps_and_refusals	git	rust:git		
-test_clone.py	test_copy_tree_cow_preserves_symlinks	git	rust:os::fs	a fast copy of a folder differs per system	
+test_clone.py	test_copy_tree_cow_preserves_symlinks	git	rust:os::fs	a fast copy of a folder differs per system	os::fs::unix_tests::a_copy_keeps_links_modes_and_contents
 test_clone.py	test_commit_worker_changes_round_two_revert_makes_no_commit	git	rust:git		
 test_clone.py	test_deps_cache_key_follows_the_toolchain	git	rust:git		
 test_clone.py	test_deps_cache_rejects_install_commands_without_lockfiles	git	rust:git		
@@ -102,7 +102,7 @@ test_clone.py	test_token_helper_offers_nothing_to_a_host_other_than_github	git	r
 test_clone.py	test_git_never_sends_the_forge_token_to_a_host_other_than_github	git	rust:git		
 test_clone.py	test_git_ignores_the_operators_netrc	git	rust:git		
 test_clone.py	test_fetch_base_sha_rejects_control_characters_in_forge_token	git	rust:git		
-test_clone.py	test_copy_tree_cow_failure_leaves_no_partial_copy	git	rust:os::fs	a fast copy of a folder differs per system	
+test_clone.py	test_copy_tree_cow_failure_leaves_no_partial_copy	git	rust:os::fs	a fast copy of a folder differs per system	os::fs::unix_tests::a_copy_that_fails_leaves_nothing_behind
 test_clone.py	test_reset_worker_clone_wipes_dirty_and_tmp_files_and_recreates_when_missing	git	rust:git		
 test_clone.py	test_reset_worker_clone_replaces_a_clone_that_a_stop_left_half_made	git	rust:git		
 test_clone.py	test_reset_worker_clone_uses_nothing_that_a_worker_left_in_the_old_git_folder	git	rust:git		
@@ -194,9 +194,9 @@ test_drivers.py	test_a_byte_in_an_old_encoding_keeps_the_rest_of_a_workers_outpu
 test_drivers.py	test_a_failure_reason_hides_a_secret_that_runs_over_two_lines	workers	parity:claude_stream		
 test_drivers.py	test_odd_characters_do_not_fail_a_good_claude_answer	workers	parity:claude_stream		
 test_drivers.py	test_only_an_escape_for_an_odd_character_is_replaced	workers	parity:claude_stream		
-test_drivers.py	test_claude_records_child_while_running	workers	rust:os::process		
-test_drivers.py	test_claude_timeout_kills_the_process_group	workers	rust:os::process		
-test_drivers.py	test_claude_exit_does_not_wait_on_a_lingering_grandchild	workers	rust:os::process		
+test_drivers.py	test_claude_records_child_while_running	workers	rust:os::process		os::process::unix_tests::a_running_program_is_on_record
+test_drivers.py	test_claude_timeout_kills_the_process_group	workers	rust:os::process		os::process::unix_tests::nothing_of_a_program_outlives_its_time_limit
+test_drivers.py	test_claude_exit_does_not_wait_on_a_lingering_grandchild	workers	rust:os::process		os::process::unix_tests::nothing_of_a_program_outlives_a_normal_end
 test_drivers.py	test_claude_missing_binary_fails	workers	rust:drivers::claude		
 test_drivers.py	test_claude_unlaunchable_cwd_fails_closed	workers	rust:drivers::claude		
 test_drivers.py	test_claude_persisted_logs_are_redacted	workers	rust:drivers::claude	what the files of the attempt hold	
@@ -231,7 +231,7 @@ test_drivers.py	test_agy_denials_and_quota_show_where_an_odd_character_was	worke
 test_drivers.py	test_an_unnamed_agy_denial_keeps_its_secret_masked	workers	parity:agy_stream		
 test_drivers.py	test_agy_quota_error_during_run_blocks	workers	parity:agy_stream		
 test_drivers.py	test_agy_failure_without_stderr_reports_the_result_error	workers	parity:agy_stream		
-test_drivers.py	test_agy_timeout_kills_the_process_group	workers	rust:os::process		
+test_drivers.py	test_agy_timeout_kills_the_process_group	workers	rust:os::process		os::process::unix_tests::nothing_of_a_program_outlives_its_time_limit
 test_drivers.py	test_redact_secrets_masks_known_patterns	hiding secrets	parity:redact_secrets		
 test_drivers.py	test_an_odd_character_before_or_inside_a_secret_never_unmasks_it	hiding secrets	parity:redact_secrets		
 test_drivers.py	test_redact_secrets_hides_the_line_of_a_secret_that_an_odd_character_splits	hiding secrets	parity:redact_secrets		
@@ -249,14 +249,14 @@ test_drivers.py	test_redact_secrets_masks_a_truncated_value_only_to_the_end_of_i
 test_drivers.py	test_redact_secrets_masks_nested_values_in_linear_time	hiding secrets	rust:text::redact	the texts are in redact_secrets; here the time counts	
 test_drivers.py	test_redact_secrets_masks_many_secret_values_in_linear_time	hiding secrets	rust:text::redact	the texts are in redact_secrets; here the time counts	
 test_drivers.py	test_redact_secrets_masks_every_family_in_one_log	hiding secrets	parity:redact_secrets		
-test_drivers.py	test_reap_orphan_child_kills_a_matching_group	stopping workers	rust:os::process		
-test_drivers.py	test_reap_orphan_child_ignores_a_mismatched_pid	stopping workers	rust:os::process		
-test_drivers.py	test_reap_orphan_child_kills_a_group_whose_first_process_has_ended	stopping workers	rust:os::process		
-test_drivers.py	test_a_group_that_starts_a_process_during_the_kill_ends_as_a_whole	stopping workers	rust:os::process		
-test_drivers.py	test_reap_orphan_child_ignores_another_group_with_the_same_number	stopping workers	rust:os::process		
-test_drivers.py	test_reap_orphan_child_ignores_an_unreadable_record	stopping workers	rust:os::process		
-test_drivers.py	test_reap_orphan_child_refuses_a_malformed_record	stopping workers	rust:os::process		
-test_drivers.py	test_reap_orphan_child_refuses_a_non_object_record	stopping workers	rust:os::process		
+test_drivers.py	test_reap_orphan_child_kills_a_matching_group	stopping workers	rust:os::process		os::process::unix_tests::a_leftover_must_fit_its_record
+test_drivers.py	test_reap_orphan_child_ignores_a_mismatched_pid	stopping workers	rust:os::process		os::process::unix_tests::a_leftover_must_fit_its_record
+test_drivers.py	test_reap_orphan_child_kills_a_group_whose_first_process_has_ended	stopping workers	rust:os::process		os::process::unix_tests::a_child_that_started_long_after_its_ended_leader_is_still_stopped
+test_drivers.py	test_a_group_that_starts_a_process_during_the_kill_ends_as_a_whole	stopping workers	rust:os::process		os::process::unix_tests::a_group_that_starts_a_process_during_the_kill_ends_as_a_whole
+test_drivers.py	test_reap_orphan_child_ignores_another_group_with_the_same_number	stopping workers	rust:os::process		os::process::unix_tests::another_group_with_the_same_number_stays
+test_drivers.py	test_reap_orphan_child_ignores_an_unreadable_record	stopping workers	rust:os::process		os::process::unix_tests::a_record_that_no_hstack_wrote_stops_nothing
+test_drivers.py	test_reap_orphan_child_refuses_a_malformed_record	stopping workers	rust:os::process		os::process::unix_tests::a_record_that_no_hstack_wrote_stops_nothing
+test_drivers.py	test_reap_orphan_child_refuses_a_non_object_record	stopping workers	rust:os::process		os::process::unix_tests::a_record_that_no_hstack_wrote_stops_nothing
 test_drivers.py	test_agy_slash_brief_fails_before_running	workers	rust:drivers::agy		
 test_drivers.py	test_agy_ignoring_plan_mode_fails_closed	workers	parity:agy_stream		
 test_drivers.py	test_agy_without_plan_mode_fails_closed	workers	parity:agy_stream		
@@ -264,10 +264,10 @@ test_drivers.py	test_agy_init_without_its_body_fails_closed	workers	parity:agy_s
 test_drivers.py	test_agy_extra_slash_commands_are_denied	workers	parity:agy_stream		
 test_drivers.py	test_agy_stream_without_init_keeps_its_verdict	workers	parity:agy_stream		
 test_drivers.py	test_agy_validates_all_init_events_not_only_the_first	workers	parity:agy_stream		
-test_drivers.py	test_reap_orphan_child_kills_entire_process_group_including_grandchild	stopping workers	rust:os::process		
-test_drivers.py	test_sigkill_to_parent_leaves_reapable_orphan_process_group	stopping workers	rust:os::process		
-test_drivers.py	test_a_process_that_started_long_after_its_ended_leader_is_still_stopped	stopping workers	rust:os::process		
-test_drivers.py	test_a_worker_goes_on_when_its_record_is_gone	stopping workers	rust:os::process		
+test_drivers.py	test_reap_orphan_child_kills_entire_process_group_including_grandchild	stopping workers	rust:os::process		os::process::unix_tests::the_next_hstack_stops_what_a_killed_one_left
+test_drivers.py	test_sigkill_to_parent_leaves_reapable_orphan_process_group	stopping workers	rust:os::process		os::process::unix_tests::the_next_hstack_stops_what_a_killed_one_left
+test_drivers.py	test_a_process_that_started_long_after_its_ended_leader_is_still_stopped	stopping workers	rust:os::process		os::process::unix_tests::a_child_that_started_long_after_its_ended_leader_is_still_stopped
+test_drivers.py	test_a_worker_goes_on_when_its_record_is_gone	stopping workers	rust:os::process		os::process::unix_tests::a_program_outlives_many_beats_and_its_lost_record_but_not_its_time_limit
 test_drivers.py	test_agy_model_id_handles_claude_models	workers	rust:drivers::agy		
 test_drivers.py	test_check_agy_quota_uses_per_vendor_groups	workers	parity:agy_quota		
 test_drivers.py	test_agy_builder_argv_success_and_artifacts	workers	rust:drivers::agy		
@@ -292,8 +292,8 @@ test_drivers.py	test_beats_follow_the_tool_calls_of_a_worker	heartbeat	rust:driv
 test_drivers.py	test_the_verifier_beats_but_its_quota_check_does_not	heartbeat	rust:drivers		
 test_drivers.py	test_an_activity_line_names_only_the_newest_tool_and_its_path	heartbeat	parity:activity		
 test_drivers.py	test_a_tool_call_split_across_beats_is_reported_once_complete	heartbeat	parity:activity		
-test_drivers.py	test_beats_do_not_move_the_total_timeout	heartbeat	rust:os::process		
-test_drivers.py	test_the_first_beat_comes_at_the_spawn	heartbeat	rust:os::process		
+test_drivers.py	test_beats_do_not_move_the_total_timeout	heartbeat	rust:os::process		os::process::unix_tests::a_program_outlives_many_beats_and_its_lost_record_but_not_its_time_limit
+test_drivers.py	test_the_first_beat_comes_at_the_spawn	heartbeat	rust:os::process		os::process::unix_tests::the_first_beat_comes_at_the_start
 test_engine.py	test_happy_path_stops_at_verified_and_publishes_on_request	run	scenario		
 test_engine.py	test_run_fetches_an_ssh_github_origin_over_https	run	scenario		
 test_engine.py	test_run_refuses_a_non_github_origin_before_any_fetch	run	scenario		
@@ -486,10 +486,10 @@ test_gates.py	test_run_tier1_redacts_cut_secret_on_failed_flake_rerun	tier 1	par
 test_gates.py	test_run_tier1_redacts_secrets_in_the_command_line	tier 1	parity:tier1_summary		gates_parity::tier1_summary
 test_gates.py	test_run_tier1_never_reruns_non_test_commands	tier 1	parity:tier1_summary		gates_parity::tier1_summary
 test_gates.py	test_run_tier1_reruns_recognized_test_commands	tier 1	parity:tier1_summary		gates_parity::tier1_summary
-test_gates.py	test_run_tier1_timeout_kills_process_group	tier 1	rust:os::process		
-test_gates.py	test_a_command_outlives_many_beats_and_its_lost_record_but_not_its_time_limit	tier 1	rust:os::process		
+test_gates.py	test_run_tier1_timeout_kills_process_group	tier 1	rust:os::process		os::process::unix_tests::nothing_of_a_program_outlives_its_time_limit
+test_gates.py	test_a_command_outlives_many_beats_and_its_lost_record_but_not_its_time_limit	tier 1	rust:os::process		os::process::unix_tests::a_program_outlives_many_beats_and_its_lost_record_but_not_its_time_limit
 test_gates.py	test_run_tier1_timeout_of_the_flake_rerun_ends_tier1	tier 1	parity:tier1_summary		gates_parity::tier1_summary
-test_gates.py	test_run_tier1_kills_a_lingering_child_when_its_command_exits_0	tier 1	rust:os::process		
+test_gates.py	test_run_tier1_kills_a_lingering_child_when_its_command_exits_0	tier 1	rust:os::process		os::process::unix_tests::nothing_of_a_program_outlives_a_normal_end
 test_gates.py	test_run_sandboxed_command_passes_profile_and_env	tier 1	rust:gates		
 test_gates.py	test_run_tier1_allowed_failure_first_still_runs_later_commands	tier 1	parity:tier1_summary		gates_parity::tier1_summary
 test_gates.py	test_run_tier1_allowed_command_passing_records_no_allowed_failure	tier 1	parity:tier1_summary		gates_parity::tier1_summary
@@ -686,18 +686,18 @@ test_sandbox.py	test_paths_that_could_break_out_of_a_profile_string_are_refused	
 test_sandbox.py	test_a_writable_root_that_holds_the_worker_home_is_refused	worker cage	parity:worker_cage		
 test_sandbox.py	test_a_profile_without_a_binary_is_refused	worker cage	parity:worker_cage		
 test_sandbox.py	test_a_nul_byte_in_a_binary_or_read_file_is_refused	worker cage	parity:worker_cage		
-test_sandbox.py	test_sandbox_argv_wraps_the_command_after_a_double_dash	worker cage	rust:os::cage		
-test_sandbox_live.py	test_sandbox_hard_exit_gate	cage, live	rust:os::cage	macOS only, with the real sandbox-exec	
-test_sandbox_live.py	test_tier1_dir_inside_home_is_usable_while_home_stays_denied	cage, live	rust:os::cage		
-test_sandbox_live.py	test_toolchain_works_under_tightened_profile	cage, live	rust:os::cage		
-test_sandbox_live.py	test_worker_profile_confines_a_stub_cli_to_its_clone_and_attempt_dirs	cage, live	rust:os::cage		
-test_sandbox_live.py	test_a_live_worker_cannot_plant_a_command_in_any_git_folder	cage, live	rust:os::cage		
-test_sandbox_live.py	test_a_live_read_only_workspace_refuses_every_write	cage, live	rust:os::cage		
-test_sandbox_live.py	test_a_live_read_only_dir_is_readable_and_refuses_every_write	cage, live	rust:os::cage		
-test_sandbox_live.py	test_live_tier1_sandbox_reads_its_overlay_but_never_the_holdout_root	cage, live	rust:os::cage		
-test_sandbox_live.py	test_worker_profiles_compile	cage, live	rust:os::cage		
-test_sandbox_live.py	test_sysv_ipc_opens_shared_memory_and_semaphores	cage, live	rust:os::cage		
-test_sandbox_live.py	test_sqlite_jdbc_rule_allows_only_its_native_library_names	cage, live	rust:os::cage		
+test_sandbox.py	test_sandbox_argv_wraps_the_command_after_a_double_dash	worker cage	rust:os::cage		os::macos::live_tests::a_worker_cage_starts_its_program_and_no_other
+test_sandbox_live.py	test_sandbox_hard_exit_gate	cage, live	rust:os::cage	macOS only, with the real sandbox-exec	os::macos::live_tests::every_attack_on_a_check_cage_fails
+test_sandbox_live.py	test_tier1_dir_inside_home_is_usable_while_home_stays_denied	cage, live	rust:os::cage		os::macos::live_tests::a_checkout_in_the_home_folder_is_usable_and_the_rest_of_it_is_closed
+test_sandbox_live.py	test_toolchain_works_under_tightened_profile	cage, live	rust:os::cage		os::macos::live_tests::the_toolchain_of_a_repo_works_in_its_cage
+test_sandbox_live.py	test_worker_profile_confines_a_stub_cli_to_its_clone_and_attempt_dirs	cage, live	rust:os::cage		os::macos::live_tests::a_worker_reaches_only_its_clone_and_the_folders_of_its_attempt
+test_sandbox_live.py	test_a_live_worker_cannot_plant_a_command_in_any_git_folder	cage, live	rust:os::cage		os::macos::live_tests::a_worker_cannot_plant_a_command_in_any_git_folder
+test_sandbox_live.py	test_a_live_read_only_workspace_refuses_every_write	cage, live	rust:os::cage		os::macos::live_tests::a_read_only_workspace_refuses_every_write
+test_sandbox_live.py	test_a_live_read_only_dir_is_readable_and_refuses_every_write	cage, live	rust:os::cage		os::macos::live_tests::a_read_only_folder_is_readable_and_refuses_every_write
+test_sandbox_live.py	test_live_tier1_sandbox_reads_its_overlay_but_never_the_holdout_root	cage, live	rust:os::cage		os::macos::live_tests::a_check_runs_its_copy_of_a_hidden_test_but_never_sees_the_stored_one
+test_sandbox_live.py	test_worker_profiles_compile	cage, live	rust:os::cage		os::macos::live_tests::a_worker_cage_starts_its_program_and_no_other
+test_sandbox_live.py	test_sysv_ipc_opens_shared_memory_and_semaphores	cage, live	rust:os::cage		os::macos::live_tests::only_sysv_ipc_opens_shared_memory_and_semaphores
+test_sandbox_live.py	test_sqlite_jdbc_rule_allows_only_its_native_library_names	cage, live	rust:os::cage		os::macos::live_tests::only_the_sqlite_rule_opens_the_names_of_its_library
 test_scratch.py	test_a_resume_after_a_kill_in_tier1_removes_only_the_folders_of_its_run	scratch folders	scenario	a kill or a signal at a set step	
 test_scratch.py	test_a_resume_after_a_kill_in_the_review_removes_only_the_folders_of_its_run	scratch folders	scenario	a kill or a signal at a set step	
 test_scratch.py	test_a_kill_in_the_hidden_tests_leaves_no_folder_after_resume_or_close	scratch folders	scenario	a kill or a signal at a set step	
@@ -708,9 +708,9 @@ test_scratch.py	test_a_second_signal_does_not_cut_the_cleanup_short	scratch fold
 test_scratch.py	test_a_resume_stops_the_group_of_a_command_whose_first_process_has_ended	scratch folders	scenario	a kill or a signal at a set step	
 test_scratch.py	test_a_resume_after_a_kill_in_pr_create_removes_the_folder	scratch folders	scenario	a kill or a signal at a set step	
 test_scratch.py	test_a_second_merge_removes_the_folder_of_a_killed_one	scratch folders	scenario	a kill or a signal at a set step	
-test_scratch.py	test_a_run_has_one_folder_and_removes_it_at_its_end	scratch folders	rust:os::fs		
-test_scratch.py	test_a_leftover_with_write_protected_folders_goes_away	scratch folders	rust:os::fs		
-test_scratch.py	test_a_cleanup_follows_no_link_and_ignores_a_name_that_no_run_makes	scratch folders	rust:os::fs		
+test_scratch.py	test_a_run_has_one_folder_and_removes_it_at_its_end	scratch folders	rust:os::fs		scratch::tests::a_run_has_one_folder_and_removes_it_at_its_end
+test_scratch.py	test_a_leftover_with_write_protected_folders_goes_away	scratch folders	rust:os::fs		scratch::tests::a_leftover_with_write_protected_folders_goes_away
+test_scratch.py	test_a_cleanup_follows_no_link_and_ignores_a_name_that_no_run_makes	scratch folders	rust:os::fs		scratch::tests::a_cleanup_follows_no_link_and_ignores_a_name_that_no_run_makes
 test_store.py	test_run_round_trips_every_field	ledger	rust:store::ledger		
 test_store.py	test_attempt_ids_are_monotonic_per_run	ledger	rust:store::ledger		
 test_store.py	test_attempt_for_a_missing_run_is_refused	ledger	rust:store::ledger		

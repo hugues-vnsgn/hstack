@@ -1,8 +1,8 @@
 //! Files and folders, where one wrong step would follow a link or leave half a file.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ffi::OsString;
-use std::fs;
+use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::thread;
@@ -64,22 +64,42 @@ pub const TEMPORARY_FOLDERS: [&str; 4] = [
     "/private/var/folders",
 ];
 
-/// How many links [`resolve`] follows before it takes them for a circle, as systems do.
-const LINKS_LIMIT: usize = 40;
+/// What is left to do for [`resolve`].
+enum Step {
+    Walk(PathBuf),
+    /// The walk has come to the end of the link at this path.
+    EndOf(PathBuf),
+}
 
 /// The absolute path without links and without `..`. Parts at the end that do not exist stay as
-/// they are.
+/// they are, and so does a link that leads back to itself.
 ///
-/// It keeps upper and lower case as they are given, also where the disk does not tell them apart.
+/// It follows any number of links, because a path that is still a link would pass a rule that
+/// refuses what the link leads to. It keeps upper and lower case as they are given, also where the
+/// disk does not tell them apart.
 pub fn resolve(path: &Path) -> PathBuf {
-    let path = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
+    let given = if path.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        path
+    };
+    let given = std::path::absolute(given).unwrap_or_else(|_| given.to_owned());
     let mut real = PathBuf::new();
-    let mut links = 0;
-    let mut left: Vec<PathBuf> = vec![path];
-    while let Some(next) = left.pop() {
+    // Where each link leads. `None` until the walk has come to its end, so whoever meets it again
+    // before that goes round in a circle.
+    let mut links: HashMap<PathBuf, Option<PathBuf>> = HashMap::new();
+    let mut left = vec![Step::Walk(given)];
+    while let Some(step) = left.pop() {
+        let next = match step {
+            Step::Walk(next) => next,
+            Step::EndOf(link) => {
+                links.insert(link, Some(real.clone()));
+                continue;
+            }
+        };
         let mut parts = next.components();
         let Some(part) = parts.next() else { continue };
-        left.push(parts.as_path().to_owned());
+        left.push(Step::Walk(parts.as_path().to_owned()));
         match part {
             Component::CurDir => {}
             Component::ParentDir => {
@@ -88,12 +108,17 @@ pub fn resolve(path: &Path) -> PathBuf {
             Component::Prefix(_) | Component::RootDir => real.push(part),
             Component::Normal(name) => {
                 real.push(name);
-                if links < LINKS_LIMIT
-                    && let Ok(target) = fs::read_link(&real)
-                {
-                    links += 1;
-                    real.pop();
-                    left.push(target);
+                match links.get(&real) {
+                    Some(Some(end)) => real.clone_from(end),
+                    Some(None) => {}
+                    None => {
+                        if let Ok(target) = fs::read_link(&real) {
+                            links.insert(real.clone(), None);
+                            left.push(Step::EndOf(real.clone()));
+                            left.push(Step::Walk(target));
+                            real.pop();
+                        }
+                    }
                 }
             }
         }
@@ -108,6 +133,19 @@ pub fn resolve(path: &Path) -> PathBuf {
 ///
 /// If the folder takes no new file. Then the old file is still there and nothing else is.
 pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), FsError> {
+    replace(path, data, File::sync_all)
+}
+
+/// As [`write_atomic`], but a power cut can empty the file. This is quicker by some milliseconds.
+pub(super) fn write_atomic_unsaved(path: &Path, data: &[u8]) -> Result<(), FsError> {
+    replace(path, data, |_| Ok(()))
+}
+
+fn replace(
+    path: &Path,
+    data: &[u8],
+    save: impl FnOnce(&File) -> io::Result<()>,
+) -> Result<(), FsError> {
     let failed = |source| FsError::new(path, source);
     let Some(name) = path.file_name() else {
         return Err(failed(io::ErrorKind::InvalidInput.into()));
@@ -119,7 +157,7 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), FsError> {
     let mut file = Current::create_file(&temporary, false).map_err(failed)?;
     let written = file
         .write_all(data)
-        .and_then(|()| file.sync_all())
+        .and_then(|()| save(&file))
         .and_then(|()| fs::rename(&temporary, path));
     if written.is_err() {
         let _ = fs::remove_file(&temporary);

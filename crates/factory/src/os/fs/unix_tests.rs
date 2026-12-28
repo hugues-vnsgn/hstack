@@ -22,6 +22,18 @@ fn make_pipe(path: &Path) {
     mkfifoat(CWD, path, Mode::from_raw_mode(0o640)).unwrap();
 }
 
+/// Checks that each path leads where Python says.
+fn assert_resolve_as_in_python(paths: &[PathBuf]) {
+    let resolved: Vec<PathBuf> = paths.iter().map(|path| resolve(path)).collect();
+    let script = "import json, sys; from pathlib import Path; \
+        print(json.dumps([str(Path(p).resolve()) for p in json.loads(sys.argv[1])]))";
+    let expected: Vec<PathBuf> = serde_json::from_value(ask_python(script, &json!(paths))).unwrap();
+    for ((path, ours), expected) in paths.iter().zip(&resolved).zip(&expected) {
+        assert_eq!(ours, expected, "{path:?}");
+    }
+    assert_eq!(resolved.len(), expected.len());
+}
+
 #[test]
 fn a_path_resolves_as_in_python() {
     let folder = tempdir().unwrap();
@@ -63,17 +75,121 @@ fn a_path_resolves_as_in_python() {
         "real/deep/out",
         "REAL/deep",
         "é/漢 字/it's",
+        "circle",
+        "circle/x",
+        "circle/../near",
     ];
     let mut paths: Vec<PathBuf> = below.iter().map(|path| root.join(path)).collect();
-    paths.extend(["/", "/..", "/../tmp", "src", "../factory/./src", "gone/.."].map(PathBuf::from));
-    let resolved: Vec<PathBuf> = paths.iter().map(|path| resolve(path)).collect();
-    let script = "import json, sys; from pathlib import Path; \
-        print(json.dumps([str(Path(p).resolve()) for p in json.loads(sys.argv[1])]))";
-    assert_eq!(json!(resolved), ask_python(script, &json!(paths)));
-    assert_eq!(
-        resolve(&root.join("circle/x")),
-        resolve(root).join("circle/x")
-    );
+    let others = [
+        "",
+        "/",
+        "/..",
+        "/../tmp",
+        "src",
+        "../factory/./src",
+        "gone/..",
+    ];
+    paths.extend(others.map(PathBuf::from));
+    assert_resolve_as_in_python(&paths);
+}
+
+#[test]
+fn a_chain_of_links_is_followed_to_its_end_however_long_it_is() {
+    let folder = tempdir().unwrap();
+    let root = resolve(folder.path());
+    let private = root.join("private");
+    fs::create_dir_all(private.join("deep")).unwrap();
+    let mut paths = Vec::new();
+    for length in [39, 41, 45, 300] {
+        let chain = root.join(length.to_string());
+        fs::create_dir(&chain).unwrap();
+        make_link(Path::new("../private"), &chain.join("1"));
+        for link in 2..=length {
+            make_link(
+                Path::new(&(link - 1).to_string()),
+                &chain.join(link.to_string()),
+            );
+        }
+        let start = chain.join(length.to_string());
+        assert_eq!(resolve(&start), private);
+        paths.extend(["", "deep", "gone", "..", "../private/deep"].map(|part| start.join(part)));
+    }
+    assert_resolve_as_in_python(&paths);
+}
+
+#[test]
+fn a_circle_of_links_ends_where_python_ends() {
+    let folder = tempdir().unwrap();
+    let mut paths = Vec::new();
+    for length in 1..=3 {
+        let root = folder.path().join(length.to_string());
+        fs::create_dir(&root).unwrap();
+        for link in 0..length {
+            let next = ((link + 1) % length).to_string();
+            make_link(Path::new(&next), &root.join(link.to_string()));
+        }
+        make_link(Path::new("0/x"), &root.join("in"));
+        make_link(&root.join("in/../0"), &root.join("far"));
+        for start in (0..length)
+            .map(|link| link.to_string())
+            .chain(["in".into(), "far".into()])
+        {
+            paths.extend(
+                ["", "x", "..", "../0", "x/../../in"].map(|part| root.join(&start).join(part)),
+            );
+        }
+    }
+    assert_resolve_as_in_python(&paths);
+}
+
+/// Each link names the one before it twice, so a walk that forgets where a link leads never ends.
+#[test]
+fn links_that_double_the_way_take_no_time() {
+    let folder = tempdir().unwrap();
+    let root = resolve(folder.path());
+    fs::create_dir(root.join("0")).unwrap();
+    for link in 1..=64 {
+        let before = link - 1;
+        make_link(
+            Path::new(&format!("{before}/../{before}")),
+            &root.join(link.to_string()),
+        );
+    }
+    assert_eq!(resolve(&root.join("64")), root.join("0"));
+}
+
+#[test]
+fn links_that_lead_to_each_other_by_chance_resolve_as_in_python() {
+    let folder = tempdir().unwrap();
+    // Each run has the same numbers.
+    let mut state = 1_u64;
+    let mut below = |limit: usize| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
+        usize::try_from(state >> 33).unwrap() % limit
+    };
+    let links = ["a", "b", "c", "d", "in/a", "in/b", "in/c", "in/d"];
+    let parts = ["a", "b", "c", "d", "in", "in/a", "..", ".", "gone"];
+    let mut paths = Vec::new();
+    for place in 0..12 {
+        let root = folder.path().join(place.to_string());
+        fs::create_dir_all(root.join("in")).unwrap();
+        for link in links {
+            let mut target = if below(4) == 0 {
+                root.clone()
+            } else {
+                PathBuf::new()
+            };
+            for _ in 0..=below(3) {
+                target.push(parts[below(parts.len())]);
+            }
+            make_link(&target, &root.join(link));
+            paths.push(root.join(link));
+            paths.extend(parts.map(|part| root.join(link).join(part)));
+        }
+    }
+    assert_resolve_as_in_python(&paths);
 }
 
 #[test]

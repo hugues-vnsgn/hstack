@@ -1,0 +1,929 @@
+{
+  "board": {
+    "all": {
+      "args": ["status","--json"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": {"events_cursor":17,"generated_at":"<time>","runs":[]}
+    },
+    "each": [
+      {
+        "args": ["status","<run-1>","--json"],
+        "exit": 0,
+        "stderr": "",
+        "stdout": {
+          "attempts": [
+            {
+              "age_s": null,
+              "attempt_id": 1,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "done",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "done",
+              "verdict": "PASS"
+            }
+          ],
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": null,
+          "branch_name": "hstack/wi-1-<run-1:8>",
+          "fix_rounds_used": 0,
+          "head_sha": "<commit-2>",
+          "next": null,
+          "override_sha": null,
+          "pending_action": null,
+          "pr_draft_title": null,
+          "pr_url": "https://github.com/acme/widgets/pull/42",
+          "repo_busy": false,
+          "repo_id": "widgets",
+          "review": "cross-vendor",
+          "run_id": "<run-1>",
+          "state": "MERGED",
+          "work_item_id": "wi-1"
+        }
+      }
+    ]
+  },
+  "branches": {
+    "github": ["refs/heads/hstack/wi-1-<run-1:8> <commit-2>","refs/heads/main <commit-1>"],
+    "mirror": ["refs/heads/hstack/wi-1-<run-1:8> <commit-2>"]
+  },
+  "commits": [
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "parents": [],
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    },
+    {
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "changes": ["M\tsrc/app.txt"],
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Greet the whole world","","hStack run <run-1>, work item wi-1, round 1."],
+      "parents": ["<commit-1>"],
+      "tree": "1ef4122bd425e46a47cc805e0421333a9dc467bd"
+    }
+  ],
+  "forge": {
+    "calls": [
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "push",
+          "--porcelain",
+          "--no-verify",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "<commit-2>:refs/heads/hstack/wi-1-<run-1:8>"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": [
+          "pr",
+          "create",
+          "--repo=acme/widgets",
+          "--base=main",
+          "--head=hstack/wi-1-<run-1:8>",
+          "--title=Greet the whole world",
+          "--body-file=<tmp>/..."
+        ],
+        "body": [
+          "## Why",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## What changed",
+          "",
+          "hStack run `<run-1>` committed `<commit-2>` on `hstack/wi-1-<run-1:8>` from `<commit-1>` after 0 fix rounds.",
+          "",
+          "## Scope",
+          "",
+          "Work item `wi-1` in `widgets`, against `main`.",
+          "",
+          "## Verification",
+          "",
+          "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-2>`.",
+          "- Tier 3 cross-vendor review (google): PASS at `<commit-2>`, 0 findings."
+        ],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["pr","view","42","--repo=acme/widgets","--json=number,url,state,headRefOid"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["pr","checks","42","--repo=acme/widgets","--json=name,bucket"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["pr","merge","42","--repo=acme/widgets","--squash","--match-head-commit=<commit-2>"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      }
+    ],
+    "prs": [
+      {
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "number": 42,
+        "state": "MERGED",
+        "url": "https://github.com/acme/widgets/pull/42"
+      }
+    ]
+  },
+  "left": {
+    "cache": [".promote.lock","<cache>","_npm-cache"],
+    "home": ["deps-cache","ledger.db","locks","mirrors","repos","runs","work"],
+    "runs": ["<run-1>"],
+    "tmp": []
+  },
+  "notes": {
+    "schema": [
+      {
+        "journal_mode": "wal",
+        "name": "attempts",
+        "sql": [
+          "CREATE TABLE attempts (",
+          "    attempt_id INTEGER NOT NULL CHECK (attempt_id >= 1),",
+          "    run_id TEXT NOT NULL REFERENCES runs (run_id) ON DELETE RESTRICT,",
+          "    role TEXT NOT NULL CHECK (role IN ('builder', 'verifier')),",
+          "    driver TEXT NOT NULL CHECK (driver IN ('claude', 'agy')),",
+          "    vendor TEXT NOT NULL CHECK (vendor IN ('anthropic', 'google')),",
+          "    model TEXT NOT NULL CHECK ((trim(model, char(9, 10, 11, 12, 13, 32)) != '' AND instr(model, char(0)) = 0)),",
+          "    effort TEXT NOT NULL CHECK (effort IN ('low', 'medium', 'high', 'xhigh')),",
+          "    head_sha TEXT CHECK (head_sha IS NULL OR (trim(head_sha, char(9, 10, 11, 12, 13, 32)) != '' AND instr(head_sha, char(0)) = 0)),",
+          "    status TEXT NOT NULL CHECK (status IN ('running', 'done', 'blocked', 'denied', 'failed', 'timeout')),",
+          "    verdict TEXT CHECK (",
+          "        verdict IS NULL",
+          "        OR (role = 'verifier' AND status = 'done'",
+          "            AND verdict IN ('PASS', 'FAIL') AND head_sha IS NOT NULL)",
+          "    ),",
+          "    cost_usd REAL CHECK (cost_usd IS NULL OR (cost_usd >= 0.0 AND cost_usd < 9e999)),",
+          "    duration_s REAL CHECK (duration_s IS NULL OR (duration_s >= 0.0 AND duration_s < 9e999)),",
+          "    artifact_dir TEXT NOT NULL CHECK ((trim(artifact_dir, char(9, 10, 11, 12, 13, 32)) != '' AND instr(artifact_dir, char(0)) = 0)),",
+          "    started_at TEXT NOT NULL CHECK ((trim(started_at, char(9, 10, 11, 12, 13, 32)) != '' AND instr(started_at, char(0)) = 0)),",
+          "    finished_at TEXT CHECK (finished_at IS NULL OR (trim(finished_at, char(9, 10, 11, 12, 13, 32)) != '' AND instr(finished_at, char(0)) = 0)),",
+          "    pid INTEGER CHECK (pid IS NULL OR pid >= 1),",
+          "    heartbeat_at TEXT CHECK (heartbeat_at IS NULL OR (trim(heartbeat_at, char(9, 10, 11, 12, 13, 32)) != '' AND instr(heartbeat_at, char(0)) = 0)),",
+          "    last_activity TEXT CHECK (",
+          "        last_activity IS NULL",
+          "        OR (length(last_activity) <= 200 AND instr(last_activity, char(0)) = 0)",
+          "    ),",
+          "    CHECK ((driver = 'claude' AND vendor = 'anthropic') OR (driver = 'agy' AND vendor IN ('anthropic', 'google'))),",
+          "    CHECK ((status = 'running') = (finished_at IS NULL))",
+          ") STRICT"
+        ],
+        "tbl_name": "attempts",
+        "type": "table",
+        "user_version": 4
+      },
+      {
+        "journal_mode": "wal",
+        "name": "events",
+        "sql": [
+          "CREATE TABLE events (",
+          "    event_id INTEGER NOT NULL CHECK (event_id >= 1),",
+          "    run_id TEXT NOT NULL REFERENCES runs (run_id) ON DELETE RESTRICT,",
+          "    kind TEXT NOT NULL CHECK (kind IN ('gate_result', 'override', 'safe_output_done', 'safe_output_failed', 'safe_output_intent', 'transition')),",
+          "    head_sha TEXT CHECK (head_sha IS NULL OR (trim(head_sha, char(9, 10, 11, 12, 13, 32)) != '' AND instr(head_sha, char(0)) = 0)),",
+          "    from_state TEXT CHECK (from_state IN ('INTAKE', 'BASELINE_CHECKING', 'EXECUTING', 'DIFF_GATE', 'TIER1_CHECKING', 'TIER3_REVIEWING', 'VERIFIED', 'PR_OPENED', 'MERGED', 'BLOCKED_BASELINE', 'BLOCKED_BUILDER_QUOTA', 'BLOCKED_DIFF_GATE', 'BLOCKED_CIRCUIT_BREAKER', 'BLOCKED_VERIFIER_UNAVAILABLE', 'BLOCKED_PR_DRIFTED', 'FAILED_WORKER', 'ABORTED')),",
+          "    to_state TEXT CHECK (to_state IN ('INTAKE', 'BASELINE_CHECKING', 'EXECUTING', 'DIFF_GATE', 'TIER1_CHECKING', 'TIER3_REVIEWING', 'VERIFIED', 'PR_OPENED', 'MERGED', 'BLOCKED_BASELINE', 'BLOCKED_BUILDER_QUOTA', 'BLOCKED_DIFF_GATE', 'BLOCKED_CIRCUIT_BREAKER', 'BLOCKED_VERIFIER_UNAVAILABLE', 'BLOCKED_PR_DRIFTED', 'FAILED_WORKER', 'ABORTED')),",
+          "    detail_json TEXT NOT NULL CHECK (",
+          "        json_valid(detail_json) AND json_type(detail_json) = 'object' AND instr(detail_json, char(0)) = 0",
+          "    ),",
+          "    created_at TEXT NOT NULL CHECK ((trim(created_at, char(9, 10, 11, 12, 13, 32)) != '' AND instr(created_at, char(0)) = 0))",
+          ") STRICT"
+        ],
+        "tbl_name": "events",
+        "type": "table",
+        "user_version": 4
+      },
+      {
+        "journal_mode": "wal",
+        "name": "idx_attempts_run_id",
+        "sql": "CREATE UNIQUE INDEX idx_attempts_run_id ON attempts (run_id, attempt_id)",
+        "tbl_name": "attempts",
+        "type": "index",
+        "user_version": 4
+      },
+      {
+        "journal_mode": "wal",
+        "name": "idx_events_run_id",
+        "sql": "CREATE UNIQUE INDEX idx_events_run_id ON events (run_id, event_id)",
+        "tbl_name": "events",
+        "type": "index",
+        "user_version": 4
+      },
+      {
+        "journal_mode": "wal",
+        "name": "idx_one_verdict_per_sha",
+        "sql": "CREATE UNIQUE INDEX idx_one_verdict_per_sha ON attempts (run_id, head_sha) WHERE role = 'verifier' AND verdict IS NOT NULL",
+        "tbl_name": "attempts",
+        "type": "index",
+        "user_version": 4
+      },
+      {
+        "journal_mode": "wal",
+        "name": "idx_runs_created_at",
+        "sql": "CREATE INDEX idx_runs_created_at ON runs (created_at DESC, run_id DESC)",
+        "tbl_name": "runs",
+        "type": "index",
+        "user_version": 4
+      },
+      {
+        "journal_mode": "wal",
+        "name": "runs",
+        "sql": [
+          "CREATE TABLE runs (",
+          "    run_id TEXT NOT NULL PRIMARY KEY CHECK (",
+          "        length(run_id) <= 64",
+          "        AND run_id GLOB '[A-Za-z0-9]*'",
+          "        AND run_id NOT GLOB '*[^A-Za-z0-9_-]*'",
+          "        AND instr(run_id, char(0)) = 0",
+          "    ),",
+          "    work_item_id TEXT NOT NULL CHECK ((trim(work_item_id, char(9, 10, 11, 12, 13, 32)) != '' AND instr(work_item_id, char(0)) = 0)),",
+          "    repo_id TEXT NOT NULL CHECK ((trim(repo_id, char(9, 10, 11, 12, 13, 32)) != '' AND instr(repo_id, char(0)) = 0)),",
+          "    spec_path TEXT NOT NULL CHECK ((trim(spec_path, char(9, 10, 11, 12, 13, 32)) != '' AND instr(spec_path, char(0)) = 0)),",
+          "    spec_sha256 TEXT NOT NULL CHECK ((trim(spec_sha256, char(9, 10, 11, 12, 13, 32)) != '' AND instr(spec_sha256, char(0)) = 0)),",
+          "    base_branch TEXT NOT NULL CHECK ((trim(base_branch, char(9, 10, 11, 12, 13, 32)) != '' AND instr(base_branch, char(0)) = 0)),",
+          "    base_sha TEXT NOT NULL CHECK ((trim(base_sha, char(9, 10, 11, 12, 13, 32)) != '' AND instr(base_sha, char(0)) = 0)),",
+          "    branch_name TEXT NOT NULL CHECK ((trim(branch_name, char(9, 10, 11, 12, 13, 32)) != '' AND instr(branch_name, char(0)) = 0)),",
+          "    clone_path TEXT NOT NULL CHECK ((trim(clone_path, char(9, 10, 11, 12, 13, 32)) != '' AND instr(clone_path, char(0)) = 0)),",
+          "    head_sha TEXT CHECK (head_sha IS NULL OR (trim(head_sha, char(9, 10, 11, 12, 13, 32)) != '' AND instr(head_sha, char(0)) = 0)),",
+          "    builder_vendor TEXT NOT NULL CHECK (builder_vendor IN ('anthropic', 'google')),",
+          "    verifier_vendor TEXT NOT NULL CHECK (",
+          "        verifier_vendor IN ('anthropic', 'google') AND (",
+          "            verifier_vendor != builder_vendor OR allow_same_vendor_verifier = 1",
+          "        )",
+          "    ),",
+          "    state TEXT NOT NULL CHECK (state IN ('INTAKE', 'BASELINE_CHECKING', 'EXECUTING', 'DIFF_GATE', 'TIER1_CHECKING', 'TIER3_REVIEWING', 'VERIFIED', 'PR_OPENED', 'MERGED', 'BLOCKED_BASELINE', 'BLOCKED_BUILDER_QUOTA', 'BLOCKED_DIFF_GATE', 'BLOCKED_CIRCUIT_BREAKER', 'BLOCKED_VERIFIER_UNAVAILABLE', 'BLOCKED_PR_DRIFTED', 'FAILED_WORKER', 'ABORTED')),",
+          "    block_reason TEXT CHECK (block_reason IS NULL OR instr(block_reason, char(0)) = 0),",
+          "    pending_action TEXT CHECK (pending_action IN ('push', 'pr_create', 'pr_merge')),",
+          "    fix_rounds_used INTEGER NOT NULL DEFAULT 0 CHECK (fix_rounds_used >= 0),",
+          "    override_sha TEXT CHECK (override_sha IS NULL OR (trim(override_sha, char(9, 10, 11, 12, 13, 32)) != '' AND instr(override_sha, char(0)) = 0)),",
+          "    pr_number INTEGER CHECK (pr_number IS NULL OR pr_number >= 1),",
+          "    pr_url TEXT CHECK (pr_url IS NULL OR instr(pr_url, char(0)) = 0),",
+          "    created_at TEXT NOT NULL CHECK ((trim(created_at, char(9, 10, 11, 12, 13, 32)) != '' AND instr(created_at, char(0)) = 0)),",
+          "    updated_at TEXT NOT NULL CHECK ((trim(updated_at, char(9, 10, 11, 12, 13, 32)) != '' AND instr(updated_at, char(0)) = 0)),",
+          "    allow_same_vendor_verifier INTEGER NOT NULL DEFAULT 0",
+          "        CHECK (allow_same_vendor_verifier IN (0, 1))",
+          ") STRICT"
+        ],
+        "tbl_name": "runs",
+        "type": "table",
+        "user_version": 4
+      },
+      {
+        "journal_mode": "wal",
+        "name": "sqlite_autoindex_runs_1",
+        "sql": null,
+        "tbl_name": "runs",
+        "type": "index",
+        "user_version": 4
+      },
+      {
+        "journal_mode": "wal",
+        "name": "trg_attempt_vendor",
+        "sql": [
+          "CREATE TRIGGER trg_attempt_vendor BEFORE INSERT ON attempts BEGIN",
+          "    SELECT RAISE(ABORT, 'attempt vendor must match run role vendor')",
+          "    FROM runs WHERE run_id = NEW.run_id",
+          "      AND ((NEW.role = 'builder' AND NEW.vendor != builder_vendor)",
+          "        OR (NEW.role = 'verifier' AND NEW.vendor != verifier_vendor));",
+          "END"
+        ],
+        "tbl_name": "attempts",
+        "type": "trigger",
+        "user_version": 4
+      },
+      {
+        "journal_mode": "wal",
+        "name": "trg_attempt_vendor_update",
+        "sql": [
+          "CREATE TRIGGER trg_attempt_vendor_update BEFORE UPDATE ON attempts BEGIN",
+          "    SELECT RAISE(ABORT, 'attempt vendor must match run role vendor')",
+          "    FROM runs WHERE run_id = NEW.run_id",
+          "      AND ((NEW.role = 'builder' AND NEW.vendor != builder_vendor)",
+          "        OR (NEW.role = 'verifier' AND NEW.vendor != verifier_vendor));",
+          "END"
+        ],
+        "tbl_name": "attempts",
+        "type": "trigger",
+        "user_version": 4
+      },
+      {
+        "journal_mode": "wal",
+        "name": "trg_run_vendor",
+        "sql": [
+          "CREATE TRIGGER trg_run_vendor BEFORE UPDATE OF builder_vendor, verifier_vendor ON runs BEGIN",
+          "    SELECT RAISE(ABORT, 'run vendor must match its attempts')",
+          "    WHERE EXISTS (",
+          "        SELECT 1 FROM attempts WHERE run_id = NEW.run_id AND vendor != CASE role",
+          "            WHEN 'builder' THEN NEW.builder_vendor ELSE NEW.verifier_vendor END",
+          "    );",
+          "END"
+        ],
+        "tbl_name": "runs",
+        "type": "trigger",
+        "user_version": 4
+      }
+    ]
+  },
+  "runs": [
+    {
+      "attempts": [
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "attempt_id": 1,
+          "cost_usd": 0.25,
+          "driver": "claude",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "started_at": "<time>",
+          "status": "done",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
+          "attempt_id": 2,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": "<number>",
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "done",
+          "vendor": "google",
+          "verdict": "PASS"
+        }
+      ],
+      "clone": {"edits":[],"head":"<commit-2>"},
+      "events": [
+        {
+          "detail": {},
+          "event_id": 1,
+          "from_state": "INTAKE",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "BASELINE_CHECKING"
+        },
+        {
+          "detail": {},
+          "event_id": 2,
+          "from_state": "BASELINE_CHECKING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 3,
+          "from_state": "EXECUTING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "DIFF_GATE"
+        },
+        {
+          "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+          "event_id": 4,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 5,
+          "from_state": "DIFF_GATE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER1_CHECKING"
+        },
+        {
+          "detail": {
+            "gate": "head_tier1",
+            "passed": true,
+            "summary": [
+              "Tier 1 PASS",
+              "- `widget check`: exit 0 in <seconds>",
+              "- `widget lint`: exit 0 in <seconds>"
+            ]
+          },
+          "event_id": 6,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 7,
+          "from_state": "TIER1_CHECKING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": [],
+            "findings": [],
+            "gate": "tier3",
+            "passed": true,
+            "reason": "agy verdict PASS",
+            "status": "done",
+            "unchecked": [],
+            "verdict": "PASS"
+          },
+          "event_id": 8,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"verdict":"PASS"},
+          "event_id": 9,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "VERIFIED"
+        },
+        {
+          "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
+          "event_id": 10,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_intent",
+          "to_state": null
+        },
+        {
+          "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
+          "event_id": 11,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_done",
+          "to_state": null
+        },
+        {
+          "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-1:8>"},
+          "event_id": 12,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_intent",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "action": "pr_create",
+            "branch_name": "hstack/wi-1-<run-1:8>",
+            "pr_number": 42,
+            "pr_url": "https://github.com/acme/widgets/pull/42"
+          },
+          "event_id": 13,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_done",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 14,
+          "from_state": "VERIFIED",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "PR_OPENED"
+        },
+        {
+          "detail": {"action":"pr_merge","pr_number":42,"pr_url":"https://github.com/acme/widgets/pull/42"},
+          "event_id": 15,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_intent",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "action": "pr_merge",
+            "branch_name": "hstack/wi-1-<run-1:8>",
+            "pr_number": 42,
+            "pr_url": "https://github.com/acme/widgets/pull/42"
+          },
+          "event_id": 16,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_done",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 17,
+          "from_state": "PR_OPENED",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "MERGED"
+        }
+      ],
+      "files": {
+        "attempts/builder-1/brief.md": [
+          "# Greet the whole world",
+          "",
+          "Work item `wi-1` in repo `widgets`, based on `main`.",
+          "",
+          "## Spec",
+          "",
+          "## Problem",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## Acceptance Criteria",
+          "",
+          "- [ ] src/app.txt says hello world.",
+          "",
+          "## Rules",
+          "",
+          "- You have no shell. Use only built-in file read, edit, write, directory listing and search tools inside this checkout; never run shell commands.",
+          "- Do not commit, push or touch `.git/`. The Control Plane commits your edits.",
+          "- Do not change lockfiles, protected paths, existing files under `tests/` or `package.json` scripts. The Diff Gate rejects such a diff before any check runs.",
+          "- Protected paths this work item may change: none.",
+          "- New test files are welcome. Leave only the edits the spec needs.",
+          "- Later work items add fields and columns, and they cannot change your tests. Compare each field that you name, and never a whole answer, a whole row or the full list of its fields. The spec wins if it asks for an exact answer or names a field that must not appear."
+        ],
+        "attempts/builder-1/raw.json": {
+          "api_error_status": null,
+          "is_error": false,
+          "num_turns": 4,
+          "permission_denials": [],
+          "result": "done",
+          "session_id": "claude-session",
+          "subtype": "success",
+          "total_cost_usd": 0.25,
+          "type": "result"
+        },
+        "attempts/builder-1/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "budget_exceeded": false,
+          "cost_usd": 0.25,
+          "denials": [],
+          "duration_s": "<number>",
+          "login_refused": false,
+          "quota_exhausted": false,
+          "reason": "claude finished",
+          "session_id": "claude-session",
+          "status": "done",
+          "turns": 4
+        },
+        "attempts/builder-1/stderr.txt": "",
+        "attempts/builder-1/tmp/call.json": {
+          "args": [
+            "-p",
+            "--model",
+            "claude-opus-5-6",
+            "--effort",
+            "high",
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--no-session-persistence",
+            "--max-turns",
+            "30",
+            "--max-budget-usd",
+            "5.00",
+            "--tools",
+            "Read,Edit,Write,Glob,Grep",
+            "--permission-mode",
+            "acceptEdits",
+            "--setting-sources",
+            "project",
+            "--strict-mcp-config",
+            "--mcp-config",
+            "{\"mcpServers\":{}}"
+          ],
+          "cwd": "<home>/work/<run-1>",
+          "cwd_entries": [
+            ".git",
+            ".gitignore",
+            "README.md",
+            "config",
+            "package-lock.json",
+            "package.json",
+            "src",
+            "tests"
+          ],
+          "env": {
+            "CLAUDE_CODE_TMPDIR": "<home>/runs/<run-1>/attempts/builder-1/tmp",
+            "HINDSIGHT_DISABLE_HOOKS": "1",
+            "HOME": "<user>",
+            "LANG": "en_US.UTF-8",
+            "LC_ALL": "en_US.UTF-8",
+            "PATH": "<root>/toolchain:<user>/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+            "TERM": "dumb",
+            "TMPDIR": "<home>/runs/<run-1>/attempts/builder-1/tmp",
+            "USER": "owner"
+          },
+          "stdin": "<brief.md>"
+        },
+        "attempts/builder-1/worker.sb": "<cage>",
+        "attempts/verifier-1/brief.md": [
+          "# Tier-3 review of commit <commit-2>",
+          "",
+          "You are the cross-vendor reviewer. Judge whether the diff below, at this commit only, meets the spec. Do not run commands, edit files or call tools.",
+          "",
+          "Answer with JSON only: {\"verdict\": \"PASS\" or \"FAIL\", \"findings\": [{\"severity\": \"blocking\" or \"non-blocking\", \"path\": \"<file>\", \"line\": <integer or null>, \"message\": \"<what is wrong>\"}], \"unchecked\": [{\"rule\": \"<the words of the spec>\", \"reason\": \"<what is missing to decide it>\", \"concerns\": \"secrets\", \"permissions\", \"money\", \"personal-data\" or \"other\"}]}.",
+          "Return FAIL with at least one blocking finding when the diff misses the spec, breaks behavior, weakens a test or opens a security hole. A PASS has no blocking finding.",
+          "Go through the rules of the spec. Two rules that contradict each other are a blocking finding that names both.",
+          "When you cannot decide a rule from what you can read, for example because it depends on the source of a dependency, add the rule to `unchecked`. Never pass it silently. It is not a finding, and the verdict covers only what you could check.",
+          "`concerns` is `secrets` for passwords, tokens and keys, `permissions` for who may see or do what, `money` for prices, payments and balances, and `personal-data` for data about a person. Use `other` only when none of these fits.",
+          "List only a rule that this diff could break, and no rule that a passing Tier 1 test already decides. An empty `unchecked` list is the normal answer.",
+          "",
+          "## Spec: Greet the whole world",
+          "",
+          "## Problem",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## Acceptance Criteria",
+          "",
+          "- [ ] src/app.txt says hello world.",
+          "",
+          "## Tier 1 summary",
+          "",
+          "```text",
+          "Tier 1 PASS",
+          "- `widget check`: exit 0 in <seconds>",
+          "- `widget lint`: exit 0 in <seconds>",
+          "```",
+          "",
+          "## Diff at <commit-2>",
+          "",
+          "```diff",
+          "diff --git a/src/app.txt b/src/app.txt",
+          "index ce01362..3b18e51 100644",
+          "--- a/src/app.txt",
+          "+++ b/src/app.txt",
+          "@@ -1 +1 @@",
+          "-hello",
+          "+hello world",
+          "```"
+        ],
+        "attempts/verifier-1/quota.json": {"check":"ok","reason":""},
+        "attempts/verifier-1/raw.json": [
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {"findings":[],"unchecked":[],"verdict":"PASS"}
+            }
+          }
+        ],
+        "attempts/verifier-1/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "agy verdict PASS",
+          "session_id": "agy-session",
+          "status": "done",
+          "unchecked": [],
+          "verdict": "PASS"
+        },
+        "attempts/verifier-1/stderr.txt": "",
+        "attempts/verifier-1/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "gemini-4-neon-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-1>/attempts/verifier-1/verdict.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": {
+            "AGY_CLI_DISABLE_AUTO_UPDATE": "true",
+            "HINDSIGHT_DISABLE_HOOKS": "1",
+            "HOME": "<home>/runs/<run-1>/attempts/verifier-1/home",
+            "LANG": "en_US.UTF-8",
+            "LC_ALL": "en_US.UTF-8",
+            "PATH": "<root>/toolchain:<user>/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+            "TERM": "dumb",
+            "TMPDIR": "<home>/runs/<run-1>/attempts/verifier-1/tmp",
+            "USER": "owner"
+          },
+          "stdin": ""
+        },
+        "attempts/verifier-1/verdict.schema.json": {
+          "additionalProperties": false,
+          "properties": {
+            "findings": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "line": {"type":["integer","null"]},
+                  "message": {"type":"string"},
+                  "path": {"type":"string"},
+                  "severity": {"enum":["blocking","non-blocking"],"type":"string"}
+                },
+                "required": ["severity","path","message"],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "unchecked": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "concerns": {"enum":["secrets","permissions","money","personal-data","other"],"type":"string"},
+                  "reason": {"type":"string"},
+                  "rule": {"type":"string"}
+                },
+                "required": ["rule","reason","concerns"],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "verdict": {"enum":["PASS","FAIL"],"type":"string"}
+          },
+          "required": ["verdict","findings","unchecked"],
+          "type": "object"
+        },
+        "attempts/verifier-1/worker.sb": "<cage>",
+        "pr-draft.json": {
+          "body": [
+            "## Why",
+            "",
+            "The greeting in src/app.txt is too short.",
+            "Users expect the whole world to be greeted.",
+            "",
+            "## What changed",
+            "",
+            "hStack run `<run-1>` committed `<commit-2>` on `hstack/wi-1-<run-1:8>` from `<commit-1>` after 0 fix rounds.",
+            "",
+            "## Scope",
+            "",
+            "Work item `wi-1` in `widgets`, against `main`.",
+            "",
+            "## Verification",
+            "",
+            "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-2>`.",
+            "- Tier 3 cross-vendor review (google): PASS at `<commit-2>`, 0 findings."
+          ],
+          "title": "Greet the whole world"
+        }
+      },
+      "record": [
+        {
+          "allow_same_vendor_verifier": 0,
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": null,
+          "branch_name": "hstack/wi-1-<run-1:8>",
+          "builder_vendor": "anthropic",
+          "clone_path": "<home>/work/<run-1>",
+          "fix_rounds_used": 0,
+          "head_sha": "<commit-2>",
+          "override_sha": null,
+          "pending_action": null,
+          "pr_number": 42,
+          "pr_url": "https://github.com/acme/widgets/pull/42",
+          "repo_id": "widgets",
+          "spec_path": "<root>/specs/wi-1.md",
+          "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
+          "state": "MERGED",
+          "updated_at": "<time>",
+          "verifier_vendor": "google",
+          "work_item_id": "wi-1"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       VERIFIED",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "pr draft    Greet the whole world",
+        "next        hstack publish <run-1> --sha <commit-2>"
+      ]
+    },
+    {
+      "args": ["publish","<run-1>","--sha","<commit-2>"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": "opened PR #42 https://github.com/acme/widgets/pull/42 at <commit-2>"
+    },
+    {
+      "args": ["merge","<run-1>","--sha","<commit-2>"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": "merged PR #42 https://github.com/acme/widgets/pull/42 at <commit-2>"
+    }
+  ]
+}

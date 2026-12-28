@@ -77,7 +77,8 @@ mod tests {
         let path = Path::new("a");
         let env = process::Env::new();
         let command = process::Command::new("a", &env, std::time::Duration::ZERO);
-        says_not_supported(Other::start(&command), "starting a program");
+        let started = Other::start(&command).map_err(|error| error.source);
+        says_not_supported(started, "starting a program");
         says_not_supported(Other::open_lock(path, true), "a file lock");
         says_not_supported(Other::copy_folder(path, path), "copying a folder");
         says_not_supported(Other::home_of(None), "finding the home folder");
