@@ -106,10 +106,8 @@ mod tests {
     #[ignore = "another test starts it as a process of its own"]
     fn holds_a_lock() {
         if let Some(path) = std::env::var_os("HSTACK_TEST_LOCK") {
-            // The lock is free as this process starts.
-            let _held = FileLock::take(Path::new(&path))
-                .unwrap()
-                .expect("a free lock");
+            // A question of the other process takes the lock for a moment, so `take` could fail.
+            let _held = FileLock::wait(Path::new(&path)).unwrap();
             if std::env::var_os("HSTACK_TEST_UNTIL_STDIN_ENDS").is_some() {
                 let mut line = String::new();
                 let _ = std::io::stdin().read_line(&mut line);

@@ -17,7 +17,7 @@ Some answers of 0.3.1 do not fit here, because they need a folder, a Git reposit
 An answer changes only when hStack is meant to behave in another way. Nobody can ask 0.3.1 again.
 
 1. Change the code and run the test. It prints the case, the new answer and the recorded one.
-2. Write the new answer into the line with the same `id`. For a file in `crates/factory/tests/recorded`, `HSTACK_BLESS=1 cargo test -p hstack-factory --lib <test>` writes what the factory says now.
+2. Write the new answer into the line with the same `id`. For a file in `crates/factory/tests/recorded`, `HSTACK_BLESS=1 cargo test -p hstack-factory --lib <test>` writes what the factory says now. It never changes `store/ledger.jsonl` and `store/import.jsonl`, because they hold what 0.3.1 itself wrote.
 3. Read the diff. Each line in it is a change that users get. Name it in the pull request.
 
 A new case needs a line in both files, with an `id` of its own.
