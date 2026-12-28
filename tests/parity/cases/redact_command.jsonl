@@ -1,0 +1,129 @@
+{"id": "the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head", "call": "redact_command", "with": {"command": ["sh", "step.sh", "build"]}}
+{"id": "the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head-2", "call": "redact_command", "with": {"command": ["sh", "step.sh", "lint"]}}
+{"id": "the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head-3", "call": "redact_command", "with": {"command": ["sh", "step.sh", "test"]}}
+{"id": "the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head-4", "call": "redact_command", "with": {"command": ["sh", "step.sh", "docs"]}}
+{"id": "a-command-counts-as-failed-only-if-its-flake-rerun-fails", "call": "redact_command", "with": {"command": ["pytest", "-q", "tests"]}}
+{"id": "commands-are-shell-quoted-and-hide-their-secrets", "call": "redact_command", "with": {"command": ["sh", "step.sh", "build", "two words", "$HOME"]}}
+{"id": "commands-are-shell-quoted-and-hide-their-secrets-2", "call": "redact_command", "with": {"command": ["sh", "step.sh", "lint", {"$join": ["--token=gh", "p_Heron0123456789abcdefABCDEF012345"]}]}}
+{"id": "the-base-check-stops-after-the-last-command-that-failed-on-the-head", "call": "redact_command", "with": {"command": ["sh", "step.sh", "format"]}}
+{"id": "the-base-check-stops-after-the-last-command-that-failed-on-the-head-2", "call": "redact_command", "with": {"command": ["sh", "step.sh", "tests"]}}
+{"id": "a-test-that-needs-an-earlier-build-gets-it-on-the-base-too", "call": "redact_command", "with": {"command": ["sh", "-c", "echo built > out.txt"]}}
+{"id": "a-test-that-needs-an-earlier-build-gets-it-on-the-base-too-2", "call": "redact_command", "with": {"command": ["sh", "-c", "test -f out.txt && ! grep -q bad-tests src/app.txt"]}}
+{"id": "of-two-commands-with-the-same-recorded-form-the-later-one-counts", "call": "redact_command", "with": {"command": ["sh", "step.sh", "lint", {"$join": ["--token=gh", "p_FirstBaseCheck0123456789abcdefghi"]}]}}
+{"id": "of-two-commands-with-the-same-recorded-form-the-later-one-counts-2", "call": "redact_command", "with": {"command": ["sh", "step.sh", "lint", {"$join": ["--token=gh", "p_OtherBaseCheck0123456789abcdefghi"]}]}}
+{"id": "a-timeout-counts-as-failed-and-a-passed-flake-rerun-does-not", "call": "redact_command", "with": {"command": ["pytest"]}}
+{"id": "a-timeout-counts-as-failed-and-a-passed-flake-rerun-does-not-2", "call": "redact_command", "with": {"command": ["lint", "a b"]}}
+{"id": "a-timeout-counts-as-failed-and-a-passed-flake-rerun-does-not-3", "call": "redact_command", "with": {"command": ["slow"]}}
+{"id": "a-quoted-password-in-a-command-reaches-no-record-brief-or-draft", "call": "redact_command", "with": {"command": ["sh", "-c", "export PASSWORD='Qk3vTz8mWp1xLr6dNb4s'; sh step.sh lint", "lint", "--password", "it's Qk3vTz8mWp1xLr6dNb4s"]}}
+{"id": "a-command-that-the-config-gained-checks-the-whole-base-of-a-listed-spec", "call": "redact_command", "with": {"command": ["sh", "step.sh", "late"]}}
+{"id": "run-status-publish-and-merge-through-the-cli", "call": "redact_command", "with": {"command": ["sh", "check.sh"]}}
+{"id": "a-failing-formatter-leaves-the-change-to-tier1", "call": "redact_command", "with": {"command": ["layout"]}}
+{"id": "a-failing-formatter-leaves-the-change-to-tier1-2", "call": "redact_command", "with": {"command": ["layout", "--check"]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest", "call": "redact_command", "with": {"command": ["npm", "test", "--", "a b", "it's", ""]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-2", "call": "redact_command", "with": {"command": ["run", "token", "secret", "--token", "null"]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-3", "call": "redact_command", "with": {"command": ["run", "--token", "abc", "x y"]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-4", "call": "redact_command", "with": {"command": ["run", "--password", "it's a b", "x"]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-5", "call": "redact_command", "with": {"command": ["run", "--api-key", {"$join": ["sk", "-Zq9Zq9Zq9.tail/b"]}, "x"]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-6", "call": "redact_command", "with": {"command": ["set", "API_TOKEN=", {"$join": ["gh", "p_Zq9Zq9Zq9-tail"]}, "x"]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-7", "call": "redact_command", "with": {"command": ["h", "Authorization:", "Bearer", "Zq9Zq9Zq9$a"]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-8", "call": "redact_command", "with": {"command": ["set", "token", ":", "a b", "x"]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-9", "call": "redact_command", "with": {"command": ["run", "--password", "=", "a b", "x"]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-10", "call": "redact_command", "with": {"command": ["ask", "a password:", "--password", "abc"]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-11", "call": "redact_command", "with": {"command": ["env", "PASSWORD", "=a b", "x"]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-12", "call": "redact_command", "with": {"command": ["env", "PASSWORD=\"a", "b\"", "x"]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-13", "call": "redact_command", "with": {"command": ["echo", "\ufffd", "--token", "abc"]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-14", "call": "redact_command", "with": {"command": ["echo", "\ufffd", "x y"]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-15", "call": "redact_command", "with": {"command": ["run", {"$join": ["gh", "p_Zq9Zq9Zq9"]}, "x"]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-16", "call": "redact_command", "with": {"command": ["grep 'TOKEN=' a file"]}}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-17", "call": "redact_command", "with": {"command": ["sh", "-c", "PASSWORD=\"a b\"; run"]}}
+{"id": "cache-dirs-and-env-reach-the-base-and-head-tier1", "call": "redact_command", "with": {"command": ["sh", "-c", "test \"$(cat \"$TOOL_HOME/marker\")\" = cached && echo x >\"$TOOL_HOME/used\" && sh check.sh"]}}
+{"id": "run-tier1-happy-path", "call": "redact_command", "with": {"command": ["sh", "-c", "echo typecheck"]}}
+{"id": "run-tier1-happy-path-2", "call": "redact_command", "with": {"command": ["sh", "-c", "echo ok > out.txt"]}}
+{"id": "run-tier1-flake-rerun-recovers", "call": "redact_command", "with": {"command": ["npm", "test"]}}
+{"id": "run-tier1-flake-rerun-recovers-2", "call": "redact_command", "with": {"command": ["sh", "-c", "echo next"]}}
+{"id": "run-tier1-flaky-test-does-not-hide-a-coverage-failure", "call": "redact_command", "with": {"command": ["python3", "-m", "pytest", "-q", "--cov=app", "--cov-fail-under=80", "tests"]}}
+{"id": "run-tier1-fails-when-rerun-fails", "call": "redact_command", "with": {"command": ["sh", "-c", "echo unused import; exit 1"]}}
+{"id": "run-tier1-reports-every-red-command", "call": "redact_command", "with": {"command": ["sh", "-c", "echo 'Diff in src/lib.rs:3'; exit 1"]}}
+{"id": "run-tier1-reports-every-red-command-2", "call": "redact_command", "with": {"command": ["sh", "-c", "echo 'error: unused variable' >&2; exit 101"]}}
+{"id": "run-tier1-reports-every-red-command-3", "call": "redact_command", "with": {"command": ["sh", "-c", "echo typecheck ok"]}}
+{"id": "run-tier1-reports-every-red-command-4", "call": "redact_command", "with": {"command": ["sh", "-c", "echo 'test tests::adds ... FAILED'; exit 101"]}}
+{"id": "run-tier1-long-stderr-does-not-hide-the-failing-test-on-stdout", "call": "redact_command", "with": {"command": ["cargo", "test"]}}
+{"id": "run-tier1-report-is-bounded-whatever-the-commands-print", "call": "redact_command", "with": {"command": ["sh", "-c", "cat failed.txt; cat failed.txt >&2; exit 1"]}}
+{"id": "run-tier1-redacts-secrets-before-cutting-the-tail", "call": "redact_command", "with": {"command": ["sh", "-c", "s=$(printf 'Zq9%.0s' $(seq 200)); printf 'token=%s\\n' \"$s\"; printf 'x%.0s' $(seq 1900); exit 1"]}}
+{"id": "run-tier1-redacts-secrets-before-cutting-the-tail-2", "call": "redact_command", "with": {"command": ["sh", "-c", "s=$(printf 'Zq9%.0s' $(seq 200)); printf 'token=%s\\n' \"$s\" >&2; printf 'x%.0s' $(seq 1900) >&2; exit 1"]}}
+{"id": "run-tier1-redacts-secrets-before-cutting-the-tail-3", "call": "redact_command", "with": {"command": ["sh", "-c", "s=$(printf 'Zq9%.0s' $(seq 200)); printf 'token=%s\\n' \"$s\" | tee /dev/stderr; printf 'x%.0s' $(seq 1900) | tee /dev/stderr; exit 1"]}}
+{"id": "run-tier1-redacts-secrets-before-cutting-the-tail-4", "call": "redact_command", "with": {"command": ["sh", "-c", "s=$(printf 'Zq9%.0s' $(seq 200)); printf '{\"api_key\": {\"access\": \"%s\"}, \"n\": 1}' \"$s\"; exit 1"]}}
+{"id": "run-tier1-redacts-secrets-before-cutting-the-tail-5", "call": "redact_command", "with": {"command": ["sh", "-c", "s=$(printf 'Zq9%.0s' $(seq 200)); printf 'password=%s' \"$s\"; exit 1"]}}
+{"id": "run-tier1-redacts-secrets-in-the-command-line", "call": "redact_command", "with": {"command": ["sh", "-c", "exit 1", "--token=Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9"]}}
+{"id": "run-tier1-never-reruns-non-test-commands", "call": "redact_command", "with": {"command": ["npm", "run", "typecheck"]}}
+{"id": "run-tier1-never-reruns-non-test-commands-2", "call": "redact_command", "with": {"command": ["npm", "run", "lint"]}}
+{"id": "run-tier1-never-reruns-non-test-commands-3", "call": "redact_command", "with": {"command": ["tsc", "--noEmit"]}}
+{"id": "run-tier1-never-reruns-non-test-commands-4", "call": "redact_command", "with": {"command": ["ruff", "check"]}}
+{"id": "run-tier1-never-reruns-non-test-commands-5", "call": "redact_command", "with": {"command": ["mypy", "--strict"]}}
+{"id": "run-tier1-never-reruns-non-test-commands-6", "call": "redact_command", "with": {"command": ["tsx", "scripts/build.ts"]}}
+{"id": "run-tier1-never-reruns-non-test-commands-7", "call": "redact_command", "with": {"command": ["node", "scripts/check.mjs"]}}
+{"id": "run-tier1-never-reruns-non-test-commands-8", "call": "redact_command", "with": {"command": ["sh", "-c", "echo 'error TS2322 at file:///srv/rig/tier1/tests/flaky.test.ts:1:1'; echo '  test at tests/flaky.test.ts:1:1'; exit 2"]}}
+{"id": "run-tier1-reruns-recognized-test-commands", "call": "redact_command", "with": {"command": ["npm", "run", "test"]}}
+{"id": "run-tier1-reruns-recognized-test-commands-2", "call": "redact_command", "with": {"command": ["npm", "run", "test:unit"]}}
+{"id": "run-tier1-reruns-recognized-test-commands-3", "call": "redact_command", "with": {"command": ["tsx", "--test", "tests/"]}}
+{"id": "run-tier1-reruns-recognized-test-commands-4", "call": "redact_command", "with": {"command": ["node", "--test"]}}
+{"id": "run-tier1-reruns-recognized-test-commands-5", "call": "redact_command", "with": {"command": ["pytest", "-q"]}}
+{"id": "run-tier1-reruns-recognized-test-commands-6", "call": "redact_command", "with": {"command": ["python3", "-m", "pytest"]}}
+{"id": "run-tier1-kills-a-lingering-child-when-its-command-exits-0", "call": "redact_command", "with": {"command": ["sh", "-c", "sleep 30 >/dev/null 2>&1 & echo $! > bg.pid"]}}
+{"id": "run-tier1-allowed-failure-first-still-runs-later-commands", "call": "redact_command", "with": {"command": ["sh", "-c", "echo lint failed >&2; exit 1"]}}
+{"id": "run-tier1-allowed-failure-first-still-runs-later-commands-2", "call": "redact_command", "with": {"command": ["sh", "-c", "echo later ok > later.txt"]}}
+{"id": "run-tier1-allowed-command-passing-records-no-allowed-failure", "call": "redact_command", "with": {"command": ["sh", "-c", "echo flake passed"]}}
+{"id": "run-tier1-allowed-failure-still-fails-when-later-unlisted-command-fails", "call": "redact_command", "with": {"command": ["sh", "-c", "echo allowed boom; exit 1"]}}
+{"id": "run-tier1-allowed-failure-still-fails-when-later-unlisted-command-fails-2", "call": "redact_command", "with": {"command": ["sh", "-c", "echo unlisted boom; exit 2"]}}
+{"id": "run-tier1-allowed-failure-skips-flake-rerun-and-runs-next-command", "call": "redact_command", "with": {"command": ["sh", "-c", "echo after > ran.txt"]}}
+{"id": "run-tier1-allowed-failure-redacts-secrets-in-command-and-tail", "call": "redact_command", "with": {"command": ["sh", "-c", {"$join": ["printf '%s %s' 'gh", "p_BaseFailureSecret0123456789abcdef' 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz' >&2; exit 1"]}, {"$join": ["--token=gh", "p_BaseFailureSecret0123456789abcdef"]}]}}
+{"id": "run-tier1-uses-the-given-tmp-dir-and-env-templates", "call": "redact_command", "with": {"command": ["sh", "-c", "cat \"$GRADLE_USER_HOME/marker\"; echo new > \"$GRADLE_USER_HOME/out\""]}}
+{"id": "run-tier1-reruns-the-gradle-command-when-a-test-class-failed", "call": "redact_command", "with": {"command": ["./gradlew", "--offline", ":core:testDebugUnitTest", ":app:assembleDebug"]}}
+{"id": "run-tier1-reruns-the-gradle-command-when-a-test-class-failed-2", "call": "redact_command", "with": {"command": ["./gradlew", "test"]}}
+{"id": "run-tier1-reruns-the-gradle-command-when-a-test-class-failed-3", "call": "redact_command", "with": {"command": ["./gradlew", "--fail-fast", ":core:testDebugUnitTest"]}}
+{"id": "run-tier1-reruns-the-gradle-command-when-a-test-class-failed-4", "call": "redact_command", "with": {"command": ["./gradlew", ":core:testDebugUnitTest", "--tests", "com.example.cargo.ShipmentRepositoryTest"]}}
+{"id": "run-tier1-reruns-gradle-when-every-failed-task-is-a-test-task", "call": "redact_command", "with": {"command": ["./gradlew", "--continue", ":core:testDebugUnitTest", ":feature:labels:test"]}}
+{"id": "run-tier1-refuses-unsafe-gradle-reruns", "call": "redact_command", "with": {"command": ["./gradlew", "--continue", ":core:testDebugUnitTest", ":app:compileDebugKotlin"]}}
+{"id": "run-tier1-refuses-unsafe-gradle-reruns-2", "call": "redact_command", "with": {"command": ["./gradlew", ":core:testDebugUnitTest"]}}
+{"id": "one-fix-round-sees-every-red-command-and-can-repair-them-all", "call": "redact_command", "with": {"command": ["sh", "lint.sh"]}}
+{"id": "unknown-allowed-failing-base-command-fails-closed-before-workers", "call": "redact_command", "with": {"command": ["sh", "nonexistent.sh"]}}
+{"id": "unknown-allowed-failing-base-command-fails-closed-before-workers-2", "call": "redact_command", "with": {"command": ["sh", "check.sh", {"$join": ["--token=gh", "p_EngineLeak0123456789abcdefghijklmn"]}, "--password", "a'Zq9"]}}
+{"id": "edge-quoting", "call": "redact_command", "with": {"command": []}}
+{"id": "edge-quoting-2", "call": "redact_command", "with": {"command": [""]}}
+{"id": "edge-quoting-3", "call": "redact_command", "with": {"command": ["a b"]}}
+{"id": "edge-quoting-4", "call": "redact_command", "with": {"command": ["it's"]}}
+{"id": "edge-quoting-5", "call": "redact_command", "with": {"command": ["a", "b c", "d'e"]}}
+{"id": "edge-quoting-6", "call": "redact_command", "with": {"command": ["\""]}}
+{"id": "edge-quoting-7", "call": "redact_command", "with": {"command": ["\\"]}}
+{"id": "edge-quoting-8", "call": "redact_command", "with": {"command": ["a\nb"]}}
+{"id": "edge-quoting-9", "call": "redact_command", "with": {"command": ["$HOME"]}}
+{"id": "edge-quoting-10", "call": "redact_command", "with": {"command": ["~"]}}
+{"id": "edge-quoting-11", "call": "redact_command", "with": {"command": ["\u00e9"]}}
+{"id": "edge-quoting-12", "call": "redact_command", "with": {"command": ["a=b"]}}
+{"id": "edge-quoting-13", "call": "redact_command", "with": {"command": ["--x=a b"]}}
+{"id": "edge-quoting-14", "call": "redact_command", "with": {"command": ["*"]}}
+{"id": "edge-quoting-15", "call": "redact_command", "with": {"command": ["a;b"]}}
+{"id": "edge-quoting-16", "call": "redact_command", "with": {"command": ["@%+=:,./-_"]}}
+{"id": "edge-quoting-17", "call": "redact_command", "with": {"command": ["\u0000"]}}
+{"id": "edge-quoting-18", "call": "redact_command", "with": {"command": [{"$wtf8": "Ye2gvWI="}]}}
+{"id": "edge-flag-and-value", "call": "redact_command", "with": {"command": ["curl", "--token", "abc def"]}}
+{"id": "edge-flag-and-value-2", "call": "redact_command", "with": {"command": ["curl", "--token", "abc"]}}
+{"id": "edge-flag-and-value-3", "call": "redact_command", "with": {"command": ["curl", "--token=abc def"]}}
+{"id": "edge-flag-and-value-4", "call": "redact_command", "with": {"command": ["curl", "--token", ""]}}
+{"id": "edge-flag-and-value-5", "call": "redact_command", "with": {"command": ["curl", "--token"]}}
+{"id": "edge-flag-and-value-6", "call": "redact_command", "with": {"command": ["x", "--password", "it's secret"]}}
+{"id": "edge-flag-and-value-7", "call": "redact_command", "with": {"command": ["x", "--api-key", "--other"]}}
+{"id": "edge-flag-and-value-8", "call": "redact_command", "with": {"command": ["env", "GH_TOKEN=abc def", "x"]}}
+{"id": "edge-flag-and-value-9", "call": "redact_command", "with": {"command": ["env", "GH_TOKEN=", "x"]}}
+{"id": "edge-flag-and-value-10", "call": "redact_command", "with": {"command": ["sh", "-c", "echo token=abc; run"]}}
+{"id": "edge-flag-and-value-11", "call": "redact_command", "with": {"command": ["x", {"$join": ["gh", "p_abcdefgh"]}]}}
+{"id": "edge-flag-and-value-12", "call": "redact_command", "with": {"command": ["x", "--token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}}
+{"id": "edge-flag-and-value-13", "call": "redact_command", "with": {"command": ["x", "https://a:b c@h"]}}
+{"id": "edge-flag-and-value-14", "call": "redact_command", "with": {"command": ["x", "Bearer", "abcdefghij"]}}
+{"id": "edge-flag-and-value-15", "call": "redact_command", "with": {"command": ["x", "-H", "Authorization: Bearer abcdefghij"]}}
+{"id": "edge-flag-and-value-16", "call": "redact_command", "with": {"command": ["x", "token", "=", "abc"]}}
+{"id": "edge-flag-and-value-17", "call": "redact_command", "with": {"command": ["x", "--token", "[a", "b]"]}}
+{"id": "edge-odd-characters", "call": "redact_command", "with": {"command": ["x", "--token", "a\u0000b", "next"]}}
+{"id": "edge-odd-characters-2", "call": "redact_command", "with": {"command": ["x", "tok\ufffden=abc", "next"]}}
+{"id": "edge-odd-characters-3", "call": "redact_command", "with": {"command": ["x\ufffd"]}}
+{"id": "edge-odd-characters-4", "call": "redact_command", "with": {"command": ["x", {"$join": ["gh", "p_ab\ufffdcdefgh"]}, "y"]}}

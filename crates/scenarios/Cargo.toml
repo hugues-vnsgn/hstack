@@ -1,0 +1,34 @@
+[package]
+name = "factory-scenarios"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "hstack-stand-in"
+path = "src/stand_in/main.rs"
+test = false
+
+[[bin]]
+name = "scenario-coverage"
+path = "src/coverage.rs"
+test = false
+
+[[test]]
+name = "scenarios"
+path = "tests/scenarios/main.rs"
+harness = false
+
+[dependencies]
+anyhow = "1.0.105"
+regex = "1.13.2"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde_json = "1.0.157"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1.7", features = ["process"] }
+
+[lints]
+workspace = true

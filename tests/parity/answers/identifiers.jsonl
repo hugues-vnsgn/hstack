@@ -1,0 +1,353 @@
+{"id": "run-id-the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head", "ok": "heron001"}
+{"id": "run-id-the-base-check-stops-after-the-last-command-that-failed-on-the-head", "ok": "19c8851f5b00bca22505be1702a210ec"}
+{"id": "run-id-the-board-shows-a-live-run-with-its-latest-attempt", "ok": "run0001"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move", "ok": "INTAKE"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move-2", "ok": "BASELINE-CHECKING"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move-3", "ok": "EXECUTING"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move-4", "ok": "DIFF-GATE"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move-5", "ok": "TIER1-CHECKING"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move-6", "ok": "TIER3-REVIEWING"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move-7", "ok": "VERIFIED"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move-8", "ok": "PR-OPENED"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move-9", "ok": "MERGED"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move-10", "ok": "BLOCKED-BASELINE"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move-11", "ok": "BLOCKED-BUILDER-QUOTA"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move-12", "ok": "BLOCKED-DIFF-GATE"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move-13", "ok": "BLOCKED-CIRCUIT-BREAKER"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move-14", "ok": "BLOCKED-VERIFIER-UNAVAILABLE"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move-15", "ok": "BLOCKED-PR-DRIFTED"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move-16", "ok": "FAILED-WORKER"}
+{"id": "run-id-the-board-holds-only-the-runs-that-can-still-move-17", "ok": "ABORTED"}
+{"id": "run-id-a-resumed-same-vendor-run-keeps-its-label-in-feedback-and-override", "ok": "same-crash"}
+{"id": "run-id-unsafe-run-id-is-refused-before-anything-is-written", "error": {"class": "StoreError", "message": "run id '../escape' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "run-id-attempt-ids-are-monotonic-per-run", "ok": "run0002"}
+{"id": "run-id-attempt-for-a-missing-run-is-refused", "ok": "ghost"}
+{"id": "run-id-list-runs-is-newest-first-and-skips-junk", "ok": "old"}
+{"id": "run-id-list-runs-is-newest-first-and-skips-junk-2", "ok": "new"}
+{"id": "run-id-list-runs-is-newest-first-and-skips-junk-3", "ok": "west"}
+{"id": "run-id-unsafe-run-ids-never-touch-the-filesystem", "error": {"class": "StoreError", "message": "run id '' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "run-id-unsafe-run-ids-never-touch-the-filesystem-2", "error": {"class": "StoreError", "message": "run id '..' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "run-id-unsafe-run-ids-never-touch-the-filesystem-3", "error": {"class": "StoreError", "message": "run id 'a/b' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "run-id-unsafe-run-ids-never-touch-the-filesystem-4", "error": {"class": "StoreError", "message": "run id 'a\\\\b' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "run-id-unsafe-run-ids-never-touch-the-filesystem-5", "error": {"class": "StoreError", "message": "run id 'a\\x00b' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "run-id-unsafe-run-ids-never-touch-the-filesystem-6", "error": {"class": "StoreError", "message": "run id '.hidden' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "run-id-unsafe-run-ids-never-touch-the-filesystem-7", "error": {"class": "StoreError", "message": "run id '-flag' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "run-id-unsafe-run-ids-never-touch-the-filesystem-8", "error": {"class": "StoreError", "message": "run id 'a.b' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "run-id-unsafe-run-ids-never-touch-the-filesystem-9", "error": {"class": "StoreError", "message": "run id 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "run-id-unsafe-run-ids-never-touch-the-filesystem-10", "error": {"class": "StoreError", "message": "run id '\u00e9' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "run-id-a-cancelled-check-stops-the-merge-until-it-ran-again", "ok": "checks01"}
+{"id": "run-id-attempts-start-running-before-spawn-and-finish-failed-on-exception", "ok": "run-builder-crash"}
+{"id": "run-id-attempts-start-running-before-spawn-and-finish-failed-on-exception-2", "ok": "run-verifier-crash"}
+{"id": "run-id-resume-reaps-orphan-builder-wipes-dirty-clone-and-verifies", "ok": "crashed-builder"}
+{"id": "run-id-resume-after-crash-during-verifier-before-and-after-verdict", "ok": "vcrash1-before"}
+{"id": "run-id-resume-after-crash-during-verifier-before-and-after-verdict-2", "ok": "vcrash2-pass"}
+{"id": "run-id-resume-after-crash-during-verifier-before-and-after-verdict-3", "ok": "vcrash3-fail"}
+{"id": "run-id-resume-from-builder-quota-verifier-unavailable-and-mid-pipeline-states", "ok": "tamper-check"}
+{"id": "run-id-resume-refuses-non-resumable-states", "ok": "term-blocked_baseline"}
+{"id": "run-id-resume-refuses-non-resumable-states-2", "ok": "term-blocked_diff_gate"}
+{"id": "run-id-resume-refuses-non-resumable-states-3", "ok": "term-blocked_circuit_breaker"}
+{"id": "run-id-resume-refuses-non-resumable-states-4", "ok": "term-blocked_pr_drifted"}
+{"id": "run-id-resume-refuses-non-resumable-states-5", "ok": "term-failed_worker"}
+{"id": "run-id-resume-refuses-non-resumable-states-6", "ok": "term-aborted"}
+{"id": "run-id-a-crash-right-after-the-verdict-is-stored-keeps-the-whole-review", "ok": "crashed1"}
+{"id": "run-id-a-set-without-a-patch-keeps-its-hash-and-status-still-shows-an-older-run", "ok": "older"}
+{"id": "run-id-resume-repeats-a-check-that-did-not-finish", "ok": "stopped"}
+{"id": "run-id-a-holdout-set-edited-mid-run-fails-closed", "ok": "tampered"}
+{"id": "run-id-override-verifier-requires-a-passing-holdout-result-at-the-head", "ok": "forged"}
+{"id": "run-id-invalid-arguments-exit-two", "ok": "run1"}
+{"id": "run-id-corrupt-status-fails-closed", "ok": "other-run"}
+{"id": "run-id-ledger-queries-search-by-index", "ok": "run0003"}
+{"id": "run-id-the-next-builder-starts-with-the-edits-and-can-finish-them", "ok": "stopped1"}
+{"id": "run-id-status-names-the-true-next-step-for-each-stopped-state", "ok": "stop-aborted"}
+{"id": "run-id-status-names-the-true-next-step-for-each-stopped-state-2", "ok": "stop-blocked-baseline"}
+{"id": "run-id-status-names-the-true-next-step-for-each-stopped-state-3", "ok": "stop-blocked-builder-quota"}
+{"id": "run-id-status-names-the-true-next-step-for-each-stopped-state-4", "ok": "stop-blocked-circuit-breaker"}
+{"id": "run-id-status-names-the-true-next-step-for-each-stopped-state-5", "ok": "stop-blocked-diff-gate"}
+{"id": "run-id-status-names-the-true-next-step-for-each-stopped-state-6", "ok": "stop-blocked-pr-drifted"}
+{"id": "run-id-status-names-the-true-next-step-for-each-stopped-state-7", "ok": "stop-blocked-verifier-unavailable"}
+{"id": "run-id-status-names-the-true-next-step-for-each-stopped-state-8", "ok": "stop-failed-worker"}
+{"id": "run-id-status-json-prints-the-board-or-one-run", "ok": "stop-executing"}
+{"id": "run-id-status-never-tells-the-owner-to-resume-while-the-engine-works", "ok": "stop-baseline-checking"}
+{"id": "run-id-close-ends-a-run-that-can-still-move-and-takes-it-off-the-board", "ok": "stop-diff-gate"}
+{"id": "run-id-close-ends-a-run-that-can-still-move-and-takes-it-off-the-board-2", "ok": "stop-intake"}
+{"id": "run-id-close-ends-a-run-that-can-still-move-and-takes-it-off-the-board-3", "ok": "stop-tier1-checking"}
+{"id": "run-id-close-ends-a-run-that-can-still-move-and-takes-it-off-the-board-4", "ok": "stop-tier3-reviewing"}
+{"id": "run-id-close-ends-a-run-that-can-still-move-and-takes-it-off-the-board-5", "ok": "stop-verified"}
+{"id": "run-id-close-sends-a-run-with-an-open-pr-to-github", "ok": "stop-pr-opened"}
+{"id": "run-id-close-refuses-a-run-that-already-ended", "ok": "stop-merged"}
+{"id": "run-id-resume-completes-crashed-diff-gate-and-tier1-checking-runs", "ok": "mid-diff_gate"}
+{"id": "run-id-resume-completes-crashed-diff-gate-and-tier1-checking-runs-2", "ok": "mid-tier1_checking"}
+{"id": "run-id-resume-and-override-reload-recorded-base-failures-consistently", "ok": "rbresume1"}
+{"id": "run-id-resume-and-override-reload-recorded-base-failures-consistently-2", "ok": "rboverr1"}
+{"id": "run-id-resume-and-override-reload-recorded-base-failures-consistently-3", "ok": "rbbase01"}
+{"id": "run-id-resume-and-override-reload-recorded-base-failures-consistently-4", "ok": "rbmiss01"}
+{"id": "commit-id-the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head", "ok": "19c8851f5b00bca22505be1702a210ecd11a935d"}
+{"id": "commit-id-create-worker-clone-rejects-bad-inputs", "error": {"class": "CloneError", "message": "'HEAD' is not a full lowercase hex commit sha"}}
+{"id": "branch-the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head", "ok": "main"}
+{"id": "branch-the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head-2", "ok": "hstack/wi-1-heron001"}
+{"id": "branch-the-base-check-stops-after-the-last-command-that-failed-on-the-head", "ok": "hstack/wi-1-4a54d9aa"}
+{"id": "branch-a-resumed-same-vendor-run-keeps-its-label-in-feedback-and-override", "ok": "hstack/wi-1-same-cra"}
+{"id": "branch-reset-worker-clone-wipes-dirty-and-tmp-files-and-recreates-when-missing", "ok": "hstack/run-1"}
+{"id": "branch-end-to-end-ingest-run-and-publish-links-pr-to-issue", "ok": "hstack/gh-42-greet-the-whole-world-28820f73"}
+{"id": "branch-a-cancelled-check-stops-the-merge-until-it-ran-again", "ok": "hstack/wi-1-checks01"}
+{"id": "branch-attempts-start-running-before-spawn-and-finish-failed-on-exception", "ok": "hstack/wi-1-run-buil"}
+{"id": "branch-attempts-start-running-before-spawn-and-finish-failed-on-exception-2", "ok": "hstack/wi-1-run-veri"}
+{"id": "branch-resume-reaps-orphan-builder-wipes-dirty-clone-and-verifies", "ok": "hstack/wi-1-crashed-"}
+{"id": "branch-resume-after-crash-during-verifier-before-and-after-verdict", "ok": "hstack/wi-1-vcrash1-"}
+{"id": "branch-resume-after-crash-during-verifier-before-and-after-verdict-2", "ok": "hstack/wi-1-vcrash2-"}
+{"id": "branch-resume-after-crash-during-verifier-before-and-after-verdict-3", "ok": "hstack/wi-1-vcrash3-"}
+{"id": "branch-resume-from-builder-quota-verifier-unavailable-and-mid-pipeline-states", "ok": "hstack/wi-1-tamper-c"}
+{"id": "branch-spec-without-base-branch-uses-the-repo-default", "ok": "release"}
+{"id": "branch-a-crash-right-after-the-verdict-is-stored-keeps-the-whole-review", "ok": "hstack/wi-1-crashed1"}
+{"id": "branch-resume-repeats-a-check-that-did-not-finish", "ok": "hstack/wi-1-stopped"}
+{"id": "branch-check-holdout-uses-the-branch-it-is-given", "ok": "no-such-branch"}
+{"id": "branch-check-holdout-uses-the-branch-it-is-given-2", "error": {"class": "CloneError", "message": "invalid branch name ''"}}
+{"id": "branch-a-holdout-set-edited-mid-run-fails-closed", "ok": "hstack/wi-1-tampered"}
+{"id": "branch-publish-pushes-the-pinned-sha-and-opens-the-pr", "ok": "hstack/wi-1-run00001"}
+{"id": "branch-publish-checks-the-base-branch-like-the-head-branch", "error": {"class": "CloneError", "message": "invalid branch name '-main'"}}
+{"id": "branch-publish-checks-the-base-branch-like-the-head-branch-2", "error": {"class": "CloneError", "message": "invalid branch name 'main..x'"}}
+{"id": "branch-publish-checks-the-base-branch-like-the-head-branch-3", "error": {"class": "CloneError", "message": "invalid branch name 'main.lock'"}}
+{"id": "branch-publish-checks-the-base-branch-like-the-head-branch-4", "error": {"class": "CloneError", "message": "invalid branch name 'ma in'"}}
+{"id": "branch-publish-checks-the-base-branch-like-the-head-branch-5", "error": {"class": "CloneError", "message": "invalid branch name 'main~1'"}}
+{"id": "branch-open-verified-pr-rejects-invalid-branch-names-before-gh", "error": {"class": "CloneError", "message": "invalid branch name 'main..evil'"}}
+{"id": "branch-fetch-base-sha-rejects-missing-and-invalid-branches", "error": {"class": "CloneError", "message": "invalid branch name '-upload-pack=x'"}}
+{"id": "branch-fetch-base-sha-rejects-missing-and-invalid-branches-2", "error": {"class": "CloneError", "message": "invalid branch name 'bad..name'"}}
+{"id": "branch-fetch-base-sha-rejects-missing-and-invalid-branches-3", "error": {"class": "CloneError", "message": "invalid branch name 'bad name'"}}
+{"id": "branch-create-worker-clone-rejects-bad-inputs", "error": {"class": "CloneError", "message": "invalid branch name '-b'"}}
+{"id": "branch-the-next-builder-starts-with-the-edits-and-can-finish-them", "ok": "hstack/wi-1-stopped1"}
+{"id": "branch-resume-and-override-reload-recorded-base-failures-consistently", "ok": "hstack/wi-1-rbresume"}
+{"id": "branch-resume-and-override-reload-recorded-base-failures-consistently-2", "ok": "hstack/wi-1-rboverr1"}
+{"id": "branch-resume-and-override-reload-recorded-base-failures-consistently-3", "ok": "hstack/wi-1-rbbase01"}
+{"id": "github-remote-the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head", "ok": "acme/widgets"}
+{"id": "github-remote-run-status-publish-and-merge-through-the-cli", "ok": "acme/widgets"}
+{"id": "github-remote-ingest-gh-fails-closed-on-bad-repo-origin-or-gh-errors-without-token-leak", "error": {"class": "SafeOutputError", "message": "origin 'https://gitlab.com/acme/widgets.git' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-run-fetches-an-ssh-github-origin-over-https", "ok": "acme/widgets"}
+{"id": "github-remote-run-refuses-a-non-github-origin-before-any-fetch", "error": {"class": "SafeOutputError", "message": "origin 'http://127.0.0.1:61075/acme/widgets.git' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-accepts-github-remotes", "ok": "acme/widgets"}
+{"id": "github-remote-parse-github-repo-accepts-github-remotes-2", "ok": "acme/widgets"}
+{"id": "github-remote-parse-github-repo-accepts-github-remotes-3", "ok": "acme/widgets"}
+{"id": "github-remote-parse-github-repo-accepts-github-remotes-4", "ok": "Acme-Co/my.repo_v2"}
+{"id": "github-remote-parse-github-repo-accepts-github-remotes-5", "ok": "acme/.github"}
+{"id": "github-remote-parse-github-repo-accepts-github-remotes-6", "ok": "acme/widgets"}
+{"id": "github-remote-parse-github-repo-accepts-github-remotes-7", "ok": "acme/widgets"}
+{"id": "github-remote-parse-github-repo-accepts-github-remotes-8", "ok": "acme/widgets"}
+{"id": "github-remote-parse-github-repo-accepts-github-remotes-9", "ok": "acme/widgets"}
+{"id": "github-remote-parse-github-repo-accepts-github-remotes-10", "ok": "Acme-Co/my.repo_v2"}
+{"id": "github-remote-parse-github-repo-rejects-everything-else", "error": {"class": "SafeOutputError", "message": "origin '' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-2", "error": {"class": "SafeOutputError", "message": "origin 'http://github.com/acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-3", "error": {"class": "SafeOutputError", "message": "origin 'https://gitlab.com/acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-4", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com.evil.example/acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-5", "error": {"class": "SafeOutputError", "message": "origin 'https://evil.example/github.com/acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-6", "error": {"class": "SafeOutputError", "message": "origin 'ssh://git@github.com/acme/widgets.git' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-7", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-8", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/widgets/tree/main' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-9", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme//widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-10", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/../widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-11", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/..' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-12", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/.' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-13", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/-acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-14", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/widgets?tab=1' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-15", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/widgets.git\\n' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-16", "error": {"class": "SafeOutputError", "message": "origin '/srv/git/widgets.git' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-17", "error": {"class": "SafeOutputError", "message": "origin 'git@github.com:acme/widgets.git:extra' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-18", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/.git' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-19", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/repo.git.git' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-20", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/widgets.GIT' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-21", "error": {"class": "SafeOutputError", "message": "origin 'git@github.com:acme/.git' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-22", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/a..b' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-23", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/..github' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-24", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/widgets.' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-25", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/widgets//' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-26", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/widgets.git//' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-27", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-28", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com//widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-29", "error": {"class": "SafeOutputError", "message": "origin 'git@github.com:-acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-30", "error": {"class": "SafeOutputError", "message": "origin 'https://[REDACTED]@github.com/acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-31", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/widgets#readme' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-32", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme\\\\widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-33", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/wid gets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-34", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/widgets\\t' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-35", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/wid\ufffdgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-rejects-everything-else-36", "error": {"class": "SafeOutputError", "message": "origin ' https://github.com/acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-never-echoes-credentials", "error": {"class": "SafeOutputError", "message": "origin 'https://[REDACTED]@github.com/acme/widgets.git' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "github-remote-parse-github-repo-never-echoes-credentials-2", "error": {"class": "SafeOutputError", "message": "origin 'https://[REDACTED]@github.com/acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "issue-url-override-verifier-unblocks-publishes-and-merges-and-validates-inputs", "ok": "acme/widgets#99"}
+{"id": "issue-url-pr-draft-adds-single-closes-line-at-end-of-why-only-when-source-is-set", "ok": "acme/widgets#42"}
+{"id": "issue-url-parses-optional-source-frontmatter-url", "ok": "Acme-Co/my.repo_v2#7"}
+{"id": "issue-url-rejects-invalid-source-frontmatter-url", "error": {"class": "ValueError", "message": "'http://github.com/acme/widgets/issues/42' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-rejects-invalid-source-frontmatter-url-2", "error": {"class": "ValueError", "message": "'https://gitlab.com/acme/widgets/issues/42' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-rejects-invalid-source-frontmatter-url-3", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/pull/42' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-rejects-invalid-source-frontmatter-url-4", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/issues/0' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-rejects-invalid-source-frontmatter-url-5", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/issues/01' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-rejects-invalid-source-frontmatter-url-6", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/issues/42/' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-rejects-invalid-source-frontmatter-url-7", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/issues/42#issuecomment-1' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-rejects-invalid-source-frontmatter-url-8", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/issues/42?a=1' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-rejects-invalid-source-frontmatter-url-9", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets.git/issues/42' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-rejects-invalid-source-frontmatter-url-10", "error": {"class": "ValueError", "message": "'https://github.com/acme/a..b/issues/42' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-ingest-gh-trust-gate-fails-closed-with-clear-reason", "ok": "other/widgets#42"}
+{"id": "issue-url-github-issue-reference-names-canonical-issue-urls", "ok": "acme/widgets#1"}
+{"id": "issue-url-github-issue-reference-names-canonical-issue-urls-2", "ok": "Acme-Co/my.repo_v2#420"}
+{"id": "issue-url-github-issue-reference-names-canonical-issue-urls-3", "ok": "a/.github#9"}
+{"id": "issue-url-github-issue-reference-rejects-everything-else", "error": {"class": "ValueError", "message": "'' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-github-issue-reference-rejects-everything-else-2", "error": {"class": "ValueError", "message": "'http://github.com/acme/widgets/issues/1' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-github-issue-reference-rejects-everything-else-3", "error": {"class": "ValueError", "message": "'https://GITHUB.COM/acme/widgets/issues/1' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-github-issue-reference-rejects-everything-else-4", "error": {"class": "ValueError", "message": "'https://gitlab.com/acme/widgets/issues/1' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-github-issue-reference-rejects-everything-else-5", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/pull/1' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-github-issue-reference-rejects-everything-else-6", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/issues/-1' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-github-issue-reference-rejects-everything-else-7", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/issues/1/' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-github-issue-reference-rejects-everything-else-8", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/issues/1#issuecomment-2' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-github-issue-reference-rejects-everything-else-9", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/issues/1?foo=1' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-github-issue-reference-rejects-everything-else-10", "error": {"class": "ValueError", "message": "'https://github.com/-acme/widgets/issues/1' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-github-issue-reference-rejects-everything-else-11", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets.git/issues/1' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-github-issue-reference-rejects-everything-else-12", "error": {"class": "ValueError", "message": "'https://github.com/acme/a..b/issues/1' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-github-issue-reference-rejects-everything-else-13", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets./issues/1' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "issue-url-github-issue-reference-rejects-everything-else-14", "error": {"class": "ValueError", "message": "'https://user:pass@github.com/acme/widgets/issues/1' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-run-id", "ok": "a"}
+{"id": "edge-run-id-2", "ok": "0"}
+{"id": "edge-run-id-3", "error": {"class": "StoreError", "message": "run id '-a' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-run-id-4", "error": {"class": "StoreError", "message": "run id '_a' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-run-id-5", "ok": "a-"}
+{"id": "edge-run-id-6", "ok": "a_"}
+{"id": "edge-run-id-7", "ok": "A1"}
+{"id": "edge-run-id-8", "ok": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+{"id": "edge-run-id-9", "error": {"class": "StoreError", "message": "run id 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-run-id-10", "error": {"class": "StoreError", "message": "run id 'a b' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-run-id-11", "error": {"class": "StoreError", "message": "run id 'a\\n' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-run-id-12", "error": {"class": "StoreError", "message": "run id '\\na' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-run-id-13", "error": {"class": "StoreError", "message": "run id '../a' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-run-id-14", "error": {"class": "StoreError", "message": "run id '\u0661' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-run-id-15", "error": {"class": "StoreError", "message": "run id 'a\\x00' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-run-id-16", "error": {"class": "StoreError", "message": "run id \"it's\" must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-run-id-17", "error": {"class": "StoreError", "message": "run id 'a\"b' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-run-id-18", "error": {"class": "StoreError", "message": "run id 'a\\'\"' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-run-id-19", "error": {"class": "StoreError", "message": "run id '\\u200b' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-run-id-20", "error": {"class": "StoreError", "message": "run id '\ud83c\udf89' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-run-id-21", "error": {"class": "StoreError", "message": "run id '\\x7f' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-run-id-22", "error": {"class": "StoreError", "message": "run id '\\xa0' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-run-id-23", "error": {"class": "StoreError", "message": "run id '\\xad' must be 1-64 letters, digits, '-' or '_', starting with a letter or digit"}}
+{"id": "edge-commit-id", "ok": "0123456789abcdef0123456789abcdef01234567"}
+{"id": "edge-commit-id-2", "error": {"class": "CloneError", "message": "'0123456789ABCDEF0123456789ABCDEF01234567' is not a full lowercase hex commit sha"}}
+{"id": "edge-commit-id-3", "error": {"class": "CloneError", "message": "'0123456789abcdef0123456789abcdef0123456' is not a full lowercase hex commit sha"}}
+{"id": "edge-commit-id-4", "error": {"class": "CloneError", "message": "'0123456789abcdef0123456789abcdef012345670' is not a full lowercase hex commit sha"}}
+{"id": "edge-commit-id-5", "error": {"class": "CloneError", "message": "'0123456789abcdef0123456789abcdef01234567\\n' is not a full lowercase hex commit sha"}}
+{"id": "edge-commit-id-6", "error": {"class": "CloneError", "message": "'0123456789abcdef0123456789abcdef0123456g' is not a full lowercase hex commit sha"}}
+{"id": "edge-commit-id-7", "ok": "0123456789abcdef0123456789abcdef012345670123456789abcdef01234567"}
+{"id": "edge-commit-id-8", "error": {"class": "CloneError", "message": "'0123456789abcdef0123456789abcdef012345670123456789abcdef0123456' is not a full lowercase hex commit sha"}}
+{"id": "edge-commit-id-9", "error": {"class": "CloneError", "message": "'' is not a full lowercase hex commit sha"}}
+{"id": "edge-commit-id-10", "error": {"class": "CloneError", "message": "'0123456' is not a full lowercase hex commit sha"}}
+{"id": "edge-commit-id-11", "error": {"class": "CloneError", "message": "' 0123456789abcdef0123456789abcdef01234567' is not a full lowercase hex commit sha"}}
+{"id": "edge-commit-id-12", "error": {"class": "CloneError", "message": "'\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660' is not a full lowercase hex commit sha"}}
+{"id": "edge-branch", "ok": "a/b"}
+{"id": "edge-branch-2", "error": {"class": "CloneError", "message": "invalid branch name 'a//b'"}}
+{"id": "edge-branch-3", "error": {"class": "CloneError", "message": "invalid branch name '/a'"}}
+{"id": "edge-branch-4", "error": {"class": "CloneError", "message": "invalid branch name 'a/'"}}
+{"id": "edge-branch-5", "error": {"class": "CloneError", "message": "invalid branch name 'a..b'"}}
+{"id": "edge-branch-6", "error": {"class": "CloneError", "message": "invalid branch name 'a.'"}}
+{"id": "edge-branch-7", "error": {"class": "CloneError", "message": "invalid branch name 'a.lock'"}}
+{"id": "edge-branch-8", "error": {"class": "CloneError", "message": "invalid branch name 'a.lock/b'"}}
+{"id": "edge-branch-9", "error": {"class": "CloneError", "message": "invalid branch name '.a'"}}
+{"id": "edge-branch-10", "error": {"class": "CloneError", "message": "invalid branch name 'a/.b'"}}
+{"id": "edge-branch-11", "error": {"class": "CloneError", "message": "invalid branch name '-a'"}}
+{"id": "edge-branch-12", "ok": "a-"}
+{"id": "edge-branch-13", "ok": "@"}
+{"id": "edge-branch-14", "error": {"class": "CloneError", "message": "invalid branch name 'a@{b'"}}
+{"id": "edge-branch-15", "error": {"class": "CloneError", "message": "invalid branch name '@{'"}}
+{"id": "edge-branch-16", "error": {"class": "CloneError", "message": "invalid branch name 'a b'"}}
+{"id": "edge-branch-17", "error": {"class": "CloneError", "message": "invalid branch name 'a\\tb'"}}
+{"id": "edge-branch-18", "error": {"class": "CloneError", "message": "invalid branch name 'a\\n'"}}
+{"id": "edge-branch-19", "error": {"class": "CloneError", "message": "invalid branch name 'a~b'"}}
+{"id": "edge-branch-20", "error": {"class": "CloneError", "message": "invalid branch name 'a^b'"}}
+{"id": "edge-branch-21", "error": {"class": "CloneError", "message": "invalid branch name 'a:b'"}}
+{"id": "edge-branch-22", "error": {"class": "CloneError", "message": "invalid branch name 'a?b'"}}
+{"id": "edge-branch-23", "error": {"class": "CloneError", "message": "invalid branch name 'a*b'"}}
+{"id": "edge-branch-24", "error": {"class": "CloneError", "message": "invalid branch name 'a[b'"}}
+{"id": "edge-branch-25", "ok": "a]b"}
+{"id": "edge-branch-26", "error": {"class": "CloneError", "message": "invalid branch name 'a\\\\b'"}}
+{"id": "edge-branch-27", "error": {"class": "CloneError", "message": "invalid branch name 'a\\x7fb'"}}
+{"id": "edge-branch-28", "ok": "HEAD"}
+{"id": "edge-branch-29", "ok": "refs/heads/x"}
+{"id": "edge-branch-30", "ok": "\u00e9"}
+{"id": "edge-branch-31", "ok": "\ud83c\udf89"}
+{"id": "edge-branch-32", "error": {"class": "CloneError", "message": "invalid branch name ' '"}}
+{"id": "edge-branch-33", "error": {"class": "CloneError", "message": "invalid branch name '\\n'"}}
+{"id": "edge-branch-34", "ok": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+{"id": "edge-branch-35", "ok": "{a}"}
+{"id": "edge-branch-36", "ok": "a@b"}
+{"id": "edge-branch-37", "error": {"class": "CloneError", "message": "invalid branch name 'a..'"}}
+{"id": "edge-branch-38", "error": {"class": "CloneError", "message": "invalid branch name '...'"}}
+{"id": "edge-branch-39", "ok": "'"}
+{"id": "edge-branch-40", "ok": "\""}
+{"id": "edge-branch-41", "ok": "$(x)"}
+{"id": "edge-branch-42", "ok": "a;b"}
+{"id": "edge-branch-43", "ok": "\u2028a"}
+{"id": "edge-github-remote", "ok": "acme/widgets"}
+{"id": "edge-github-remote-2", "error": {"class": "SafeOutputError", "message": "origin 'HTTPS://github.com/acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-3", "error": {"class": "SafeOutputError", "message": "origin 'https://www.github.com/acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-4", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com:443/acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-5", "error": {"class": "SafeOutputError", "message": "origin 'https://octo@github.com/acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-6", "error": {"class": "SafeOutputError", "message": "origin 'https://[REDACTED]@github.com/acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-7", "error": {"class": "SafeOutputError", "message": "origin 'git@github.com:/acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-8", "error": {"class": "SafeOutputError", "message": "origin 'git://github.com/acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-9", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/widgets/x' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-10", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/widgets?x=1' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-11", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/widgets#x' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-12", "ok": "acme-/widgets"}
+{"id": "edge-github-remote-13", "ok": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/w"}
+{"id": "edge-github-remote-14", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/w' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-15", "ok": "acme/wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"}
+{"id": "edge-github-remote-16", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-17", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/w.git.git' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-18", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/w..x' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-19", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/w.GIT' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-20", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/w\u00e9' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-21", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/widgets\\n' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-22", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com.evil.invalid/acme/widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-remote-23", "error": {"class": "SafeOutputError", "message": "origin '/srv/repo.git' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-repo", "ok": "acme/widgets"}
+{"id": "edge-github-repo-2", "error": {"class": "SafeOutputError", "message": "invalid GitHub repo 'acme'"}}
+{"id": "edge-github-repo-3", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-repo-4", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com//widgets' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-repo-5", "error": {"class": "SafeOutputError", "message": "invalid GitHub repo 'acme/widgets/x'"}}
+{"id": "edge-github-repo-6", "error": {"class": "SafeOutputError", "message": "invalid GitHub repo '-acme/widgets'"}}
+{"id": "edge-github-repo-7", "ok": "Acme/Widgets"}
+{"id": "edge-github-repo-8", "ok": "acme/widgets"}
+{"id": "edge-github-repo-9", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/w..x' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-repo-10", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/acme/w x' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-repo-11", "error": {"class": "SafeOutputError", "message": "invalid GitHub repo ''"}}
+{"id": "edge-github-repo-12", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/a_b/c' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-github-repo-13", "error": {"class": "SafeOutputError", "message": "origin 'https://github.com/token=[REDACTED]' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>"}}
+{"id": "edge-issue-url", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/issues/42#x' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-2", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/issues/42?x' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-3", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/issues/' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-4", "ok": "acme/widgets#999999999999999999999999999999"}
+{"id": "edge-issue-url-5", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/issues/\u0661' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-6", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/issues/42\\n' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-7", "ok": "acme/widgets#7"}
+{"id": "edge-issue-url-8", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets.git/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-9", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets//issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-10", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets.git//issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-11", "error": {"class": "ValueError", "message": "'http://github.com/acme/widgets/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-12", "error": {"class": "ValueError", "message": "'https://GitHub.com/acme/widgets/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-13", "error": {"class": "ValueError", "message": "'https://www.github.com/acme/widgets/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-14", "error": {"class": "ValueError", "message": "'https://github.com:443/acme/widgets/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-15", "error": {"class": "ValueError", "message": "'https://octo@github.com/acme/widgets/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-16", "error": {"class": "ValueError", "message": "'https://octo:pw@github.com/acme/widgets/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-17", "error": {"class": "ValueError", "message": "'https://github.com/acme/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-18", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets/x/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-19", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets?x=1/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-20", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets#x/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-21", "error": {"class": "ValueError", "message": "'https://github.com/-acme/widgets/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-22", "ok": "acme-/widgets#7"}
+{"id": "edge-issue-url-23", "ok": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/w#7"}
+{"id": "edge-issue-url-24", "error": {"class": "ValueError", "message": "'https://github.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/w/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-25", "ok": "acme/wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww#7"}
+{"id": "edge-issue-url-26", "error": {"class": "ValueError", "message": "'https://github.com/acme/wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-27", "error": {"class": "ValueError", "message": "'https://github.com/acme/w.git.git/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-28", "error": {"class": "ValueError", "message": "'https://github.com/acme/../issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-29", "error": {"class": "ValueError", "message": "'https://github.com/acme/w..x/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-30", "error": {"class": "ValueError", "message": "'https://github.com/acme/./issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-31", "error": {"class": "ValueError", "message": "'https://github.com/acme/.git/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-32", "error": {"class": "ValueError", "message": "'https://github.com/acme/w.GIT/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-33", "error": {"class": "ValueError", "message": "'https://github.com/acme/w\u00e9/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-34", "error": {"class": "ValueError", "message": "'https://github.com/acme/widgets\\n/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}
+{"id": "edge-issue-url-35", "error": {"class": "ValueError", "message": "'https://github.com.evil.invalid/acme/widgets/issues/7' is not a https://github.com/<owner>/<repo>/issues/<n> URL"}}

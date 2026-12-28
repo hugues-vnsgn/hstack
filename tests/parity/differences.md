@@ -1,0 +1,21 @@
+# Allowed differences
+
+The Rust factory may differ from the Python factory 0.3.1 in seventeen places. Anything else is a fault.
+
+1. **The wording of `--help` and of usage errors.** The commands, the flags and the exit codes stay the same.
+2. **The version line.** `hstack --version` names the Rust release.
+3. **`doctor` away from macOS.** It reports a skipped sandbox check as failed.
+4. **The wording of a library's error,** such as the TOML reader's. The same file is refused, and the text before the library's part is equal. The answers mark that part as `library`.
+5. **`NaN`, `Infinity` and a number that is too large, such as `1e400`, in JSON.** Rust refuses them. The run treats such an answer of a worker as broken, and the Diff Gate treats such a `package.json` as invalid, which fails the change.
+6. **Two corners of TOML.** Rust refuses a whole number outside 64 bits, which Python takes. It refuses a decimal number that is too large, such as `1e400`, as broken TOML, where Python names the key. Rust may accept the newer TOML 1.1 syntax, which Python refuses. The case `edge-budget-max-worker-timeout-s-6` shows the first.
+7. **An empty `HOME`.** Rust takes the home folder that the system knows for the user. Python takes `/`, which leaves the user's own folder without protection.
+8. **A leftover program that nobody can judge.** If `ps` fails, or if a killed group still runs after two seconds, Rust says that it still runs, and keeps its record for the next try. Python says that it is gone. If the first program of a group is about to end, or is dead but still listed as in some containers, Rust stops the rest of the group. Python takes the group for gone.
+9. **A file name that is not UTF-8 in a violation of the Diff Gate.** Rust shows U+FFFD for each bad byte. The rules see the real name in both, and so does the list of changed files.
+10. **A Gradle report that is not UTF-8.** Rust counts it as failed. Python reads the encoding that the report names.
+11. **A whole number outside 64 bits in the answer of a tool.** Rust leaves out such a `num_turns`, and it refuses a finding with such a `line` as malformed. Python keeps both. The case `edge-builder-num-turns-7` shows the first.
+12. **Two corners of `package.json` in the Diff Gate.** Two whole numbers outside 64 bits count as equal if they are the same as decimal numbers. Two JSON escapes for half of an emoji count as equal too. `npm` cannot tell them apart either. Python can, and fails the change.
+13. **A Gradle report that costs too much to read.** Rust counts a report that is too big, or that has a document type, as failed. Python reads the first and refuses only some of the second. The case `edge-gradle-report-5` shows a harmless document type.
+14. **A file name in test output that the system finds too long.** Rust ignores it. Python stops with an error.
+15. **Odd messages to `hstack mcp`.** Rust answers with an error where Python goes on: a line that begins with a byte order mark, a line with bytes that are no UTF-8, and an `id` outside 64 bits. It shows U+FFFD for the JSON escape of half an emoji.
+16. **How the Diff Gate starts Git.** Rust uses the repo's toolchain and none of the owner's Git settings, as for every other call. Python uses the `git` on hStack's own `PATH` with the owner's settings. A changed `package.json` in a folder whose name is not UTF-8 fails the change in Rust.
+17. **A program file that is no program,** such as a text file without a `#!` line. The system runs it as a shell script for Rust. Python stops with an error. Only a broken toolchain folder has one.

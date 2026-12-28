@@ -1,0 +1,229 @@
+//! What the ledger holds about a run, its attempts and its events.
+
+use serde::Serialize;
+
+use crate::types::{
+    AttemptRole, AttemptStatus, CommitId, DriverName, EffortLevel, EndStatus, EventKind, GateName,
+    PendingAction, ReviewKind, RunId, RunState, Slug, Timestamp, Vendor, Verdict,
+};
+
+/// The most characters that `last_activity` may have.
+pub const ACTIVITY_LIMIT: usize = 200;
+
+/// One work item on its way to a pull request. A row of `runs`, in the order of its columns.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunRecord {
+    pub run_id: RunId,
+    pub work_item_id: Slug,
+    pub repo_id: Slug,
+    pub spec_path: String,
+    pub spec_sha256: String,
+    pub base_branch: String,
+    pub base_sha: CommitId,
+    pub branch_name: String,
+    pub clone_path: String,
+    /// The last commit of the run, or `None` before the builder's first one.
+    pub head_sha: Option<CommitId>,
+    pub builder_vendor: Vendor,
+    pub verifier_vendor: Vendor,
+    pub state: RunState,
+    pub block_reason: Option<String>,
+    pub pending_action: Option<PendingAction>,
+    pub fix_rounds_used: u64,
+    /// The commit that the owner accepted without a verifier's PASS.
+    pub override_sha: Option<CommitId>,
+    pub pr_number: Option<u64>,
+    pub pr_url: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+    pub allow_same_vendor_verifier: bool,
+}
+
+impl RunRecord {
+    pub fn review(&self) -> ReviewKind {
+        ReviewKind::of(self.builder_vendor, self.verifier_vendor)
+    }
+
+    /// The commit that the next worker starts from: the head, or the base before the first commit.
+    pub fn clean_sha(&self) -> &CommitId {
+        self.head_sha.as_ref().unwrap_or(&self.base_sha)
+    }
+}
+
+/// One start of a worker. A row of `attempts`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AttemptRecord {
+    /// Counts from 1 in each run.
+    pub attempt_id: u64,
+    pub run_id: RunId,
+    pub role: AttemptRole,
+    pub driver: DriverName,
+    pub vendor: Vendor,
+    pub model: String,
+    pub effort: EffortLevel,
+    /// What a builder committed, or what a verifier judged.
+    pub head_sha: Option<CommitId>,
+    pub artifact_dir: String,
+    pub started_at: Timestamp,
+    /// How it ended, or `None` while it runs.
+    pub outcome: Option<AttemptOutcome>,
+}
+
+/// How an attempt ended.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AttemptOutcome {
+    pub status: EndStatus,
+    /// Only a verifier that is done with a commit has one.
+    pub verdict: Option<Verdict>,
+    pub cost_usd: Option<f64>,
+    pub duration_s: Option<f64>,
+    pub finished_at: Timestamp,
+}
+
+impl AttemptRecord {
+    pub fn status(&self) -> AttemptStatus {
+        self.outcome
+            .as_ref()
+            .map_or(AttemptStatus::Running, |outcome| outcome.status.into())
+    }
+
+    pub fn verdict(&self) -> Option<Verdict> {
+        self.outcome.as_ref().and_then(|outcome| outcome.verdict)
+    }
+}
+
+/// A sign of life of a running worker.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkerBeat {
+    pub pid: u32,
+    /// The last tool that the worker used, without secrets and at most [`ACTIVITY_LIMIT`] long.
+    pub last_activity: Option<String>,
+}
+
+/// The last sign of life of an attempt, as the ledger holds it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AttemptLiveness {
+    pub pid: Option<u32>,
+    pub heartbeat_at: Option<Timestamp>,
+    pub last_activity: Option<String>,
+}
+
+/// The JSON object that says more about an event.
+pub type Detail = serde_json::Map<String, serde_json::Value>;
+
+/// Something that happened to a run. A row of `events`, and the JSON object that `hstack mcp` gives.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct EventRecord {
+    /// Counts from 1 in each run.
+    pub event_id: u64,
+    pub run_id: RunId,
+    pub kind: EventKind,
+    pub head_sha: Option<CommitId>,
+    pub from_state: Option<RunState>,
+    pub to_state: Option<RunState>,
+    pub detail: Detail,
+    pub created_at: Timestamp,
+}
+
+impl EventRecord {
+    /// The gate that a `gate_result` event is about, or `None` for any other event.
+    pub fn gate(&self) -> Option<GateName> {
+        if self.kind != EventKind::GateResult {
+            return None;
+        }
+        self.detail.get("gate")?.as_str()?.parse().ok()
+    }
+
+    /// Whether the gate let the run pass. `None` if the event does not say.
+    pub fn passed(&self) -> Option<bool> {
+        self.detail.get("passed")?.as_bool()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn event(kind: EventKind, detail: serde_json::Value) -> EventRecord {
+        EventRecord {
+            event_id: 1,
+            run_id: "run0001".parse().unwrap(),
+            kind,
+            head_sha: Some("b".repeat(40).parse().unwrap()),
+            from_state: None,
+            to_state: None,
+            detail: detail.as_object().unwrap().clone(),
+            created_at: "2026-12-18T10:00:00.000000+00:00".parse().unwrap(),
+        }
+    }
+
+    #[test]
+    fn an_event_knows_its_gate_and_result() {
+        let red = event(
+            EventKind::GateResult,
+            json!({"gate": "head_tier1", "passed": false}),
+        );
+        assert_eq!(
+            (red.gate(), red.passed()),
+            (Some(GateName::HeadTier1), Some(false))
+        );
+        let moved = event(EventKind::Transition, json!({"gate": "head_tier1"}));
+        assert_eq!((moved.gate(), moved.passed()), (None, None));
+        let unknown = event(
+            EventKind::GateResult,
+            json!({"gate": "other", "passed": "yes"}),
+        );
+        assert_eq!((unknown.gate(), unknown.passed()), (None, None));
+    }
+
+    #[test]
+    fn an_event_becomes_the_json_object_of_0_3_1() {
+        let shown = event(
+            EventKind::GateResult,
+            json!({"passed": true, "gate": "diff_gate"}),
+        );
+        assert_eq!(
+            serde_json::to_string(&shown).unwrap(),
+            concat!(
+                r#"{"event_id":1,"run_id":"run0001","kind":"gate_result","#,
+                r#""head_sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","from_state":null,"#,
+                r#""to_state":null,"detail":{"passed":true,"gate":"diff_gate"},"#,
+                r#""created_at":"2026-12-18T10:00:00.000000+00:00"}"#
+            )
+        );
+    }
+
+    #[test]
+    fn an_attempt_runs_until_it_has_an_outcome() {
+        let mut attempt = AttemptRecord {
+            attempt_id: 1,
+            run_id: "run0001".parse().unwrap(),
+            role: AttemptRole::Verifier,
+            driver: DriverName::Agy,
+            vendor: Vendor::Google,
+            model: "gemini-4-neon".to_owned(),
+            effort: EffortLevel::High,
+            head_sha: None,
+            artifact_dir: "/runs/run0001/attempts/verifier-1".to_owned(),
+            started_at: "2026-12-18T10:01:00.000000+00:00".parse().unwrap(),
+            outcome: None,
+        };
+        assert_eq!(
+            (attempt.status(), attempt.verdict()),
+            (AttemptStatus::Running, None)
+        );
+        attempt.outcome = Some(AttemptOutcome {
+            status: EndStatus::Done,
+            verdict: Some(Verdict::Pass),
+            cost_usd: None,
+            duration_s: Some(12.5),
+            finished_at: "2026-12-18T10:02:00.000000+00:00".parse().unwrap(),
+        });
+        assert_eq!(
+            (attempt.status(), attempt.verdict()),
+            (AttemptStatus::Done, Some(Verdict::Pass))
+        );
+    }
+}

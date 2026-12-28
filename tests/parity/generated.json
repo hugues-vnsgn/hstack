@@ -1,0 +1,14 @@
+{
+  "seed": 20261228,
+  "texts": 20000,
+  "cases_sha256": "5dbfec49a67171ade219659ef9bacba28056fb3727362d97b4298e01f1691917",
+  "answers_sha256": "1760a60bb33a169dbf152cff3ebd11ce97666fc1d0069a15350e9fce7105a925",
+  "slowest": {
+    "cases": 62654,
+    "area": "redact_secrets",
+    "id": "redact-secrets-stays-linear-on-many-odd-characters-3",
+    "characters": 199990,
+    "seconds": 0.171,
+    "python": "3.13.18"
+  }
+}

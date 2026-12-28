@@ -16,6 +16,12 @@ run uv run --locked --group dev ruff check factory tests
 run uv run --locked --group dev mypy --strict factory tests
 # One worker per core, at most 6, because several checkouts run this at once on one machine.
 run uv run --locked --group dev pytest tests -n auto --maxprocesses 6 --dist worksteal
+# Two jobs by default, because several checkouts build at once on one machine.
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
+run python3 scripts/check_os_rule.py
+run cargo fmt --all --check
+run cargo clippy --locked --workspace --all-targets -- -D warnings
+run cargo test --locked --workspace --no-fail-fast
 if [ -n "$failed" ]; then
   echo "FAILED:$failed" >&2
   exit 1

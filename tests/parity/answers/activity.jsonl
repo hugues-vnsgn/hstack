@@ -1,0 +1,41 @@
+{"id": "beats-follow-the-tool-calls-of-a-worker", "ok": [null, null]}
+{"id": "beats-follow-the-tool-calls-of-a-worker-2", "ok": [null, "Read src/a.py"]}
+{"id": "beats-follow-the-tool-calls-of-a-worker-3", "ok": [null, "Grep src"]}
+{"id": "beats-follow-the-tool-calls-of-a-worker-4", "ok": [null, "read_file src/a.py"]}
+{"id": "beats-follow-the-tool-calls-of-a-worker-5", "ok": [null, "edit_file src/b.py"]}
+{"id": "the-verifier-beats-but-its-quota-check-does-not", "ok": [null, null]}
+{"id": "the-verifier-beats-but-its-quota-check-does-not-2", "ok": [null, null]}
+{"id": "the-verifier-beats-but-its-quota-check-does-not-3", "ok": [null, null]}
+{"id": "the-verifier-beats-but-its-quota-check-does-not-4", "ok": [null, "list_dir ."]}
+{"id": "an-activity-line-names-only-the-newest-tool-and-its-path", "ok": [null, "run_command"]}
+{"id": "an-activity-line-names-only-the-newest-tool-and-its-path-2", "ok": [null, "read_file"]}
+{"id": "an-activity-line-names-only-the-newest-tool-and-its-path-3", "ok": [null, null]}
+{"id": "an-activity-line-names-only-the-newest-tool-and-its-path-4", "ok": [null, "read_file a.py"]}
+{"id": "an-activity-line-names-only-the-newest-tool-and-its-path-5", "ok": [null, null]}
+{"id": "an-activity-line-names-only-the-newest-tool-and-its-path-6", "ok": [null, null]}
+{"id": "an-activity-line-names-only-the-newest-tool-and-its-path-7", "ok": [null, null]}
+{"id": "an-activity-line-names-only-the-newest-tool-and-its-path-8", "ok": [null, "write_file a\ufffd\ufffd[31m\ufffdb\ufffd.py"]}
+{"id": "an-activity-line-names-only-the-newest-tool-and-its-path-9", "ok": [null, "read_file x\ufffd[REDACTED]"]}
+{"id": "an-activity-line-names-only-the-newest-tool-and-its-path-10", "ok": [null, "read_file d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/"]}
+{"id": "an-activity-line-names-only-the-newest-tool-and-its-path-11", "ok": [null, "read_file xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/[REDACTED"]}
+{"id": "an-activity-line-names-only-the-newest-tool-and-its-path-12", "ok": [null, null]}
+{"id": "an-activity-line-names-only-the-newest-tool-and-its-path-13", "ok": [null, "Write b"]}
+{"id": "edge-nothing", "ok": [null, null]}
+{"id": "edge-claude", "ok": ["Read a.py", "Edit b.py"]}
+{"id": "edge-agy", "ok": ["read_file a.py", "run b"]}
+{"id": "edge-cut-lines", "ok": [null, null, "Read a.py"]}
+{"id": "edge-newest-of-a-chunk", "ok": ["Bash"]}
+{"id": "edge-no-path", "ok": ["Bash"]}
+{"id": "edge-path-order", "ok": ["Read a"]}
+{"id": "edge-path-not-text", "ok": ["Read b"]}
+{"id": "edge-input-not-object", "ok": ["Read"]}
+{"id": "edge-bad-names", "ok": [null, null, "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]}
+{"id": "edge-not-printable", "ok": ["Read a\ufffdb\ufffd[31m\ufffd\ufffd\ufffd\ufffdc\ufffd\ufffd\ufffd"]}
+{"id": "edge-wide-space", "ok": ["Read a\ufffdb c"]}
+{"id": "edge-long-path", "ok": ["Read d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d"]}
+{"id": "edge-secret-path", "ok": ["Read /x/token=[REDACTED]"]}
+{"id": "edge-two-tools", "ok": ["B"]}
+{"id": "edge-not-utf8", "ok": [null, "Read a"]}
+{"id": "edge-wrong-shapes", "ok": [null, null, null, null, null, null, null]}
+{"id": "edge-crlf", "ok": ["Read a"]}
+{"id": "edge-too-deep", "ok": [null, "Read a"]}

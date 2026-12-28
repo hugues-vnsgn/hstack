@@ -1,0 +1,86 @@
+{
+  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":[]},
+  "commits": [
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "parents": [],
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    }
+  ],
+  "forge": {
+    "calls": [
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/no-such-branch:refs/remotes/origin/no-such-branch"
+        ],
+        "program": "git",
+        "token": "forge"
+      }
+    ],
+    "prs": []
+  },
+  "left": {"cache":[],"home":["locks","mirrors","repos"],"runs":[],"tmp":[]},
+  "notes": {
+    "a NUL byte": "hstack: <root>/specs/refused.md:5: NUL byte in frontmatter",
+    "a base branch that is an option": "hstack: <root>/specs/refused.md: base_branch must not start with '-' or contain whitespace or control characters, got '-f'",
+    "a base branch with a space": "hstack: <root>/specs/refused.md: base_branch must not start with '-' or contain whitespace or control characters, got 'a b'",
+    "a command that Tier 1 does not run": "hstack: spec <root>/specs/refused.md lists allowed_failing_base_commands not in widgets tier1_commands: 'make all'",
+    "a command that is no shell text": "hstack: <root>/specs/refused.md:6: unexpected text after the closing quote or list item",
+    "a command with a secret that Tier 1 does not run": "hstack: spec <root>/specs/refused.md lists allowed_failing_base_commands not in widgets tier1_commands: \"make '--token=[REDACTED]'\"",
+    "a hidden set two times": "hstack: <root>/specs/refused.md: holdouts names a duplicate set",
+    "a hidden set with a bad name": "hstack: <root>/specs/refused.md: holdouts must be a lowercase slug, got 'A'",
+    "a key two times": "hstack: <root>/specs/refused.md:5: duplicate frontmatter key 'title'",
+    "a line that is no key": "hstack: <root>/specs/refused.md:5: unsupported frontmatter line 'just text'",
+    "a list in a list": "hstack: <root>/specs/refused.md:5: malformed list near '[b]]'",
+    "a list that does not end": "hstack: <root>/specs/refused.md:5: malformed list near ''",
+    "a list that is a text": "hstack: <root>/specs/refused.md:5: holdouts must be a list",
+    "a list with a gap": "hstack: <root>/specs/refused.md:5: empty list item",
+    "a private path in the title": "hstack: <root>/specs/refused.md: title holds a private path, and hStack would publish it: 'Move [path]'. Name a path inside the repo instead, or move the detail below the first paragraph",
+    "a protected path outside": "hstack: <root>/specs/refused.md: allowed_protected_paths must be a repository-relative path, got '../x'",
+    "a quote at the end": "hstack: <root>/specs/refused.md:5: unbalanced quotes",
+    "a repo that is no slug": "hstack: <root>/specs/refused.md: repo must be a lowercase slug, got '../widgets'",
+    "a repo without a config": "hstack: <home>/repos/gadgets.toml: cannot read repo config: <detail>",
+    "a source that is no issue": "hstack: <root>/specs/refused.md: source: 'https://a.example/1' is not a https://github.com/<owner>/<repo>/issues/<n> URL",
+    "an empty file": "hstack: <root>/specs/refused.md: spec must start with a '---' frontmatter line",
+    "an empty value": "hstack: <root>/specs/refused.md:5: base_branch must not be empty",
+    "an id that is no slug": "hstack: <root>/specs/refused.md: id must be a lowercase slug, got 'WI 1'",
+    "an unknown base branch": "hstack: git -c credential.helper= -c credential.https://github.com.helper=!f() { test \"$1\" = get || exit 0; printf 'username=x-access-token\\npassword=%s\\n' \"$GH_TOKEN\"; }; f --git-dir=<home>/mirrors/widgets.git fetch -q --no-tags -- https://github.com/acme/widgets.git +refs/heads/no-such-branch:refs/remotes/origin/no-such-branch failed with exit 128: fatal: couldn't find remote ref refs/heads/no-such-branch",
+    "an unknown escape": "hstack: <root>/specs/refused.md:5: unsupported escape '\\\\q'",
+    "an unknown hidden set": "hstack: holdout set 'greets' at <home>/holdouts/widgets/greets: cannot read: No such file or directory",
+    "an unknown key": "hstack: <root>/specs/refused.md:5: unknown frontmatter key 'priority'",
+    "front matter that does not end": "hstack: <root>/specs/refused.md: frontmatter is not closed with '---'",
+    "no UTF-8": "hstack: <root>/specs/refused.md: spec is not UTF-8: <detail>",
+    "no body": "hstack: <root>/specs/refused.md: spec body is empty",
+    "no file": "hstack: specs/missing.md: cannot read spec: <detail>",
+    "no front matter": "hstack: <root>/specs/refused.md: spec must start with a '---' frontmatter line",
+    "no title": "hstack: <root>/specs/refused.md: missing frontmatter key(s) title",
+    "quotes that do not end": "hstack: <root>/specs/refused.md:5: unbalanced quotes",
+    "text after a list": "hstack: <root>/specs/refused.md:5: unexpected text after the closing ']'",
+    "text after a quote": "hstack: <root>/specs/refused.md:5: unexpected text after the closing quote or list item",
+    "two values in one item": "hstack: <root>/specs/refused.md:6: unexpected text after the closing quote or list item"
+  },
+  "runs": [],
+  "steps": []
+}

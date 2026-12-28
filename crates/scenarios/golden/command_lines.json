@@ -1,0 +1,111 @@
+{
+  "branches": {"github":["refs/heads/main <commit-2>"],"mirror":null},
+  "commits": [
+    null,
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "parents": [],
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    }
+  ],
+  "forge": {"calls":[],"prs":[]},
+  "left": {"cache":[],"home":["repos"],"runs":[],"tmp":[]},
+  "notes": {},
+  "runs": [],
+  "steps": [
+    {"args":[],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["deploy"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["run"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["run","a.md","b.md"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["status","a","b"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["status","--watch","some-run"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["status","--watch","--json"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["status","-x"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["status","-bad"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["status","../x"],"exit":2,"stderr":"<usage>","stdout":""},
+    {
+      "args": ["status","xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"],
+      "exit": 2,
+      "stderr": "<usage>",
+      "stdout": ""
+    },
+    {"args":["publish","some-run"],"exit":2,"stderr":"<usage>","stdout":""},
+    {
+      "args": ["publish","some-run","--sha","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+      "exit": 2,
+      "stderr": "<usage>",
+      "stdout": ""
+    },
+    {"args":["publish","some-run","--sha","HEAD"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["merge","some-run"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["merge","some-run","--sha",""],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["resume"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["close","some-run"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["close","some-run","--reason"," "],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["close","some-run","--reason",["a","b"]],"exit":2,"stderr":"<usage>","stdout":""},
+    {
+      "args": ["override-verifier","some-run","--sha","<commit-1>"],
+      "exit": 2,
+      "stderr": "<usage>",
+      "stdout": ""
+    },
+    {
+      "args": ["override-verifier","some-run","--reason","read it"],
+      "exit": 2,
+      "stderr": "<usage>",
+      "stdout": ""
+    },
+    {"args":["ingest"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["ingest","gitlab","widgets","1"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["ingest","gh","widgets"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["ingest","gh","widgets","0"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["ingest","gh","widgets","#7"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["ingest","gh","Widgets","7"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["doctor","--repo","Widgets"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["check-holdout","widgets"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["check-holdout","widgets","../greets"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["mcp","extra"],"exit":2,"stderr":"<usage>","stdout":""},
+    {"args":["status","--home"],"exit":2,"stderr":"<usage>","stdout":""},
+    {
+      "args": ["status","some-run"],
+      "exit": 1,
+      "stderr": "hstack: no run some-run in <home>/ledger.db",
+      "stdout": ""
+    },
+    {
+      "args": ["publish","some-run","--sha","<commit-1>"],
+      "exit": 1,
+      "stderr": "hstack: no run some-run in <home>/ledger.db",
+      "stdout": ""
+    },
+    {
+      "args": ["merge","some-run","--sha","<commit-1>"],
+      "exit": 1,
+      "stderr": "hstack: no run some-run in <home>/ledger.db",
+      "stdout": ""
+    },
+    {
+      "args": ["close","some-run","--reason","not needed"],
+      "exit": 1,
+      "stderr": "hstack: no run some-run in <home>/ledger.db",
+      "stdout": ""
+    },
+    {
+      "args": ["override-verifier","some-run","--sha","<commit-1>","--reason","read it"],
+      "exit": 1,
+      "stderr": "hstack: no run some-run in <home>/ledger.db",
+      "stdout": ""
+    }
+  ]
+}

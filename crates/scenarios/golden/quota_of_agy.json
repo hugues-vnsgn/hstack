@@ -1,0 +1,801 @@
+{
+  "board": {
+    "all": {
+      "args": ["status","--json"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": {
+        "events_cursor": 15,
+        "generated_at": "<time>",
+        "runs": [
+          {
+            "attempt": {
+              "age_s": null,
+              "attempt_id": 4,
+              "driver": "agy",
+              "effort": "high",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "done"
+            },
+            "next": "hstack publish <run-1> --sha <commit-2>",
+            "pr_url": null,
+            "repo_busy": false,
+            "repo_id": "widgets",
+            "review": "cross-vendor",
+            "run_id": "<run-1>",
+            "state": "VERIFIED",
+            "work_item_id": "wi-1"
+          }
+        ]
+      }
+    },
+    "each": [
+      {
+        "args": ["status","<run-1>","--json"],
+        "exit": 0,
+        "stderr": "",
+        "stdout": {
+          "attempts": [
+            {
+              "age_s": null,
+              "attempt_id": 1,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": null,
+              "heartbeat_at": null,
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "blocked",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": null,
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "blocked",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 3,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "done",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 4,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "done",
+              "verdict": "PASS"
+            }
+          ],
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": null,
+          "branch_name": "hstack/wi-1-<run-1:8>",
+          "fix_rounds_used": 0,
+          "head_sha": "<commit-2>",
+          "next": "hstack publish <run-1> --sha <commit-2>",
+          "override_sha": null,
+          "pending_action": null,
+          "pr_draft_title": "Greet the whole world",
+          "pr_url": null,
+          "repo_busy": false,
+          "repo_id": "widgets",
+          "review": "cross-vendor",
+          "run_id": "<run-1>",
+          "state": "VERIFIED",
+          "work_item_id": "wi-1"
+        }
+      }
+    ]
+  },
+  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":["refs/heads/hstack/wi-1-<run-1:8> <commit-2>"]},
+  "commits": [
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "parents": [],
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    },
+    {
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "changes": ["M\tsrc/app.txt"],
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Greet the whole world","","hStack run <run-1>, work item wi-1, round 1."],
+      "parents": ["<commit-1>"],
+      "tree": "1ef4122bd425e46a47cc805e0421333a9dc467bd"
+    },
+    {
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "changes": ["M\tsrc/app.txt"],
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Unfinished edits","","hStack run <run-1>, work item wi-1, round 1."],
+      "parents": ["<commit-1>"],
+      "tree": "1ef4122bd425e46a47cc805e0421333a9dc467bd"
+    }
+  ],
+  "forge": {
+    "calls": [
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      }
+    ],
+    "prs": []
+  },
+  "left": {
+    "cache": [".promote.lock","<cache>","_npm-cache"],
+    "home": ["deps-cache","ledger.db","locks","mirrors","repos","runs","work"],
+    "runs": ["<run-1>"],
+    "tmp": []
+  },
+  "notes": {},
+  "runs": [
+    {
+      "attempts": [
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "attempt_id": 1,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": null,
+          "heartbeat_at": null,
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": null,
+          "role": "builder",
+          "started_at": "<time>",
+          "status": "blocked",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-2",
+          "attempt_id": 2,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": null,
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "started_at": "<time>",
+          "status": "blocked",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-3",
+          "attempt_id": 3,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "started_at": "<time>",
+          "status": "done",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
+          "attempt_id": 4,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": "<number>",
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "done",
+          "vendor": "google",
+          "verdict": "PASS"
+        }
+      ],
+      "clone": {"edits":[],"head":"<commit-2>"},
+      "events": [
+        {
+          "detail": {},
+          "event_id": 1,
+          "from_state": "INTAKE",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "BASELINE_CHECKING"
+        },
+        {
+          "detail": {},
+          "event_id": 2,
+          "from_state": "BASELINE_CHECKING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {
+            "denials": [],
+            "reason": "builder blocked: agy quota exhausted: weekly at 0%, resets soon",
+            "status": "blocked"
+          },
+          "event_id": 3,
+          "from_state": "EXECUTING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "BLOCKED_BUILDER_QUOTA"
+        },
+        {
+          "detail": {"resumed":true},
+          "event_id": 4,
+          "from_state": "BLOCKED_BUILDER_QUOTA",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {
+            "commit": "<commit-3>",
+            "gate": "unfinished_work",
+            "passed": true,
+            "summary": "saved 1 file of the stopped builder"
+          },
+          "event_id": 5,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "denials": [],
+            "reason": "builder blocked: agy quota: RESOURCE_EXHAUSTED: quota exceeded",
+            "status": "blocked"
+          },
+          "event_id": 6,
+          "from_state": "EXECUTING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "BLOCKED_BUILDER_QUOTA"
+        },
+        {
+          "detail": {"resumed":true},
+          "event_id": 7,
+          "from_state": "BLOCKED_BUILDER_QUOTA",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {
+            "gate": "unfinished_work",
+            "passed": true,
+            "summary": "brought back 1 file of a stopped builder"
+          },
+          "event_id": 8,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 9,
+          "from_state": "EXECUTING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "DIFF_GATE"
+        },
+        {
+          "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+          "event_id": 10,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 11,
+          "from_state": "DIFF_GATE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER1_CHECKING"
+        },
+        {
+          "detail": {
+            "gate": "head_tier1",
+            "passed": true,
+            "summary": [
+              "Tier 1 PASS",
+              "- `widget check`: exit 0 in <seconds>",
+              "- `widget lint`: exit 0 in <seconds>"
+            ]
+          },
+          "event_id": 12,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 13,
+          "from_state": "TIER1_CHECKING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": [],
+            "findings": [],
+            "gate": "tier3",
+            "passed": true,
+            "reason": "agy verdict PASS",
+            "status": "done",
+            "unchecked": [],
+            "verdict": "PASS"
+          },
+          "event_id": 14,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"verdict":"PASS"},
+          "event_id": 15,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "VERIFIED"
+        }
+      ],
+      "files": {
+        "attempts/builder-1/brief.md": [
+          "# Greet the whole world",
+          "",
+          "Work item `wi-1` in repo `widgets`, based on `main`.",
+          "",
+          "## Spec",
+          "",
+          "## Problem",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## Acceptance Criteria",
+          "",
+          "- [ ] src/app.txt says hello world.",
+          "",
+          "## Rules",
+          "",
+          "- You have no shell. Use only built-in file read, edit, write, directory listing and search tools inside this checkout; never run shell commands.",
+          "- Do not commit, push or touch `.git/`. The Control Plane commits your edits.",
+          "- Do not change lockfiles, protected paths, existing files under `tests/` or `package.json` scripts. The Diff Gate rejects such a diff before any check runs.",
+          "- Protected paths this work item may change: none.",
+          "- New test files are welcome. Leave only the edits the spec needs.",
+          "- Later work items add fields and columns, and they cannot change your...#4c5ca5eeee5991e8"
+        ],
+        "attempts/builder-1/quota.json": {"check":"exhausted","reason":"weekly at 0%, resets soon"},
+        "attempts/builder-1/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "budget_exceeded": false,
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "login_refused": false,
+          "quota_exhausted": true,
+          "reason": "agy quota exhausted: weekly at 0%, resets soon",
+          "session_id": null,
+          "status": "blocked",
+          "turns": null
+        },
+        "attempts/builder-1/worker.sb": "<cage>",
+        "attempts/builder-2/brief.md": "<same as attempts/builder-1/brief.md of <run-1>>",
+        "attempts/builder-2/quota.json": {"check":"ok","reason":""},
+        "attempts/builder-2/raw.json": [],
+        "attempts/builder-2/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-2",
+          "budget_exceeded": false,
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "login_refused": false,
+          "quota_exhausted": true,
+          "reason": "agy quota: RESOURCE_EXHAUSTED: quota exceeded",
+          "session_id": null,
+          "status": "blocked",
+          "turns": null
+        },
+        "attempts/builder-2/stderr.txt": "RESOURCE_EXHAUSTED: quota exceeded",
+        "attempts/builder-2/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "claude-opus-5-6-high",
+            "--mode",
+            "accept-edits",
+            "--settings",
+            "{\"permissions\":{\"deny\":[\"command(*)\"]}}",
+            "--disable-slash-commands",
+            "--output-format",
+            "stream-json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<home>/work/<run-1>",
+          "cwd_entries": [
+            ".git",
+            ".gitignore",
+            "README.md",
+            "config",
+            "package-lock.json",
+            "package.json",
+            "src",
+            "tests"
+          ],
+          "env": "<json>#5f87b2576b7b2162",
+          "stdin": ""
+        },
+        "attempts/builder-2/worker.sb": "<cage>",
+        "attempts/builder-3/brief.md": [
+          "# Greet the whole world",
+          "",
+          "Work item `wi-1` in repo `widgets`, based on `main`.",
+          "",
+          "## Spec",
+          "",
+          "## Problem",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## Acceptance Criteria",
+          "",
+          "- [ ] src/app.txt says hello world.",
+          "",
+          "## Rules",
+          "",
+          "- You have no shell. Use only built-in file read, edit, write, directory listing and search tools inside this checkout; never run shell commands.",
+          "- Do not commit, push or touch `.git/`. The Control Plane commits your edits.",
+          "- Do not change lockfiles, protected paths, existing files under `tests/` or `package.json` scripts. The Diff Gate rejects such a diff before any check runs.",
+          "- Protected paths this work item may change: none.",
+          "- New test files are welcome. Leave only the edits the spec needs.",
+          "- Later work items add fields and columns, and they cannot change your...#4c5ca5eeee5991e8",
+          "",
+          "## Unfinished edits",
+          "",
+          "An earlier attempt at this work was cut off, and its edits are in this...#b881bb2300370daf",
+          "",
+          "- `src/app.txt`"
+        ],
+        "attempts/builder-3/quota.json": {"check":"unreadable","reason":"agy usage exited 1"},
+        "attempts/builder-3/raw.json": {
+          "conversation_id": "agy-session",
+          "event": "result",
+          "result": {"denied_actions":[],"num_turns":3,"status":"SUCCESS"}
+        },
+        "attempts/builder-3/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-3",
+          "budget_exceeded": false,
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "login_refused": false,
+          "quota_exhausted": false,
+          "reason": "agy finished",
+          "session_id": "agy-session",
+          "status": "done",
+          "turns": 3
+        },
+        "attempts/builder-3/stderr.txt": "",
+        "attempts/builder-3/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "claude-opus-5-6-high",
+            "--mode",
+            "accept-edits",
+            "--settings",
+            "{\"permissions\":{\"deny\":[\"command(*)\"]}}",
+            "--disable-slash-commands",
+            "--output-format",
+            "stream-json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<home>/work/<run-1>",
+          "cwd_entries": [
+            ".git",
+            ".gitignore",
+            "README.md",
+            "config",
+            "package-lock.json",
+            "package.json",
+            "src",
+            "tests"
+          ],
+          "env": "<json>#5925915b4a798e36",
+          "stdin": ""
+        },
+        "attempts/builder-3/worker.sb": "<cage>",
+        "attempts/verifier-1/brief.md": [
+          "# Tier-3 review of commit <commit-2>",
+          "",
+          "You are the cross-vendor reviewer. Judge whether the diff below, at this commit only, meets the spec. Do not run commands, edit files or call tools.",
+          "",
+          "Answer with JSON only: {\"verdict\": \"PASS\" or \"FAIL\", \"findings\": [{\"se...#2c4f4713c37937e2",
+          "Return FAIL with at least one blocking finding when the diff misses th...#42ba886a0bd8aca4",
+          "Go through the rules of the spec. Two rules that contradict each other are a blocking finding that names both.",
+          "When you cannot decide a rule from what you can read, for example beca...#2950db038fad8604",
+          "`concerns` is `secrets` for passwords, tokens and keys, `permissions` ...#357bbeb96744cfc3",
+          "List only a rule that this diff could break, and no rule that a passing Tier 1 test already decides. An empty `unchecked` list is the normal answer.",
+          "",
+          "## Spec: Greet the whole world",
+          "",
+          "## Problem",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## Acceptance Criteria",
+          "",
+          "- [ ] src/app.txt says hello world.",
+          "",
+          "## Tier 1 summary",
+          "",
+          "```text",
+          "Tier 1 PASS",
+          "- `widget check`: exit 0 in <seconds>",
+          "- `widget lint`: exit 0 in <seconds>",
+          "```",
+          "",
+          "## Diff at <commit-2>",
+          "",
+          "```diff",
+          "diff --git a/src/app.txt b/src/app.txt",
+          "index ce01362..3b18e51 100644",
+          "--- a/src/app.txt",
+          "+++ b/src/app.txt",
+          "@@ -1 +1 @@",
+          "-hello",
+          "+hello world",
+          "```"
+        ],
+        "attempts/verifier-1/quota.json": {"check":"ok","reason":""},
+        "attempts/verifier-1/raw.json": [
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {"findings":[],"unchecked":[],"verdict":"PASS"}
+            }
+          }
+        ],
+        "attempts/verifier-1/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "agy verdict PASS",
+          "session_id": "agy-session",
+          "status": "done",
+          "unchecked": [],
+          "verdict": "PASS"
+        },
+        "attempts/verifier-1/stderr.txt": "",
+        "attempts/verifier-1/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "gemini-4-neon-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-1>/attempts/verifier-1/verdict.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": "<json>#8137ace43b5c589a",
+          "stdin": ""
+        },
+        "attempts/verifier-1/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-1/worker.sb": "<cage>",
+        "pr-draft.json": {
+          "body": [
+            "## Why",
+            "",
+            "The greeting in src/app.txt is too short.",
+            "Users expect the whole world to be greeted.",
+            "",
+            "## What changed",
+            "",
+            "hStack run `<run-1>` committed `<commit-2>` on `hstack/wi-1-<run-1:8>` from `<commit-1>` after 0 fix rounds.",
+            "",
+            "## Scope",
+            "",
+            "Work item `wi-1` in `widgets`, against `main`.",
+            "",
+            "## Verification",
+            "",
+            "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-2>`.",
+            "- Tier 3 cross-vendor review (google): PASS at `<commit-2>`, 0 findings."
+          ],
+          "title": "Greet the whole world"
+        }
+      },
+      "record": [
+        {
+          "allow_same_vendor_verifier": 0,
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": null,
+          "branch_name": "hstack/wi-1-<run-1:8>",
+          "builder_vendor": "anthropic",
+          "clone_path": "<home>/work/<run-1>",
+          "fix_rounds_used": 0,
+          "head_sha": "<commit-2>",
+          "override_sha": null,
+          "pending_action": null,
+          "pr_number": null,
+          "pr_url": null,
+          "repo_id": "widgets",
+          "spec_path": "<root>/specs/wi-1.md",
+          "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
+          "state": "VERIFIED",
+          "updated_at": "<time>",
+          "verifier_vendor": "google",
+          "work_item_id": "wi-1"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_BUILDER_QUOTA",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    -",
+        "fix rounds  0",
+        "blocker     builder blocked: agy quota exhausted: weekly at 0%, resets soon",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high blocked at None",
+        "next        hstack resume <run-1>"
+      ]
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_BUILDER_QUOTA",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    -",
+        "fix rounds  0",
+        "blocker     builder blocked: agy quota: RESOURCE_EXHAUSTED: quota exceeded",
+        "unfinished  saved 1 file of the stopped builder",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high blocked at None",
+        "   2 builder  claude-opus-5-6 high blocked at None",
+        "next        hstack resume <run-1>"
+      ]
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       VERIFIED",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "unfinished  brought back 1 file of a stopped builder",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high blocked at None",
+        "   2 builder  claude-opus-5-6 high blocked at None",
+        "   3 builder  claude-opus-5-6 high done at <commit-2>",
+        "   4 verifier gemini-4-neon high done PASS at <commit-2>",
+        "pr draft    Greet the whole world",
+        "next        hstack publish <run-1> --sha <commit-2>"
+      ]
+    }
+  ]
+}

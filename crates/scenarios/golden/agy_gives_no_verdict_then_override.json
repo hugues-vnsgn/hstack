@@ -1,0 +1,2588 @@
+{
+  "board": {
+    "all": {
+      "args": ["status","--json"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": {"events_cursor":58,"generated_at":"<time>","runs":[]}
+    },
+    "each": [
+      {
+        "args": ["status","<run-1>","--json"],
+        "exit": 0,
+        "stderr": "",
+        "stdout": {
+          "attempts": [
+            {
+              "age_s": null,
+              "attempt_id": 1,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "done",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "failed",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 3,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "failed",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 4,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "failed",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 5,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "failed",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 6,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "denied",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 7,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "denied",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 8,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "failed",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 9,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "blocked",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 10,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": null,
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "blocked",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 11,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "failed",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 12,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "failed",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 13,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "failed",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 14,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "failed",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 15,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "failed",
+              "verdict": null
+            }
+          ],
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": null,
+          "branch_name": "hstack/wi-1-<run-1:8>",
+          "fix_rounds_used": 0,
+          "head_sha": "<commit-2>",
+          "next": null,
+          "override_sha": "<commit-2>",
+          "pending_action": null,
+          "pr_draft_title": null,
+          "pr_url": "https://github.com/acme/widgets/pull/42",
+          "repo_busy": false,
+          "repo_id": "widgets",
+          "review": "cross-vendor",
+          "run_id": "<run-1>",
+          "state": "MERGED",
+          "work_item_id": "wi-1"
+        }
+      }
+    ]
+  },
+  "branches": {
+    "github": ["refs/heads/hstack/wi-1-<run-1:8> <commit-2>","refs/heads/main <commit-1>"],
+    "mirror": ["refs/heads/hstack/wi-1-<run-1:8> <commit-2>"]
+  },
+  "commits": [
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "parents": [],
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    },
+    {
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "changes": ["M\tsrc/app.txt"],
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Greet the whole world","","hStack run <run-1>, work item wi-1, round 1."],
+      "parents": ["<commit-1>"],
+      "tree": "1ef4122bd425e46a47cc805e0421333a9dc467bd"
+    }
+  ],
+  "forge": {
+    "calls": [
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "push",
+          "--porcelain",
+          "--no-verify",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "<commit-2>:refs/heads/hstack/wi-1-<run-1:8>"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": [
+          "pr",
+          "create",
+          "--repo=acme/widgets",
+          "--base=main",
+          "--head=hstack/wi-1-<run-1:8>",
+          "--title=Greet the whole world",
+          "--body-file=<tmp>/..."
+        ],
+        "body": [
+          "## Why",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## What changed",
+          "",
+          "hStack run `<run-1>` committed `<commit-2>` on `hstack/wi-1-<run-1:8>` from `<commit-1>` after 0 fix rounds.",
+          "",
+          "## Scope",
+          "",
+          "Work item `wi-1` in `widgets`, against `main`.",
+          "",
+          "## Verification",
+          "",
+          "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-2>`.",
+          "- Tier 3 cross-vendor review bypassed by human override at `<commit-2>`: I read the framework with [REDACTED]: it logs no path.",
+          "  - unchecked [secrets] Never log the token. (the framework is not here)"
+        ],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["pr","view","42","--repo=acme/widgets","--json=number,url,state,headRefOid"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["pr","checks","42","--repo=acme/widgets","--json=name,bucket"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["pr","merge","42","--repo=acme/widgets","--squash","--match-head-commit=<commit-2>"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      }
+    ],
+    "prs": [
+      {
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "number": 42,
+        "state": "MERGED",
+        "url": "https://github.com/acme/widgets/pull/42"
+      }
+    ]
+  },
+  "left": {
+    "cache": [".promote.lock","<cache>","_npm-cache"],
+    "home": ["deps-cache","ledger.db","locks","mirrors","repos","runs","work"],
+    "runs": ["<run-1>"],
+    "tmp": []
+  },
+  "notes": {},
+  "runs": [
+    {
+      "attempts": [
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "attempt_id": 1,
+          "cost_usd": 0.25,
+          "driver": "claude",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "started_at": "<time>",
+          "status": "done",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
+          "attempt_id": 2,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": "<number>",
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "failed",
+          "vendor": "google",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-2",
+          "attempt_id": 3,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": "<number>",
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "failed",
+          "vendor": "google",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-3",
+          "attempt_id": 4,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": "<number>",
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "failed",
+          "vendor": "google",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-4",
+          "attempt_id": 5,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": "<number>",
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "failed",
+          "vendor": "google",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-5",
+          "attempt_id": 6,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": "<number>",
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "denied",
+          "vendor": "google",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-6",
+          "attempt_id": 7,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": "<number>",
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "denied",
+          "vendor": "google",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-7",
+          "attempt_id": 8,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": "<number>",
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "failed",
+          "vendor": "google",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-8",
+          "attempt_id": 9,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": "<number>",
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "blocked",
+          "vendor": "google",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-9",
+          "attempt_id": 10,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": null,
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": null,
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "blocked",
+          "vendor": "google",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-10",
+          "attempt_id": 11,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": "<number>",
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "failed",
+          "vendor": "google",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-11",
+          "attempt_id": 12,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": "<number>",
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "failed",
+          "vendor": "google",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-12",
+          "attempt_id": 13,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": "<number>",
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "failed",
+          "vendor": "google",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-13",
+          "attempt_id": 14,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": "<number>",
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "failed",
+          "vendor": "google",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-14",
+          "attempt_id": 15,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-2>",
+          "heartbeat_at": "<time>",
+          "last_activity": null,
+          "model": "gemini-4-neon",
+          "pid": "<number>",
+          "role": "verifier",
+          "started_at": "<time>",
+          "status": "failed",
+          "vendor": "google",
+          "verdict": null
+        }
+      ],
+      "clone": {"edits":[],"head":"<commit-2>"},
+      "events": [
+        {
+          "detail": {},
+          "event_id": 1,
+          "from_state": "INTAKE",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "BASELINE_CHECKING"
+        },
+        {
+          "detail": {},
+          "event_id": 2,
+          "from_state": "BASELINE_CHECKING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 3,
+          "from_state": "EXECUTING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "DIFF_GATE"
+        },
+        {
+          "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+          "event_id": 4,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 5,
+          "from_state": "DIFF_GATE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER1_CHECKING"
+        },
+        {
+          "detail": {
+            "gate": "head_tier1",
+            "passed": true,
+            "summary": [
+              "Tier 1 PASS",
+              "- `widget check`: exit 0 in <seconds>",
+              "- `widget lint`: exit 0 in <seconds>"
+            ]
+          },
+          "event_id": 6,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 7,
+          "from_state": "TIER1_CHECKING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": [],
+            "findings": [],
+            "gate": "tier3",
+            "passed": false,
+            "reason": "agy exited 1: connection reset",
+            "status": "failed",
+            "unchecked": [],
+            "verdict": null
+          },
+          "event_id": 8,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"reason":"verifier failed: agy exited 1: connection reset"},
+          "event_id": 9,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
+        },
+        {
+          "detail": {"resumed":true},
+          "event_id": 10,
+          "from_state": "BLOCKED_VERIFIER_UNAVAILABLE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": [],
+            "findings": [],
+            "gate": "tier3",
+            "passed": false,
+            "reason": "agy stream ended without a result event",
+            "status": "failed",
+            "unchecked": [],
+            "verdict": null
+          },
+          "event_id": 11,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"reason":"verifier failed: agy stream ended without a result event"},
+          "event_id": 12,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
+        },
+        {
+          "detail": {"resumed":true},
+          "event_id": 13,
+          "from_state": "BLOCKED_VERIFIER_UNAVAILABLE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": [],
+            "findings": [],
+            "gate": "tier3",
+            "passed": false,
+            "reason": "agy did not activate plan mode",
+            "status": "failed",
+            "unchecked": [],
+            "verdict": null
+          },
+          "event_id": 14,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"reason":"verifier failed: agy did not activate plan mode"},
+          "event_id": 15,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
+        },
+        {
+          "detail": {"resumed":true},
+          "event_id": 16,
+          "from_state": "BLOCKED_VERIFIER_UNAVAILABLE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": [],
+            "findings": [],
+            "gate": "tier3",
+            "passed": false,
+            "reason": "agy reported status 'ERROR'",
+            "status": "failed",
+            "unchecked": [],
+            "verdict": null
+          },
+          "event_id": 17,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"reason":"verifier failed: agy reported status 'ERROR'"},
+          "event_id": 18,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
+        },
+        {
+          "detail": {"resumed":true},
+          "event_id": 19,
+          "from_state": "BLOCKED_VERIFIER_UNAVAILABLE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": ["command"],
+            "findings": [],
+            "gate": "tier3",
+            "passed": false,
+            "reason": "agy plan mode denied: command",
+            "status": "denied",
+            "unchecked": [],
+            "verdict": null
+          },
+          "event_id": 20,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"reason":"verifier denied: agy plan mode denied: command"},
+          "event_id": 21,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
+        },
+        {
+          "detail": {"resumed":true},
+          "event_id": 22,
+          "from_state": "BLOCKED_VERIFIER_UNAVAILABLE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": ["stderr: auto-denied"],
+            "findings": [],
+            "gate": "tier3",
+            "passed": false,
+            "reason": "agy plan mode denied: stderr: auto-denied",
+            "status": "denied",
+            "unchecked": [],
+            "verdict": null
+          },
+          "event_id": 23,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"reason":"verifier denied: agy plan mode denied: stderr: auto-denied"},
+          "event_id": 24,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
+        },
+        {
+          "detail": {"resumed":true},
+          "event_id": 25,
+          "from_state": "BLOCKED_VERIFIER_UNAVAILABLE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": [],
+            "findings": [],
+            "gate": "tier3",
+            "passed": false,
+            "reason": "agy did not activate plan mode",
+            "status": "failed",
+            "unchecked": [],
+            "verdict": null
+          },
+          "event_id": 26,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"reason":"verifier failed: agy did not activate plan mode"},
+          "event_id": 27,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
+        },
+        {
+          "detail": {"resumed":true},
+          "event_id": 28,
+          "from_state": "BLOCKED_VERIFIER_UNAVAILABLE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": [],
+            "findings": [],
+            "gate": "tier3",
+            "passed": false,
+            "reason": "agy quota: Too many requests SUCCESS",
+            "status": "blocked",
+            "unchecked": [],
+            "verdict": null
+          },
+          "event_id": 29,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"reason":"verifier blocked: agy quota: Too many requests SUCCESS"},
+          "event_id": 30,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
+        },
+        {
+          "detail": {"resumed":true},
+          "event_id": 31,
+          "from_state": "BLOCKED_VERIFIER_UNAVAILABLE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": [],
+            "findings": [],
+            "gate": "tier3",
+            "passed": false,
+            "reason": "agy quota exhausted: weekly at 0%, resets soon",
+            "status": "blocked",
+            "unchecked": [],
+            "verdict": null
+          },
+          "event_id": 32,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"reason":"verifier blocked: agy quota exhausted: weekly at 0%, resets soon"},
+          "event_id": 33,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
+        },
+        {
+          "detail": {"resumed":true},
+          "event_id": 34,
+          "from_state": "BLOCKED_VERIFIER_UNAVAILABLE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": [],
+            "findings": [],
+            "gate": "tier3",
+            "passed": false,
+            "reason": "malformed verdict: verdict 'MAYBE' is not PASS or FAIL",
+            "status": "failed",
+            "unchecked": [],
+            "verdict": null
+          },
+          "event_id": 35,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"reason":"verifier failed: malformed verdict: verdict 'MAYBE' is not PASS or FAIL"},
+          "event_id": 36,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
+        },
+        {
+          "detail": {"resumed":true},
+          "event_id": 37,
+          "from_state": "BLOCKED_VERIFIER_UNAVAILABLE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": [],
+            "findings": [],
+            "gate": "tier3",
+            "passed": false,
+            "reason": "malformed verdict: structured_output keys are ['confidence', 'findings', 'unchecked', 'verdict'], not verdict, findings and unchecked",
+            "status": "failed",
+            "unchecked": [],
+            "verdict": null
+          },
+          "event_id": 38,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "reason": "verifier failed: malformed verdict: structured_output keys are ['confidence', 'findings', 'unchecked', 'verdict'], not verdict, findings and unchecked"
+          },
+          "event_id": 39,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
+        },
+        {
+          "detail": {"resumed":true},
+          "event_id": 40,
+          "from_state": "BLOCKED_VERIFIER_UNAVAILABLE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": [],
+            "findings": [],
+            "gate": "tier3",
+            "passed": false,
+            "reason": "malformed verdict: verdict PASS contradicts a blocking finding",
+            "status": "failed",
+            "unchecked": [],
+            "verdict": null
+          },
+          "event_id": 41,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "reason": "verifier failed: malformed verdict: verdict PASS contradicts a blocking finding"
+          },
+          "event_id": 42,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
+        },
+        {
+          "detail": {"resumed":true},
+          "event_id": 43,
+          "from_state": "BLOCKED_VERIFIER_UNAVAILABLE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": [],
+            "findings": [],
+            "gate": "tier3",
+            "passed": false,
+            "reason": "unexpected verifier write in clean review cwd: left-over.txt",
+            "status": "failed",
+            "unchecked": [],
+            "verdict": null
+          },
+          "event_id": 44,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"reason":"verifier failed: unexpected verifier write in clean review cwd: left-over.txt"},
+          "event_id": 45,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
+        },
+        {
+          "detail": {"resumed":true},
+          "event_id": 46,
+          "from_state": "BLOCKED_VERIFIER_UNAVAILABLE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
+        },
+        {
+          "detail": {
+            "denials": [],
+            "findings": [],
+            "gate": "tier3",
+            "passed": false,
+            "reason": "verifier returned PASS but could not check: [secrets] Never log the token. (the framework is not here)",
+            "status": "failed",
+            "unchecked": [
+              {
+                "concerns": "secrets",
+                "reason": "the framework is not here",
+                "rule": "Never log the token."
+              }
+            ],
+            "verdict": null
+          },
+          "event_id": 47,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "reason": "verifier failed: verifier returned PASS but could not check: [secrets] Never log the token. (the framework is not here)"
+          },
+          "event_id": 48,
+          "from_state": "TIER3_REVIEWING",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
+        },
+        {
+          "detail": {"reason":"I read the framework with [REDACTED]: it logs no path"},
+          "event_id": 49,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "override",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "override_sha": "<commit-2>",
+            "reason": "I read the framework with [REDACTED]: it logs no path"
+          },
+          "event_id": 50,
+          "from_state": "BLOCKED_VERIFIER_UNAVAILABLE",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "VERIFIED"
+        },
+        {
+          "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
+          "event_id": 51,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_intent",
+          "to_state": null
+        },
+        {
+          "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
+          "event_id": 52,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_done",
+          "to_state": null
+        },
+        {
+          "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-1:8>"},
+          "event_id": 53,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_intent",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "action": "pr_create",
+            "branch_name": "hstack/wi-1-<run-1:8>",
+            "pr_number": 42,
+            "pr_url": "https://github.com/acme/widgets/pull/42"
+          },
+          "event_id": 54,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_done",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 55,
+          "from_state": "VERIFIED",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "PR_OPENED"
+        },
+        {
+          "detail": {"action":"pr_merge","pr_number":42,"pr_url":"https://github.com/acme/widgets/pull/42"},
+          "event_id": 56,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_intent",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "action": "pr_merge",
+            "branch_name": "hstack/wi-1-<run-1:8>",
+            "pr_number": 42,
+            "pr_url": "https://github.com/acme/widgets/pull/42"
+          },
+          "event_id": 57,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_done",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 58,
+          "from_state": "PR_OPENED",
+          "head_sha": "<commit-2>",
+          "kind": "transition",
+          "to_state": "MERGED"
+        }
+      ],
+      "files": {
+        "attempts/builder-1/brief.md": [
+          "# Greet the whole world",
+          "",
+          "Work item `wi-1` in repo `widgets`, based on `main`.",
+          "",
+          "## Spec",
+          "",
+          "## Problem",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## Acceptance Criteria",
+          "",
+          "- [ ] src/app.txt says hello world.",
+          "",
+          "## Rules",
+          "",
+          "- You have no shell. Use only built-in file read, edit, write, directory listing and search tools inside this checkout; never run shell commands.",
+          "- Do not commit, push or touch `.git/`. The Control Plane commits your edits.",
+          "- Do not change lockfiles, protected paths, existing files under `tests/` or `package.json` scripts. The Diff Gate rejects such a diff before any check runs.",
+          "- Protected paths this work item may change: none.",
+          "- New test files are welcome. Leave only the edits the spec needs.",
+          "- Later work items add fields and columns, and they cannot change your...#4c5ca5eeee5991e8"
+        ],
+        "attempts/builder-1/raw.json": {
+          "api_error_status": null,
+          "is_error": false,
+          "num_turns": 4,
+          "permission_denials": [],
+          "result": "done",
+          "session_id": "claude-session",
+          "subtype": "success",
+          "total_cost_usd": 0.25,
+          "type": "result"
+        },
+        "attempts/builder-1/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "budget_exceeded": false,
+          "cost_usd": 0.25,
+          "denials": [],
+          "duration_s": "<number>",
+          "login_refused": false,
+          "quota_exhausted": false,
+          "reason": "claude finished",
+          "session_id": "claude-session",
+          "status": "done",
+          "turns": 4
+        },
+        "attempts/builder-1/stderr.txt": "",
+        "attempts/builder-1/tmp/call.json": {
+          "args": [
+            "-p",
+            "--model",
+            "claude-opus-5-6",
+            "--effort",
+            "high",
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--no-session-persistence",
+            "--max-turns",
+            "30",
+            "--max-budget-usd",
+            "5.00",
+            "--tools",
+            "Read,Edit,Write,Glob,Grep",
+            "--permission-mode",
+            "acceptEdits",
+            "--setting-sources",
+            "project",
+            "--strict-mcp-config",
+            "--mcp-config",
+            "{\"mcpServers\":{}}"
+          ],
+          "cwd": "<home>/work/<run-1>",
+          "cwd_entries": [
+            ".git",
+            ".gitignore",
+            "README.md",
+            "config",
+            "package-lock.json",
+            "package.json",
+            "src",
+            "tests"
+          ],
+          "env": "<json>#63dce21c67972bd1",
+          "stdin": "<brief.md>"
+        },
+        "attempts/builder-1/worker.sb": "<cage>",
+        "attempts/verifier-1/brief.md": [
+          "# Tier-3 review of commit <commit-2>",
+          "",
+          "You are the cross-vendor reviewer. Judge whether the diff below, at this commit only, meets the spec. Do not run commands, edit files or call tools.",
+          "",
+          "Answer with JSON only: {\"verdict\": \"PASS\" or \"FAIL\", \"findings\": [{\"se...#2c4f4713c37937e2",
+          "Return FAIL with at least one blocking finding when the diff misses th...#42ba886a0bd8aca4",
+          "Go through the rules of the spec. Two rules that contradict each other are a blocking finding that names both.",
+          "When you cannot decide a rule from what you can read, for example beca...#2950db038fad8604",
+          "`concerns` is `secrets` for passwords, tokens and keys, `permissions` ...#357bbeb96744cfc3",
+          "List only a rule that this diff could break, and no rule that a passing Tier 1 test already decides. An empty `unchecked` list is the normal answer.",
+          "",
+          "## Spec: Greet the whole world",
+          "",
+          "## Problem",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## Acceptance Criteria",
+          "",
+          "- [ ] src/app.txt says hello world.",
+          "",
+          "## Tier 1 summary",
+          "",
+          "```text",
+          "Tier 1 PASS",
+          "- `widget check`: exit 0 in <seconds>",
+          "- `widget lint`: exit 0 in <seconds>",
+          "```",
+          "",
+          "## Diff at <commit-2>",
+          "",
+          "```diff",
+          "diff --git a/src/app.txt b/src/app.txt",
+          "index ce01362..3b18e51 100644",
+          "--- a/src/app.txt",
+          "+++ b/src/app.txt",
+          "@@ -1 +1 @@",
+          "-hello",
+          "+hello world",
+          "```"
+        ],
+        "attempts/verifier-1/quota.json": {"check":"ok","reason":""},
+        "attempts/verifier-1/raw.json": {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+        "attempts/verifier-1/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "agy exited 1: connection reset",
+          "session_id": null,
+          "status": "failed",
+          "unchecked": [],
+          "verdict": null
+        },
+        "attempts/verifier-1/stderr.txt": "connection reset",
+        "attempts/verifier-1/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "gemini-4-neon-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-1>/attempts/verifier-1/verdict.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": "<json>#8137ace43b5c589a",
+          "stdin": ""
+        },
+        "attempts/verifier-1/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-1/worker.sb": "<cage>",
+        "attempts/verifier-10/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
+        "attempts/verifier-10/quota.json": {"check":"ok","reason":""},
+        "attempts/verifier-10/raw.json": [
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {"findings":[],"unchecked":[],"verdict":"MAYBE"}
+            }
+          }
+        ],
+        "attempts/verifier-10/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-10",
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "malformed verdict: verdict 'MAYBE' is not PASS or FAIL",
+          "session_id": "agy-session",
+          "status": "failed",
+          "unchecked": [],
+          "verdict": null
+        },
+        "attempts/verifier-10/stderr.txt": "",
+        "attempts/verifier-10/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "gemini-4-neon-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-1>/attempts/verifier-10/verdict.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": "<json>#b398193d301f6932",
+          "stdin": ""
+        },
+        "attempts/verifier-10/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-10/worker.sb": "<cage>",
+        "attempts/verifier-11/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
+        "attempts/verifier-11/quota.json": {"check":"ok","reason":""},
+        "attempts/verifier-11/raw.json": [
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {"confidence":1,"findings":[],"unchecked":[],"verdict":"PASS"}
+            }
+          }
+        ],
+        "attempts/verifier-11/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-11",
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "malformed verdict: structured_output keys are ['confidence', 'findings', 'unchecked', 'verdict'], not verdict, findings and unchecked",
+          "session_id": "agy-session",
+          "status": "failed",
+          "unchecked": [],
+          "verdict": null
+        },
+        "attempts/verifier-11/stderr.txt": "",
+        "attempts/verifier-11/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "gemini-4-neon-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-1>/attempts/verifier-11/verdict.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": "<json>#782cdc31b1e4c806",
+          "stdin": ""
+        },
+        "attempts/verifier-11/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-11/worker.sb": "<cage>",
+        "attempts/verifier-12/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
+        "attempts/verifier-12/quota.json": {"check":"ok","reason":""},
+        "attempts/verifier-12/raw.json": [
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {
+                "findings": [{"message":"wrong","path":"src/app.txt","severity":"blocking"}],
+                "unchecked": [],
+                "verdict": "PASS"
+              }
+            }
+          }
+        ],
+        "attempts/verifier-12/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-12",
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "malformed verdict: verdict PASS contradicts a blocking finding",
+          "session_id": "agy-session",
+          "status": "failed",
+          "unchecked": [],
+          "verdict": null
+        },
+        "attempts/verifier-12/stderr.txt": "",
+        "attempts/verifier-12/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "gemini-4-neon-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-1>/attempts/verifier-12/verdict.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": "<json>#cd163c0d36efa272",
+          "stdin": ""
+        },
+        "attempts/verifier-12/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-12/worker.sb": "<cage>",
+        "attempts/verifier-13/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
+        "attempts/verifier-13/quota.json": {"check":"ok","reason":""},
+        "attempts/verifier-13/raw.json": [
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {"findings":[],"unchecked":[],"verdict":"PASS"}
+            }
+          }
+        ],
+        "attempts/verifier-13/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-13",
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "agy verdict PASS",
+          "session_id": "agy-session",
+          "status": "done",
+          "unchecked": [],
+          "verdict": "PASS"
+        },
+        "attempts/verifier-13/stderr.txt": "",
+        "attempts/verifier-13/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "gemini-4-neon-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-1>/attempts/verifier-13/verdict.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": "<json>#702bcf787952668e",
+          "stdin": ""
+        },
+        "attempts/verifier-13/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-13/worker.sb": "<cage>",
+        "attempts/verifier-14/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
+        "attempts/verifier-14/quota.json": {"check":"ok","reason":""},
+        "attempts/verifier-14/raw.json": [
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {
+                "findings": [],
+                "unchecked": [
+                  {
+                    "concerns": "secrets",
+                    "reason": "the framework is not here",
+                    "rule": "Never log the token."
+                  }
+                ],
+                "verdict": "PASS"
+              }
+            }
+          }
+        ],
+        "attempts/verifier-14/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-14",
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "agy verdict PASS",
+          "session_id": "agy-session",
+          "status": "done",
+          "unchecked": [
+            {
+              "concerns": "secrets",
+              "reason": "the framework is not here",
+              "rule": "Never log the token."
+            }
+          ],
+          "verdict": "PASS"
+        },
+        "attempts/verifier-14/stderr.txt": "",
+        "attempts/verifier-14/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "gemini-4-neon-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-1>/attempts/verifier-14/verdict.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": "<json>#7bf87be2dc5bfc5a",
+          "stdin": ""
+        },
+        "attempts/verifier-14/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-14/worker.sb": "<cage>",
+        "attempts/verifier-2/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
+        "attempts/verifier-2/quota.json": {"check":"ok","reason":""},
+        "attempts/verifier-2/raw.json": [
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          "all fine, it passes"
+        ],
+        "attempts/verifier-2/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-2",
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "agy stream ended without a result event",
+          "session_id": null,
+          "status": "failed",
+          "unchecked": [],
+          "verdict": null
+        },
+        "attempts/verifier-2/stderr.txt": "",
+        "attempts/verifier-2/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "gemini-4-neon-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-1>/attempts/verifier-2/verdict.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": "<json>#3f3640509d302124",
+          "stdin": ""
+        },
+        "attempts/verifier-2/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-2/worker.sb": "<cage>",
+        "attempts/verifier-3/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
+        "attempts/verifier-3/quota.json": {"check":"ok","reason":""},
+        "attempts/verifier-3/raw.json": [
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {"event":"init","init":{}}
+        ],
+        "attempts/verifier-3/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-3",
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "agy did not activate plan mode",
+          "session_id": null,
+          "status": "failed",
+          "unchecked": [],
+          "verdict": null
+        },
+        "attempts/verifier-3/stderr.txt": "",
+        "attempts/verifier-3/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "gemini-4-neon-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-1>/attempts/verifier-3/verdict.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": "<json>#7adc130449aaaec2",
+          "stdin": ""
+        },
+        "attempts/verifier-3/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-3/worker.sb": "<cage>",
+        "attempts/verifier-4/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
+        "attempts/verifier-4/quota.json": {"check":"ok","reason":""},
+        "attempts/verifier-4/raw.json": [
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "error": "the model stopped",
+              "num_turns": 3,
+              "status": "ERROR",
+              "structured_output": {"findings":[],"unchecked":[],"verdict":"PASS"}
+            }
+          }
+        ],
+        "attempts/verifier-4/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-4",
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "agy reported status 'ERROR'",
+          "session_id": "agy-session",
+          "status": "failed",
+          "unchecked": [],
+          "verdict": null
+        },
+        "attempts/verifier-4/stderr.txt": "",
+        "attempts/verifier-4/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "gemini-4-neon-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-1>/attempts/verifier-4/verdict.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": "<json>#ab4a5ded07a9fe98",
+          "stdin": ""
+        },
+        "attempts/verifier-4/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-4/worker.sb": "<cage>",
+        "attempts/verifier-5/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
+        "attempts/verifier-5/quota.json": {"check":"ok","reason":""},
+        "attempts/verifier-5/raw.json": [
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [{"action":"command","tool_input":{}}],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {"findings":[],"unchecked":[],"verdict":"PASS"}
+            }
+          }
+        ],
+        "attempts/verifier-5/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-5",
+          "cost_usd": null,
+          "denials": ["command"],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "agy plan mode denied: command",
+          "session_id": "agy-session",
+          "status": "denied",
+          "unchecked": [],
+          "verdict": null
+        },
+        "attempts/verifier-5/stderr.txt": "",
+        "attempts/verifier-5/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "gemini-4-neon-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-1>/attempts/verifier-5/verdict.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": "<json>#0c5f658287be110a",
+          "stdin": ""
+        },
+        "attempts/verifier-5/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-5/worker.sb": "<cage>",
+        "attempts/verifier-6/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
+        "attempts/verifier-6/quota.json": {"check":"ok","reason":""},
+        "attempts/verifier-6/raw.json": "<same as attempts/verifier-13/raw.json of <run-1>>",
+        "attempts/verifier-6/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-6",
+          "cost_usd": null,
+          "denials": ["stderr: auto-denied"],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "agy plan mode denied: stderr: auto-denied",
+          "session_id": "agy-session",
+          "status": "denied",
+          "unchecked": [],
+          "verdict": null
+        },
+        "attempts/verifier-6/stderr.txt": "a tool call was auto-denied",
+        "attempts/verifier-6/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "gemini-4-neon-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-1>/attempts/verifier-6/verdict.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": "<json>#99e1f0fd5a5f0474",
+          "stdin": ""
+        },
+        "attempts/verifier-6/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-6/worker.sb": "<cage>",
+        "attempts/verifier-7/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
+        "attempts/verifier-7/quota.json": {"check":"ok","reason":""},
+        "attempts/verifier-7/raw.json": [
+          {"event":"init","init":{"expanded_commands":[]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {"findings":[],"unchecked":[],"verdict":"PASS"}
+            }
+          }
+        ],
+        "attempts/verifier-7/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-7",
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "agy did not activate plan mode",
+          "session_id": "agy-session",
+          "status": "failed",
+          "unchecked": [],
+          "verdict": null
+        },
+        "attempts/verifier-7/stderr.txt": "",
+        "attempts/verifier-7/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "gemini-4-neon-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-1>/attempts/verifier-7/verdict.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": "<json>#2ee2ce5ab2381662",
+          "stdin": ""
+        },
+        "attempts/verifier-7/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-7/worker.sb": "<cage>",
+        "attempts/verifier-8/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
+        "attempts/verifier-8/quota.json": {"check":"ok","reason":""},
+        "attempts/verifier-8/raw.json": "<same as attempts/verifier-13/raw.json of <run-1>>",
+        "attempts/verifier-8/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-8",
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "agy quota: Too many requests SUCCESS",
+          "session_id": "agy-session",
+          "status": "blocked",
+          "unchecked": [],
+          "verdict": null
+        },
+        "attempts/verifier-8/stderr.txt": "Too many requests",
+        "attempts/verifier-8/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "gemini-4-neon-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-1>/attempts/verifier-8/verdict.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": "<json>#27e3eb1acf7a6800",
+          "stdin": ""
+        },
+        "attempts/verifier-8/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-8/worker.sb": "<cage>",
+        "attempts/verifier-9/brief.md": "<same as attempts/verifier-1/brief.md of <run-1>>",
+        "attempts/verifier-9/quota.json": {"check":"exhausted","reason":"weekly at 0%, resets soon"},
+        "attempts/verifier-9/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-9",
+          "cost_usd": null,
+          "denials": [],
+          "duration_s": "<number>",
+          "findings": [],
+          "login_refused": false,
+          "reason": "agy quota exhausted: weekly at 0%, resets soon",
+          "session_id": null,
+          "status": "blocked",
+          "unchecked": [],
+          "verdict": null
+        },
+        "attempts/verifier-9/worker.sb": "<cage>",
+        "pr-draft.json": {
+          "body": [
+            "## Why",
+            "",
+            "The greeting in src/app.txt is too short.",
+            "Users expect the whole world to be greeted.",
+            "",
+            "## What changed",
+            "",
+            "hStack run `<run-1>` committed `<commit-2>` on `hstack/wi-1-<run-1:8>` from `<commit-1>` after 0 fix rounds.",
+            "",
+            "## Scope",
+            "",
+            "Work item `wi-1` in `widgets`, against `main`.",
+            "",
+            "## Verification",
+            "",
+            "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-2>`.",
+            "- Tier 3 cross-vendor review bypassed by human override at `<commit-2>`: I read the framework with [REDACTED]: it logs no path.",
+            "  - unchecked [secrets] Never log the token. (the framework is not here)"
+          ],
+          "title": "Greet the whole world"
+        }
+      },
+      "record": [
+        {
+          "allow_same_vendor_verifier": 0,
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": null,
+          "branch_name": "hstack/wi-1-<run-1:8>",
+          "builder_vendor": "anthropic",
+          "clone_path": "<home>/work/<run-1>",
+          "fix_rounds_used": 0,
+          "head_sha": "<commit-2>",
+          "override_sha": "<commit-2>",
+          "pending_action": null,
+          "pr_number": 42,
+          "pr_url": "https://github.com/acme/widgets/pull/42",
+          "repo_id": "widgets",
+          "spec_path": "<root>/specs/wi-1.md",
+          "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
+          "state": "MERGED",
+          "updated_at": "<time>",
+          "verifier_vendor": "google",
+          "work_item_id": "wi-1"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_VERIFIER_UNAVAILABLE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "blocker     verifier failed: agy exited 1: connection reset",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high failed at <commit-2>",
+        "next        hstack resume <run-1> (owner only: hstack override-verifier <run-1> --sha <commit-2> --reason \"<text>\")"
+      ]
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_VERIFIER_UNAVAILABLE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "blocker     verifier failed: agy stream ended without a result event",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high failed at <commit-2>",
+        "   3 verifier gemini-4-neon high failed at <commit-2>",
+        "next        hstack resume <run-1> (owner only: hstack override-verifier <run-1> --sha <commit-2> --reason \"<text>\")"
+      ]
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_VERIFIER_UNAVAILABLE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "blocker     verifier failed: agy did not activate plan mode",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high failed at <commit-2>",
+        "   3 verifier gemini-4-neon high failed at <commit-2>",
+        "   4 verifier gemini-4-neon high failed at <commit-2>",
+        "next        hstack resume <run-1> (owner only: hstack override-verifier <run-1> --sha <commit-2> --reason \"<text>\")"
+      ]
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_VERIFIER_UNAVAILABLE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "blocker     verifier failed: agy reported status 'ERROR'",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high failed at <commit-2>",
+        "   3 verifier gemini-4-neon high failed at <commit-2>",
+        "   4 verifier gemini-4-neon high failed at <commit-2>",
+        "   5 verifier gemini-4-neon high failed at <commit-2>",
+        "next        hstack resume <run-1> (owner only: hstack override-verifier <run-1> --sha <commit-2> --reason \"<text>\")"
+      ]
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_VERIFIER_UNAVAILABLE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "blocker     verifier denied: agy plan mode denied: command",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high failed at <commit-2>",
+        "   3 verifier gemini-4-neon high failed at <commit-2>",
+        "   4 verifier gemini-4-neon high failed at <commit-2>",
+        "   5 verifier gemini-4-neon high failed at <commit-2>",
+        "   6 verifier gemini-4-neon high denied at <commit-2>",
+        "next        hstack resume <run-1> (owner only: hstack override-verifier <run-1> --sha <commit-2> --reason \"<text>\")"
+      ]
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_VERIFIER_UNAVAILABLE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "blocker     verifier denied: agy plan mode denied: stderr: auto-denied",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high failed at <commit-2>",
+        "   3 verifier gemini-4-neon high failed at <commit-2>",
+        "   4 verifier gemini-4-neon high failed at <commit-2>",
+        "   5 verifier gemini-4-neon high failed at <commit-2>",
+        "   6 verifier gemini-4-neon high denied at <commit-2>",
+        "   7 verifier gemini-4-neon high denied at <commit-2>",
+        "next        hstack resume <run-1> (owner only: hstack override-verifier <run-1> --sha <commit-2> --reason \"<text>\")"
+      ]
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_VERIFIER_UNAVAILABLE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "blocker     verifier failed: agy did not activate plan mode",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high failed at <commit-2>",
+        "   3 verifier gemini-4-neon high failed at <commit-2>",
+        "   4 verifier gemini-4-neon high failed at <commit-2>",
+        "   5 verifier gemini-4-neon high failed at <commit-2>",
+        "   6 verifier gemini-4-neon high denied at <commit-2>",
+        "   7 verifier gemini-4-neon high denied at <commit-2>",
+        "   8 verifier gemini-4-neon high failed at <commit-2>",
+        "next        hstack resume <run-1> (owner only: hstack override-verifier <run-1> --sha <commit-2> --reason \"<text>\")"
+      ]
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_VERIFIER_UNAVAILABLE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "blocker     verifier blocked: agy quota: Too many requests SUCCESS",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high failed at <commit-2>",
+        "   3 verifier gemini-4-neon high failed at <commit-2>",
+        "   4 verifier gemini-4-neon high failed at <commit-2>",
+        "   5 verifier gemini-4-neon high failed at <commit-2>",
+        "   6 verifier gemini-4-neon high denied at <commit-2>",
+        "   7 verifier gemini-4-neon high denied at <commit-2>",
+        "   8 verifier gemini-4-neon high failed at <commit-2>",
+        "   9 verifier gemini-4-neon high blocked at <commit-2>",
+        "next        hstack resume <run-1> (owner only: hstack override-verifier <run-1> --sha <commit-2> --reason \"<text>\")"
+      ]
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_VERIFIER_UNAVAILABLE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "blocker     verifier blocked: agy quota exhausted: weekly at 0%, resets soon",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high failed at <commit-2>",
+        "   3 verifier gemini-4-neon high failed at <commit-2>",
+        "   4 verifier gemini-4-neon high failed at <commit-2>",
+        "   5 verifier gemini-4-neon high failed at <commit-2>",
+        "   6 verifier gemini-4-neon high denied at <commit-2>",
+        "   7 verifier gemini-4-neon high denied at <commit-2>",
+        "   8 verifier gemini-4-neon high failed at <commit-2>",
+        "   9 verifier gemini-4-neon high blocked at <commit-2>",
+        "  10 verifier gemini-4-neon high blocked at <commit-2>",
+        "next        hstack resume <run-1> (owner only: hstack override-verifier <run-1> --sha <commit-2> --reason \"<text>\")"
+      ]
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_VERIFIER_UNAVAILABLE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "blocker     verifier failed: malformed verdict: verdict 'MAYBE' is not PASS or FAIL",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high failed at <commit-2>",
+        "   3 verifier gemini-4-neon high failed at <commit-2>",
+        "   4 verifier gemini-4-neon high failed at <commit-2>",
+        "   5 verifier gemini-4-neon high failed at <commit-2>",
+        "   6 verifier gemini-4-neon high denied at <commit-2>",
+        "   7 verifier gemini-4-neon high denied at <commit-2>",
+        "   8 verifier gemini-4-neon high failed at <commit-2>",
+        "   9 verifier gemini-4-neon high blocked at <commit-2>",
+        "  10 verifier gemini-4-neon high blocked at <commit-2>",
+        "  11 verifier gemini-4-neon high failed at <commit-2>",
+        "next        hstack resume <run-1> (owner only: hstack override-verifier <run-1> --sha <commit-2> --reason \"<text>\")"
+      ]
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_VERIFIER_UNAVAILABLE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "blocker     verifier failed: malformed verdict: structured_output keys...#b0ce580c1e78b71d",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high failed at <commit-2>",
+        "   3 verifier gemini-4-neon high failed at <commit-2>",
+        "   4 verifier gemini-4-neon high failed at <commit-2>",
+        "   5 verifier gemini-4-neon high failed at <commit-2>",
+        "   6 verifier gemini-4-neon high denied at <commit-2>",
+        "   7 verifier gemini-4-neon high denied at <commit-2>",
+        "   8 verifier gemini-4-neon high failed at <commit-2>",
+        "   9 verifier gemini-4-neon high blocked at <commit-2>",
+        "  10 verifier gemini-4-neon high blocked at <commit-2>",
+        "  11 verifier gemini-4-neon high failed at <commit-2>",
+        "  12 verifier gemini-4-neon high failed at <commit-2>",
+        "next        hstack resume <run-1> (owner only: hstack override-verifier <run-1> --sha <commit-2> --reason \"<text>\")"
+      ]
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_VERIFIER_UNAVAILABLE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "blocker     verifier failed: malformed verdict: verdict PASS contradicts a blocking finding",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high failed at <commit-2>",
+        "   3 verifier gemini-4-neon high failed at <commit-2>",
+        "   4 verifier gemini-4-neon high failed at <commit-2>",
+        "   5 verifier gemini-4-neon high failed at <commit-2>",
+        "   6 verifier gemini-4-neon high denied at <commit-2>",
+        "   7 verifier gemini-4-neon high denied at <commit-2>",
+        "   8 verifier gemini-4-neon high failed at <commit-2>",
+        "   9 verifier gemini-4-neon high blocked at <commit-2>",
+        "  10 verifier gemini-4-neon high blocked at <commit-2>",
+        "  11 verifier gemini-4-neon high failed at <commit-2>",
+        "  12 verifier gemini-4-neon high failed at <commit-2>",
+        "  13 verifier gemini-4-neon high failed at <commit-2>",
+        "next        hstack resume <run-1> (owner only: hstack override-verifier <run-1> --sha <commit-2> --reason \"<text>\")"
+      ]
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_VERIFIER_UNAVAILABLE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "blocker     verifier failed: unexpected verifier write in clean review cwd: left-over.txt",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high failed at <commit-2>",
+        "   3 verifier gemini-4-neon high failed at <commit-2>",
+        "   4 verifier gemini-4-neon high failed at <commit-2>",
+        "   5 verifier gemini-4-neon high failed at <commit-2>",
+        "   6 verifier gemini-4-neon high denied at <commit-2>",
+        "   7 verifier gemini-4-neon high denied at <commit-2>",
+        "   8 verifier gemini-4-neon high failed at <commit-2>",
+        "   9 verifier gemini-4-neon high blocked at <commit-2>",
+        "  10 verifier gemini-4-neon high blocked at <commit-2>",
+        "  11 verifier gemini-4-neon high failed at <commit-2>",
+        "  12 verifier gemini-4-neon high failed at <commit-2>",
+        "  13 verifier gemini-4-neon high failed at <commit-2>",
+        "  14 verifier gemini-4-neon high failed at <commit-2>",
+        "next        hstack resume <run-1> (owner only: hstack override-verifier <run-1> --sha <commit-2> --reason \"<text>\")"
+      ]
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_VERIFIER_UNAVAILABLE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "blocker     verifier failed: verifier returned PASS but could not check: [secrets] Never log the token. (the framework is not here)",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high failed at <commit-2>",
+        "   3 verifier gemini-4-neon high failed at <commit-2>",
+        "   4 verifier gemini-4-neon high failed at <commit-2>",
+        "   5 verifier gemini-4-neon high failed at <commit-2>",
+        "   6 verifier gemini-4-neon high denied at <commit-2>",
+        "   7 verifier gemini-4-neon high denied at <commit-2>",
+        "   8 verifier gemini-4-neon high failed at <commit-2>",
+        "   9 verifier gemini-4-neon high blocked at <commit-2>",
+        "  10 verifier gemini-4-neon high blocked at <commit-2>",
+        "  11 verifier gemini-4-neon high failed at <commit-2>",
+        "  12 verifier gemini-4-neon high failed at <commit-2>",
+        "  13 verifier gemini-4-neon high failed at <commit-2>",
+        "  14 verifier gemini-4-neon high failed at <commit-2>",
+        "  15 verifier gemini-4-neon high failed at <commit-2>",
+        "next        hstack resume <run-1> (owner only: hstack override-verifier <run-1> --sha <commit-2> --reason \"<text>\")"
+      ]
+    },
+    {
+      "args": [
+        "override-verifier",
+        "<run-1>",
+        "--sha",
+        "<commit-1>",
+        "--reason",
+        "I read the framework with ghp_Heron0123456789abcdefABCDEF012345: it logs no path"
+      ],
+      "exit": 1,
+      "stderr": "hstack: --sha <commit-1> does not match run <run-1> head_sha <commit-2>",
+      "stdout": ""
+    },
+    {
+      "args": [
+        "override-verifier",
+        "<run-1>",
+        "--sha",
+        "<commit-2>",
+        "--reason",
+        "I read the framework with ghp_Heron0123456789abcdefABCDEF012345: it logs no path"
+      ],
+      "exit": 0,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       VERIFIED",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "override    <commit-2>",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high failed at <commit-2>",
+        "   3 verifier gemini-4-neon high failed at <commit-2>",
+        "   4 verifier gemini-4-neon high failed at <commit-2>",
+        "   5 verifier gemini-4-neon high failed at <commit-2>",
+        "   6 verifier gemini-4-neon high denied at <commit-2>",
+        "   7 verifier gemini-4-neon high denied at <commit-2>",
+        "   8 verifier gemini-4-neon high failed at <commit-2>",
+        "   9 verifier gemini-4-neon high blocked at <commit-2>",
+        "  10 verifier gemini-4-neon high blocked at <commit-2>",
+        "  11 verifier gemini-4-neon high failed at <commit-2>",
+        "  12 verifier gemini-4-neon high failed at <commit-2>",
+        "  13 verifier gemini-4-neon high failed at <commit-2>",
+        "  14 verifier gemini-4-neon high failed at <commit-2>",
+        "  15 verifier gemini-4-neon high failed at <commit-2>",
+        "pr draft    Greet the whole world",
+        "next        hstack publish <run-1> --sha <commit-2>"
+      ]
+    },
+    {
+      "args": [
+        "override-verifier",
+        "<run-1>",
+        "--sha",
+        "<commit-2>",
+        "--reason",
+        "I read the framework with ghp_Heron0123456789abcdefABCDEF012345: it logs no path"
+      ],
+      "exit": 1,
+      "stderr": "hstack: run <run-1> is VERIFIED, not BLOCKED_VERIFIER_UNAVAILABLE; refusing to override verifier",
+      "stdout": ""
+    },
+    {
+      "args": ["publish","<run-1>","--sha","<commit-2>"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": "opened PR #42 https://github.com/acme/widgets/pull/42 at <commit-2>"
+    },
+    {
+      "args": ["merge","<run-1>","--sha","<commit-2>"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": "merged PR #42 https://github.com/acme/widgets/pull/42 at <commit-2>"
+    }
+  ]
+}

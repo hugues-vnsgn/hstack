@@ -1,0 +1,416 @@
+{
+  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":null},
+  "commits": [
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "parents": [],
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    }
+  ],
+  "forge": {
+    "calls": [
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      }
+    ],
+    "prs": []
+  },
+  "left": {"cache":[],"home":["repos","specs"],"runs":[],"tmp":[]},
+  "notes": {
+    "a body that is too long": "hstack: issue #7 body is 80000 UTF-8 bytes, exceeding the 65536 byte limit",
+    "a body with a NUL byte": "hstack: issue #7 body contains a NUL byte",
+    "a body with a control character": "hstack: issue #7 body contains C0 control character U+0008",
+    "a closed issue": "hstack: issue #7 state is 'closed', expected 'open'",
+    "a long error with the token": "hstack: gh api repos/acme/widgets/issues/7 failed with exit 1: xxxxxxxxxx[REDACTED]yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "a number that is a text": "hstack: gh api repos/acme/widgets/issues/7 returned invalid issue number '7'",
+    "a private path in the body": "hstack: issue #7: line 3 holds a private path, and hStack would publish it: 'See [path].'. Name a path inside the repo instead, or move the detail below the first paragraph",
+    "a private path in the title": "hstack: issue #7: title holds a private path, and hStack would publish it: 'Move [path]'. Name a path inside the repo instead, or move the detail below the first paragraph",
+    "a pull request": "hstack: #7 is a pull request, not an issue",
+    "a repo without a config": "hstack: <home>/repos/missing.toml: cannot read repo config: <detail>",
+    "a title of two lines": "hstack: issue #7 title must be a single line",
+    "a title that is a number": "hstack: gh api repos/acme/widgets/issues/7 returned invalid issue title",
+    "a title with a control character": "hstack: issue #7 title contains C0 control character U+001B",
+    "a title with another line end": "hstack: issue #7 title must be a single line",
+    "an answer that is no JSON": "hstack: gh api repos/acme/widgets/issues/7 returned malformed JSON: <html>",
+    "an answer that is no issue": "hstack: gh api repos/acme/widgets/issues/7 returned non-object issue payload",
+    "an answer with the token that is no JSON": "hstack: gh api repos/acme/widgets/issues/7 returned malformed JSON: not JSON [REDACTED]",
+    "an author who looks like a trusted one": "hstack: issue #7 author 'оcto' is not in trusted_authors",
+    "an author with a strange name": "hstack: issue #7 author 'octo/x' is not in trusted_authors",
+    "an empty title": "hstack: issue #7 title is empty",
+    "an origin that is not on GitHub": "hstack: origin 'https://gitlab.com/acme/widgets.git' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>",
+    "an owner who is not trusted": "hstack: issue #7 author 'octo' is not in trusted_authors",
+    "an untrusted author": "hstack: issue #7 author 'mallory' is not in trusted_authors",
+    "another number": "hstack: gh api repos/acme/widgets/issues/7 returned issue #8, expected #7",
+    "no author": "hstack: gh api repos/acme/widgets/issues/7 returned missing issue author",
+    "no body": "hstack: issue #7 body is empty",
+    "no date": "hstack: gh api repos/acme/widgets/issues/7 returned invalid issue updated_at",
+    "no such issue": "hstack: gh api repos/acme/widgets/issues/7 failed with exit 1: HTTP 404: repos/acme/widgets/issues/7 not found",
+    "nobody is trusted": "hstack: issue #7 author 'octo' is not in trusted_authors",
+    "the address of another repo": "hstack: issue #7 html_url 'https://github.com/acme/gadgets/issues/7' does not match acme/widgets#7"
+  },
+  "runs": [],
+  "steps": [
+    {
+      "args": ["ingest","gh","widgets","7"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": "<home>/specs/widgets/gh-7-greet-the-whole-world.md"
+    }
+  ]
+}
