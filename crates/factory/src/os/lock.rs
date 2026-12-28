@@ -101,14 +101,21 @@ mod tests {
         (home, path)
     }
 
-    /// Holds a lock until someone kills it, for the last test.
+    /// Holds a lock until someone kills it, or until its input ends.
     #[test]
     #[ignore = "another test starts it as a process of its own"]
     fn holds_a_lock() {
         if let Some(path) = std::env::var_os("HSTACK_TEST_LOCK") {
-            // A question of the other process takes the lock for a moment.
-            let _held = FileLock::wait(Path::new(&path)).unwrap();
-            thread::sleep(Duration::from_secs(60));
+            // The lock is free as this process starts.
+            let _held = FileLock::take(Path::new(&path))
+                .unwrap()
+                .expect("a free lock");
+            if std::env::var_os("HSTACK_TEST_UNTIL_STDIN_ENDS").is_some() {
+                let mut line = String::new();
+                let _ = std::io::stdin().read_line(&mut line);
+            } else {
+                thread::sleep(Duration::from_secs(60));
+            }
         }
     }
 
@@ -179,6 +186,40 @@ mod tests {
             drop(lock);
         });
         assert!(!is_taken(&path).unwrap());
+    }
+
+    #[test]
+    fn another_process_holds_the_lock_that_take_refuses_and_wait_waits_for() {
+        let (_home, path) = home();
+        let mut holder = another_hstack(module_path!(), "holds_a_lock");
+        let mut holder = holder
+            .env("HSTACK_TEST_LOCK", &path)
+            .env("HSTACK_TEST_UNTIL_STDIN_ENDS", "1")
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        assert!(soon(|| is_taken(&path).unwrap()));
+        assert!(
+            FileLock::take(&path).unwrap().is_none(),
+            "another process holds it"
+        );
+        let is_free = AtomicBool::new(false);
+        let lock = thread::scope(|scope| {
+            let waits = scope.spawn(|| {
+                let lock = FileLock::wait(&path).unwrap();
+                assert!(is_free.load(Ordering::SeqCst), "it did not wait");
+                lock
+            });
+            thread::sleep(Duration::from_millis(200));
+            is_free.store(true, Ordering::SeqCst);
+            drop(holder.stdin.take());
+            waits.join().unwrap()
+        });
+        assert!(is_taken(&path).unwrap());
+        assert!(FileLock::take(&path).unwrap().is_none());
+        drop(lock);
+        assert!(holder.wait().unwrap().success());
+        assert!(FileLock::take(&path).unwrap().is_some());
     }
 
     #[test]

@@ -12,6 +12,7 @@ use crate::git::{
 };
 use crate::os::testing::{Recorded, make_link, set_mode, write_program};
 use crate::scratch::Scratch;
+use crate::text::redact::redact_secrets;
 use crate::types::{CommitId, EnvTemplates, RepoPath};
 
 /// A result as the recorded answers show it.
@@ -646,14 +647,64 @@ fn a_refusal_reads_as_that_of_0_3_1() {
     replay.step(|world, _| world.try_fetch("main")).unwrap_err();
 }
 
+/// Git's own words differ between versions. This keeps the command and exit code, and checks that
+/// the words have a Git prefix and hold no secret.
+fn words_of_git_checked(said: &str) -> Result<(), String> {
+    if said.trim().is_empty() {
+        return Err(format!("Git gave no words: {said:?}"));
+    }
+    if said.contains(TOKEN) || redact_secrets(said) != said {
+        return Err(format!("Git words hold a secret: {said}"));
+    }
+    if !(said.starts_with("fatal:") || said.starts_with("error:")) {
+        return Err(format!(
+            "Git words do not begin with fatal: or error:: {said}"
+        ));
+    }
+    Ok(())
+}
+
 /// The answer without the words of Git itself, which each version of Git picks for itself.
 fn without_words_of_git(mut answer: Value) -> Value {
     if let Some(Value::String(error)) = answer.get_mut("error")
         && let Some((command, end)) = error.split_once(" failed")
         && let Some((how, said)) = end.split_once(": ")
     {
-        assert!(!said.trim().is_empty(), "{error}");
+        if let Err(problem) = words_of_git_checked(said) {
+            panic!("{error}: {problem}");
+        }
         *error = format!("{command} failed{how}: $WORDS_OF_GIT");
     }
     answer
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn words_of_git_are_checked_without_a_secret_and_with_a_git_prefix() {
+        for said in ["fatal: bad thing", "error: bad thing"] {
+            assert!(words_of_git_checked(said).is_ok(), "{said}");
+        }
+        for said in [
+            "",
+            " ",
+            "completely wrong error",
+            TOKEN,
+            &format!("fatal: {TOKEN}"),
+            "fatal: oops ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+        ] {
+            assert!(words_of_git_checked(said).is_err(), "{said}");
+        }
+        let masked = without_words_of_git(json!({
+            "error": "git fetch -- x failed with exit 128: fatal: no such ref"
+        }));
+        assert_eq!(
+            masked,
+            json!({"error": "git fetch -- x failed with exit 128: $WORDS_OF_GIT"})
+        );
+    }
 }

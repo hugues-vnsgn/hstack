@@ -42,7 +42,9 @@ impl Recorded {
         Self {
             file,
             left: RefCell::new(lines.lines().map(read).collect()),
-            new: std::env::var_os("HSTACK_BLESS").map(|_| RefCell::default()),
+            new: std::env::var_os("HSTACK_BLESS")
+                .is_some_and(|value| value == "1")
+                .then(RefCell::default),
         }
     }
 
@@ -125,22 +127,62 @@ pub(crate) fn with_names(value: &Value, names: &[(&str, &str)]) -> Value {
 }
 
 /// A profile without what differs on each computer: the folders above `folders`, and the user's
-/// number.
-pub(crate) fn portable(profile: &str, folders: &[&Path]) -> String {
+/// number. With `must_list`, each folder above must be named by the profile's
+/// `(allow file-read-metadata ...)` rule, and nowhere else.
+pub(crate) fn portable(profile: &str, folders: &[&Path], must_list: bool) -> String {
+    portable_checked(profile, folders, must_list).unwrap_or_else(|problem| panic!("{problem}"))
+}
+
+fn portable_checked(profile: &str, folders: &[&Path], must_list: bool) -> Result<String, String> {
     #[cfg(target_os = "macos")]
     use crate::os::macos::SYSTEM_METADATA;
     #[cfg(not(target_os = "macos"))]
     const SYSTEM_METADATA: [&str; 0] = [];
 
-    let mut text = profile.to_owned();
-    let above = folders.iter().flat_map(|folder| folder.ancestors().skip(1));
-    for folder in above.filter_map(Path::to_str) {
-        if !SYSTEM_METADATA.contains(&folder) {
-            text = text.replace(&format!(" (literal \"{folder}\")"), "");
+    let mut above: Vec<String> = Vec::new();
+    for folder in folders {
+        for ancestor in folder.ancestors().skip(1).filter_map(Path::to_str) {
+            if !SYSTEM_METADATA.contains(&ancestor) && !above.iter().any(|known| known == ancestor)
+            {
+                above.push(ancestor.to_owned());
+            }
         }
     }
+    let literal = |ancestor: &str| format!(" (literal \"{ancestor}\")");
+    let is_metadata = |line: &str| line.starts_with("(allow file-read-metadata ");
+    let mut lines: Vec<String> = profile.split_inclusive('\n').map(str::to_owned).collect();
+    if must_list {
+        for ancestor in &above {
+            let wanted = literal(ancestor);
+            if !lines
+                .iter()
+                .any(|line| is_metadata(line) && line.contains(&wanted))
+            {
+                return Err(format!(
+                    "no file-read-metadata rule for ancestor {ancestor:?} in:\n{profile}"
+                ));
+            }
+            if lines
+                .iter()
+                .any(|line| !is_metadata(line) && line.contains(&wanted))
+            {
+                return Err(format!(
+                    "ancestor {ancestor:?} leaked outside file-read-metadata in:\n{profile}"
+                ));
+            }
+        }
+    }
+    for line in &mut lines {
+        if is_metadata(line) {
+            for ancestor in &above {
+                *line = line.replace(&literal(ancestor), "");
+            }
+        }
+    }
+    let mut text = lines.concat();
     let user = format!("messages/{}\"", getuid().as_raw());
-    text.replace(&user, "messages/{user}\"")
+    text = text.replace(&user, "messages/{user}\"");
+    Ok(text)
 }
 
 /// `text` with a byte in the place of each `?` that is no UTF-8.
@@ -244,6 +286,28 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn portable_hides_ancestors_only_in_the_metadata_rule_that_must_list_them() {
+        let folder = Path::new("/some/root/work");
+        let metadata = "(allow file-read-metadata (literal \"/\") (literal \"/some\") (literal \"/some/root\"))\n";
+        let rest = "(allow file-read* (literal \"/usr/bin/security\"))\n";
+        let good = format!("{metadata}{rest}");
+        let normalized = portable_checked(&good, &[folder], true).unwrap();
+        assert!(!normalized.contains("(literal \"/some\")"));
+        assert!(!normalized.contains("(literal \"/some/root\")"));
+        assert!(normalized.contains(rest.trim_end()));
+
+        let leaked = format!(
+            "{metadata}(allow file-read* (literal \"/usr/bin/security\") (literal \"/some/root\"))\n"
+        );
+        let error = portable_checked(&leaked, &[folder], true).unwrap_err();
+        assert!(error.contains("leaked"), "{error}");
+
+        let missing = "(allow file-read-metadata (literal \"/some\"))\n";
+        let error = portable_checked(missing, &[folder], true).unwrap_err();
+        assert!(error.contains("no file-read-metadata rule"), "{error}");
+    }
 
     #[test]
     fn a_difference_names_its_place() {

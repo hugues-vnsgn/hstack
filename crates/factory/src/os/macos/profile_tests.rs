@@ -113,7 +113,8 @@ fn shown(profile: Result<String, CageError>) -> Value {
 /// Compares with 0.3.1. Gives how many cases got a profile, and how many a refusal.
 #[track_caller]
 fn compare(test: &str, layout: &Layout, answers: &[Value]) -> (usize, usize) {
-    Recorded::of(&format!("profiles/{test}")).check(test, &by_line(layout, answers));
+    let must_list = test == "worker";
+    Recorded::of(&format!("profiles/{test}")).check(test, &by_line(layout, answers, must_list));
     let written = answers.iter().filter(|answer| answer["text"].is_string());
     let written = written.count();
     (written, answers.len() - written)
@@ -121,15 +122,21 @@ fn compare(test: &str, layout: &Layout, answers: &[Value]) -> (usize, usize) {
 
 /// Each line of the profiles once, and for each profile the numbers of its lines. A refusal has
 /// one line.
-fn by_line(layout: &Layout, answers: &[Value]) -> Value {
+fn by_line(layout: &Layout, answers: &[Value], must_list: bool) -> Value {
     let real = resolve(&layout.root);
-    let user_tmp = user_temporary_folder().unwrap();
+    let user_tmp = resolve(&user_temporary_folder().unwrap());
+    let user_tmp_text = user_tmp.to_str().unwrap().to_owned();
+    let user_tmp_regex = escape_for_regex(quotable(&user_tmp).unwrap());
     let names = [
-        (&real, "$ROOT/real"),
-        (&layout.root, "$ROOT/link"),
-        (&user_tmp, "$USER_TMP"),
+        (real.to_str().unwrap().to_owned(), "$ROOT/real"),
+        (layout.root.to_str().unwrap().to_owned(), "$ROOT/link"),
+        (user_tmp_regex, "$USER_TMP"),
+        (user_tmp_text, "$USER_TMP"),
     ];
-    let names = names.map(|(from, to)| (from.to_str().unwrap(), to));
+    let names: Vec<(&str, &str)> = names
+        .iter()
+        .map(|(from, to)| (from.as_str(), *to))
+        .collect();
     let mut lines: Vec<String> = Vec::new();
     let mut number_of = |line: &str| {
         let known = lines.iter().position(|known| known == line);
@@ -141,7 +148,7 @@ fn by_line(layout: &Layout, answers: &[Value]) -> Value {
     let mut profiles = Vec::new();
     for answer in answers {
         let shown = |text: &Value| {
-            let text = portable(text.as_str().unwrap(), &[&real, &user_tmp]);
+            let text = portable(text.as_str().unwrap(), &[&real], must_list);
             with_names(&json!(text), &names)
                 .as_str()
                 .unwrap()
@@ -373,8 +380,8 @@ fn the_profiles_are_these() {
         include_str!("profiles/user_home.sb"),
         include_str!("profiles/check.sb"),
     ];
-    for (profile, expected) in profiles.into_iter().zip(expected) {
-        let text = portable(&profile.unwrap(), &[&layout.root]);
+    for (index, (profile, expected)) in profiles.into_iter().zip(expected).enumerate() {
+        let text = portable(&profile.unwrap(), &[&layout.root], index < 2);
         assert_eq!(
             text.replace(layout.root.to_str().unwrap(), "{root}"),
             expected

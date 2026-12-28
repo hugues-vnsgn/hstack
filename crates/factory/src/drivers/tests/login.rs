@@ -390,8 +390,12 @@ fn a_renewal_runs_with_the_login_of_the_user_in_an_empty_folder_of_its_own() {
         let [args, env, stdin] = ["args", "env", "stdin"]
             .map(|name| rig.read(&stage(name)).replace(&cwd, "<its folder>"));
         // macOS adds a variable to each program, and the user has another name elsewhere.
-        let is_own = |line: &&str| !line.starts_with("__CF") && !line.starts_with("USER=");
-        let own_env: Vec<&str> = env.split('\0').filter(is_own).collect();
+        let own = format!("USER={}", crate::os::user::name().unwrap());
+        let own_env: Vec<&str> = env
+            .split('\0')
+            .filter(|line| !line.starts_with("__CF"))
+            .map(|line| if line == own { "USER=$USER" } else { line })
+            .collect();
         let shown = json!({"answer": answer, "args": args, "env": own_env, "stdin": stdin});
         let recorded = rig.recorded.as_ref().unwrap();
         recorded.check("a renewal", &rig.plain(&shown));

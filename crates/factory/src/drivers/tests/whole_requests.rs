@@ -85,7 +85,14 @@ fn run_here(rig: &Rig, task: &Task) -> Value {
 fn left(rig: &Rig, evidence: &Evidence) -> Value {
     let shown = evidence.iter().map(|(name, text)| {
         let text = if name == "attempt/worker.sb" {
-            portable(text, &[&rig.root, stand_in()])
+            let program = stand_in();
+            let uses_program = text.contains(program.to_str().unwrap());
+            let folders: Vec<&Path> = if uses_program {
+                vec![&rig.root, program]
+            } else {
+                vec![&rig.root]
+            };
+            portable(text, &folders, true)
         } else if name.ends_with(".env") {
             // The name of the user is another one elsewhere, and macOS adds a variable.
             let own = format!("USER={}", user::name().unwrap());
