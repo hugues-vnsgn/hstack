@@ -2,12 +2,14 @@
 
 use std::fs;
 
+use serde_json::{Value, json};
+
 use crate::drivers::DriverError;
 use crate::engine::override_verifier;
 use crate::engine::run::tests::rig::{APP, File, GOOD, HALF, Item, Repo, Rig, argv};
 use crate::engine::run::tests::workers::{Builder, Review, Verifier, edit};
 use crate::types::{
-    BuilderEnd, Concern, DriverName, GateName, RunRecord, RunState, Vendor, VerifierEnd,
+    BuilderEnd, Concern, DriverName, EventKind, GateName, RunRecord, RunState, Vendor, VerifierEnd,
 };
 
 fn good() -> Builder<'static> {
@@ -25,10 +27,25 @@ fn claude() -> Verifier<'static> {
 impl Rig {
     /// The owner accepts the commit of the run. Gives the text of the pull request.
     fn accept(&self, run: &RunRecord, reason: &str) -> String {
-        let (commit, reason) = (run.head_sha.as_ref().unwrap(), reason.parse().unwrap());
-        let accepted = override_verifier(&self.home, &run.run_id, commit, &reason).unwrap();
+        let (commit, said) = (run.head_sha.as_ref().unwrap(), reason.parse().unwrap());
+        let accepted = override_verifier(&self.home, &run.run_id, commit, &said).unwrap();
         assert_eq!(accepted.state, RunState::Verified);
         assert_eq!(accepted.override_sha, run.head_sha);
+        let told = self.events(run).split_off(self.events(run).len() - 2);
+        let told = told.into_iter().map(|event| {
+            assert_eq!(event.head_sha, run.head_sha);
+            (event.kind, event.to_state, Value::from(event.detail))
+        });
+        let (reason, state) = (json!({"reason": reason}), Some(RunState::Verified));
+        let mut moved = reason.clone();
+        moved["override_sha"] = json!(commit);
+        assert_eq!(
+            told.collect::<Vec<_>>(),
+            [
+                (EventKind::Override, None, reason),
+                (EventKind::Transition, state, moved)
+            ]
+        );
         self.draft(run).unwrap()
     }
 }
@@ -236,4 +253,34 @@ fn the_draft_of_an_override_shows_the_reason_and_the_unchecked_rules() {
         rule,
         "  - unchecked [secrets] Never log the token. (the source is not readable)"
     );
+}
+
+/// The owner read one commit that was made for one spec. Another one of either is a mistake.
+#[test]
+fn no_later_command_takes_another_commit_or_another_spec() {
+    let Some(rig) = Rig::new() else { return };
+    let blocked = rig.run(&good(), &no_answer());
+    let (id, head) = (&blocked.run_id, blocked.head_sha.as_ref().unwrap());
+    let accept = |commit| {
+        let reason = "I read it".parse().unwrap();
+        let error = override_verifier(&rig.home, id, commit, &reason);
+        error.unwrap_err().to_string()
+    };
+    let base = &blocked.base_sha;
+    let expected = format!("--sha {base} does not match run {id} head_sha {head}");
+    assert_eq!(accept(base), expected);
+
+    let spec = fs::read_to_string(&blocked.spec_path).unwrap();
+    fs::write(&blocked.spec_path, format!("{spec}\nGreet the moon too.\n")).unwrap();
+    let expected = format!(
+        "spec {} changed since run {id} started (expected {}, got ",
+        blocked.spec_path, blocked.spec_sha256
+    );
+    let resumed = rig.resume(id, &Builder::new(), &Verifier::new());
+    for error in [accept(head), resumed.unwrap_err().to_string()] {
+        assert!(error.starts_with(&expected), "{error}");
+    }
+    assert_eq!(rig.last_run(), blocked);
+    fs::write(&blocked.spec_path, spec).unwrap();
+    rig.accept(&blocked, "I read it");
 }

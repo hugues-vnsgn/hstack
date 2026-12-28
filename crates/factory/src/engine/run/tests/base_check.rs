@@ -8,7 +8,7 @@ use crate::gates::run_tier1_commands;
 use crate::git::testing::{shell, write};
 use crate::os::testing::set_mode;
 use crate::types::{
-    Argv, CommandResult, CommitId, Ended, EventKind, GateName, RunRecord, RunState,
+    Argv, CommandResult, CommitId, Ended, EventKind, EventRecord, GateName, RunRecord, RunState,
 };
 
 /// Each step fails if the app file names it after `bad-`, and hangs after `hang-`.
@@ -473,4 +473,51 @@ fn a_command_that_the_config_gained_checks_the_whole_base_of_a_listed_spec() {
     assert_eq!(base, [json!(steps[1..]), json!(steps)]);
     assert_eq!(heads, [json!([steps[0]])]);
     assert!(builder.briefs()[0].contains("### `sh step.sh lint`"));
+}
+
+/// A kill comes after the result of a green head. Before the review starts nothing has used that
+/// result yet, so the commands of today run. The review takes what is on record.
+#[test]
+fn a_green_head_on_record_is_checked_again_until_its_review_has_started() {
+    let Some(rig) = rig_with_steps() else { return };
+    let run = rig.run(&builds(&["bad-late\n"]), &Verifier::passes());
+    assert_eq!(run.state, RunState::Verified);
+    let events = rig.events(&run);
+    let mut gates = events.iter().map(EventRecord::gate);
+    let green = gates.position(|gate| gate == Some(GateName::HeadTier1));
+    let green = green.unwrap() + 1;
+    rig.configure(&Repo {
+        tier1: ["format", "lint", "tests", "late"].map(step).to_vec(),
+        ..Repo::default()
+    });
+    let heads = || {
+        let heads = rig.results(&run, GateName::HeadTier1).into_iter();
+        let heads = heads.map(|(sha, detail)| (sha, detail["passed"].clone()));
+        heads.collect::<Vec<_>>()
+    };
+    let first = (run.head_sha.clone(), json!(true));
+
+    rig.rewind(&run, green + 1, 1);
+    assert_eq!(rig.last_run().state, RunState::Tier3Reviewing);
+    let verifier = Verifier::passes();
+    let resumed = rig.resume(&run.run_id, &Builder::new(), &verifier).unwrap();
+    assert_eq!(
+        (resumed.state, &resumed.head_sha),
+        (RunState::Verified, &run.head_sha)
+    );
+    assert_eq!(heads(), std::slice::from_ref(&first));
+    let summary = rig.details(&run, GateName::HeadTier1).remove(0)["summary"].take();
+    assert!(verifier.briefs()[0].contains(summary.as_str().unwrap()));
+
+    rig.rewind(&run, green, 1);
+    assert_eq!(rig.last_run().state, RunState::Tier1Checking);
+    let resumed = rig
+        .resume(&run.run_id, &builds(&[GOOD.1]), &Verifier::passes())
+        .unwrap();
+    assert_eq!(
+        (resumed.state, resumed.fix_rounds_used),
+        (RunState::Verified, 1)
+    );
+    let red = (run.head_sha.clone(), json!(false));
+    assert_eq!(heads(), [first, red, (resumed.head_sha, json!(true))]);
 }

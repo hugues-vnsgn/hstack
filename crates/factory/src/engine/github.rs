@@ -278,3 +278,16 @@ pub(super) fn merged(
     };
     Ok(ledger.transition(&run.run_id, step)?)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The forge masks what it reports too. This is the last place before the ledger.
+    #[test]
+    fn a_failure_on_record_shows_no_secret() {
+        let error = ForgeError::Refused("HTTP 401 for ghp_Heron0123456789abcdef".to_owned());
+        let expected = json!({"action": "push", "error": "HTTP 401 for [REDACTED]"});
+        assert_eq!(failure("push", &error), expected);
+    }
+}

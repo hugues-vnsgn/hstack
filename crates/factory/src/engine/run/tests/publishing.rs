@@ -547,11 +547,12 @@ fn a_run_follows_what_people_did_to_its_pull_request() {
             None,
             Some(PendingAction::PrMerge),
             Some(PendingAction::PrCreate),
+            Some(PendingAction::Push),
         ] {
-            if pending == Some(PendingAction::PrCreate) {
+            rig.open_again(&run);
+            if matches!(pending, Some(PendingAction::Push | PendingAction::PrCreate)) {
                 rig.again(&run);
-            } else {
-                rig.open_again(&run);
+                rig.branch_of(&run, Some(own));
             }
             if let Some(action) = pending {
                 rig.begin(&run, action);
@@ -570,7 +571,16 @@ fn a_run_follows_what_people_did_to_its_pull_request() {
         rig.open_again(&run);
         rig.show_pr(pr_state, commit);
         match rig.merge(&run) {
-            Ok(pr) => assert_eq!((state, pr.number), (RunState::Merged, 42)),
+            Ok(pr) => {
+                assert_eq!((state, pr.number), (RunState::Merged, 42));
+                let told = rig.events(&run);
+                let [.., done, _] = &told[..] else {
+                    panic!("{told:?}")
+                };
+                let expected = json!({"action": "pr_merge", "pr_number": 42, "pr_url": PR_URL, "already_merged": true});
+                assert_eq!(done.kind, EventKind::SafeOutputDone);
+                assert_eq!(Value::from(done.detail.clone()), expected);
+            }
             Err(error) => {
                 assert_eq!(Some(&error.to_string()), reason);
                 let is_drift = matches!(error, EngineError::Forge(ForgeError::Drifted { .. }));

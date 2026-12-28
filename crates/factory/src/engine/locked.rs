@@ -183,6 +183,33 @@ mod tests {
         assert!(LockedRun::open(&home, &"other".parse().unwrap()).is_err());
     }
 
+    /// The next hStack of the repo clears what the record of the run names. So a folder that is
+    /// still there once the repo is free could be gone in the middle of its work.
+    #[test]
+    fn the_temporary_folders_are_gone_before_the_repo_is_free() {
+        let (_folder, home, run_id) = ledger_with_run(RunState::Executing);
+        let locked = LockedRun::open(&home, &run_id).unwrap();
+        let repo_id = locked.run.repo_id.clone();
+        let folder = locked.scratch.temp_folder("").unwrap();
+        let path = folder.path().to_owned();
+        // It stays for the drop of `locked`, which needs a while for so many files.
+        std::mem::forget(folder);
+        for number in 0..2000 {
+            fs::write(path.join(number.to_string()), "").unwrap();
+        }
+        let waits = std::thread::spawn(move || {
+            while RepoLock::acquire(&home, &repo_id).is_err() {}
+            path.exists()
+        });
+        // The other thread must be there first, or it finds the lock free and learns nothing.
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        drop(locked);
+        assert!(
+            !waits.join().unwrap(),
+            "a folder was left when the repo was free"
+        );
+    }
+
     #[test]
     fn what_a_killed_hstack_left_is_cleared_and_what_it_finished_stays() {
         let (_folder, home, run_id) = ledger_with_run(RunState::Tier3Reviewing);

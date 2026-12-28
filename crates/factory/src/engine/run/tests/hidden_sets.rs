@@ -4,11 +4,11 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 
 use crate::config::{hex_bytes, load_holdout_set};
-use crate::engine::EngineError;
 use crate::engine::run::tests::rig::{File, GOOD, HALF, Item, Repo, Rig};
-use crate::engine::run::tests::workers::{Builder, Verifier, edit};
+use crate::engine::run::tests::workers::{Builder, Review, Verifier, edit};
+use crate::engine::{EngineError, override_verifier};
 use crate::git::testing::write;
-use crate::types::{BuilderEnd, GateName, RunRecord, RunState};
+use crate::types::{BuilderEnd, GateName, RunRecord, RunState, VerifierEnd};
 
 const SET: &str = "shout-empty";
 const HIDDEN: &str = "tests/secret_case/xq_probe.sh";
@@ -318,4 +318,44 @@ fn a_set_whose_test_the_base_already_has_fails_its_own_check() {
     assert_eq!(run.state, RunState::BlockedBaseline);
     let detail = rig.details(&run, GateName::HoldoutReference).remove(0);
     assert_eq!(detail["summary"], "base: red\nreference: red");
+}
+
+/// The owner can stand in for the verifier, but not for a hidden test.
+#[test]
+fn an_override_needs_a_green_result_of_each_set_as_it_was() {
+    let Some(rig) = Rig::new() else { return };
+    make_set(&rig, &[]);
+    let no_answer = Verifier::new().says(Review::of(VerifierEnd::TimedOut));
+    let blocked = rig
+        .try_run(&with_set(), &builds(&[GOOD]), &no_answer)
+        .unwrap();
+    assert_eq!(blocked.state, RunState::BlockedVerifierUnavailable);
+    let head = blocked.head_sha.as_ref().unwrap();
+    let accept = || {
+        let reason = "I read it".parse().unwrap();
+        override_verifier(&rig.home, &blocked.run_id, head, &reason)
+    };
+    let db = rusqlite::Connection::open(rig.ledger().path()).unwrap();
+    let says = |field: &str, value: &str| {
+        let changed = db.execute(
+            "UPDATE events SET detail_json = json_set(detail_json, ?1, json(?2))
+                WHERE json_extract(detail_json, '$.gate') = 'holdout'",
+            [field, value],
+        );
+        assert_eq!(changed.unwrap(), 1);
+    };
+    let hash = json!(hash(&rig)).to_string();
+    for (field, other, own) in [
+        ("$.passed", "false", "true"),
+        ("$.sha256", "\"another\"", &*hash),
+        ("$.set", "\"another-set\"", "\"shout-empty\""),
+    ] {
+        says(field, other);
+        let error = accept().unwrap_err().to_string();
+        let expected = "has no passing holdout result for every pinned set at";
+        assert!(error.contains(expected), "{error}");
+        assert_eq!(rig.last_run(), blocked);
+        says(field, own);
+    }
+    assert_eq!(accept().unwrap().state, RunState::Verified);
 }
