@@ -1234,9 +1234,19 @@ mod comparison_tests {
             &crate::board::board(&fixture.ledger, &Timestamp::now(), crate::board::pid_alive)
                 .unwrap(),
         );
+        // Both programs read the clock on their own, so an age can differ by a second.
+        let ageless = |table: &str| {
+            let is_age = |word: &str| {
+                let digits = word.strip_suffix('s').unwrap_or_default();
+                !digits.is_empty() && digits.bytes().all(|digit| digit.is_ascii_digit())
+            };
+            let words = table.split(' ');
+            let words = words.map(|word| if is_age(word) { "<AGE>" } else { word });
+            normalize(&words.collect::<Vec<_>>().join(" "))
+        };
         assert_eq!(
-            normalize(&frame),
-            normalize(&format!("{table}\n")),
+            ageless(&frame),
+            ageless(&format!("{table}\n")),
             "watch table differs\npy:\n{frame}\nrs:\n{table}"
         );
     }
