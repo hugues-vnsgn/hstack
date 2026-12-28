@@ -402,28 +402,40 @@ pub enum Leftover {
 
 /// Stops what a killed hStack left running, and deletes the record.
 ///
+/// The record stays if the program may still run, so that the next hStack can try again.
+///
 /// A number is given to a new process once the old one is gone, so the start time must fit too. A
 /// program that ended but left a child behind counts as running if that child started before the
 /// last sign of life in the record. If every process of the group started later, nobody can tell
 /// whose they are. Then this stops nothing and logs a warning that names the group.
 pub fn stop_leftover(record: &Path, name: NameCheck) -> Leftover {
-    stop_recorded(record, name, HEARTBEAT)
+    stop_recorded(record, name, HEARTBEAT, Current::stop_group)
 }
 
 /// How far the start of a program can lie from the time in its record.
 const START_SLACK: f64 = 2.0;
 
-fn stop_recorded(record: &Path, name: NameCheck, heartbeat: Duration) -> Leftover {
+fn stop_recorded(
+    record: &Path,
+    name: NameCheck,
+    heartbeat: Duration,
+    stop: impl Fn(u32) -> io::Result<()>,
+) -> Leftover {
     let Some(known) = Recorded::read(record) else {
         return Leftover::NoRecord;
     };
-    let _ = fs::remove_file(record);
-    match known.still_runs(name, heartbeat) {
-        Ok(false) => Leftover::Ended,
-        Ok(true) => match Current::stop_group(known.pid) {
-            Ok(()) => Leftover::Stopped,
-            Err(error) => Leftover::StillRuns(error),
-        },
+    let stopped = known.still_runs(name, heartbeat).and_then(|runs| {
+        if runs {
+            stop(known.pid)?;
+            return Ok(Leftover::Stopped);
+        }
+        Ok(Leftover::Ended)
+    });
+    match stopped {
+        Ok(left) => {
+            let _ = fs::remove_file(record);
+            left
+        }
         Err(error) => Leftover::StillRuns(error),
     }
 }

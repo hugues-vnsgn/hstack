@@ -83,6 +83,7 @@ mod tests {
         says_not_supported(Other::copy_folder(path, path), "copying a folder");
         says_not_supported(Other::home_of(None), "finding the home folder");
         says_not_supported(Other::listen_for_stop(), "a clean stop");
+        says_not_supported(Other::end_at_once(0), "a stop with an exit code");
     }
 
     #[test]

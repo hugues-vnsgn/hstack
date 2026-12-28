@@ -12,7 +12,7 @@ use clap::{Parser, Subcommand};
 use crate::config::ConfigError;
 use crate::engine::EngineError;
 use crate::forge::ingest::IngestError;
-use crate::os::stop::{self, Stopped};
+use crate::os::stop::{self, StopSignal, Stopped};
 use crate::store::StoreError;
 use crate::text::redact::redact_secrets;
 use crate::types::{CommitId, Reason, RunId, Slug};
@@ -191,8 +191,10 @@ fn show_notices() {
 
 fn run(args: Args) -> Result<ExitCode, CliError> {
     let home = crate::config::hstack_home(args.home.as_deref())?;
-    if !matches!(args.command, Command::Mcp) {
-        stop::listen()?;
+    match args.command {
+        Command::Mcp | Command::Status { watch: true, .. } => stop::end_at_once(0)?,
+        Command::Status { .. } => stop::end_at_once(StopSignal::Interrupt.exit_code())?,
+        _ => stop::listen()?,
     }
     // `status` without runs prints the home as the user named it. All else needs
     // `config::resolve_home` of it.

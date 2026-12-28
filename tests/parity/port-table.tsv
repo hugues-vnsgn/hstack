@@ -52,7 +52,7 @@ test_cli.py	test_close_sends_a_run_with_an_open_pr_to_github	cli	scenario		merge
 test_cli.py	test_close_refuses_a_run_that_already_ended	cli	scenario		each_state_closed_and_resumed
 test_cli.py	test_a_closed_run_can_no_longer_be_published	cli	scenario		resume_refused
 test_cli.py	test_status_text_drops_control_characters_and_secrets	cli	rust:cli		cli::status::tests::status_text_drops_control_characters_and_secrets
-test_cli.py	test_watch_redraws_the_live_column_until_ctrl_c	cli	rust:cli	Ctrl-C on a real program is a scenario on macOS and Linux only	cli::status::tests::watch_redraws_the_live_column_until_ctrl_c
+test_cli.py	test_watch_redraws_the_live_column_until_ctrl_c	cli	rust:cli	Ctrl-C on a real program is a scenario on macOS and Linux only	cli::status::tests::watch_redraws_the_live_column
 test_cli.py	test_ctrl_c_ends_a_real_watch_with_no_traceback	cli	rust:cli	Ctrl-C on a real program is a scenario on macOS and Linux only	status_watch::ctrl_c_ends_a_real_watch_with_no_traceback
 test_cli.py	test_version_prints_the_package_version	cli	rust:cli	the wording may differ, see differences.md	
 test_cli.py	test_runtime_errors_exit_one_with_a_message	cli	rust:cli	exit codes count, the wording of usage errors does not	

@@ -22,8 +22,7 @@ use sha2::{Digest, Sha256};
 use tempfile::{TempDir, tempdir};
 
 use super::*;
-use crate::os::cage;
-use crate::os::testing::make_link;
+use crate::os::testing::{has_cage, make_link};
 use crate::text::json;
 
 const LOGIN: &str = ".gemini/antigravity-cli/antigravity-oauth-token";
@@ -31,14 +30,6 @@ const OLD_LOGIN: &str = r#"{"access_token": "old"}"#;
 const NEW_LOGIN: &str = r#"{"access_token": "new", "expires_at": 1}"#;
 /// It has the form of a token of GitHub, so it must never show.
 const SECRET: &str = concat!("ghp", "_abcdefghijklmnopqrstuvwxyz0123456789");
-
-/// Whether a tool can start here. Without a cage nothing does.
-fn has_cage() -> bool {
-    if !cage::IS_SUPPORTED {
-        eprintln!("NOT RUN: this system has no cage for a worker yet");
-    }
-    cage::IS_SUPPORTED
-}
 
 /// The program that `stand_in.rs` becomes. It is built once for each content of that file.
 fn stand_in() -> &'static Path {

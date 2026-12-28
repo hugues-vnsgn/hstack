@@ -56,6 +56,8 @@ def _drop_without_reason(rows: Table) -> None:
         (_set(3, "parity:nothing"), "unknown goes_to 'parity:nothing'"),
         (_set(3, ""), "unknown goes_to ''"),
         (_drop_without_reason, "dropped without a reason"),
+        (_set(5, "yes"), "no Rust test or scenario 'yes'"),
+        (_set(5, "text::json::tests::gone"), "no Rust test or scenario 'text::json::tests::gone'"),
     ],
 )
 def test_a_wrong_table_is_refused(
@@ -65,6 +67,7 @@ def test_a_wrong_table_is_refused(
     shutil.copytree(PARITY, tests / "parity", ignore=shutil.ignore_patterns("answers"))
     for path in PARITY.parent.glob("test_*.py"):
         shutil.copy(path, tests)
+    (tmp_path / "crates").symlink_to(PARITY.parents[1] / "crates")
     table = tests / "parity" / "port-table.tsv"
     rows = [line.split("\t") for line in table.read_text(encoding="utf-8").splitlines()]
     assert run(tests).returncode == 0
@@ -87,10 +90,21 @@ def test_final_asks_that_each_row_is_done(tmp_path: Path) -> None:
     table = tmp_path / "port-table.tsv"
     head = "\t".join(check.COLUMNS)
 
+    crates = tmp_path / "crates"
+    (crates / "factory" / "src").mkdir(parents=True)
+    (crates / "factory" / "src" / "a.rs").write_text(
+        "mod early {}\n#[test]\nfn outer() {}\n"
+        "mod tests {\n    #[test]\n    #[ignore = \"slow\"]\n"
+        "    fn inner() {}\n    fn helper() {}\n}\n"
+    )
+    (crates / "scenarios" / "tests").mkdir(parents=True)
+    (crates / "scenarios" / "tests" / "b.rs").write_text('Scenario {\n    name: "story",\n}\n')
+    assert check.rust_tests(crates) == {"a::outer", "a::tests::inner", "story"}
+
     table.write_text(f"{head}\ntest_a.py\ttest_one\tx\tscenario\t\t\n")
-    assert check.problems(tmp_path, tmp_path, final=False) == []
-    (missing,) = check.problems(tmp_path, tmp_path, final=True)
+    assert check.problems(tmp_path, tmp_path, crates, final=False) == []
+    (missing,) = check.problems(tmp_path, tmp_path, crates, final=True)
     assert missing.endswith("test_a.py test_one: not done")
 
-    table.write_text(f"{head}\ntest_a.py\ttest_one\tx\tscenario\t\tyes\n")
-    assert check.problems(tmp_path, tmp_path, final=True) == []
+    table.write_text(f"{head}\ntest_a.py\ttest_one\tx\tscenario\t\ta::tests::inner, story\n")
+    assert check.problems(tmp_path, tmp_path, crates, final=True) == []

@@ -130,6 +130,11 @@ pub(super) trait System {
         Err(not_yet("a clean stop"))
     }
 
+    /// Lets each of these signals end hStack at once. See [`crate::os::stop::end_at_once`].
+    fn end_at_once(_ctrl_c: u8) -> io::Result<()> {
+        Err(not_yet("a stop with an exit code"))
+    }
+
     /// The first signal that came since [`System::listen_for_stop`].
     fn stop_signal() -> Option<StopSignal> {
         None

@@ -419,11 +419,11 @@ impl<'a> Forge<'a> {
         Ok(info)
     }
 
-    /// Whether the checks of a pull request let it be merged. None at all is fine.
+    /// Whether the checks of a pull request let it be merged.
     ///
     /// # Errors
     ///
-    /// If one failed, was canceled or still runs. The message names each of them.
+    /// If there is none, or if one failed, was canceled or still runs. The message names each of them.
     pub fn check_pr_checks(&self, number: u64) -> Result<(), ForgeError> {
         require_pr_number(number)?;
         let token = self.remote.token.expose();

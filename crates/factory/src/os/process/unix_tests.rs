@@ -545,7 +545,12 @@ fn a_child_that_started_long_after_its_ended_leader_is_still_stopped() {
     let killed = Killed::after(hstack, folder);
     assert!(dies(killed.group.0), "the leader ends by itself");
     let record = killed.folder.at("record");
-    let left = stop_recorded(&record, NameCheck::MustMatch, PULSE.heartbeat);
+    let left = stop_recorded(
+        &record,
+        NameCheck::MustMatch,
+        PULSE.heartbeat,
+        Current::stop_group,
+    );
     assert!(matches!(left, Leftover::Stopped));
     killed.assert_gone();
 }
@@ -579,6 +584,10 @@ fn python_0_3_1_stops_what_a_killed_hstack_left() {
         let folder = Folder::new();
         let hstack = hstack_that_runs(&folder, script).spawn().unwrap();
         let killed = Killed::after(hstack, folder);
+        if script == LATE_CHILD {
+            // While `ps` shows it as dead, 0.3.1 takes the whole group for gone.
+            assert!(dies(killed.group.0), "the leader ends by itself");
+        }
         let reap = "import sys; from pathlib import Path; \
             from factory.drivers import reap_orphan_child; \
             print(reap_orphan_child(Path(sys.argv[1])))";
@@ -630,6 +639,48 @@ fn a_leftover_must_fit_its_record() {
         assert_eq!(child.wait(limit).unwrap(), expected, "{number}");
         assert!(!record.exists());
     }
+}
+
+/// So it is in a container whose first process takes no exit codes.
+#[test]
+fn what_a_dead_leader_left_is_stopped_while_the_leader_is_still_listed() {
+    let (folder, env) = (Folder::new(), env());
+    let script = "sleep 60 & echo $! > \"$1.part\"; mv \"$1.part\" \"$1\"";
+    let mut leader = Current::start(&shell(&env, script, &[&folder.at("child")])).unwrap();
+    let group = EndsGroup(leader.pid());
+    assert!(soon(|| folder.at("child").exists()));
+    let is_dead = || {
+        let state = StdCommand::new("ps")
+            .args(["-o", "stat=", "-p", &leader.pid().to_string()])
+            .output();
+        state.unwrap().stdout.starts_with(b"Z")
+    };
+    assert!(soon(is_dead));
+    let record = folder.at("sh.child");
+    let started = seconds(SystemTime::now());
+    let known = json!({"pid": leader.pid(), "cli": "sh", "started": started});
+    fs::write(&record, known.to_string()).unwrap();
+
+    assert!(matches!(
+        stop_leftover(&record, NameCheck::MustMatch),
+        Leftover::Stopped
+    ));
+    assert!(dies(number_in(&folder.at("child"))));
+    assert_eq!(leader.wait(Duration::from_secs(5)).unwrap(), Some(0));
+    drop(group);
+}
+
+#[test]
+fn a_leftover_that_did_not_stop_can_be_stopped_later() {
+    let folder = Folder::new();
+    let (mut child, record) = sleeper(&folder, |_| ());
+    let fails = |_| Err(io::ErrorKind::TimedOut.into());
+    let left = stop_recorded(&record, NameCheck::MustMatch, HEARTBEAT, fails);
+    assert!(matches!(left, Leftover::StillRuns(_)));
+    let left = stop_leftover(&record, NameCheck::MustMatch);
+    assert!(matches!(left, Leftover::Stopped));
+    assert_eq!(child.wait(Duration::from_secs(5)).unwrap(), Some(-9));
+    assert!(!record.exists());
 }
 
 #[test]

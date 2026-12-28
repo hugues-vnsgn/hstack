@@ -1,8 +1,9 @@
 #![allow(clippy::unwrap_used)]
 
 use std::io::{BufRead, BufReader, Write};
-use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
 
 use hstack_factory::config::resolve_home;
 use hstack_factory::store::Ledger;
@@ -64,6 +65,58 @@ fn ctrl_c_ends_a_real_watch_with_no_traceback() {
     let output = child.wait_with_output().unwrap();
     assert_eq!(output.status.code(), Some(0));
     assert!(output.stderr.is_empty());
+}
+
+fn start(home: &Path, args: &[&str]) -> Child {
+    Command::new(env!("CARGO_BIN_EXE_hstack"))
+        .arg("--home")
+        .arg(home)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap()
+}
+
+fn end_with(mut child: Child, signal: &str) -> Option<i32> {
+    let pid = child.id().to_string();
+    let sent = Command::new("kill").args([signal, &pid]).status().unwrap();
+    assert!(sent.success());
+    let limit = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < limit {
+        if let Some(status) = child.try_wait().unwrap() {
+            return status.code();
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    child.kill().unwrap();
+    child.wait().unwrap();
+    panic!("{signal} does not end an hstack that nobody reads");
+}
+
+#[test]
+fn a_signal_ends_a_status_that_nobody_reads() {
+    let (_folder, home) = home_with_run();
+    let ledger = Ledger::new(resolve_home(&home));
+    for number in 0..500 {
+        let mut run = another_run(&format!("r{number:07}"));
+        run.work_item_id = "long-".repeat(30).trim_end_matches('-').parse().unwrap();
+        ledger.create_run(&run).unwrap();
+    }
+    let cases = [
+        (&["status", "--watch"][..], "-INT", 0),
+        (&["status", "--watch"], "-TERM", 143),
+        (&["status"], "-INT", 130),
+        (&["status"], "-HUP", 129),
+        (&["mcp"], "-INT", 0),
+    ];
+    let started = cases.map(|(args, ..)| start(&home, args));
+    // Until then each has filled its pipe, or waits for its input.
+    std::thread::sleep(Duration::from_secs(1));
+    for ((args, signal, code), child) in cases.into_iter().zip(started) {
+        assert_eq!(end_with(child, signal), Some(code), "{args:?} {signal}");
+    }
 }
 
 #[test]
