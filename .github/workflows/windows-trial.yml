@@ -1,0 +1,67 @@
+name: Windows trial
+
+# A throwaway test. This branch is never merged.
+on:
+  push:
+    branches: [feat/windows-trial]
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build and test the trial program
+        working-directory: trial
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static # The copy in the cage finds no runtime DLL.
+        run: |
+          cargo test --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --release --locked
+          exit $LASTEXITCODE
+
+      - name: Run the trial as a standard user
+        timeout-minutes: 20
+        run: ./trial/run-as-standard-user.ps1 -Trial trial\target\release\trial.exe -Out C:\trial-out
+
+      # Its table says that it does not answer the question. It only helps to find what went wrong.
+      - name: Run the trial as an administrator if the standard user got no table
+        if: ${{ failure() && hashFiles('trial/target/release/trial.exe') != '' }}
+        timeout-minutes: 12
+        run: |
+          if (Test-Path C:\trial-out\table.md) { exit 0 }
+          New-Item -ItemType Directory -Force C:\trial-out | Out-Null
+          trial\target\release\trial.exe run --allow-administrator --out C:\trial-out\table-administrator.md `
+            --git (Get-Command git.exe).Source --node (Get-Command node.exe).Source
+          exit $LASTEXITCODE
+
+      - name: Show the table
+        if: ${{ !cancelled() }}
+        run: |
+          foreach ($file in Get-ChildItem C:\trial-out -Filter *.md) {
+            $text = Get-Content $file.FullName -Raw -Encoding UTF8
+            Write-Output $text
+            Add-Content $env:GITHUB_STEP_SUMMARY $text -Encoding UTF8
+          }
+          if (Test-Path C:\trial-out\log.txt) { Get-Content C:\trial-out\log.txt -Tail 60 }
+
+      - name: Store the table
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-trial-${{ matrix.os }}
+          path: C:\trial-out
