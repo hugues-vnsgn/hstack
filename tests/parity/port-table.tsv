@@ -421,35 +421,35 @@ test_format.py	test_the_formatter_runs_in_the_real_sandbox_without_any_network	f
 test_format.py	test_a_kill_during_the_format_step_formats_again_without_a_new_builder_turn	format step	scenario		
 test_format.py	test_a_stop_after_the_formatted_commit_can_still_take_a_later_fix_round	format step	scenario		
 test_format.py	test_a_repository_that_the_formatter_planted_in_a_submodule_does_not_run	format step	rust:git		
-test_gates.py	test_empty_diff_fails	diff gate	parity:diff_gate		
-test_gates.py	test_src_edit_and_new_test_file_pass	diff gate	parity:diff_gate		
-test_gates.py	test_full_match_on_real_test_paths	diff gate	parity:path_patterns	tests the pattern rules of Python's `full_match`, which the gate relies on	
-test_gates.py	test_existing_test_file_changes_fail	diff gate	parity:diff_gate		
-test_gates.py	test_rename_detection_reports_both_paths	diff gate	parity:diff_gate		
-test_gates.py	test_existing_test_change_passes_when_allowed	diff gate	parity:diff_gate		
-test_gates.py	test_any_lockfile_change_fails_even_when_allowed	diff gate	parity:diff_gate		
-test_gates.py	test_protected_paths_fail_unless_allowed	diff gate	parity:diff_gate		
-test_gates.py	test_new_file_under_protected_glob_fails	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_scripts_edit_fails	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_unprotected_key_edit_passes	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_scripts_added_or_removed_fails	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_with_scripts_deleted_fails	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_scripts_edit_passes_when_allowed	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_rename_into_fails	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_rename_away_fails	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_rename_across_dirs_fails	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_rename_allowance_is_per_path	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_copy_into_fails	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_copy_from_package_json_checks_only_new_path	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_duplicate_keys_fail_closed	diff gate	parity:diff_gate		
-test_gates.py	test_protection_matching_is_case_insensitive	diff gate	parity:diff_gate		
-test_gates.py	test_allowed_protected_paths_match_exact_case	diff gate	parity:diff_gate		
-test_gates.py	test_invalid_package_json_fails_closed	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_ignored_without_protected_keys	diff gate	parity:diff_gate		
-test_gates.py	test_all_violations_are_collected	diff gate	parity:diff_gate		
-test_gates.py	test_special_character_paths_are_parsed	diff gate	parity:name_status		
-test_gates.py	test_parse_name_status_handles_renames_and_copies	diff gate	parity:name_status		
-test_gates.py	test_copy_allows_new_test_file_but_unknown_status_fails	diff gate	parity:diff_gate		
+test_gates.py	test_empty_diff_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_src_edit_and_new_test_file_pass	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_full_match_on_real_test_paths	diff gate	parity:path_patterns	tests the pattern rules of Python's `full_match`, which the gate relies on	gates_parity::path_patterns
+test_gates.py	test_existing_test_file_changes_fail	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_rename_detection_reports_both_paths	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_existing_test_change_passes_when_allowed	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_any_lockfile_change_fails_even_when_allowed	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_protected_paths_fail_unless_allowed	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_new_file_under_protected_glob_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_scripts_edit_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_unprotected_key_edit_passes	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_scripts_added_or_removed_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_with_scripts_deleted_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_scripts_edit_passes_when_allowed	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_rename_into_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_rename_away_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_rename_across_dirs_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_rename_allowance_is_per_path	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_copy_into_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_copy_from_package_json_checks_only_new_path	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_duplicate_keys_fail_closed	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_protection_matching_is_case_insensitive	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_allowed_protected_paths_match_exact_case	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_invalid_package_json_fails_closed	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_ignored_without_protected_keys	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_all_violations_are_collected	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_special_character_paths_are_parsed	diff gate	parity:name_status		gates_parity::name_status
+test_gates.py	test_parse_name_status_handles_renames_and_copies	diff gate	parity:name_status		gates_parity::name_status
+test_gates.py	test_copy_allows_new_test_file_but_unknown_status_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
 test_gates.py	test_non_sha_revisions_are_rejected	diff gate	rust:gates		
 test_gates.py	test_planted_hooks_are_ignored	diff gate	rust:gates	a planted hook needs a real repository	
 test_gates.py	test_profile_is_default_deny	tier 1 cage	parity:tier1_cage		
@@ -468,43 +468,43 @@ test_gates.py	test_profile_rejects_unknown_allow	tier 1 cage	rust:types	an unkno
 test_gates.py	test_tier1_env_exact_keys_and_no_leaks	tier 1	rust:gates		
 test_gates.py	test_tier1_env_resolves_tmp_dir	tier 1	rust:gates		
 test_gates.py	test_tier1_env_rejects_path_separator_in_toolchain	tier 1	rust:gates		
-test_gates.py	test_parse_failed_test_files_node26	tier 1	parity:failed_test_files		
-test_gates.py	test_parse_failed_test_files_strips_ansi_and_url_escapes	tier 1	parity:failed_test_files		
-test_gates.py	test_parse_failed_test_files_pytest	tier 1	parity:failed_test_files		
-test_gates.py	test_parse_failed_test_files_skips_a_path_with_a_nul_byte	tier 1	parity:failed_test_files		
-test_gates.py	test_run_tier1_happy_path	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_flake_rerun_recovers	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_flaky_test_does_not_hide_a_coverage_failure	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_flaky_test_does_not_hide_a_lint_failure_in_npm_test	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_fails_when_rerun_fails	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_reports_every_red_command	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_long_stderr_does_not_hide_the_failing_test_on_stdout	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_report_is_bounded_whatever_the_commands_print	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_fails_without_parsable_files	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_redacts_secrets_before_cutting_the_tail	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_redacts_cut_secret_on_failed_flake_rerun	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_redacts_secrets_in_the_command_line	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_never_reruns_non_test_commands	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_reruns_recognized_test_commands	tier 1	parity:tier1_summary		
+test_gates.py	test_parse_failed_test_files_node26	tier 1	parity:failed_test_files		gates_parity::failed_test_files
+test_gates.py	test_parse_failed_test_files_strips_ansi_and_url_escapes	tier 1	parity:failed_test_files		gates_parity::failed_test_files
+test_gates.py	test_parse_failed_test_files_pytest	tier 1	parity:failed_test_files		gates_parity::failed_test_files
+test_gates.py	test_parse_failed_test_files_skips_a_path_with_a_nul_byte	tier 1	parity:failed_test_files		gates_parity::failed_test_files
+test_gates.py	test_run_tier1_happy_path	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_flake_rerun_recovers	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_flaky_test_does_not_hide_a_coverage_failure	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_flaky_test_does_not_hide_a_lint_failure_in_npm_test	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_fails_when_rerun_fails	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_reports_every_red_command	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_long_stderr_does_not_hide_the_failing_test_on_stdout	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_report_is_bounded_whatever_the_commands_print	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_fails_without_parsable_files	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_redacts_secrets_before_cutting_the_tail	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_redacts_cut_secret_on_failed_flake_rerun	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_redacts_secrets_in_the_command_line	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_never_reruns_non_test_commands	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_reruns_recognized_test_commands	tier 1	parity:tier1_summary		gates_parity::tier1_summary
 test_gates.py	test_run_tier1_timeout_kills_process_group	tier 1	rust:os::process		
 test_gates.py	test_a_command_outlives_many_beats_and_its_lost_record_but_not_its_time_limit	tier 1	rust:os::process		
-test_gates.py	test_run_tier1_timeout_of_the_flake_rerun_ends_tier1	tier 1	parity:tier1_summary		
+test_gates.py	test_run_tier1_timeout_of_the_flake_rerun_ends_tier1	tier 1	parity:tier1_summary		gates_parity::tier1_summary
 test_gates.py	test_run_tier1_kills_a_lingering_child_when_its_command_exits_0	tier 1	rust:os::process		
 test_gates.py	test_run_sandboxed_command_passes_profile_and_env	tier 1	rust:gates		
-test_gates.py	test_run_tier1_allowed_failure_first_still_runs_later_commands	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_allowed_command_passing_records_no_allowed_failure	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_allowed_failure_still_fails_when_later_unlisted_command_fails	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_allowed_failure_skips_flake_rerun_and_runs_next_command	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_allowed_failure_redacts_secrets_in_command_and_tail	tier 1	parity:tier1_summary		
+test_gates.py	test_run_tier1_allowed_failure_first_still_runs_later_commands	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_allowed_command_passing_records_no_allowed_failure	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_allowed_failure_still_fails_when_later_unlisted_command_fails	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_allowed_failure_skips_flake_rerun_and_runs_next_command	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_allowed_failure_redacts_secrets_in_command_and_tail	tier 1	parity:tier1_summary		gates_parity::tier1_summary
 test_gates.py	test_run_sandboxed_command_replaces_invalid_utf8	tier 1	rust:gates		
 test_gates.py	test_tier1_env_expands_templates_and_keeps_factory_keys	tier 1	rust:gates		
 test_gates.py	test_run_tier1_uses_the_given_tmp_dir_and_env_templates	tier 1	rust:gates		
-test_gates.py	test_parse_gradle_failure_returns_the_failing_class_reports	tier 1	parity:failed_test_files		
-test_gates.py	test_a_gradle_report_that_cannot_be_read_counts_as_failed	tier 1	parity:failed_test_files	an encoding that only Python knows may give another list, see README.md	
-test_gates.py	test_run_tier1_reruns_the_gradle_command_when_a_test_class_failed	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_reruns_gradle_when_every_failed_task_is_a_test_task	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_refuses_unsafe_gradle_reruns	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_does_not_rerun_gradle_without_a_failure_report	tier 1	parity:tier1_summary		
+test_gates.py	test_parse_gradle_failure_returns_the_failing_class_reports	tier 1	parity:failed_test_files		gates_parity::failed_test_files
+test_gates.py	test_a_gradle_report_that_cannot_be_read_counts_as_failed	tier 1	parity:failed_test_files	an encoding that only Python knows may give another list, see README.md	gates_parity::failed_test_files
+test_gates.py	test_run_tier1_reruns_the_gradle_command_when_a_test_class_failed	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_reruns_gradle_when_every_failed_task_is_a_test_task	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_refuses_unsafe_gradle_reruns	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_does_not_rerun_gradle_without_a_failure_report	tier 1	parity:tier1_summary		gates_parity::tier1_summary
 test_holdout_check.py	test_check_holdout_prints_each_result_and_leaves_nothing_behind	hidden tests	scenario		
 test_holdout_check.py	test_a_bad_set_is_red_for_the_command_and_stops_a_run_before_the_builder	hidden tests	scenario		
 test_holdout_check.py	test_a_patch_that_touches_a_path_of_the_set_is_red	hidden tests	scenario		
