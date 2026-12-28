@@ -1,7 +1,8 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["status", "summary", "category", "clearly_broken", "finding", "missing_fact", "route", "evidence"],
+  "required": ["status", "summary", "category", "clearly_broken", "finding", "missing_fact", "route", "evidence",
+               "ticket_title", "same_ticket", "same_ticket_sure"],
   "properties": {
     "status": {
       "type": "string",
@@ -36,6 +37,18 @@
       "type": "array",
       "items": {"type": "string"},
       "description": "Facts from the project, each as file:line and what it shows"
+    },
+    "ticket_title": {
+      "type": "string",
+      "description": "The area and the symptom in one short line, without a guessed cause"
+    },
+    "same_ticket": {
+      "type": "integer",
+      "description": "The number of the listed open ticket about this problem, or 0"
+    },
+    "same_ticket_sure": {
+      "type": "boolean",
+      "description": "true only for the same error signature, or the same area, trigger and symptom"
     }
   }
 }

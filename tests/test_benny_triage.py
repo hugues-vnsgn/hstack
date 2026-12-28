@@ -58,6 +58,9 @@ ANSWER: dict[str, Any] = {
     "missing_fact": "",
     "route": "",
     "evidence": ["src/cart.js:2: reduce has no initial value"],
+    "ticket_title": "Cart: the total fails when the cart is empty",
+    "same_ticket": 0,
+    "same_ticket_sure": False,
 }
 CONFIG = """
 schema_version = 1
@@ -571,6 +574,8 @@ def test_a_brief_that_cannot_fit_starts_nothing(benny: Benny) -> None:
         ({"category": "other"}, "category"),
         ({"clearly_broken": "yes"}, "clearly_broken"),
         ({"evidence": None}, "evidence"),
+        ({"same_ticket": True}, "same_ticket"),
+        ({"same_ticket": "12"}, "same_ticket"),
     ],
 )
 def test_an_answer_that_cannot_be_used_gives_no_verdict(
