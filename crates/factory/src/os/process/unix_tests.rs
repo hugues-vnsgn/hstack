@@ -545,7 +545,12 @@ fn a_child_that_started_long_after_its_ended_leader_is_still_stopped() {
     let killed = Killed::after(hstack, folder);
     assert!(dies(killed.group.0), "the leader ends by itself");
     let record = killed.folder.at("record");
-    let left = stop_recorded(&record, NameCheck::MustMatch, PULSE.heartbeat);
+    let left = stop_recorded(
+        &record,
+        NameCheck::MustMatch,
+        PULSE.heartbeat,
+        Current::stop_group,
+    );
     assert!(matches!(left, Leftover::Stopped));
     killed.assert_gone();
 }
@@ -630,6 +635,19 @@ fn a_leftover_must_fit_its_record() {
         assert_eq!(child.wait(limit).unwrap(), expected, "{number}");
         assert!(!record.exists());
     }
+}
+
+#[test]
+fn a_leftover_that_did_not_stop_can_be_stopped_later() {
+    let folder = Folder::new();
+    let (mut child, record) = sleeper(&folder, |_| ());
+    let fails = |_| Err(io::ErrorKind::TimedOut.into());
+    let left = stop_recorded(&record, NameCheck::MustMatch, HEARTBEAT, fails);
+    assert!(matches!(left, Leftover::StillRuns(_)));
+    let left = stop_leftover(&record, NameCheck::MustMatch);
+    assert!(matches!(left, Leftover::Stopped));
+    assert_eq!(child.wait(Duration::from_secs(5)).unwrap(), Some(-9));
+    assert!(!record.exists());
 }
 
 #[test]

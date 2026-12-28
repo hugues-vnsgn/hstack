@@ -9,7 +9,7 @@ The Rust factory may differ from the Python factory 0.3.1 in sixteen places. Any
 5. **`NaN`, `Infinity` and a number that is too large, such as `1e400`, in JSON.** Rust refuses them. The run treats such an answer of a worker as broken, and the Diff Gate treats such a `package.json` as invalid, which fails the change.
 6. **Two corners of TOML.** Rust refuses a whole number outside 64 bits, which Python takes. It refuses a decimal number that is too large, such as `1e400`, as broken TOML, where Python names the key. Rust may accept the newer TOML 1.1 syntax, which Python refuses. The case `edge-budget-max-worker-timeout-s-6` shows the first.
 7. **An empty `HOME`.** Rust takes the home folder that the system knows for the user. Python takes `/`, which leaves the user's own folder without protection.
-8. **A leftover program that nobody can judge.** If `ps` fails, or if a killed group still runs after two seconds, Rust says that it still runs. Python says that it is gone.
+8. **A leftover program that nobody can judge.** If `ps` fails, or if a killed group still runs after two seconds, Rust says that it still runs, and keeps its record for the next try. Python says that it is gone.
 9. **A file name that is not UTF-8 in a violation of the Diff Gate.** Rust shows U+FFFD for each bad byte. The rules see the real name in both, and so does the list of changed files.
 10. **A Gradle report that is not UTF-8.** Rust counts it as failed. Python reads the encoding that the report names.
 11. **A whole number outside 64 bits in the answer of a tool.** Rust leaves out such a `num_turns`, and it refuses a finding with such a `line` as malformed. Python keeps both. The case `edge-builder-num-turns-7` shows the first.
