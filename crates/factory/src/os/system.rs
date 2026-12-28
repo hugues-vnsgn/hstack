@@ -58,11 +58,6 @@ pub(super) trait System {
         Err(not_yet("stopping a leftover process"))
     }
 
-    /// The real path of a file or folder that exists, without links.
-    fn real_path(_path: &Path) -> io::Result<PathBuf> {
-        Err(not_yet("resolving a path"))
-    }
-
     /// Makes a folder that only its owner can open. The parent exists and the folder does not.
     fn create_private_folder(_path: &Path) -> io::Result<()> {
         Err(not_yet("creating a private folder"))

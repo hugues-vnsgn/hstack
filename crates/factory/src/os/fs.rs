@@ -1,7 +1,12 @@
 //! Files and folders, where one wrong step would follow a link or leave half a file.
 
-use std::io;
-use std::path::{Path, PathBuf};
+use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsString;
+use std::fs;
+use std::io::{self, Read, Write};
+use std::path::{Component, Path, PathBuf};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use crate::os::Current;
 use crate::os::system::System;
@@ -59,11 +64,41 @@ pub const TEMPORARY_FOLDERS: [&str; 4] = [
     "/private/var/folders",
 ];
 
+/// How many links [`resolve`] follows before it takes them for a circle, as systems do.
+const LINKS_LIMIT: usize = 40;
+
 /// The absolute path without links and without `..`. Parts at the end that do not exist stay as
 /// they are.
+///
+/// It keeps upper and lower case as they are given, also where the disk does not tell them apart.
 pub fn resolve(path: &Path) -> PathBuf {
-    let _ = path;
-    todo!()
+    let path = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
+    let mut real = PathBuf::new();
+    let mut links = 0;
+    let mut left: Vec<PathBuf> = vec![path];
+    while let Some(next) = left.pop() {
+        let mut parts = next.components();
+        let Some(part) = parts.next() else { continue };
+        left.push(parts.as_path().to_owned());
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                real.pop();
+            }
+            Component::Prefix(_) | Component::RootDir => real.push(part),
+            Component::Normal(name) => {
+                real.push(name);
+                if links < LINKS_LIMIT
+                    && let Ok(target) = fs::read_link(&real)
+                {
+                    links += 1;
+                    real.pop();
+                    left.push(target);
+                }
+            }
+        }
+    }
+    real
 }
 
 /// Puts `data` in the place of the file in one step, so that a reader sees the old file or the new
@@ -73,8 +108,30 @@ pub fn resolve(path: &Path) -> PathBuf {
 ///
 /// If the folder takes no new file. Then the old file is still there and nothing else is.
 pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), FsError> {
-    let _ = (path, data);
-    todo!()
+    let failed = |source| FsError::new(path, source);
+    let Some(name) = path.file_name() else {
+        return Err(failed(io::ErrorKind::InvalidInput.into()));
+    };
+    let mut temporary = OsString::from(".");
+    temporary.push(name);
+    temporary.push(format!(".{}.tmp", random_name()));
+    let temporary = path.with_file_name(temporary);
+    let mut file = Current::create_file(&temporary, false).map_err(failed)?;
+    let written = file
+        .write_all(data)
+        .and_then(|()| file.sync_all())
+        .and_then(|()| fs::rename(&temporary, path));
+    if written.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    written.map_err(failed)
+}
+
+/// 8 hex digits, for a name that nobody else uses.
+pub(crate) fn random_name() -> String {
+    let mut name = uuid::Uuid::new_v4().simple().to_string();
+    name.truncate(8);
+    name
 }
 
 /// Gives a finished file its real name, unless something has that name. Says whether it did. The
@@ -84,8 +141,11 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), FsError> {
 ///
 /// For every reason but the taken name.
 pub fn publish(finished: &Path, name: &Path) -> Result<bool, FsError> {
-    let _ = (finished, name);
-    todo!()
+    match Current::link_new(finished, name) {
+        Ok(()) => Ok(true),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(false),
+        Err(error) => Err(FsError::new(name, error)),
+    }
 }
 
 /// Makes sure that the names in a folder survive a power cut.
@@ -110,8 +170,9 @@ pub enum Readers {
 ///
 /// If something has that name, even a link that leads nowhere.
 pub fn create_file(path: &Path, data: &[u8], readers: Readers) -> Result<(), FsError> {
-    let _ = (path, data, readers);
-    todo!()
+    Current::create_file(path, readers == Readers::Everyone)
+        .and_then(|mut file| file.write_all(data))
+        .map_err(|source| FsError::new(path, source))
 }
 
 /// Makes a folder that only its owner can open. The parent must exist.
@@ -128,29 +189,63 @@ pub fn create_private_folder(path: &Path) -> Result<(), FsError> {
 /// Gives `None` if any part of the path is a link, if it is not a plain file with a single name, if
 /// it is empty and if it is longer than `limit` bytes.
 pub fn read_beneath(root: &Path, path: &Path, limit: usize) -> Option<Vec<u8>> {
-    let _ = (root, path, limit);
-    todo!()
+    let file = Current::open_beneath(root, path).ok()?;
+    let mut data = Vec::new();
+    file.take(limit as u64 + 1).read_to_end(&mut data).ok()?;
+    (1..=limit).contains(&data.len()).then_some(data)
 }
 
 /// Copies a folder with everything in it to a name that is free, links as links. It takes little
-/// time and disk space where the disk can share the data of both.
+/// time and disk space where the disk can share the data of both. Makes the folders above `to`.
 ///
 /// # Errors
 ///
-/// If it cannot copy everything. Then it leaves nothing behind.
+/// If `from` is a link or no folder, if something has the name `to`, and if it cannot copy
+/// everything. Then it leaves nothing behind.
 pub fn copy_folder(from: &Path, to: &Path) -> Result<(), FsError> {
-    let _ = (from, to);
-    todo!()
+    let refused = |path, kind: io::ErrorKind| Err(FsError::new(path, kind.into()));
+    if !fs::symlink_metadata(from).is_ok_and(|known| known.is_dir()) {
+        return refused(from, io::ErrorKind::NotADirectory);
+    }
+    if fs::symlink_metadata(to).is_ok() {
+        return refused(to, io::ErrorKind::AlreadyExists);
+    }
+    if let Some(above) = to.parent() {
+        fs::create_dir_all(above).map_err(|source| FsError::new(above, source))?;
+    }
+    Current::copy_folder(from, to).map_err(|source| {
+        remove_folder(to);
+        FsError::new(from, source)
+    })
 }
+
+/// How long [`remove_folder`] tries.
+const REMOVE_LIMIT: Duration = Duration::from_secs(10);
 
 /// Deletes a folder with everything in it. Says whether it is gone.
 ///
 /// It tries again for 10 seconds, because a stopped program can still write, and it takes back the
-/// write protection that some tools put on their folders. A link stays, because it is not the
-/// folder that hStack made.
+/// write protection that some tools put on their folders. A link stays and counts as gone, because
+/// it is not the folder that hStack made.
 pub fn remove_folder(folder: &Path) -> bool {
-    let _ = folder;
-    todo!()
+    remove_within(folder, REMOVE_LIMIT)
+}
+
+fn remove_within(folder: &Path, limit: Duration) -> bool {
+    let is_there = || fs::symlink_metadata(folder).is_ok_and(|known| !known.is_symlink());
+    let started = Instant::now();
+    while is_there() {
+        let _ = fs::remove_dir_all(folder);
+        if !is_there() {
+            break;
+        }
+        if started.elapsed() >= limit {
+            return false;
+        }
+        let _ = Current::make_writable(folder);
+        thread::sleep(Duration::from_millis(50));
+    }
+    true
 }
 
 /// Whether both names lead to the same file or folder. `false` if one of them leads nowhere.
@@ -161,7 +256,7 @@ pub fn is_same_file(one: &Path, other: &Path) -> bool {
 /// What a folder holds at one moment, to see later whether anything in it changed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FolderState {
-    entries: std::collections::BTreeMap<PathBuf, [u64; 4]>,
+    entries: BTreeMap<PathBuf, [u64; 4]>,
 }
 
 impl FolderState {
@@ -169,17 +264,43 @@ impl FolderState {
     ///
     /// If a part of the folder cannot be read.
     pub fn of(folder: &Path) -> Result<Self, FsError> {
-        let _ = folder;
-        todo!("walk without following links, with Current::change_marks for each entry")
+        let mut entries = BTreeMap::new();
+        let mut left = vec![folder.to_owned()];
+        while let Some(at) = left.pop() {
+            let failed = |source| FsError::new(&at, source);
+            for entry in fs::read_dir(&at).map_err(failed)? {
+                let entry = entry.map_err(failed)?;
+                let path = entry.path();
+                let marks =
+                    Current::change_marks(&path).map_err(|source| FsError::new(&path, source))?;
+                if entry.file_type().map_err(failed)?.is_dir() {
+                    left.push(path.clone());
+                }
+                let below = path.strip_prefix(folder).unwrap_or(&path).to_owned();
+                entries.insert(below, marks);
+            }
+        }
+        Ok(Self { entries })
     }
 
     /// The names right below the folder where something was added, changed or removed since `self`,
     /// sorted and each once.
     pub fn changed_in(&self, later: &Self) -> Vec<String> {
-        let _ = (&self.entries, later);
-        todo!()
+        let names: BTreeSet<String> = self
+            .entries
+            .keys()
+            .chain(later.entries.keys())
+            .filter(|path| self.entries.get(*path) != later.entries.get(*path))
+            .filter_map(|path| path.iter().next())
+            .map(|name| name.to_string_lossy().into_owned())
+            .collect();
+        names.into_iter().collect()
     }
 }
+
+#[cfg(test)]
+#[cfg(unix)]
+mod unix_tests;
 
 #[cfg(test)]
 mod tests {
