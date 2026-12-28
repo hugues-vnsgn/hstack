@@ -27,8 +27,9 @@ pub(super) const HALF: File = (APP, "hello half world\n");
 pub(super) const BAD: File = (APP, "hello BROKEN world\n");
 /// The form of a token of GitHub, so it must never show.
 pub(super) const SECRET: &str = concat!("ghp", "_abcdefghijklmnopqrstuvwxyz0123456789");
-const TOKEN: &str = concat!("gho", "_RigToken0123456789abcdefXYZ");
+pub(super) const TOKEN: &str = concat!("gho", "_RigToken0123456789abcdefXYZ");
 const URL: &str = "https://github.com/acme/widgets.git";
+pub(super) const PR_URL: &str = "https://github.com/acme/widgets/pull/42";
 
 const CHECK: &str = r#"test -f node_modules/dep/index.txt || { echo "deps missing" >&2; exit 1; }
 if grep -q BROKEN src/app.txt; then echo "src/app.txt is BROKEN" >&2; exit 1; fi
@@ -153,17 +154,18 @@ impl Rig {
         git(&root, &["clone", "-q", "origin.git", "owner"]);
         git(&root.join("owner"), &["remote", "set-url", "origin", URL]);
         fs::create_dir(rig.toolchain()).unwrap();
-        rig.tool(
-            "gh",
-            &format!("test \"$*\" = 'auth token --user octo' && echo {TOKEN}\n"),
-        );
+        rig.stand_in_for_github();
         rig.configure(&Repo::default());
-        let repo = resolve_repo_config(&"widgets".parse().unwrap(), &rig.home).unwrap();
-        Mirror::ensure(&rig.home, &repo).unwrap();
-        let origin = root.join("origin.git");
-        let instead = format!("url.{}.insteadOf", origin.display());
-        git(&rig.mirror(), &["config", &instead, URL]);
+        rig.make_mirror();
         Some(rig)
+    }
+
+    /// Clones the repository as hStack does. Its address leads to the stand-in for GitHub.
+    pub(super) fn make_mirror(&self) {
+        let repo = resolve_repo_config(&"widgets".parse().unwrap(), &self.home).unwrap();
+        Mirror::ensure(&self.home, &repo).unwrap();
+        let instead = format!("url.{}.insteadOf", self.root.join("origin.git").display());
+        git(&self.mirror(), &["config", &instead, URL]);
     }
 
     /// The world that another process of the same test has made.
