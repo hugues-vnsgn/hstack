@@ -1,6 +1,6 @@
 # Allowed differences
 
-The Rust factory may differ from the Python factory 0.3.1 in eleven places. Anything else is a fault.
+The Rust factory may differ from the Python factory 0.3.1 in fourteen places. Anything else is a fault.
 
 1. **The wording of `--help` and of usage errors.** The commands, the flags and the exit codes stay the same.
 2. **The version line.** `hstack --version` names the Rust release.
@@ -13,3 +13,6 @@ The Rust factory may differ from the Python factory 0.3.1 in eleven places. Anyt
 9. **A file name that is not UTF-8 in a violation of the Diff Gate.** Rust shows U+FFFD for each bad byte. The rules see the real name in both, and so does the list of changed files.
 10. **A Gradle report that is not UTF-8.** Rust counts it as failed. Python reads the encoding that the report names.
 11. **A whole number outside 64 bits in the answer of a tool.** Rust leaves out such a `num_turns`, and it refuses a finding with such a `line` as malformed. Python keeps both. The case `edge-builder-num-turns-7` shows the first.
+12. **Two corners of `package.json` in the Diff Gate.** Rust refuses a whole number outside 64 bits and a JSON escape for half of an emoji, and fails the change. Python compares them.
+13. **A Gradle report that costs too much to read.** Rust counts a report that is too big, or that has a document type, as failed. Python reads the first and refuses only some of the second. The case `edge-gradle-report-5` shows a harmless document type.
+14. **A file name in test output that the system finds too long.** Rust ignores it. Python stops with an error.
