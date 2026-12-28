@@ -3,11 +3,12 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::config::{load_holdout_set, resolve_repo_config};
+use crate::engine::run::base_remote;
 use crate::engine::{EngineError, refused};
-use crate::forge::{parse_github_repo, read_token};
 use crate::gates::CheckRoom;
-use crate::git::{DepsCache, ForgeRemote, Git, Mirror, copy_cache_dirs};
+use crate::git::{DepsCache, Mirror, copy_cache_dirs};
 use crate::os::fs::{FsError, Readers, create_file};
+use crate::os::process::Leftover;
 use crate::pystr::{casefold, repr};
 use crate::scratch::{Prefix, Scratch};
 use crate::store::RepoLock;
@@ -36,7 +37,9 @@ pub fn check_holdout(
     // Declared before the scratch so that it drops after it, while the lock still holds.
     let _cleanup = RemoveIfEmpty(home.runs().join(format!(".check-holdout-{repo_id}")));
     let scratch = Scratch::for_holdout_check(home, repo_id);
-    let _ = scratch.clear_earlier();
+    if let Leftover::StillRuns(error) = scratch.clear_earlier() {
+        log::warn!("the command that a killed `hstack check-holdout` left may still run: {error}");
+    }
     let holdout = load_holdout_set(home, repo_id, name)?;
     let remote = base_remote(&repo)?;
     let branch = base_branch.unwrap_or(&repo.default_base_branch);
@@ -65,16 +68,6 @@ impl Drop for RemoveIfEmpty {
     fn drop(&mut self) {
         let _ = fs::remove_dir(&self.0);
     }
-}
-
-fn base_remote(repo: &RepoConfig) -> Result<ForgeRemote, EngineError> {
-    let origin_url = Git::new(&repo.toolchain_path).origin_url(&repo.repo_path)?;
-    let owner_repo = parse_github_repo(&origin_url)?;
-    let token = read_token(&repo.forge_account, &repo.toolchain_path)?;
-    Ok(ForgeRemote {
-        url: owner_repo.https_url(),
-        token,
-    })
 }
 
 /// Reads the hidden test sets of a spec and gives their hashes, which the run must keep.

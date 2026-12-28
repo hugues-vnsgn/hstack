@@ -172,26 +172,14 @@ fn check_repos(
         return Ok((checks, configs));
     }
     let repos_dir = home.repo_configs();
-    let mut paths: Vec<PathBuf> = if repos_dir.is_dir() {
-        let mut found = Vec::new();
-        for entry in std::fs::read_dir(&repos_dir)
-            .map_err(|source| crate::os::fs::FsError::new(&repos_dir, source))?
-        {
-            let path = entry
-                .map_err(|source| crate::os::fs::FsError::new(&repos_dir, source))?
-                .path();
-            if path
-                .file_name()
-                .is_some_and(|name| name.to_string_lossy().ends_with(".toml"))
-            {
-                found.push(path);
-            }
-        }
-        found.sort();
-        found
-    } else {
-        Vec::new()
-    };
+    // A folder that cannot be read counts as one without configs, which is a failed check.
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(&repos_dir)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| path.to_string_lossy().ends_with(".toml"))
+        .collect();
+    paths.sort();
     if paths.is_empty() {
         checks.push(DoctorCheck {
             name: "repos".to_owned(),
@@ -200,7 +188,7 @@ fn check_repos(
         });
         return Ok((checks, configs));
     }
-    for path in paths.drain(..) {
+    for path in paths {
         let stem = path
             .file_stem()
             .map(|stem| stem.to_string_lossy().into_owned())
