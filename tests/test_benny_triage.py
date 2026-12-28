@@ -271,6 +271,7 @@ DROPPED = [
     ("The cart total crashes when empty. Engineering has been notified.", ACTION),
     ("The cart total crashes when empty. A fix is underway.", ACTION),
     ("The cart total crashes when empty. Ticket: SHOP-123.", ACTION),
+    ("The cart total crashes when empty. Ticket:SHOP-123.", ACTION),
     ("The total fails.\n[benny:other]", "a marker"),
     ("The total fails. [\u200bBenny :bug]", "a marker"),
     ("The total fails. \uff3bbenny:other\uff3d", "a marker"),
@@ -291,6 +292,7 @@ DROPPED = [
     ("The total fails. " * 40, "more than 500 characters"),
 ]
 KEPT = [
+    "Ticket::close throws when the list is empty.",
     "Thanks for the report. The cart total calculation fails when the cart is empty, which matches "
     "the error you saw; it should show 0 instead.",
     "The cart total crashes when the cart becomes empty because the sum assumes at least one item. "
@@ -651,6 +653,41 @@ def test_a_worker_that_is_being_stopped_gets_no_second_signal(benny: Benny) -> N
     )
     assert done.returncode == 128 + signal.SIGTERM
     assert signals.read_text() == "x"
+
+
+def test_a_second_signal_during_a_stop_changes_nothing(benny: Benny) -> None:
+    (benny.root / "sleep").write_text("60")
+    code = (
+        f"import sys; sys.path.insert(0, {str(BENNY.parent)!r})\n"
+        "import benny, os, shutil, signal\n"
+        "class Running(set):\n"
+        "    def remove(self, worker):\n"
+        "        super().remove(worker)\n"
+        "        os.kill(os.getpid(), signal.SIGINT)\n"
+        "class Folder(benny.tempfile.TemporaryDirectory):\n"
+        "    def __exit__(self, *error):\n"
+        f"        ended = list(benny.Path({str(benny.state)!r}).rglob('triage.status.json'))\n"
+        f"        benny.Path({str(benny.root / 'ended')!r}).write_text(str(len(ended)))\n"
+        "        super().__exit__(*error)\n"
+        "benny.RUNNING, benny.tempfile.TemporaryDirectory = Running(), Folder\n"
+        "sys.exit(benny.main())"
+    )
+    argv = [sys.executable, "-B", "-c", code, *benny.argv("triage")[3:]]
+    process = subprocess.Popen(
+        [*argv, "--report", str(benny.report)], env=benny.env, stdout=subprocess.DEVNULL
+    )
+    try:
+        wait_until(lambda: any(benny.state.rglob("triage.child")), "the start of the CLI", 30)
+        pid = json.loads(next(benny.state.rglob("triage.child")).read_text())["pid"]
+        process.send_signal(signal.SIGTERM)
+        assert process.wait(timeout=20) == 128 + signal.SIGTERM
+    finally:
+        process.kill()
+        process.wait()
+        for record in benny.state.rglob("triage.child"):
+            os.kill(json.loads(record.read_text())["pid"], signal.SIGKILL)
+    assert not alive(pid)
+    assert (benny.root / "ended").read_text() == "1"  # The project's copy outlives worker.py.
 
 
 def test_a_stop_during_the_start_of_worker_py_stops_it(benny: Benny) -> None:

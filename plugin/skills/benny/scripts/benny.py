@@ -149,7 +149,7 @@ ACTION = re.compile("|".join((
     rf"{_START}(?:ticket|issue|bug)\s+{_DONE}\b",
     rf"{_START}{_DONE}\s+(?:as|this|it|that|your|the|an?|one)\s+(?:[\w-]+\s+){{0,3}}{_RECORD}\b",
     rf"{_START}(?:logged|filed|tracked)\s+(?:this|it|that)\b",
-    r"\bticket:\s",  # Only ticket_line() writes this.
+    r"\bticket:(?!:)",  # Only ticket_line() writes this.
     # This has been logged in the tracker. This is being investigated.
     rf"\bthis\s+{_BEEN}\s+(?:logged|filed|tracked|investigated)\b",
     # A fix is underway. It will be fixed in the next release.
@@ -418,6 +418,7 @@ def read_answer(structured: object) -> Answer:
 
 RUNNING: set = set()
 STOPPING = threading.Event()
+STOP_SIGNALS = tuple(getattr(signal, name) for name in ("SIGTERM", "SIGHUP", "SIGINT") if hasattr(signal, name))
 
 
 def end(worker: subprocess.Popen) -> None:
@@ -430,7 +431,9 @@ def end(worker: subprocess.Popen) -> None:
 
 
 def stop(signum: int, frame: object) -> None:
-    """Pass the signal on, because worker.py must stop the CLI that it started."""
+    """Pass the first signal on, because worker.py must stop the CLI that it started. The next ones change nothing."""
+    for name in STOP_SIGNALS:
+        signal.signal(name, lambda *_: None)  # Not SIG_IGN, which a worker that starts right now would inherit.
     STOPPING.set()
     for worker in list(RUNNING):
         end(worker)
@@ -630,9 +633,8 @@ def main() -> int:
     judging.add_argument("--report", required=True, metavar="FILE", help="the report as a text file, or - for stdin")
     options = parser.parse_args()
     os.umask(0o077)  # A report can hold private data.
-    for name in ("SIGTERM", "SIGHUP", "SIGINT"):
-        if hasattr(signal, name):
-            signal.signal(getattr(signal, name), stop)
+    for name in STOP_SIGNALS:
+        signal.signal(name, stop)
     try:
         return {"check": check, "triage": triage}[options.command](options)
     except Refused as error:
