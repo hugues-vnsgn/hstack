@@ -360,16 +360,16 @@ test_engine.py	test_a_run_keeps_the_vendors_it_started_with	run	rust:engine::res
 test_engine.py	test_dual_agy_cross_vendor_run_and_resume_record_distinct_vendors	run	scenario		agy_builds_and_reviews
 test_engine.py	test_injected_drivers_must_match_the_repo_config	run	rust:engine::run		
 test_engine.py	test_unsafe_run_id_is_refused_before_anything_is_written	run	rust:engine::run		
-test_engine.py	test_builder_brief_carries_rules_and_feedback	briefs and drafts	parity:briefs		
-test_engine.py	test_verifier_brief_fences_a_diff_that_holds_backticks	briefs and drafts	parity:briefs		
-test_engine.py	test_both_briefs_name_the_read_only_folders_only_when_there_are_some	briefs and drafts	parity:briefs		
+test_engine.py	test_builder_brief_carries_rules_and_feedback	briefs and drafts	parity:briefs		texts_parity::briefs
+test_engine.py	test_verifier_brief_fences_a_diff_that_holds_backticks	briefs and drafts	parity:briefs		texts_parity::briefs
+test_engine.py	test_both_briefs_name_the_read_only_folders_only_when_there_are_some	briefs and drafts	parity:briefs		texts_parity::briefs
 test_engine.py	test_only_claude_workers_get_the_read_only_folders	run	rust:engine::run		
 test_engine.py	test_resume_asks_the_verifier_again_with_the_folder_that_was_missing	run	rust:engine::resume		
-test_engine.py	test_pr_draft_stays_within_forty_lines	briefs and drafts	parity:pr_text		
-test_engine.py	test_pr_draft_is_scrubbed_single_line_and_capped	briefs and drafts	parity:pr_text		
-test_engine.py	test_an_empty_title_after_scrubbing_falls_back_to_the_work_item	briefs and drafts	parity:pr_text		
-test_engine.py	test_pr_draft_masks_a_secret_beside_an_odd_character	briefs and drafts	parity:pr_text		
-test_engine.py	test_pr_draft_holds_no_nul_byte_so_it_always_saves	briefs and drafts	parity:pr_text		
+test_engine.py	test_pr_draft_stays_within_forty_lines	briefs and drafts	parity:pr_text		texts_parity::pr_text
+test_engine.py	test_pr_draft_is_scrubbed_single_line_and_capped	briefs and drafts	parity:pr_text		texts_parity::pr_text
+test_engine.py	test_an_empty_title_after_scrubbing_falls_back_to_the_work_item	briefs and drafts	parity:pr_text		texts_parity::pr_text
+test_engine.py	test_pr_draft_masks_a_secret_beside_an_odd_character	briefs and drafts	parity:pr_text		texts_parity::pr_text
+test_engine.py	test_pr_draft_holds_no_nul_byte_so_it_always_saves	briefs and drafts	parity:pr_text		texts_parity::pr_text
 test_engine.py	test_setup_failure_secrets_stay_out_of_the_status_file	hiding secrets	rust:engine::run		
 test_engine.py	test_tier3_event_secrets_stay_out_of_the_status_file	hiding secrets	rust:engine::run		
 test_engine.py	test_an_unavailable_verifier_reason_is_scrubbed	hiding secrets	rust:engine::run		
@@ -389,7 +389,7 @@ test_engine.py	test_resume_pending_pr_create_when_absent_verifies_remote_sha	res
 test_engine.py	test_resume_reconciles_sigkill_after_pr_merge	resume	scenario		merge_killed, merge_pending_while_the_pr_changes
 test_engine.py	test_resume_reconciles_external_github_ui_state_on_pr_opened	resume	scenario		pr_closed_or_merged_on_github, pr_drifted
 test_engine.py	test_override_verifier_unblocks_publishes_and_merges_and_validates_inputs	override	scenario		agy_gives_no_verdict_then_override
-test_engine.py	test_pr_draft_adds_single_closes_line_at_end_of_why_only_when_source_is_set	briefs and drafts	parity:pr_text		
+test_engine.py	test_pr_draft_adds_single_closes_line_at_end_of_why_only_when_source_is_set	briefs and drafts	parity:pr_text		texts_parity::pr_text
 test_engine.py	test_merge_verified_run_enforces_verdict_drift_checks_and_squash_merge	merge	scenario		merge_checks, pr_closed_or_merged_on_github, merge_call_fails
 test_engine.py	test_run_doctor_passes_when_healthy_and_reports_every_failure_mode	doctor	rust:engine::doctor		
 test_engine.py	test_run_doctor_reports_a_missing_read_only_folder	doctor	rust:engine::doctor		
@@ -405,10 +405,10 @@ test_engine.py	test_red_base_listed_command_still_red_on_head_gets_fix_round_and
 test_engine.py	test_red_base_unlisted_command_still_blocks_after_listed_first_fails	base check	scenario		red_base_that_the_spec_allows
 test_engine.py	test_red_base_listed_command_that_passes_on_base_still_verifies	base check	scenario		red_base_that_the_spec_allows
 test_engine.py	test_unknown_allowed_failing_base_command_fails_closed_before_workers	base check	scenario		refused_spec
-test_engine.py	test_briefs_and_baseline_event_match_the_base_release_when_nothing_is_listed	briefs and drafts	parity:briefs		
-test_engine.py	test_only_the_builder_is_told_in_every_round_that_its_tests_bind_later_work_items	briefs and drafts	parity:briefs		
+test_engine.py	test_briefs_and_baseline_event_match_the_base_release_when_nothing_is_listed	briefs and drafts	parity:briefs		texts_parity::briefs
+test_engine.py	test_only_the_builder_is_told_in_every_round_that_its_tests_bind_later_work_items	briefs and drafts	parity:briefs		texts_parity::briefs
 test_engine.py	test_resume_and_override_reload_recorded_base_failures_consistently	base check	rust:engine::resume		
-test_engine.py	test_pr_draft_scrubs_base_failure_commands_and_handles_backticks	briefs and drafts	parity:pr_text		
+test_engine.py	test_pr_draft_scrubs_base_failure_commands_and_handles_backticks	briefs and drafts	parity:pr_text		texts_parity::pr_text
 test_format.py	test_a_layout_error_reaches_the_hidden_tests_without_a_fix_round	format step	scenario		format_commands
 test_format.py	test_a_layout_error_beside_a_red_test_uses_one_fix_round_for_the_test	format step	scenario		format_commands
 test_format.py	test_other_edits_of_a_formatter_stay_out_of_the_commit_and_the_run_names_them	format step	scenario		format_commands_with_faults
@@ -464,7 +464,7 @@ test_gates.py	test_sqlite_rule_admits_only_this_users_temp_dir	tier 1 cage	parit
 test_gates.py	test_sqlite_rule_refuses_a_temp_dir_that_overlaps_home	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
 test_gates.py	test_profile_rejects_injection	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
 test_gates.py	test_profile_rejects_roots_that_expose_home	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
-test_gates.py	test_profile_rejects_unknown_allow	tier 1 cage	rust:types	an unknown entry cannot be built in Rust; repo_config holds the refusal of the text	
+test_gates.py	test_profile_rejects_unknown_allow	tier 1 cage	rust:types	an unknown entry cannot be built in Rust; repo_config holds the refusal of the text	types::words::tests::sandbox_allow_has_exactly_these_entries
 test_gates.py	test_tier1_env_exact_keys_and_no_leaks	tier 1	rust:gates		gates::tests::tier1_env_exact_keys_and_no_leaks
 test_gates.py	test_tier1_env_resolves_tmp_dir	tier 1	rust:gates		gates::tests::tier1_env_resolves_tmp_dir
 test_gates.py	test_tier1_env_rejects_path_separator_in_toolchain	tier 1	rust:gates		gates::tests::tier1_env_rejects_path_separator_in_toolchain
@@ -548,7 +548,7 @@ test_holdouts.py	test_the_pin_covers_the_manifest_and_every_file	hidden tests	pa
 test_holdouts.py	test_resume_keeps_the_pinned_hash	hidden tests	rust:engine::holdout		
 test_holdouts.py	test_override_verifier_requires_a_passing_holdout_result_at_the_head	hidden tests	scenario		hidden_set_changes_during_a_run
 test_holdouts.py	test_without_the_key_runs_record_no_holdout_trace	hidden tests	scenario		verified_published_merged
-test_holdouts.py	test_without_the_key_briefs_and_drafts_keep_their_pinned_bytes	hidden tests	parity:briefs	pr_text holds the draft half	
+test_holdouts.py	test_without_the_key_briefs_and_drafts_keep_their_pinned_bytes	hidden tests	parity:briefs	pr_text holds the draft half	texts_parity::briefs
 test_ingest.py	test_ingest_gh_cli_happy_path_round_trips_and_isolates_token	ingest	scenario		ingest_an_issue
 test_ingest.py	test_ingest_gh_supports_ssh_origin_and_home_flag_positions	ingest	scenario		ingest_an_issue
 test_ingest.py	test_ingest_gh_is_idempotent_and_requires_refresh_on_diff	ingest	scenario		ingest_an_issue
@@ -613,20 +613,20 @@ test_pr_checks.py	test_one_invalid_entry_beside_a_passed_check_refuses	PR checks
 test_pr_checks.py	test_a_check_name_cannot_break_the_line_or_show_the_token	PR checks	parity:gh_checks		
 test_pr_checks.py	test_the_token_is_removed_before_the_name_is_escaped_and_cut	PR checks	parity:gh_checks		
 test_private_paths.py	test_run_refuses_a_private_path_in_the_title_before_any_work	hiding paths	scenario		private_paths_in_a_spec
-test_private_paths.py	test_run_refuses_a_private_path_in_the_first_paragraph_and_names_the_line	hiding paths	parity:private_spec_text		
-test_private_paths.py	test_text_that_is_not_copied_may_hold_a_private_path	hiding paths	parity:private_spec_text		
+test_private_paths.py	test_run_refuses_a_private_path_in_the_first_paragraph_and_names_the_line	hiding paths	parity:private_spec_text		texts_parity::private_spec_text_names_the_line
+test_private_paths.py	test_text_that_is_not_copied_may_hold_a_private_path	hiding paths	parity:private_spec_text		texts_parity::private_spec_text_names_the_line
 test_private_paths.py	test_ingest_refuses_a_private_path_in_the_title_or_the_first_paragraph	hiding paths	parity:ingest		
-test_private_paths.py	test_intake_refuses_every_private_path_and_no_other_text	hiding paths	parity:private_spec_text		
+test_private_paths.py	test_intake_refuses_every_private_path_and_no_other_text	hiding paths	parity:private_spec_text		texts_parity::private_spec_text_names_the_line
 test_private_paths.py	test_a_private_path_after_a_tag_or_an_at_sign_is_hidden	hiding paths	parity:hide_private_paths		text_parity::hide_private_paths_answers_as_python
 test_private_paths.py	test_a_path_after_a_placeholder_or_an_import_alias_stays	hiding paths	parity:hide_private_paths		text_parity::hide_private_paths_answers_as_python
 test_private_paths.py	test_resume_refuses_an_accepted_spec_that_now_holds_a_private_path	hiding paths	scenario		private_paths_in_a_spec
-test_private_paths.py	test_a_finding_shows_a_placeholder_in_the_draft_and_the_ledger_keeps_the_path	hiding paths	parity:pr_text	that the ledger keeps the path is a scenario	
-test_private_paths.py	test_an_odd_character_does_not_show_a_private_path_in_the_draft	hiding paths	parity:pr_text		
+test_private_paths.py	test_a_finding_shows_a_placeholder_in_the_draft_and_the_ledger_keeps_the_path	hiding paths	parity:pr_text	that the ledger keeps the path is a scenario	texts_parity::pr_text
+test_private_paths.py	test_an_odd_character_does_not_show_a_private_path_in_the_draft	hiding paths	parity:pr_text		texts_parity::pr_text
 test_private_paths.py	test_a_private_path_between_two_odd_characters_is_hidden	hiding paths	parity:hide_private_paths		text_parity::hide_private_paths_answers_as_python
 test_private_paths.py	test_an_odd_character_ends_a_web_address_but_not_a_repo_path	hiding paths	parity:hide_private_paths		text_parity::hide_private_paths_answers_as_python
 test_private_paths.py	test_masks_that_run_one_after_the_other_show_no_secret_and_no_path	hiding paths	parity:hide_private_paths		text_parity::hide_private_paths_answers_as_python
-test_private_paths.py	test_an_override_reason_shows_a_placeholder_in_the_draft	hiding paths	parity:pr_text		
-test_private_paths.py	test_tier1_text_shows_a_placeholder_in_the_draft	hiding paths	parity:pr_text		
+test_private_paths.py	test_an_override_reason_shows_a_placeholder_in_the_draft	hiding paths	parity:pr_text		texts_parity::pr_text
+test_private_paths.py	test_tier1_text_shows_a_placeholder_in_the_draft	hiding paths	parity:pr_text		texts_parity::pr_text
 test_private_paths.py	test_publish_refuses_an_edited_draft_before_any_push	hiding paths	scenario		publish_refused
 test_private_paths.py	test_a_run_whose_pending_push_is_refused_can_be_closed	hiding paths	scenario		pending_push_with_a_private_path
 test_private_paths.py	test_a_run_whose_pending_push_is_refused_publishes_after_the_draft_is_fixed	hiding paths	scenario		pending_push_with_a_private_path
@@ -815,22 +815,22 @@ test_store.py	test_a_read_only_store_shows_a_missing_ledger_as_no_runs	ledger	ru
 test_store.py	test_a_read_only_store_refuses_every_write	ledger	rust:store::ledger		store::ledger::tests::a_reader_sees_everything_and_writes_nothing
 test_store.py	test_a_read_only_store_names_the_command_that_upgrades_an_old_ledger	migration	rust:store::migrate		store::migrate::tests::a_reader_does_not_upgrade_but_says_how_to
 test_store.py	test_events_since_follows_every_run_in_insert_order	ledger	rust:store::ledger		store::ledger::tests::events_since_follow_all_runs_in_the_order_of_writing
-test_types.py	test_vendor_derives_from_lowercase_prefix	types	rust:types		
-test_types.py	test_vendor_rejects_anything_else	types	rust:types		
-test_types.py	test_driver_vendors_mapping	types	rust:types		
-test_types.py	test_sandbox_allow_inventory	types	rust:types		
-test_types.py	test_run_state_has_exactly_the_seventeen_rfc_states	types	rust:types		
-test_types.py	test_transition_table_covers_every_state	types	rust:types		
-test_types.py	test_transition_table_is_exactly_the_rfc_graph	types	rust:types		
-test_types.py	test_can_transition_matches_graph_for_every_pair	types	rust:types		
-test_types.py	test_illegal_transitions_are_rejected	types	rust:types		
-test_types.py	test_terminal_states_have_no_exit	types	rust:types		
-test_types.py	test_drivers_config_accepts_cross_vendor_pair	types	rust:types	the same pairs are in the parity area repo_config	
-test_types.py	test_drivers_config_accepts_reversed_cross_vendor_pair	types	rust:types	the same pairs are in the parity area repo_config	
-test_types.py	test_drivers_config_accepts_cross_vendor_agy_pairs	types	rust:types	the same pairs are in the parity area repo_config	
-test_types.py	test_drivers_config_rejects_same_vendor	types	rust:types	the same pairs are in the parity area repo_config	
-test_types.py	test_the_opt_in_does_not_relabel_a_cross_vendor_pair	types	rust:types	the same pairs are in the parity area repo_config	
-test_types.py	test_drivers_config_rejects_driver_model_mismatch	types	rust:types	the same pairs are in the parity area repo_config	
+test_types.py	test_vendor_derives_from_lowercase_prefix	types	rust:types		types::ids::tests::a_model_names_its_vendor_in_lowercase
+test_types.py	test_vendor_rejects_anything_else	types	rust:types		types::ids::tests::a_model_names_its_vendor_in_lowercase
+test_types.py	test_driver_vendors_mapping	types	rust:types		types::words::tests::a_driver_runs_the_models_of_its_vendors
+test_types.py	test_sandbox_allow_inventory	types	rust:types		types::words::tests::sandbox_allow_has_exactly_these_entries
+test_types.py	test_run_state_has_exactly_the_seventeen_rfc_states	types	rust:types		types::state::tests::there_are_exactly_the_seventeen_rfc_states
+test_types.py	test_transition_table_covers_every_state	types	rust:types	`RunState::next` matches every state, so none can be missing	types::state::tests::a_run_moves_along_the_rfc_edges_and_no_others
+test_types.py	test_transition_table_is_exactly_the_rfc_graph	types	rust:types		types::state::tests::a_run_moves_along_the_rfc_edges_and_no_others
+test_types.py	test_can_transition_matches_graph_for_every_pair	types	rust:types		types::state::tests::a_run_moves_along_the_rfc_edges_and_no_others
+test_types.py	test_illegal_transitions_are_rejected	types	rust:types		types::state::tests::illegal_moves_are_refused
+test_types.py	test_terminal_states_have_no_exit	types	rust:types		types::state::tests::final_states_have_no_exit
+test_types.py	test_drivers_config_accepts_cross_vendor_pair	types	rust:types	the same pairs are in the parity area repo_config	types::config::tests::drivers_accept_two_vendors_in_either_order
+test_types.py	test_drivers_config_accepts_reversed_cross_vendor_pair	types	rust:types	the same pairs are in the parity area repo_config	types::config::tests::drivers_accept_two_vendors_in_either_order
+test_types.py	test_drivers_config_accepts_cross_vendor_agy_pairs	types	rust:types	the same pairs are in the parity area repo_config	types::config::tests::drivers_accept_two_vendors_in_either_order
+test_types.py	test_drivers_config_rejects_same_vendor	types	rust:types	the same pairs are in the parity area repo_config	types::config::tests::drivers_refuse_one_vendor_without_the_opt_in
+test_types.py	test_the_opt_in_does_not_relabel_a_cross_vendor_pair	types	rust:types	the same pairs are in the parity area repo_config	types::config::tests::the_opt_in_does_not_relabel_two_vendors
+test_types.py	test_drivers_config_rejects_driver_model_mismatch	types	rust:types	the same pairs are in the parity area repo_config	types::config::tests::drivers_refuse_a_model_that_the_driver_cannot_run
 test_types.py	test_drivers_config_is_frozen	types	dropped	checks that Python refuses an assignment to a field of the frozen dataclass DriversConfig. In Rust a value that is not declared `mut` cannot change, and the compiler enforces it	
 test_types.py	test_budgets_config_rejects_bools	types	parity:repo_config	`true` for a number is a TOML value of another type	config_parity::repo_config
 test_types.py	test_budgets_config_accepts_zero_fix_rounds	types	parity:repo_config		config_parity::repo_config
@@ -838,7 +838,7 @@ test_types.py	test_budgets_config_rejects_out_of_range	types	parity:repo_config	
 test_types.py	test_m2_result_and_doctor_types_are_frozen	types	dropped	checks that Python refuses an assignment to a field of four frozen dataclasses: MergeResult, PrInfo, DoctorCheck and DoctorReport. In Rust a value that is not declared `mut` cannot change, and the compiler enforces it	
 test_types.py	test_github_issue_reference_names_canonical_issue_urls	types	parity:identifiers		config_parity::identifiers
 test_types.py	test_github_issue_reference_rejects_everything_else	types	parity:identifiers		config_parity::identifiers
-test_types.py	test_work_item_spec_accepts_only_github_issue_sources	types	rust:types		
+test_types.py	test_work_item_spec_accepts_only_github_issue_sources	types	rust:types	the source of a spec is an `IssueUrl`, so only its parsing can refuse	types::ids::tests::an_issue_url_has_no_other_form
 test_unfinished.py	test_a_quota_stop_keeps_the_edits_and_they_become_the_change	unfinished edits	scenario		builder_quota_and_unfinished_edits
 test_unfinished.py	test_a_run_without_a_stop_has_no_unfinished_line	unfinished edits	scenario		verified_published_merged
 test_unfinished.py	test_two_stops_in_a_fix_round_add_up_and_the_next_round_starts_from_the_commit	unfinished edits	scenario		stopped_in_a_fix_round
@@ -854,14 +854,14 @@ test_unfinished.py	test_a_folder_that_git_cannot_read_is_not_left_out_silently	u
 test_unfinished.py	test_a_deleted_mirror_gives_a_clean_start	unfinished edits	scenario		mirror_deleted_after_a_quota_stop
 test_unfinished.py	test_no_command_that_the_builder_planted_runs	unfinished edits	rust:git		
 test_unfinished.py	test_a_secret_in_the_edits_reaches_nothing_that_hstack_shows_or_publishes	unfinished edits	scenario		builder_quota_and_unfinished_edits, unfinished_edits_break_the_diff_gate
-test_unfinished.py	test_the_brief_names_fifty_files_and_counts_the_rest	unfinished edits	parity:briefs		
+test_unfinished.py	test_the_brief_names_fifty_files_and_counts_the_rest	unfinished edits	parity:briefs		texts_parity::briefs
 test_unfinished_work.py	test_the_next_builder_starts_with_the_edits_and_can_finish_them	unfinished edits	scenario		builder_quota_and_unfinished_edits, login_lost
 test_unfinished_work.py	test_edits_that_are_already_complete_need_no_further_edit	unfinished edits	scenario		builder_quota_and_unfinished_edits
 test_unfinished_work.py	test_every_kind_of_file_comes_back_as_it_was	unfinished edits	rust:git		
 test_unfinished_work.py	test_files_that_git_ignores_do_not_come_back	unfinished edits	rust:git		
-test_unfinished_work.py	test_the_brief_names_the_files_and_says_what_they_are	unfinished edits	parity:briefs		
-test_unfinished_work.py	test_the_brief_names_at_most_50_files	unfinished edits	parity:briefs		
-test_unfinished_work.py	test_a_file_name_cannot_add_a_line_to_the_brief	unfinished edits	parity:briefs		
+test_unfinished_work.py	test_the_brief_names_the_files_and_says_what_they_are	unfinished edits	parity:briefs		texts_parity::briefs
+test_unfinished_work.py	test_the_brief_names_at_most_50_files	unfinished edits	parity:briefs		texts_parity::briefs
+test_unfinished_work.py	test_a_file_name_cannot_add_a_line_to_the_brief	unfinished edits	parity:briefs		texts_parity::briefs
 test_unfinished_work.py	test_a_secret_in_the_edits_reaches_no_text_and_no_published_commit	unfinished edits	scenario		builder_quota_and_unfinished_edits
 test_unfinished_work.py	test_after_two_stops_the_checkout_is_as_the_second_builder_left_it	unfinished edits	scenario		builder_quota_and_unfinished_edits
 test_unfinished_work.py	test_a_stop_in_a_fix_round_keeps_the_commit_and_the_edits	unfinished edits	scenario		stopped_in_a_fix_round
