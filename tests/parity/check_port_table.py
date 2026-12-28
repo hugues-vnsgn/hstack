@@ -5,8 +5,8 @@
 The last column names the Rust tests and the scenarios that hold the behavior of the row, with a
 comma between two. Each must exist. `--final` also asks that each row is done or dropped.
 
-This check runs none of them. Before the Python source goes, `--final` must hold, and all Rust
-tests and all scenarios must pass, the latter with the Rust program in `HSTACK_BIN`.
+This check runs none of them, but `check-all.sh` does so on macOS. Both must hold before the Python
+source goes.
 """
 
 import argparse

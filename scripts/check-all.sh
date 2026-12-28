@@ -21,6 +21,10 @@ export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 run python3 scripts/check_os_rule.py
 run cargo fmt --all --check
 run cargo clippy --locked --workspace --all-targets -- -D warnings
+# The scenarios judge the program that this build makes. They need the macOS cage.
+if [ "$(uname)" = Darwin ]; then
+  export HSTACK_BIN="${HSTACK_BIN:-$PWD/target/debug/hstack}"
+fi
 run cargo test --locked --workspace --no-fail-fast
 if [ -n "$failed" ]; then
   echo "FAILED:$failed" >&2
