@@ -155,9 +155,9 @@ These runs used the text of one change at a time, not the release. All are from
 - **Codex and Cursor:** no run with the new text.
 - **SQLite rebuilds, a dropped column:** SQLite recreates a view or trigger that names the
   column without an error, and it fails when used. Test each one after such a rebuild.
-- **SQLite rebuilds, temporary objects:** the new steps do not save them. A temporary
-  trigger on the table is lost without an error, and a temporary view on it stops the
-  rebuild at the rename. Drop such views first, and create both again afterwards.
+- **SQLite rebuilds, temporary objects:** the new steps do not save temporary views and
+  triggers. A rebuild can lose one without an error or stop at the rename. Drop all of
+  them first, and create them again afterwards.
 - `check_records.py` cannot tell whether evidence is true.
 - The other gaps in the [0.9.0 notes](https://github.com/hugues-vnsgn/hstack/blob/v0.9.0/docs/RELEASE-0.9.0.md#known-gaps)
   carry over, except one: Antigravity has now led a playbook run.
