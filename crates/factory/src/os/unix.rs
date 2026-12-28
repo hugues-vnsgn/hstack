@@ -212,10 +212,15 @@ fn group_member(line: &str, leader: u32) -> Option<GroupMember> {
     };
     let (group, state, pid, age) = (word()?, word()?, word()?, word()?);
     let program = Path::new(rest.trim());
+    let name = program.file_name()?.to_str()?;
+    // macOS shows a program that begins or ends at this moment as `(sh)`.
+    let in_brackets = name
+        .strip_prefix('(')
+        .and_then(|name| name.strip_suffix(')'));
     (group.parse() == Ok(leader) && !state.starts_with('Z')).then_some(())?;
     Some(GroupMember {
         pid: pid.parse().ok()?,
-        name: program.file_name()?.to_str()?.to_owned(),
+        name: in_brackets.unwrap_or(name).to_owned(),
         age: elapsed(age)?,
     })
 }
@@ -548,6 +553,8 @@ mod tests {
         assert_eq!((member.pid, member.name.as_str()), (501, "A b"));
         assert_eq!(member.age, Duration::from_secs(62));
         assert!(group_member(line, 501).is_none());
+        let ending = group_member("500 Ss 500 00:01 (sh)", 500).unwrap();
+        assert_eq!((ending.pid, ending.name.as_str()), (500, "sh"));
         for broken in [
             "",
             "500",
