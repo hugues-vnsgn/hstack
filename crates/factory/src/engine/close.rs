@@ -1,16 +1,9 @@
-use std::path::Path;
-
-use crate::drivers::stop_leftover_worker;
+use crate::engine::locked::LockedRun;
 use crate::engine::{EngineError, refused};
-use crate::os::process::Leftover;
 use crate::pystr::strip;
-use crate::scratch::Scratch;
-use crate::store::{Ledger, RepoLock, Transition};
+use crate::store::Transition;
 use crate::text::redact::redact_secrets;
-use crate::types::{
-    AttemptOutcome, AttemptStatus, EndStatus, HstackHome, Reason, RunId, RunRecord, RunState,
-    Timestamp,
-};
+use crate::types::{HstackHome, Reason, RunId, RunRecord, RunState};
 
 /// Ends a run that will not be published. It goes to ABORTED with the reason.
 ///
@@ -22,16 +15,9 @@ pub fn close_run(
     run_id: &RunId,
     reason: &Reason,
 ) -> Result<RunRecord, EngineError> {
-    let ledger = Ledger::open(home.clone())?;
-    let _lock = RepoLock::acquire(home, &ledger.run(run_id)?.repo_id)?;
-    let run = ledger.run(run_id)?;
-    let scratch = Scratch::for_run(home, run_id);
-    if let Some(action) = run.pending_action {
-        return refused(format!(
-            "run {run_id} has pending action {action}; run `hstack resume {run_id}`"
-        ));
-    }
-    let state = run.state;
+    let locked = LockedRun::open(home, run_id)?;
+    locked.refuse_pending_action()?;
+    let state = locked.run.state;
     if state == RunState::PrOpened {
         return refused(format!(
             "run {run_id} is PR_OPENED; close its PR on GitHub, then run `hstack resume {run_id}`"
@@ -42,51 +28,14 @@ pub fn close_run(
             "run {run_id} is already final in state {state}; nothing to close"
         ));
     }
-    clear_earlier_process(&ledger, &scratch, run_id)?;
-    let block_reason = format!(
-        "closed by the owner: {}",
-        redact_secrets(strip(reason.as_str()))
-    );
-    let mut step = Transition::to(RunState::Aborted);
-    step.from = Some(state);
-    step.block_reason = Some(block_reason);
-    Ok(ledger.transition(run_id, step)?)
-}
-
-/// Stops what a killed hStack left running for this run, notes its attempts as failed and deletes
-/// its temporary folders.
-fn clear_earlier_process(
-    ledger: &Ledger,
-    scratch: &Scratch,
-    run_id: &RunId,
-) -> Result<(), EngineError> {
-    for attempt in ledger.attempts(run_id)? {
-        if attempt.status() != AttemptStatus::Running {
-            continue;
-        }
-        let leftover = stop_leftover_worker(Path::new(&attempt.artifact_dir), attempt.driver);
-        warn_of(leftover, run_id, attempt.driver.as_str());
-        ledger.finish_attempt(
-            run_id,
-            attempt.attempt_id,
-            attempt.head_sha.as_ref(),
-            AttemptOutcome {
-                status: EndStatus::Failed,
-                verdict: None,
-                cost_usd: None,
-                duration_s: None,
-                finished_at: Timestamp::now(),
-            },
-        )?;
-    }
-    warn_of(scratch.clear_earlier(), run_id, "command");
-    Ok(())
-}
-
-fn warn_of(leftover: Leftover, run_id: &RunId, what: &str) {
-    if let Leftover::StillRuns(error) = leftover {
-        log::warn!("the {what} that a killed hStack left for run {run_id} may still run: {error}");
-    }
+    locked.clear_earlier_process()?;
+    let reason = redact_secrets(strip(reason.as_str()));
+    let step = Transition {
+        from: Some(state),
+        block_reason: Some(format!("closed by the owner: {reason}")),
+        ..Transition::to(RunState::Aborted)
+    };
+    Ok(locked.ledger.transition(run_id, step)?)
 }
 
 #[cfg(test)]
@@ -99,10 +48,10 @@ mod tests {
     use super::*;
     use crate::os::fs::resolve;
     use crate::scratch::{Prefix, Scratch};
-    use crate::store::{NewAttempt, StoreError};
+    use crate::store::{Ledger, NewAttempt, RepoLock, StoreError};
     use crate::types::{
-        AttemptRole, CommitId, DriverName, EffortLevel, PendingAction, RunState, Vendor,
-        WorkerConfig,
+        AttemptRole, AttemptStatus, CommitId, DriverName, EffortLevel, PendingAction, Timestamp,
+        Vendor, WorkerConfig,
     };
 
     fn new_run(state: RunState) -> RunRecord {

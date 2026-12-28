@@ -6,13 +6,12 @@ use crate::os::process::Leftover;
 use crate::scratch::Scratch;
 use crate::store::{Ledger, RepoLock};
 use crate::types::{
-    AttemptOutcome, AttemptStatus, EndStatus, HstackHome, RunId, RunRecord, Timestamp,
+    AttemptOutcome, AttemptStatus, CommitId, EndStatus, HstackHome, RunId, RunRecord, Timestamp,
 };
 
 /// A run that no other hStack can touch now. Every command on a run that exists starts with it.
 ///
 /// Dropping it deletes the temporary folders of this process, and only then frees the repo.
-#[cfg_attr(not(test), expect(dead_code, reason = "`resume_run` has no body yet"))]
 #[derive(Debug)]
 pub(super) struct LockedRun {
     pub(super) ledger: Ledger,
@@ -24,7 +23,6 @@ pub(super) struct LockedRun {
     lock: RepoLock,
 }
 
-#[cfg_attr(not(test), expect(dead_code, reason = "`resume_run` has no body yet"))]
 impl LockedRun {
     /// # Errors
     ///
@@ -51,6 +49,24 @@ impl LockedRun {
             None => Ok(()),
             Some(action) => refused(format!(
                 "run {run_id} has pending action {action}; run `hstack resume {run_id}`"
+            )),
+        }
+    }
+
+    /// # Errors
+    ///
+    /// If the owner names another commit than the one that the run has now.
+    pub(super) fn refuse_other_commit(&self, named: &CommitId) -> Result<(), EngineError> {
+        let RunRecord {
+            run_id, head_sha, ..
+        } = &self.run;
+        match head_sha {
+            Some(head) if head == named => Ok(()),
+            Some(head) => refused(format!(
+                "--sha {named} does not match run {run_id} head_sha {head}"
+            )),
+            None => refused(format!(
+                "--sha {named} does not match run {run_id} head_sha None"
             )),
         }
     }
@@ -165,6 +181,33 @@ mod tests {
             "run run0001 has pending action push; run `hstack resume run0001`"
         );
         assert!(LockedRun::open(&home, &"other".parse().unwrap()).is_err());
+    }
+
+    /// The next hStack of the repo clears what the record of the run names. So a folder that is
+    /// still there once the repo is free could be gone in the middle of its work.
+    #[test]
+    fn the_temporary_folders_are_gone_before_the_repo_is_free() {
+        let (_folder, home, run_id) = ledger_with_run(RunState::Executing);
+        let locked = LockedRun::open(&home, &run_id).unwrap();
+        let repo_id = locked.run.repo_id.clone();
+        let folder = locked.scratch.temp_folder("").unwrap();
+        let path = folder.path().to_owned();
+        // It stays for the drop of `locked`, which needs a while for so many files.
+        std::mem::forget(folder);
+        for number in 0..2000 {
+            fs::write(path.join(number.to_string()), "").unwrap();
+        }
+        let waits = std::thread::spawn(move || {
+            while RepoLock::acquire(&home, &repo_id).is_err() {}
+            path.exists()
+        });
+        // The other thread must be there first, or it finds the lock free and learns nothing.
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        drop(locked);
+        assert!(
+            !waits.join().unwrap(),
+            "a folder was left when the repo was free"
+        );
     }
 
     #[test]

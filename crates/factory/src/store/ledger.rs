@@ -571,10 +571,13 @@ impl Ledger {
         let place = path.display();
         let raw = file::read_json(&path, &format!("PR draft for run {run_id}"))?;
         let mut parts = rows::object_in(raw, &place.to_string())?;
+        let mut keys: Vec<String> = parts.keys().cloned().collect();
         let (title, body) = (parts.remove("title"), parts.remove("body"));
         let (Some(title), Some(body), true) = (title, body, parts.is_empty()) else {
+            keys.sort();
             return Err(StoreError::Refused(format!(
-                "{place}: it must have the keys title and body and no other"
+                "{place}: keys are {}, expected title and body",
+                python_text(&json!(keys))
             )));
         };
         let (Value::String(title), Value::String(body)) = (title, body) else {

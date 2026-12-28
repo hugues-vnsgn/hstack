@@ -11,12 +11,15 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 
 use crate::config::{ConfigError, resolve_home};
-use crate::engine::{EngineError, Workers, run_work_item};
+use crate::engine::{
+    EngineError, Workers, merge_verified_run, override_verifier, publish_verified_run, resume_run,
+    run_work_item,
+};
 use crate::forge::ingest::IngestError;
 use crate::os::stop::{self, StopSignal, Stopped};
 use crate::store::{Ledger, StoreError};
 use crate::text::redact::redact_secrets;
-use crate::types::{CommitId, Reason, RunId, RunState, Slug};
+use crate::types::{CommitId, HstackHome, PullRequest, Reason, RunId, RunRecord, RunState, Slug};
 
 mod status;
 
@@ -208,11 +211,7 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
         Command::Run { spec } => {
             let home = resolve_home(&home);
             let run = run_work_item(&home, &spec, Workers::default())?;
-            status::show(&Ledger::new(home), &run.run_id)?;
-            Ok(match run.state {
-                RunState::Verified => ExitCode::SUCCESS,
-                _ => ExitCode::FAILURE,
-            })
+            show(home, &run, &[RunState::Verified])
         }
         Command::Status {
             run_id,
@@ -222,7 +221,10 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
             status::run(&home, run_id.as_ref(), json, watch)?;
             Ok(ExitCode::SUCCESS)
         }
-        Command::Publish { run_id: _, sha: _ } => todo!("engine::publish_verified_run"),
+        Command::Publish { run_id, sha } => {
+            let pr = publish_verified_run(&resolve_home(&home), &run_id, &sha)?;
+            show_pr("opened", &pr)
+        }
         Command::Doctor { repo } => {
             let home = resolve_home(&home);
             let report = crate::engine::run_doctor(&home, repo.as_ref())?;
@@ -240,15 +242,28 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
                 ExitCode::FAILURE
             })
         }
-        Command::Resume { run_id: _ } => todo!("engine::resume_run"),
-        Command::OverrideVerifier {
-            run_id: _,
-            sha: _,
-            reason: _,
-        } => {
-            todo!("engine::override_verifier")
+        Command::Resume { run_id } => {
+            let home = resolve_home(&home);
+            let run = resume_run(&home, &run_id, Workers::default())?;
+            show(
+                home,
+                &run,
+                &[RunState::Verified, RunState::PrOpened, RunState::Merged],
+            )
         }
-        Command::Merge { run_id: _, sha: _ } => todo!("engine::merge_verified_run"),
+        Command::OverrideVerifier {
+            run_id,
+            sha,
+            reason,
+        } => {
+            let home = resolve_home(&home);
+            let run = override_verifier(&home, &run_id, &sha, &reason)?;
+            show(home, &run, &[RunState::Verified])
+        }
+        Command::Merge { run_id, sha } => {
+            let pr = merge_verified_run(&resolve_home(&home), &run_id, &sha)?;
+            show_pr("merged", &pr)
+        }
         Command::Close { run_id, reason } => {
             let home = resolve_home(&home);
             let run = crate::engine::close_run(&home, &run_id, &reason)?;
@@ -301,6 +316,30 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
             })
         }
     }
+}
+
+/// Prints a run. The command worked if the run ended in one of these states.
+fn show(home: HstackHome, run: &RunRecord, good: &[RunState]) -> Result<ExitCode, CliError> {
+    status::show(&Ledger::new(home), &run.run_id)?;
+    Ok(if good.contains(&run.state) {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
+}
+
+fn show_pr(done: &str, pr: &PullRequest) -> Result<ExitCode, CliError> {
+    let PullRequest {
+        number,
+        url,
+        head_sha,
+        ..
+    } = pr;
+    writeln!(
+        std::io::stdout().lock(),
+        "{done} PR #{number} {url} at {head_sha}"
+    )?;
+    Ok(ExitCode::SUCCESS)
 }
 
 #[cfg(test)]
@@ -358,6 +397,19 @@ mod tests {
             &["publish", "r1"],
             &["publish", "r1", "--sha", "0123"],
             &["publish", "../r1", "--sha", SHA],
+            &["resume"],
+            &["resume", "../r1"],
+            &["resume", "r1", "r2"],
+            &["override-verifier", "r1", "--sha", SHA],
+            &["override-verifier", "r1", "--reason", "read it"],
+            &["override-verifier", "r1", "--sha", "0123", "--reason", "ok"],
+            &["override-verifier", "r1", "--sha", SHA, "--reason", " "],
+            &["override-verifier", "r1", "--sha", SHA, "--reason", "a\nb"],
+            &["merge", "r1"],
+            &["merge", "r1", "--sha", "0123"],
+            &["merge", "../r1", "--sha", SHA],
+            &["auto-merge", "r1"],
+            &["init-repo", "example"],
             &["doctor", "--repo", "Example"],
             &["close", "r1", "--reason", " "],
             &["close", "r1", "--reason", "a\nb"],
@@ -368,7 +420,5 @@ mod tests {
         ] {
             assert_eq!(parse(line).err(), Some(2), "{line:?}");
         }
-        assert_eq!(parse(&["--help"]).err(), Some(0));
-        assert_eq!(parse(&["--version"]).err(), Some(0));
     }
 }

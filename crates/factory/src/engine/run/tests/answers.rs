@@ -312,6 +312,16 @@ fn a_review_that_only_almost_says_pass_never_verifies_the_run() {
             agy_says(json!({"structured_output": pass})).replace("\"plan\"", "\"plan<NUL>\""),
             "agy did not activate plan mode".to_owned(),
         ),
+        (
+            agy_says(json!({"structured_output": {"findings": [], "unchecked": []}})),
+            "malformed verdict: structured_output keys are ['findings', 'unchecked'], not verdict, \
+             findings and unchecked"
+                .to_owned(),
+        ),
+        (
+            agy_says(json!({"structured_output": null})),
+            "malformed verdict: structured_output is not an object".to_owned(),
+        ),
     ] {
         let good = did(DriverName::Claude, GOOD);
         let run = run(

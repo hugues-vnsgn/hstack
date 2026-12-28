@@ -11,11 +11,13 @@ pub mod briefs;
 
 mod close;
 mod doctor;
+mod github;
 mod holdout;
 mod locked;
 mod merge;
 mod override_verifier;
 mod publish;
+mod reconcile;
 mod resume;
 mod run;
 
