@@ -4,18 +4,25 @@
 //! schema is the same down to its text, which both programs compare. Every row is checked when it
 //! is read and before it is written.
 
+#[cfg(test)]
+mod both_programs;
+mod file;
 mod json_import;
 mod ledger;
 mod lock;
 mod migrate;
+mod rows;
+mod schema;
+#[cfg(test)]
+mod testing;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub use ledger::{
     Ledger, NewAttempt, NextState, PrLink, SafeOutputEnd, SafeOutputOutcome, Transition,
 };
 pub use lock::RepoLock;
-pub use migrate::SCHEMA_VERSION;
+pub use schema::SCHEMA_VERSION;
 
 use crate::os::fs::FsError;
 use crate::types::{PendingAction, RunId, RunState, Slug, TypesError};
@@ -53,10 +60,10 @@ pub enum StoreError {
     /// Another hStack works on the repo.
     #[error("repo {repo_id} is locked by another run: {}", path.display())]
     Locked { repo_id: Slug, path: PathBuf },
-    /// The ledger file could be opened, but SQLite refused a step.
-    #[error("ledger {}: {source}", path.display())]
+    /// SQLite refused a step. `task` says which, or only names the ledger.
+    #[error("{task}: {source}")]
     Sqlite {
-        path: PathBuf,
+        task: String,
         source: rusqlite::Error,
     },
     /// A value that a rule forbids, in a row or in a file. `place` says where.
@@ -69,4 +76,36 @@ pub enum StoreError {
     /// Any other rule that a file, a row or a call broke. The text is the whole message.
     #[error("{0}")]
     Refused(String),
+}
+
+/// What stopped a step inside a ledger that is open. SQLite does not say which ledger that is, so
+/// [`Fault::in_ledger`] adds it once, where the ledger was opened.
+#[derive(Debug)]
+enum Fault {
+    Sqlite(rusqlite::Error),
+    Store(StoreError),
+}
+
+impl Fault {
+    fn in_ledger(self, ledger: &Path) -> StoreError {
+        match self {
+            Self::Sqlite(source) => StoreError::Sqlite {
+                task: format!("ledger {}", ledger.display()),
+                source,
+            },
+            Self::Store(error) => error,
+        }
+    }
+}
+
+impl From<rusqlite::Error> for Fault {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::Sqlite(error)
+    }
+}
+
+impl From<StoreError> for Fault {
+    fn from(error: StoreError) -> Self {
+        Self::Store(error)
+    }
 }
