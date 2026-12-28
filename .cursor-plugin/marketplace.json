@@ -5,12 +5,12 @@
   },
   "metadata": {
     "description": "hStack local development marketplace",
-    "version": "0.9.0"
+    "version": "0.10.0"
   },
   "plugins": [
     {
       "name": "hstack",
-      "description": "Routes each coding task to a playbook and ends it in checked evidence, with optional mobile guidance, in Claude Code, Codex, Cursor and Google Antigravity.",
+      "description": "Routes each coding task to a playbook and ends it in checked evidence, with optional mobile guidance, in Claude Code, Codex, Cursor, Google Antigravity and omp.",
       "source": "plugin"
     }
   ]

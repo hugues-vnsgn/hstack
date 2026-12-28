@@ -10,7 +10,7 @@ Type `/hugues-mode` and then the task:
 /hugues-mode Fix the failing test and prove the fix
 ```
 
-Type `/hugues-help` to ask what hStack can do in the current repository.
+Type `/hugues-help` to ask what hStack can do in the current repository. In omp, type `/skill:hugues-mode` and `/skill:hugues-help`.
 
 ## What the plugin adds
 
@@ -24,11 +24,13 @@ At session start, Antigravity runs `sh ./hooks/host-detect.sh antigravity` from 
 
 Claude Code runs the same script. Outside Orca it adds nothing at a session's start. In an Orca pane or bot chat its message holds that page's whole text, so the session has its rules before it opens a file. After a compaction the script sends the page again and names the host contract. It learns of a compaction through `python3`, so without it, or with a Windows build of Python that cannot wait on a pipe, the session gets the first message again. A worker that `worker.py` started gets nothing here either.
 
+omp runs no hStack hook. There the [host contract](adapters/host.md) names the omp page.
+
 The hook changes no file and adds no step to a run.
 
 ## Install
 
-Install a release from GitHub. Replace `<version>` with its number, such as `0.9.0`. On 2026-12-25, `agy` 1.6.4 on macOS installed 0.9.0 from its tag URL.
+Install a release from GitHub. Replace `<version>` with its number, such as `0.10.0`. On 2026-12-28, `agy` on macOS installed 0.10.0 from its tag URL.
 
 ```sh
 agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v<version>/plugin

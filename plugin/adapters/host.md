@@ -2,7 +2,7 @@
 
 hStack's skills use Cursor's tool names. This page and [tools.md](tools.md) map them to your host. If your session's tools differ, the session wins.
 
-Read this page once per session, and again after compaction. "Read the host contract" in a skill means that read. Then read each page that fits:
+Read this page once per session, and after compaction. "Read the host contract" in a skill means that read. Then read each page that fits:
 
 | You run in | Read |
 |---|---|
@@ -10,6 +10,7 @@ Read this page once per session, and again after compaction. "Read the host cont
 | Cursor | [cursor.md](hosts/cursor.md), before any other tool call |
 | Google Antigravity | [antigravity.md](hosts/antigravity.md), before any other tool call |
 | Codex | [codex.md](hosts/codex.md), before any other command |
+| omp: `OMPCODE` is set, even beside `CLAUDECODE`, and your shell tool is lowercase `bash` | [omp.md](hosts/omp.md), before any other tool call |
 | Orca pane: `ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY` or `ORCA_TAB_ID` is set | [orca-pane.md](hosts/orca-pane.md), before your first dispatch, `orca` command or message with another session |
 | Orca bot chat: none of those is set, and `[ -n "${ORCA_BOT_TOOLS_TOKEN-}" ]` succeeds. Never print that token. | [orca-bot.md](hosts/orca-bot.md), before any other tool call |
 
@@ -18,12 +19,12 @@ Read this page once per session, and again after compaction. "Read the host cont
 - The skill keeps its phases, gates, panel sizes, fallbacks and stop rules. This page only translates tools and limits you.
 - Nothing here grants permission. The user decides on installs, credentials, system settings, sends outside the run, pushes, PRs, merges and releases. Other reversible work in the task follows the mode's [Autonomy](../skills/hugues-mode/SKILL.md#autonomy).
 - Do not scan user settings.
-- Follow the project's own PR policy.
+- Follow the project's PR policy.
 - Keep all state outside the plugin. This rule gives no access to another program's state.
 
 ## Mobile applicability
 
-Load mobile guidance only for an explicitly selected mobile task: Swift/iOS, Kotlin/Android, KMP or CMP. Then read [mobile workflows](../skills/hugues-mode/references/mobile-workflows.md) in full before you choose a route or start a phase. Its authority, routing, regression, arena, target-proof and verification-skill requirements are mandatory.
+Load mobile guidance only for an explicitly selected mobile task: Swift/iOS, Kotlin/Android, KMP or CMP. Then read [mobile workflows](../skills/hugues-mode/references/mobile-workflows.md) in full before you choose a route or start a phase. All its requirements are mandatory.
 
 ## Reach a skill
 
@@ -52,8 +53,8 @@ For both kinds:
 - Keep `<plugin>` for the whole run, even when it is a maintainer's checkout. Never swap in a newer or cached copy.
 - Run a bundled script by its quoted absolute path, with the same arguments, from the project's directory. Plans, stores and logs resolve against that directory.
 - A worker works out `<plugin>` from the mode path in its brief.
-- If `<plugin>` or a script is missing, do not search for another copy.
-- The project's own commands keep their paths, such as `scripts/snapshot.sh`.
+- If `<plugin>` or a script is missing, never search for another copy.
+- The project's commands keep their paths, such as `scripts/snapshot.sh`.
 
 ## Tools
 
@@ -75,11 +76,11 @@ For both kinds:
 
 ## Read before you act
 
-Read the whole file, again after compaction if still needed, and only when its row applies.
+Read the whole file only when its row applies, and again after compaction if still needed.
 
 | Before you | Read |
 |---|---|
-| Do a step that names a control skill, `cursor-team-kit`, a PR tool, `/loop`, a cloud agent, Cursor Automations or a tool that you do not have | [tools.md](tools.md) |
+| Do a step that names a control skill, `cursor-team-kit`, a PR tool, `/loop`, a cloud agent, Cursor Automations or a tool you lack | [tools.md](tools.md) |
 | Use the evidence store, write a checklist, plan, log or verdict, or run `watch-pr`, `log.sh` or `check_records.py` | [records.md](records.md) |
 | Start a worker, work as one, pick a role's model or run setup-hstack | [workers.md](workers.md) |
 | Touch `.swift` | [Swift](../skills/swift-best-practices/SKILL.md) |

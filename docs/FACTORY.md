@@ -471,6 +471,8 @@ The board shows every run that can still move, and whether anything is working o
 claude mcp add --scope user hstack -- hstack mcp
 ```
 
+In omp, type `/mcp add hstack --scope user -- hstack mcp` in a session. That line comes from omp's documentation and has not been run here.
+
 | `--watch` column | JSON field | Meaning |
 |---|---|---|
 | `REVIEW` | `review` | `cross-vendor`, or `same-vendor` when the builder and the verifier share a vendor. A same-vendor `PASS` is advice only. |
@@ -482,7 +484,8 @@ If a run is in `INTAKE`, `BASELINE_CHECKING`, `EXECUTING`, `DIFF_GATE`, `TIER1_C
 
 - **Limits.** The repo lock covers a whole repo, so a stopped run also shows as busy while another run works in the same repo. A beat means the worker's process is running, not that it is getting anywhere, so a hung worker stays `live` until its timeout. The board never upgrades an older ledger. It tells you to run `hstack status` once.
 - **Observed.** On 2026-12-22 on macOS, with Claude Code 2.1.354, a chat and `--watch` both showed a live `claude` builder, and `--watch` showed its newest tool call. The board also showed the tool calls of a live `agy` builder. After a SIGKILL of the engine, both showed the attempt as `stale` once its last beat was 30 seconds old. `hstack resume` was refused while the engine ran. After the kill it started a second attempt, and the board showed the repo as busy through Tier 1.
-- **Unobserved.** `hstack mcp` in Codex or Antigravity.
+- **Observed.** On 2026-12-28 on macOS, an omp 19.8.14 session called `board` on an empty board, and the answer matched `hstack status --json`. The server was already in `~/.omp/agent/mcp.json`.
+- **Unobserved.** `hstack mcp` in Codex or Antigravity, and `run_detail` and `events_since` in omp.
 
 ## Isolation and safety properties
 
@@ -537,7 +540,7 @@ One repository publishes two release lines. Maintainers trigger `.github/workflo
 - **`line: skills`** releases `plugin/` under tag prefix `v`. It checks that the six version fields in the five plugin and marketplace manifests equal `version`, that `docs/RELEASE-<version>.md` exists and is non-empty, and that tag `v<version>` does not exist on `origin`. It pushes the annotated tag `v<version>` and publishes the release with `--latest=false`, so the factory release keeps GitHub's latest label.
 - **`line: factory`** releases `factory/` under tag prefix `factory-v`. It checks that `pyproject.toml` matches `version`, accepting the PEP 440 equivalent for `alpha`, `beta`, and `rc` prereleases such as `0.1.0-beta.2`. It also checks that `docs/RELEASE-factory-<version>.md` exists and is non-empty, and that tag `factory-v<version>` does not exist on `origin`. It pushes the annotated tag `factory-v<version>` and publishes the release.
 
-Observed on 2026-12-25: the `skills` line released `v0.9.0`, and the `factory` line released `factory-v0.3.1`.
+Observed on 2026-12-28: the `skills` line released `v0.10.0`. Observed on 2026-12-25: the `factory` line released `factory-v0.3.1`.
 
 ## Known limits
 

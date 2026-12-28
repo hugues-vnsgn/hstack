@@ -11,6 +11,7 @@ HOST = ADAPTERS / "host.md"
 WORKERS = ADAPTERS / "workers.md"
 CODEX = ADAPTERS / "hosts/codex.md"
 CURSOR = ADAPTERS / "hosts/cursor.md"
+OMP = ADAPTERS / "hosts/omp.md"
 TOOLS = ADAPTERS / "tools.md"
 PANE = ADAPTERS / "hosts/orca-pane.md"
 INTERACTIVE = ADAPTERS / "hosts/orca-pane-interactive.md"
@@ -23,17 +24,19 @@ HOSTS = ["Claude Code", "Codex", "Antigravity"]
 FEATURE = "Skill text says"
 ANSWER = r"(Native|Substitute|Skip)\b"
 LABELLED = r"(?m)^- \*\*(.+?)[:,]?\*\*(.*)$"
-# Each row's answers for Claude Code, Codex, Antigravity and Cursor, in that order.
+# A host that answers on its own page, which no other host reads.
+OWN_TABLE = {"Cursor": CURSOR, "omp": OMP}
+# Each row's answers for Claude Code, Codex, Antigravity, Cursor and omp, in that order.
 ANSWERS = {
-    "`AskQuestion`": ("Native", "Native", "Native", "Native"),
-    "Todo list": ("Substitute", "Substitute", "Substitute", "Native"),
-    "Files, search, Git": ("Native", "Native", "Native", "Native"),
-    "Built-in PR tool": ("Substitute", "Substitute", "Substitute", "Substitute"),
-    '"Control skill", `cursor-team-kit`': ("Substitute", "Substitute", "Substitute", "Substitute"),
-    "`/loop`": ("Native", "Substitute", "Substitute", "Native"),
-    "Bugbot": ("Substitute", "Substitute", "Substitute", "Substitute"),
-    "Cloud agent": ("Substitute", "Substitute", "Substitute", "Substitute"),
-    "Cursor Automations": ("Skip", "Skip", "Skip", "Skip"),
+    "`AskQuestion`": ("Native", "Native", "Native", "Native", "Native"),
+    "Todo list": ("Substitute", "Substitute", "Substitute", "Native", "Native"),
+    "Files, search, Git": ("Native", "Native", "Native", "Native", "Native"),
+    "Built-in PR tool": ("Substitute", "Substitute", "Substitute", "Substitute", "Substitute"),
+    '"Control skill", `cursor-team-kit`': ("Substitute",) * 5,
+    "`/loop`": ("Native", "Substitute", "Substitute", "Native", "Substitute"),
+    "Bugbot": ("Substitute", "Substitute", "Substitute", "Substitute", "Substitute"),
+    "Cloud agent": ("Substitute", "Substitute", "Substitute", "Substitute", "Substitute"),
+    "Cursor Automations": ("Skip", "Skip", "Skip", "Skip", "Skip"),
 }
 CATCH_ALL = "Anything else missing"
 LIST = {
@@ -74,10 +77,14 @@ def answer(cell: str) -> str:
 
 
 def answers() -> dict[str, tuple[str, ...]]:
-    """Each row's answers in the order of ANSWERS. Cursor's come from its own page."""
-    cursor = {row[FEATURE]: row["Cursor"] for row in tool_table(CURSOR)}
+    """Each row's answers in the order of ANSWERS."""
+    own = [
+        {row[FEATURE]: row[host] for row in tool_table(page)} for host, page in OWN_TABLE.items()
+    ]
     return {
-        row[FEATURE]: tuple(map(answer, (*(row[host] for host in HOSTS), cursor[row[FEATURE]])))
+        row[FEATURE]: tuple(
+            map(answer, (*(row[host] for host in HOSTS), *(table[row[FEATURE]] for table in own)))
+        )
         for row in tool_table(TOOLS)
     }
 
@@ -106,6 +113,7 @@ def test_the_folder_holds_only_these_files() -> None:
         "hosts/antigravity.md",
         "hosts/codex.md",
         "hosts/cursor.md",
+        "hosts/omp.md",
         "hosts/orca-bot-group.md",
         "hosts/orca-bot-results.md",
         "hosts/orca-bot-start.md",
@@ -127,6 +135,7 @@ def test_the_folder_holds_only_these_files() -> None:
         ("hosts/antigravity.md", 1000),
         ("hosts/codex.md", 125),
         ("hosts/cursor.md", 425),
+        ("hosts/omp.md", 600),
         ("hosts/orca-bot-group.md", 150),
         ("hosts/orca-bot-results.md", 400),
         ("hosts/orca-bot-start.md", 325),
@@ -169,13 +178,13 @@ def test_the_tool_table_answers_every_host_in_every_row() -> None:
             assert re.match(ANSWER, row[host]), f"{row[FEATURE]}, {host}: {row[host]!r}"
 
 
-def test_the_cursor_page_answers_every_row_of_the_tool_table() -> None:
-    """Cursor's answers are on its own page, which no other host reads."""
-    table = tool_table(CURSOR)
+@pytest.mark.parametrize("host", OWN_TABLE)
+def test_a_host_with_its_own_table_answers_every_row_of_the_tool_table(host: str) -> None:
+    table = tool_table(OWN_TABLE[host])
     assert [row[FEATURE] for row in table] == [row[FEATURE] for row in tool_table(TOOLS)]
     for row in table:
-        assert list(row) == [FEATURE, "Cursor"]
-        assert re.match(ANSWER, row["Cursor"]), f"{row[FEATURE]}: {row['Cursor']!r}"
+        assert list(row) == [FEATURE, host]
+        assert re.match(ANSWER, row[host]), f"{row[FEATURE]}: {row[host]!r}"
 
 
 def test_a_changed_answer_must_change_this_table_too() -> None:
@@ -196,6 +205,71 @@ def test_the_list_names_every_substitute_and_every_entry_names_a_row() -> None:
     assert {label: found for label, found in named.items() if len(found) != 1} == {}
     listed = {found[0] for found in named.values()}
     assert {feature for feature, cells in rows.items() if "Substitute" in cells} - listed == set()
+
+
+def route_table() -> dict[str, list[str]]:
+    lines = [line for line in sections(WORKERS)["Pick the route"].splitlines() if "|" in line]
+    rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in lines]
+    return {host: cells for host, *cells in rows}
+
+
+def test_in_omp_a_role_runs_through_its_own_cli_and_never_through_omps_provider() -> None:
+    """omp's provider and gateway bill per token, and its `task` tool runs on them."""
+    claude, gemini, _ = route_table()["omp"]
+    assert "`harness: claude`" in claude
+    assert "`agy -p`" in gemini
+    assert "`task`" not in claude + gemini
+    [rule] = [line for line in OMP.read_text(encoding="utf-8").splitlines() if "gateway" in line]
+    assert "**Never buy a Claude or Gemini model through omp's own provider or gateway.**" in rule
+    assert "never start such a role with `task`" in rule
+
+
+def test_a_model_that_runs_through_omp_has_a_route_on_every_host_and_is_never_a_default() -> None:
+    """The user's provider bills it per token, so only the user may name one."""
+    header, _, *rows = route_table().items()
+    assert "`<provider>/<id>`" in header[1][2]
+    assert "(hosts/omp.md#call-a-model-through-omp)" in header[1][2]
+    cells = {host: cells[2] for host, cells in rows}
+    bot = cells.pop("Orca bot chat, any host")
+    assert (set(cells.values()), bot) == ({"`worker.py`"}, "None")
+    rule = sections(OMP)["Call a model through omp"]
+    assert "`harness: omp`" in rule
+    assert "**Use one only where the models file or the user names it.**" in rule
+    assert "**It never approves code that it built.**" in rule
+    defaults = sections(WORKERS)["Model defaults and role labels"].split("| Role labels |")[1]
+    setup = (PLUGIN / "skills/setup-hstack/SKILL.md").read_text(encoding="utf-8")
+    shape, tiers = setup.split("```")[1], setup.split("## Model tiers")[1].split("\n## ")[0]
+    levels = r"`?([\w./-]+)`? (?:low|medium|high|xhigh)\b"
+    named = [re.findall(levels, text) for text in (defaults.split("\n\n")[0], shape)]
+    assert all(named)
+    assert [model for models in named for model in models if "/" in model] == []
+    assert "deepseek" not in tiers.lower()
+
+
+def test_a_worker_that_runs_in_omp_does_not_take_itself_for_the_lead() -> None:
+    """worker.py's omp inherits what makes the contract send a session to this page."""
+    before = sections(OMP)[""]
+    assert "If your brief starts by naming `worker.md`, you are a worker, not the lead." in before
+
+
+def test_in_omp_the_sessions_model_never_approves_its_own_code() -> None:
+    """The general rule falls back to the session's model, so it must send omp to its own rule."""
+    page = OMP.read_text(encoding="utf-8")
+    rule = page.split("\n### Hold the final review\n")[1].split("\n### ")[0]
+    assert "[hold](../host.md#skip-a-step)" in rule
+    assert "Your session's model never approves its own code" in rule
+    assert "open no PR" in rule
+    steps = sections(WORKERS)["Model defaults and role labels"].splitlines()
+    [fallback] = [step for step in steps if "If none is accepted, use `inherit-parent`" in step]
+    assert "(hosts/omp.md#hold-the-final-review)" in fallback
+
+
+def test_the_contract_tells_omp_from_claude_code_and_from_the_workers_that_omp_starts() -> None:
+    """omp's shell holds `CLAUDECODE` too, and a `claude` or `agy` that omp starts inherits
+    `OMPCODE`. Their shell tools are `Bash` and `run_command`."""
+    [row] = [line for line in HOST.read_text(encoding="utf-8").splitlines() if "omp.md" in line]
+    for sign in ("`OMPCODE` is set, even beside `CLAUDECODE`", "`bash`", "before any other"):
+        assert sign in row, sign
 
 
 def test_a_step_that_cannot_run_is_skipped_or_held_and_only_the_contract_says_which() -> None:

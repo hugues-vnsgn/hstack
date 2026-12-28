@@ -37,8 +37,9 @@ An agent that Orca does not list is not an Orca route. It does not remove the
 host's agent tool or `agy` in a pane.
 
 Show every agent the first command lists, so the user sees what the team can
-start. `codex`, `omp`, `gemini` and `claude-agent-teams` have no route here. No
-role value names a model for them, and `orca agent models --agent gemini`
+start. `codex`, `omp`, `gemini` and `claude-agent-teams` have no route here as
+Orca agents. A model with a `/` runs through `worker.py` instead. No role value
+names a model for the other three, and `orca agent models --agent gemini`
 returns `capability_unsupported`, so do not query them or write a route for them.
 When `orca` is missing or a command fails, detect nothing from Orca, say so, and
 go on with step 1's sets.
@@ -47,8 +48,9 @@ go on with step 1's sets.
 
 | Family | Vendor | Route in a pane | Route in a bot |
 |---|---|---|---|
-| `claude-*` | Anthropic | The host's agent tool, when step 1 detected the id there. In Google Antigravity, the `claude CLI` route of [Antigravity model roles](antigravity-models.md#what-to-detect) | `worker-start --agent claude`, per [Start a worker](../../../adapters/hosts/orca-bot-start.md) |
+| `claude-*` | Anthropic | The host's agent tool, when step 1 detected the id there. In Google Antigravity and in omp, the `claude CLI` route of [Antigravity model roles](antigravity-models.md#what-to-detect) | `worker-start --agent claude`, per [Start a worker](../../../adapters/hosts/orca-bot-start.md) |
 | `gemini-4-*` | Google | In Google Antigravity, `invoke_subagent` when step 1 detected the id there. Otherwise `agy` through the [headless lane](../../../adapters/hosts/orca-pane-one-shot.md), per [Call Gemini through agy](../../../adapters/hosts/antigravity.md#call-gemini-through-agy) | `worker-start --agent antigravity`, per the same page |
+| A model with a `/` | Its own | `worker.py` with `harness: omp` in the headless lane, per [omp model roles](omp-models.md#models-that-run-through-omp) | None: the next alternative |
 
 A route runs here when something detected it and this session can start it. A
 pane starts each family as the table says, never through `orca --agent`. The

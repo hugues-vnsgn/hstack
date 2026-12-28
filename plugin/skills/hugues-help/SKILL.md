@@ -19,6 +19,8 @@ This file maps questions to the skills and guide pages that hold the answers. Th
 
 Commands in this file use the short slash form. The user types the plugin prefix in Claude Code, as in `/hstack:how`, and `$` with the same prefix in Codex, as in `$hstack:how`. Antigravity and Cursor take the short form.
 
+In omp, the user types `/skill:` and the bare name, as in `/skill:how`. An omp session starts its workers through the `claude` CLI and `agy`, and holds the final review when neither can run, per [its page](../../adapters/hosts/omp.md).
+
 ## Find out what they need
 
 Infer the need from the message and the conversation. A named situation, such as "which skill reviews a PR?", goes straight to its section. If the need is still unclear, ask one multiple-choice question with the host's question tool (`AskUserQuestion` in Claude Code), then answer only the section they pick:
@@ -42,7 +44,7 @@ When the model file is missing and it matters, ask whether the user wants to pic
 
 ## Get set up
 
-1. Install the plugin with the pinned commands for the user's host in the [README](https://github.com/hugues-vnsgn/hstack/blob/main/README.md#install-the-skills). It covers Claude Code, Codex, Google Antigravity and Cursor. Then start a new session and confirm that the host finds the mode before using it: `/hstack:hugues-mode` in Claude Code, `$hstack:hugues-mode` in Codex, `/hugues-mode` in Antigravity and Cursor. To try a checkout in Claude Code for one session, run `claude --plugin-dir "/absolute/path/to/hstack/plugin"`. If discovery or typing the command fails, stop. Don't paste a SKILL.md path as a workaround.
+1. Install the plugin with the pinned commands for the user's host in the [README](https://github.com/hugues-vnsgn/hstack/blob/main/README.md#install-the-skills). It covers Claude Code, Codex, Google Antigravity, Cursor and omp. Then start a new session and confirm that the host finds the mode before using it: `/hstack:hugues-mode` in Claude Code, `$hstack:hugues-mode` in Codex, `/hugues-mode` in Antigravity and Cursor, `/skill:hugues-mode` in omp. To try a checkout for one session, add `--plugin-dir "/absolute/path/to/hstack/plugin"` to `claude` or `omp`. If discovery or typing the command fails, stop. Don't paste a SKILL.md path as a workaround.
 2. Run [`/setup-hstack`](../setup-hstack/SKILL.md). It asks for a reasoning budget, maps a model to each role, and writes `.hstack/models.md` in the project. Each skill reads the file at its next role selection, so the roles apply from the next subagent spawn. It offers once to generate a verification skill when the project has no `verify-*` skill or harness, and for a mobile project whenever its `verify-<app>` skill is missing. Then it offers once to generate a formal verification skill, unless the project already has one.
 3. Start a real task with `/hugues-mode`, a goal, and a check that can pass or fail.
 
@@ -50,7 +52,7 @@ Only `setup-hstack` appears in the host's skill list. Every other skill, `hugues
 
 If cost is the worry, say where the tokens go and how to spend fewer. hStack spends extra tokens on subagents and reviews: one reviewer for each change that alters behavior, three only when the user asks or for a short list of cases, such as code that charges money. Rerun `/setup-hstack` and pick a smaller budget or cheaper models, and match the budget to the job: less for easy work, more for hard design and review. A role set to `inherit-parent` runs on the chat's model, which saves tokens when the chat runs on a cheaper model. A shorter panel list runs fewer subagents, one for each entry. Save `/hugues-mode` for work that needs rigor.
 
-hStack targets Claude Code, Codex, Cursor and Google Antigravity. Its workflow skills hand work to the host's own subagents: Claude Code's registered `hstack:hugues-agent` and `general-purpose` agents, fresh workers that Codex starts with the same role instructions, Cursor's plugin subagents, and the `hugues-agent` type of Antigravity's `invoke_subagent`. See [workers and models](../../adapters/workers.md). The README lists what has and hasn't been observed on each host. Say "not observed" instead of promising that a workflow will run end to end.
+hStack targets Claude Code, Codex, Cursor, Google Antigravity and omp. In the first four, its workflow skills can hand work to the host's own subagents: Claude Code's registered `hstack:hugues-agent` and `general-purpose` agents, fresh workers that Codex starts with the same role instructions, Cursor's plugin subagents, and the `hugues-agent` type of Antigravity's `invoke_subagent`, which runs Gemini models. Antigravity and omp start Claude workers through the `claude` CLI, and omp starts Gemini workers through `agy`. See [workers and models](../../adapters/workers.md). The README lists what has and hasn't been observed on each host. Say "not observed" instead of promising that a workflow will run end to end.
 
 ## Start a task with `/hugues-mode`
 

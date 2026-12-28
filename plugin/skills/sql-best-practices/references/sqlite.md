@@ -29,11 +29,27 @@ added column cannot be `PRIMARY KEY` or `UNIQUE`, cannot default to
 `NOT NULL`, and cannot be a stored generated column. A dropped column cannot
 be indexed, keyed, or used in a constraint, view or trigger.
 
-Any other change uses the documented rebuild, in one transaction:
-foreign keys off, create `new_t`, copy rows, drop `t`, rename `new_t` to `t`,
-recreate indexes, triggers and views, run `PRAGMA foreign_key_check`, commit,
-foreign keys on. Never rename `t` away first: that rewrites references in
-triggers, views and foreign keys.
+Any other change uses the documented rebuild, in this order:
+
+1. Run `PRAGMA foreign_keys = OFF` before `BEGIN`. Inside a transaction it does
+   nothing. Dropping `t` then deletes child rows through `ON DELETE CASCADE`,
+   and `foreign_key_check` still passes. If the migration tool opens the
+   transaction itself, set the pragma on that connection before the tool does.
+2. Run `BEGIN IMMEDIATE`, so no other connection can change the schema, unless
+   the tool already opened the transaction. Either way, check that
+   `PRAGMA foreign_keys` returns 0, and stop if it does not.
+3. Save from `sqlite_schema` the SQL of the indexes on `t` and of every view and
+   trigger in the database, not only those that name `t`. A view on another view
+   also breaks the rename, and dropping a view deletes its `INSTEAD OF` triggers.
+   For an `AUTOINCREMENT` table, save its `seq` from `sqlite_sequence` too.
+4. Create `new_t`, copy rows, drop all triggers and views, drop `t`, rename
+   `new_t` to `t`, recreate the indexes, then the views, then the triggers. Set
+   the saved `seq` again, or deleted ids are reused.
+5. Run `PRAGMA foreign_key_check`. Commit if it returns no rows, else roll back.
+6. Turn foreign keys back on.
+
+Never rename `t` away first: that rewrites references in triggers, views and
+foreign keys.
 
 ## Plans
 
