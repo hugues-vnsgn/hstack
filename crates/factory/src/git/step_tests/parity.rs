@@ -9,7 +9,9 @@ use std::process::{Child, ChildStdin, ChildStdout, Stdio};
 use serde_json::{Value, json};
 
 use crate::git::testing::*;
-use crate::git::{DepsCache, DiffEntry, ForgeRemote, Formatted, GitError, Mirror, copy_cache_dirs};
+use crate::git::{
+    DepsCache, DiffEntry, ForgeRemote, Formatted, GitError, Mirror, WorkerClone, copy_cache_dirs,
+};
 use crate::os::testing::{make_link, python, set_mode, write_program};
 use crate::scratch::Scratch;
 use crate::types::{CommitId, EnvTemplates, RepoPath};
@@ -672,6 +674,13 @@ fn a_refusal_reads_as_that_of_0_3_1() {
     let ours =
         |_: &World, _: &Scratch| clone_of(&mirror, Path::new("relative/clone")).create(&base);
     pair.step(relative, ours).unwrap_err();
+    let option = "create_worker_clone(mirror, base, clone, '-b', **tc)";
+    let as_option = WorkerClone {
+        branch: "-b",
+        ..clone
+    };
+    pair.step(option, |_, _| as_option.create(&base))
+        .unwrap_err();
     let create = "create_worker_clone(mirror, base, clone, BRANCH, **tc) and None";
     pair.step(create, |_, _| clone.create(&base)).unwrap();
 
