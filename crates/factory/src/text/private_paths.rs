@@ -258,7 +258,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs os::user::home and os::fs::resolve, which have no body on this branch"]
     fn the_folders_of_this_computer_are_private() {
         let hider = PathHider::new(&HstackHome::new("/srv/hstack".into()));
         let mut folders = vec![os::user::home().unwrap(), "/srv/hstack".into()];
