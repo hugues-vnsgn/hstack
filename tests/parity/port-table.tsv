@@ -113,63 +113,63 @@ test_clone.py	test_cache_dirs_are_filled_by_setup_keyed_and_copied_into_a_tier1_
 test_clone.py	test_cache_key_follows_every_listed_build_file_and_the_cache_layout	git	rust:git		
 test_clone.py	test_setup_fails_closed_when_a_cache_dir_is_not_filled	git	rust:git		
 test_clone.py	test_copy_cache_dirs_needs_a_ready_cache_with_every_dir	git	rust:git		
-test_config.py	test_loads_the_rfc_repo_config	repo config	parity:repo_config		
-test_config.py	test_loads_setup_cache_dirs_and_env_templates	repo config	parity:repo_config		
-test_config.py	test_env_paths_may_follow_any_delimiter	repo config	parity:repo_config		
-test_config.py	test_rejects_unsafe_env_templates	repo config	parity:repo_config		
-test_config.py	test_rejects_bad_cache_dirs_and_env_shapes	repo config	parity:repo_config		
-test_config.py	test_format_commands_are_optional	repo config	parity:repo_config		
-test_config.py	test_rejects_bad_format_commands	repo config	parity:repo_config		
-test_config.py	test_cache_dirs_need_install_commands	repo config	parity:repo_config		
-test_config.py	test_intake_table_overrides_trusted_authors_and_validates_entries	repo config	parity:repo_config		
-test_config.py	test_budget_accepts_integer_usd	repo config	parity:repo_config		
-test_config.py	test_expands_home_in_paths	repo config	rust:config::repo	depends on the home folder	
-test_config.py	test_rejects_unknown_keys	repo config	parity:repo_config		
-test_config.py	test_rejects_unknown_table	repo config	parity:repo_config		
-test_config.py	test_rejects_missing_key	repo config	parity:repo_config		
-test_config.py	test_rejects_missing_table	repo config	parity:repo_config		
-test_config.py	test_rejects_non_table_section	repo config	parity:repo_config		
-test_config.py	test_rejects_bad_budget_values	repo config	parity:repo_config		
-test_config.py	test_rejects_bad_values	repo config	parity:repo_config		
-test_config.py	test_rejects_bad_install_command_element	repo config	parity:repo_config		
-test_config.py	test_rejects_invalid_driver_pairing	repo config	parity:repo_config		
-test_config.py	test_accepts_cross_vendor_agy_builder_and_verifier_pairing	repo config	parity:repo_config		
-test_config.py	test_a_same_vendor_verifier_needs_the_opt_in_key	repo config	parity:repo_config		
-test_config.py	test_the_opt_in_key_must_be_a_boolean	repo config	parity:repo_config		
-test_config.py	test_read_only_dirs_are_empty_by_default_and_resolved_when_set	repo config	parity:repo_config		
-test_config.py	test_a_read_only_dir_may_not_expose_a_private_place	repo config	parity:repo_config		
-test_config.py	test_a_read_only_dir_may_not_reach_a_private_place_that_is_a_symlink	repo config	rust:config::repo	needs a symbolic link in the home folder	
-test_config.py	test_a_private_place_in_another_case_is_refused	repo config	rust:config::repo	the answer depends on whether the disk ignores case	
-test_config.py	test_a_read_only_dir_must_be_an_existing_absolute_folder	repo config	parity:repo_config		
-test_config.py	test_read_only_dirs_need_a_claude_worker	repo config	parity:repo_config		
-test_config.py	test_rejects_invalid_toml	repo config	parity:repo_config		
-test_config.py	test_rejects_missing_file	repo config	parity:repo_config		
-test_config.py	test_default_hstack_home	repo config	rust:config::repo	reads the environment	
-test_config.py	test_resolve_repo_config_reads_from_home	repo config	parity:repo_config		
-test_config.py	test_resolve_repo_config_uses_hstack_home_env	repo config	rust:config::repo	reads the environment	
-test_config.py	test_resolve_repo_config_rejects_mismatched_repo_id	repo config	parity:repo_config		
-test_config.py	test_resolve_repo_config_rejects_unsafe_repo_id	repo config	parity:repo_config		
-test_config.py	test_loads_the_rfc_spec	spec	parity:spec		
-test_config.py	test_parses_optional_source_frontmatter_url	spec	parity:spec		
-test_config.py	test_rejects_invalid_source_frontmatter_url	spec	parity:spec		
-test_config.py	test_parses_allowed_failing_base_commands	spec	parity:spec		
-test_config.py	test_rejects_bad_allowed_failing_base_commands	spec	parity:spec		
-test_config.py	test_rejects_duplicate_allowed_failing_base_commands_key	spec	parity:spec		
-test_config.py	test_spec_sha256_changes_with_any_byte	spec	parity:spec		
-test_config.py	test_parses_allowed_protected_paths_lists	spec	parity:spec		
-test_config.py	test_block_list_is_followed_by_more_keys	spec	parity:spec		
-test_config.py	test_optional_keys_default	spec	parity:spec		
-test_config.py	test_spec_base_branch_wins_over_default	spec	parity:spec		
-test_config.py	test_quoted_scalars_are_unquoted	spec	parity:spec		
-test_config.py	test_parses_title_scalars	spec	parity:spec		
-test_config.py	test_rejects_bad_default_base_branch	spec	parity:spec		
-test_config.py	test_crlf_spec_parses	spec	parity:spec		
-test_config.py	test_rejects_bad_specs	spec	parity:spec		
-test_config.py	test_missing_base_branch_without_default_fails	spec	parity:spec		
-test_config.py	test_rejects_non_utf8_spec	spec	parity:spec		
-test_config.py	test_load_spec_and_repo_falls_back_to_the_repo_default_base	spec	parity:spec		
-test_config.py	test_load_spec_and_repo_keeps_an_explicit_base	spec	parity:spec		
-test_config.py	test_load_spec_and_repo_needs_the_repo_config	spec	parity:spec		
+test_config.py	test_loads_the_rfc_repo_config	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_loads_setup_cache_dirs_and_env_templates	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_env_paths_may_follow_any_delimiter	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_rejects_unsafe_env_templates	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_rejects_bad_cache_dirs_and_env_shapes	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_format_commands_are_optional	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_rejects_bad_format_commands	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_cache_dirs_need_install_commands	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_intake_table_overrides_trusted_authors_and_validates_entries	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_budget_accepts_integer_usd	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_expands_home_in_paths	repo config	rust:config::repo	depends on the home folder	config_parity::repo_config
+test_config.py	test_rejects_unknown_keys	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_rejects_unknown_table	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_rejects_missing_key	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_rejects_missing_table	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_rejects_non_table_section	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_rejects_bad_budget_values	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_rejects_bad_values	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_rejects_bad_install_command_element	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_rejects_invalid_driver_pairing	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_accepts_cross_vendor_agy_builder_and_verifier_pairing	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_a_same_vendor_verifier_needs_the_opt_in_key	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_the_opt_in_key_must_be_a_boolean	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_read_only_dirs_are_empty_by_default_and_resolved_when_set	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_a_read_only_dir_may_not_expose_a_private_place	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_a_read_only_dir_may_not_reach_a_private_place_that_is_a_symlink	repo config	rust:config::repo	needs a symbolic link in the home folder	config::tests::a_read_only_dir_may_not_reach_a_private_place_that_is_a_symlink
+test_config.py	test_a_private_place_in_another_case_is_refused	repo config	rust:config::repo	the answer depends on whether the disk ignores case	config::tests::a_private_place_in_another_case_is_refused
+test_config.py	test_a_read_only_dir_must_be_an_existing_absolute_folder	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_read_only_dirs_need_a_claude_worker	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_rejects_invalid_toml	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_rejects_missing_file	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_default_hstack_home	repo config	rust:config::repo	reads the environment	config_parity::repo_config
+test_config.py	test_resolve_repo_config_reads_from_home	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_resolve_repo_config_uses_hstack_home_env	repo config	rust:config::repo	reads the environment	config::tests::resolve_repo_config_uses_hstack_home_env
+test_config.py	test_resolve_repo_config_rejects_mismatched_repo_id	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_resolve_repo_config_rejects_unsafe_repo_id	repo config	parity:repo_config		config_parity::repo_config
+test_config.py	test_loads_the_rfc_spec	spec	parity:spec		config_parity::spec
+test_config.py	test_parses_optional_source_frontmatter_url	spec	parity:spec		config_parity::spec
+test_config.py	test_rejects_invalid_source_frontmatter_url	spec	parity:spec		config_parity::spec
+test_config.py	test_parses_allowed_failing_base_commands	spec	parity:spec		config_parity::spec
+test_config.py	test_rejects_bad_allowed_failing_base_commands	spec	parity:spec		config_parity::spec
+test_config.py	test_rejects_duplicate_allowed_failing_base_commands_key	spec	parity:spec		config_parity::spec
+test_config.py	test_spec_sha256_changes_with_any_byte	spec	parity:spec		config_parity::spec
+test_config.py	test_parses_allowed_protected_paths_lists	spec	parity:spec		config_parity::spec
+test_config.py	test_block_list_is_followed_by_more_keys	spec	parity:spec		config_parity::spec
+test_config.py	test_optional_keys_default	spec	parity:spec		config_parity::spec
+test_config.py	test_spec_base_branch_wins_over_default	spec	parity:spec		config_parity::spec
+test_config.py	test_quoted_scalars_are_unquoted	spec	parity:spec		config_parity::spec
+test_config.py	test_parses_title_scalars	spec	parity:spec		config_parity::spec
+test_config.py	test_rejects_bad_default_base_branch	spec	parity:spec		config_parity::spec
+test_config.py	test_crlf_spec_parses	spec	parity:spec		config_parity::spec
+test_config.py	test_rejects_bad_specs	spec	parity:spec		config_parity::spec
+test_config.py	test_missing_base_branch_without_default_fails	spec	parity:spec		config_parity::spec
+test_config.py	test_rejects_non_utf8_spec	spec	parity:spec		config_parity::spec
+test_config.py	test_load_spec_and_repo_falls_back_to_the_repo_default_base	spec	parity:spec		config_parity::spec
+test_config.py	test_load_spec_and_repo_keeps_an_explicit_base	spec	parity:spec		config_parity::spec
+test_config.py	test_load_spec_and_repo_needs_the_repo_config	spec	parity:spec		config_parity::spec
 test_drivers.py	test_worker_env_holds_exactly_the_allowlist	worker environment	rust:drivers		
 test_drivers.py	test_worker_env_falls_back_to_passwd_user	worker environment	rust:drivers		
 test_drivers.py	test_worker_env_path_is_deduplicated_and_ordered	worker environment	rust:drivers		
@@ -421,35 +421,35 @@ test_format.py	test_the_formatter_runs_in_the_real_sandbox_without_any_network	f
 test_format.py	test_a_kill_during_the_format_step_formats_again_without_a_new_builder_turn	format step	scenario		killed_in_the_formatter
 test_format.py	test_a_stop_after_the_formatted_commit_can_still_take_a_later_fix_round	format step	scenario		killed_in_the_formatter
 test_format.py	test_a_repository_that_the_formatter_planted_in_a_submodule_does_not_run	format step	rust:git		
-test_gates.py	test_empty_diff_fails	diff gate	parity:diff_gate		
-test_gates.py	test_src_edit_and_new_test_file_pass	diff gate	parity:diff_gate		
-test_gates.py	test_full_match_on_real_test_paths	diff gate	parity:path_patterns	tests the pattern rules of Python's `full_match`, which the gate relies on	
-test_gates.py	test_existing_test_file_changes_fail	diff gate	parity:diff_gate		
-test_gates.py	test_rename_detection_reports_both_paths	diff gate	parity:diff_gate		
-test_gates.py	test_existing_test_change_passes_when_allowed	diff gate	parity:diff_gate		
-test_gates.py	test_any_lockfile_change_fails_even_when_allowed	diff gate	parity:diff_gate		
-test_gates.py	test_protected_paths_fail_unless_allowed	diff gate	parity:diff_gate		
-test_gates.py	test_new_file_under_protected_glob_fails	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_scripts_edit_fails	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_unprotected_key_edit_passes	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_scripts_added_or_removed_fails	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_with_scripts_deleted_fails	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_scripts_edit_passes_when_allowed	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_rename_into_fails	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_rename_away_fails	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_rename_across_dirs_fails	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_rename_allowance_is_per_path	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_copy_into_fails	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_copy_from_package_json_checks_only_new_path	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_duplicate_keys_fail_closed	diff gate	parity:diff_gate		
-test_gates.py	test_protection_matching_is_case_insensitive	diff gate	parity:diff_gate		
-test_gates.py	test_allowed_protected_paths_match_exact_case	diff gate	parity:diff_gate		
-test_gates.py	test_invalid_package_json_fails_closed	diff gate	parity:diff_gate		
-test_gates.py	test_package_json_ignored_without_protected_keys	diff gate	parity:diff_gate		
-test_gates.py	test_all_violations_are_collected	diff gate	parity:diff_gate		
-test_gates.py	test_special_character_paths_are_parsed	diff gate	parity:name_status		
-test_gates.py	test_parse_name_status_handles_renames_and_copies	diff gate	parity:name_status		
-test_gates.py	test_copy_allows_new_test_file_but_unknown_status_fails	diff gate	parity:diff_gate		
+test_gates.py	test_empty_diff_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_src_edit_and_new_test_file_pass	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_full_match_on_real_test_paths	diff gate	parity:path_patterns	tests the pattern rules of Python's `full_match`, which the gate relies on	gates_parity::path_patterns
+test_gates.py	test_existing_test_file_changes_fail	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_rename_detection_reports_both_paths	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_existing_test_change_passes_when_allowed	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_any_lockfile_change_fails_even_when_allowed	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_protected_paths_fail_unless_allowed	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_new_file_under_protected_glob_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_scripts_edit_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_unprotected_key_edit_passes	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_scripts_added_or_removed_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_with_scripts_deleted_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_scripts_edit_passes_when_allowed	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_rename_into_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_rename_away_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_rename_across_dirs_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_rename_allowance_is_per_path	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_copy_into_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_copy_from_package_json_checks_only_new_path	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_duplicate_keys_fail_closed	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_protection_matching_is_case_insensitive	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_allowed_protected_paths_match_exact_case	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_invalid_package_json_fails_closed	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_package_json_ignored_without_protected_keys	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_all_violations_are_collected	diff gate	parity:diff_gate		gates_parity::diff_gate
+test_gates.py	test_special_character_paths_are_parsed	diff gate	parity:name_status		gates_parity::name_status
+test_gates.py	test_parse_name_status_handles_renames_and_copies	diff gate	parity:name_status		gates_parity::name_status
+test_gates.py	test_copy_allows_new_test_file_but_unknown_status_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
 test_gates.py	test_non_sha_revisions_are_rejected	diff gate	rust:gates		
 test_gates.py	test_planted_hooks_are_ignored	diff gate	rust:gates	a planted hook needs a real repository	
 test_gates.py	test_profile_is_default_deny	tier 1 cage	parity:tier1_cage		
@@ -468,47 +468,47 @@ test_gates.py	test_profile_rejects_unknown_allow	tier 1 cage	rust:types	an unkno
 test_gates.py	test_tier1_env_exact_keys_and_no_leaks	tier 1	rust:gates		
 test_gates.py	test_tier1_env_resolves_tmp_dir	tier 1	rust:gates		
 test_gates.py	test_tier1_env_rejects_path_separator_in_toolchain	tier 1	rust:gates		
-test_gates.py	test_parse_failed_test_files_node26	tier 1	parity:failed_test_files		
-test_gates.py	test_parse_failed_test_files_strips_ansi_and_url_escapes	tier 1	parity:failed_test_files		
-test_gates.py	test_parse_failed_test_files_pytest	tier 1	parity:failed_test_files		
-test_gates.py	test_parse_failed_test_files_skips_a_path_with_a_nul_byte	tier 1	parity:failed_test_files		
-test_gates.py	test_run_tier1_happy_path	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_flake_rerun_recovers	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_flaky_test_does_not_hide_a_coverage_failure	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_flaky_test_does_not_hide_a_lint_failure_in_npm_test	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_fails_when_rerun_fails	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_reports_every_red_command	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_long_stderr_does_not_hide_the_failing_test_on_stdout	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_report_is_bounded_whatever_the_commands_print	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_fails_without_parsable_files	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_redacts_secrets_before_cutting_the_tail	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_redacts_cut_secret_on_failed_flake_rerun	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_redacts_secrets_in_the_command_line	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_never_reruns_non_test_commands	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_reruns_recognized_test_commands	tier 1	parity:tier1_summary		
+test_gates.py	test_parse_failed_test_files_node26	tier 1	parity:failed_test_files		gates_parity::failed_test_files
+test_gates.py	test_parse_failed_test_files_strips_ansi_and_url_escapes	tier 1	parity:failed_test_files		gates_parity::failed_test_files
+test_gates.py	test_parse_failed_test_files_pytest	tier 1	parity:failed_test_files		gates_parity::failed_test_files
+test_gates.py	test_parse_failed_test_files_skips_a_path_with_a_nul_byte	tier 1	parity:failed_test_files		gates_parity::failed_test_files
+test_gates.py	test_run_tier1_happy_path	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_flake_rerun_recovers	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_flaky_test_does_not_hide_a_coverage_failure	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_flaky_test_does_not_hide_a_lint_failure_in_npm_test	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_fails_when_rerun_fails	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_reports_every_red_command	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_long_stderr_does_not_hide_the_failing_test_on_stdout	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_report_is_bounded_whatever_the_commands_print	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_fails_without_parsable_files	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_redacts_secrets_before_cutting_the_tail	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_redacts_cut_secret_on_failed_flake_rerun	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_redacts_secrets_in_the_command_line	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_never_reruns_non_test_commands	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_reruns_recognized_test_commands	tier 1	parity:tier1_summary		gates_parity::tier1_summary
 test_gates.py	test_run_tier1_timeout_kills_process_group	tier 1	rust:os::process		os::process::unix_tests::nothing_of_a_program_outlives_its_time_limit
 test_gates.py	test_a_command_outlives_many_beats_and_its_lost_record_but_not_its_time_limit	tier 1	rust:os::process		os::process::unix_tests::a_program_outlives_many_beats_and_its_lost_record_but_not_its_time_limit
-test_gates.py	test_run_tier1_timeout_of_the_flake_rerun_ends_tier1	tier 1	parity:tier1_summary		
+test_gates.py	test_run_tier1_timeout_of_the_flake_rerun_ends_tier1	tier 1	parity:tier1_summary		gates_parity::tier1_summary
 test_gates.py	test_run_tier1_kills_a_lingering_child_when_its_command_exits_0	tier 1	rust:os::process		os::process::unix_tests::nothing_of_a_program_outlives_a_normal_end
 test_gates.py	test_run_sandboxed_command_passes_profile_and_env	tier 1	rust:gates		
-test_gates.py	test_run_tier1_allowed_failure_first_still_runs_later_commands	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_allowed_command_passing_records_no_allowed_failure	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_allowed_failure_still_fails_when_later_unlisted_command_fails	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_allowed_failure_skips_flake_rerun_and_runs_next_command	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_allowed_failure_redacts_secrets_in_command_and_tail	tier 1	parity:tier1_summary		
+test_gates.py	test_run_tier1_allowed_failure_first_still_runs_later_commands	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_allowed_command_passing_records_no_allowed_failure	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_allowed_failure_still_fails_when_later_unlisted_command_fails	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_allowed_failure_skips_flake_rerun_and_runs_next_command	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_allowed_failure_redacts_secrets_in_command_and_tail	tier 1	parity:tier1_summary		gates_parity::tier1_summary
 test_gates.py	test_run_sandboxed_command_replaces_invalid_utf8	tier 1	rust:gates		
 test_gates.py	test_tier1_env_expands_templates_and_keeps_factory_keys	tier 1	rust:gates		
 test_gates.py	test_run_tier1_uses_the_given_tmp_dir_and_env_templates	tier 1	rust:gates		
-test_gates.py	test_parse_gradle_failure_returns_the_failing_class_reports	tier 1	parity:failed_test_files		
-test_gates.py	test_a_gradle_report_that_cannot_be_read_counts_as_failed	tier 1	parity:failed_test_files	an encoding that only Python knows may give another list, see README.md	
-test_gates.py	test_run_tier1_reruns_the_gradle_command_when_a_test_class_failed	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_reruns_gradle_when_every_failed_task_is_a_test_task	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_refuses_unsafe_gradle_reruns	tier 1	parity:tier1_summary		
-test_gates.py	test_run_tier1_does_not_rerun_gradle_without_a_failure_report	tier 1	parity:tier1_summary		
+test_gates.py	test_parse_gradle_failure_returns_the_failing_class_reports	tier 1	parity:failed_test_files		gates_parity::failed_test_files
+test_gates.py	test_a_gradle_report_that_cannot_be_read_counts_as_failed	tier 1	parity:failed_test_files	an encoding that only Python knows may give another list, see README.md	gates_parity::failed_test_files
+test_gates.py	test_run_tier1_reruns_the_gradle_command_when_a_test_class_failed	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_reruns_gradle_when_every_failed_task_is_a_test_task	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_refuses_unsafe_gradle_reruns	tier 1	parity:tier1_summary		gates_parity::tier1_summary
+test_gates.py	test_run_tier1_does_not_rerun_gradle_without_a_failure_report	tier 1	parity:tier1_summary		gates_parity::tier1_summary
 test_holdout_check.py	test_check_holdout_prints_each_result_and_leaves_nothing_behind	hidden tests	scenario		check_holdout
 test_holdout_check.py	test_a_bad_set_is_red_for_the_command_and_stops_a_run_before_the_builder	hidden tests	scenario		check_holdout, hidden_set_fails_its_own_check
 test_holdout_check.py	test_a_patch_that_touches_a_path_of_the_set_is_red	hidden tests	scenario		check_holdout
-test_holdout_check.py	test_a_gap_in_the_numbers_of_the_patches_is_refused	hidden tests	parity:holdout_set		
+test_holdout_check.py	test_a_gap_in_the_numbers_of_the_patches_is_refused	hidden tests	parity:holdout_set		config_parity::holdout_set
 test_holdout_check.py	test_check_holdout_fetches_the_configured_base_branch_or_the_one_it_is_told	hidden tests	scenario		check_holdout
 test_holdout_check.py	test_run_checks_every_set_and_names_the_bad_one	hidden tests	scenario		hidden_set_fails_its_own_check
 test_holdout_check.py	test_a_good_set_runs_as_before_and_no_worker_or_draft_learns_of_a_patch	hidden tests	scenario		hidden_sets_pass
@@ -529,7 +529,7 @@ test_holdout_references.py	test_a_set_without_a_patch_runs_and_status_says_that_
 test_holdout_references.py	test_a_run_remembers_a_pass_for_the_same_hash_and_base	hidden tests	rust:engine::holdout		
 test_holdout_references.py	test_a_run_does_not_remember_a_set_that_failed	hidden tests	rust:engine::holdout		
 test_holdout_references.py	test_the_hash_covers_each_patch_and_stays_the_same_without_one	hidden tests	rust:engine::holdout		
-test_holdout_references.py	test_a_gap_in_the_patch_numbers_makes_the_set_malformed	hidden tests	parity:holdout_set		
+test_holdout_references.py	test_a_gap_in_the_patch_numbers_makes_the_set_malformed	hidden tests	parity:holdout_set		config_parity::holdout_set
 test_holdout_references.py	test_resume_repeats_a_check_that_did_not_finish	hidden tests	scenario		killed_in_the_check_of_a_hidden_set
 test_holdout_references.py	test_the_next_command_removes_what_a_killed_check_left	hidden tests	scenario		killed_in_check_holdout, killed_in_the_check_of_a_hidden_set
 test_holdout_references.py	test_check_holdout_uses_the_branch_it_is_given	hidden tests	scenario		check_holdout
@@ -541,10 +541,10 @@ test_holdouts.py	test_holdout_failures_count_toward_the_circuit_breaker	hidden t
 test_holdouts.py	test_a_fix_round_that_changes_nothing_still_tells_the_owner_which_set_is_red	hidden tests	rust:engine::holdout		
 test_holdouts.py	test_a_holdout_set_edited_mid_run_fails_closed	hidden tests	rust:engine::holdout	the set changes between two steps	
 test_holdouts.py	test_a_head_that_shadows_an_overlay_path_fails_closed	hidden tests	scenario		hidden_set_is_shadowed, check_holdout
-test_holdouts.py	test_a_malformed_or_missing_set_fails_before_any_worker_starts	hidden tests	parity:holdout_set	that no worker starts is a scenario	
-test_holdouts.py	test_a_bad_holdouts_key_fails_before_any_worker_starts	hidden tests	parity:spec	that no worker starts is a scenario	
+test_holdouts.py	test_a_malformed_or_missing_set_fails_before_any_worker_starts	hidden tests	parity:holdout_set	that no worker starts is a scenario	config_parity::holdout_set
+test_holdouts.py	test_a_bad_holdouts_key_fails_before_any_worker_starts	hidden tests	parity:spec	that no worker starts is a scenario	config_parity::spec
 test_holdouts.py	test_a_holdout_root_outside_the_home_directory_is_refused	hidden tests	rust:engine::holdout		
-test_holdouts.py	test_the_pin_covers_the_manifest_and_every_file	hidden tests	parity:holdout_set		
+test_holdouts.py	test_the_pin_covers_the_manifest_and_every_file	hidden tests	parity:holdout_set		config_parity::holdout_set
 test_holdouts.py	test_resume_keeps_the_pinned_hash	hidden tests	rust:engine::holdout		
 test_holdouts.py	test_override_verifier_requires_a_passing_holdout_result_at_the_head	hidden tests	scenario		hidden_set_changes_during_a_run
 test_holdouts.py	test_without_the_key_runs_record_no_holdout_trace	hidden tests	scenario		verified_published_merged
@@ -644,9 +644,9 @@ test_resume.py	test_a_kill_around_pr_create_never_opens_a_second_pr	resume	scena
 test_resume.py	test_a_kill_around_pr_merge_resumes_to_one_merge	resume	scenario		merge_killed
 test_resume.py	test_pre_exec_error_clears_pending_action_while_unknown_write_keeps_it	resume	rust:engine::publish	`gh` goes missing between two steps	
 test_resume.py	test_pre_exec_missing_gh_during_open_and_merge_clears_intent	resume	rust:engine::publish	`gh` goes missing between two steps	
-test_safe_output.py	test_parse_github_repo_accepts_github_remotes	forge	parity:identifiers		
-test_safe_output.py	test_parse_github_repo_rejects_everything_else	forge	parity:identifiers		
-test_safe_output.py	test_parse_github_repo_never_echoes_credentials	forge	parity:identifiers		
+test_safe_output.py	test_parse_github_repo_accepts_github_remotes	forge	parity:identifiers		config_parity::identifiers
+test_safe_output.py	test_parse_github_repo_rejects_everything_else	forge	parity:identifiers		config_parity::identifiers
+test_safe_output.py	test_parse_github_repo_never_echoes_credentials	forge	parity:identifiers		config_parity::identifiers
 test_safe_output.py	test_read_forge_token_reads_one_account_with_a_clean_env	forge	rust:forge	the environment of the call	
 test_safe_output.py	test_read_forge_token_rejects_malformed_tokens	forge	parity:gh_pr		
 test_safe_output.py	test_read_forge_token_failure_never_leaks_the_token	forge	parity:gh_pr		
@@ -832,12 +832,12 @@ test_types.py	test_drivers_config_rejects_same_vendor	types	rust:types	the same 
 test_types.py	test_the_opt_in_does_not_relabel_a_cross_vendor_pair	types	rust:types	the same pairs are in the parity area repo_config	
 test_types.py	test_drivers_config_rejects_driver_model_mismatch	types	rust:types	the same pairs are in the parity area repo_config	
 test_types.py	test_drivers_config_is_frozen	types	dropped	checks that Python refuses an assignment to a field of the frozen dataclass DriversConfig. In Rust a value that is not declared `mut` cannot change, and the compiler enforces it	
-test_types.py	test_budgets_config_rejects_bools	types	parity:repo_config	`true` for a number is a TOML value of another type	
-test_types.py	test_budgets_config_accepts_zero_fix_rounds	types	parity:repo_config		
-test_types.py	test_budgets_config_rejects_out_of_range	types	parity:repo_config		
+test_types.py	test_budgets_config_rejects_bools	types	parity:repo_config	`true` for a number is a TOML value of another type	config_parity::repo_config
+test_types.py	test_budgets_config_accepts_zero_fix_rounds	types	parity:repo_config		config_parity::repo_config
+test_types.py	test_budgets_config_rejects_out_of_range	types	parity:repo_config		config_parity::repo_config
 test_types.py	test_m2_result_and_doctor_types_are_frozen	types	dropped	checks that Python refuses an assignment to a field of four frozen dataclasses: MergeResult, PrInfo, DoctorCheck and DoctorReport. In Rust a value that is not declared `mut` cannot change, and the compiler enforces it	
-test_types.py	test_github_issue_reference_names_canonical_issue_urls	types	parity:identifiers		
-test_types.py	test_github_issue_reference_rejects_everything_else	types	parity:identifiers		
+test_types.py	test_github_issue_reference_names_canonical_issue_urls	types	parity:identifiers		config_parity::identifiers
+test_types.py	test_github_issue_reference_rejects_everything_else	types	parity:identifiers		config_parity::identifiers
 test_types.py	test_work_item_spec_accepts_only_github_issue_sources	types	rust:types		
 test_unfinished.py	test_a_quota_stop_keeps_the_edits_and_they_become_the_change	unfinished edits	scenario		builder_quota_and_unfinished_edits
 test_unfinished.py	test_a_run_without_a_stop_has_no_unfinished_line	unfinished edits	scenario		verified_published_merged

@@ -1,24 +1,571 @@
-use std::path::Path;
+//! Repository configuration reading.
 
-use crate::config::ConfigError;
-use crate::types::{HstackHome, RepoConfig, Slug};
+use std::path::{Path, PathBuf};
 
-/// Reads the config of a repo, `repos/<repo_id>.toml`. Its `repo_id` must fit the file name.
+use super::{
+    ConfigError, absolute_path, as_choice, as_command, as_list, as_relative_path, as_slug,
+    as_string, as_token, check_table, invalid, parse_toml, required, safe_profile_path, unreadable,
+};
+use crate::os::fs::{is_same_file, resolve};
+use crate::pystr::{is_printable, is_space, repr};
+use crate::types::{
+    AttemptRole, BudgetsConfig, DriverName, DriversConfig, EffortLevel, EnvTemplates, HstackHome,
+    RepoConfig, SandboxAllow, SetupConfig, Slug, TIER1_ENV_KEYS, TrustedAuthors, TypesError,
+    VerificationConfig, WorkerConfig,
+};
+
+const TOP_KEYS: &[&str] = &[
+    "repo_id",
+    "repo_path",
+    "default_base_branch",
+    "forge_account",
+    "toolchain_path",
+    "drivers",
+    "budgets",
+    "setup",
+    "verification",
+];
+const OPTIONAL_TOP_KEYS: &[&str] = &["intake"];
+const INTAKE_KEYS: &[&str] = &["trusted_authors"];
+const DRIVERS_KEYS: &[&str] = &[
+    "builder_driver",
+    "builder_model",
+    "builder_effort",
+    "verifier_driver",
+    "verifier_model",
+    "verifier_effort",
+];
+const DRIVERS_OPTIONAL_KEYS: &[&str] = &["allow_same_vendor_verifier", "read_only_dirs"];
+const PRIVATE_IN_HOME: &[&str] = &[
+    ".hstack*", ".claude*", ".ssh", ".gnupg", ".aws", ".config", "Library",
+];
+const BUDGETS_KEYS: &[&str] = &[
+    "max_fix_rounds",
+    "max_builder_turns",
+    "max_builder_budget_usd",
+    "max_worker_timeout_s",
+];
+const SETUP_KEYS: &[&str] = &["deps_cache_dir", "lockfiles", "install_commands"];
+const SETUP_OPTIONAL_KEYS: &[&str] = &["cache_dirs", "env"];
+const VERIFICATION_KEYS: &[&str] = &[
+    "tier1_commands",
+    "protected_paths",
+    "protected_existing_paths",
+    "protected_package_json_keys",
+    "sandbox_allow",
+];
+const VERIFICATION_OPTIONAL_KEYS: &[&str] = &["format_commands"];
+const VALID_DRIVERS: &[&str] = &["claude", "agy"];
+const VALID_EFFORTS: &[&str] = &["low", "medium", "high", "xhigh"];
+const ENV_UNSAFE: &[char] = &['{', '}', '/', '$', '`', '~', '\\'];
+
+/// Reads and parses a repository configuration file.
 ///
 /// # Errors
 ///
-/// If the file is missing, is no TOML, has an unknown or missing key, or breaks a rule.
-pub fn resolve_repo_config(repo_id: &Slug, home: &HstackHome) -> Result<RepoConfig, ConfigError> {
-    let _ = (repo_id, home);
-    todo!()
+/// Returns [`ConfigError`] when the file cannot be read, is invalid TOML, or
+/// fails validation.
+pub fn load_repo_config(path: &Path, home: &HstackHome) -> Result<RepoConfig, ConfigError> {
+    let bytes = std::fs::read(path).map_err(|err| unreadable(path, "repo config", err))?;
+    let text =
+        std::str::from_utf8(&bytes).map_err(|err| invalid(path, format!("invalid TOML: {err}")))?;
+    let data = parse_toml(text).map_err(|err| invalid(path, format!("invalid TOML: {err}")))?;
+    validate_repo_config(&data, home.root()).map_err(|problem| invalid(path, problem))
 }
 
-/// Reads a repo config from any path. `home` is needed because no `read_only_dirs` may show it.
+/// Resolves and parses the repository configuration named by `repo_id`.
 ///
 /// # Errors
 ///
-/// As [`resolve_repo_config`], but the file may have any name.
-pub fn load_repo_config(path: &Path, home: &HstackHome) -> Result<RepoConfig, ConfigError> {
-    let _ = (path, home);
-    todo!()
+/// Returns [`ConfigError`] when its configuration is invalid or missing.
+pub fn resolve_repo_config(repo_id: &Slug, home: &HstackHome) -> Result<RepoConfig, ConfigError> {
+    let path = home.repo_config(repo_id);
+    let config = load_repo_config(&path, home)?;
+    if config.repo_id != *repo_id {
+        return Err(ConfigError::Invalid {
+            path,
+            problem: format!(
+                "repo_id {} does not match file name",
+                repr(config.repo_id.as_str())
+            ),
+        });
+    }
+    Ok(config)
+}
+
+fn validate_repo_config(data: &toml::Table, hstack_home: &Path) -> Result<RepoConfig, String> {
+    check_table(data, TOP_KEYS, OPTIONAL_TOP_KEYS, "repo config")?;
+    let forge_account = as_token(required(data, "forge_account"), "forge_account")?;
+    let repo_path = absolute_path(required(data, "repo_path"), "repo_path")?;
+    let repo_id = as_slug(required(data, "repo_id"), "repo_id")?;
+    let default_base_branch =
+        as_token(required(data, "default_base_branch"), "default_base_branch")?;
+    let toolchain_path = absolute_path(required(data, "toolchain_path"), "toolchain_path")?;
+    let drivers = parse_drivers(data, &repo_path, hstack_home)?;
+    let budgets = parse_budgets(data)?;
+    let setup = parse_setup(data)?;
+    let verification = parse_verification(data)?;
+    let trusted_authors = parse_trusted_authors(data)?;
+    Ok(RepoConfig {
+        repo_id,
+        repo_path,
+        default_base_branch,
+        forge_account,
+        toolchain_path,
+        drivers,
+        budgets,
+        setup,
+        verification,
+        trusted_authors,
+    })
+}
+
+fn sub_table<'a>(
+    data: &'a toml::Table,
+    key: &str,
+    keys: &[&str],
+    optional: &[&str],
+) -> Result<&'a toml::Table, String> {
+    let table = match data.get(key) {
+        Some(toml::Value::Table(table)) => table,
+        _ => return Err(format!("[{key}] must be a table")),
+    };
+    check_table(table, keys, optional, &format!("[{key}]"))?;
+    Ok(table)
+}
+
+fn as_bool(value: &toml::Value, where_: &str) -> Result<bool, String> {
+    match value {
+        toml::Value::Boolean(flag) => Ok(*flag),
+        _ => Err(format!("{where_} must be true or false")),
+    }
+}
+
+fn parse_drivers(
+    data: &toml::Table,
+    repo_path: &Path,
+    hstack_home: &Path,
+) -> Result<DriversConfig, String> {
+    let table = sub_table(data, "drivers", DRIVERS_KEYS, DRIVERS_OPTIONAL_KEYS)?;
+    let builder_driver: DriverName = as_choice(
+        required(table, "builder_driver"),
+        VALID_DRIVERS,
+        "builder_driver",
+    )?;
+    let builder_model = as_string(required(table, "builder_model"), "builder_model")?;
+    let builder_effort: EffortLevel = as_choice(
+        required(table, "builder_effort"),
+        VALID_EFFORTS,
+        "builder_effort",
+    )?;
+    let verifier_driver: DriverName = as_choice(
+        required(table, "verifier_driver"),
+        VALID_DRIVERS,
+        "verifier_driver",
+    )?;
+    let verifier_model = as_string(required(table, "verifier_model"), "verifier_model")?;
+    let verifier_effort: EffortLevel = as_choice(
+        required(table, "verifier_effort"),
+        VALID_EFFORTS,
+        "verifier_effort",
+    )?;
+    let allow_same_vendor_verifier = match table.get("allow_same_vendor_verifier") {
+        Some(value) => as_bool(value, "allow_same_vendor_verifier")?,
+        None => false,
+    };
+    let mut read_only_dirs: Vec<PathBuf> = Vec::new();
+    if let Some(value) = table.get("read_only_dirs") {
+        let paths = as_list(value, "read_only_dirs", |item, at| {
+            read_only_dir(item, at, repo_path, hstack_home)
+        })?;
+        for path in paths {
+            if !read_only_dirs.contains(&path) {
+                read_only_dirs.push(path);
+            }
+        }
+    }
+    let wrap = |err: TypesError| format!("[drivers]: {err}");
+    let builder = WorkerConfig::new(
+        AttemptRole::Builder,
+        builder_driver,
+        &builder_model,
+        builder_effort,
+    )
+    .map_err(wrap)?;
+    let verifier = WorkerConfig::new(
+        AttemptRole::Verifier,
+        verifier_driver,
+        &verifier_model,
+        verifier_effort,
+    )
+    .map_err(wrap)?;
+    DriversConfig::new(
+        builder,
+        verifier,
+        allow_same_vendor_verifier,
+        read_only_dirs,
+    )
+    .map_err(wrap)
+}
+
+fn read_only_dir(
+    value: &toml::Value,
+    where_: &str,
+    repo_path: &Path,
+    hstack_home: &Path,
+) -> Result<PathBuf, String> {
+    let home = crate::os::user::home().map_err(|err| err.to_string())?;
+    read_only_dir_with_home(value, where_, repo_path, hstack_home, &home)
+}
+
+pub(super) fn read_only_dir_with_home(
+    value: &toml::Value,
+    where_: &str,
+    repo_path: &Path,
+    hstack_home: &Path,
+    home: &Path,
+) -> Result<PathBuf, String> {
+    let path = resolve(&absolute_path(value, where_)?);
+    if !path.is_dir() {
+        return Err(format!(
+            "{where_} must be an existing folder, not a glob, got {}",
+            repr(&path.to_string_lossy())
+        ));
+    }
+    if let Err(message) = safe_profile_path(&path) {
+        return Err(format!("{where_}: {message}"));
+    }
+    if holds(&path, &resolve(home)) {
+        return Err(format!(
+            "{where_} must not be or hold the home folder, got {}",
+            repr(&path.to_string_lossy())
+        ));
+    }
+    let mut places: Vec<PathBuf> = vec![hstack_home.to_path_buf(), repo_path.to_path_buf()];
+    places.extend(private_places(home));
+    for place in places {
+        if holds(&path, &resolve(&place)) || holds(&place, &path) {
+            return Err(format!(
+                "{where_} must not hold or lie in {}, got {}",
+                place.display(),
+                repr(&path.to_string_lossy())
+            ));
+        }
+    }
+    Ok(path)
+}
+
+fn holds(outer: &Path, inner: &Path) -> bool {
+    if !outer.exists() {
+        return false;
+    }
+    let mut current = Some(inner);
+    while let Some(path) = current {
+        if path.exists() && is_same_file(path, outer) {
+            return true;
+        }
+        current = path.parent();
+    }
+    false
+}
+
+fn private_places(home: &Path) -> Vec<PathBuf> {
+    let mut places = Vec::new();
+    for pattern in PRIVATE_IN_HOME {
+        if let Some(prefix) = pattern.strip_suffix('*') {
+            if let Ok(entries) = std::fs::read_dir(home) {
+                let mut names: Vec<String> = entries
+                    .flatten()
+                    .filter_map(|entry| entry.file_name().into_string().ok())
+                    .filter(|name| name.starts_with(prefix))
+                    .collect();
+                names.sort();
+                for name in names {
+                    places.push(home.join(name));
+                }
+            }
+        } else {
+            let candidate = home.join(pattern);
+            if std::fs::symlink_metadata(&candidate).is_ok() {
+                places.push(candidate);
+            }
+        }
+    }
+    places
+}
+
+fn parse_budgets(data: &toml::Table) -> Result<BudgetsConfig, String> {
+    let table = sub_table(data, "budgets", BUDGETS_KEYS, &[])?;
+    let max_fix_rounds = as_int(required(table, "max_fix_rounds"), "max_fix_rounds")?;
+    let max_builder_turns = as_int(required(table, "max_builder_turns"), "max_builder_turns")?;
+    let max_builder_budget_usd = as_number(
+        required(table, "max_builder_budget_usd"),
+        "max_builder_budget_usd",
+    )?;
+    let max_worker_timeout_s = as_int(
+        required(table, "max_worker_timeout_s"),
+        "max_worker_timeout_s",
+    )?;
+    BudgetsConfig::new(
+        max_fix_rounds,
+        max_builder_turns,
+        max_builder_budget_usd,
+        max_worker_timeout_s,
+    )
+    .map_err(|err| format!("[budgets]: {err}"))
+}
+
+fn as_int(value: &toml::Value, where_: &str) -> Result<i64, String> {
+    match value {
+        toml::Value::Integer(number) => Ok(*number),
+        _ => Err(format!("{where_} must be an integer")),
+    }
+}
+
+fn as_number(value: &toml::Value, where_: &str) -> Result<f64, String> {
+    let number = match value {
+        toml::Value::Integer(number) => *number as f64,
+        toml::Value::Float(number) => *number,
+        _ => return Err(format!("{where_} must be a number")),
+    };
+    if !number.is_finite() {
+        return Err(format!("{where_} must be finite"));
+    }
+    Ok(number)
+}
+
+fn parse_setup(data: &toml::Table) -> Result<SetupConfig, String> {
+    let table = sub_table(data, "setup", SETUP_KEYS, SETUP_OPTIONAL_KEYS)?;
+    let install_commands = as_list(
+        required(table, "install_commands"),
+        "install_commands",
+        as_command,
+    )?;
+    let cache_dirs = match table.get("cache_dirs") {
+        Some(value) => as_list(value, "cache_dirs", cache_dir)?,
+        None => Vec::new(),
+    };
+    if cache_dirs
+        .iter()
+        .enumerate()
+        .any(|(index, name)| cache_dirs[..index].contains(name))
+    {
+        return Err("cache_dirs must not repeat a directory".to_string());
+    }
+    if !cache_dirs.is_empty() && install_commands.is_empty() {
+        return Err("cache_dirs requires install_commands to fill them".to_string());
+    }
+    let deps_cache_dir = absolute_path(required(table, "deps_cache_dir"), "deps_cache_dir")?;
+    let lockfiles = as_list(required(table, "lockfiles"), "lockfiles", as_relative_path)?;
+    let env = match table.get("env") {
+        Some(value) => parse_env(value)?,
+        None => Vec::new(),
+    };
+    Ok(SetupConfig {
+        deps_cache_dir,
+        lockfiles,
+        install_commands,
+        cache_dirs,
+        env: EnvTemplates(env),
+    })
+}
+
+fn cache_dir(value: &toml::Value, where_: &str) -> Result<String, String> {
+    let text = as_relative_path(value, where_)?;
+    if text.contains('/') || text == "." {
+        return Err(format!(
+            "{where_} must be one directory name under HOME, got {}",
+            repr(&text)
+        ));
+    }
+    Ok(text)
+}
+
+fn parse_env(value: &toml::Value) -> Result<Vec<(String, String)>, String> {
+    let toml::Value::Table(table) = value else {
+        return Err("[setup] env must be a table".to_string());
+    };
+    for name in table.keys() {
+        if !is_env_name(name) || TIER1_ENV_KEYS.contains(&name.as_str()) {
+            return Err(format!(
+                "[setup] env: {} is not a settable variable name",
+                repr(name)
+            ));
+        }
+    }
+    let mut env = Vec::new();
+    for (name, item) in table.iter() {
+        let text = env_value(item, &format!("[setup] env.{name}"))?;
+        env.push((name.clone(), text));
+    }
+    Ok(env)
+}
+
+fn is_env_name(name: &str) -> bool {
+    let bytes = name.as_bytes();
+    if bytes.is_empty() {
+        return false;
+    }
+    let first = bytes[0];
+    if !(first.is_ascii_alphabetic() || first == b'_') {
+        return false;
+    }
+    bytes[1..]
+        .iter()
+        .all(|byte| byte.is_ascii_alphanumeric() || *byte == b'_')
+}
+
+fn env_value(value: &toml::Value, where_: &str) -> Result<String, String> {
+    let text = as_string(value, where_)?;
+    let (paths, rest) = env_path_parts(&text);
+    if paths
+        .iter()
+        .any(|matched| matched.split('/').any(|part| part == ".."))
+        || rest.contains("..")
+        || rest
+            .chars()
+            .any(|ch| ENV_UNSAFE.contains(&ch) || !is_printable(ch))
+    {
+        return Err(format!(
+            "{where_} may name paths only as {{home}} or {{tmp}} plus relative segments, got {}",
+            repr(&text)
+        ));
+    }
+    Ok(text)
+}
+
+fn env_path_parts(text: &str) -> (Vec<String>, String) {
+    let mut matches = Vec::new();
+    let mut rest = String::new();
+    let mut position = 0;
+    let mut copy_start = 0;
+    while position < text.len() {
+        let lookbehind_ok = match text[..position].chars().next_back() {
+            None => true,
+            Some(ch) => is_space(ch) || matches!(ch, ':' | ',' | ';' | '='),
+        };
+        let mut matched_end = None;
+        if lookbehind_ok {
+            let tail = &text[position..];
+            let after = tail
+                .strip_prefix("{home}")
+                .or_else(|| tail.strip_prefix("{tmp}"));
+            if let Some(after) = after {
+                let mut index = text.len() - after.len();
+                loop {
+                    if text[index..].starts_with('/') {
+                        let mut next = index + 1;
+                        let mut consumed = false;
+                        while let Some(ch) = text[next..].chars().next() {
+                            if is_env_segment_char(ch) {
+                                next += ch.len_utf8();
+                                consumed = true;
+                            } else {
+                                break;
+                            }
+                        }
+                        if consumed {
+                            index = next;
+                            continue;
+                        }
+                    }
+                    break;
+                }
+                let lookahead_ok = match text[index..].chars().next() {
+                    None => true,
+                    Some(ch) => !is_env_path_char(ch) && ch != '/',
+                };
+                if lookahead_ok {
+                    matched_end = Some(index);
+                }
+            }
+        }
+        if let Some(end) = matched_end {
+            matches.push(text[position..end].to_string());
+            rest.push_str(&text[copy_start..position]);
+            copy_start = end;
+            position = end;
+        } else if let Some(ch) = text[position..].chars().next() {
+            position += ch.len_utf8();
+        } else {
+            break;
+        }
+    }
+    rest.push_str(&text[copy_start..]);
+    (matches, rest)
+}
+
+fn is_env_segment_char(ch: char) -> bool {
+    ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '+' | '-')
+}
+
+fn is_env_path_char(ch: char) -> bool {
+    is_env_segment_char(ch) || ch == '/'
+}
+
+fn parse_verification(data: &toml::Table) -> Result<VerificationConfig, String> {
+    let table = sub_table(
+        data,
+        "verification",
+        VERIFICATION_KEYS,
+        VERIFICATION_OPTIONAL_KEYS,
+    )?;
+    let tier1_commands = as_list(
+        required(table, "tier1_commands"),
+        "tier1_commands",
+        as_command,
+    )?;
+    if tier1_commands.is_empty() {
+        return Err("tier1_commands must list at least one command".to_string());
+    }
+    let protected_paths = as_list(
+        required(table, "protected_paths"),
+        "protected_paths",
+        as_relative_path,
+    )?;
+    let protected_existing_paths = as_list(
+        required(table, "protected_existing_paths"),
+        "protected_existing_paths",
+        as_relative_path,
+    )?;
+    let protected_package_json_keys = as_list(
+        required(table, "protected_package_json_keys"),
+        "protected_package_json_keys",
+        as_string,
+    )?;
+    let sandbox_allow = as_list(
+        required(table, "sandbox_allow"),
+        "sandbox_allow",
+        as_sandbox_allow,
+    )?;
+    let format_commands = match table.get("format_commands") {
+        Some(value) => as_list(value, "format_commands", as_command)?,
+        None => Vec::new(),
+    };
+    Ok(VerificationConfig {
+        tier1_commands,
+        protected_paths,
+        protected_existing_paths,
+        protected_package_json_keys,
+        sandbox_allow,
+        format_commands,
+    })
+}
+
+fn as_sandbox_allow(value: &toml::Value, where_: &str) -> Result<SandboxAllow, String> {
+    let allowed: Vec<&str> = SandboxAllow::ALL.iter().map(|item| item.as_str()).collect();
+    as_choice(value, &allowed, where_)
+}
+
+fn parse_trusted_authors(data: &toml::Table) -> Result<TrustedAuthors, String> {
+    if !data.contains_key("intake") {
+        return Ok(TrustedAuthors::ForgeAccount);
+    }
+    let table = sub_table(data, "intake", INTAKE_KEYS, &[])?;
+    let logins = as_list(
+        required(table, "trusted_authors"),
+        "trusted_authors",
+        super::as_github_login,
+    )?;
+    Ok(TrustedAuthors::Listed(logins))
 }

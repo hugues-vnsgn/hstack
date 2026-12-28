@@ -20,6 +20,19 @@ use crate::types::{
     Tier1Result, VerificationConfig,
 };
 
+mod diff;
+mod failed;
+mod paths;
+mod tier1;
+
+pub use diff::{DiffGateRules, RuleViolation, Side, json_equal, run_diff_gate_rules};
+pub use failed::parse_failed_test_files;
+pub use paths::{
+    is_package_json, is_package_json_str, path_matches, path_protected, repo_path_matches,
+    repo_path_protected,
+};
+pub use tier1::{allows_flake_rerun, run_tier1_commands};
+
 /// Why a gate could not decide. A change that breaks a rule and a command that fails are no errors.
 #[derive(Debug, thiserror::Error)]
 pub enum GateError {
@@ -133,7 +146,8 @@ impl<'a> CheckRoom<'a> {
         commands: &[Argv],
         allowed_failures: &[Argv],
     ) -> Result<Tier1Result, GateError> {
-        let _ = (commands, allowed_failures);
-        todo!()
+        run_tier1_commands(commands, allowed_failures, &self.checkout, |command| {
+            self.run(command)
+        })
     }
 }
