@@ -40,9 +40,10 @@ Not yet seen: messaging or closing a `task` worker.
 
 In an Orca pane, a model written `<provider>/<model-id>` runs in [an omp terminal](orca-pane-omp.md). Elsewhere it runs only as a `worker.py` job with `harness: omp`.
 
-- **Use one only where the models file or the user names it.** It bills the user per token, so cap it: `--max-cost` or `max_cost_usd`.
+- **Never a Claude or Gemini model.** Take its own [route](../workers.md#pick-the-route).
+- **Use one only where the models file or the user names it.** It bills per token, so cap it: `--max-cost` or `max_cost_usd`.
 - **It never approves code that it built.** Give that review to another model, or [hold](../host.md#skip-a-step) it.
-- With `read` or `edit` access, a `worker.py` job has no shell without an `allow` rule. With one, list the allowed commands in the brief, one per call, with no chain, pipe, redirect or variable. Any other command ends the run denied.
+- With `read` or `edit` access, a `worker.py` job has no shell without an `allow` rule. List allowed commands in the brief, one per call, with no chain, pipe, redirect or variable. Others end it denied.
 
 ## Tools
 

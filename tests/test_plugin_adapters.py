@@ -1,5 +1,6 @@
 """Keep plugin/adapters/ small, undated and answered for every host."""
 
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -144,7 +145,7 @@ def test_the_folder_holds_only_these_files() -> None:
         ("hosts/orca-bot.md", 950),
         ("hosts/orca-pane-commands.md", 225),
         ("hosts/orca-pane-interactive.md", 275),
-        ("hosts/orca-pane-omp.md", 325),
+        ("hosts/orca-pane-omp.md", 425),
         ("hosts/orca-pane-one-shot.md", 225),
         ("hosts/orca-pane.md", 650),
     ],
@@ -262,9 +263,35 @@ def test_in_an_orca_pane_a_model_that_runs_through_omp_gets_a_terminal_of_its_ow
     assert "Never run it through `worker.py` here." in page
     [launch] = re.findall(r'`(orca terminal create [^`]*)`', page)
     # exec turns the end of omp into terminal_exited, and only omp's own flag caps the cost.
-    for part in ("&& exec omp ", "--model <provider>/<id> ", "--thinking ", "--max-cost "):
+    parts = ("&& exec omp ", "--model <provider>/<id> ", "--thinking ", "--max-cost ")
+    for part in (*parts, "--config '<rules>' ", "--approval-mode write "):
         assert part in launch, part
     assert " -p " not in launch, "omp -p ends after one answer and shows no screen"
+
+
+def test_the_rules_of_an_omp_terminal_are_those_that_worker_py_gives_its_own_omp_jobs(
+    tmp_path: Path,
+) -> None:
+    """Without them omp runs every command unasked, and may go on with another model."""
+    [shown] = re.findall(r"```json\n(.*?)```", OMP_PANE.read_text(encoding="utf-8"), re.S)
+    spec = importlib.util.spec_from_file_location("hstack_worker_rules", ADAPTERS / "worker.py")
+    assert spec and spec.loader
+    worker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(worker)
+    rules = worker.omp_settings({"access": "edit", "allow": ["git commit *"]})
+    rules.pop("skills")  # The terminal is the owner's own omp, so it keeps the owner's skills.
+    assert json.loads(shown) == rules
+
+
+def test_every_lane_to_omp_keeps_claude_and_gemini_off_its_provider() -> None:
+    """worker.py refuses such an id. A terminal does not, so each page of its lane says so."""
+    assert "**Never a Claude or Gemini model.**" in sections(OMP)["Call a model through omp"]
+    assert "never a Claude or Gemini one" in OMP_PANE.read_text(encoding="utf-8")
+
+
+def test_the_one_shot_lane_leaves_omp_models_to_their_own_terminal() -> None:
+    page = (ADAPTERS / "hosts/orca-pane-one-shot.md").read_text(encoding="utf-8")
+    assert "except `<provider>/<id>`" in page
 
 
 def test_a_worker_that_runs_in_omp_does_not_take_itself_for_the_lead() -> None:

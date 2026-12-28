@@ -2,13 +2,21 @@
 
 Read [orca-pane.md](orca-pane.md) first. Then read [when such a model may run](omp.md#call-a-model-through-omp).
 
-A model written `<provider>/<id>` runs in omp itself, in its own terminal, so the owner can watch it and type to it. Never run it through `worker.py` here.
+A model written `<provider>/<id>`, never a Claude or Gemini one, runs in omp itself, in its own terminal, so the owner can watch it and type to it. Never run it through `worker.py` here.
 
-1. Write the brief to a file, as [Write the brief](../workers.md#write-the-brief) says. omp runs every command without asking, so name the only commands it may run and the one folder it may change. Name a report file outside the checkout, whose last line is `DONE`, or `BLOCKED` below the reason.
-2. Run `orca terminal create --title "omp <job>" --json --command "cd '<abs>' && exec omp --model <provider>/<id> --thinking <effort> --max-cost 1 'Read <brief> and do what it says.'"`. The cap is in dollars, for the whole session. For a role that runs no command, such as a review, add `--no-tools --tools read,grep,glob,write` before the prompt. Record `result.terminal.handle`.
-3. After about 10 seconds, read the screen. The status line above the input must name the model. `No model selected` means a wrong id or no login: close it and take the next alternative.
-4. Wait for idle, in the background if you can, then read the report's last line. If it is missing, read the screen. `Cost cap reached` ends the work. On `agent-interactive-prompt`, tell the owner and do not answer.
-5. For more work, send it to the same terminal when idle, with a new report file. Leave out `--wait-submit`, which proves nothing for omp, and read the screen. Text on an idle input line can be omp's own guess. In a terminal that you started, send anyway.
-6. Before you accept, compare `git status` in the repository's checkouts with one from before step 2. Put the cost that its screen shows on the Workers line. Then close the terminal.
+1. Write the brief to a file, as [Write the brief](../workers.md#write-the-brief) says. Name the only commands it may run, one per call, and the one folder it may change. Name a report file outside the checkout, whose last line is `DONE`, or `BLOCKED` below the reason.
+2. Write a settings file `<rules>`, ending in `.yml`, with an `allow` entry per command of the brief. omp then asks on its screen before any other command, and never changes model by itself. `ls` allows only a bare `ls`, and `git commit *` only one with arguments.
 
-**A terminal that the owner names:** use it instead of step 2, once idle. Never close it.
+   ```json
+   {"retry": {"modelFallback": false}, "advisor": {"enabled": false},
+    "tools": {"approval": {"bash": "prompt"}},
+    "bash": {"patterns": [{"match": "git commit *", "approval": "allow"}, {"match": "*", "approval": "prompt"}]}}
+   ```
+
+3. Run `orca terminal create --title "omp <job>" --json --command "cd '<abs>' && exec omp --model <provider>/<id> --thinking <effort> --max-cost 1 --config '<rules>' --approval-mode write 'Read <brief> and do what it says.'"`. The cap is in dollars, for the whole session. For a role that runs no command, such as a review, add `--no-tools --tools read,grep,glob,write` before the prompt. Record `result.terminal.handle`.
+4. After about 10 seconds, read the screen. The status line above the input must name the model. `No model selected` means a wrong id or no login: close it and take the next alternative.
+5. Wait for idle, in the background if you can, then read the report's last line. If it is missing, read the screen. `Cost cap reached` ends the work. On `agent-interactive-prompt`, tell the owner what omp asks and do not answer.
+6. For more work, send it to the same terminal when idle, with a new report file. The rules stay as they were. Leave out `--wait-submit`, which proves nothing for omp, and read the screen. Text on an idle input line can be omp's own guess. In a terminal that you started, send anyway.
+7. Before you accept, compare `git status` in the repository's checkouts with one from before step 3. Put the model and cost that its screen shows on the Workers line. Then close the terminal.
+
+**A terminal that the owner names:** use it instead of steps 2 and 3, once idle. It may run any command without asking. Never close it.

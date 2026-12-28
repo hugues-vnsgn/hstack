@@ -125,15 +125,15 @@ HOMES: Mapping[str, list[str]] = {
     ],
     "hosts/orca-pane-omp.md": [
         "so the owner can watch it and type to it.",
-        "omp runs every command without asking,",
+        "omp then asks on its screen before any other command,",
         "whose last line is `DONE`, or `BLOCKED` below the reason.",
         "add `--no-tools --tools read,grep,glob,write` before the prompt.",
         "`No model selected` means a wrong id or no login:",
         "`Cost cap reached` ends the work.",
-        "On `agent-interactive-prompt`, tell the owner and do not answer.",
+        "On `agent-interactive-prompt`, tell the owner what omp asks and do not answer.",
         "Leave out `--wait-submit`, which proves nothing for omp,",
         "In a terminal that you started, send anyway.",
-        "in the repository's checkouts with one from before step 2.",
+        "in the repository's checkouts with one from before step 3.",
         "Never close it.",
     ],
     "hosts/orca-pane-one-shot.md": [

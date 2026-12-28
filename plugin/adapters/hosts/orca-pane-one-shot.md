@@ -2,7 +2,7 @@
 
 Read [orca-pane.md](orca-pane.md) first.
 
-This is the headless lane. Use it for every job that [the route table](../workers.md#pick-the-route) gives to `worker.py`. It has no trust dialog and needs no send.
+This is the headless lane. Use it for every `worker.py` job in [the route table](../workers.md#pick-the-route) except `<provider>/<id>`. It has no trust dialog and needs no send.
 
 1. Write the brief and a `job.json`. `worker.py --help` lists the fields. Before every launch, rewrite the file or change its `id`.
 2. Find your own handle. It is `$ORCA_TERMINAL_HANDLE`, or if that is unset, the one that `orca terminal list --json` shows for `ORCA_PANE_KEY`, a `tabId:leafId`. If you find none, or it starts with `structworker_`, run the job in your own shell without `--pane`, and say so.

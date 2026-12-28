@@ -255,7 +255,7 @@ def test_a_page_that_cannot_be_read_is_not_announced(tmp_path: Path) -> None:
 LANES = {
     "one-shot": (["orca-pane-one-shot.md"], 3750),
     "interactive": (["orca-pane-commands.md", "orca-pane-interactive.md"], 3925),
-    "omp": (["orca-pane-commands.md", "orca-pane-omp.md"], 4000),
+    "omp": (["orca-pane-commands.md", "orca-pane-omp.md"], 4100),
 }
 
 
