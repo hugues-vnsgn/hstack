@@ -425,6 +425,8 @@ def run_worker(job: Path) -> None:
             [sys.executable, str(WORKER), str(job)], stdin=subprocess.DEVNULL, stdout=log, stderr=log) as worker:
         RUNNING.add(worker)
         try:
+            if STOPPING.is_set():  # stop() ran before the line above, and so did not see this worker.
+                worker.terminate()
             worker.wait()
         finally:
             RUNNING.discard(worker)
@@ -498,7 +500,9 @@ def triage(options: argparse.Namespace) -> int:
           f"on {config.host}. Run record: {run}", flush=True)
     with tempfile.TemporaryDirectory(prefix="benny-") as folder:
         source = check_out(repo, revision, Path(folder).resolve())
-        answer, verdict, _ = judge(source, config, report, run)
+        # A signal interrupts only the main thread, so it cannot lose a worker between its start and its record.
+        with ThreadPoolExecutor(1) as pool:
+            answer, verdict, _ = pool.submit(judge, source, config, report, run).result()
     print("\nDry run: nothing was posted, and no ticket was created.\n\nReply it would post:\n")
     print("\n".join(f"  {line}".rstrip() for line in verdict.reply.splitlines()))
     print(f"\nWould file a ticket: {'yes' if verdict.would_file else 'no'}")

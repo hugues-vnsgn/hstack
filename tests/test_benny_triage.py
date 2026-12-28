@@ -577,6 +577,35 @@ def test_a_stopped_command_stops_every_cli_and_removes_its_copy(benny: Benny, li
     assert list((benny.root / "tmp").iterdir()) == []
 
 
+def test_a_stop_during_the_start_of_worker_py_stops_it(benny: Benny) -> None:
+    (benny.root / "sleep").write_text("60")
+    code = (
+        f"import sys; sys.path.insert(0, {str(BENNY.parent)!r})\n"
+        "import benny, os, signal, time\n"
+        "from pathlib import Path\n"
+        "start = benny.subprocess.Popen\n"
+        "class Slow(start):\n"
+        "    def __init__(self, argv, **options):\n"
+        "        super().__init__(argv, **options)\n"
+        "        if str(benny.WORKER) in argv:\n"
+        "            record = Path(argv[-1]).parent / 'triage.child'\n"
+        "            while not record.exists():\n"
+        "                time.sleep(0.05)\n"
+        f"            Path({str(benny.root / 'cli.json')!r}).write_text(record.read_text())\n"
+        "            os.kill(os.getpid(), signal.SIGTERM)\n"
+        "            time.sleep(1)\n"
+        "benny.subprocess.Popen = Slow\n"
+        "sys.exit(benny.main())"
+    )
+    argv = [sys.executable, "-B", "-c", code, *benny.argv("triage")[3:]]
+    done = subprocess.run(
+        [*argv, "--report", str(benny.report)], env=benny.env, capture_output=True, timeout=30
+    )
+    assert done.returncode == 128 + signal.SIGTERM
+    assert not alive(json.loads((benny.root / "cli.json").read_text())["pid"])
+    assert list((benny.root / "tmp").iterdir()) == []
+
+
 # Bad input
 
 
