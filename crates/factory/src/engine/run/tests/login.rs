@@ -1,7 +1,8 @@
 use serde_json::{Value, json};
 
-use crate::engine::run::tests::rig::{GOOD, HALF, Repo, Rig};
+use crate::engine::run::tests::rig::{APP, GOOD, HALF, Repo, Rig};
 use crate::engine::run::tests::workers::{Builder, Review, Verifier, edit};
+use crate::git::testing::git;
 use crate::types::{
     AttemptRole, BuilderEnd, DriverName, GateName, RunRecord, RunState, Vendor, VerifierEnd,
 };
@@ -119,4 +120,28 @@ fn a_renewal_that_fails_ends_the_reason_of_the_worker() {
     );
     let review = rig.details(&run, GateName::Tier3).remove(0);
     assert_eq!(review["reason"], reason);
+}
+
+/// Its edits cannot be saved, so none of them may stay in the clone.
+#[test]
+fn the_builder_after_a_renewal_starts_clean() {
+    let Some(rig) = rig_with_renewal(true) else {
+        return;
+    };
+    let builder = Builder::new()
+        .acts(|request| {
+            git(request.cwd, &["init", "-q", "nested"]);
+            Ok(edit(&[HALF]).ends(BuilderEnd::LoginRefused).make(request))
+        })
+        .acts(|request| {
+            assert!(!request.cwd.join("nested").exists());
+            let app = std::fs::read_to_string(request.cwd.join(APP)).unwrap();
+            assert_eq!(app, "hello\n");
+            Ok(edit(&[GOOD]).make(request))
+        });
+    let run = rig.run(&builder, &claude().says(Review::pass()));
+    assert_eq!(run.state, RunState::Verified);
+    let saved = rig.details(&run, GateName::UnfinishedWork);
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0]["passed"], false);
 }

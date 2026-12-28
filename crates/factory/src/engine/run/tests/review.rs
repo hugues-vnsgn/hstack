@@ -208,7 +208,11 @@ fn each_commit_gets_a_review_of_its_own() {
     for ((head, _), brief) in heads.iter().zip(&briefs) {
         assert!(brief.contains(&format!("# Tier-3 review of commit {head}")));
     }
-    assert!(briefs[0].contains("+hello half world") && briefs[1].contains("+hello world"));
+    // Each review sees the whole change since the base, and how Tier 1 ran on this commit.
+    for (brief, text) in briefs.iter().zip(["hello half world", "hello world"]) {
+        assert!(brief.contains(&format!("-hello\n+{text}\n")), "{brief}");
+        assert!(brief.contains("Tier 1 PASS"), "{brief}");
+    }
 }
 
 #[test]
@@ -396,4 +400,39 @@ fn a_fail_without_findings_gives_its_reason_to_the_builder() {
     assert_eq!(run.state, RunState::Verified);
     let brief = &builder.briefs()[1];
     assert!(brief.contains("nobody greets [REDACTED]"), "{brief}");
+}
+
+/// A kill in between must leave the whole review, so the verdict is in the events while the attempt
+/// still runs.
+#[test]
+fn the_verdict_is_on_record_before_its_attempt_ends() {
+    let Some(rig) = Rig::new() else { return };
+    let run = rig.run(&good(), &Verifier::passes());
+    let events = rig.events(&run);
+    let mut reviews = events
+        .iter()
+        .filter(|event| event.gate() == Some(GateName::Tier3));
+    let noted = reviews.next().unwrap().created_at.at();
+    let attempt = rig.attempts(&run).pop().unwrap();
+    assert!(noted <= attempt.outcome.unwrap().finished_at.at());
+}
+
+#[test]
+fn a_run_without_its_draft_is_not_verified() {
+    let Some(rig) = Rig::new() else { return };
+    let draft = || rig.home.run(&rig.last_run().run_id).join("pr-draft.json");
+    let verifier = Verifier::new().acts(|request| {
+        fs::create_dir(draft()).unwrap();
+        Ok(Review::pass().give(request))
+    });
+    let error = rig
+        .try_run(&Item::default(), &good(), &verifier)
+        .unwrap_err();
+    assert!(matches!(error, EngineError::Store(_)), "{error:?}");
+    let run = rig.last_run();
+    assert_eq!(run.state, RunState::Tier3Reviewing);
+    fs::remove_dir(draft()).unwrap();
+    let resumed = rig.resume(&run.run_id, &Builder::new(), &Verifier::new());
+    assert_eq!(resumed.unwrap().state, RunState::Verified);
+    assert!(rig.draft(&run).is_some());
 }

@@ -265,3 +265,19 @@ fn a_kill_during_the_base_check_buys_no_second_try() {
     let heads: Vec<_> = heads.iter().map(|(sha, _)| sha.clone()).collect();
     assert_eq!(heads, [run.head_sha, resumed.head_sha]);
 }
+
+/// The spec lets a command fail on the base. The change must still make it pass.
+#[test]
+fn a_command_that_may_fail_on_the_base_may_not_fail_on_the_head() {
+    let Some(rig) = rig_with_steps() else { return };
+    rig.push_upstream((APP, "bad-lint\n"));
+    let item = Item {
+        allowed_failing_base_commands: vec!["sh step.sh lint".to_owned()],
+        ..Item::default()
+    };
+    let builder = builds(&["bad-lint again\n", GOOD.1]);
+    let run = rig.try_run(&item, &builder, &Verifier::passes()).unwrap();
+    assert_eq!((run.state, run.fix_rounds_used), (RunState::Verified, 1));
+    let (_, heads) = checks(&rig, &run);
+    assert_eq!(heads, [json!(["sh step.sh lint"])]);
+}

@@ -5,7 +5,8 @@ use serde_json::json;
 
 use crate::drivers::DriverError;
 use crate::engine::run::tests::rig::{GOOD, Item, Repo, Rig, SECRET};
-use crate::engine::run::tests::workers::{Builder, Review, Verifier, edit};
+use crate::engine::run::tests::workers::{Builder, Review, Verifier, edit, workers};
+use crate::engine::{EngineError, run_work_item};
 use crate::types::{
     AttemptRole, AttemptStatus, DriverName, GateName, RunRecord, RunState, Vendor, WorkerBeat,
 };
@@ -215,4 +216,22 @@ fn a_title_that_names_a_co_author_is_in_neither_the_commit_nor_the_draft() {
     for text in [&message, draft.body()] {
         assert!(!text.to_lowercase().contains("co-authored-by"));
     }
+}
+
+#[test]
+fn a_spec_that_names_a_private_path_starts_no_run() {
+    let Some(rig) = Rig::new() else { return };
+    let spec = rig.spec(&Item::default());
+    let text = fs::read_to_string(&spec).unwrap();
+    let private = format!("Users expect it, see {}/notes.", rig.home.root().display());
+    fs::write(
+        &spec,
+        text.replace("Users expect", &format!("{private}\nUsers expect")),
+    )
+    .unwrap();
+    let (builder, verifier) = (Builder::new(), Verifier::new());
+    let error = run_work_item(&rig.home, &spec, workers(&builder, &verifier)).unwrap_err();
+    assert!(matches!(error, EngineError::Refused(_)), "{error:?}");
+    assert!(error.to_string().contains("private path"), "{error}");
+    assert!(rig.ledger().runs().unwrap().is_empty());
 }

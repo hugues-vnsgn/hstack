@@ -260,3 +260,45 @@ fn the_edits_of_a_stopped_builder_come_back_once() {
     let attempt = &rig.attempts(&run)[0];
     assert_eq!(attempt.outcome.as_ref().unwrap().status, EndStatus::Blocked);
 }
+
+/// They would go into the next commit, so they must keep the rules too.
+#[test]
+fn saved_edits_that_break_a_rule_do_not_come_back() {
+    let Some(rig) = Rig::new() else { return };
+    let protected = ("config/settings.yml", "level: 9\n");
+    let stopped = edit(&[GOOD, protected]).ends(BuilderEnd::QuotaExhausted);
+    let blocked = rig.run(&Builder::new().edits(stopped), &Verifier::new());
+    let builder = Builder::new().acts(|request| {
+        for (path, text) in [(APP, "hello\n"), ("config/settings.yml", "level: 1\n")] {
+            let found = std::fs::read_to_string(request.cwd.join(path)).unwrap();
+            assert_eq!(found, text);
+        }
+        Ok(edit(&[GOOD]).make(request))
+    });
+    let run = rig
+        .resume(&blocked.run_id, &builder, &Verifier::passes())
+        .unwrap();
+    assert_eq!(run.state, RunState::Verified);
+    let details = rig.details(&run, GateName::UnfinishedWork);
+    assert_eq!(details[1]["passed"], false);
+    assert_eq!(
+        details[1]["summary"],
+        "the saved edits did not come back, so the builder starts clean: protected_path \
+         config/settings.yml: path is protected"
+    );
+}
+
+/// A kill between the clone and the state after it.
+#[test]
+fn a_clone_that_a_killed_hstack_made_is_used_again() {
+    let Some(rig) = Rig::new() else { return };
+    let builder = Builder::new().edits(edit(&[("NEW.md", "new\n")]).ends(BuilderEnd::Failed));
+    let run = rig.run(&builder, &Verifier::new());
+    rig.rewind(&run, 1, 0);
+    let builder = Builder::new().acts(|request| {
+        assert!(!request.cwd.join("NEW.md").exists());
+        Ok(edit(&[GOOD]).make(request))
+    });
+    let resumed = rig.resume(&run.run_id, &builder, &Verifier::passes());
+    assert_eq!(resumed.unwrap().state, RunState::Verified);
+}
