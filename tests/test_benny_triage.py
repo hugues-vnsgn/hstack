@@ -526,6 +526,32 @@ def test_the_limits_of_the_config_reach_the_job(benny: Benny) -> None:
     assert (job["timeout_s"], job["max_cost_usd"]) == (120, 0.25)
 
 
+def test_a_full_brief_fits_antigravity_with_the_whole_report(benny: Benny) -> None:
+    for number in range(400):
+        (benny.repo / "src" / f"{'x' * 150}{number}").touch()
+    benny.git("add", "src")
+    for _ in range(50):
+        benny.git("commit", "-q", "--allow-empty", "-m", "\u8ca8" * 200)
+    report = "It breaks. " * 4_500
+    benny.report.write_text(report)
+    benny.worker.plan(agy_result(structured_output=ANSWER))
+    flags = ["--host", "antigravity", "--model", "gemini-4-hydrogen", "--effort", "high"]
+    benny.triage(*flags)
+    [run] = (benny.state / "shop/runs").iterdir()
+    brief = (run / "brief.md").read_text("utf-8")
+    assert 127_000 < len(brief.encode()) <= 128_000
+    assert report in brief
+    assert re.search(r"^The project has \d+ more files than this list\.", brief, re.M)
+
+
+def test_a_brief_that_cannot_fit_starts_nothing(benny: Benny) -> None:
+    (benny.folder / "routing.toml").write_text(ROUTES.replace("src/billing/", "x" * 130_000))
+    flags = ["--host", "antigravity", "--model", "gemini-4-hydrogen", "--effort", "high"]
+    message = benny.refusal("triage", "--report", str(benny.report), *flags)
+    assert "128000-byte limit" in message
+    assert benny.worker.calls() == []
+
+
 # Runs without a verdict
 
 
@@ -621,6 +647,40 @@ def test_a_project_copy_that_git_cuts_short_starts_nothing(benny: Benny) -> None
 
 
 @pytest.mark.parametrize(
+    ("host", "model", "effort", "reason"),
+    [
+        ("claude", "   ", "low", "without spaces"),
+        ("claude", "claude-opus-5-6-high", "low", "does not run at effort low"),
+        ("omp", "deepseek", "high", "exact <provider>/<model-id>"),
+        ("omp", "anthropic/claude-opus-5-6", "high", "omp runs no Claude or Gemini model"),
+        ("antigravity", "claude-opus-5-6", "high", "agy runs no claude-* model"),
+        ("antigravity", "gemini-4-hydrogen-low", "high", "does not run at effort high"),
+    ],
+)
+def test_a_model_that_worker_py_would_refuse_is_refused_first(
+    benny: Benny, host: str, model: str, effort: str, reason: str
+) -> None:
+    chosen = f'host = "{host}"\nmodel = "{model}"\neffort = "{effort}"'
+    benny.config(CONFIG.replace('host = "claude"\nmodel = "some-model"\neffort = "low"', chosen))
+    for command in (["check"], ["check", "--live"], ["triage", "--report", str(benny.report)]):
+        message = benny.refusal(*command)
+        assert f"triage.model is '{model}'" in message
+        assert reason in message
+
+
+@pytest.mark.parametrize("folder", ["file", "file/below", "closed/below"])
+@pytest.mark.parametrize("command", ["check", "triage"])
+def test_a_state_folder_that_cannot_be_used_is_named(
+    benny: Benny, command: str, folder: str
+) -> None:
+    (benny.root / "file").touch()
+    (benny.root / "closed").mkdir(mode=0o000)
+    report = ["--report", str(benny.report)] if command == "triage" else []
+    message = benny.refusal(command, *report, "--state", str(benny.root / folder))
+    assert "--state" in message and str(benny.root / folder.split("/")[0]) in message
+
+
+@pytest.mark.parametrize(
     ("old", "new", "named"),
     [
         ("schema_version = 1", "schema_version = 2\nnew_key = 1", "schema_version is 2"),
@@ -644,6 +704,8 @@ def test_a_project_copy_that_git_cuts_short_starts_nothing(benny: Benny) -> None
         ('effort = "low"', 'effort = "low"\nmodels = "x"', "unknown key triage.models"),
         ('effort = "low"', 'effort = "low"\ntimeout_minutes = "5"', "triage.timeout_minutes must"),
         ('effort = "low"', 'effort = "low"\ntimeout_minutes = 0', "triage.timeout_minutes must"),
+        ('effort = "low"', 'effort = "low"\ntimeout_minutes = 181', "triage.timeout_minutes must"),
+        ('effort = "low"', 'effort = "low"\ntimeout_minutes = 1e308', "triage.timeout_minutes"),
         ('effort = "low"', 'effort = "low"\nmax_cost_usd = nan', "triage.max_cost_usd must"),
         ('file = "routing.toml"', "map = 1", "unknown key routing.map"),
         ('file = "routing.toml"', 'file = "gone.toml"', "routing.file"),
@@ -667,6 +729,7 @@ def test_a_fault_in_the_config_stops_with_the_name_of_the_key(
         ('["src/billing/"]', "[1]", "routes[0].match.code_paths must be a list of texts"),
         ('["src/billing/"]', "[]", "routes[0].match needs"),
         ("the billing team,", "<@U123>,", "routes[0].destination holds a mention"),
+        ("the billing team,", "\uff3bbenny:other\uff3d", "routes[0].destination holds a mention"),
         ("the billing team,", "", "routes[0].destination must be one line"),
         ("[[routes]]", ROUTES + "[[routes]]", "have the same name"),
     ],
@@ -755,6 +818,7 @@ def test_the_live_check_passes_when_all_twelve_runs_match(benny: Benny) -> None:
     seen = benny.seen()
     assert len(seen) == 12
     assert all("src/cart.js" in run["files"] and "secret" not in run["files"] for run in seen)
+    assert not any("billing" in run["brief"] for run in seen)
     starts = [run["time"][0] for run in seen]
     busy = [sum(a <= start < b for a, b in (run["time"] for run in seen)) for start in starts]
     assert 2 <= max(busy) <= 4
