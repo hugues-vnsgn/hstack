@@ -52,13 +52,24 @@ fn str_tokens(text: &str) -> Vec<u32> {
 }
 
 fn lower_tokens(tokens: &[u32]) -> Vec<u32> {
-    let mut out = Vec::with_capacity(tokens.len());
-    for &code in tokens {
-        match char::from_u32(code) {
-            Some(ch) => out.extend(ch.to_lowercase().map(|found| found as u32)),
-            None => out.push(code),
+    fn lower(part: &mut String, out: &mut Vec<u32>) {
+        if !part.is_empty() {
+            out.extend(part.to_lowercase().chars().map(|found| found as u32));
+            part.clear();
         }
     }
+    let mut out = Vec::with_capacity(tokens.len());
+    let mut part = String::new();
+    for &code in tokens {
+        match char::from_u32(code) {
+            Some(ch) => part.push(ch),
+            None => {
+                lower(&mut part, &mut out);
+                out.push(code);
+            }
+        }
+    }
+    lower(&mut part, &mut out);
     out
 }
 
@@ -422,18 +433,6 @@ pub(crate) fn suffix_match(path: &str, pattern: &str) -> bool {
         .all(|(path_segment, pattern_segment)| segment_match(path_segment, pattern_segment))
 }
 
-pub fn path_matches(path: &str, patterns: &[String]) -> bool {
-    patterns
-        .iter()
-        .any(|pattern| full_match_bytes(path.as_bytes(), pattern, false))
-}
-
-pub fn path_protected(path: &str, patterns: &[String]) -> bool {
-    patterns
-        .iter()
-        .any(|pattern| full_match_bytes(path.as_bytes(), pattern, true))
-}
-
 pub fn repo_path_matches(path: &crate::types::RepoPath, patterns: &[String]) -> bool {
     patterns
         .iter()
@@ -461,10 +460,6 @@ pub fn is_package_json(path: &crate::types::RepoPath) -> bool {
     lower == str_tokens("package.json")
 }
 
-pub fn is_package_json_str(path: &str) -> bool {
-    is_package_json(&crate::types::RepoPath::new(path.as_bytes().to_vec()))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -490,5 +485,10 @@ mod tests {
         assert!(full_match_bytes(b"//a", "**/a", false));
         assert!(full_match_bytes(b"/a", "/**/*", false));
         assert!(!full_match_bytes(b"//a", "/**/*", false));
+    }
+
+    #[test]
+    fn lower_uses_python_case_context_on_whole_valid_parts() {
+        assert!(full_match_bytes("ΑΣ/x".as_bytes(), "ας/**", true));
     }
 }

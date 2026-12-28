@@ -450,8 +450,8 @@ test_gates.py	test_all_violations_are_collected	diff gate	parity:diff_gate		gate
 test_gates.py	test_special_character_paths_are_parsed	diff gate	parity:name_status		gates_parity::name_status
 test_gates.py	test_parse_name_status_handles_renames_and_copies	diff gate	parity:name_status		gates_parity::name_status
 test_gates.py	test_copy_allows_new_test_file_but_unknown_status_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
-test_gates.py	test_non_sha_revisions_are_rejected	diff gate	rust:gates		
-test_gates.py	test_planted_hooks_are_ignored	diff gate	rust:gates	a planted hook needs a real repository	
+test_gates.py	test_non_sha_revisions_are_rejected	diff gate	rust:gates		gates::tests::non_sha_revisions_are_rejected
+test_gates.py	test_planted_hooks_are_ignored	diff gate	rust:gates	a planted hook needs a real repository	gates::tests::planted_hooks_are_ignored
 test_gates.py	test_profile_is_default_deny	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
 test_gates.py	test_profile_allows_only_metadata_of_home_ancestors	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
 test_gates.py	test_profile_has_no_metadata_rules_outside_home	tier 1 cage	parity:tier1_cage		os::macos::profile_tests::tier1_cage
