@@ -126,7 +126,7 @@ MARKER = re.compile(r"\[\s*benny\b|\btracker\s*=", re.I)
 MENTION = re.compile(r"<[@#](?-i:[A-Z][A-Z0-9]+)|<!(?:channel|here|everyone|subteam)\b|@(?:channel|here|everyone)\b", re.I)
 # What Slack would make a link. A bare name such as linear.app passes, because it looks like socket.io or a file name.
 # So post a reply only with link parsing off.
-LINK = re.compile(r"\w://|\bwww\.|\bmailto:|(?<![\w:/])//[\w-]+(?:\.[\w-]+)+/|\w\.(?:com|org)\b|\w(?<!asp)\.net/|"
+LINK = re.compile(r"\w://|\bwww\.|\bmailto:|(?<![\w:/])//[\w-]+(?:\.[\w-]+)+/|\w\.(?:com|org)\b|\w(?<!asp)\.net(?::\d+)?/|"
                   r"\w\.(?:io|dev|app|co|ly|me|ai|uk|cloud|gg|info|xyz|site|page|link)(?::\d+)?/", re.I)
 
 # Clear claims by a person or about a record. No list finds them all, so ticket_line() states the truth itself.
@@ -149,6 +149,7 @@ ACTION = re.compile("|".join((
     rf"{_START}(?:ticket|issue|bug)\s+{_DONE}\b",
     rf"{_START}{_DONE}\s+(?:as|this|it|that|your|the|an?|one)\s+(?:[\w-]+\s+){{0,3}}{_RECORD}\b",
     rf"{_START}(?:logged|filed|tracked)\s+(?:this|it|that)\b",
+    r"\bticket:\s",  # Only ticket_line() writes this.
     # This has been logged in the tracker. This is being investigated.
     rf"\bthis\s+{_BEEN}\s+(?:logged|filed|tracked|investigated)\b",
     # A fix is underway. It will be fixed in the next release.
@@ -419,23 +420,34 @@ RUNNING: set = set()
 STOPPING = threading.Event()
 
 
+def end(worker: subprocess.Popen) -> None:
+    """Stop a worker once. A second signal would cut worker.py short while it stops its CLI."""
+    try:
+        RUNNING.remove(worker)
+    except KeyError:  # The other thread stops it already.
+        return
+    worker.terminate()
+
+
 def stop(signum: int, frame: object) -> None:
     """Pass the signal on, because worker.py must stop the CLI that it started."""
     STOPPING.set()
     for worker in list(RUNNING):
-        worker.terminate()
+        end(worker)
     raise SystemExit(128 + signum)
 
 
 def run_worker(job: Path) -> None:
     if STOPPING.is_set():
         raise NoVerdict("the run was stopped")
+    # In a session of its own, because a terminal sends Ctrl-C to the whole group and stop() passes it on as well.
     with (job.parent / "worker.log").open("wb") as log, subprocess.Popen(
-            [sys.executable, str(WORKER), str(job)], stdin=subprocess.DEVNULL, stdout=log, stderr=log) as worker:
+            [sys.executable, str(WORKER), str(job)], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+            start_new_session=True) as worker:
         RUNNING.add(worker)
         try:
             if STOPPING.is_set():  # stop() ran before the line above, and so did not see this worker.
-                worker.terminate()
+                end(worker)
             worker.wait()
         finally:
             RUNNING.discard(worker)
@@ -495,7 +507,7 @@ def name_run(options: argparse.Namespace, config: Config) -> Path:
     state = Path(os.path.realpath(os.path.expanduser(options.state or "~/.hstack/benny")))
     kind = "live" if getattr(options, "live", False) else "runs"
     run = state / config.project / kind / (datetime.now().strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(3))
-    nearest = next(folder for folder in run.parents if os.path.exists(folder))
+    nearest = next(folder for folder in run.parents if os.path.lexists(folder))
     if not (nearest.is_dir() and os.access(nearest, os.W_OK | os.X_OK)):
         raise Refused(f"run records go to {state}, and {nearest} is no folder that you can write to. "
                       "Name another one with --state")

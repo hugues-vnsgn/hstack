@@ -58,7 +58,7 @@ If a live run misses, show the user the `MISS` lines, and suggest another model 
 ## Triage a report
 
 1. If the report is text in the chat, write it to a new file outside the project with your file tool. Never put its text in a shell command. If it depends on a screenshot, a video or a link, say that benny cannot open it.
-2. Run `git fetch`, because a triage reads the last fetched revision of `project.ref`.
+2. Run `git fetch`, because a triage reads the last fetched revision of `project.ref`. In Antigravity, run it with `BypassSandbox: true`, because the sandbox can close `.git`.
 3. Run the command. It takes up to `timeout_minutes` plus one minute, so give your shell tool that long, or run it in the background.
 
    ```sh

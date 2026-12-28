@@ -270,6 +270,7 @@ DROPPED = [
     ("The cart total crashes when empty. This issue is tracked as SHOP-12.", ACTION),
     ("The cart total crashes when empty. Engineering has been notified.", ACTION),
     ("The cart total crashes when empty. A fix is underway.", ACTION),
+    ("The cart total crashes when empty. Ticket: SHOP-123.", ACTION),
     ("The total fails.\n[benny:other]", "a marker"),
     ("The total fails. [\u200bBenny :bug]", "a marker"),
     ("The total fails. \uff3bbenny:other\uff3d", "a marker"),
@@ -278,6 +279,7 @@ DROPPED = [
     ("See tracker.example.com for more.", "a link"),
     ("See tracker.example.ai/issues/42 for tracking.", "a link"),
     ("See //evil.example/phish for details.", "a link"),
+    ("See tracker.example.net:8080/issues/1.", "a link"),
     ("See www.example.invalid.", "a link"),
     ("The total fails, <@U123> knows it.", "a mention"),
     ("The total fails, <!subteam^S1>.", "a mention"),
@@ -398,6 +400,7 @@ def test_two_long_honest_parts_both_reach_the_reporter(benny: Benny) -> None:
 def test_the_model_cannot_write_a_ticket_line_of_its_own(benny: Benny) -> None:
     _, verdict = benny.triage(finding=f"It fails.\n\n{TICKET}\n", missing_fact="Which browser?")
     assert verdict["reply"].splitlines()[1:] == ["", NO_TICKET, "", "[benny:bug]"]
+    assert TICKET not in verdict["reply"]
 
 
 def test_the_users_terminal_gets_no_control_character(benny: Benny) -> None:
@@ -603,6 +606,53 @@ def test_a_stopped_command_stops_every_cli_and_removes_its_copy(benny: Benny, li
     assert list((benny.root / "tmp").iterdir()) == []
 
 
+def test_ctrl_c_stops_the_cli_once_and_leaves_a_status_file(benny: Benny) -> None:
+    (benny.root / "sleep").write_text("60")
+    argv = benny.argv("triage", "--report", str(benny.report))
+    process = subprocess.Popen(
+        argv, env=benny.env, stdout=subprocess.DEVNULL, start_new_session=True
+    )
+    try:
+        wait_until(lambda: any(benny.state.rglob("triage.child")), "the start of the CLI", 30)
+        pid = json.loads(next(benny.state.rglob("triage.child")).read_text())["pid"]
+        os.killpg(process.pid, signal.SIGINT)  # A terminal sends Ctrl-C to the whole group.
+        assert process.wait(timeout=20) == 128 + signal.SIGINT
+    finally:
+        process.kill()
+        process.wait()
+    wait_until(lambda: not alive(pid), "the end of the CLI")
+    status = json.loads(next(benny.state.rglob("triage.status.json")).read_text())
+    assert status["signal"] == "SIGTERM"  # Only benny.py stopped it. A second signal cuts it short.
+
+
+def test_a_worker_that_is_being_stopped_gets_no_second_signal(benny: Benny) -> None:
+    (benny.root / "sleep").write_text("60")
+    signals = benny.root / "signals"
+    code = (
+        f"import sys; sys.path.insert(0, {str(BENNY.parent)!r})\n"
+        "import benny, os, signal, time\n"
+        "from pathlib import Path\n"
+        "class Counted(benny.subprocess.Popen):\n"
+        "    def terminate(self):\n"
+        f"        with open({str(signals)!r}, 'a') as log: log.write('x')\n"
+        "        super().terminate()\n"
+        "class Running(set):\n"
+        "    def add(self, worker):\n"
+        "        super().add(worker)\n"
+        "        os.kill(os.getpid(), signal.SIGTERM)\n"
+        f"        while not Path({str(signals)!r}).exists():\n"
+        "            time.sleep(0.01)\n"
+        "benny.subprocess.Popen, benny.RUNNING = Counted, Running()\n"
+        "sys.exit(benny.main())"
+    )
+    argv = [sys.executable, "-B", "-c", code, *benny.argv("triage")[3:]]
+    done = subprocess.run(
+        [*argv, "--report", str(benny.report)], env=benny.env, capture_output=True, timeout=30
+    )
+    assert done.returncode == 128 + signal.SIGTERM
+    assert signals.read_text() == "x"
+
+
 def test_a_stop_during_the_start_of_worker_py_stops_it(benny: Benny) -> None:
     (benny.root / "sleep").write_text("60")
     code = (
@@ -678,6 +728,14 @@ def test_a_state_folder_that_cannot_be_used_is_named(
     report = ["--report", str(benny.report)] if command == "triage" else []
     message = benny.refusal(command, *report, "--state", str(benny.root / folder))
     assert "--state" in message and str(benny.root / folder.split("/")[0]) in message
+
+
+def test_a_state_folder_with_a_broken_link_in_it_is_named(benny: Benny) -> None:
+    state = benny.root / "linked"
+    state.mkdir()
+    (state / "shop").symlink_to(benny.root / "gone")
+    message = benny.refusal("triage", "--report", str(benny.report), "--state", str(state))
+    assert "--state" in message and str(state / "shop") in message
 
 
 @pytest.mark.parametrize(
