@@ -2,12 +2,15 @@
 
     python3 tests/parity/check_port_table.py [--final]
 
-`--final` also asks that each row is done, which must hold before the Python source goes.
+The last column names the Rust tests and the scenarios that hold the behavior of the row, with a
+comma between two. Each must exist. `--final` also asks that each row is done, which must hold
+before the Python source goes.
 """
 
 import argparse
 import ast
 import csv
+import re
 import sys
 from collections import Counter
 from collections.abc import Iterator, Sequence
@@ -65,13 +68,38 @@ def homes(cases: Path) -> set[str]:
     return {"scenario", "dropped"} | modules | inner | areas
 
 
-def problems(tests: Path, parity: Path, final: bool) -> list[str]:
+_RUST_TEST = re.compile(r"^( *)#\[test\]\s*(?:#\[[^\n]*\]\s*)*fn (\w+)", re.MULTILINE)
+_INNER_MODULE = re.compile(r"^\s*(?:pub(?:\([a-z]+\))? )?mod (\w+) \{", re.MULTILINE)
+_SCENARIO = re.compile(r'^\s*name: "(\w+)",', re.MULTILINE)
+
+
+def rust_tests(crates: Path) -> set[str]:
+    """Give the name of each scenario, and of each Rust test with its modules before it."""
+    package = crates / "factory"
+    found: set[str] = set()
+    for path in (crates / "scenarios" / "tests").rglob("*.rs"):
+        found.update(_SCENARIO.findall(path.read_text(encoding="utf-8")))
+    for path in [*package.glob("src/**/*.rs"), *package.glob("tests/*.rs")]:
+        text = path.read_text(encoding="utf-8")
+        parts = path.relative_to(package).with_suffix("").parts[1:]
+        if parts[-1] in ("mod", "lib"):
+            parts = parts[:-1]
+        inner = [(match.start(), match[1]) for match in _INNER_MODULE.finditer(text)]
+        for test in _RUST_TEST.finditer(text):
+            indent, name = test.groups()
+            module = [known for start, known in inner if indent and start < test.start()][-1:]
+            found.add("::".join([*parts, *module, name]))
+    return found
+
+
+def problems(tests: Path, parity: Path, crates: Path, final: bool) -> list[str]:
     with (parity / "port-table.tsv").open(encoding="utf-8", newline="") as stream:
         header, *rows = csv.reader(stream, delimiter="\t", quoting=csv.QUOTE_NONE)
     if header != COLUMNS:
         return [f"the columns must be {', '.join(COLUMNS)}"]
     found: list[str] = []
     known = homes(parity / "cases")
+    exists = rust_tests(crates)
     held: Counter[tuple[str, str]] = Counter()
     for number, row in enumerate(rows, 2):
         if len(row) != len(COLUMNS):
@@ -86,6 +114,9 @@ def problems(tests: Path, parity: Path, final: bool) -> list[str]:
             found.append(f"{where}: unknown goes_to {goes_to!r}")
         if goes_to == "dropped" and not reason:
             found.append(f"{where}: dropped without a reason")
+        for name in done.split(", ") if done else []:
+            if name not in exists:
+                found.append(f"{where}: no Rust test or scenario {name!r}")
         if final and not done:
             found.append(f"{where}: not done")
     wanted = Counter(python_tests(tests))
@@ -101,7 +132,7 @@ def main(argv: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--final", action="store_true", help="also ask that each row is done")
     args = parser.parse_args(argv)
-    found = problems(HERE.parent, HERE, args.final)
+    found = problems(HERE.parent, HERE, HERE.parents[1] / "crates", args.final)
     for problem in found:
         print(problem, file=sys.stderr)
     print(f"port table: {len(found)} problem(s)" if found else "port table: ok")
