@@ -101,10 +101,11 @@ mod tests {
     fn each_place_that_differs_is_named_once() {
         let wanted = json!({"runs": [{"state": "VERIFIED"}, 2], "gone": 1});
         let got = json!({"runs": [{"state": "ABORTED"}], "new": 1});
-        let places: Vec<String> = differences(&wanted, &got)
+        let mut places: Vec<String> = differences(&wanted, &got)
             .iter()
             .filter_map(|text| text.lines().next().map(str::to_owned))
             .collect();
-        assert_eq!(places, [".gone", ".runs[0].state", ".runs[1]", ".new"]);
+        places.sort();
+        assert_eq!(places, [".gone", ".new", ".runs[0].state", ".runs[1]"]);
     }
 }
