@@ -15,6 +15,7 @@ OMP = ADAPTERS / "hosts/omp.md"
 TOOLS = ADAPTERS / "tools.md"
 PANE = ADAPTERS / "hosts/orca-pane.md"
 INTERACTIVE = ADAPTERS / "hosts/orca-pane-interactive.md"
+OMP_PANE = ADAPTERS / "hosts/orca-pane-omp.md"
 PLUGIN = ADAPTERS.parent
 MANIFEST = PLUGIN / ".claude-plugin/plugin.json"
 MODE = PLUGIN / "skills/hugues-mode/SKILL.md"
@@ -120,6 +121,7 @@ def test_the_folder_holds_only_these_files() -> None:
         "hosts/orca-bot.md",
         "hosts/orca-pane-commands.md",
         "hosts/orca-pane-interactive.md",
+        "hosts/orca-pane-omp.md",
         "hosts/orca-pane-one-shot.md",
         "hosts/orca-pane.md",
     }
@@ -142,6 +144,7 @@ def test_the_folder_holds_only_these_files() -> None:
         ("hosts/orca-bot.md", 950),
         ("hosts/orca-pane-commands.md", 225),
         ("hosts/orca-pane-interactive.md", 275),
+        ("hosts/orca-pane-omp.md", 325),
         ("hosts/orca-pane-one-shot.md", 225),
         ("hosts/orca-pane.md", 650),
     ],
@@ -244,6 +247,24 @@ def test_a_model_that_runs_through_omp_has_a_route_on_every_host_and_is_never_a_
     assert all(named)
     assert [model for models in named for model in models if "/" in model] == []
     assert "deepseek" not in tiers.lower()
+
+
+def test_in_an_orca_pane_a_model_that_runs_through_omp_gets_a_terminal_of_its_own() -> None:
+    """The owner watches omp itself and types to it, which a runner's log in a pane hides."""
+    [pane] = [
+        line
+        for line in sections(WORKERS)["Pick the route"].splitlines()
+        if line.startswith("- In an Orca pane")
+    ]
+    assert "`<provider>/<id>` gets [an omp terminal](hosts/orca-pane-omp.md)" in pane
+    assert "[an omp terminal](orca-pane-omp.md)" in sections(OMP)["Call a model through omp"]
+    page = OMP_PANE.read_text(encoding="utf-8")
+    assert "Never run it through `worker.py` here." in page
+    [launch] = re.findall(r'`(orca terminal create [^`]*)`', page)
+    # exec turns the end of omp into terminal_exited, and only omp's own flag caps the cost.
+    for part in ("&& exec omp ", "--model <provider>/<id> ", "--thinking ", "--max-cost "):
+        assert part in launch, part
+    assert " -p " not in launch, "omp -p ends after one answer and shows no screen"
 
 
 def test_a_worker_that_runs_in_omp_does_not_take_itself_for_the_lead() -> None:
