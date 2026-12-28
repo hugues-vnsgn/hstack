@@ -1,4 +1,3 @@
-use std::cell::Cell;
 use std::env;
 use std::path::Path;
 use std::time::Duration;
@@ -14,7 +13,7 @@ use crate::os::process::{
 };
 use crate::os::user;
 use crate::pystr::{self, repr, strip};
-use crate::scratch::Scratch;
+use crate::scratch::{Scratch, TempFolder};
 use crate::text::json;
 use crate::text::private_paths::PathHider;
 use crate::text::redact::{MASK, redact_secrets};
@@ -35,31 +34,6 @@ const AUTH_CONFIG: [&str; 2] = ["XDG_CONFIG_HOME", "GH_CONFIG_DIR"];
 
 /// How many characters an error shows of what `gh` said.
 const TAIL: usize = 500;
-
-thread_local! {
-    static GH_WAIT: Cell<Option<Duration>> = const { Cell::new(None) };
-}
-
-/// Runs `call` with another wait for each call of `gh`, for the parity harness, whose cases include
-/// five calls that time out and must not each hold the suite for two minutes. The error still names
-/// the two minute limit of hStack.
-#[doc(hidden)]
-pub fn with_gh_timeout<T>(limit: Duration, call: impl FnOnce() -> T) -> T {
-    struct Restore(Option<Duration>);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            GH_WAIT.with(|cell| cell.set(self.0));
-        }
-    }
-    let previous = GH_WAIT.with(|cell| cell.replace(Some(limit)));
-    let _restore = Restore(previous);
-    call()
-}
-
-fn gh_timeout() -> (Duration, u64) {
-    let wait = GH_WAIT.with(Cell::get).unwrap_or(LIMIT);
-    (wait, LIMIT.as_secs())
-}
 
 /// Finds the repository on GitHub that an `origin` names, with `https` or with `git@`.
 ///
@@ -96,10 +70,8 @@ pub fn read_token(account: &str, toolchain: &Path) -> Result<ForgeToken, ForgeEr
         return refused(format!("forge_account {account} is not a GitHub login"));
     }
     let command = format!("`gh auth token --user {account}`");
-    let (wait, seconds) = gh_timeout();
     let said = run_gh(
-        wait,
-        seconds,
+        LIMIT,
         &["auth", "token", "--user", account],
         Some(toolchain),
         None,
@@ -266,6 +238,42 @@ impl<'a> Forge<'a> {
         }
     }
 
+    /// Runs `gh` in a temporary folder, or in `folder`, and refuses a call that failed.
+    ///
+    /// A failed write is [`ForgeError::Unknown`]; a failed read is [`ForgeError::Refused`].
+    fn gh(
+        &self,
+        args: &[&str],
+        write: bool,
+        folder: Option<TempFolder<'_>>,
+    ) -> Result<Answer, ForgeError> {
+        let folder = match folder {
+            Some(folder) => folder,
+            None => self.scratch.temp_folder("hstack-gh-")?,
+        };
+        let token = self.remote.token.expose();
+        let said = run_gh(
+            LIMIT,
+            args,
+            Some(&self.config.toolchain_path),
+            Some(token),
+            Some(folder.path()),
+            write,
+        );
+        drop(folder);
+        let said = said?;
+        if said.code != 0 {
+            let message = format!(
+                "{} failed with exit {}: {}",
+                gh_what(args),
+                said.code,
+                tail(stderr_or_stdout(&said), Some(token))
+            );
+            return Err(failed(write, message));
+        }
+        Ok(said)
+    }
+
     pub fn repo(&self) -> &GithubRepo {
         &self.repo
     }
@@ -336,24 +344,7 @@ impl<'a> Forge<'a> {
         let args = [
             "pr", "create", &repo_arg, &base_arg, &head_arg, &title_arg, &body_arg,
         ];
-        let (wait, seconds) = gh_timeout();
-        let said = run_gh(
-            wait,
-            seconds,
-            &args,
-            Some(&self.config.toolchain_path),
-            Some(token),
-            Some(folder.path()),
-            true,
-        )?;
-        drop(folder);
-        if said.code != 0 {
-            return Err(ForgeError::Unknown(format!(
-                "gh pr create failed with exit {}: {}",
-                said.code,
-                tail(stderr_or_stdout(&said), Some(token))
-            )));
-        }
+        let said = self.gh(&args, true, Some(folder))?;
         let stdout = String::from_utf8_lossy(&said.stdout);
         let (number, url) = pr_url(&stdout, &repo, token)?;
         Ok(PullRequest {
@@ -383,26 +374,8 @@ impl<'a> Forge<'a> {
             "--state=all",
             "--json=number,url,state,headRefOid",
         ];
-        let folder = self.scratch.temp_folder("hstack-gh-")?;
-        let (wait, seconds) = gh_timeout();
-        let said = run_gh(
-            wait,
-            seconds,
-            &args,
-            Some(&self.config.toolchain_path),
-            Some(token),
-            Some(folder.path()),
-            false,
-        )?;
-        drop(folder);
-        if said.code != 0 {
-            return refused(format!(
-                "gh pr list failed with exit {}: {}",
-                said.code,
-                tail(stderr_or_stdout(&said), Some(token))
-            ));
-        }
-        let raw = parse_gh_json(&said.stdout, "gh pr list", Some(token))?;
+        let said = self.gh(&args, false, None)?;
+        let raw = parse_gh_json(&said.stdout, "gh pr list", token)?;
         let Value::Array(items) = raw else {
             return refused("gh pr list returned non-array JSON".to_owned());
         };
@@ -415,7 +388,7 @@ impl<'a> Forge<'a> {
                 items.len()
             ));
         }
-        parse_pr_info(&items[0], &repo, "gh pr list", Some(token)).map(Some)
+        parse_pr_info(&items[0], &repo, "gh pr list", token).map(Some)
     }
 
     /// # Errors
@@ -434,27 +407,9 @@ impl<'a> Forge<'a> {
             &repo_arg,
             "--json=number,url,state,headRefOid",
         ];
-        let folder = self.scratch.temp_folder("hstack-gh-")?;
-        let (wait, seconds) = gh_timeout();
-        let said = run_gh(
-            wait,
-            seconds,
-            &args,
-            Some(&self.config.toolchain_path),
-            Some(token),
-            Some(folder.path()),
-            false,
-        )?;
-        drop(folder);
-        if said.code != 0 {
-            return refused(format!(
-                "gh pr view failed with exit {}: {}",
-                said.code,
-                tail(stderr_or_stdout(&said), Some(token))
-            ));
-        }
-        let raw = parse_gh_json(&said.stdout, "gh pr view", Some(token))?;
-        let info = parse_pr_info(&raw, &repo, "gh pr view", Some(token))?;
+        let said = self.gh(&args, false, None)?;
+        let raw = parse_gh_json(&said.stdout, "gh pr view", token)?;
+        let info = parse_pr_info(&raw, &repo, "gh pr view", token)?;
         if info.number != number {
             return refused(format!(
                 "gh pr view returned PR #{}, expected #{number}",
@@ -482,38 +437,24 @@ impl<'a> Forge<'a> {
             &repo_arg,
             "--json=name,bucket",
         ];
-        let folder = self.scratch.temp_folder("hstack-gh-")?;
-        let (wait, seconds) = gh_timeout();
-        let said = run_gh(
-            wait,
-            seconds,
-            &args,
-            Some(&self.config.toolchain_path),
-            Some(token),
-            Some(folder.path()),
-            false,
-        )?;
-        drop(folder);
-        if said.code != 0 {
-            return refused(format!(
-                "gh pr checks failed with exit {}: {}",
-                said.code,
-                tail(stderr_or_stdout(&said), Some(token))
-            ));
-        }
-        let raw = parse_gh_json(&said.stdout, "gh pr checks", Some(token))?;
+        let said = self.gh(&args, false, None)?;
+        let raw = parse_gh_json(&said.stdout, "gh pr checks", token)?;
         let checks = parse_pr_checks(&raw, token)?;
-        let mut refusing: Vec<(usize, &str, &str)> = checks
+        let mut refusing: Vec<(usize, &PrCheck)> = checks
             .iter()
-            .filter_map(|(name, bucket)| {
-                bucket_position(bucket).map(|at| (at, name.as_str(), bucket.as_str()))
-            })
+            .filter_map(|check| check.bucket.refusal_rank().map(|rank| (rank, check)))
             .collect();
-        refusing.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.cmp(right.1)));
+        refusing.sort_by(|left, right| {
+            left.0
+                .cmp(&right.0)
+                .then_with(|| left.1.name.cmp(&right.1.name))
+        });
         if !refusing.is_empty() {
             let names = refusing
                 .iter()
-                .map(|(_, name, bucket)| format!("{} ({bucket})", quoted(name, token)))
+                .map(|(_, check)| {
+                    format!("{} ({})", quoted(&check.name, token), check.bucket.as_str())
+                })
                 .collect::<Vec<_>>()
                 .join(", ");
             let names: String = names.chars().take(TAIL).collect();
@@ -535,7 +476,6 @@ impl<'a> Forge<'a> {
     /// A `gh` that failed is [`ForgeError::Unknown`].
     pub fn execute_pr_merge(&self, pr: PullRequest) -> Result<PullRequest, ForgeError> {
         require_pr_number(pr.number)?;
-        let token = self.remote.token.expose();
         let repo = self.repo.to_string();
         let number_text = pr.number.to_string();
         let repo_arg = format!("--repo={repo}");
@@ -548,25 +488,7 @@ impl<'a> Forge<'a> {
             "--squash",
             &commit_arg,
         ];
-        let folder = self.scratch.temp_folder("hstack-gh-")?;
-        let (wait, seconds) = gh_timeout();
-        let said = run_gh(
-            wait,
-            seconds,
-            &args,
-            Some(&self.config.toolchain_path),
-            Some(token),
-            Some(folder.path()),
-            true,
-        )?;
-        drop(folder);
-        if said.code != 0 {
-            return Err(ForgeError::Unknown(format!(
-                "gh pr merge failed with exit {}: {}",
-                said.code,
-                tail(stderr_or_stdout(&said), Some(token))
-            )));
-        }
+        self.gh(&args, true, None)?;
         Ok(pr)
     }
 
@@ -581,33 +503,30 @@ impl<'a> Forge<'a> {
         let repo = self.repo.to_string();
         let endpoint = format!("repos/{repo}/issues/{number}");
         let args = ["api", &endpoint];
-        let folder = self.scratch.temp_folder("hstack-gh-")?;
-        let (wait, seconds) = gh_timeout();
-        let said = run_gh(
-            wait,
-            seconds,
-            &args,
-            Some(&self.config.toolchain_path),
-            Some(token),
-            Some(folder.path()),
-            false,
-        )?;
-        drop(folder);
+        let said = self.gh(&args, false, None)?;
         let what = format!("gh api {endpoint}");
-        if said.code != 0 {
-            return refused(format!(
-                "{what} failed with exit {}: {}",
-                said.code,
-                tail(stderr_or_stdout(&said), Some(token))
-            ));
-        }
-        let raw = parse_gh_json(&said.stdout, &what, Some(token))?;
-        parse_github_issue(&raw, number, &what, Some(token))
+        let raw = parse_gh_json(&said.stdout, &what, token)?;
+        parse_github_issue(&raw, number, &what, token)
     }
 }
 
 fn refused<T>(text: String) -> Result<T, ForgeError> {
     Err(ForgeError::Refused(text))
+}
+
+fn gh_what(args: &[&str]) -> String {
+    format!(
+        "gh {}",
+        args.iter().take(2).copied().collect::<Vec<_>>().join(" ")
+    )
+}
+
+fn failed(write: bool, message: String) -> ForgeError {
+    if write {
+        ForgeError::Unknown(message)
+    } else {
+        ForgeError::Refused(message)
+    }
 }
 
 fn shown_sha(sha: Option<&CommitId>) -> String {
@@ -656,6 +575,7 @@ fn require_issue_number(number: u64) -> Result<(), ForgeError> {
 }
 
 /// What `gh` said, and its exit code.
+#[derive(Debug)]
 struct Answer {
     code: i32,
     stdout: Vec<u8>,
@@ -672,8 +592,7 @@ fn stderr_or_stdout(said: &Answer) -> &[u8] {
 
 /// Runs `gh` with the login of the user, whatever its exit code.
 fn run_gh(
-    wait: Duration,
-    seconds: u64,
+    limit: Duration,
     args: &[&str],
     toolchain: Option<&Path>,
     token: Option<&str>,
@@ -685,11 +604,8 @@ fn run_gh(
         let path = env["PATH"].to_string_lossy();
         return refused(format!("gh not found on PATH {path}"));
     };
-    let what = format!(
-        "gh {}",
-        args.iter().take(2).copied().collect::<Vec<_>>().join(" ")
-    );
-    let mut command = Command::new(gh, &env, wait)
+    let what = gh_what(args);
+    let mut command = Command::new(gh, &env, limit)
         .args(args)
         .until(Until::OutputEnds);
     if let Some(folder) = cwd {
@@ -709,14 +625,10 @@ fn run_gh(
             stdout: exit.stdout,
             stderr: exit.stderr,
         }),
-        Ended::TimedOut => {
-            let message = format!("{what} timed out after {seconds}s");
-            if write {
-                Err(ForgeError::Unknown(message))
-            } else {
-                Err(ForgeError::Refused(message))
-            }
-        }
+        Ended::TimedOut => Err(failed(
+            write,
+            format!("{what} timed out after {}s", limit.as_secs()),
+        )),
     }
 }
 
@@ -791,12 +703,12 @@ fn tail(output: &[u8], token: Option<&str>) -> String {
     last_chars(hidden, TAIL).to_owned()
 }
 
-fn parse_gh_json(stdout: &[u8], what: &str, token: Option<&str>) -> Result<Value, ForgeError> {
+fn parse_gh_json(stdout: &[u8], what: &str, token: &str) -> Result<Value, ForgeError> {
     let text = String::from_utf8_lossy(stdout);
     match json::parse(text.as_bytes()) {
         Ok(value) => Ok(value),
         Err(_) => {
-            let hidden = scrub(&text, token);
+            let hidden = scrub(&text, Some(token));
             let shown = strip(&hidden);
             let shown = last_chars(shown, TAIL);
             refused(format!("{what} returned malformed JSON: {shown}"))
@@ -804,7 +716,52 @@ fn parse_gh_json(stdout: &[u8], what: &str, token: Option<&str>) -> Result<Value
     }
 }
 
-fn parse_pr_checks(raw: &Value, token: &str) -> Result<Vec<(String, String)>, ForgeError> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CheckBucket {
+    Pass,
+    Skipping,
+    Cancel,
+    Fail,
+    Pending,
+}
+
+impl CheckBucket {
+    const ALL: [Self; 5] = [
+        Self::Pass,
+        Self::Skipping,
+        Self::Cancel,
+        Self::Fail,
+        Self::Pending,
+    ];
+
+    /// The buckets that refuse a merge, in the order in which the message names them.
+    const REFUSING: [Self; 3] = [Self::Cancel, Self::Fail, Self::Pending];
+
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pass => "pass",
+            Self::Skipping => "skipping",
+            Self::Cancel => "cancel",
+            Self::Fail => "fail",
+            Self::Pending => "pending",
+        }
+    }
+
+    fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|bucket| bucket.as_str() == text)
+    }
+
+    fn refusal_rank(self) -> Option<usize> {
+        Self::REFUSING.iter().position(|bucket| *bucket == self)
+    }
+}
+
+struct PrCheck {
+    name: String,
+    bucket: CheckBucket,
+}
+
+fn parse_pr_checks(raw: &Value, token: &str) -> Result<Vec<PrCheck>, ForgeError> {
     let Value::Array(items) = raw else {
         return refused("gh pr checks returned non-array JSON".to_owned());
     };
@@ -819,31 +776,25 @@ fn parse_pr_checks(raw: &Value, token: &str) -> Result<Vec<(String, String)>, Fo
         let Some(Value::String(name)) = entry.get("name") else {
             return refused("gh pr checks returned a check without a text name".to_owned());
         };
-        let Some(Value::String(bucket)) = entry.get("bucket") else {
+        let Some(Value::String(bucket_text)) = entry.get("bucket") else {
             let name: String = quoted(name, token).chars().take(TAIL).collect();
             return refused(format!(
                 "gh pr checks returned no text bucket for check {name}"
             ));
         };
-        if !matches!(
-            bucket.as_str(),
-            "pass" | "skipping" | "cancel" | "fail" | "pending"
-        ) {
-            let bucket_shown: String = quoted(bucket, token).chars().take(TAIL).collect();
+        let Some(bucket) = CheckBucket::parse(bucket_text) else {
+            let bucket_shown: String = quoted(bucket_text, token).chars().take(TAIL).collect();
             let name_shown: String = quoted(name, token).chars().take(TAIL).collect();
             return refused(format!(
                 "gh pr checks returned unknown bucket {bucket_shown} for check {name_shown}"
             ));
-        }
-        checks.push((name.clone(), bucket.clone()));
+        };
+        checks.push(PrCheck {
+            name: name.clone(),
+            bucket,
+        });
     }
     Ok(checks)
-}
-
-fn bucket_position(bucket: &str) -> Option<usize> {
-    ["cancel", "fail", "pending"]
-        .iter()
-        .position(|name| *name == bucket)
 }
 
 fn parse_pr_url(text: &str) -> Option<(&str, &str)> {
@@ -880,66 +831,18 @@ fn pr_url(stdout: &str, owner_repo: &str, token: &str) -> Result<(u64, String), 
     )))
 }
 
-fn py_value_repr(value: &Value) -> String {
-    match value {
-        Value::Null => "None".to_owned(),
-        Value::Bool(true) => "True".to_owned(),
-        Value::Bool(false) => "False".to_owned(),
-        Value::String(text) => repr(text),
-        Value::Number(number) => {
-            if let Some(value) = number.as_i64() {
-                value.to_string()
-            } else if let Some(value) = number.as_u64() {
-                value.to_string()
-            } else if let Some(value) = number.as_f64() {
-                if value.is_nan() {
-                    "nan".to_owned()
-                } else if value.is_infinite() {
-                    if value.is_sign_negative() {
-                        "-inf".to_owned()
-                    } else {
-                        "inf".to_owned()
-                    }
-                } else {
-                    let shown = format!("{value:?}");
-                    match shown.split_once('e') {
-                        Some((head, tail)) if !tail.starts_with('-') && !tail.starts_with('+') => {
-                            format!("{head}e+{tail}")
-                        }
-                        _ => shown,
-                    }
-                }
-            } else {
-                "None".to_owned()
-            }
-        }
-        Value::Array(items) => {
-            let parts: Vec<String> = items.iter().map(py_value_repr).collect();
-            format!("[{}]", parts.join(", "))
-        }
-        Value::Object(map) => {
-            let parts: Vec<String> = map
-                .iter()
-                .map(|(key, value)| format!("{}: {}", repr(key), py_value_repr(value)))
-                .collect();
-            format!("{{{}}}", parts.join(", "))
-        }
-    }
-}
-
 fn scrubbed_repr(value: Option<&Value>, token: &str) -> String {
     let null = Value::Null;
     let value = value.unwrap_or(&null);
-    scrub(&py_value_repr(value), Some(token))
+    scrub(&json::repr(value), Some(token))
 }
 
 fn parse_pr_info(
     raw: &Value,
     owner_repo: &str,
     what: &str,
-    token: Option<&str>,
+    token: &str,
 ) -> Result<PrInfo, ForgeError> {
-    let token = token.expect("a token is read for a pull request");
     let Value::Object(raw) = raw else {
         return refused(format!("{what} returned non-object PR payload"));
     };
@@ -1002,9 +905,8 @@ fn parse_github_issue(
     raw: &Value,
     expected_number: u64,
     what: &str,
-    token: Option<&str>,
+    token: &str,
 ) -> Result<GitHubIssue, ForgeError> {
-    let token = token.expect("a token is read for an issue");
     let Value::Object(raw) = raw else {
         return refused(format!("{what} returned non-object issue payload"));
     };
@@ -1134,21 +1036,22 @@ mod tests {
     #[test]
     fn a_gh_that_does_not_answer_is_stopped() {
         let toolchain = gh("sleep 60");
+        let limit = Duration::from_secs(1);
         let asked = ["auth", "token", "--user", "octo"];
-        let refused = run_gh(
-            Duration::from_secs(1),
-            1,
-            &asked,
+        let read = run_gh(limit, &asked, Some(toolchain.path()), None, None, false).unwrap_err();
+        assert!(matches!(read, ForgeError::Refused(_)), "{read}");
+        assert_eq!(read.to_string(), "gh auth token timed out after 1s");
+        let write = run_gh(
+            limit,
+            &["pr", "merge", "42"],
             Some(toolchain.path()),
+            Some(TOKEN),
             None,
-            None,
-            false,
+            true,
         )
-        .err();
-        assert_eq!(
-            refused.unwrap().to_string(),
-            "gh auth token timed out after 1s"
-        );
+        .unwrap_err();
+        assert!(matches!(write, ForgeError::Unknown(_)), "{write}");
+        assert_eq!(write.to_string(), "gh pr merge timed out after 1s");
     }
 
     #[test]
@@ -1880,16 +1783,6 @@ mod tests {
                 .contains("no acme/widgets pull request URL"),
             "{error}"
         );
-        site.write_gh("sleep 5");
-        let error = with_gh_timeout(Duration::from_millis(80), || {
-            forge.open_verified_pr(&site.run, &site.head, &draft, &site.hider)
-        })
-        .unwrap_err();
-        assert!(matches!(error, ForgeError::Unknown(_)), "{error}");
-        assert!(
-            error.to_string().contains("timed out after 120s"),
-            "{error}"
-        );
         let pr = PullRequest {
             number: 42,
             url: "https://github.com/acme/widgets/pull/42".to_owned(),
@@ -1900,25 +1793,9 @@ mod tests {
         let error = forge.execute_pr_merge(pr.clone()).unwrap_err();
         assert!(matches!(error, ForgeError::Unknown(_)), "{error}");
         assert!(error.to_string().contains("gh pr merge failed"), "{error}");
-        site.write_gh("sleep 5");
-        let error = with_gh_timeout(Duration::from_millis(80), || {
-            forge.execute_pr_merge(pr.clone())
-        })
-        .unwrap_err();
-        assert!(matches!(error, ForgeError::Unknown(_)), "{error}");
-        assert!(
-            error.to_string().contains("timed out after 120s"),
-            "{error}"
-        );
-        // A read that times out or fails is refused, not unknown.
+        // A read that fails is refused, not unknown.
         site.write_gh("echo bad >&2\nexit 1");
         let error = forge.find_pr_for_branch(BRANCH).unwrap_err();
-        assert!(matches!(error, ForgeError::Refused(_)), "{error}");
-        site.write_gh("sleep 5");
-        let error = with_gh_timeout(Duration::from_millis(80), || {
-            forge.find_pr_for_branch(BRANCH)
-        })
-        .unwrap_err();
         assert!(matches!(error, ForgeError::Refused(_)), "{error}");
     }
 

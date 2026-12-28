@@ -9,7 +9,7 @@ pub mod ingest;
 
 pub use github::{
     Forge, check_publishable, parse_github_repo, read_token, verify_merge_preconditions,
-    verify_publish_preconditions, with_gh_timeout,
+    verify_publish_preconditions,
 };
 
 use crate::os::fs::FsError;

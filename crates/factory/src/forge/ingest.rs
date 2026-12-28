@@ -17,7 +17,9 @@ use crate::os::fs::{FsError, write_atomic};
 use crate::pystr;
 use crate::scratch::Scratch;
 use crate::text::private_paths::PathHider;
-use crate::types::{GitHubIssue, GithubLogin, HstackHome, IssueUrl, Slug, TrustedAuthors};
+use crate::types::{
+    GitHubIssue, GithubLogin, GithubRepo, HstackHome, IssueUrl, RepoConfig, Slug, TrustedAuthors,
+};
 
 const MAX_BODY_BYTES: usize = 64 * 1024;
 const MAX_TITLE_SLUG_LEN: usize = 60;
@@ -60,21 +62,7 @@ pub fn ingest_github_issue(
     let scratch = Scratch::unrecorded();
     let client = Forge::with_token(&repo_cfg, owner_repo.clone(), &scratch, token);
     let issue_record = client.fetch_issue(issue)?;
-    let trusted: Vec<String> = match &repo_cfg.trusted_authors {
-        TrustedAuthors::ForgeAccount => vec![repo_cfg.forge_account.clone()],
-        TrustedAuthors::Listed(logins) => logins
-            .iter()
-            .map(|login| login.as_str().to_owned())
-            .collect(),
-    };
-    let (work_item_id, content) = render_spec(
-        &issue_record,
-        repo_cfg.repo_id.as_str(),
-        &repo_cfg.default_base_branch,
-        &trusted,
-        &owner_repo.to_string(),
-        home,
-    )?;
+    let (work_item_id, content) = render_spec(&issue_record, &repo_cfg, &owner_repo, home)?;
     let spec_path = home
         .specs(&repo_cfg.repo_id)
         .join(format!("{work_item_id}.md"));
@@ -91,29 +79,27 @@ pub fn ingest_github_issue(
 /// shows a private path.
 pub fn render_spec(
     issue: &GitHubIssue,
-    repo_id: &str,
-    default_base_branch: &str,
-    trusted_authors: &[String],
-    owner_repo: &str,
+    repo: &RepoConfig,
+    owner_repo: &GithubRepo,
     home: &HstackHome,
 ) -> Result<(Slug, Vec<u8>), IngestError> {
-    validate_issue(issue, trusted_authors, owner_repo)?;
+    validate_issue(issue, repo, owner_repo)?;
     let work_item_id: Slug = work_item_id(issue.number, &issue.title)
         .parse()
         .expect("a title slug is a lowercase slug");
     let frontmatter = [
         "---".to_owned(),
         format!("id: {work_item_id}"),
-        format!("repo: {repo_id}"),
+        format!("repo: {}", repo.repo_id),
         format!("title: {}", format_title(&issue.title)),
-        format!("base_branch: {default_base_branch}"),
+        format!("base_branch: {}", repo.default_base_branch),
         format!("source: {}", issue.html_url),
         "---".to_owned(),
     ]
     .join("\n");
     let content = format!("{frontmatter}\n{}", issue.body).into_bytes();
     let path = PathBuf::from(format!("{work_item_id}.md"));
-    let parsed = match parse_work_item_spec(&content, &path, Some(default_base_branch)) {
+    let parsed = match parse_work_item_spec(&content, &path, Some(&repo.default_base_branch)) {
         Ok(parsed) => parsed,
         Err(error) => {
             return Err(IngestError::Refused(format!(
@@ -123,9 +109,9 @@ pub fn render_spec(
         }
     };
     let same = parsed.work_item_id == work_item_id
-        && parsed.repo_id.as_str() == repo_id
+        && parsed.repo_id == repo.repo_id
         && parsed.title == issue.title
-        && parsed.base_branch == default_base_branch
+        && parsed.base_branch == repo.default_base_branch
         && parsed.source.as_ref().map(IssueUrl::as_str) == Some(issue.html_url.as_str())
         && parsed.allowed_protected_paths.is_empty()
         && parsed.allowed_failing_base_commands.is_empty()
@@ -168,9 +154,10 @@ pub fn write_spec(
                 let entry =
                     entry.map_err(|source| IngestError::File(FsError::new(specs_dir, source)))?;
                 let other = entry.path();
-                let Some(name) = other.file_name().and_then(|name| name.to_str()) else {
-                    continue;
-                };
+                let name = other
+                    .file_name()
+                    .map(|name| name.to_string_lossy())
+                    .unwrap_or_default();
                 if !name.starts_with(&prefix) || !name.ends_with(".md") {
                     continue;
                 }
@@ -216,8 +203,8 @@ pub fn write_spec(
 
 fn validate_issue(
     issue: &GitHubIssue,
-    trusted_authors: &[String],
-    owner_repo: &str,
+    repo: &RepoConfig,
+    owner_repo: &GithubRepo,
 ) -> Result<(), IngestError> {
     if issue.is_pull_request {
         return Err(IngestError::Refused(format!(
@@ -225,6 +212,7 @@ fn validate_issue(
             issue.number
         )));
     }
+    let owner_repo = owner_repo.to_string();
     let reference = issue
         .html_url
         .parse::<IssueUrl>()
@@ -238,11 +226,16 @@ fn validate_issue(
             issue.number
         )));
     }
+    let trusted: Vec<String> = match &repo.trusted_authors {
+        TrustedAuthors::ForgeAccount => vec![repo.forge_account.clone()],
+        TrustedAuthors::Listed(logins) => logins
+            .iter()
+            .map(|login| login.as_str().to_owned())
+            .collect(),
+    };
     let author = issue.author_login.to_lowercase();
     let is_trusted = issue.author_login.parse::<GithubLogin>().is_ok()
-        && trusted_authors
-            .iter()
-            .any(|login| login.to_lowercase() == author);
+        && trusted.iter().any(|login| login.to_lowercase() == author);
     if !is_trusted {
         return Err(IngestError::Refused(format!(
             "issue #{} author {} is not in trusted_authors",
