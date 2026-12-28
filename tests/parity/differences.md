@@ -1,6 +1,6 @@
 # Allowed differences
 
-The Rust factory may differ from the Python factory 0.3.1 in nineteen places. Anything else is a fault.
+The Rust factory may differ from the Python factory 0.3.1 in twenty-two places. Anything else is a fault.
 
 1. **The wording of `--help` and of usage errors.** The commands, the flags and the exit codes stay the same.
 2. **The version line.** `hstack --version` names the Rust release.
@@ -21,3 +21,6 @@ The Rust factory may differ from the Python factory 0.3.1 in nineteen places. An
 17. **A program file that is no program,** such as a text file without a `#!` line. The system runs it as a shell script for Rust. Python stops with an error. Only a broken toolchain folder has one.
 18. **Half of an emoji in an issue or a pull request.** Python refuses such an issue, Rust shows U+FFFD in its place.
 19. **A run whose branch is its base branch.** Rust refuses it before pushing or opening a pull request. Python does not check it.
+20. **An `origin` whose host has `ı` or `İ` for the `i` of `github.com`.** Rust refuses it. Python takes it for `github.com`.
+21. **A verifier whose login was refused and that also changed its folder.** Rust blocks the run. Python renews the login and asks again. The cage makes that folder read-only, so it should never happen.
+22. **A worker or a stop that fails together with the ledger.** Rust tells the first cause, and after a stop it exits with the code of the signal. Python tells the error of the ledger.
