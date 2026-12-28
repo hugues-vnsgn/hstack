@@ -726,20 +726,17 @@ fn each_later_command_ends_the_attempt_that_a_killed_hstack_left() {
     };
     let last = || rig.attempts(&run).pop().unwrap().status();
     let reason = "I read it".parse().unwrap();
-    let accept = |commit: &CommitId| override_verifier(home, id, commit, &reason).map(drop);
-    let publish = |commit: &CommitId| publish_verified_run(home, id, commit).map(drop);
-    let merge = |commit: &CommitId| merge_verified_run(home, id, commit).map(drop);
-    let commands: [(&str, &dyn Fn(&CommitId) -> Result<(), EngineError>); 3] = [
-        ("override", &accept),
-        ("publish", &publish),
-        ("merge", &merge),
-    ];
-    for (name, command) in commands {
+    let does = |command: &str, commit: &CommitId| match command {
+        "override" => override_verifier(home, id, commit, &reason).map(drop),
+        "publish" => publish_verified_run(home, id, commit).map(drop),
+        _ => merge_verified_run(home, id, commit).map(drop),
+    };
+    for command in ["override", "publish", "merge"] {
         leave();
-        command(base).unwrap_err();
-        assert_eq!(last(), AttemptStatus::Running, "{name}");
-        command(head(&run)).unwrap();
-        assert_eq!(last(), AttemptStatus::Failed, "{name}");
+        does(command, base).unwrap_err();
+        assert_eq!(last(), AttemptStatus::Running, "{command}");
+        does(command, head(&run)).unwrap();
+        assert_eq!(last(), AttemptStatus::Failed, "{command}");
     }
     leave();
     assert_eq!(rig.go_on(&run).unwrap().state, RunState::Merged);
