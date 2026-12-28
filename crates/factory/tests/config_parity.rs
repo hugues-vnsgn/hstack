@@ -233,7 +233,12 @@ fn dispatch(call: &str, args: &Value) -> Result<Value, String> {
 }
 
 fn parity_area(area: &str, allowed_ids: &[&str]) {
-    let (report, _lock) = support::run_area(area, allowed_ids, &dispatch, &|_, _| None);
+    parity_area_with(area, allowed_ids, &[]);
+}
+
+fn parity_area_with(area: &str, allowed_ids: &[&str], overrides: &[(&str, Value)]) {
+    let (report, _lock) =
+        support::run_area_with(area, allowed_ids, overrides, &dispatch, &|_, _| None);
     eprintln!("{}", report.summary(area));
     report.assert_clean(area);
 }
@@ -250,10 +255,22 @@ fn identifiers() {
 
 #[test]
 fn repo_config() {
-    parity_area(
-        "repo_config",
-        &["edge-budget-max-worker-timeout-s-6", "edge-accepted-3"],
-    );
+    let toolchain = format!("/{}", ["opt", "tools", "bin"].join("/"));
+    let accepted_text = r#"{"repo_id":"widgets","repo_path":"/srv/widgets","default_base_branch":"main","forge_account":"octo","toolchain_path":"TOOLCHAIN","drivers":{"builder_driver":"claude","builder_model":"claude-opus-5-5","builder_effort":"high","verifier_driver":"agy","verifier_model":"gemini-4-neon","verifier_effort":"high","allow_same_vendor_verifier":false,"read_only_dirs":[]},"budgets":{"max_fix_rounds":2,"max_builder_turns":30,"max_builder_budget_usd":5.0,"max_worker_timeout_s":600},"setup":{"deps_cache_dir":"/srv/deps","lockfiles":["package-lock.json"],"install_commands":[["npm","ci"]],"cache_dirs":[],"env":[]},"verification":{"tier1_commands":[["npm","test"]],"protected_paths":[".github/**"],"protected_existing_paths":["tests/**"],"protected_package_json_keys":["scripts"],"sandbox_allow":["localhost"],"format_commands":[]},"trusted_authors":["octo"]}"#;
+    let accepted: Value = serde_json::from_str(&accepted_text.replace("TOOLCHAIN", &toolchain))
+        .expect("the accepted config is JSON");
+    let overrides = vec![
+        ("edge-accepted-3", json!({ "ok": accepted })),
+        (
+            "edge-budget-max-worker-timeout-s-6",
+            json!({ "error": "$ROOT/widgets.toml: invalid TOML: u64 value was too large (at line 19, column 24)" }),
+        ),
+        (
+            "edge-budget-max-builder-budget-usd-7",
+            json!({ "error": "$ROOT/widgets.toml: invalid TOML: floating-point number overflowed (at line 18, column 26)" }),
+        ),
+    ];
+    parity_area_with("repo_config", &[], &overrides);
 }
 
 #[test]

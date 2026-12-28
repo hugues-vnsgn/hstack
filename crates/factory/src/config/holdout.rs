@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use sha2::{Digest, Sha256};
 
 use super::{
-    ConfigError, as_command, as_list, as_relative_path, check_table, hex_bytes, home_folder,
-    parse_toml, required,
+    ConfigError, as_command, as_list, as_relative_path, check_table, hex_bytes, parse_toml,
+    required,
 };
 use crate::os::fs::{FsError, resolve};
 use crate::pystr::casefold;
@@ -35,7 +35,28 @@ pub fn load_holdout_set(
     name: &Slug,
 ) -> Result<HoldoutSet, ConfigError> {
     let root = home.holdout_set(repo_id, name);
-    match holdout_set(&root, name) {
+    let result = holdout_set(&root, name);
+    wrap_holdout(root, name, result)
+}
+
+#[cfg(test)]
+pub(super) fn load_holdout_set_at(
+    home: &HstackHome,
+    user_home: &Path,
+    repo_id: &Slug,
+    name: &Slug,
+) -> Result<HoldoutSet, ConfigError> {
+    let root = home.holdout_set(repo_id, name);
+    let result = holdout_set_at(&root, name, user_home);
+    wrap_holdout(root, name, result)
+}
+
+fn wrap_holdout(
+    root: PathBuf,
+    name: &Slug,
+    result: HoldoutResult<HoldoutSet>,
+) -> Result<HoldoutSet, ConfigError> {
+    match result {
         Ok(set) => Ok(set),
         Err(Failure::Problem(problem)) => Err(ConfigError::HoldoutSet {
             name: name.as_str().to_owned(),
@@ -54,8 +75,12 @@ pub fn load_holdout_set(
 }
 
 fn holdout_set(root: &Path, name: &Slug) -> HoldoutResult<HoldoutSet> {
-    let home_path = home_folder().map_err(Failure::Io)?;
-    let home = resolve(&home_path);
+    let home_path = crate::os::user::home().map_err(Failure::Io)?;
+    holdout_set_at(root, name, &home_path)
+}
+
+fn holdout_set_at(root: &Path, name: &Slug, home_path: &Path) -> HoldoutResult<HoldoutSet> {
+    let home = resolve(home_path);
     let resolved_root = resolve(root);
     if !is_relative_to(&resolved_root, &home) {
         return Err(Failure::Problem(format!(
@@ -234,22 +259,29 @@ struct WalkEntry {
     in_dirs: bool,
 }
 
+pub(super) fn relative_name(name: &std::ffi::OsStr) -> String {
+    match name.to_str() {
+        Some(text) => text.to_owned(),
+        None => format!("\0{}", hex_bytes(name.as_encoded_bytes())),
+    }
+}
+
 fn walk_files(
     folder: &Path,
     relative_parts: &mut Vec<String>,
     found: &mut BTreeMap<String, Vec<u8>>,
 ) -> HoldoutResult<()> {
+    let directory = std::fs::read_dir(folder).map_err(Failure::Io)?;
     let metadata = std::fs::symlink_metadata(folder).map_err(Failure::Io)?;
     if metadata.file_type().is_symlink() {
         return Err(Failure::Problem(format!(
             "{HOLDOUT_FILES}/ must not hold a symlink"
         )));
     }
-    let directory = std::fs::read_dir(folder).map_err(Failure::Io)?;
     let mut entries = Vec::new();
     for entry in directory {
         let entry = entry.map_err(Failure::Io)?;
-        let name = entry.file_name().to_string_lossy().into_owned();
+        let name = relative_name(&entry.file_name());
         let path = entry.path();
         let file_type = entry.file_type().map_err(Failure::Io)?;
         let is_symlink = file_type.is_symlink();

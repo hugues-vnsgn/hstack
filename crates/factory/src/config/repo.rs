@@ -4,8 +4,7 @@ use std::path::{Path, PathBuf};
 
 use super::{
     ConfigError, absolute_path, as_choice, as_command, as_list, as_relative_path, as_slug,
-    as_string, as_token, check_table, home_folder, invalid, parse_toml, required,
-    safe_profile_path, unreadable,
+    as_string, as_token, check_table, invalid, parse_toml, required, safe_profile_path, unreadable,
 };
 use crate::os::fs::{is_same_file, resolve};
 use crate::pystr::{is_printable, is_space, repr};
@@ -106,7 +105,7 @@ fn validate_repo_config(data: &toml::Table, hstack_home: &Path) -> Result<RepoCo
     let budgets = parse_budgets(data)?;
     let setup = parse_setup(data)?;
     let verification = parse_verification(data)?;
-    let trusted_authors = parse_trusted_authors(data, &forge_account)?;
+    let trusted_authors = parse_trusted_authors(data)?;
     Ok(RepoConfig {
         repo_id,
         repo_path,
@@ -148,24 +147,24 @@ fn parse_drivers(
     hstack_home: &Path,
 ) -> Result<DriversConfig, String> {
     let table = sub_table(data, "drivers", DRIVERS_KEYS, DRIVERS_OPTIONAL_KEYS)?;
-    let builder_driver = as_choice(
+    let builder_driver: DriverName = as_choice(
         required(table, "builder_driver"),
         VALID_DRIVERS,
         "builder_driver",
     )?;
     let builder_model = as_string(required(table, "builder_model"), "builder_model")?;
-    let builder_effort = as_choice(
+    let builder_effort: EffortLevel = as_choice(
         required(table, "builder_effort"),
         VALID_EFFORTS,
         "builder_effort",
     )?;
-    let verifier_driver = as_choice(
+    let verifier_driver: DriverName = as_choice(
         required(table, "verifier_driver"),
         VALID_DRIVERS,
         "verifier_driver",
     )?;
     let verifier_model = as_string(required(table, "verifier_model"), "verifier_model")?;
-    let verifier_effort = as_choice(
+    let verifier_effort: EffortLevel = as_choice(
         required(table, "verifier_effort"),
         VALID_EFFORTS,
         "verifier_effort",
@@ -188,16 +187,16 @@ fn parse_drivers(
     let wrap = |err: TypesError| format!("[drivers]: {err}");
     let builder = WorkerConfig::new(
         AttemptRole::Builder,
-        parse_driver(&builder_driver),
+        builder_driver,
         &builder_model,
-        parse_effort(&builder_effort),
+        builder_effort,
     )
     .map_err(wrap)?;
     let verifier = WorkerConfig::new(
         AttemptRole::Verifier,
-        parse_driver(&verifier_driver),
+        verifier_driver,
         &verifier_model,
-        parse_effort(&verifier_effort),
+        verifier_effort,
     )
     .map_err(wrap)?;
     DriversConfig::new(
@@ -209,19 +208,22 @@ fn parse_drivers(
     .map_err(wrap)
 }
 
-fn parse_driver(text: &str) -> DriverName {
-    text.parse().expect("choice checked")
-}
-
-fn parse_effort(text: &str) -> EffortLevel {
-    text.parse().expect("choice checked")
-}
-
 fn read_only_dir(
     value: &toml::Value,
     where_: &str,
     repo_path: &Path,
     hstack_home: &Path,
+) -> Result<PathBuf, String> {
+    let home = crate::os::user::home().map_err(|err| err.to_string())?;
+    read_only_dir_with_home(value, where_, repo_path, hstack_home, &home)
+}
+
+pub(super) fn read_only_dir_with_home(
+    value: &toml::Value,
+    where_: &str,
+    repo_path: &Path,
+    hstack_home: &Path,
+    home: &Path,
 ) -> Result<PathBuf, String> {
     let path = resolve(&absolute_path(value, where_)?);
     if !path.is_dir() {
@@ -233,15 +235,14 @@ fn read_only_dir(
     if let Err(message) = safe_profile_path(&path) {
         return Err(format!("{where_}: {message}"));
     }
-    let home = home_folder().map_err(|err| err.to_string())?;
-    if holds(&path, &resolve(&home)) {
+    if holds(&path, &resolve(home)) {
         return Err(format!(
             "{where_} must not be or hold the home folder, got {}",
             repr(&path.to_string_lossy())
         ));
     }
     let mut places: Vec<PathBuf> = vec![hstack_home.to_path_buf(), repo_path.to_path_buf()];
-    places.extend(private_places(&home));
+    places.extend(private_places(home));
     for place in places {
         if holds(&path, &resolve(&place)) || holds(&place, &path) {
             return Err(format!(
@@ -553,14 +554,10 @@ fn parse_verification(data: &toml::Table) -> Result<VerificationConfig, String> 
 
 fn as_sandbox_allow(value: &toml::Value, where_: &str) -> Result<SandboxAllow, String> {
     let allowed: Vec<&str> = SandboxAllow::ALL.iter().map(|item| item.as_str()).collect();
-    let text = as_choice(value, &allowed, where_)?;
-    text.parse().map_err(|err: TypesError| err.to_string())
+    as_choice(value, &allowed, where_)
 }
 
-fn parse_trusted_authors(
-    data: &toml::Table,
-    _forge_account: &str,
-) -> Result<TrustedAuthors, String> {
+fn parse_trusted_authors(data: &toml::Table) -> Result<TrustedAuthors, String> {
     if !data.contains_key("intake") {
         return Ok(TrustedAuthors::ForgeAccount);
     }

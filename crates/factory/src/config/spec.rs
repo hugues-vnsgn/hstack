@@ -200,10 +200,11 @@ fn parse_value(text: &str, stops: &str, path: &Path, line: usize) -> Result<Stri
         ));
     }
     if strip(&value).is_empty() {
-        return Err(ConfigError::Text(format!(
-            "{}:{line} must not be empty",
-            path.display()
-        )));
+        return Err(ConfigError::Line {
+            path: path.to_path_buf(),
+            line,
+            problem: " must not be empty".to_owned(),
+        });
     }
     Ok(value)
 }

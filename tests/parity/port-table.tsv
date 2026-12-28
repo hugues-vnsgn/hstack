@@ -138,15 +138,15 @@ test_config.py	test_a_same_vendor_verifier_needs_the_opt_in_key	repo config	pari
 test_config.py	test_the_opt_in_key_must_be_a_boolean	repo config	parity:repo_config		config_parity::repo_config
 test_config.py	test_read_only_dirs_are_empty_by_default_and_resolved_when_set	repo config	parity:repo_config		config_parity::repo_config
 test_config.py	test_a_read_only_dir_may_not_expose_a_private_place	repo config	parity:repo_config		config_parity::repo_config
-test_config.py	test_a_read_only_dir_may_not_reach_a_private_place_that_is_a_symlink	repo config	rust:config::repo	needs a symbolic link in the home folder	config_parity::repo_config
-test_config.py	test_a_private_place_in_another_case_is_refused	repo config	rust:config::repo	the answer depends on whether the disk ignores case	config_parity::repo_config
+test_config.py	test_a_read_only_dir_may_not_reach_a_private_place_that_is_a_symlink	repo config	rust:config::repo	needs a symbolic link in the home folder	config::tests::a_read_only_dir_may_not_reach_a_private_place_that_is_a_symlink
+test_config.py	test_a_private_place_in_another_case_is_refused	repo config	rust:config::repo	the answer depends on whether the disk ignores case	config::tests::a_private_place_in_another_case_is_refused
 test_config.py	test_a_read_only_dir_must_be_an_existing_absolute_folder	repo config	parity:repo_config		config_parity::repo_config
 test_config.py	test_read_only_dirs_need_a_claude_worker	repo config	parity:repo_config		config_parity::repo_config
 test_config.py	test_rejects_invalid_toml	repo config	parity:repo_config		config_parity::repo_config
 test_config.py	test_rejects_missing_file	repo config	parity:repo_config		config_parity::repo_config
 test_config.py	test_default_hstack_home	repo config	rust:config::repo	reads the environment	config_parity::repo_config
 test_config.py	test_resolve_repo_config_reads_from_home	repo config	parity:repo_config		config_parity::repo_config
-test_config.py	test_resolve_repo_config_uses_hstack_home_env	repo config	rust:config::repo	reads the environment	config_parity::repo_config
+test_config.py	test_resolve_repo_config_uses_hstack_home_env	repo config	rust:config::repo	reads the environment	config::tests::resolve_repo_config_uses_hstack_home_env
 test_config.py	test_resolve_repo_config_rejects_mismatched_repo_id	repo config	parity:repo_config		config_parity::repo_config
 test_config.py	test_resolve_repo_config_rejects_unsafe_repo_id	repo config	parity:repo_config		config_parity::repo_config
 test_config.py	test_loads_the_rfc_spec	spec	parity:spec		config_parity::spec

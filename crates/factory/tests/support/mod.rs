@@ -320,7 +320,37 @@ pub fn text_of(value: &Value) -> String {
     }
 }
 
-fn error_matches(actual: &str, expected: &Value) -> bool {
+fn shared_piece(library: &str, input: &str) -> Option<String> {
+    let chars: Vec<char> = input.chars().collect();
+    for window in chars.windows(8) {
+        let piece: String = window.iter().collect();
+        if library.contains(&piece) {
+            return Some(piece);
+        }
+    }
+    None
+}
+
+fn error_kind_matches(class: &str, actual: &str) -> bool {
+    match class {
+        "UnicodeDecodeError" => {
+            let lower = actual.to_lowercase();
+            lower.contains("utf-8")
+                || lower.contains("utf8")
+                || lower.contains("codec can't decode")
+                || lower.contains("invalid utf-8")
+        }
+        "RuntimeError" => {
+            actual.contains("no such user")
+                || actual.contains("home folder")
+                || actual.contains("home directory")
+                || actual.contains("Could not determine")
+        }
+        _ => !actual.is_empty(),
+    }
+}
+
+fn error_matches(actual: &str, expected: &Value, file_texts: &[String]) -> Result<(), String> {
     let message = expected
         .get("message")
         .map(text_of)
@@ -329,9 +359,31 @@ fn error_matches(actual: &str, expected: &Value) -> bool {
         Some(library) => {
             let shown = text_of(library);
             let prefix = message.strip_suffix(&shown).unwrap_or(&message);
-            actual.starts_with(prefix)
+            if !actual.starts_with(prefix) {
+                return Err(format!("expected error prefix {prefix:?}"));
+            }
+            if !prefix.is_empty() {
+                let tail = &actual[prefix.len()..];
+                for text in file_texts {
+                    if let Some(piece) = shared_piece(tail, text) {
+                        return Err(format!(
+                            "library part holds 8 characters or more of the file: {piece:?}"
+                        ));
+                    }
+                }
+            }
+            if prefix.is_empty() {
+                let class = expected.get("class").and_then(Value::as_str).unwrap_or("");
+                if !error_kind_matches(class, actual) {
+                    return Err(format!(
+                        "error is not the expected kind {class}: {actual:?}"
+                    ));
+                }
+            }
+            Ok(())
         }
-        None => actual == message,
+        None if actual == message => Ok(()),
+        None => Err(format!("expected error {message:?}")),
     }
 }
 
@@ -499,6 +551,16 @@ pub fn run_area(
     dispatch: &dyn Fn(&str, &Value) -> Result<Value, String>,
     is_wait: &dyn Fn(&str, &Outcome) -> Option<String>,
 ) -> (Report, MutexGuard<'static, ()>) {
+    run_area_with(area, allowed_ids, &[], dispatch, is_wait)
+}
+
+pub fn run_area_with(
+    area: &str,
+    allowed_ids: &[&str],
+    overrides: &[(&str, Value)],
+    dispatch: &dyn Fn(&str, &Value) -> Result<Value, String>,
+    is_wait: &dyn Fn(&str, &Outcome) -> Option<String>,
+) -> (Report, MutexGuard<'static, ()>) {
     let parity = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/parity");
     let cases_text =
         std::fs::read_to_string(parity.join(format!("cases/{area}.jsonl"))).expect("read cases");
@@ -548,6 +610,7 @@ pub fn run_area(
         let mut args = case.get("with").cloned().unwrap_or_else(|| json!({}));
         let mut env = case.get("env").cloned().unwrap_or_else(|| json!({}));
         let mut tree = tree;
+        let mut file_texts = Vec::new();
         if let Some(root) = &root {
             args = swap_root(&args, root);
             env = swap_root(&env, root);
@@ -555,6 +618,7 @@ pub fn run_area(
                 tree = Some(swap_root(items, root));
             }
             if let Some(items) = &tree {
+                collect_file_texts(items, &mut file_texts);
                 plant_tree(Path::new(root), items);
             }
         }
@@ -564,18 +628,62 @@ pub fn run_area(
             Some(root) => swap_root(&expected, root),
             None => expected,
         };
+        let override_value = overrides
+            .iter()
+            .find(|(override_id, _)| *override_id == id)
+            .map(|(_, value)| {
+                let decoded = decode_value(value);
+                match &root {
+                    Some(root) => swap_root(&decoded, root),
+                    None => decoded,
+                }
+            });
         env_guard.apply(env.as_object());
         let outcome = run_call(call, &args, dispatch);
         env_guard.restore();
         drop(directory);
-        let matches = match (&expected.get("ok"), expected.get("error"), &outcome) {
-            (Some(expected_ok), _, Outcome::Ok(actual)) => values_match(expected_ok, actual),
-            (_, Some(expected_error), Outcome::Err(actual)) => {
-                error_matches(actual, expected_error)
+        let mut failure_note = None;
+        let matches = if let Some(override_value) = &override_value {
+            match (
+                override_value.get("ok"),
+                override_value.get("error"),
+                &outcome,
+            ) {
+                (Some(expected_ok), _, Outcome::Ok(actual)) => values_match(expected_ok, actual),
+                (_, Some(Value::String(expected_error)), Outcome::Err(actual)) => {
+                    actual == expected_error
+                }
+                _ => false,
             }
-            _ => false,
+        } else {
+            match (&expected.get("ok"), expected.get("error"), &outcome) {
+                (Some(expected_ok), _, Outcome::Ok(actual)) => values_match(expected_ok, actual),
+                (_, Some(expected_error), Outcome::Err(actual)) => {
+                    match error_matches(actual, expected_error, &file_texts) {
+                        Ok(()) => true,
+                        Err(reason) => {
+                            failure_note = Some(reason);
+                            false
+                        }
+                    }
+                }
+                _ => false,
+            }
         };
         if matches {
+            continue;
+        }
+        if let Some(reason) = failure_note {
+            let shown = match &outcome {
+                Outcome::Ok(value) => format!("ok {}", truncate(&value.to_string())),
+                Outcome::Err(message) => {
+                    format!("error {}", truncate(&format!("{message:?}")))
+                }
+                Outcome::Panic(message) => {
+                    format!("PANIC {}", truncate(&format!("{message:?}")))
+                }
+            };
+            differences.push(format!("{id}: {reason}; got {shown}"));
             continue;
         }
         if let Outcome::Err(message) = &outcome
@@ -597,10 +705,14 @@ pub fn run_area(
             Outcome::Err(message) => format!("error {}", truncate(&format!("{message:?}"))),
             Outcome::Panic(message) => format!("PANIC {}", truncate(&format!("{message:?}"))),
         };
-        let wanted = match (expected.get("ok"), expected.get("error")) {
-            (Some(ok), _) => format!("ok {}", truncate(&ok.to_string())),
-            (_, Some(error)) => format!("error {}", truncate(&error.to_string())),
-            _ => "?".to_owned(),
+        let wanted = if let Some(override_value) = &override_value {
+            truncate(&override_value.to_string())
+        } else if let Some(ok) = expected.get("ok") {
+            format!("ok {}", truncate(&ok.to_string()))
+        } else if let Some(error) = expected.get("error") {
+            format!("error {}", truncate(&error.to_string()))
+        } else {
+            "?".to_owned()
         };
         differences.push(format!("{id}: expected {wanted}, got {shown}"));
     }
@@ -612,6 +724,24 @@ pub fn run_area(
         differences,
     };
     (report, lock)
+}
+
+fn collect_file_texts(tree: &Value, out: &mut Vec<String>) {
+    let Value::Array(entries) = tree else {
+        return;
+    };
+    for entry in entries {
+        let Value::Object(record) = entry else {
+            continue;
+        };
+        let Some(text) = record.get("text") else {
+            continue;
+        };
+        match text {
+            Value::String(text) => out.push(text.clone()),
+            other => out.push(String::from_utf8_lossy(&bytes_of(other)).into_owned()),
+        }
+    }
 }
 
 fn truncate(text: &str) -> String {

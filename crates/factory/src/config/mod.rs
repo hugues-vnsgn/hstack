@@ -10,7 +10,7 @@ mod holdout;
 mod repo;
 mod spec;
 
-use std::ffi::OsString;
+use std::ffi::OsStr;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
@@ -35,9 +35,12 @@ pub enum ConfigError {
     /// `problem` names the key or the line, and what is wrong there.
     #[error("{}: {problem}", path.display())]
     Invalid { path: PathBuf, problem: String },
-    /// A message whose path and line have no colon between them, as Python writes them.
-    #[error("{0}")]
-    Text(String),
+    #[error("{}:{line}{problem}", path.display())]
+    Line {
+        path: PathBuf,
+        line: usize,
+        problem: String,
+    },
     #[error("holdout set {} at {}: {problem}", repr(name), folder.display())]
     HoldoutSet {
         name: String,
@@ -60,31 +63,34 @@ pub enum ConfigError {
 ///
 /// If it needs the user's home folder and the system does not know it.
 pub fn hstack_home(given: Option<&Path>) -> Result<PathBuf, ConfigError> {
-    let path = match given {
-        Some(path) => {
-            let text = path.to_string_lossy();
-            if text.starts_with('~') {
-                expand_user(&text).map_err(ConfigError::NoUserHome)?
-            } else {
-                normalize_path(path)
+    let configured = std::env::var_os("HSTACK_HOME");
+    hstack_home_with(given, configured.as_deref())
+}
+
+fn hstack_home_with(
+    given: Option<&Path>,
+    configured: Option<&OsStr>,
+) -> Result<PathBuf, ConfigError> {
+    if let Some(path) = given {
+        let expanded = crate::os::user::expand_home(path).map_err(ConfigError::NoUserHome)?;
+        return Ok(normalize_path(&expanded));
+    }
+    if let Some(raw) = configured {
+        if let Some(text) = raw.to_str() {
+            let trimmed = crate::pystr::strip(text);
+            if !trimmed.is_empty() {
+                let expanded = crate::os::user::expand_home(Path::new(trimmed))
+                    .map_err(ConfigError::NoUserHome)?;
+                return Ok(normalize_path(&expanded));
             }
+        } else {
+            let expanded =
+                crate::os::user::expand_home(Path::new(raw)).map_err(ConfigError::NoUserHome)?;
+            return Ok(normalize_path(&expanded));
         }
-        None => {
-            let configured = std::env::var_os("HSTACK_HOME")
-                .map(|value| value.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let trimmed = crate::pystr::strip(&configured);
-            if trimmed.is_empty() {
-                let home = home_folder().map_err(ConfigError::NoUserHome)?;
-                normalize_path(&home.join(".hstack"))
-            } else if trimmed.starts_with('~') {
-                expand_user(trimmed).map_err(ConfigError::NoUserHome)?
-            } else {
-                normalize_path(Path::new(trimmed))
-            }
-        }
-    };
-    Ok(path)
+    }
+    let home = crate::os::user::home().map_err(ConfigError::NoUserHome)?;
+    Ok(normalize_path(&home.join(".hstack")))
 }
 
 /// The hStack home without links, as every other module needs it. The folder may not exist yet.
@@ -100,11 +106,10 @@ pub(crate) fn invalid(path: &Path, problem: impl Into<String>) -> ConfigError {
 }
 
 pub(crate) fn line_invalid(path: &Path, line: usize, problem: impl Into<String>) -> ConfigError {
-    let mut at = path.as_os_str().to_os_string();
-    at.push(format!(":{line}"));
-    ConfigError::Invalid {
-        path: PathBuf::from(at),
-        problem: problem.into(),
+    ConfigError::Line {
+        path: path.to_path_buf(),
+        line,
+        problem: format!(": {}", problem.into()),
     }
 }
 
@@ -114,35 +119,6 @@ pub(crate) fn unreadable(path: &Path, what: &'static str, source: io::Error) -> 
         what,
         source: FsError::new(path, source),
     }
-}
-
-/// The user's home folder from `HOME`, or from the system when it is not set.
-pub(crate) fn home_folder() -> io::Result<PathBuf> {
-    match std::env::var_os("HOME") {
-        Some(home) => Ok(PathBuf::from(home)),
-        None => crate::os::user::home(),
-    }
-}
-
-/// Fills a leading `~` as Python's `Path.expanduser` does, and normalizes the path.
-pub(crate) fn expand_user(text: &str) -> io::Result<PathBuf> {
-    let Some(rest) = text.strip_prefix('~') else {
-        return Ok(normalize_path(Path::new(text)));
-    };
-    let (user, tail) = match rest.find('/') {
-        Some(index) => (&rest[..index], &rest[index..]),
-        None => (rest, ""),
-    };
-    if !user.is_empty() {
-        return Err(io::Error::new(
-            io::ErrorKind::NotFound,
-            "Could not determine home directory.",
-        ));
-    }
-    let home = home_folder()?;
-    let mut combined = OsString::from(home);
-    combined.push(tail);
-    Ok(normalize_path(Path::new(&combined)))
 }
 
 pub(crate) fn normalize_path(path: &Path) -> PathBuf {
@@ -173,46 +149,33 @@ pub(crate) fn required<'a>(table: &'a toml::Table, key: &str) -> &'a toml::Value
     table.get(key).expect("required key checked")
 }
 
-/// Parses a TOML document with the `toml` crate. A float too large for `f64` stays infinite,
-/// as Python's `tomllib` gives it, so the `finite` rule names the field.
+/// Parses a TOML document with the `toml` crate.
 pub(crate) fn parse_toml(text: &str) -> Result<toml::Table, String> {
-    let parsed = toml::de::DeTable::parse(text).map_err(|err| err.to_string())?;
-    convert_table(parsed.into_inner())
-}
-
-fn convert_table(table: toml::de::DeTable<'_>) -> Result<toml::Table, String> {
-    let mut out = toml::Table::new();
-    for (key, value) in table {
-        out.insert(
-            key.into_inner().into_owned(),
-            convert_value(value.into_inner())?,
-        );
+    match text.parse::<toml::Table>() {
+        Ok(table) => Ok(table),
+        Err(error) => Err(toml_error(text, &error)),
     }
-    Ok(out)
 }
 
-fn convert_value(value: toml::de::DeValue<'_>) -> Result<toml::Value, String> {
-    match value {
-        toml::de::DeValue::String(text) => Ok(toml::Value::String(text.into_owned())),
-        toml::de::DeValue::Integer(number) => i64::from_str_radix(number.as_str(), number.radix())
-            .map(toml::Value::Integer)
-            .map_err(|_| "integer number overflowed".to_owned()),
-        toml::de::DeValue::Float(number) => number
-            .as_str()
-            .parse::<f64>()
-            .map(toml::Value::Float)
-            .map_err(|_| "invalid float".to_owned()),
-        toml::de::DeValue::Boolean(flag) => Ok(toml::Value::Boolean(flag)),
-        toml::de::DeValue::Datetime(value) => Ok(toml::Value::Datetime(value)),
-        toml::de::DeValue::Array(items) => {
-            let mut out = Vec::with_capacity(items.len());
-            for item in items.iter() {
-                out.push(convert_value(item.get_ref().clone())?);
+fn toml_error(text: &str, error: &toml::de::Error) -> String {
+    let mut message = error.message().to_owned();
+    if let Some(span) = error.span() {
+        let mut line = 1usize;
+        let mut column = 1usize;
+        for (at, ch) in text.char_indices() {
+            if at >= span.start {
+                break;
             }
-            Ok(toml::Value::Array(out))
+            if ch == '\n' {
+                line += 1;
+                column = 1;
+            } else {
+                column += 1;
+            }
         }
-        toml::de::DeValue::Table(table) => Ok(toml::Value::Table(convert_table(table)?)),
+        message.push_str(&format!(" (at line {line}, column {column})"));
     }
+    message
 }
 
 pub(crate) fn check_table(
@@ -311,11 +274,11 @@ pub(crate) fn as_github_login(value: &toml::Value, where_: &str) -> Result<Githu
     github_login_text(&text, where_)
 }
 
-pub(crate) fn as_choice(
-    value: &toml::Value,
-    allowed: &[&str],
-    where_: &str,
-) -> Result<String, String> {
+pub(crate) fn as_choice<T>(value: &toml::Value, allowed: &[&str], where_: &str) -> Result<T, String>
+where
+    T: std::str::FromStr,
+    T::Err: std::fmt::Display,
+{
     let text = as_string(value, where_)?;
     if !allowed.contains(&text.as_str()) {
         let mut sorted = allowed.to_vec();
@@ -326,7 +289,7 @@ pub(crate) fn as_choice(
             repr(&text)
         ));
     }
-    Ok(text)
+    text.parse().map_err(|err: T::Err| err.to_string())
 }
 
 pub(crate) fn is_repo_relative(text: &str) -> bool {
@@ -383,7 +346,8 @@ pub(crate) fn as_command(value: &toml::Value, where_: &str) -> Result<Argv, Stri
 
 pub(crate) fn absolute_path(value: &toml::Value, where_: &str) -> Result<PathBuf, String> {
     let text = as_string(value, where_)?;
-    let path = expand_user(&text).map_err(|err| err.to_string())?;
+    let expanded = crate::os::user::expand_home(Path::new(&text)).map_err(|err| err.to_string())?;
+    let path = normalize_path(&expanded);
     if !path.is_absolute() {
         return Err(format!(
             "{where_} must be an absolute path, got {}",
@@ -406,3 +370,6 @@ pub(crate) fn safe_profile_path(path: &Path) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;
