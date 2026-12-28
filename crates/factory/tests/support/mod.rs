@@ -597,7 +597,7 @@ fn run_area_inner(
     overrides: &[(&str, Value)],
     skips: &[(&str, &str)],
     dispatch: &dyn Fn(&str, &Value) -> Result<Value, String>,
-    is_wait: &dyn Fn(&str, &Outcome) -> Option<String>,
+    _is_wait: &dyn Fn(&str, &Outcome) -> Option<String>,
     isolate_env: bool,
 ) -> (Report, MutexGuard<'static, ()>) {
     let parity = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/parity");
@@ -613,6 +613,27 @@ fn run_area_inner(
             .and_then(Value::as_str)
             .expect("answer has id");
         answers.insert(id.to_owned(), answer);
+    }
+    let mut known_ids = std::collections::BTreeSet::new();
+    for line in cases_text.lines() {
+        let raw_case: Value = serde_json::from_str(line).expect("case is JSON");
+        let id = raw_case
+            .get("id")
+            .and_then(Value::as_str)
+            .expect("case has id");
+        known_ids.insert(id.to_owned());
+    }
+    for (id, _) in overrides {
+        assert!(
+            known_ids.contains(*id),
+            "override names a case that does not exist: {id}"
+        );
+    }
+    for (id, _) in skips {
+        assert!(
+            known_ids.contains(*id),
+            "skip names a case that does not exist: {id}"
+        );
     }
     let lock = ENV_LOCK
         .lock()
@@ -738,10 +759,6 @@ fn run_area_inner(
             && let Some(reason) = message.strip_prefix(WAIT_PREFIX)
         {
             waits.push((id, reason.to_owned()));
-            continue;
-        }
-        if let Some(reason) = is_wait(&id, &outcome) {
-            waits.push((id, reason));
             continue;
         }
         if allowed_ids.contains(&id.as_str()) {

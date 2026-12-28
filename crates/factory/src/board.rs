@@ -248,7 +248,7 @@ fn attempt_view(
     }
 }
 
-fn final_step(run: &RunRecord, state: RunState) -> Option<&'static str> {
+fn final_step(state: RunState) -> Option<&'static str> {
     let step = match state {
         RunState::BlockedBaseline => {
             "Read the blocker. Fix the failing [setup] command or holdout set, or make Tier 1 \
@@ -279,7 +279,6 @@ fn final_step(run: &RunRecord, state: RunState) -> Option<&'static str> {
         }
         _ => return None,
     };
-    let _ = run;
     Some(step)
 }
 
@@ -309,7 +308,7 @@ fn next_hint(ledger: &Ledger, run: &RunRecord) -> Option<String> {
             run.run_id, run.run_id
         ));
     }
-    let step = final_step(run, run.state)?;
+    let step = final_step(run.state)?;
     let attempts = ledger
         .home()
         .runs()

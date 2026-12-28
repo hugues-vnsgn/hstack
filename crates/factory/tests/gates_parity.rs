@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::path::PathBuf;
 
 use hstack_factory::gates::{
-    Side, parse_failed_test_files, path_matches, path_protected, run_diff_gate_rules,
+    Side, parse_failed_test_files, repo_path_matches, repo_path_protected, run_diff_gate_rules,
     run_tier1_commands,
 };
 use hstack_factory::git::{self, DiffEntry as GitDiffEntry};
@@ -203,11 +203,11 @@ fn derive_entries(base: &[FileData], head: &[FileData]) -> Result<Vec<GitDiffEnt
 fn dispatch(call: &str, args: &Value) -> Result<Value, String> {
     match call {
         "path_matches" => {
-            let path = support::arg_str(args, "path");
+            let path = RepoPath::new(support::arg_str(args, "path").as_bytes().to_vec());
             let patterns = string_list(args, "patterns")?;
             Ok(json!({
-                "allowed": path_matches(path, &patterns),
-                "protected": path_protected(path, &patterns),
+                "allowed": repo_path_matches(&path, &patterns),
+                "protected": repo_path_protected(&path, &patterns),
             }))
         }
         "parse_name_status" => {
@@ -411,13 +411,7 @@ fn parity_area(area: &str) {
 }
 
 fn parity_area_with(area: &str, allowed: &[&str], overrides: &[(&str, Value)]) {
-    let is_wait = |_id: &str, outcome: &support::Outcome| match outcome {
-        support::Outcome::Panic(message) if message.contains("not yet implemented") => {
-            Some("text".to_owned())
-        }
-        _ => None,
-    };
-    let (report, _lock) = support::run_area_with(area, allowed, overrides, &dispatch, &is_wait);
+    let (report, _lock) = support::run_area_with(area, allowed, overrides, &dispatch, &|_, _| None);
     eprintln!("{}", report.summary(area));
     report.assert_clean(area);
 }
@@ -437,10 +431,16 @@ fn failed_test_files() {
     parity_area_with(
         "failed_test_files",
         &[],
-        &[(
-            "edge-gradle-report-9",
-            json!({"ok": ["core/build/test-results/test/TEST-a.xml"]}),
-        )],
+        &[
+            (
+                "edge-gradle-report-5",
+                json!({"ok": ["core/build/test-results/test/TEST-a.xml"]}),
+            ),
+            (
+                "edge-gradle-report-9",
+                json!({"ok": ["core/build/test-results/test/TEST-a.xml"]}),
+            ),
+        ],
     );
 }
 
@@ -448,12 +448,40 @@ fn failed_test_files() {
 fn diff_gate() {
     parity_area_with(
         "diff_gate",
-        // types::DiffViolation.path is String and cannot carry these non-UTF-8 RepoPath bytes.
+        &[],
         &[
-            "a-protected-file-name-that-is-not-utf8-blocks-the-diff-gate",
-            "edge-name-not-utf8",
-        ],
-        &[
+            (
+                "a-protected-file-name-that-is-not-utf8-blocks-the-diff-gate",
+                json!({"ok": {
+                    "passed": false,
+                    "changed_files": [
+                        {"$bytes": "Y29uZmlnL3Jhd/8udHh0"},
+                        "src/app.txt",
+                    ],
+                    "violations": [{
+                        "path": "config/raw\u{fffd}.txt",
+                        "status": "D",
+                        "rule": "protected_path",
+                        "detail": "path is protected",
+                    }],
+                }}),
+            ),
+            (
+                "edge-name-not-utf8",
+                json!({"ok": {
+                    "passed": false,
+                    "changed_files": [
+                        {"$bytes": "c3JjL/8udHM="},
+                        {"$bytes": "dGVzdHMv/y50cw=="},
+                    ],
+                    "violations": [{
+                        "path": "tests/\u{fffd}.ts",
+                        "status": "A",
+                        "rule": "protected_path",
+                        "detail": "path is protected",
+                    }],
+                }}),
+            ),
             (
                 "edge-package-json-nan",
                 json!({"ok": {
@@ -490,14 +518,9 @@ fn tier1_summary() {
         "edge-no-exit-code",
         "no real program has no exit code without timing out",
     )];
-    let is_wait = |_id: &str, outcome: &support::Outcome| match outcome {
-        support::Outcome::Panic(message) if message.contains("not yet implemented") => {
-            Some("text".to_owned())
-        }
-        _ => None,
-    };
     let (report, _lock) =
         support::run_area_with_skips("tier1_summary", &[], &[], &skips, &dispatch, &is_wait);
+        support::run_area_with_skips("tier1_summary", &[], &[], &skips, &dispatch, &|_, _| None);
     eprintln!("{}", report.summary("tier1_summary"));
     report.assert_clean("tier1_summary");
 }

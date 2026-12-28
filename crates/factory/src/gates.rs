@@ -31,10 +31,7 @@ mod tier1;
 
 pub use diff::{Side, json_equal, run_diff_gate_rules};
 pub use failed::parse_failed_test_files;
-pub use paths::{
-    is_package_json, is_package_json_str, path_matches, path_protected, repo_path_matches,
-    repo_path_protected,
-};
+pub use paths::{is_package_json, repo_path_matches, repo_path_protected};
 pub use tier1::{allows_flake_rerun, run_tier1_commands};
 
 /// Why a gate could not decide. A change that breaks a rule and a command that fails are no errors.
@@ -97,11 +94,6 @@ pub struct CheckRoom<'a> {
     scratch: &'a Scratch,
 }
 
-/// The values of `[setup] env`, with `{home}` and `{tmp}` filled in.
-pub(crate) fn expand_env(templates: &EnvTemplates, home: &Path, tmp: &Path) -> Env {
-    templates.expand(home, tmp)
-}
-
 /// The variables of a Tier 1, format or hidden test command: those of `[setup] env` and the
 /// variables that hStack always sets afterward.
 pub(crate) fn build_tier1_env(
@@ -114,7 +106,7 @@ pub(crate) fn build_tier1_env(
     let home = tmp.join("home");
     std::fs::create_dir_all(&home)
         .map_err(|source| GateError::File(FsError::new(&home, source)))?;
-    let mut env = expand_env(extra, &home, &tmp);
+    let mut env = extra.expand(&home, &tmp);
     env.insert("PATH".to_owned(), path);
     env.insert("HOME".to_owned(), home.into_os_string());
     env.insert("TMPDIR".to_owned(), tmp.into_os_string());
@@ -130,6 +122,21 @@ pub(crate) fn build_tier1_env(
     Ok(env)
 }
 
+fn refuse_link(path: &Path) -> Result<(), GateError> {
+    match std::fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => {
+            let source = std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "is a symlink; refusing to follow it",
+            );
+            Err(GateError::File(FsError::new(path, source)))
+        }
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(source) => Err(GateError::File(FsError::new(path, source))),
+    }
+}
+
 impl<'a> CheckRoom<'a> {
     /// `folder` holds the checkout as `checkout`. This adds `tmp`, if it is missing, and the rules
     /// of the cage beside both, where no command can change them.
@@ -139,15 +146,19 @@ impl<'a> CheckRoom<'a> {
     ///
     /// # Errors
     ///
-    /// If this system has no cage, and if the folder holds the user's home folder.
+    /// If this system has no cage, if `checkout` or `tmp` is a link, and if the folder holds the
+    /// user's home folder.
     pub fn open(
         repo: &RepoConfig,
         folder: &Path,
         allow: &[SandboxAllow],
         scratch: &'a Scratch,
     ) -> Result<Self, GateError> {
-        let checkout = resolve(&folder.join("checkout"));
+        let checkout_path = folder.join("checkout");
+        refuse_link(&checkout_path)?;
+        let checkout = resolve(&checkout_path);
         let tmp_path = folder.join("tmp");
+        refuse_link(&tmp_path)?;
         std::fs::create_dir_all(&tmp_path)
             .map_err(|source| GateError::File(FsError::new(&tmp_path, source)))?;
         let tmp = resolve(&tmp_path);
@@ -223,12 +234,13 @@ impl<'a> CheckRoom<'a> {
 mod tests {
     use std::collections::BTreeSet;
     use std::path::Path;
+    use std::time::Instant;
 
     use super::*;
-    use crate::os::testing::make_link;
+    use crate::os::testing::{another_hstack, make_link};
     use crate::types::{
-        AttemptRole, BudgetsConfig, DriverName, DriversConfig, EffortLevel, Ended, TIER1_ENV_KEYS,
-        TrustedAuthors, WorkerConfig,
+        AttemptRole, BudgetsConfig, DriverName, DriversConfig, EffortLevel, Ended, HstackHome,
+        RunId, SandboxAllow, TIER1_ENV_KEYS, TrustedAuthors, WorkerConfig,
     };
 
     fn keywords() -> BTreeSet<String> {
@@ -385,11 +397,21 @@ mod tests {
         assert_eq!(text(&env, "HOME"), format!("{tmp}/home"));
     }
 
+    fn open_room<'a>(
+        folder: &Path,
+        templates: EnvTemplates,
+        timeout_s: i64,
+        allow: &[SandboxAllow],
+        scratch: &'a Scratch,
+    ) -> Result<CheckRoom<'a>, GateError> {
+        let repo = repo(Path::new("/usr/bin"), templates, timeout_s);
+        CheckRoom::open(&repo, folder, allow, scratch)
+    }
+
     fn room<'a>(folder: &Path, templates: EnvTemplates, scratch: &'a Scratch) -> CheckRoom<'a> {
         let checkout = folder.join("checkout");
         std::fs::create_dir_all(&checkout).expect("a checkout");
-        let repo = repo(Path::new("/usr/bin"), templates, 30);
-        match CheckRoom::open(&repo, folder, &[], scratch) {
+        match open_room(folder, templates, 30, &[], scratch) {
             Ok(opened) => opened,
             Err(error) => panic!("a room: {error}"),
         }
@@ -410,12 +432,12 @@ mod tests {
             .run(&argv(&[
                 "sh",
                 "-c",
-                "printf \"%s|%s\" \"$CI\" \"${GH_TOKEN-unset}\"; printf err >&2; exit 3",
+                "printf \"%s\" \"$CI\"; printf err >&2; exit 3",
             ]))
             .expect("a result");
         assert_eq!(
             (result.end, result.stdout.as_str(), result.stderr.as_str()),
-            (Ended::Exited(3), "1|unset", "err")
+            (Ended::Exited(3), "1", "err")
         );
         assert_eq!(result.command.program(), "sh");
         assert!(result.duration_s >= 0.0);
@@ -470,5 +492,213 @@ mod tests {
         assert!(profile.is_file());
         assert!(!profile.starts_with(crate::os::fs::resolve(&tmp)));
         assert!(!folder.path().join("tmp").join("profile.sb").exists());
+    }
+
+    #[test]
+    fn profile_has_the_room_rules_and_only_the_allowed_rights() {
+        if !crate::os::cage::IS_SUPPORTED {
+            return;
+        }
+        let folder = tempfile::tempdir().expect("a temp folder");
+        let checkout = folder.path().join("checkout");
+        std::fs::create_dir_all(&checkout).expect("a checkout");
+        let scratch = Scratch::unrecorded();
+        let _opened = open_room(
+            folder.path(),
+            EnvTemplates::default(),
+            30,
+            &[SandboxAllow::Localhost],
+            &scratch,
+        )
+        .expect("a room");
+        let profile =
+            std::fs::read_to_string(folder.path().join("profile.sb")).expect("the profile");
+        let home = crate::os::fs::resolve(&crate::os::user::home().expect("a home"))
+            .to_string_lossy()
+            .into_owned();
+        let checkout = crate::os::fs::resolve(&checkout)
+            .to_string_lossy()
+            .into_owned();
+        let tmp = crate::os::fs::resolve(&folder.path().join("tmp"))
+            .to_string_lossy()
+            .into_owned();
+        assert!(
+            profile.contains(&format!("(deny file-read* (subpath \"{home}\"))")),
+            "{profile}"
+        );
+        assert!(
+            profile.contains(&format!(
+                "(allow file-read* (subpath \"{checkout}\") (subpath \"{tmp}\"))"
+            )),
+            "{profile}"
+        );
+        assert!(
+            profile.contains(&format!(
+                "(allow file-write* (subpath \"{checkout}\") (subpath \"{tmp}\"))"
+            )),
+            "{profile}"
+        );
+        assert!(
+            profile.contains("(allow network-bind (local ip \"localhost:*\"))"),
+            "{profile}"
+        );
+        assert!(
+            !profile.contains("(allow file-write* (subpath \"/private/tmp\"))"),
+            "{profile}"
+        );
+        assert!(!profile.contains("(allow ipc-sysv-shm)"), "{profile}");
+    }
+
+    #[test]
+    fn run_uses_checkout_and_enforces_the_limits() {
+        if !crate::os::cage::IS_SUPPORTED {
+            return;
+        }
+        let folder = tempfile::tempdir().expect("a temp folder");
+        let checkout = folder.path().join("checkout");
+        std::fs::create_dir_all(&checkout).expect("a checkout");
+        std::fs::write(checkout.join("marker"), "hello\n").expect("a marker");
+        let scratch = Scratch::unrecorded();
+        let opened = room(folder.path(), EnvTemplates::default(), &scratch);
+        let result = opened
+            .run(&argv(&["sh", "-c", "pwd; cat marker"]))
+            .expect("a result");
+        let expected = format!(
+            "{}\nhello\n",
+            crate::os::fs::resolve(&checkout).to_string_lossy()
+        );
+        assert_eq!(result.end, Ended::Exited(0));
+        assert_eq!(result.stdout, expected);
+
+        let limited = tempfile::tempdir().expect("a temp folder");
+        std::fs::create_dir_all(limited.path().join("checkout")).expect("a checkout");
+        let opened = open_room(limited.path(), EnvTemplates::default(), 1, &[], &scratch)
+            .expect("a limited room");
+        let started = Instant::now();
+        let timed_out = opened
+            .run(&argv(&["sh", "-c", "sleep 2"]))
+            .expect("a result");
+        assert_eq!(timed_out.end, Ended::TimedOut);
+        assert!(
+            started.elapsed() < std::time::Duration::from_millis(1900),
+            "the limit took {:?}",
+            started.elapsed()
+        );
+        let background = opened
+            .run(&argv(&["sh", "-c", "sleep 2 & echo started"]))
+            .expect("a result");
+        assert_eq!(background.end, Ended::TimedOut);
+    }
+
+    #[test]
+    fn run_records_the_child_while_it_runs() {
+        if !crate::os::cage::IS_SUPPORTED {
+            return;
+        }
+        let folder = tempfile::tempdir().expect("a temp folder");
+        std::fs::create_dir_all(folder.path().join("checkout")).expect("a checkout");
+        let home = HstackHome::new(folder.path().join("home"));
+        let run_id: RunId = "run0001".parse().expect("a run id");
+        let scratch = Scratch::for_run(&home, &run_id);
+        let opened = room(folder.path(), EnvTemplates::default(), &scratch);
+        let record = scratch.command_record().expect("a record path");
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                let deadline = Instant::now() + std::time::Duration::from_millis(900);
+                let mut seen = false;
+                while Instant::now() < deadline {
+                    let text = std::fs::read_to_string(&record).ok();
+                    if text.is_some_and(|text| text.contains("\"cli\":\"sh\"")) {
+                        seen = true;
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                let _ = sender.send(seen);
+            });
+            let result = opened
+                .run(&argv(&["sh", "-c", "sleep 1"]))
+                .expect("a result");
+            assert_eq!(result.end, Ended::Exited(0));
+        });
+        assert!(receiver.recv().expect("the poll result"));
+    }
+
+    #[test]
+    fn open_refuses_a_linked_tmp_or_checkout() {
+        if !crate::os::cage::IS_SUPPORTED {
+            return;
+        }
+        let folder = tempfile::tempdir().expect("a temp folder");
+        let checkout = folder.path().join("checkout");
+        std::fs::create_dir_all(&checkout).expect("a checkout");
+        let scratch = Scratch::unrecorded();
+        let first = open_room(folder.path(), EnvTemplates::default(), 30, &[], &scratch)
+            .expect("a first room");
+        drop(first);
+        let outside = folder.path().join("outside");
+        std::fs::create_dir_all(&outside).expect("another folder");
+        let tmp = folder.path().join("tmp");
+        std::fs::remove_dir_all(&tmp).expect("the old tmp");
+        make_link(&outside, &tmp);
+        let refused = match open_room(folder.path(), EnvTemplates::default(), 30, &[], &scratch) {
+            Ok(_) => panic!("a linked tmp is refused"),
+            Err(refused) => refused,
+        };
+        assert!(refused.to_string().contains("symlink"), "{refused}");
+        assert!(!outside.join("home").exists());
+        std::fs::remove_file(&tmp).expect("the link");
+        std::fs::create_dir_all(&tmp).expect("a tmp folder");
+        let real_checkout = folder.path().join("outside-checkout");
+        std::fs::create_dir_all(&real_checkout).expect("another checkout");
+        std::fs::remove_dir_all(&checkout).expect("the old checkout");
+        make_link(&real_checkout, &checkout);
+        let refused = match open_room(folder.path(), EnvTemplates::default(), 30, &[], &scratch) {
+            Ok(_) => panic!("a linked checkout is refused"),
+            Err(refused) => refused,
+        };
+        assert!(refused.to_string().contains("symlink"), "{refused}");
+    }
+
+    #[test]
+    fn run_does_not_keep_the_parent_gh_token() {
+        if !crate::os::cage::IS_SUPPORTED {
+            return;
+        }
+        let folder = tempfile::tempdir().expect("a temp folder");
+        let output = folder.path().join("answer");
+        let status = another_hstack(module_path!(), "parent_env_probe")
+            .env("GH_TOKEN", "secret-token")
+            .env("HSTACK_ENV_PROBE_FOLDER", folder.path())
+            .env("HSTACK_ENV_PROBE_OUT", &output)
+            .status()
+            .expect("the probe starts");
+        assert!(status.success());
+        assert_eq!(
+            std::fs::read_to_string(&output).expect("the probe answer"),
+            "unset|1"
+        );
+    }
+
+    #[test]
+    #[ignore = "runs as a child of run_does_not_keep_the_parent_gh_token"]
+    fn parent_env_probe() {
+        let Ok(folder) = std::env::var("HSTACK_ENV_PROBE_FOLDER") else {
+            return;
+        };
+        let output = std::env::var("HSTACK_ENV_PROBE_OUT").expect("the probe output");
+        std::fs::create_dir_all(Path::new(&folder).join("checkout")).expect("a checkout");
+        let scratch = Scratch::unrecorded();
+        let opened = room(Path::new(&folder), EnvTemplates::default(), &scratch);
+        let result = opened
+            .run(&argv(&[
+                "sh",
+                "-c",
+                "printf \"%s|%s\" \"${GH_TOKEN-unset}\" \"$CI\"",
+            ]))
+            .expect("a result");
+        assert_eq!(result.end, Ended::Exited(0));
+        std::fs::write(output, result.stdout).expect("the probe writes");
     }
 }

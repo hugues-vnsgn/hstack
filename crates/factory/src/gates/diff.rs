@@ -122,8 +122,8 @@ fn package_json_violations(
         } else {
             Some(Map::new())
         };
-        if base_obj.is_none() || head_obj.is_none() {
-            let side = if base_obj.is_none() { "base" } else { "head" };
+        let side = if base_obj.is_none() { "base" } else { "head" };
+        let (Some(base_obj), Some(head_obj)) = (base_obj, head_obj) else {
             let detail = format!(
                 "{side} blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed"
             );
@@ -134,19 +134,14 @@ fn package_json_violations(
                 detail,
             });
             continue;
-        }
+        };
         if repo_path_matches(path, allowed_protected_paths) {
             continue;
         }
-        let base_obj = base_obj.expect("checked above");
-        let head_obj = head_obj.expect("checked above");
         for key in keys {
-            let present_base = base_obj.contains_key(key);
-            let present_head = head_obj.contains_key(key);
-            let value_base = base_obj.get(key).filter(|value| !value.is_null());
-            let value_head = head_obj.get(key).filter(|value| !value.is_null());
-            let changed = present_base != present_head
-                || match (value_base, value_head) {
+            let lost_or_gained = base_obj.contains_key(key) != head_obj.contains_key(key);
+            let changed = lost_or_gained
+                || match (base_obj.get(key), head_obj.get(key)) {
                     (Some(one), Some(two)) => !json_equal(one, two),
                     (None, None) => false,
                     _ => true,
@@ -269,3 +264,6 @@ pub fn run_diff_gate_rules(
         violations,
     }
 }
+
+        let result =
+            run_diff_gate_rules(&[entry], "base", "head", &verification, &setup, &[], reader);
