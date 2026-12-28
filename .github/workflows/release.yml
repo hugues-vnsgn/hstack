@@ -92,7 +92,14 @@ jobs:
           set -eu
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git tag -a "$TAG" -m "$TITLE" HEAD
-          git push origin "refs/tags/$TAG"
+          # A run that failed after the push can be started again.
+          if git fetch --depth 1 origin "refs/tags/$TAG:refs/tags/$TAG" 2>/dev/null; then
+            if [ "$(git rev-parse "$TAG^{commit}")" != "$(git rev-parse HEAD)" ]; then
+              echo "::error::$TAG is on another commit."; exit 1
+            fi
+          else
+            git tag -a "$TAG" -m "$TITLE" HEAD
+            git push origin "refs/tags/$TAG"
+          fi
           gh release create "$TAG" --verify-tag --latest --title "$TITLE" --notes-file "$NOTES" dist/*
           echo "Released $TAG at $(git rev-parse HEAD)"

@@ -35,13 +35,16 @@ def main(target: str) -> None:
         *("--target", target, "--prefix", "none", "--format", "{p}"),
     )
     linked = {tuple(line.split()[:2]) for line in tree.splitlines()}
+    linked = {crate for crate in linked if crate[0] != "hstack-factory"}
     users: dict[str, list[str]] = {}
     for package in json.loads(_cargo("metadata", "--locked", "--format-version", "1"))["packages"]:
         name = f"{package['name']} {package['version']}"
-        if package["source"] is None or (package["name"], f"v{package['version']}") not in linked:
+        key = (package["name"], f"v{package['version']}")
+        if key not in linked:
             continue
+        linked.remove(key)
         folder = Path(package["manifest_path"]).parent
-        files = sorted(file for file in folder.iterdir() if LICENSE_FILE.match(file.name))
+        files = sorted(file for file in folder.iterdir() if LICENSE_FILE.search(file.name))
         if not files:
             raise SystemExit(f"{name} has no license file")
         for file in files:
@@ -50,6 +53,8 @@ def main(target: str) -> None:
         if package["name"] == "pcre2-sys":
             for part, path in C_CODE.items():
                 users.setdefault(_head_comments(folder / path), []).append(part)
+    if linked:
+        raise SystemExit(f"no license was found for {sorted(linked)}")
     print("The hstack program contains the Rust standard library (MIT OR Apache-2.0), SQLite, which")
     print("is in the public domain, and the packages below. Each text stands under its packages.")
     for text, names in users.items():

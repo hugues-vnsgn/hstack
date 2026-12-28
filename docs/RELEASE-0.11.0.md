@@ -60,7 +60,8 @@ both. The program is built for macOS 11 or newer.
    ```
 
 5. Run `hstack --version`, `hstack doctor` and `hstack status`. The first one must print
-   `hstack 0.11.0`, and the last one must list the same runs as before.
+   `hstack 0.11.0`, and the last one must list the same runs as before. If the
+   shell does not find `hstack`, add `~/.local/bin` to your `PATH`.
 
 **Do not download it with a browser.** The program has no Apple developer signature and is
 not notarized, so macOS may block a copy that a browser saved. macOS does not mark files
@@ -155,7 +156,22 @@ has them all. You may notice these:
 
 ### Skills
 
-TODO(lead): the live runs of 0.11.0 in Claude Code, Antigravity, Orca and omp, with dates and versions.
+All runs are from 2026-12-28 on macOS, with Claude Code 2.1.358, Orca 1.4.324, `agy` 1.6.4 and
+omp 19.8.15. The plugin files were those of this release, loaded from a folder and not
+installed. The task was the one from 0.10.0, a new delete command in a small notes app that
+talks to a server. It deletes data, so the rule for risky changes applies, and another
+vendor's model did the review. After each run, the finished command was tried by hand against
+the server, also with the server down, and it worked. `check_records.py --playbook` passed for
+each.
+
+| Host | What ran | What happened |
+|---|---|---|
+| Claude Code, headless, `auto` mode | The Feature playbook and step 1 of Shipping | 10 steps done and 2 skipped with a reason. Opus 5.6 built it and Gemini 4 Hydrogen passed it. Nothing was refused. $1.95. |
+| Claude Code in an Orca pane, `auto` mode | The same task | 8 steps done and 2 skipped with a reason. Opus 5.6 built it, and Gemini 4 Hydrogen passed it in a split. $2.30. |
+| omp in an Orca pane, one-shot, DeepSeek V4.1 Flash | The same task | 8 steps done and 1 skipped with a reason. Two Claude build jobs did not count, one for a missing field and one that ended `denied`. Gemini 4 Neon then built it. Opus 5.6 passed it. That job also ended `denied`, after it had tried two commands that it was not allowed to run, but it gave a full answer. $0.11 on the gateway, without the Claude and Gemini jobs. |
+| Antigravity in an Orca pane, `auto` mode, Gemini 4 Neon | The same task | 7 steps done and 1 skipped with a reason. A Gemini 4 Neon subagent built it. Two Claude reviews ended `denied`, because the lead had not allowed a command that they needed. The third one passed it. |
+
+None of these runs used an omp worker in its own terminal.
 
 Seen on 2026-12-28 on macOS while #380 was built, with Orca 1.4.324, omp 19.8.15 and DeepSeek
 V4.1 Flash: Claude Code 2.1.358 on Opus 5.6 and `agy` 1.6.4 on Gemini 4 Neon each led a bug fix
