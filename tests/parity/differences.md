@@ -7,4 +7,4 @@ The Rust factory may differ from the Python factory 0.3.1 in six places. Anythin
 3. **`doctor` away from macOS.** It reports a skipped sandbox check as failed.
 4. **The wording of a library's error,** such as the TOML reader's. The same file is refused, and the text before the library's part is equal. The answers mark that part as `library`.
 5. **`NaN` and `Infinity` in the JSON of a worker.** Rust refuses them, and the run treats the answer as broken.
-6. **Two corners of TOML.** Rust refuses a whole number outside 64 bits, which Python takes. Rust may accept the newer TOML 1.1 syntax, which Python refuses. The case `edge-budget-max-worker-timeout-s-6` shows the first.
+6. **Two corners of TOML.** Rust refuses a whole number outside 64 bits, which Python takes. It refuses a decimal number that is too large, such as `1e400`, as broken TOML, where Python names the key. Rust may accept the newer TOML 1.1 syntax, which Python refuses. The case `edge-budget-max-worker-timeout-s-6` shows the first.
