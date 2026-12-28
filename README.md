@@ -59,7 +59,7 @@ Cursor loads hStack from the Claude Code install. Install the skills for Claude 
 
 #### omp
 
-omp (Oh My Pi) needs hStack 0.10.0 or newer. It cannot pin a marketplace to a release tag, so clone the tag and add the clone. Observed on 2026-12-28 with omp 19.8.14 in an empty home folder. A session that uses the installed copy is unobserved. The live runs before the release loaded the same skills from a folder with `omp --plugin-dir`.
+omp (Oh My Pi) needs hStack 0.10.0 or newer. It cannot pin a marketplace to a release tag, so clone the tag and add the clone. Observed on 2026-12-28 with omp 19.8.14 in an empty home folder. A session that uses the installed copy is unobserved. The live run before the release loaded the skills from a folder with `omp --plugin-dir`. The SQLite page and the help text of `worker.py` changed after it.
 
 ```sh
 git clone --depth 1 --branch v0.10.0 https://github.com/hugues-vnsgn/hstack.git "/absolute/path/to/clone"
