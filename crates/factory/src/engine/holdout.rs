@@ -1,14 +1,16 @@
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use crate::config::load_holdout_set;
+use crate::config::{load_holdout_set, resolve_repo_config};
 use crate::engine::{EngineError, refused};
+use crate::forge::{parse_github_repo, read_token};
 use crate::gates::CheckRoom;
-use crate::git::{DepsCache, Mirror, copy_cache_dirs};
+use crate::git::{DepsCache, ForgeRemote, Git, Mirror, copy_cache_dirs};
 use crate::os::fs::{FsError, Readers, create_file};
 use crate::pystr::{casefold, repr};
 use crate::scratch::{Prefix, Scratch};
+use crate::store::RepoLock;
 use crate::types::{
     CommitId, HoldoutCheck, HoldoutColor, HoldoutOutcome, HoldoutPin, HoldoutSet, HstackHome,
     RepoConfig, RunId, Slug, WorkItemSpec,
@@ -29,8 +31,50 @@ pub fn check_holdout(
     name: &Slug,
     base_branch: Option<&str>,
 ) -> Result<HoldoutCheck, EngineError> {
-    let _ = (home, repo_id, name, base_branch);
-    todo!("in Scratch::for_holdout_check, whose folder below runs/ goes away if it is empty")
+    let repo = resolve_repo_config(repo_id, home)?;
+    let _lock = RepoLock::acquire(home, repo_id)?;
+    // Declared before the scratch so that it drops after it, while the lock still holds.
+    let _cleanup = RemoveIfEmpty(home.runs().join(format!(".check-holdout-{repo_id}")));
+    let scratch = Scratch::for_holdout_check(home, repo_id);
+    let _ = scratch.clear_earlier();
+    let holdout = load_holdout_set(home, repo_id, name)?;
+    let remote = base_remote(&repo)?;
+    let branch = base_branch.unwrap_or(&repo.default_base_branch);
+    let (mirror, base) = Mirror::fetch_base(home, &repo, branch, &remote)?;
+    let deps = mirror.deps_cache(
+        &base,
+        &repo.setup,
+        repo.budgets.max_worker_timeout(),
+        &scratch,
+    )?;
+    let room = HoldoutRoom {
+        home,
+        repo: &repo,
+        mirror: &mirror,
+        deps: deps.as_ref(),
+        commit: &base,
+        scratch: &scratch,
+    };
+    room.check_references(&holdout)
+}
+
+/// The folder below `runs/` of a check goes away when nothing is left in it, as in 0.3.1.
+struct RemoveIfEmpty(PathBuf);
+
+impl Drop for RemoveIfEmpty {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir(&self.0);
+    }
+}
+
+fn base_remote(repo: &RepoConfig) -> Result<ForgeRemote, EngineError> {
+    let origin_url = Git::new(&repo.toolchain_path).origin_url(&repo.repo_path)?;
+    let owner_repo = parse_github_repo(&origin_url)?;
+    let token = read_token(&repo.forge_account, &repo.toolchain_path)?;
+    Ok(ForgeRemote {
+        url: owner_repo.https_url(),
+        token,
+    })
 }
 
 /// Reads the hidden test sets of a spec and gives their hashes, which the run must keep.
@@ -216,10 +260,322 @@ fn is_new(made: Result<(), FsError>) -> Result<bool, FsError> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+
     use serde_json::json;
+    use tempfile::TempDir;
 
     use super::*;
-    use crate::os::testing::{ask_python, make_link};
+    use crate::config::resolve_repo_config;
+    use crate::git::testing::{commit_all, git, write};
+    use crate::os::fs::resolve;
+    use crate::os::testing::{ask_python, has_cage, make_link, write_program};
+    use crate::store::StoreError;
+
+    const WANTS: &str = "grep -qx \"hello world\" src/app.txt\n";
+    const TOKEN: &str = "opaque_holdout_token_9876543210";
+
+    struct Site {
+        _folder: TempDir,
+        root: PathBuf,
+        home: HstackHome,
+        origin: PathBuf,
+        upstream: PathBuf,
+        toolchain: PathBuf,
+    }
+
+    impl Site {
+        fn new() -> Self {
+            let own = std::env::current_exe().unwrap();
+            let target = own.ancestors().nth(3).expect("cargo has a target folder");
+            let folder = tempfile::Builder::new()
+                .prefix("holdout-test-")
+                .tempdir_in(target)
+                .unwrap();
+            let root = resolve(folder.path());
+            let origin = root.join("origin.git");
+            let upstream = root.join("upstream");
+            let owner = root.join("owner");
+            let toolchain = root.join("toolchain");
+            fs::create_dir_all(&toolchain).unwrap();
+            write_program(
+                &toolchain.join("gh"),
+                &format!(
+                    "#!/bin/sh\n\
+                     if [ \"$1\" = \"auth\" ] && [ \"$2\" = \"token\" ]; then printf '%s\\n' '{TOKEN}'; exit 0; fi\n\
+                     exit 9\n"
+                ),
+            );
+            let home = HstackHome::new(root.join("hstack-home"));
+            fs::create_dir_all(home.repo_configs()).unwrap();
+            let site = Self {
+                _folder: folder,
+                root: root.clone(),
+                home,
+                origin: origin.clone(),
+                upstream: upstream.clone(),
+                toolchain,
+            };
+            git(
+                &root,
+                &[
+                    "init",
+                    "-q",
+                    "--bare",
+                    "-b",
+                    "main",
+                    &origin.to_string_lossy(),
+                ],
+            );
+            git(
+                &root,
+                &["init", "-q", "-b", "main", &upstream.to_string_lossy()],
+            );
+            write(&upstream, "src/app.txt", "hello\n");
+            commit_all(&upstream, "base");
+            git(
+                &origin,
+                &[
+                    "fetch",
+                    "-q",
+                    &upstream.to_string_lossy(),
+                    "+HEAD:refs/heads/main",
+                ],
+            );
+            git(
+                &root,
+                &[
+                    "clone",
+                    "-q",
+                    &origin.to_string_lossy(),
+                    &owner.to_string_lossy(),
+                ],
+            );
+            git(
+                &owner,
+                &[
+                    "remote",
+                    "set-url",
+                    "origin",
+                    "https://github.com/acme/widgets.git",
+                ],
+            );
+            site.write_config("main");
+            let repo = resolve_repo_config(&widgets(), &site.home).unwrap();
+            Mirror::ensure(&site.home, &repo).unwrap();
+            let mirror = site.home.mirror(&widgets());
+            let instead = format!("url.{}.insteadOf", origin.display());
+            git(
+                &mirror,
+                &["config", &instead, "https://github.com/acme/widgets.git"],
+            );
+            site
+        }
+
+        fn widgets() -> Slug {
+            "widgets".parse().unwrap()
+        }
+
+        fn write_config(&self, default_base: &str) {
+            let path = self.home.repo_config(&Self::widgets());
+            let text = format!(
+                "repo_id = \"widgets\"\n\
+                 repo_path = \"{}\"\n\
+                 default_base_branch = \"{default_base}\"\n\
+                 forge_account = \"octo\"\n\
+                 toolchain_path = \"{}\"\n\
+                 \n[drivers]\n\
+                 builder_driver = \"claude\"\n\
+                 builder_model = \"claude-opus-5-6\"\n\
+                 builder_effort = \"high\"\n\
+                 verifier_driver = \"agy\"\n\
+                 verifier_model = \"gemini-4-neon\"\n\
+                 verifier_effort = \"high\"\n\
+                 \n[budgets]\n\
+                 max_fix_rounds = 2\n\
+                 max_builder_turns = 30\n\
+                 max_builder_budget_usd = 5.0\n\
+                 max_worker_timeout_s = 120\n\
+                 \n[setup]\n\
+                 deps_cache_dir = \"{}\"\n\
+                 lockfiles = []\n\
+                 install_commands = []\n\
+                 \n[verification]\n\
+                 tier1_commands = [[\"true\"]]\n\
+                 protected_paths = []\n\
+                 protected_existing_paths = []\n\
+                 protected_package_json_keys = []\n\
+                 sandbox_allow = []\n",
+                self.root.join("owner").display(),
+                self.toolchain.display(),
+                self.home.root().join("deps-cache").display(),
+            );
+            fs::write(path, text).unwrap();
+        }
+
+        fn set_default_base(&mut self, branch: &str) {
+            self.write_config(branch);
+        }
+
+        fn add_set(&self, name: &str, script: &str, patches: &[&str]) {
+            let slug: Slug = name.parse().unwrap();
+            let set = self.home.holdout_set(&Self::widgets(), &slug);
+            fs::create_dir_all(set.join("files/tests/hidden")).unwrap();
+            write(
+                &set,
+                "holdout.toml",
+                "files = [\"tests/hidden/greeting.txt\"]\n\
+                 commands = [[\"sh\", \"tests/hidden/greeting.txt\"]]\n",
+            );
+            write(&set, "files/tests/hidden/greeting.txt", script);
+            for (at, patch) in patches.iter().enumerate() {
+                let name = if at == 0 {
+                    "reference.patch".to_owned()
+                } else {
+                    format!("reference-{}.patch", at + 1)
+                };
+                write(&set, &name, patch);
+            }
+        }
+
+        fn check(&self, name: &str) -> Result<HoldoutCheck, EngineError> {
+            check_holdout(&self.home, &Self::widgets(), &name.parse().unwrap(), None)
+        }
+    }
+
+    fn widgets() -> Slug {
+        "widgets".parse().unwrap()
+    }
+
+    fn greeting_patch(text: &str) -> String {
+        format!("--- a/src/app.txt\n+++ b/src/app.txt\n@@ -1 +1 @@\n-hello\n+{text}\n")
+    }
+
+    #[test]
+    fn check_holdout_prints_each_result_and_leaves_nothing_behind() {
+        if !has_cage() {
+            return;
+        }
+        let site = Site::new();
+        let right = greeting_patch("hello world");
+        site.add_set("right", WANTS, &[&right]);
+        let check = site.check("right").unwrap();
+        assert_eq!(check.base, HoldoutColor::Red);
+        assert_eq!(
+            check.references,
+            [("reference".to_owned(), HoldoutColor::Green)]
+        );
+        assert!(check.passed());
+        assert!(!site.home.ledger().exists());
+        assert!(!site.home.runs().join(".check-holdout-widgets").exists());
+        let copies: Vec<_> = fs::read_dir(site.home.root())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name.starts_with("hstack-holdout-"))
+            .collect();
+        assert!(copies.is_empty(), "{copies:?}");
+
+        site.add_set("unproven", WANTS, &[]);
+        let check = site.check("unproven").unwrap();
+        assert_eq!(check.base, HoldoutColor::Red);
+        assert!(check.references.is_empty());
+        assert!(!check.passed());
+
+        site.add_set("always", "true\n", &[&right]);
+        let check = site.check("always").unwrap();
+        assert_eq!(check.base, HoldoutColor::Green);
+        assert!(!check.passed());
+    }
+
+    #[test]
+    fn check_holdout_fetches_the_configured_base_branch_or_the_one_it_is_told() {
+        if !has_cage() {
+            return;
+        }
+        let mut site = Site::new();
+        let right = greeting_patch("hello world");
+        site.add_set("right", WANTS, &[&right]);
+        git(&site.upstream, &["checkout", "-q", "-b", "release"]);
+        write(&site.upstream, "src/app.txt", "hello world\n");
+        commit_all(&site.upstream, "release greets the world");
+        git(
+            &site.origin,
+            &[
+                "fetch",
+                "-q",
+                &site.upstream.to_string_lossy(),
+                "+HEAD:refs/heads/release",
+            ],
+        );
+        git(&site.upstream, &["checkout", "-q", "main"]);
+        site.set_default_base("release");
+        let check = site.check("right").unwrap();
+        assert_eq!(check.base, HoldoutColor::Green);
+        assert!(!check.passed());
+        let check = check_holdout(
+            &site.home,
+            &widgets(),
+            &"right".parse().unwrap(),
+            Some("main"),
+        )
+        .unwrap();
+        assert_eq!(check.base, HoldoutColor::Red);
+        assert!(check.passed());
+        let error =
+            check_holdout(&site.home, &widgets(), &"right".parse().unwrap(), Some("")).unwrap_err();
+        assert_eq!(error.to_string(), "invalid branch name ''");
+    }
+
+    #[test]
+    fn check_holdout_is_refused_while_a_run_works_in_the_repo() {
+        let site = Site::new();
+        let right = greeting_patch("hello world");
+        site.add_set("right", WANTS, &[&right]);
+        let lock = RepoLock::acquire(&site.home, &widgets()).unwrap();
+        let error = site.check("right").unwrap_err();
+        assert!(matches!(
+            error,
+            EngineError::Store(StoreError::Locked { .. })
+        ));
+        assert!(
+            error
+                .to_string()
+                .contains("repo widgets is locked by another run"),
+            "{error}"
+        );
+        drop(lock);
+        if has_cage() {
+            assert!(site.check("right").unwrap().passed());
+        }
+    }
+
+    #[test]
+    fn check_holdout_removes_what_a_killed_check_left_and_its_own_folder() {
+        if !has_cage() {
+            return;
+        }
+        let site = Site::new();
+        let right = greeting_patch("hello world");
+        site.add_set("right", WANTS, &[&right]);
+        let scratch = Scratch::for_holdout_check(&site.home, &widgets());
+        let folder = scratch
+            .recorded_folder(site.home.root(), Prefix::Holdout)
+            .unwrap();
+        let old = folder.path().to_owned();
+        std::mem::forget(folder);
+        std::mem::forget(scratch);
+        assert!(old.exists());
+        assert!(site.check("right").unwrap().passed());
+        assert!(!old.exists());
+        assert!(!site.home.runs().join(".check-holdout-widgets").exists());
+        let error = site.check("missing").unwrap_err();
+        assert!(
+            error.to_string().contains("holdout set 'missing'"),
+            "{error}"
+        );
+        assert!(!site.home.runs().join(".check-holdout-widgets").exists());
+    }
 
     /// What a commit has already, and the files that a set puts beside it. A name that ends with
     /// `/` is a folder, and one with ` -> ` a link.
