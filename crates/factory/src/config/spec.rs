@@ -4,9 +4,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
-use unicode_properties::{GeneralCategoryGroup, UnicodeGeneralCategory};
 
 pub use super::ConfigError;
+use super::repo::{RepoConfig, resolve_repo_config};
+use super::values::{
+    check_string, hex_bytes, is_github_login, relative_path_text, slug_text, strip_python,
+    token_text,
+};
 
 const SPEC_KEYS: &[&str] = &[
     "id",
@@ -27,7 +31,6 @@ const SPEC_LIST_KEYS: &[&str] = &[
 const FENCE: &str = "---";
 const QUOTES: &str = "'\"";
 const LIST_STOPS: &str = ",[]'\"";
-const HEX: &[u8; 16] = b"0123456789abcdef";
 
 type Scalars = HashMap<String, String>;
 type Lists = HashMap<String, Vec<String>>;
@@ -119,6 +122,27 @@ pub fn parse_work_item_spec(
     build_spec(raw, path, &parsed, default_base_branch)
 }
 
+/// Loads a work item spec and its repository configuration.
+///
+/// # Errors
+///
+/// Returns [`ConfigError`] when either the spec or its repository config is
+/// invalid or unreadable.
+pub fn load_spec_and_repo(
+    spec_path: &Path,
+    hstack_home: Option<&Path>,
+) -> Result<(WorkItemSpec, RepoConfig), ConfigError> {
+    let raw = read_spec_bytes(spec_path)?;
+    let parsed = parse_spec_bytes(&raw, spec_path)?;
+    let repo_name = slug_text(
+        parsed.scalars.get("repo").expect("required key checked"),
+        &format!("{}: repo", spec_path.display()),
+    )?;
+    let repo = resolve_repo_config(&repo_name, hstack_home)?;
+    let spec = build_spec(&raw, spec_path, &parsed, Some(&repo.default_base_branch))?;
+    Ok((spec, repo))
+}
+
 struct ParsedSpec {
     scalars: Scalars,
     lists: Lists,
@@ -195,11 +219,11 @@ fn build_spec(
             "{path_text}: base_branch is missing and no default was given"
         )));
     };
-    let work_item_id = slug(
+    let work_item_id = slug_text(
         parsed.scalars.get("id").expect("required key checked"),
         &format!("{path_text}: id"),
     )?;
-    let repo_id = slug(
+    let repo_id = slug_text(
         parsed.scalars.get("repo").expect("required key checked"),
         &format!("{path_text}: repo"),
     )?;
@@ -208,11 +232,11 @@ fn build_spec(
         .get("title")
         .expect("required key checked")
         .clone();
-    let base_branch = token(base_branch, &format!("{path_text}: base_branch"))?;
+    let base_branch = token_text(base_branch, &format!("{path_text}: base_branch"))?;
     let mut allowed_protected_paths = Vec::new();
     if let Some(items) = parsed.lists.get("allowed_protected_paths") {
         for item in items {
-            allowed_protected_paths.push(relative_path(
+            allowed_protected_paths.push(relative_path_text(
                 item,
                 &format!("{path_text}: allowed_protected_paths"),
             )?);
@@ -253,12 +277,7 @@ fn build_spec(
 fn sha256_hex(raw: &[u8]) -> String {
     let digest = Sha256::digest(raw);
     let bytes: &[u8] = digest.as_ref();
-    let mut out = String::with_capacity(64);
-    for &byte in bytes {
-        out.push(HEX[usize::from(byte >> 4)] as char);
-        out.push(HEX[usize::from(byte & 0x0f)] as char);
-    }
-    out
+    hex_bytes(bytes)
 }
 
 fn parse_frontmatter(lines: &[&str], where_: &str) -> Result<(Scalars, Lists), ConfigError> {
@@ -523,119 +542,6 @@ fn trim_end_crlf(line: &str) -> &str {
     line.trim_end_matches(['\r', '\n'])
 }
 
-fn validate_string(value: &str, where_: &str) -> Result<(), ConfigError> {
-    if strip_python(value).is_empty() {
-        return Err(ConfigError::new(format!(
-            "{where_} must be a non-empty string"
-        )));
-    }
-    if value.contains('\0') {
-        return Err(ConfigError::new(format!(
-            "{where_} must not contain a NUL byte"
-        )));
-    }
-    Ok(())
-}
-
-fn is_python_space(ch: char) -> bool {
-    ch.is_whitespace() || matches!(ch, '\u{001c}'..='\u{001f}')
-}
-
-fn strip_python(text: &str) -> &str {
-    text.trim_matches(is_python_space)
-}
-
-fn is_python_printable(ch: char) -> bool {
-    ch == ' '
-        || !matches!(
-            ch.general_category_group(),
-            GeneralCategoryGroup::Other | GeneralCategoryGroup::Separator
-        )
-}
-
-fn slug(value: &str, where_: &str) -> Result<String, ConfigError> {
-    validate_string(value, where_)?;
-    if !is_slug(value) {
-        return Err(ConfigError::new(format!(
-            "{where_} must be a lowercase slug, got {value:?}"
-        )));
-    }
-    Ok(value.to_string())
-}
-
-fn is_slug(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    if bytes.is_empty() {
-        return false;
-    }
-    let slug_char = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
-    let mut index = 0;
-    while index < bytes.len() && slug_char(bytes[index]) {
-        index += 1;
-    }
-    if index == 0 {
-        return false;
-    }
-    while index < bytes.len() {
-        if bytes[index] != b'-' && bytes[index] != b'_' {
-            return false;
-        }
-        index += 1;
-        let start = index;
-        while index < bytes.len() && slug_char(bytes[index]) {
-            index += 1;
-        }
-        if index == start {
-            return false;
-        }
-    }
-    true
-}
-
-fn token(value: &str, where_: &str) -> Result<String, ConfigError> {
-    validate_string(value, where_)?;
-    if value.starts_with('-')
-        || value
-            .chars()
-            .any(|ch| is_python_space(ch) || !is_python_printable(ch))
-    {
-        return Err(ConfigError::new(format!(
-            "{where_} must not start with '-' or contain whitespace or control characters, got {value:?}"
-        )));
-    }
-    Ok(value.to_string())
-}
-
-fn relative_path(value: &str, where_: &str) -> Result<String, ConfigError> {
-    validate_string(value, where_)?;
-    if !is_repo_relative(value) {
-        return Err(ConfigError::new(format!(
-            "{where_} must be a repository-relative path, got {value:?}"
-        )));
-    }
-    Ok(value.to_string())
-}
-
-fn is_repo_relative(text: &str) -> bool {
-    if text.is_empty() || text.starts_with('/') {
-        return false;
-    }
-    if text.contains('\\') || text != strip_python(text) {
-        return false;
-    }
-    let mut parts = Vec::new();
-    for part in text.split('/') {
-        if part.is_empty() || part == "." {
-            continue;
-        }
-        parts.push(part);
-    }
-    if parts.is_empty() || parts.contains(&"..") {
-        return false;
-    }
-    parts.join("/") == text
-}
-
 fn parse_source(value: &str, where_: &str) -> Result<String, ConfigError> {
     github_issue_reference(value).map_err(|err| ConfigError::new(format!("{where_}: {err}")))?;
     Ok(value.to_string())
@@ -644,7 +550,7 @@ fn parse_source(value: &str, where_: &str) -> Result<String, ConfigError> {
 fn parse_holdouts(items: &[String], where_: &str) -> Result<Vec<String>, ConfigError> {
     let mut names = Vec::with_capacity(items.len());
     for item in items {
-        names.push(slug(item, where_)?);
+        names.push(slug_text(item, where_)?);
     }
     for (index, name) in names.iter().enumerate() {
         if names[..index].contains(name) {
@@ -665,7 +571,7 @@ fn spec_command(value: &str, where_: &str) -> Result<Vec<String>, ConfigError> {
     }
     let mut command = Vec::with_capacity(parts.len());
     for part in parts {
-        validate_string(&part, where_)?;
+        check_string(&part, where_)?;
         command.push(part);
     }
     Ok(command)
@@ -774,16 +680,6 @@ fn next_shlex_token(
     } else {
         Ok(Some(token))
     }
-}
-
-fn is_github_login(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    !bytes.is_empty()
-        && bytes.len() <= 39
-        && bytes[0].is_ascii_alphanumeric()
-        && bytes[1..]
-            .iter()
-            .all(|byte| byte.is_ascii_alphanumeric() || *byte == b'-')
 }
 
 fn is_issue_repo(text: &str) -> bool {
@@ -1430,7 +1326,7 @@ Observed bug and reproduction steps.
     #[test]
     fn relative_path_matches_pure_posix_path() {
         for good in ["a", "a/b", "a.b", "a-b_c", "a b"] {
-            match relative_path(good, "where") {
+            match relative_path_text(good, "where") {
                 Ok(value) => assert_eq!(value, good),
                 Err(err) => panic!("{good:?}: {err}"),
             }
@@ -1454,7 +1350,10 @@ Observed bug and reproduction steps.
             "\u{001c}x",
             "\u{00a0}x",
         ] {
-            assert!(relative_path(bad, "where").is_err(), "{bad:?} was accepted");
+            assert!(
+                relative_path_text(bad, "where").is_err(),
+                "{bad:?} was accepted"
+            );
         }
     }
 
@@ -1582,5 +1481,83 @@ Observed bug and reproduction steps.
             Err(err) => err.to_string(),
         };
         assert!(message.contains("cannot read spec"), "{message:?}");
+    }
+
+    #[test]
+    fn load_spec_and_repo_falls_back_to_the_repo_default_base() {
+        use crate::config::test_support::{
+            EnvGuard, RFC_REPO_TOML, lock_env, make_dir, replace_line, temp_root, toml_string,
+            write_file,
+        };
+        let _guard = lock_env();
+        let mut env = EnvGuard::new();
+        env.remove("HSTACK_HOME");
+        let (_dir, root) = temp_root();
+        let home = root.join("home");
+        make_dir(&home, "repos");
+        let repo_text = replace_line(
+            RFC_REPO_TOML,
+            "default_base_branch",
+            &format!("default_base_branch = {}", toml_string("release/2.0")),
+        );
+        write_file(&home.join("repos"), "jev-ios-bridge.toml", &repo_text);
+        let spec_path = write_file(
+            &root,
+            "spec.md",
+            &RFC_SPEC.replace("base_branch: main\n", ""),
+        );
+        let (spec, repo) = match load_spec_and_repo(&spec_path, Some(&home)) {
+            Ok(value) => value,
+            Err(err) => panic!("{err}"),
+        };
+        assert_eq!(repo.repo_id, "jev-ios-bridge");
+        assert_eq!(spec.repo_id, "jev-ios-bridge");
+        assert_eq!(spec.base_branch, "release/2.0");
+        let direct = match load_work_item_spec(&spec_path, Some("release/2.0")) {
+            Ok(spec) => spec,
+            Err(err) => panic!("{err}"),
+        };
+        assert_eq!(spec, direct);
+    }
+
+    #[test]
+    fn load_spec_and_repo_keeps_an_explicit_base() {
+        use crate::config::test_support::{
+            EnvGuard, RFC_REPO_TOML, lock_env, make_dir, replace_line, temp_root, toml_string,
+            write_file,
+        };
+        let _guard = lock_env();
+        let mut env = EnvGuard::new();
+        env.remove("HSTACK_HOME");
+        let (_dir, root) = temp_root();
+        let home = root.join("home");
+        make_dir(&home, "repos");
+        let repo_text = replace_line(
+            RFC_REPO_TOML,
+            "default_base_branch",
+            &format!("default_base_branch = {}", toml_string("release/2.0")),
+        );
+        write_file(&home.join("repos"), "jev-ios-bridge.toml", &repo_text);
+        let spec_path = write_file(&root, "spec.md", RFC_SPEC);
+        let spec = match load_spec_and_repo(&spec_path, Some(&home)) {
+            Ok((spec, _)) => spec,
+            Err(err) => panic!("{err}"),
+        };
+        assert_eq!(spec.base_branch, "main");
+    }
+
+    #[test]
+    fn load_spec_and_repo_needs_the_repo_config() {
+        use crate::config::test_support::{EnvGuard, lock_env, temp_root, write_file};
+        let _guard = lock_env();
+        let mut env = EnvGuard::new();
+        env.remove("HSTACK_HOME");
+        let (_dir, root) = temp_root();
+        let spec_path = write_file(&root, "spec.md", RFC_SPEC);
+        let message = match load_spec_and_repo(&spec_path, Some(&root.join("empty-home"))) {
+            Ok(_) => panic!("expected an error"),
+            Err(err) => err.to_string(),
+        };
+        assert!(message.contains("cannot read repo config"), "{message:?}");
     }
 }

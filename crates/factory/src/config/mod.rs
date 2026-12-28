@@ -1,6 +1,16 @@
 //! Repository configuration and work item specifications.
 
+pub mod holdout;
+pub mod repo;
 pub mod spec;
+mod toml;
+mod values;
+
+#[cfg(test)]
+mod test_support;
+
+#[cfg(test)]
+pub(crate) static TEST_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 use std::fmt;
 
@@ -27,4 +37,13 @@ impl fmt::Display for ConfigError {
 
 impl std::error::Error for ConfigError {}
 
-pub use spec::{WorkItemSpec, github_issue_reference, load_work_item_spec, parse_work_item_spec};
+pub use holdout::{HoldoutSet, load_holdout_set};
+pub use repo::{
+    BudgetsConfig, DriversConfig, RepoConfig, SetupConfig, VerificationConfig, default_hstack_home,
+    load_repo_config, resolve_repo_config,
+};
+pub use spec::{
+    WorkItemSpec, github_issue_reference, load_spec_and_repo, load_work_item_spec,
+    parse_work_item_spec,
+};
+pub use values::ConfigInt;
