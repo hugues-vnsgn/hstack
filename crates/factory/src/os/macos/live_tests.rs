@@ -8,9 +8,15 @@ use std::process::Command as StdCommand;
 use tempfile::{TempDir, tempdir};
 
 use super::*;
+use crate::gates::CheckRoom;
 use crate::os::fs::copy_folder;
 use crate::os::process::Exit;
 use crate::os::testing::{make_link, write_program};
+use crate::scratch::Scratch;
+use crate::types::{
+    Argv, AttemptRole, BudgetsConfig, DriverName, DriversConfig, EffortLevel, EnvTemplates,
+    RepoConfig, SandboxAllow, SetupConfig, TrustedAuthors, VerificationConfig, WorkerConfig,
+};
 
 const LIMIT: Duration = Duration::from_secs(60);
 const EPERM: &str = "Operation not permitted";
@@ -702,4 +708,79 @@ fn a_cage_without_its_program_starts_nothing() {
     place.cwd = worker.root.join("gone");
     let command = Command::new("/bin/echo", &place.env, LIMIT).cwd(&place.cwd);
     assert!(run_caged(&command, &place.rules, None).is_err());
+}
+
+fn formatter_repo(root: &Path) -> RepoConfig {
+    let builder = WorkerConfig::new(
+        AttemptRole::Builder,
+        DriverName::Claude,
+        "claude-opus-5-5",
+        EffortLevel::High,
+    )
+    .unwrap();
+    let verifier = WorkerConfig::new(
+        AttemptRole::Verifier,
+        DriverName::Agy,
+        "gemini-4-neon",
+        EffortLevel::High,
+    )
+    .unwrap();
+    RepoConfig {
+        repo_id: "widgets".parse().unwrap(),
+        repo_path: root.join("owner"),
+        default_base_branch: "main".to_owned(),
+        forge_account: "octo".to_owned(),
+        toolchain_path: PathBuf::from("/usr/bin"),
+        drivers: DriversConfig::new(builder, verifier, false, vec![]).unwrap(),
+        budgets: BudgetsConfig::new(2, 30, 5.0, 30).unwrap(),
+        setup: SetupConfig {
+            deps_cache_dir: root.join("deps"),
+            lockfiles: vec![],
+            install_commands: vec![],
+            cache_dirs: vec![],
+            env: EnvTemplates::default(),
+        },
+        verification: VerificationConfig {
+            tier1_commands: vec![],
+            protected_paths: vec![],
+            protected_existing_paths: vec![],
+            protected_package_json_keys: vec![],
+            sandbox_allow: vec![SandboxAllow::Localhost],
+            format_commands: vec![],
+        },
+        trusted_authors: TrustedAuthors::ForgeAccount,
+    }
+}
+
+#[test]
+fn the_formatter_runs_in_the_real_sandbox_without_any_network() {
+    if !crate::os::testing::has_cage() {
+        return;
+    }
+    let folder = tempdir().unwrap();
+    let root = resolve(folder.path());
+    let room = root.join("room");
+    let checkout = room.join("checkout");
+    fs::create_dir_all(&checkout).unwrap();
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let escape = root.join("escaped");
+    let script = format!(
+        "#!/bin/sh\necho x > '{}' && echo WROTE >&2\n/usr/bin/nc -z -G 2 127.0.0.1 {port} && echo CONNECTED >&2\nexit 4",
+        escape.display()
+    );
+    let program = root.join("layout");
+    write_program(&program, &script);
+    let command = Argv::try_from(vec![program.to_str().unwrap().to_owned()]).unwrap();
+    let scratch = Scratch::unrecorded();
+    // The format step runs with no sandbox_allow, even when the repo allows localhost.
+    let room = CheckRoom::open(&formatter_repo(&root), &room, &[], &scratch).unwrap();
+    let done = room.run_tier1(&[command], &[]).unwrap();
+    let summary = &done.summary;
+    assert!(summary.contains("exit 4"), "{summary}");
+    assert!(summary.contains("Operation not permitted"), "{summary}");
+    assert!(!summary.contains("WROTE"), "{summary}");
+    assert!(!summary.contains("CONNECTED"), "{summary}");
+    assert!(!escape.exists());
+    drop(listener);
 }

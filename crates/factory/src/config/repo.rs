@@ -14,7 +14,7 @@ use crate::types::{
     VerificationConfig, WorkerConfig,
 };
 
-const TOP_KEYS: &[&str] = &[
+pub const TOP_KEYS: &[&str] = &[
     "repo_id",
     "repo_path",
     "default_base_branch",
@@ -25,9 +25,9 @@ const TOP_KEYS: &[&str] = &[
     "setup",
     "verification",
 ];
-const OPTIONAL_TOP_KEYS: &[&str] = &["intake"];
-const INTAKE_KEYS: &[&str] = &["trusted_authors"];
-const DRIVERS_KEYS: &[&str] = &[
+pub const OPTIONAL_TOP_KEYS: &[&str] = &["intake"];
+pub const INTAKE_KEYS: &[&str] = &["trusted_authors"];
+pub const DRIVERS_KEYS: &[&str] = &[
     "builder_driver",
     "builder_model",
     "builder_effort",
@@ -35,26 +35,26 @@ const DRIVERS_KEYS: &[&str] = &[
     "verifier_model",
     "verifier_effort",
 ];
-const DRIVERS_OPTIONAL_KEYS: &[&str] = &["allow_same_vendor_verifier", "read_only_dirs"];
+pub const DRIVERS_OPTIONAL_KEYS: &[&str] = &["allow_same_vendor_verifier", "read_only_dirs"];
 const PRIVATE_IN_HOME: &[&str] = &[
     ".hstack*", ".claude*", ".ssh", ".gnupg", ".aws", ".config", "Library",
 ];
-const BUDGETS_KEYS: &[&str] = &[
+pub const BUDGETS_KEYS: &[&str] = &[
     "max_fix_rounds",
     "max_builder_turns",
     "max_builder_budget_usd",
     "max_worker_timeout_s",
 ];
-const SETUP_KEYS: &[&str] = &["deps_cache_dir", "lockfiles", "install_commands"];
-const SETUP_OPTIONAL_KEYS: &[&str] = &["cache_dirs", "env"];
-const VERIFICATION_KEYS: &[&str] = &[
+pub const SETUP_KEYS: &[&str] = &["deps_cache_dir", "lockfiles", "install_commands"];
+pub const SETUP_OPTIONAL_KEYS: &[&str] = &["cache_dirs", "env"];
+pub const VERIFICATION_KEYS: &[&str] = &[
     "tier1_commands",
     "protected_paths",
     "protected_existing_paths",
     "protected_package_json_keys",
     "sandbox_allow",
 ];
-const VERIFICATION_OPTIONAL_KEYS: &[&str] = &["format_commands"];
+pub const VERIFICATION_OPTIONAL_KEYS: &[&str] = &["format_commands"];
 const VALID_DRIVERS: &[&str] = &["claude", "agy"];
 const VALID_EFFORTS: &[&str] = &["low", "medium", "high", "xhigh"];
 const ENV_UNSAFE: &[char] = &['{', '}', '/', '$', '`', '~', '\\'];
