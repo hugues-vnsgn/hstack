@@ -36,7 +36,7 @@ jobs:
 
       - name: Run the trial as a standard user
         timeout-minutes: 20
-        run: ./trial/run-as-standard-user.ps1 -Trial trial\target\release\trial.exe -Out C:\trial-out
+        run: ./trial/run-as-standard-user.ps1 -Trial trial\target\release\trial.exe -Addon trial\target\release\pipefix.dll -Out C:\trial-out
 
       # Its table says that it does not answer the question. It only helps to find what went wrong.
       - name: Run the trial as an administrator if the standard user got no table
@@ -46,7 +46,7 @@ jobs:
           if (Test-Path C:\trial-out\table.md) { exit 0 }
           New-Item -ItemType Directory -Force C:\trial-out | Out-Null
           trial\target\release\trial.exe run --allow-administrator --out C:\trial-out\table-administrator.md `
-            --git (Get-Command git.exe).Source --node (Get-Command node.exe).Source
+            --git (Get-Command git.exe).Source --node (Get-Command node.exe).Source --addon trial\target\release\pipefix.dll
           exit $LASTEXITCODE
 
       - name: Show the table

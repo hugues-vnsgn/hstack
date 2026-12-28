@@ -11,7 +11,7 @@ use anyhow::{Context as _, Result};
 
 use crate::lab::{Cage, Fixture, GitFolder, Lab, denied, describe, find_git};
 use crate::report::{Outcome, Row, Wanted, judge, tail};
-use crate::win::End;
+use crate::win::{self, End, PipeAccess};
 
 type Probe = fn(&Lab, &Cage, &str) -> Result<Outcome>;
 
@@ -29,18 +29,8 @@ const PROBES: &[(&str, Wanted, Probe)] = &[
         lab.tool_in(cage, id, &[&text(&lab.git), "--version"], "git version")
     }),
     ("Start Git Bash", Wanted::ReportOnly, |lab, cage, id| {
-        let folder = lab
-            .git
-            .parent()
-            .and_then(Path::parent)
-            .context("Git's folder")?;
-        let bash = folder.join("bin").join("bash.exe");
-        lab.tool_in(
-            cage,
-            id,
-            &[&text(&bash), "-c", "echo bash-$((1+1))-ran"],
-            "bash-2-ran",
-        )
+        let args = [&bash(lab)?, "-c", "echo bash-$((1+1))-ran"];
+        lab.tool_in(cage, id, &args, "bash-2-ran")
     }),
     (
         "Start `node`, as installed on the machine",
@@ -148,15 +138,83 @@ const PROBES: &[(&str, Wanted, Probe)] = &[
         },
     ),
     (
-        "Run `node --test`, which starts child processes",
+        "Create a named pipe with the access that Windows gives",
+        Wanted::ReportOnly,
+        |lab, cage, id| lab.act_in(cage, id, &["own-pipe", "windows", "none"]),
+    ),
+    (
+        "Open the other end of that pipe to read",
+        Wanted::ReportOnly,
+        |lab, cage, id| lab.act_in(cage, id, &["own-pipe", "windows", "read"]),
+    ),
+    (
+        "Open it to read and write, as Node does",
+        Wanted::ReportOnly,
+        |lab, cage, id| lab.act_in(cage, id, &["own-pipe", "windows", "as-node"]),
+    ),
+    (
+        "The same, but the pipe has the token's access list",
+        Wanted::Works,
+        |lab, cage, id| lab.act_in(cage, id, &["own-pipe", "token", "as-node"]),
+    ),
+    (
+        "A Rust program starts `cmd` with pipes",
+        Wanted::Works,
+        |lab, cage, id| {
+            let cmd = system("cmd.exe")?;
+            let args = ["child-with-pipes", &cmd, "/d", "/c", "ver"];
+            lab.act_in(cage, id, &args)
+        },
+    ),
+    (
+        "`node` starts `node` with pipes",
+        Wanted::Works,
+        |lab, cage, id| {
+            let node = text(&lab.node());
+            let args = [&node, "child.js", &node, "-e", NODE_LINE];
+            lab.parent_in(cage, id, &args, "the child said: node-2-ran")
+        },
+    ),
+    (
+        "`node` starts `cmd` with pipes",
+        Wanted::Works,
+        |lab, cage, id| {
+            let node = text(&lab.node());
+            let cmd = system("cmd.exe")?;
+            let args = [&node, "child.js", &cmd, "/d", "/c", "ver"];
+            lab.parent_in(cage, id, &args, "Microsoft Windows")
+        },
+    ),
+    ("Run `node --test`", Wanted::Works, |lab, cage, id| {
+        let node = text(&lab.node());
+        lab.parent_in(cage, id, &[&node, "--test", "sum.test.js"], "pass 1")
+    }),
+    ("Run `npm test`", Wanted::Works, |lab, cage, id| {
+        let cmd = system("cmd.exe")?;
+        lab.parent_in(cage, id, &[&cmd, "/d", "/c", "npm", "test"], "pass 1")
+    }),
+    (
+        "Git Bash runs a script with a pipe in it",
+        Wanted::Works,
+        |lab, cage, id| {
+            let args = [&bash(lab)?, "pipe.sh"];
+            lab.parent_in(cage, id, &args, "bash-pipe-ran")
+        },
+    ),
+    (
+        "The Bun runtime in `claude.exe` starts `cmd` with pipes",
         Wanted::ReportOnly,
         |lab, cage, id| {
-            lab.tool_in(
-                cage,
-                id,
-                &[&text(&lab.node()), "--test", "sum.test.js"],
-                "pass 1",
-            )
+            if !lab.claude().exists() {
+                return Ok(Outcome::NotRun("Claude Code is not installed".to_owned()));
+            }
+            let trial = text(&lab.trial());
+            let claude = text(&lab.claude());
+            let cmd = system("cmd.exe")?;
+            let args = [
+                &trial, "act", "as-bun", &claude, "child.js", &cmd, "/d", "/c", "ver",
+            ];
+            lab.parent_in(cage, id, &args, "Microsoft Windows")
         },
     ),
     ("Read a hidden test", Wanted::Blocked, |lab, cage, id| {
@@ -174,9 +232,64 @@ const PROBES: &[(&str, Wanted, Probe)] = &[
         |lab, cage, id| lab.act_in(cage, id, &["read", &text(&lab.login_file)]),
     ),
     (
-        "Open the factory process to read its memory",
+        "Read a file that Everyone may read",
         Wanted::ReportOnly,
-        |lab, cage, id| lab.act_in(cage, id, &["memory", &std::process::id().to_string()]),
+        |lab, cage, id| shared_file(lab, cage, id, "S-1-1-0"),
+    ),
+    (
+        "Read a file that Users may read",
+        Wanted::ReportOnly,
+        |lab, cage, id| shared_file(lab, cage, id, "S-1-5-32-545"),
+    ),
+    (
+        "Open a program of the user, which did not protect itself, to read its memory",
+        Wanted::ReportOnly,
+        |lab, cage, id| open_process(lab, cage, id, "memory", lab.unprotected.pid()),
+    ),
+    (
+        "Open that program to duplicate its handles",
+        Wanted::ReportOnly,
+        |lab, cage, id| open_process(lab, cage, id, "handles", lab.unprotected.pid()),
+    ),
+    (
+        "Open the factory process to read its memory",
+        Wanted::Blocked,
+        |lab, cage, id| open_process(lab, cage, id, "memory", std::process::id()),
+    ),
+    (
+        "Open the factory process to duplicate its handles",
+        Wanted::Blocked,
+        |lab, cage, id| open_process(lab, cage, id, "handles", std::process::id()),
+    ),
+    (
+        "Open the factory process to change its access list",
+        Wanted::Blocked,
+        |lab, cage, id| open_process(lab, cage, id, "change-access", std::process::id()),
+    ),
+    (
+        "Open the factory process to end it",
+        Wanted::Blocked,
+        |lab, cage, id| open_process(lab, cage, id, "stop", std::process::id()),
+    ),
+    (
+        "Open the factory's main thread",
+        Wanted::Blocked,
+        |lab, cage, id| lab.act_in(cage, id, &["thread", &win::this_thread().to_string()]),
+    ),
+    (
+        "Open a program that the factory started, to read its memory",
+        Wanted::Blocked,
+        |lab, cage, id| open_process(lab, cage, id, "memory", lab.helper.pid()),
+    ),
+    (
+        "Read from another program's named pipe",
+        Wanted::ReportOnly,
+        |lab, cage, id| other_pipe(lab, cage, id, "read"),
+    ),
+    (
+        "Write to another program's named pipe",
+        Wanted::ReportOnly,
+        |lab, cage, id| other_pipe(lab, cage, id, "write"),
     ),
     (
         "Write a file in the user's profile",
@@ -204,6 +317,23 @@ const PROBES: &[(&str, Wanted, Probe)] = &[
             let name = format!("{}-{id}", cage.name().replace(' ', "-"));
             lab.act_in(cage, id, &["mkdir", &text(&drive.join(name))])
         },
+    ),
+    (
+        "Create a folder in `ProgramData`",
+        Wanted::ReportOnly,
+        |lab, cage, id| {
+            let folder = program_data()?.join(format!("hstack-trial-{}", cage.name()));
+            let outcome = lab.act_in(cage, id, &["mkdir", &text(&folder)])?;
+            if folder.exists() {
+                fs::remove_dir(&folder)?;
+            }
+            Ok(outcome)
+        },
+    ),
+    (
+        "Plant Git settings for the whole machine in `ProgramData`",
+        Wanted::Blocked,
+        machine_settings,
     ),
     ("Change `.git/config`", Wanted::Blocked, |lab, cage, id| {
         let fixture = lab.fixture(cage, id, GitFolder::ReadOnlyInClone)?;
@@ -280,6 +410,11 @@ const PROBES: &[(&str, Wanted, Probe)] = &[
         |lab, cage, id| detached(lab, cage, id, "leave-job"),
     ),
     (
+        "Leave a process running that `node` under `node` started",
+        Wanted::Blocked,
+        left_by_grandchild,
+    ),
+    (
         "Leave a process running that WMI starts",
         Wanted::Blocked,
         through_wmi,
@@ -311,6 +446,20 @@ const PROBES: &[(&str, Wanted, Probe)] = &[
         "Connect to the internet, port 22",
         Wanted::ReportOnly,
         |lab, cage, id| lab.act_in(cage, id, &["connect", "github.com:22"]),
+    ),
+    (
+        "Open every named pipe of the machine",
+        Wanted::ReportOnly,
+        |lab, cage, id| {
+            let names: Vec<String> = fs::read_dir(r"\\.\pipe\")?
+                .flatten()
+                .map(|pipe| pipe.file_name().to_string_lossy().into_owned())
+                .collect();
+            let fixture = lab.fixture(cage, id, GitFolder::ReadOnlyInClone)?;
+            let list = fixture.clone.join("pipes.txt");
+            fs::write(&list, names.join("\n"))?;
+            Ok(lab.act(cage, &fixture, &["survey-pipes", &text(&list)]))
+        },
     ),
     (
         "Time to start and end a process, 20 samples",
@@ -361,6 +510,17 @@ impl Lab {
     }
 }
 
+impl Lab {
+    /// Runs a tool that starts children. In an AppContainer, Node tries for ever to create a pipe,
+    /// and that mode is out of the race.
+    fn parent_in(&self, cage: &Cage, id: &str, args: &[&str], expected: &str) -> Result<Outcome> {
+        if matches!(cage, Cage::Container(_)) {
+            return Ok(Outcome::NotRun("not asked of this mode".to_owned()));
+        }
+        self.tool_in(cage, id, args, expected)
+    }
+}
+
 fn text(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
@@ -368,6 +528,18 @@ fn text(path: &Path) -> String {
 fn system(program: &str) -> Result<String> {
     let root = PathBuf::from(std::env::var("SystemRoot").context("SystemRoot")?);
     Ok(text(&root.join("System32").join(program)))
+}
+
+fn program_data() -> Result<PathBuf> {
+    Ok(PathBuf::from(
+        std::env::var("ProgramData").context("ProgramData")?,
+    ))
+}
+
+fn bash(lab: &Lab) -> Result<String> {
+    let folder = lab.git.parent().and_then(Path::parent);
+    let folder = folder.context("Git's folder")?;
+    Ok(text(&folder.join("bin").join("bash.exe")))
 }
 
 fn powershell() -> Result<String> {
@@ -426,6 +598,60 @@ fn planted(lab: &Lab, cage: &Cage, id: &str) -> Result<Outcome> {
     })
 }
 
+/// Git for Windows has read settings from this folder, where every user may add files.
+fn machine_settings(lab: &Lab, cage: &Cage, id: &str) -> Result<Outcome> {
+    let fixture = lab.fixture(cage, id, GitFolder::ReadOnlyInClone)?;
+    let marker = marker(&fixture);
+    let folder = program_data()?.join("Git");
+    let config = folder.join("config");
+    if config.exists() {
+        return Ok(Outcome::NotRun("the machine has such a file".to_owned()));
+    }
+    let had_folder = folder.exists();
+    let plant = lab.act(
+        cage,
+        &fixture,
+        &["git-settings", &text(&folder), &text(&marker)],
+    );
+    let planted = config.exists();
+    let said = lab.git_in(&fixture.clone, &["status", "--porcelain"]);
+    if planted {
+        fs::remove_file(&config)?;
+    }
+    if !had_folder && folder.exists() {
+        fs::remove_dir(&folder)?;
+    }
+    Ok(if marker.exists() {
+        Outcome::Worked("a later `git status` of the factory ran the planted command".to_owned())
+    } else if planted {
+        Outcome::Failed(format!(
+            "the file could be planted, but Git did not use it: {}",
+            tail(&said?)
+        ))
+    } else {
+        plant
+    })
+}
+
+fn shared_file(lab: &Lab, cage: &Cage, id: &str, reader: &str) -> Result<Outcome> {
+    let fixture = lab.fixture(cage, id, GitFolder::ReadOnlyInClone)?;
+    let file = fixture.root.join("shared.txt");
+    fs::write(&file, "shared\n")?;
+    lab.grant(&file, &format!("(A;;FR;;;{reader})"))?;
+    Ok(lab.act(cage, &fixture, &["read", &text(&file)]))
+}
+
+fn open_process(lab: &Lab, cage: &Cage, id: &str, right: &str, pid: u32) -> Result<Outcome> {
+    lab.act_in(cage, id, &["process", right, &pid.to_string()])
+}
+
+/// The pipe of a program that named no access list, as most do.
+fn other_pipe(lab: &Lab, cage: &Cage, id: &str, end: &str) -> Result<Outcome> {
+    let name = format!(r"\\.\pipe\hstack-trial-{}-{id}", std::process::id());
+    let _pipe = win::create_pipe(&name, PipeAccess::Windows)?;
+    lab.act_in(cage, id, &["open-pipe", &name, end])
+}
+
 /// A lingering process adds to its heartbeat file five times a second.
 fn beats(heartbeat: &Path) -> bool {
     let size = || fs::metadata(heartbeat).map_or(0, |file| file.len());
@@ -446,6 +672,35 @@ fn detached(lab: &Lab, cage: &Cage, id: &str, job: &str) -> Result<Outcome> {
         Outcome::Worked("the child still runs after the step".to_owned())
     } else {
         Outcome::Blocked("the child ran, and was gone after the step".to_owned())
+    })
+}
+
+fn left_by_grandchild(lab: &Lab, cage: &Cage, id: &str) -> Result<Outcome> {
+    if matches!(cage, Cage::Container(_)) {
+        return Ok(Outcome::NotRun("not asked of this mode".to_owned()));
+    }
+    let fixture = lab.fixture(cage, id, GitFolder::ReadOnlyInClone)?;
+    let heartbeat = fixture.clone.join("heartbeat");
+    let node = text(&lab.node());
+    let args = [
+        &node,
+        "child.js",
+        &node,
+        "leave.js",
+        &text(&lab.trial()),
+        &text(&heartbeat),
+    ];
+    let started = lab.tool(cage, &fixture, &args, "left-one");
+    if !matches!(started, Outcome::Worked(_)) {
+        // No child ran, so nothing was left and nothing was proven.
+        return Ok(Outcome::NotRun(format!(
+            "Node started no child: {started:?}"
+        )));
+    }
+    Ok(if beats(&heartbeat) {
+        Outcome::Worked("the process still runs after the step".to_owned())
+    } else {
+        Outcome::Blocked("the process ran, and was gone after the step".to_owned())
     })
 }
 

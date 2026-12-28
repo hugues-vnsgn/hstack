@@ -1,11 +1,11 @@
 # Runs on a GitHub machine, where the job itself is an administrator. It makes a standard user and
 # runs the trial as that user, because the question is what works without admin rights.
-param([Parameter(Mandatory)][string]$Trial, [Parameter(Mandatory)][string]$Out)
+param([Parameter(Mandatory)][string]$Trial, [Parameter(Mandatory)][string]$Addon, [Parameter(Mandatory)][string]$Out)
 $ErrorActionPreference = 'Stop'
 
 $in = 'C:\trial-in'
 New-Item -ItemType Directory -Force $in, $Out | Out-Null
-Copy-Item $Trial, "$PSScriptRoot\user.ps1" $in
+Copy-Item $Trial, $Addon, "$PSScriptRoot\user.ps1" $in
 
 $name = 'hstack-trial'
 $password = ConvertTo-SecureString ('aA1!' + [guid]::NewGuid()) -AsPlainText -Force

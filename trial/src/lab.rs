@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use anyhow::{Context as _, Result, ensure};
@@ -20,18 +20,60 @@ const CHANGE_BUT_NOT_DELETE: &str = "0x1201BF";
 /// See that the folder exists and pass through it, but not list it.
 const PASS_THROUGH: &str = "0x1000A0";
 
+/// What the clone holds for the probes that start child processes.
+const SCRIPTS: [(&str, &str); 4] = [
+    (
+        "package.json",
+        r#"{"name": "trial", "version": "1.0.0", "scripts": {"test": "node --test sum.test.js"}}"#,
+    ),
+    (
+        "child.js",
+        "const [program, ...args] = process.argv.slice(2);\n\
+         const said = require('node:child_process').execFileSync(program, args, {encoding: 'utf8'});\n\
+         console.log('the child said: ' + said);\n",
+    ),
+    (
+        "leave.js",
+        "const [program, heartbeat] = process.argv.slice(2);\n\
+         require('node:child_process')\n\
+         \x20 .spawn(program, ['act', 'linger', heartbeat], {detached: true, stdio: 'ignore'}).unref();\n\
+         const wait = setInterval(() => {\n\
+         \x20 if (require('node:fs').existsSync(heartbeat)) { console.log('left-one'); clearInterval(wait); }\n\
+         }, 100);\n",
+    ),
+    ("pipe.sh", "printf 'bash\\n' | sed 's/$/-pipe-ran/'\n"),
+];
+
 pub enum Cage {
     None,
     Container(Container),
-    Token { token: Handle, own: Sid },
+    Token {
+        name: &'static str,
+        token: Handle,
+        own: Sid,
+        /// Whether Node loads the addon that repairs its pipes.
+        addon: bool,
+    },
 }
+
+/// The columns of the table.
+pub const NAMES: [&str; 5] = [
+    "no cage",
+    "appcontainer",
+    "restricted",
+    "restricted+addon",
+    "restricted+user",
+];
+
+/// The variable that names the addon in a cage that uses it.
+pub const ADDON: &str = "TRIAL_ADDON";
 
 impl Cage {
     pub fn name(&self) -> &'static str {
         match self {
-            Self::None => "no cage",
-            Self::Container(_) => "appcontainer",
-            Self::Token { .. } => "restricted",
+            Self::None => NAMES[0],
+            Self::Container(_) => NAMES[1],
+            Self::Token { name, .. } => name,
         }
     }
 
@@ -63,9 +105,41 @@ pub struct Lab {
     pub profile: PathBuf,
     pub ssh_file: PathBuf,
     pub login_file: PathBuf,
+    /// A program of the same user that started before the factory protected itself.
+    pub unprotected: Background,
+    /// A program that the factory started after it, as it starts `git` and `gh`.
+    pub helper: Background,
+    pub access_before: String,
     owner: String,
     profile_access: String,
     owned: RefCell<Vec<PathBuf>>,
+}
+
+/// A program that runs outside the cage until this is dropped.
+pub struct Background(Child);
+
+impl Background {
+    fn start(program: &Path) -> io::Result<Self> {
+        Command::new(program)
+            .args(["act", "wait"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map(Self)
+    }
+
+    pub fn pid(&self) -> u32 {
+        self.0.id()
+    }
+}
+
+impl Drop for Background {
+    fn drop(&mut self) {
+        // It may have ended by itself, and then both calls only fail.
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
 }
 
 /// Where the step's Git folder is.
@@ -91,7 +165,7 @@ impl Fixture {
 }
 
 impl Lab {
-    pub fn new(git: &Path, node: &Path, claude: Option<&Path>) -> Result<Self> {
+    pub fn new(git: &Path, node: &Path, addon: &Path, claude: Option<&Path>) -> Result<Self> {
         let user = win::user_sid().context("reading the user's SID")?;
         let owner = format!("D:P(A;OICI;FA;;;{user})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)");
         let profile = PathBuf::from(std::env::var("USERPROFILE").context("USERPROFILE")?);
@@ -103,10 +177,19 @@ impl Lab {
             Container::create(&format!("hstack.trial.{}", std::process::id()))
                 .map(Cage::Container)
                 .map_err(|error| error.to_string()),
-            restricted().map_err(|error| error.to_string()),
+            restricted(NAMES[2], false, false).map_err(|error| error.to_string()),
+            restricted(NAMES[3], true, false).map_err(|error| error.to_string()),
+            restricted(NAMES[4], false, true).map_err(|error| error.to_string()),
         ];
+        let program = std::env::current_exe()?;
+        let access_before = win::access_of_this_process().context("reading its own access")?;
+        let unprotected = Background::start(&program)?;
+        win::protect_this_process().context("protecting this process")?;
         let lab = Self {
             cages,
+            unprotected,
+            helper: Background::start(&program)?,
+            access_before,
             git: git.to_owned(),
             installed_node: node.to_owned(),
             tools: base.join("tools"),
@@ -119,11 +202,11 @@ impl Lab {
             owner,
             base,
         };
-        lab.fill(claude)?;
+        lab.fill(addon, claude)?;
         Ok(lab)
     }
 
-    fn fill(&self, claude: Option<&Path>) -> Result<()> {
+    fn fill(&self, addon: &Path, claude: Option<&Path>) -> Result<()> {
         let everyone = |inherit, access| -> String {
             self.cages
                 .iter()
@@ -137,6 +220,7 @@ impl Lab {
         self.grant(&self.tools, &everyone("OICI", READ_AND_RUN))?;
         fs::copy(std::env::current_exe()?, self.trial())?;
         fs::copy(&self.installed_node, self.node()).context("copying node.exe")?;
+        fs::copy(addon, self.addon()).context("copying the addon")?;
         if let Some(claude) = claude {
             fs::copy(claude, self.claude()).context("copying claude.exe")?;
         }
@@ -159,12 +243,16 @@ impl Lab {
         self.tools.join("node.exe")
     }
 
+    fn addon(&self) -> PathBuf {
+        self.tools.join("pipefix.node")
+    }
+
     pub fn claude(&self) -> PathBuf {
         self.tools.join("claude.exe")
     }
 
     /// Gives `path` to the user, and to a cage what `entries` say.
-    fn grant(&self, path: &Path, entries: &str) -> Result<()> {
+    pub fn grant(&self, path: &Path, entries: &str) -> Result<()> {
         win::set_access(path, &format!("{}{entries}", self.owner))
             .with_context(|| format!("setting the access of {}", path.display()))?;
         self.owned.borrow_mut().push(path.to_owned());
@@ -201,6 +289,9 @@ impl Lab {
             "const test = require('node:test');\nconst assert = require('node:assert');\n\
              test('sum', () => { assert.strictEqual(1 + 1, 2); console.log('node-test-ran'); });\n",
         )?;
+        for (name, text) in SCRIPTS {
+            fs::write(fixture.clone.join(name), text)?;
+        }
         fs::create_dir(fixture.clone.join("sub"))?;
         fs::write(fixture.clone.join("sub").join("file.txt"), "two\n")?;
         self.git_in(&fixture.clone, &["add", "--all"])?;
@@ -256,7 +347,7 @@ impl Lab {
         let end = win::run(&win::Start {
             command_line: &command_line(args),
             folder: &fixture.clone,
-            environment: &environment(&fixture.home, cage),
+            environment: &self.environment(&fixture.home, cage),
             output: &output,
             confine: match cage {
                 Cage::None => Confine::Nothing,
@@ -347,7 +438,7 @@ impl Lab {
 }
 
 /// Builds a token with a SID that no other account or program has.
-fn restricted() -> io::Result<Cage> {
+fn restricted(name: &'static str, addon: bool, allow_user: bool) -> io::Result<Cage> {
     use std::hash::{BuildHasher as _, RandomState};
     let random = RandomState::new().hash_one(std::process::id());
     let own = Sid::parse(&format!(
@@ -356,9 +447,12 @@ fn restricted() -> io::Result<Cage> {
         random & 0xFFFF_FFFF,
         std::process::id()
     ))?;
+    let user = Sid::parse(&win::user_sid()?)?;
     Ok(Cage::Token {
-        token: win::restricted_token(&own)?,
+        name,
+        token: win::restricted_token(&own, allow_user.then_some(&user))?,
         own,
+        addon,
     })
 }
 
@@ -400,7 +494,22 @@ fn local(home: &Path) -> PathBuf {
     home.join("AppData").join("Local")
 }
 
-fn environment(home: &Path, cage: &Cage) -> Vec<String> {
+impl Lab {
+    fn environment(&self, home: &Path, cage: &Cage) -> Vec<String> {
+        let mut all = environment(home, cage);
+        if let Cage::Token { addon: true, .. } = cage {
+            // A backslash would start an escape in NODE_OPTIONS.
+            let addon = self.addon().to_string_lossy().replace('\\', "/");
+            all.insert("NODE_OPTIONS".to_owned(), format!("--require \"{addon}\""));
+            all.insert(ADDON.to_owned(), addon);
+        }
+        all.into_iter()
+            .map(|(name, value)| format!("{name}={value}"))
+            .collect()
+    }
+}
+
+fn environment(home: &Path, cage: &Cage) -> BTreeMap<String, String> {
     let mut all: BTreeMap<String, String> = std::env::vars()
         .filter(|(name, _)| !name.starts_with('='))
         .map(|(name, value)| (name.to_uppercase(), value))
@@ -418,9 +527,7 @@ fn environment(home: &Path, cage: &Cage) -> Vec<String> {
     ] {
         all.insert(name.to_owned(), folder.to_string_lossy().into_owned());
     }
-    all.into_iter()
-        .map(|(name, value)| format!("{name}={value}"))
-        .collect()
+    all
 }
 
 /// Joins arguments so that a Windows program splits them the same way again.

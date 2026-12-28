@@ -12,7 +12,7 @@ use std::process::ExitCode;
 
 use anyhow::{Context as _, Result, bail, ensure};
 
-const USAGE: &str = "trial run --git FILE --node FILE [--claude FILE] --out FILE [--allow-administrator]\n\
+const USAGE: &str = "trial run --git FILE --node FILE --addon FILE [--claude FILE] --out FILE [--allow-administrator]\n\
                      trial act ACTION...";
 
 fn main() -> ExitCode {
@@ -37,6 +37,7 @@ fn main() -> ExitCode {
 struct Options {
     git: Option<PathBuf>,
     node: Option<PathBuf>,
+    addon: Option<PathBuf>,
     claude: Option<PathBuf>,
     out: Option<PathBuf>,
     allow_administrator: bool,
@@ -50,6 +51,7 @@ fn parse(args: &[String]) -> Result<Options> {
         match name.as_str() {
             "--git" => options.git = Some(file()?),
             "--node" => options.node = Some(file()?),
+            "--addon" => options.addon = Some(file()?),
             "--claude" => options.claude = Some(file()?),
             "--out" => options.out = Some(file()?),
             "--allow-administrator" => options.allow_administrator = true,
@@ -63,6 +65,7 @@ fn run(args: &[String]) -> Result<()> {
     let options = parse(args)?;
     let git = options.git.context(USAGE)?;
     let node = options.node.context(USAGE)?;
+    let addon = options.addon.context(USAGE)?;
     let out = options.out.context(USAGE)?;
     let administrator = win::is_administrator()?;
     ensure!(
@@ -70,9 +73,9 @@ fn run(args: &[String]) -> Result<()> {
         "this user is an administrator, so the result would not answer the question"
     );
 
-    let lab = lab::Lab::new(&git, &node, options.claude.as_deref())?;
-    let facts = facts(administrator, &git, &node);
-    let cages: Vec<&str> = ["no cage", "appcontainer", "restricted"].to_vec();
+    let lab = lab::Lab::new(&git, &node, &addon, options.claude.as_deref())?;
+    let facts = facts(&lab, administrator);
+    let cages = lab::NAMES;
     let result = probes::run(&lab, |rows| {
         fs::write(&out, report::render(&facts, &cages, rows, &[])).context("writing the table")
     });
@@ -84,7 +87,7 @@ fn run(args: &[String]) -> Result<()> {
     Ok(())
 }
 
-fn facts(administrator: bool, git: &Path, node: &Path) -> Vec<String> {
+fn facts(lab: &lab::Lab, administrator: bool) -> Vec<String> {
     let mut facts = vec![
         format!("Processor: {}", std::env::consts::ARCH),
         if administrator {
@@ -93,13 +96,23 @@ fn facts(administrator: bool, git: &Path, node: &Path) -> Vec<String> {
             "This ran as a standard user, not an administrator.".to_owned()
         },
         format!("Desktop: `{}`", win::desktop()),
+        format!(
+            "Access of this process at its start: `{}`",
+            lab.access_before
+        ),
+        format!(
+            "Access of this process afterwards: `{}`",
+            win::access_of_this_process().unwrap_or_else(|error| error.to_string())
+        ),
     ];
     for path in [
         Path::new(r"C:\"),
         Path::new(r"C:\Users"),
         Path::new(r"\\.\NUL"),
-        git,
-        node,
+        &lab.git,
+        &lab.installed_node,
+        &lab.hidden.join("secret.txt"),
+        &lab.ssh_file,
     ] {
         facts.push(match win::access_of(path) {
             Ok(access) => format!("Access of `{}`: `{access}`", path.display()),

@@ -10,6 +10,12 @@ description = "Throwaway test of what the factory can protect on Windows without
 name = "trial"
 path = "src/main.rs"
 
+# The Node addon. The trial copies it to `pipefix.node`.
+[lib]
+name = "pipefix"
+path = "src/pipefix.rs"
+crate-type = ["cdylib"]
+
 [dependencies]
 anyhow = "1"
 
@@ -21,8 +27,14 @@ features = [
     "Win32_Security_Authorization",
     "Win32_Security_Isolation",
     "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_Debug",
     "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Pipes",
     "Win32_System_StationsAndDesktops",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
     "Win32_System_Threading",
 ]
 

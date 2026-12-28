@@ -28,23 +28,28 @@ use windows_sys::Win32::Security::{
     TOKEN_ADJUST_DEFAULT, TOKEN_ASSIGN_PRIMARY, TOKEN_DEFAULT_DACL, TOKEN_DUPLICATE, TOKEN_GROUPS,
     TOKEN_INFORMATION_CLASS, TOKEN_QUERY, TOKEN_USER, TokenDefaultDacl, TokenLogonSid, TokenUser,
 };
+use windows_sys::Win32::Security::{InitializeSecurityDescriptor, SECURITY_DESCRIPTOR};
 use windows_sys::Win32::Storage::FileSystem::{
-    CREATE_ALWAYS, CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_SHARE_DELETE, FILE_SHARE_READ,
-    FILE_SHARE_WRITE, OPEN_EXISTING, READ_CONTROL, WRITE_DAC,
+    CREATE_ALWAYS, CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_FIRST_PIPE_INSTANCE,
+    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING, PIPE_ACCESS_DUPLEX,
+    READ_CONTROL, WRITE_DAC,
 };
 use windows_sys::Win32::System::JobObjects::{
     CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
     JobObjectExtendedLimitInformation, SetInformationJobObject, TerminateJobObject,
 };
+use windows_sys::Win32::System::Pipes::{CreateNamedPipeW, PIPE_TYPE_BYTE};
+use windows_sys::Win32::System::SystemServices::SECURITY_DESCRIPTOR_REVISION;
 use windows_sys::Win32::System::Threading::{
     CREATE_BREAKAWAY_FROM_JOB, CREATE_NEW_PROCESS_GROUP, CREATE_UNICODE_ENVIRONMENT,
     CreateProcessAsUserW, CreateProcessW, DETACHED_PROCESS, DeleteProcThreadAttributeList,
-    EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess, GetExitCodeProcess, GetStartupInfoW,
-    InitializeProcThreadAttributeList, OpenProcess, OpenProcessToken,
-    PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROC_THREAD_ATTRIBUTE_JOB_LIST,
-    PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES, PROCESS_INFORMATION, PROCESS_QUERY_INFORMATION,
-    PROCESS_VM_READ, STARTF_USESTDHANDLES, STARTUPINFOEXW, STARTUPINFOW, TerminateProcess,
-    UpdateProcThreadAttribute, WaitForSingleObject,
+    EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess, GetCurrentThread, GetCurrentThreadId,
+    GetExitCodeProcess, GetStartupInfoW, InitializeProcThreadAttributeList, OpenProcess,
+    OpenProcessToken, OpenThread, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+    PROC_THREAD_ATTRIBUTE_JOB_LIST, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,
+    PROCESS_DUP_HANDLE, PROCESS_INFORMATION, PROCESS_QUERY_INFORMATION, PROCESS_TERMINATE,
+    PROCESS_VM_READ, STARTF_USESTDHANDLES, STARTUPINFOEXW, STARTUPINFOW, THREAD_GET_CONTEXT,
+    TerminateProcess, UpdateProcThreadAttribute, WaitForSingleObject,
 };
 
 const SE_GROUP_ENABLED: u32 = 4;
@@ -231,12 +236,21 @@ pub fn set_access_here(path: &Path, sddl: &str) -> io::Result<()> {
 
 /// The access list of a file, a folder or a device, as SDDL.
 pub fn access_of(path: &Path) -> io::Result<String> {
-    let handle = open_for_access(path, READ_CONTROL)?;
+    access_of_object(open_for_access(path, READ_CONTROL)?.0)
+}
+
+/// The access list of this program's own process, as SDDL.
+pub fn access_of_this_process() -> io::Result<String> {
+    // SAFETY: the pseudo handle of this process is always valid.
+    access_of_object(unsafe { GetCurrentProcess() })
+}
+
+fn access_of_object(object: HANDLE) -> io::Result<String> {
     let mut needed = 0;
     // SAFETY: a null buffer of size zero only asks for the size.
     unsafe {
         GetKernelObjectSecurity(
-            handle.0,
+            object,
             DACL_SECURITY_INFORMATION,
             null_mut(),
             0,
@@ -247,7 +261,7 @@ pub fn access_of(path: &Path) -> io::Result<String> {
     // SAFETY: the buffer holds `needed` bytes and is aligned for a descriptor.
     check(unsafe {
         GetKernelObjectSecurity(
-            handle.0,
+            object,
             DACL_SECURITY_INFORMATION,
             buffer.as_mut_ptr().cast(),
             needed,
@@ -311,7 +325,7 @@ pub fn user_sid() -> io::Result<String> {
     sid_text(user.User.Sid)
 }
 
-fn logon_sid() -> io::Result<String> {
+pub fn logon_sid() -> io::Result<String> {
     let buffer = token_information(&own_token()?, TokenLogonSid)?;
     // SAFETY: Windows filled the buffer with a TOKEN_GROUPS, and it is aligned for one.
     let groups = unsafe { &*buffer.as_ptr().cast::<TOKEN_GROUPS>() };
@@ -330,8 +344,8 @@ pub fn is_administrator() -> io::Result<bool> {
 }
 
 /// A copy of this program's token that passes an access check only where `own`, or one of the
-/// groups that every Windows program needs, is allowed as well.
-pub fn restricted_token(own: &Sid) -> io::Result<Handle> {
+/// groups that every Windows program needs, is allowed as well. `extra` widens it.
+pub fn restricted_token(own: &Sid, extra: Option<&Sid>) -> io::Result<Handle> {
     let groups = [
         logon_sid()?,              // the window station, which PowerShell needs to start
         "S-1-1-0".to_owned(),      // Everyone, for devices such as NUL
@@ -345,6 +359,7 @@ pub fn restricted_token(own: &Sid) -> io::Result<Handle> {
     let restricting: Vec<_> = groups
         .iter()
         .chain([own])
+        .chain(extra)
         .map(|sid| SID_AND_ATTRIBUTES {
             Sid: sid.raw(),
             Attributes: 0,
@@ -361,7 +376,7 @@ pub fn restricted_token(own: &Sid) -> io::Result<Handle> {
             null(),
             0,
             null(),
-            u32::try_from(restricting.len()).expect("five groups"),
+            u32::try_from(restricting.len()).expect("six groups at most"),
             restricting.as_ptr(),
             &raw mut raw,
         )
@@ -374,7 +389,13 @@ pub fn restricted_token(own: &Sid) -> io::Result<Handle> {
         user_sid()?,
         own.text
     );
-    let descriptor = Descriptor::parse(&access)?;
+    set_default_access(&token, &access)?;
+    Ok(token)
+}
+
+/// Sets the access list that new processes, threads and unnamed pipes of `token` get.
+fn set_default_access(token: &Handle, sddl: &str) -> io::Result<()> {
+    let descriptor = Descriptor::parse(sddl)?;
     let default = TOKEN_DEFAULT_DACL {
         DefaultDacl: descriptor.dacl()?,
     };
@@ -386,8 +407,25 @@ pub fn restricted_token(own: &Sid) -> io::Result<Handle> {
             (&raw const default).cast(),
             size_of_u32::<TOKEN_DEFAULT_DACL>(),
         )
-    })?;
-    Ok(token)
+    })
+}
+
+/// Takes this process, its current thread, and every program that it starts from now on away from
+/// a caged program. Windows lets the whole logon session read a process, and a cage needs the
+/// logon SID. Afterwards only the user and the system may open them, which a cage does not pass.
+pub fn protect_this_process() -> io::Result<()> {
+    let user = user_sid()?;
+    set_default_access(&own_token()?, &format!("D:(A;;GA;;;{user})(A;;GA;;;SY)"))?;
+    // 0x1FFFFF is every right on a process, and on a thread.
+    let descriptor = Descriptor::parse(&format!("D:P(A;;0x1FFFFF;;;{user})(A;;0x1FFFFF;;;SY)"))?;
+    // SAFETY: the pseudo handles of this process and thread are always valid.
+    for object in unsafe { [GetCurrentProcess(), GetCurrentThread()] } {
+        // SAFETY: the handle has every right, and the descriptor is valid.
+        check(unsafe {
+            SetKernelObjectSecurity(object, DACL_SECURITY_INFORMATION, descriptor.0.0)
+        })?;
+    }
+    Ok(())
 }
 
 /// An AppContainer that may use the internet and holds no other capability.
@@ -702,11 +740,89 @@ pub fn start_detached(command_line: &str, leave_job: bool) -> io::Result<()> {
     Ok(())
 }
 
-/// Asks for the right to read another process's memory. It reads nothing.
-pub fn may_read_memory(pid: u32) -> io::Result<()> {
+/// Asks for one right on another process, and does nothing with it.
+pub fn may_open_process(pid: u32, right: &str) -> io::Result<()> {
+    let access = match right {
+        "memory" => PROCESS_QUERY_INFORMATION | PROCESS_VM_READ,
+        "handles" => PROCESS_DUP_HANDLE,
+        "change-access" => WRITE_DAC,
+        "stop" => PROCESS_TERMINATE,
+        _ => return Err(io::Error::other(format!("unknown right {right}"))),
+    };
     // SAFETY: the call takes no pointer.
-    let raw = unsafe { OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, 0, pid) };
-    Handle::new(raw).map(drop)
+    Handle::new(unsafe { OpenProcess(access, 0, pid) }).map(drop)
+}
+
+pub fn this_thread() -> u32 {
+    // SAFETY: the call takes nothing and cannot fail.
+    unsafe { GetCurrentThreadId() }
+}
+
+/// Asks for the right to read a thread's registers. It reads nothing.
+pub fn may_open_thread(thread: u32) -> io::Result<()> {
+    // SAFETY: the call takes no pointer.
+    Handle::new(unsafe { OpenThread(THREAD_GET_CONTEXT, 0, thread) }).map(drop)
+}
+
+/// Whose access list a new named pipe gets.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum PipeAccess {
+    /// The fixed list that Windows uses when the program names none.
+    Windows,
+    /// The default list of the program's token.
+    Token,
+}
+
+/// Creates a named pipe with one instance, and does not wait for a client.
+pub fn create_pipe(name: &str, access: PipeAccess) -> io::Result<Handle> {
+    let mut descriptor = SECURITY_DESCRIPTOR::default();
+    // SAFETY: the call fills a struct of its own type. It holds no access list afterwards, which
+    // tells Windows to use the token's.
+    check(unsafe {
+        InitializeSecurityDescriptor((&raw mut descriptor).cast(), SECURITY_DESCRIPTOR_REVISION)
+    })?;
+    let security = SECURITY_ATTRIBUTES {
+        nLength: size_of_u32::<SECURITY_ATTRIBUTES>(),
+        lpSecurityDescriptor: (&raw mut descriptor).cast(),
+        bInheritHandle: 0,
+    };
+    // SAFETY: the name ends with a zero, and the descriptor lives until the call returns.
+    Handle::new(unsafe {
+        CreateNamedPipeW(
+            wide(name).as_ptr(),
+            PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE | WRITE_DAC,
+            PIPE_TYPE_BYTE,
+            1,
+            4096,
+            4096,
+            0,
+            match access {
+                PipeAccess::Windows => null(),
+                PipeAccess::Token => &raw const security,
+            },
+        )
+    })
+}
+
+pub fn access_of_pipe(pipe: &Handle) -> io::Result<String> {
+    access_of_object(pipe.0)
+}
+
+/// Opens the other end of a named pipe with the rights that Node asks for.
+pub fn open_pipe_as_node(name: &str) -> io::Result<()> {
+    // SAFETY: the name ends with a zero, and the optional pointers are null.
+    Handle::new(unsafe {
+        CreateFileW(
+            wide(name).as_ptr(),
+            GENERIC_READ | GENERIC_WRITE | WRITE_DAC,
+            0,
+            null(),
+            OPEN_EXISTING,
+            0,
+            null_mut(),
+        )
+    })
+    .map(drop)
 }
 
 /// The window station and desktop that this program was given. Empty means "not told".

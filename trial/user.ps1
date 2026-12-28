@@ -9,7 +9,7 @@ if (-not $install.WaitForExit(4 * 60 * 1000)) {
     taskkill /pid $install.Id /t /f
 }
 
-$arguments = 'run', '--git', $Git, '--node', $Node, '--out', "$Out\table.md"
+$arguments = 'run', '--git', $Git, '--node', $Node, '--addon', "$PSScriptRoot\pipefix.dll", '--out', "$Out\table.md"
 $claude = "$env:USERPROFILE\.local\bin\claude.exe"
 if (Test-Path $claude) {
     $arguments += '--claude', $claude
