@@ -528,90 +528,108 @@ fn name_status() {
     parity_area("name_status");
 }
 
+/// The answers come from a Mac, where `A` and `a` name one file. Two cases have both names.
+fn tells_case_apart() -> bool {
+    let folder = tempfile::tempdir().expect("a folder");
+    std::fs::write(folder.path().join("a"), "").expect("a file");
+    !folder.path().join("A").exists()
+}
+
 #[test]
 fn failed_test_files() {
-    parity_area_with(
-        "failed_test_files",
-        &[],
-        &[
-            (
-                "edge-gradle-report-5",
-                json!({"ok": ["core/build/test-results/test/TEST-a.xml"]}),
-            ),
-            (
-                "edge-gradle-report-9",
-                json!({"ok": ["core/build/test-results/test/TEST-a.xml"]}),
-            ),
-        ],
-    );
+    let reports = |names: &[&str]| {
+        let paths = names.iter();
+        let paths = paths.map(|name| format!("core/build/test-results/test/TEST-{name}.xml"));
+        json!({"ok": paths.collect::<Vec<_>>()})
+    };
+    let mut overrides = vec![
+        ("edge-gradle-report-5", reports(&["a"])),
+        ("edge-gradle-report-9", reports(&["a"])),
+    ];
+    if tells_case_apart() {
+        overrides.push(("edge-gradle-order", reports(&["B", "_", "a", "b"])));
+    }
+    parity_area_with("failed_test_files", &[], &overrides);
 }
 
 #[test]
 fn diff_gate() {
-    parity_area_with(
-        "diff_gate",
-        &[],
-        &[
-            (
-                "a-protected-file-name-that-is-not-utf8-blocks-the-diff-gate",
-                json!({"ok": {
-                    "passed": false,
-                    "changed_files": [
-                        {"$bytes": "Y29uZmlnL3Jhd/8udHh0"},
-                        "src/app.txt",
-                    ],
-                    "violations": [{
-                        "path": "config/raw\u{fffd}.txt",
-                        "status": "D",
-                        "rule": "protected_path",
-                        "detail": "path is protected",
-                    }],
-                }}),
-            ),
-            (
-                "edge-name-not-utf8",
-                json!({"ok": {
-                    "passed": false,
-                    "changed_files": [
-                        {"$bytes": "c3JjL/8udHM="},
-                        {"$bytes": "dGVzdHMv/y50cw=="},
-                    ],
-                    "violations": [{
-                        "path": "tests/\u{fffd}.ts",
-                        "status": "A",
-                        "rule": "protected_path",
-                        "detail": "path is protected",
-                    }],
-                }}),
-            ),
-            (
-                "edge-package-json-nan",
-                json!({"ok": {
-                    "passed": false,
-                    "changed_files": ["package.json"],
-                    "violations": [{
-                        "path": "package.json",
-                        "status": "M",
-                        "rule": "protected_package_json_key",
-                        "detail": "head blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
-                    }],
-                }}),
-            ),
-            (
-                "edge-package-json-equal-values-7",
-                json!({"ok": {
-                    "passed": false,
-                    "changed_files": ["package.json"],
-                    "violations": [{
-                        "path": "package.json",
-                        "status": "M",
-                        "rule": "protected_package_json_key",
-                        "detail": "base blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
-                    }],
-                }}),
-            ),
-        ],
-    );
+    let mut overrides = vec![
+        (
+            "a-protected-file-name-that-is-not-utf8-blocks-the-diff-gate",
+            json!({"ok": {
+                "passed": false,
+                "changed_files": [
+                    {"$bytes": "Y29uZmlnL3Jhd/8udHh0"},
+                    "src/app.txt",
+                ],
+                "violations": [{
+                    "path": "config/raw\u{fffd}.txt",
+                    "status": "D",
+                    "rule": "protected_path",
+                    "detail": "path is protected",
+                }],
+            }}),
+        ),
+        (
+            "edge-name-not-utf8",
+            json!({"ok": {
+                "passed": false,
+                "changed_files": [
+                    {"$bytes": "c3JjL/8udHM="},
+                    {"$bytes": "dGVzdHMv/y50cw=="},
+                ],
+                "violations": [{
+                    "path": "tests/\u{fffd}.ts",
+                    "status": "A",
+                    "rule": "protected_path",
+                    "detail": "path is protected",
+                }],
+            }}),
+        ),
+        (
+            "edge-package-json-nan",
+            json!({"ok": {
+                "passed": false,
+                "changed_files": ["package.json"],
+                "violations": [{
+                    "path": "package.json",
+                    "status": "M",
+                    "rule": "protected_package_json_key",
+                    "detail": "head blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
+                }],
+            }}),
+        ),
+        (
+            "edge-package-json-equal-values-7",
+            json!({"ok": {
+                "passed": false,
+                "changed_files": ["package.json"],
+                "violations": [{
+                    "path": "package.json",
+                    "status": "M",
+                    "rule": "protected_package_json_key",
+                    "detail": "base blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
+                }],
+            }}),
+        ),
+    ];
+    if tells_case_apart() {
+        overrides.push((
+            "edge-lockfile-in-another-case",
+            json!({"ok": {
+                "passed": false,
+                "changed_files": ["Package-Lock.json"],
+                "violations": [{
+                    "path": "Package-Lock.json",
+                    "status": "A",
+                    "rule": "lockfile",
+                    "detail": "lockfile changes always fail DIFF_GATE",
+                }],
+            }}),
+        ));
+    }
+    parity_area_with("diff_gate", &[], &overrides);
 }
 
 #[test]
