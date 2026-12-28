@@ -91,7 +91,7 @@ fn working_run(world: &mut World) -> Result<()> {
 fn dead_run(world: &mut World) -> Result<()> {
     world.claude(json!({"builder-1": {"hold": true}}))?;
     let spec = world.write_spec(&Spec::default())?;
-    let held = world.kill_in_step(&["run", &spec])?;
+    let held = world.kill_in_step_after_beat(&["run", &spec])?;
     let run = world.newest_run()?;
     world.expect(0, &["status", "--json"])?;
     // The worker still runs, and its last sign of life is old.

@@ -116,7 +116,7 @@ fn killed_after_a_quota_stop(world: &mut World) -> Result<()> {
     let dead = json!({"src/app.txt": "hell\n", "src/dead.txt": "dead\n"});
     world.claude(json!({"builder-1": quota(half), "builder-2": {"edits": dead, "hold": true}}))?;
     let run = world.run_to("BLOCKED_BUILDER_QUOTA")?;
-    let held = world.kill_in_step(&["resume", &run.id])?;
+    let held = world.kill_in_step_after_beat(&["resume", &run.id])?;
     world.then(0, "resume", &run, "VERIFIED")?;
     held.check_stopped()
 }

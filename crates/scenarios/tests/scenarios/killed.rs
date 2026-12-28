@@ -237,12 +237,13 @@ fn beside_a_working_run(world: &mut World) -> Result<()> {
         ("lint", "resume"),
         ("review", "close"),
     ] {
-        if step == "review" {
+        let killed = if step == "review" {
             world.agy(json!({"verifier-1": {"hold": true}}))?;
+            world.kill_in_step_after_beat(&["run", &spec])?
         } else {
             world.arm(step)?;
-        }
-        let killed = world.kill_in_step(&["run", &spec])?;
+            world.kill_in_step(&["run", &spec])?
+        };
         if step != "review" {
             world.disarm(step)?;
         }
@@ -305,7 +306,7 @@ fn killed_in_worker(world: &mut World, state: &str) -> Result<()> {
     world.write_config()?;
     let spec = world.write_spec(&Spec::default())?;
     for (verb, after) in [("resume", "VERIFIED"), ("close", "ABORTED")] {
-        let held = world.kill_in_step(&["run", &spec])?;
+        let held = world.kill_in_step_after_beat(&["run", &spec])?;
         let run = world.newest_run()?;
         ensure!(
             run.state == state,
@@ -397,6 +398,7 @@ fn by_a_signal(world: &mut World) -> Result<()> {
     world.claude(json!({"builder-1": {"hold": true}}))?;
     let mut started = world.start(&["run", &spec])?;
     let held = world.wait_held(&mut started)?;
+    world.wait_for_beat(&held, &mut started)?;
     started.signal(TERMINATE)?;
     world.finish(started)?;
     held.check_stopped()?;
@@ -406,6 +408,7 @@ fn by_a_signal(world: &mut World) -> Result<()> {
     // Ctrl-C. A program may end with a code or by the signal itself.
     let mut started = world.start(&["run", &spec])?;
     let held = world.wait_held(&mut started)?;
+    world.wait_for_beat(&held, &mut started)?;
     started.signal(INTERRUPT)?;
     let done = started.finish()?;
     ensure!(done.exit != 0, "Ctrl-C ended a run with exit 0");
