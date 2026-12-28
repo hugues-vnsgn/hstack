@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use tempfile::{TempDir, tempdir};
 
 use super::*;
-use crate::os::testing::{ask_python, make_link};
+use crate::os::testing::{Recorded, ask_python, make_link, portable, with_names};
 
 #[path = "../../../tests/support/mod.rs"]
 mod support;
@@ -32,8 +32,11 @@ struct Layout {
 impl Layout {
     fn new() -> Self {
         let folder = tempdir().unwrap();
+        let real = resolve(folder.path());
+        fs::create_dir(real.join("real")).unwrap();
+        make_link(Path::new("real"), &real.join("link"));
         let layout = Self {
-            root: folder.path().to_owned(),
+            root: real.join("link"),
             _folder: folder,
         };
         for folder in [
@@ -131,20 +134,59 @@ for case in json.load(open(json.loads(sys.argv[1]))):
 print(json.dumps(answers))";
 
 /// Compares with 0.3.1. Gives how many cases both wrote a profile for, and how many both refused.
-fn compare(cases: Vec<(Value, Value)>) -> (usize, usize) {
-    let folder = tempdir().unwrap();
-    let file = folder.path().join("cases.json");
+fn compare(test: &str, layout: &Layout, cases: Vec<(Value, Value)>) -> (usize, usize) {
     let (questions, answers): (Vec<Value>, Vec<Value>) = cases.into_iter().unzip();
-    fs::write(&file, json!(questions).to_string()).unwrap();
-    let expected = ask_python(WRITE_WITH_PYTHON, &json!(file));
-    let expected = expected.as_array().unwrap();
-    assert_eq!(expected.len(), answers.len());
-    for ((question, answer), expected) in questions.iter().zip(&answers).zip(expected) {
-        assert_eq!(answer, expected, "{question}");
-    }
+    let ask = || {
+        let folder = tempdir().unwrap();
+        let file = folder.path().join("cases.json");
+        fs::write(&file, json!(questions).to_string()).unwrap();
+        by_line(layout, &ask_python(WRITE_WITH_PYTHON, &json!(file)))
+    };
+    let shown = by_line(layout, &json!(answers));
+    Recorded::of(&format!("profiles/{test}")).check(test, &shown, ask);
     let written = answers.iter().filter(|answer| answer["text"].is_string());
     let written = written.count();
     (written, answers.len() - written)
+}
+
+/// Each line of the profiles once, and for each profile the numbers of its lines. A refusal has
+/// one line.
+fn by_line(layout: &Layout, answers: &Value) -> Value {
+    let real = resolve(&layout.root);
+    let user_tmp = user_temporary_folder().unwrap();
+    let names = [
+        (&real, "$ROOT/real"),
+        (&layout.root, "$ROOT/link"),
+        (&user_tmp, "$USER_TMP"),
+    ];
+    let names = names.map(|(from, to)| (from.to_str().unwrap(), to));
+    let mut lines: Vec<String> = Vec::new();
+    let mut number_of = |line: &str| {
+        let known = lines.iter().position(|known| known == line);
+        known.unwrap_or_else(|| {
+            lines.push(line.to_owned());
+            lines.len() - 1
+        })
+    };
+    let mut profiles = Vec::new();
+    for answer in answers.as_array().unwrap() {
+        let shown = |text: &Value| {
+            let text = portable(text.as_str().unwrap(), &[&real, &user_tmp]);
+            with_names(&json!(text), &names)
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let numbers: Vec<usize> = match answer.get("error") {
+            Some(error) => vec![number_of(&format!("refused: {}", shown(error)))],
+            None => shown(&answer["text"])
+                .split('\n')
+                .map(&mut number_of)
+                .collect(),
+        };
+        profiles.push(numbers);
+    }
+    json!({"lines": lines, "profiles": profiles})
 }
 
 fn ask_worker(cage: &WorkerCage) -> (Value, Value) {
@@ -235,7 +277,7 @@ fn a_worker_profile_equals_that_of_python() {
             }
         }
     }
-    assert_eq!(compare(cases), (384, 0));
+    assert_eq!(compare("worker", &layout, cases), (384, 0));
 }
 
 #[test]
@@ -293,7 +335,7 @@ fn a_worker_cage_is_refused_as_in_python() {
         }
         add(&|cage| cage.programs.clear());
     }
-    assert_eq!(compare(cases), (0, 98));
+    assert_eq!(compare("worker_refused", &layout, cases), (0, 98));
 }
 
 #[test]
@@ -325,7 +367,7 @@ fn a_check_profile_equals_that_of_python() {
         cage.hidden_home = layout.at("owner link");
         cases.push(ask_check(&cage, Some(user_tmp)));
     }
-    assert_eq!(compare(cases), (64 + 1 + 8, 0));
+    assert_eq!(compare("check", &layout, cases), (64 + 1 + 8, 0));
 }
 
 #[test]
@@ -358,23 +400,10 @@ fn a_check_cage_is_refused_as_in_python() {
         add(&|_| (), &holds_home);
     }
     add(&|_| (), &layout.at("owner/T"));
-    assert_eq!(compare(cases), (0, 33));
+    assert_eq!(compare("check_refused", &layout, cases), (0, 33));
 }
 
-/// The text without what differs on each computer: where the layout lies, and the user's number.
-fn portable(profile: &str, root: &Path) -> String {
-    let mut text = profile.to_owned();
-    for folder in above(root).filter_map(Path::to_str) {
-        if !SYSTEM_METADATA.contains(&folder) {
-            text = text.replace(&format!(" (literal \"{folder}\")"), "");
-        }
-    }
-    let user = format!("messages/{}\"", getuid().as_raw());
-    text.replace(root.to_str().unwrap(), "{root}")
-        .replace(&user, "messages/{user}\"")
-}
-
-/// Both profiles as text to read. Without the Python program, this is what keeps them as they are.
+/// Both profiles as text to read.
 #[test]
 fn the_profiles_are_these() {
     let mut layout = Layout::new();
@@ -393,7 +422,11 @@ fn the_profiles_are_these() {
         include_str!("profiles/check.sb"),
     ];
     for (profile, expected) in profiles.into_iter().zip(expected) {
-        assert_eq!(portable(&profile.unwrap(), &layout.root), expected);
+        let text = portable(&profile.unwrap(), &[&layout.root]);
+        assert_eq!(
+            text.replace(layout.root.to_str().unwrap(), "{root}"),
+            expected
+        );
     }
 }
 

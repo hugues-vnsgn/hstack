@@ -246,7 +246,9 @@ mod tests {
     use std::time::Instant;
 
     use super::*;
-    use crate::os::testing::{another_hstack, ask_python, make_link, set_mode, write_program};
+    use crate::os::testing::{
+        Recorded, another_hstack, ask_python, make_link, set_mode, write_program,
+    };
     use crate::types::{
         AttemptRole, BudgetsConfig, DriverName, DriversConfig, EffortLevel, Ended, HstackHome,
         RunId, SandboxAllow, TIER1_ENV_KEYS, TrustedAuthors, WorkerConfig,
@@ -854,14 +856,15 @@ print(json.dumps({"passed": r.passed, "changed_files": list(r.changed_files), "v
         head: CommitId,
         home: &HstackHome,
         repo: &RepoConfig,
-        verification: &VerificationConfig,
-        setup: &SetupConfig,
+        name: &str,
     ) {
+        let (verification, setup) = gate_configuration();
+        let (verification, setup) = (&verification, &setup);
         let mirror = mirror_for(work, home, repo);
         let rust =
             run_diff_gate(&mirror, &base, &head, verification, setup, &[]).expect("the Rust gate");
-        let python = python_gate(mirror.path(), &base, &head, verification, setup);
-        assert_eq!(gate_value(&rust), python);
+        let ask = || python_gate(mirror.path(), &base, &head, verification, setup);
+        Recorded::of(&format!("diff_gate/{name}")).check(name, &gate_value(&rust), ask);
     }
 
     #[test]
@@ -975,8 +978,7 @@ print(json.dumps({"passed": r.passed, "changed_files": list(r.changed_files), "v
         let base = commit_staged(&work, "base", true);
         set_mode(&file, 0o755);
         let head = commit_staged(&work, "mode", true);
-        let (verification, setup) = gate_configuration();
-        compare_with_python(&work, base, head, &home, &repo, &verification, &setup);
+        compare_with_python(&work, base, head, &home, &repo, "file_mode");
     }
 
     #[test]
@@ -995,8 +997,7 @@ print(json.dumps({"passed": r.passed, "changed_files": list(r.changed_files), "v
         std::fs::remove_file(&link).expect("the old file");
         make_link(Path::new("../src/a.ts"), &link);
         let head = commit_staged(&work, "link", true);
-        let (verification, setup) = gate_configuration();
-        compare_with_python(&work, base, head, &home, &repo, &verification, &setup);
+        compare_with_python(&work, base, head, &home, &repo, "file_to_link");
     }
 
     #[test]
@@ -1032,7 +1033,6 @@ print(json.dumps({"passed": r.passed, "changed_files": list(r.changed_files), "v
             ],
         );
         let head = commit_staged(&work, "submodule", false);
-        let (verification, setup) = gate_configuration();
-        compare_with_python(&work, base, head, &home, &repo, &verification, &setup);
+        compare_with_python(&work, base, head, &home, &repo, "submodule");
     }
 }

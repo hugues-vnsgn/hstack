@@ -1,11 +1,12 @@
 //! The same request to 0.3.1 and to this crate. Everything that the tool gets, everything that
 //! stays on the disk and the answer must be equal.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::slice;
 
 use super::*;
-use crate::os::testing::{ask_python, mode_of, write_program};
+use crate::os::testing::{ask_python, mode_of, portable, write_program};
+use crate::os::user;
 
 const RUN_WITH_PYTHON: &str = "import json, sys
 from dataclasses import asdict
@@ -115,7 +116,33 @@ fn run_here(rig: &Rig, task: &Task) -> Value {
     json!({"said": said, "beats": beats, "records": records})
 }
 
-/// Runs the task twice in the same folders, first with Python. Gives what both said and left.
+/// What a worker left, as it is on each computer. A long text shows only its hash.
+fn left(rig: &Rig, evidence: &Evidence) -> Value {
+    let shown = evidence.iter().map(|(name, text)| {
+        let text = if name == "attempt/worker.sb" {
+            portable(text, &[&rig.root, stand_in()])
+        } else if name.ends_with(".env") {
+            // The name of the user is another one elsewhere, and macOS adds a variable.
+            let own = format!("USER={}", user::name().unwrap());
+            let words = text.split('\0').filter(|word| !word.starts_with("__CF"));
+            let words = words.map(|word| if *word == own { "USER=$USER" } else { word });
+            words.collect::<Vec<_>>().join("\0")
+        } else {
+            text.clone()
+        };
+        let text = rig.plain(&json!(text));
+        let length = text.as_str().unwrap().chars().count();
+        if length > 5_000 {
+            let hash = Sha256::digest(text.as_str().unwrap());
+            let hash: String = hash.iter().map(|byte| format!("{byte:02x}")).collect();
+            return (name.clone(), json!({"$sha256": hash, "characters": length}));
+        }
+        (name.clone(), text)
+    });
+    Value::Object(shown.collect())
+}
+
+/// Runs the task and compares what it said and left with 0.3.1. Gives both.
 pub(super) fn compare(rig: &Rig, prepare: &dyn Fn(&Rig), task: &Task) -> (Value, Evidence) {
     let run = |run: &dyn Fn() -> Value| {
         rig.reset();
@@ -123,22 +150,23 @@ pub(super) fn compare(rig: &Rig, prepare: &dyn Fn(&Rig), task: &Task) -> (Value,
         let heard = run();
         (said(rig, heard), without_chance(collect(rig)))
     };
-    let (expected, mut expected_evidence) = run(&|| {
-        let heard = ask_python(RUN_WITH_PYTHON, &json!(task));
-        serde_json::from_str(&without_path_class(&heard.to_string())).unwrap()
-    });
-    if let Some(result) = expected_evidence.get_mut("attempt/result.json") {
-        *result = without_path_class(result);
-    }
-    let (said, evidence) = run(&|| run_here(rig, task));
+    let shown = |(said, evidence): &(Value, Evidence)| json!({"heard": rig.plain(said), "left": left(rig, evidence)});
+    let ask = || {
+        let (expected, mut evidence) = run(&|| {
+            let heard = ask_python(RUN_WITH_PYTHON, &json!(task));
+            serde_json::from_str(&without_path_class(&heard.to_string())).unwrap()
+        });
+        if let Some(result) = evidence.get_mut("attempt/result.json") {
+            *result = without_path_class(result);
+        }
+        shown(&(expected, evidence))
+    };
+    let recorded = rig.recorded.as_ref().expect("the rig has answers");
+    let asked = recorded.is_new.then(ask);
+    let found = run(&|| run_here(rig, task));
     let about = format!("{} {} {:.60}", task.driver, task.role, task.brief);
-    assert_eq!(said, expected, "{about}");
-    let names: BTreeSet<&String> = evidence.keys().chain(expected_evidence.keys()).collect();
-    for name in names {
-        let (here, there) = (evidence.get(name), expected_evidence.get(name));
-        assert_eq!(here, there, "{about}: {name}");
-    }
-    (said, evidence)
+    recorded.check(&about, &shown(&found), || asked.unwrap());
+    found
 }
 
 fn files(evidence: &Evidence) -> Vec<&str> {
@@ -173,7 +201,7 @@ fn claude_gets_the_same_and_leaves_the_same() {
     if !has_cage() {
         return;
     }
-    let rig = Rig::new();
+    let rig = Rig::recorded("claude_gets_the_same_and_leaves_the_same");
     let crates = rig.at("crates/axum 0.8.1 é");
     fs::create_dir_all(&crates).unwrap();
     let says = |fields: Value| {
@@ -265,7 +293,7 @@ fn agy_gets_the_same_and_leaves_the_same() {
     if !has_cage() {
         return;
     }
-    let rig = Rig::new();
+    let rig = Rig::recorded("agy_gets_the_same_and_leaves_the_same");
     let build_events = json!({"event": "result", "conversation_id": "conv-b1",
         "result": {"status": "SUCCESS", "num_turns": 4, "denied_actions": []}});
     let builds = |rig: &Rig| rig.stage("run.stdout", &build_events.to_string());
@@ -339,7 +367,7 @@ fn every_start_of_a_tool_is_in_its_cage() {
     if !has_cage() {
         return;
     }
-    let rig = Rig::new();
+    let rig = Rig::recorded("every_start_of_a_tool_is_in_its_cage");
     let at = |name: &str| rig.at(name).display().to_string();
     let reads = [
         "clone/a.txt",
@@ -386,7 +414,7 @@ fn the_quota_decides_whether_agy_starts() {
     if !has_cage() {
         return;
     }
-    let rig = Rig::new();
+    let rig = Rig::recorded("the_quota_decides_whether_agy_starts");
     let tasks = [
         (rig.builder(DriverName::Agy), usage(1.0, 0.0), "claude-5h"),
         (
@@ -425,7 +453,7 @@ fn what_a_tool_says_is_kept_without_secrets() {
     if !has_cage() {
         return;
     }
-    let rig = Rig::new();
+    let rig = Rig::recorded("what_a_tool_says_is_kept_without_secrets");
     let nested = json!({"api_key": "my_secret_123"}).to_string();
     let answer = claude_result(json!({"result": format!("used {SECRET} {nested}"),
         "session_id": format!("s {SECRET}")}));
@@ -466,7 +494,7 @@ fn a_brief_that_agy_cannot_take_starts_nothing() {
     if !has_cage() {
         return;
     }
-    let rig = Rig::new();
+    let rig = Rig::recorded("a_brief_that_agy_cannot_take_starts_nothing");
     let answers = |rig: &Rig| rig.stage("run.stdout", &agy_result(&pass()));
     let too_long = "é".repeat(64_001);
     let (nul, command) = ("diff\0binary".to_owned(), " \n/review this".to_owned());
@@ -522,7 +550,7 @@ fn a_worker_that_cannot_start_is_a_failed_attempt() {
     if !has_cage() {
         return;
     }
-    let rig = Rig::new();
+    let rig = Rig::recorded("a_worker_that_cannot_start_is_a_failed_attempt");
     let answers = |rig: &Rig| {
         rig.stage("run.stdout", &agy_result(&pass()));
     };
@@ -574,7 +602,7 @@ fn a_worker_that_cannot_start_is_a_failed_attempt() {
 
 #[test]
 fn a_request_that_nobody_can_meet_is_refused_before_anything_starts() {
-    let rig = Rig::new();
+    let rig = Rig::recorded("a_request_that_nobody_can_meet_is_refused_before_anything_starts");
     let claude = rig.builder(DriverName::Claude);
     let agy = rig.verifier(DriverName::Agy);
     let with_model = |task: &Task, model: &str| Task {
@@ -619,9 +647,18 @@ fn a_request_that_nobody_can_meet_is_refused_before_anything_starts() {
         assert!(!rig.has_started("usage") && !rig.has_started("run"));
         assert!(!rig.at("attempt/result.json").exists());
     }
-    // The least that Python takes.
-    if has_cage() {
-        let (said, _) = compare(&rig, &|_| (), &with_budget(0.005_1));
-        assert_eq!(said["said"]["result"]["status"], "failed");
+}
+
+#[test]
+fn half_a_cent_is_the_least_budget() {
+    if !has_cage() {
+        return;
     }
+    let rig = Rig::recorded("half_a_cent_is_the_least_budget");
+    let task = Task {
+        max_budget_usd: 0.005_1,
+        ..rig.builder(DriverName::Claude)
+    };
+    let (said, _) = compare(&rig, &|_| (), &task);
+    assert_eq!(said["said"]["result"]["status"], "failed");
 }

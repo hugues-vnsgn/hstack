@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use crate::config::parse_work_item_spec;
 use crate::engine::EngineError;
 use crate::engine::run::history;
-use crate::os::testing::ask_python;
+use crate::os::testing::{Recorded, ask_python};
 use crate::types::{
     CommitId, Detail, EventKind, EventRecord, HoldoutPin, RunId, RunRecord, RunState, Timestamp,
     Vendor, WorkItemSpec,
@@ -326,6 +326,20 @@ fn answer(events: &[EventRecord], run: &RunRecord, lists: &[[Vec<String>; 2]]) -
     })
 }
 
+/// Each answer once, and for each case the number of its answer.
+fn distinct(answers: &[Value]) -> Value {
+    let mut known: Vec<&Value> = Vec::new();
+    let mut number_of = |answer| {
+        let number = known.iter().position(|known| *known == answer);
+        number.unwrap_or_else(|| {
+            known.push(answer);
+            known.len() - 1
+        })
+    };
+    let cases: Vec<usize> = answers.iter().map(&mut number_of).collect();
+    json!({"answers": known, "cases": cases})
+}
+
 #[test]
 fn the_state_from_the_events_is_that_of_0_3_1() {
     let texts = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect();
@@ -339,31 +353,32 @@ fn the_state_from_the_events_is_that_of_0_3_1() {
     .map(|(needed, configured)| [texts(needed), texts(configured)])
     .into();
     let cases = cases();
+    let recorded = Recorded::of("history");
     for verifier in [Vendor::Google, Vendor::Anthropic] {
         let review = run(None, verifier).review();
-        let given: Vec<Value> = cases
+        let ask = || {
+            let given: Vec<Value> = cases
+                .iter()
+                .map(|(events, head)| json!([events, head]))
+                .collect();
+            // One argument would be too long.
+            let folder = tempfile::tempdir().unwrap();
+            let file = folder.path().join("given.json");
+            let given = json!({
+                "run": {"run_id": "run0001", "base_sha": sha('a'), "review": review,
+                    "repo_id": "widgets"},
+                "spec": {"holdouts": SETS, "allowed_failing_base_commands": [["lint"]]},
+                "lists": lists,
+                "cases": given,
+            });
+            std::fs::write(&file, given.to_string()).unwrap();
+            distinct(ask_python(PYTHON, &json!(file)).as_array().unwrap())
+        };
+        let answers: Vec<Value> = cases
             .iter()
-            .map(|(events, head)| json!([events, head]))
+            .map(|(events, head)| answer(events, &run(head.clone(), verifier), &lists))
             .collect();
-        // One argument would be too long.
-        let folder = tempfile::tempdir().unwrap();
-        let file = folder.path().join("given.json");
-        let given = json!({
-            "run": {"run_id": "run0001", "base_sha": sha('a'), "review": review,
-                "repo_id": "widgets"},
-            "spec": {"holdouts": SETS, "allowed_failing_base_commands": [["lint"]]},
-            "lists": lists,
-            "cases": given,
-        });
-        std::fs::write(&file, given.to_string()).unwrap();
-        let expected = ask_python(PYTHON, &json!(file));
-        let expected = expected.as_array().unwrap();
-        assert_eq!(expected.len(), cases.len());
-        for ((events, head), expected) in cases.iter().zip(expected) {
-            let answer = answer(events, &run(head.clone(), verifier), &lists);
-            let events: Vec<_> = events.iter().map(|event| json!(event)).collect();
-            assert_eq!(answer, *expected, "head {head:?}: {events:#?}");
-        }
+        recorded.check(&format!("{verifier}"), &distinct(&answers), ask);
     }
 }
 

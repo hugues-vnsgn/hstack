@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::git::deps::{READY, node_modules_of};
 use crate::git::testing::*;
 use crate::git::{DepsCache, Git, GitError, Mirror, copy_cache_dirs};
-use crate::os::testing::{ask_python, make_link, write_program};
+use crate::os::testing::{Recorded, ask_python, make_link, write_program};
 use crate::types::{Argv, CommitId, EnvTemplates, SetupConfig};
 
 const LIMIT: Duration = Duration::from_secs(60);
@@ -330,7 +330,7 @@ fn the_key_is_that_of_0_3_1() {
     );
     write(&world.upstream(), "empty.lock", "");
     world.push_upstream("build.gradle.kts", "plugins {}\n");
-    let (mirror, base) = world.fetch();
+    let (_, base) = world.fetch();
     let commands = |list: &[&[&str]]| -> Vec<Argv> {
         let words = |words: &&[&str]| {
             words
@@ -374,14 +374,15 @@ fn the_key_is_that_of_0_3_1() {
             ("A".to_owned(), "x".to_owned()),
         ];
     });
+    // The key holds the path of the toolchain, so this one is the same on each computer.
+    world.repo.toolchain_path = system_program("git").parent().unwrap().to_owned();
+    let of_system = Mirror::at(&world.home, &world.repo);
+    let recorded = Recorded::of("deps/keys");
     let mut keys = Vec::new();
     for setup in &setups {
-        let key = mirror.deps_key(&base, setup).unwrap();
-        assert_eq!(
-            json!(key),
-            ask_0_3_1(&world, &base, setup, "key()"),
-            "{setup:?}"
-        );
+        let key = of_system.deps_key(&base, setup).unwrap();
+        let ask = || ask_0_3_1(&world, &base, setup, "key()");
+        recorded.check(&format!("{setup:?}"), &json!(key), ask);
         keys.push(key);
     }
     // The order of the lockfiles does not count, and all else does.
@@ -396,13 +397,7 @@ fn the_key_is_that_of_0_3_1() {
     let mut key_with = |tools: &str| {
         world.repo.toolchain_path = world.root.join(tools);
         let mirror = Mirror::at(&world.home, &world.repo);
-        let key = mirror.deps_key(&base, &plain).unwrap();
-        assert_eq!(
-            json!(key),
-            ask_0_3_1(&world, &base, &plain, "key()"),
-            "{tools}"
-        );
-        key
+        mirror.deps_key(&base, &plain).unwrap()
     };
     let known = key_with("toolchain");
     assert_eq!(key_with("tools-link"), known);
@@ -410,23 +405,30 @@ fn the_key_is_that_of_0_3_1() {
 }
 
 #[test]
-fn both_programs_share_the_entries() {
+fn an_entry_holds_what_0_3_1_puts_there() {
     let world = World::new();
     fake_npm(&world);
     let (mirror, base) = world.fetch();
     let ours = install(&world, &mirror, &base);
-    let get = "ensure_base_deps_cache(mirror, base, setup, tools)";
-    let setup = &world.repo.setup;
-    assert_eq!(ask_0_3_1(&world, &base, setup, get), json!(ours.folder()));
-    assert_eq!(installs(&world).len(), 2);
-    let made_here = files_in(ours.folder());
-
-    fs::remove_dir_all(ours.folder()).unwrap();
-    assert_eq!(ask_0_3_1(&world, &base, setup, get), json!(ours.folder()));
-    assert_eq!(installs(&world).len(), 4);
-    assert_eq!(files_in(ours.folder()), made_here);
-    assert_eq!(install(&world, &mirror, &base), ours);
-    assert_eq!(installs(&world).len(), 4);
+    let entry = || {
+        let key = ours.folder().file_name().unwrap().to_str().unwrap();
+        let files = files_in(ours.folder()).into_iter();
+        let files = files.map(|(path, (kind, content))| {
+            let content = String::from_utf8(content).unwrap();
+            let content = content.replace(key, "$KEY").replace(base.as_str(), "$BASE");
+            json!([path, kind, content])
+        });
+        files.collect()
+    };
+    let found = entry();
+    let ask = || {
+        fs::remove_dir_all(ours.folder()).unwrap();
+        let get = "ensure_base_deps_cache(mirror, base, setup, tools)";
+        let made = ask_0_3_1(&world, &base, &world.repo.setup, get);
+        assert_eq!(made, json!(ours.folder()));
+        entry()
+    };
+    Recorded::of("deps/entry").check("the entry", &found, ask);
 }
 
 // Checkouts.

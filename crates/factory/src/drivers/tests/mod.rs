@@ -22,7 +22,7 @@ use sha2::{Digest, Sha256};
 use tempfile::{TempDir, tempdir};
 
 use super::*;
-use crate::os::testing::{has_cage, make_link};
+use crate::os::testing::{Recorded, has_cage, make_link, with_names};
 use crate::text::json;
 
 const LOGIN: &str = ".gemini/antigravity-cli/antigravity-oauth-token";
@@ -95,6 +95,8 @@ struct Task {
 struct Rig {
     _folder: Option<TempDir>,
     root: PathBuf,
+    /// What [`against_python::compare`] compares with.
+    recorded: Option<Recorded>,
 }
 
 impl Rig {
@@ -104,6 +106,7 @@ impl Rig {
         let rig = Self {
             _folder: Some(folder),
             root,
+            recorded: None,
         };
         fs::create_dir(rig.at("toolchain")).unwrap();
         for name in ["claude", "agy"] {
@@ -113,8 +116,27 @@ impl Rig {
         rig
     }
 
+    /// With the answers of 0.3.1 to the questions of this test.
+    fn recorded(test: &str) -> Self {
+        let recorded = Some(Recorded::of(&format!("drivers/{test}")));
+        Self {
+            recorded,
+            ..Self::new()
+        }
+    }
+
     fn at(&self, name: &str) -> PathBuf {
         self.root.join(name)
+    }
+
+    /// The value as it is on each computer.
+    fn plain(&self, value: &Value) -> Value {
+        let names = [
+            (stand_in(), "$STAND_IN"),
+            (&self.root, "$ROOT"),
+            (Path::new(SECRET), "$SECRET"),
+        ];
+        with_names(value, &names.map(|(from, to)| (from.to_str().unwrap(), to)))
     }
 
     /// Takes away what an earlier worker changed.

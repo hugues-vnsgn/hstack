@@ -856,8 +856,9 @@ mod tests {
 print(json.dumps([json.dumps(value, sort_keys=True, ensure_ascii=False)
     for value in json.loads(sys.argv[1])]))";
         let written = values.as_array().unwrap().iter().map(dump_sorted);
-        let expected = crate::os::testing::ask_python(script, &values);
-        assert_eq!(json!(written.collect::<Vec<_>>()), expected);
+        let ask = || crate::os::testing::ask_python(script, &values);
+        let recorded = crate::os::testing::Recorded::of("sorted_json");
+        recorded.check("the values", &json!(written.collect::<Vec<_>>()), ask);
     }
 
     #[test]

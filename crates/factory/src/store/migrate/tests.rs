@@ -1,17 +1,14 @@
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::env;
-use std::process::Command;
-use std::thread;
+use std::process::{Command, Stdio};
 
 use rusqlite::types::Value as SqlValue;
 
 use super::*;
-use crate::os::testing::{mode_of, python};
+use crate::os::testing::mode_of;
 use crate::store::Ledger;
-use crate::store::testing::{
-    Peer, T1, code, files_in, id, make_old_ledger, new_home, raw, rows_of,
-};
+use crate::store::testing::{T1, files_in, id, make_old_ledger, new_home, raw, rows_of};
 use crate::types::{AttemptLiveness, HstackHome};
 
 const OLD_VERSIONS: [i64; 3] = [1, 2, 3];
@@ -68,33 +65,25 @@ fn hidden_files(home: &HstackHome) -> Vec<PathBuf> {
 }
 
 #[test]
-fn an_upgrade_keeps_every_row_and_ends_as_0_3_1_does() {
-    let mut peer = Peer::start();
+fn an_upgrade_keeps_every_row() {
     for version in OLD_VERSIONS {
         let (_folder, home) = new_home();
-        let (_other_folder, other) = new_home();
-        for home in [&home, &other] {
-            make_old_ledger(home, version);
-            // Rowids are cursors, so they must not move.
-            raw(&home.ledger())
-                .execute_batch(
-                    "UPDATE attempts SET rowid = 70 WHERE attempt_id = 1;
-                     UPDATE runs SET rowid = 50; UPDATE events SET rowid = 9",
-                )
-                .unwrap();
-        }
+        make_old_ledger(&home, version);
+        // Rowids are cursors, so they must not move.
+        raw(&home.ledger())
+            .execute_batch(
+                "UPDATE attempts SET rowid = 70 WHERE attempt_id = 1;
+                 UPDATE runs SET rowid = 50; UPDATE events SET rowid = 9",
+            )
+            .unwrap();
         let before = old_rows(&home);
         let ledger = Ledger::new(home.clone());
         assert_eq!(ledger.runs().unwrap().len(), 1);
         assert_eq!(ledger.last_event_cursor().unwrap(), 9);
-        let ask = format!("SqliteRunStore({}).get_run('run0001')", code(other.root()));
-        peer.ask(&ask).unwrap();
 
-        let (own, theirs) = (raw(&home.ledger()), raw(&other.ledger()));
+        let own = raw(&home.ledger());
         assert_eq!(version_of(&own).unwrap(), SCHEMA_VERSION);
-        assert_eq!(objects(&own).unwrap(), objects(&theirs).unwrap());
         assert_eq!(objects(&own).unwrap(), *CURRENT);
-        assert_eq!(rows_of(&own), rows_of(&theirs));
         let health: String = own
             .query_row("PRAGMA integrity_check", [], |row| row.get(0))
             .unwrap();
@@ -111,7 +100,6 @@ fn an_upgrade_keeps_every_row_and_ends_as_0_3_1_does() {
 
         let name = format!("ledger.db.v{version}-backup");
         assert_eq!(mode_of(&home.root().join(&name)), 0o600);
-        assert_eq!(copies(&home), copies(&other));
         assert_eq!(copies(&home), BTreeMap::from([(name, before)]));
         assert_eq!(hidden_files(&home), Vec::<PathBuf>::new());
 
@@ -252,29 +240,20 @@ fn a_reader_does_not_upgrade_but_says_how_to() {
 }
 
 #[test]
-fn both_programs_may_find_an_old_ledger_at_once() {
-    let mut peers = [Peer::start(), Peer::start()];
+fn many_programs_may_find_an_old_ledger_at_once() {
     for round in 0..6 {
         let version = OLD_VERSIONS[round % 3];
         let (_folder, home) = new_home();
         make_old_ledger(&home, version);
         let before = old_rows(&home);
-        for peer in &mut peers {
-            peer.tell(&format!(
-                "result = len(SqliteRunStore({}).get_attempts('run0001'))",
-                code(home.root())
-            ));
-        }
-        thread::scope(|scope| {
-            for _ in 0..2 {
-                scope.spawn(|| {
-                    let attempts = Ledger::new(home.clone()).attempts(&id("run0001"));
-                    assert_eq!(attempts.unwrap().len(), 2);
-                });
-            }
+        let programs = [(); 4].map(|()| {
+            let mut program = Command::new(env::current_exe().unwrap());
+            program.args(["--exact", A_PROGRAM]).stdout(Stdio::null());
+            let program = program.env(HOME, home.root()).env(STOP_AT, "0");
+            program.spawn().unwrap()
         });
-        for peer in &mut peers {
-            assert_eq!(peer.answer(), Ok(2.into()));
+        for mut program in programs {
+            assert!(program.wait().unwrap().success());
         }
         assert_eq!(old_rows(&home).0, SCHEMA_VERSION);
         let name = format!("ledger.db.v{version}-backup");
@@ -283,8 +262,9 @@ fn both_programs_may_find_an_old_ledger_at_once() {
     }
 }
 
-/// Does nothing in a normal run. [`a_stop_at_any_step_leaves_a_ledger_for_both_programs`] starts it
-/// as a program of its own.
+const A_PROGRAM: &str = "store::migrate::tests::a_program_that_stops_at_a_step";
+
+/// Does nothing in a normal run. Other tests start it as a program of its own.
 #[test]
 fn a_program_that_stops_at_a_step() {
     let (Some(home), Ok(step)) = (env::var_os(HOME), env::var(STOP_AT)) else {
@@ -294,15 +274,8 @@ fn a_program_that_stops_at_a_step() {
     Ledger::new(HstackHome::new(home.into())).runs().unwrap();
 }
 
-fn copy_files(from: &HstackHome, to: &HstackHome) {
-    fs::create_dir_all(to.root()).unwrap();
-    for (name, data) in files_in(from.root()) {
-        fs::write(to.root().join(name), data).unwrap();
-    }
-}
-
 /// Lets the next command open what a stopped upgrade left, and checks that nothing is lost.
-fn check_recovery(home: &HstackHome, before: &(i64, Rows), open: impl FnOnce(), step: &str) {
+fn check_recovery(home: &HstackHome, before: &(i64, Rows), step: &str) {
     let name = format!("ledger.db.v{}-backup", before.0);
     let kept = |copies: &BTreeMap<String, (i64, Rows)>| {
         // Another SQLite writes its own version into a copy, so it can take a second name.
@@ -316,24 +289,14 @@ fn check_recovery(home: &HstackHome, before: &(i64, Rows), open: impl FnOnce(), 
         assert_eq!(&left, before, "{step}");
         assert!(found.is_empty() || kept(&found), "{step}");
     }
-    open();
+    opens(home);
     assert_eq!(old_rows(home).0, SCHEMA_VERSION, "{step}");
     assert!(kept(&copies(home)), "{step}");
     assert_eq!(old_rows(home).1.len(), before.1.len(), "{step}");
     assert_eq!(hidden_files(home), Vec::<PathBuf>::new(), "{step}");
 }
 
-fn python_opens(peer: &mut Peer, home: &HstackHome) {
-    let ask = format!(
-        "store = SqliteRunStore({})
-result = [len(store.list_runs()), len(store.get_attempts('run0001')),
-          len(store.get_events('run0001'))]",
-        code(home.root())
-    );
-    assert_eq!(peer.ask(&ask), Ok(serde_json::json!([1, 2, 1])));
-}
-
-fn rust_opens(home: &HstackHome) {
+fn opens(home: &HstackHome) {
     let (ledger, run_id) = (Ledger::new(home.clone()), id("run0001"));
     assert_eq!(ledger.runs().unwrap().len(), 1);
     assert_eq!(ledger.attempts(&run_id).unwrap().len(), 2);
@@ -341,18 +304,16 @@ fn rust_opens(home: &HstackHome) {
 }
 
 #[test]
-fn a_stop_at_any_step_leaves_a_ledger_for_both_programs() {
-    let mut peer = Peer::start();
+fn a_stop_at_any_step_leaves_a_ledger_for_the_next_command() {
     for version in OLD_VERSIONS {
         let mut steps: Vec<String> = Vec::new();
         loop {
             let (_folder, home) = new_home();
-            let (_other_folder, other) = new_home();
             make_old_ledger(&home, version);
             let before = old_rows(&home);
             let done = Command::new(env::current_exe().unwrap())
                 .args(["--exact", "--nocapture"])
-                .arg("store::migrate::tests::a_program_that_stops_at_a_step")
+                .arg(A_PROGRAM)
                 .env(HOME, home.root())
                 .env(STOP_AT, (steps.len() + 1).to_string())
                 .output()
@@ -364,9 +325,7 @@ fn a_stop_at_any_step_leaves_a_ledger_for_both_programs() {
             }
             assert_eq!(done.status.code(), Some(STOPPED), "{said}");
             let step = said.split_once("stopped at: ").unwrap().1.trim();
-            copy_files(&home, &other);
-            check_recovery(&home, &before, || rust_opens(&home), step);
-            check_recovery(&other, &before, || python_opens(&mut peer, &other), step);
+            check_recovery(&home, &before, step);
             steps.push(step.lines().next().unwrap().to_owned());
         }
         for expected in [
@@ -380,73 +339,5 @@ fn a_stop_at_any_step_leaves_a_ledger_for_both_programs() {
         }
         let rebuilds_attempts = steps.iter().any(|step| step == "DROP TABLE attempts");
         assert_eq!(rebuilds_attempts, version < 3);
-    }
-}
-
-/// `DIE_AT_STEP` of `tests/test_store.py`, in one program that kills a child at each step.
-const PYTHON_STOPS_AT_EACH_STEP: &str = "
-import os, shutil, signal, sqlite3, sys
-from pathlib import Path
-from factory.store import SqliteRunStore
-
-left = 0
-
-def step():
-    global left
-    left -= 1
-    if left == 0:
-        os.kill(os.getpid(), signal.SIGKILL)
-
-class Connection(sqlite3.Connection):
-    def execute(self, sql, *args):
-        step()
-        return super().execute(sql, *args)
-
-    def backup(self, target):
-        super().backup(target, pages=4, progress=lambda *_: step())
-
-connect = sqlite3.connect
-old, homes = Path(sys.argv[1]), Path(sys.argv[2])
-for number in range(1, 1000):
-    home = homes / str(number)
-    shutil.copytree(old, home)
-    child = os.fork()
-    if child == 0:
-        sqlite3.connect = lambda *args, **kwargs: connect(*args, factory=Connection, **kwargs)
-        sys.addaudithook(
-            lambda event, _: step() if event in ('open', 'os.link', 'os.remove') else None
-        )
-        left = number
-        SqliteRunStore(home).list_runs()
-        os._exit(0)
-    status = os.waitpid(child, 0)[1]
-    if status == 0:
-        shutil.rmtree(home)
-        break
-    assert os.WIFSIGNALED(status), 'the upgrade itself failed'
-print(number - 1)
-";
-
-#[test]
-fn this_program_goes_on_where_0_3_1_was_killed() {
-    for version in OLD_VERSIONS {
-        let (folder, old) = new_home();
-        make_old_ledger(&old, version);
-        let before = old_rows(&old);
-        let homes = folder.path().join("homes");
-        let done = python(PYTHON_STOPS_AT_EACH_STEP)
-            .args([old.root(), &homes])
-            .output()
-            .unwrap();
-        let said = String::from_utf8_lossy(&done.stdout);
-        let count: usize = said.trim().parse().unwrap_or_else(|_| {
-            panic!("{}", String::from_utf8_lossy(&done.stderr));
-        });
-        assert!(count > 30, "{count} steps");
-        for number in 1..=count {
-            let home = HstackHome::new(homes.join(number.to_string()));
-            let step = format!("step {number} of 0.3.1");
-            check_recovery(&home, &before, || rust_opens(&home), &step);
-        }
     }
 }

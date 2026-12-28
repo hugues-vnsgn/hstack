@@ -1,7 +1,11 @@
 //! What the tests of other modules need from the system, so that they stay free of its calls.
 
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::Write;
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -10,7 +14,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 pub(crate) use rustix::process::Signal;
-use rustix::process::{Pid, kill_process, kill_process_group, test_kill_process_group};
+use rustix::process::{Pid, getuid, kill_process, kill_process_group, test_kill_process_group};
 use serde_json::Value;
 
 use crate::os::unix::group_id;
@@ -52,6 +56,133 @@ pub(crate) fn ask_python(script: &str, given: &Value) -> Value {
     let complaint = String::from_utf8_lossy(&done.stderr);
     assert!(done.status.success(), "{complaint}");
     serde_json::from_slice(&done.stdout).expect("the script prints JSON")
+}
+
+/// The answers of 0.3.1 to the questions of one test, in their order.
+///
+/// They lie in `tests/recorded`, one on each line. `HSTACK_RECORD=1` asks 0.3.1 again.
+pub(crate) struct Recorded {
+    file: PathBuf,
+    pub(crate) is_new: bool,
+    answers: RefCell<VecDeque<Value>>,
+}
+
+impl Recorded {
+    pub(crate) fn of(name: &str) -> Self {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recorded");
+        let file = folder.join(format!("{name}.jsonl"));
+        let is_new = std::env::var_os("HSTACK_RECORD").is_some();
+        let lines = if is_new {
+            String::new()
+        } else {
+            fs::read_to_string(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()))
+        };
+        let read = |line| serde_json::from_str(line).expect("a line is JSON");
+        let answers = RefCell::new(lines.lines().map(read).collect());
+        Self {
+            file,
+            is_new,
+            answers,
+        }
+    }
+
+    /// The next answer. `ask` gets it from 0.3.1.
+    pub(crate) fn next(&self, ask: impl FnOnce() -> Value) -> Value {
+        if self.is_new {
+            let answer = ask();
+            self.answers.borrow_mut().push_back(answer.clone());
+            return answer;
+        }
+        let next = self.answers.borrow_mut().pop_front();
+        next.unwrap_or_else(|| panic!("no answer is left in {}", self.file.display()))
+    }
+
+    /// Compares `ours` with the next answer.
+    pub(crate) fn check(&self, about: &str, ours: &Value, ask: impl FnOnce() -> Value) {
+        if let Some(difference) = difference(ours, &self.next(ask)) {
+            panic!("{about}: {difference}");
+        }
+    }
+}
+
+impl Drop for Recorded {
+    fn drop(&mut self) {
+        if thread::panicking() {
+            return;
+        }
+        let answers = self.answers.get_mut();
+        if self.is_new {
+            let lines: String = answers.iter().map(|answer| format!("{answer}\n")).collect();
+            fs::write(&self.file, lines).expect("the folder is there");
+        } else {
+            let left = answers.len();
+            assert_eq!(left, 0, "answers left in {}", self.file.display());
+        }
+    }
+}
+
+/// Where two values begin to differ.
+fn difference(ours: &Value, expected: &Value) -> Option<String> {
+    let inside = |at: String, pair: (Option<&Value>, Option<&Value>)| match pair {
+        (Some(ours), Some(expected)) => {
+            difference(ours, expected).map(|found| format!("{at} {found}"))
+        }
+        (ours, expected) => Some(format!("{at}\n    ours {ours:?}\n recorded {expected:?}")),
+    };
+    match (ours, expected) {
+        _ if ours == expected => None,
+        (Value::Object(one), Value::Object(other)) => {
+            let mut names = one.keys().chain(other.keys());
+            names.find_map(|name| inside(name.clone(), (one.get(name), other.get(name))))
+        }
+        (Value::Array(one), Value::Array(other)) => (0..one.len().max(other.len()))
+            .find_map(|at| inside(format!("[{at}]"), (one.get(at), other.get(at)))),
+        _ => Some(format!("\n    ours {ours}\n recorded {expected}")),
+    }
+}
+
+/// The value with a name in the place of each text that differs between two runs or computers.
+pub(crate) fn with_names(value: &Value, names: &[(&str, &str)]) -> Value {
+    let named = |text: &str| {
+        names
+            .iter()
+            .fold(text.to_owned(), |text, (from, to)| text.replace(from, to))
+    };
+    match value {
+        Value::String(text) => named(text).into(),
+        Value::Array(items) => items.iter().map(|item| with_names(item, names)).collect(),
+        Value::Object(fields) => fields
+            .iter()
+            .map(|(name, value)| (named(name), with_names(value, names)))
+            .collect(),
+        other => other.clone(),
+    }
+}
+
+/// A profile without what differs on each computer: the folders above `folders`, and the user's
+/// number.
+pub(crate) fn portable(profile: &str, folders: &[&Path]) -> String {
+    #[cfg(target_os = "macos")]
+    use crate::os::macos::SYSTEM_METADATA;
+    #[cfg(not(target_os = "macos"))]
+    const SYSTEM_METADATA: [&str; 0] = [];
+
+    let mut text = profile.to_owned();
+    let above = folders.iter().flat_map(|folder| folder.ancestors().skip(1));
+    for folder in above.filter_map(Path::to_str) {
+        if !SYSTEM_METADATA.contains(&folder) {
+            text = text.replace(&format!(" (literal \"{folder}\")"), "");
+        }
+    }
+    let user = format!("messages/{}\"", getuid().as_raw());
+    text.replace(&user, "messages/{user}\"")
+}
+
+/// `text` with a byte in the place of each `?` that is no UTF-8.
+pub(crate) fn no_text(text: &str) -> OsString {
+    let odd = |byte| if byte == b'?' { 0xff } else { byte };
+    let bytes: Vec<u8> = text.bytes().map(odd).collect();
+    OsStr::from_bytes(&bytes).to_owned()
 }
 
 /// Starts one test of this program as a process of its own, to stand in for an hStack that someone
@@ -145,7 +276,25 @@ pub(crate) fn mode_of(path: &Path) -> u32 {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+
+    #[test]
+    fn a_difference_names_its_place() {
+        let one = json!({"a": [1, {"b": "x"}], "c": null});
+        assert_eq!(difference(&one, &one.clone()), None);
+        for (other, place) in [
+            (json!({"a": [1, {"b": "y"}], "c": null}), "a [1] b"),
+            (json!({"a": [1], "c": null}), "a [1]"),
+            (json!({"a": [1, {"b": "x"}]}), "c"),
+            (json!({"a": [1, {"b": "x"}], "c": null, "d": 1}), "d"),
+        ] {
+            for found in [difference(&one, &other), difference(&other, &one)] {
+                assert!(found.unwrap().starts_with(place), "{place}");
+            }
+        }
+    }
 
     #[test]
     fn a_test_can_link_and_start_what_it_writes() {

@@ -143,7 +143,7 @@ const SYSTEM_READ: [&str; 7] = [
     "/dev",
     "/opt/homebrew",
 ];
-const SYSTEM_METADATA: [&str; 10] = [
+pub(super) const SYSTEM_METADATA: [&str; 10] = [
     "/",
     "/private",
     "/private/tmp",

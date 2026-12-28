@@ -201,15 +201,8 @@ fn hide_private_paths_answers_as_python() {
     compare_committed("hide_private_paths", 535);
 }
 
-/// `HSTACK_PARITY` names another folder with `cases` and `answers`, for more texts than these.
+/// Texts that a program put together from parts of secrets and paths.
 #[test]
-#[ignore = "needs the files that tests/parity/generate.py writes to target/parity"]
 fn generated_texts_are_hidden_as_python_hides_them() {
-    let folder = std::env::var_os("HSTACK_PARITY").map(PathBuf::from);
-    let folder = folder.unwrap_or_else(|| repository().join("target/parity"));
-    let (count, halves) = compare(&folder, "generated");
-    println!(
-        "{count} cases, {} differ in a lone surrogate alone",
-        halves.len()
-    );
+    compare_committed("generated", 1011);
 }

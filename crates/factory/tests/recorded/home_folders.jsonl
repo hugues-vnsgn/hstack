@@ -1,0 +1,6 @@
+["/h",["/h","/h","/h/a b/c","/h/../a","/h/~","/h/a","/h","$OWN_HOME/a","$ROOT_HOME","$ROOT_HOME/a",null,null,"/a/~/b","/~","a/~","../~/a"]]
+["/h",["/h","/h","/h/a b/c","/h/../a","/h/~","/h/a","/h","$OWN_HOME/a","$ROOT_HOME","$ROOT_HOME/a",null,null,"/a/~/b","/~","a/~","../~/a"]]
+["/h/x/y/..",["/h/x/y/..","/h/x/y/..","/h/x/y/../a b/c","/h/x/y/../../a","/h/x/y/../~","/h/x/y/../a","/h/x/y/..","$OWN_HOME/a","$ROOT_HOME","$ROOT_HOME/a",null,null,"/a/~/b","/~","a/~","../~/a"]]
+["h",["h","h","h/a b/c","h/../a","h/~","h/a","h","$OWN_HOME/a","$ROOT_HOME","$ROOT_HOME/a",null,null,"/a/~/b","/~","a/~","../~/a"]]
+["$OWN_HOME",["$OWN_HOME","$OWN_HOME","$OWN_HOME/a b/c","$OWN_HOME/../a","$OWN_HOME/~","$OWN_HOME/a","$OWN_HOME","$OWN_HOME/a","$ROOT_HOME","$ROOT_HOME/a",null,null,"/a/~/b","/~","a/~","../~/a"]]
+["$OWN_HOME",["$OWN_HOME","$OWN_HOME","$OWN_HOME/a b/c","$OWN_HOME/../a","$OWN_HOME/~","$OWN_HOME/a","$OWN_HOME","$OWN_HOME/a","$ROOT_HOME","$ROOT_HOME/a",null,null,"/a/~/b","/~","a/~","../~/a"]]

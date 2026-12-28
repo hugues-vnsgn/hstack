@@ -6,6 +6,7 @@ use super::*;
 use crate::drivers::attempt::{Attempt, Sight};
 use crate::os::cage::Access;
 use crate::os::testing::{another_hstack, ask_python, python};
+use crate::os::user;
 
 /// The `first` folders of a call of [`worker_env`].
 const FIRST_FOLDERS: [&[&str]; 4] = [
@@ -43,7 +44,7 @@ fn says_what_a_worker_gets() {
 
 #[test]
 fn a_worker_gets_the_variables_of_python_and_none_that_hstack_has() {
-    let rig = Rig::new();
+    let rig = Rig::recorded("a_worker_gets_the_variables_of_python_and_none_that_hstack_has");
     // Both lead through a link, and a worker gets the real path.
     make_link(&rig.at("home"), &rig.at("home link"));
     make_link(&rig.at("attempt/tmp"), &rig.at("tmp link"));
@@ -66,12 +67,23 @@ fn a_worker_gets_the_variables_of_python_and_none_that_hstack_has() {
                 .env_remove("USER")
                 .envs(user.map(|user| ("USER", user)));
         }
-        let expected = python.output().unwrap();
-        assert!(expected.status.success());
+        // The name of the user is another one elsewhere.
+        let own_name = user::name().unwrap();
+        let shown = |said: &[u8]| {
+            let mut said: Value = serde_json::from_slice(said).unwrap();
+            for env in said.as_array_mut().unwrap() {
+                let name = env.as_object_mut().unwrap().shift_remove("USER").unwrap();
+                assert_eq!(name, user.unwrap_or(&own_name));
+            }
+            rig.plain(&said)
+        };
         assert!(hstack.status().unwrap().success());
-        let expected: Value = serde_json::from_slice(&expected.stdout).unwrap();
-        let said: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
-        assert_eq!(said, expected);
+        let said = fs::read(&file).unwrap();
+        let recorded = rig.recorded.as_ref().unwrap();
+        recorded.check("the variables", &shown(&said), || {
+            shown(&python.output().unwrap().stdout)
+        });
+        let said: Value = serde_json::from_slice(&said).unwrap();
         assert_eq!(said[0].as_object().unwrap().len(), 8);
         assert!(!said.to_string().contains(SECRET));
     }
@@ -131,10 +143,8 @@ fn a_model_gets_its_effort_at_the_end_of_its_name() {
         answer.unwrap_or_else(|error| format!("refused: {error}"))
     };
     let answers: Vec<String> = asked.iter().map(answer).collect();
-    assert_eq!(
-        json!(answers),
-        ask_python(MODEL_ID_OF_PYTHON, &json!(asked))
-    );
+    let ask = || ask_python(MODEL_ID_OF_PYTHON, &json!(asked));
+    Recorded::of("drivers/model_ids").check("the ids", &json!(answers), ask);
     assert_eq!(answers[2], "claude-opus-5-5-high");
 }
 
@@ -157,8 +167,8 @@ fn a_tool_that_is_missing_is_a_reason() {
     rig.write("no tools/claude/a", "");
     rig.write("no tools/agy", "");
     let path = rig.at("no tools");
-    let expected = ask_python(MISSING_IN_PYTHON, &json!(path));
-    for (at, driver) in DriverName::ALL.iter().enumerate() {
+    let mut reasons = Vec::new();
+    for driver in DriverName::ALL {
         let folder = rig.at("attempt");
         let mut attempt = Attempt::open(*driver, &folder, "work", &rig.tools()).unwrap();
         attempt.env.insert("PATH".to_owned(), path.clone().into());
@@ -170,8 +180,11 @@ fn a_tool_that_is_missing_is_a_reason() {
             read_dirs: &[],
         };
         let tried = attempt.or_reason(attempt.confine(sight)).unwrap();
-        assert_eq!(json!(tried.err().unwrap()), expected[at]);
+        reasons.push(tried.err().unwrap());
     }
+    let ask = || rig.plain(&ask_python(MISSING_IN_PYTHON, &json!(path)));
+    let recorded = Recorded::of("drivers/missing_tools");
+    recorded.check("the reasons", &rig.plain(&json!(reasons)), ask);
 }
 
 /// This takes as long as one heartbeat, because a run has no quicker one.

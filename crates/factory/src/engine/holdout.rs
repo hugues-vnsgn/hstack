@@ -261,7 +261,7 @@ mod tests {
     use crate::config::resolve_repo_config;
     use crate::git::testing::{commit_all, git, write};
     use crate::os::fs::resolve;
-    use crate::os::testing::{ask_python, has_cage, make_link, write_program};
+    use crate::os::testing::{Recorded, ask_python, has_cage, make_link, write_program};
     use crate::store::StoreError;
 
     const WANTS: &str = "grep -qx \"hello world\" src/app.txt\n";
@@ -614,7 +614,8 @@ mod tests {
                 }
                 checkout
             };
-            let _ = make("python");
+            let recorded_anew = std::env::var_os("HSTACK_RECORD").is_some();
+            let _ = recorded_anew.then(|| make("python"));
             let files: Vec<_> = files
                 .iter()
                 .map(|name| ((*name).to_owned(), b"hidden".to_vec()))
@@ -627,16 +628,18 @@ mod tests {
             }
             answers.push(fits);
         }
-        let expected = ask_python(
-            "import json, sys
+        let ask = || {
+            ask_python(
+                "import json, sys
 from pathlib import Path
 from factory.engine import _overlay
 folder, cases = json.loads(sys.argv[1])
 print(json.dumps([_overlay(Path(folder, f'python-{number}'),
     tuple((name, b'hidden') for name in files)) for number, files in enumerate(cases)]))",
-            &json!([folder.path(), CASES.map(|(_, files)| files)]),
-        );
-        assert_eq!(json!(answers), expected);
+                &json!([folder.path(), CASES.map(|(_, files)| files)]),
+            )
+        };
+        Recorded::of("overlays").check("which sets fit", &json!(answers), ask);
         let refused = answers.iter().filter(|fits| !**fits).count();
         assert_eq!((answers.len(), refused), (16, 12));
     }

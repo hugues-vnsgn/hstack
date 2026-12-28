@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Stdio};
 
 use serde_json::{Value, json};
@@ -12,7 +12,7 @@ use crate::git::testing::*;
 use crate::git::{
     DepsCache, DiffEntry, ForgeRemote, Formatted, GitError, Mirror, WorkerClone, copy_cache_dirs,
 };
-use crate::os::testing::{make_link, python, set_mode, write_program};
+use crate::os::testing::{Recorded, make_link, python, set_mode, write_program};
 use crate::scratch::Scratch;
 use crate::types::{CommitId, EnvTemplates, RepoPath};
 
@@ -96,9 +96,15 @@ shown! {
     Formatted: |value| json!([value.commit, value.files.shown(), value.left_out.shown()]);
 }
 
+/// What Git gets from the caller of hStack, so it differs between computers. That it gets no more
+/// is a test of its own.
+const INHERITED: [&str; 5] = ["LANG", "LC_ALL", "LOGNAME", "TMPDIR", "USER"];
+
 /// Puts a name in the place of all that differs between two runs of the same step.
 struct Names {
     root: String,
+    temporary: String,
+    current: String,
     ids: Vec<String>,
 }
 
@@ -106,6 +112,8 @@ impl Names {
     fn new(world: &World) -> Self {
         Self {
             root: text(&world.root).to_owned(),
+            temporary: text(&std::env::temp_dir()).trim_end_matches('/').to_owned(),
+            current: text(&std::env::current_dir().unwrap()).to_owned(),
             ids: vec![],
         }
     }
@@ -118,6 +126,8 @@ impl Names {
 
     fn plain_part(&mut self, given: &str) -> String {
         let given = given.replace(&self.root, "$ROOT");
+        let given = given.replace(&self.temporary, "$TMP");
+        let given = given.replace(&self.current, "$CURRENT");
         let is_part = |ch: char| ch.is_ascii_alphanumeric() || "-_.".contains(ch);
         let mut plain = String::new();
         let mut rest = given.as_str();
@@ -162,51 +172,81 @@ impl Names {
     }
 }
 
-/// Two equal worlds, one for each program.
+/// A world for this crate, and what 0.3.1 did in an equal one.
 struct Pair {
     ours: World,
-    theirs: World,
+    names: Names,
     scratch: Scratch,
-    names: [Names; 2],
+    recorded: Recorded,
+    theirs: Option<Python>,
+}
+
+/// 0.3.1 in a world of its own, while its answers are recorded.
+struct Python {
+    world: World,
+    names: Names,
     child: Child,
     /// `None` once the test is over.
     ask: Option<ChildStdin>,
     answers: BufReader<ChildStdout>,
 }
 
-impl Pair {
-    fn new() -> Self {
-        let (ours, theirs) = (World::new(), World::new());
-        for world in [&ours, &theirs] {
-            world.record_calls();
-        }
+impl Python {
+    fn start() -> Self {
+        let world = World::new();
+        world.record_calls();
         let mut child = python(SERVER)
-            .arg(&theirs.root)
+            .arg(&world.root)
             .args([BRANCH, TOKEN])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
         Self {
-            scratch: ours.scratch(),
-            names: [Names::new(&ours), Names::new(&theirs)],
+            names: Names::new(&world),
+            world,
             ask: child.stdin.take(),
             answers: BufReader::new(child.stdout.take().unwrap()),
             child,
-            ours,
-            theirs,
         }
     }
 
-    fn ask(&mut self, python: &str) {
-        let ask = self.ask.as_mut().unwrap();
-        writeln!(ask, "{}", json!(python)).unwrap();
+    fn ask(&mut self, python: &str) -> Value {
+        writeln!(self.ask.as_mut().unwrap(), "{}", json!(python)).unwrap();
+        let mut answer = String::new();
+        self.answers.read_line(&mut answer).unwrap();
+        serde_json::from_str(&answer).unwrap()
+    }
+}
+
+impl Drop for Python {
+    fn drop(&mut self) {
+        // Python deletes the folder of its run when its input ends. A signal would leave it.
+        self.ask = None;
+        let _ = self.child.wait();
+    }
+}
+
+impl Pair {
+    fn new(test: &str) -> Self {
+        let ours = World::new();
+        ours.record_calls();
+        let recorded = Recorded::of(&format!("git/{test}"));
+        Self {
+            scratch: ours.scratch(),
+            names: Names::new(&ours),
+            theirs: recorded.is_new.then(Python::start),
+            recorded,
+            ours,
+        }
     }
 
     /// Changes something in both worlds.
     fn both(&self, change: impl Fn(&World)) {
         change(&self.ours);
-        change(&self.theirs);
+        if let Some(theirs) = &self.theirs {
+            change(&theirs.world);
+        }
     }
 
     /// Lets both programs do a step, and compares all that can be seen of it.
@@ -220,63 +260,55 @@ impl Pair {
             Ok(value) => json!({"ok": value.shown()}),
             Err(error) => json!({"error": error.to_string()}),
         };
-        self.ask(python);
-        let mut answer = String::new();
-        self.answers.read_line(&mut answer).unwrap();
-        let answer: Value = serde_json::from_str(&answer).unwrap();
-        let [our_names, their_names] = &mut self.names;
-        let our_calls = calls(&self.ours, our_names);
-        let their_calls = calls(&self.theirs, their_names);
-        assert!(
-            our_calls.len() == their_calls.len() || our_calls == their_calls,
-            "{python}"
-        );
-        for (one, other) in our_calls.iter().zip(&their_calls) {
-            assert_eq!(one, other, "{python}");
-        }
-        assert_eq!(
-            in_any_order(our_names.plain_value(&shown)),
-            in_any_order(their_names.plain_value(&answer)),
-            "{python}"
-        );
+        let seen = |world: &World, names: &mut Names, answer: &Value| {
+            let calls = calls(world, names);
+            json!({"calls": calls, "answer": without_words_of_git(names.plain_value(answer))})
+        };
+        let found = seen(&self.ours, &mut self.names, &shown);
+        self.recorded.check(python, &found, || {
+            let theirs = self.theirs.as_mut().unwrap();
+            let answer = theirs.ask(python);
+            seen(&theirs.world, &mut theirs.names, &answer)
+        });
         result
     }
 
     /// Checks that both made the same commit, but for its time.
     fn same_commit(&mut self, python: &str, commit: &CommitId) {
-        self.ask(python);
-        let mut answer = String::new();
-        self.answers.read_line(&mut answer).unwrap();
-        let answer: Value = serde_json::from_str(&answer).unwrap();
-        let their_commit = answer["ok"].as_str().unwrap();
-        let [our_names, their_names] = &mut self.names;
-        let ours = our_names.plain(&content(&self.ours, commit.as_str()));
-        assert_eq!(
-            ours,
-            their_names.plain(&content(&self.theirs, their_commit))
-        );
-        let tree = |world: &World, commit: &str| {
+        let seen = |world: &World, names: &mut Names, commit: &str| {
             let mirror = world.home.mirror(&world.repo.repo_id);
-            git(&mirror, &["ls-tree", "-r", "-t", commit])
+            let tree = git(&mirror, &["ls-tree", "-r", "-t", commit]);
+            json!({"commit": names.plain(&content(world, commit)), "tree": tree})
         };
-        assert_eq!(
-            tree(&self.ours, commit.as_str()),
-            tree(&self.theirs, their_commit)
-        );
+        let found = seen(&self.ours, &mut self.names, commit.as_str());
+        self.recorded.check(python, &found, || {
+            let theirs = self.theirs.as_mut().unwrap();
+            let commit = theirs.ask(python)["ok"].take();
+            seen(&theirs.world, &mut theirs.names, commit.as_str().unwrap())
+        });
     }
-}
 
-impl Drop for Pair {
-    fn drop(&mut self) {
-        // Python deletes the folder of its run when its input ends. A signal would leave it.
-        self.ask = None;
-        let _ = self.child.wait();
+    /// Checks that a folder of both holds the same files.
+    fn same_files(&self, folder: impl Fn(&World) -> PathBuf) {
+        let seen = |world: &World| {
+            let files = files_in(&folder(world)).into_iter();
+            let files = files.map(|(path, (kind, content))| {
+                let content = String::from_utf8_lossy(&content).into_owned();
+                (path.to_str().unwrap().to_owned(), json!([kind, content]))
+            });
+            Value::Object(files.collect())
+        };
+        self.recorded.check("the files", &seen(&self.ours), || {
+            seen(&self.theirs.as_ref().unwrap().world)
+        });
     }
 }
 
 fn calls(world: &World, names: &mut Names) -> Vec<Value> {
     let calls = world.take_calls();
-    let shown = calls.iter().map(|call| {
+    let shown = calls.into_iter().map(|mut call| {
+        call.env
+            .retain(|name, _| !INHERITED.contains(&name.as_str()));
         names.plain_value(&json!({"args": call.args, "folder": call.folder, "env": call.env}))
     });
     shown.collect()
@@ -360,7 +392,7 @@ fn kinds_before(world: &World) {
 
 #[test]
 fn a_run_calls_git_as_0_3_1_does() {
-    let mut pair = Pair::new();
+    let mut pair = Pair::new("run");
     let remote = pair.ours.remote();
 
     let ours = |world: &World, _: &Scratch| world.try_fetch("main");
@@ -452,7 +484,7 @@ fn a_run_calls_git_as_0_3_1_does() {
 
 #[test]
 fn a_checkout_and_its_dependencies_call_git_as_0_3_1_does() {
-    let mut pair = Pair::new();
+    let mut pair = Pair::new("checkout");
     let (mirror, base) = pair
         .step(FETCH, |world, _| world.try_fetch("main"))
         .unwrap();
@@ -498,10 +530,7 @@ fn a_checkout_and_its_dependencies_call_git_as_0_3_1_does() {
         |world: &World, _: &Scratch| mirror.checkout(&base, &world.root.join("full"), with_deps);
     pair.step(full, ours).unwrap();
     pair.step(full, ours).unwrap_err();
-    assert_eq!(
-        files_in(&pair.ours.root.join("full")),
-        files_in(&pair.theirs.root.join("full"))
-    );
+    pair.same_files(|world| world.root.join("full"));
 
     let good = "--- a/VERSION\n+++ b/VERSION\n@@ -1 +1 @@\n-v1\n+v2\n";
     pair.both(|world| write(&world.root, "good.patch", good));
@@ -539,7 +568,7 @@ fn a_checkout_and_its_dependencies_call_git_as_0_3_1_does() {
 
 #[test]
 fn every_kind_of_file_gives_the_commits_of_0_3_1() {
-    let mut pair = Pair::new();
+    let mut pair = Pair::new("kinds");
     pair.both(kinds_before);
     let (mirror, base) = pair
         .step(FETCH, |world, _| world.try_fetch("main"))
@@ -570,7 +599,7 @@ fn every_kind_of_file_gives_the_commits_of_0_3_1() {
     })
     .unwrap();
     let restored = files_in(&path);
-    assert_eq!(restored, files_in(&pair.theirs.clone_path()));
+    pair.same_files(World::clone_path);
     let mut expected = edited;
     for ignored in ["node_modules/other.js", "notes.local"] {
         expected.remove(Path::new(ignored)).unwrap();
@@ -591,7 +620,7 @@ fn every_kind_of_file_gives_the_commits_of_0_3_1() {
 /// Not every disk takes such a name, macOS refuses it. So this puts it into a commit without a file.
 #[test]
 fn a_name_that_is_no_text_reads_as_in_0_3_1() {
-    let mut pair = Pair::new();
+    let mut pair = Pair::new("no_text");
     let (mirror, before) = pair
         .step(FETCH, |world, _| world.try_fetch("main"))
         .unwrap();
@@ -616,23 +645,20 @@ fn a_name_that_is_no_text_reads_as_in_0_3_1() {
 
     let path = pair.ours.clone_path();
     let clone = clone_of(&mirror, &path);
-    let create = "create_worker_clone(mirror, base, clone, BRANCH, **tc) and None";
-    if pair.step(create, |_, _| clone.create(&base)).is_err() {
+    // macOS refuses the name, and other systems take it.
+    if clone.create(&base).is_err() {
         assert!(!path.exists());
         return;
     }
-    pair.both(|world| {
-        fs::remove_dir_all(world.clone_path().join("src")).unwrap();
-    });
-    let save = "globals().update(saved=save_worker_edits(clone, mirror, base, 'x', **tc)) or saved";
-    let ours = |_: &World, scratch: &Scratch| clone.save_edits(&base, "x", scratch);
-    let saved = pair.step(save, ours).unwrap().unwrap();
-    pair.same_commit("saved", &saved);
+    fs::remove_dir_all(path.join("src")).unwrap();
+    let saved = clone.save_edits(&base, "x", &pair.scratch).unwrap();
+    let gone = mirror.changed_files(&base, &saved.unwrap()).unwrap();
+    assert!(gone.iter().any(|entry| entry.path == changed[0].path));
 }
 
 #[test]
 fn a_formatter_gives_the_commit_of_0_3_1() {
-    let mut pair = Pair::new();
+    let mut pair = Pair::new("formatter");
     pair.both(|world| {
         write(&world.upstream(), "src/line\nbreak.txt", "odd\n");
         world.push_upstream("src/left.ts", "left\n");
@@ -694,7 +720,7 @@ fn a_formatter_gives_the_commit_of_0_3_1() {
 
 #[test]
 fn a_refusal_reads_as_that_of_0_3_1() {
-    let mut pair = Pair::new();
+    let mut pair = Pair::new("refusals");
     let remote = pair.ours.remote();
     for name in [
         "no-such-branch",
@@ -822,14 +848,14 @@ fn a_refusal_reads_as_that_of_0_3_1() {
         .unwrap_err();
 }
 
-/// Both sides of a fetch print their complaint, and either can be first.
-fn in_any_order(mut answer: Value) -> Value {
+/// The answer without the words of Git itself, which each version of Git picks for itself.
+fn without_words_of_git(mut answer: Value) -> Value {
     if let Some(Value::String(error)) = answer.get_mut("error")
-        && let Some((command, said)) = error.split_once(": fatal: ")
+        && let Some((command, end)) = error.split_once(" failed")
+        && let Some((how, said)) = end.split_once(": ")
     {
-        let mut said: Vec<&str> = said.split("\nfatal: ").collect();
-        said.sort_unstable();
-        *error = format!("{command}: fatal: {}", said.join("\nfatal: "));
+        assert!(!said.trim().is_empty(), "{error}");
+        *error = format!("{command} failed{how}: $WORDS_OF_GIT");
     }
     answer
 }

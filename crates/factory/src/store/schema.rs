@@ -187,11 +187,9 @@ pub(super) fn statements(version: i64) -> Option<[&'static str; 10]> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
     use sha2::{Digest, Sha256};
 
     use super::*;
-    use crate::os::testing::ask_python;
 
     #[test]
     fn a_released_schema_never_changes() {
@@ -208,6 +206,10 @@ mod tests {
                 3,
                 "cd18044736823af7ef5d26e61b61549b4b1ed414d9a66914f738f8ecb59e7418",
             ),
+            (
+                4,
+                "1596470af5fe901d3be1ca931acb483ca14262ed1050c0ce3373665e41563dee",
+            ),
         ] {
             let text = statements(version).unwrap().join("\n");
             let found: String = Sha256::digest(text)
@@ -216,15 +218,5 @@ mod tests {
                 .collect();
             assert_eq!(found, hash, "schema {version}");
         }
-    }
-
-    #[test]
-    fn both_programs_know_the_same_text_for_each_schema() {
-        let script = "import json; from factory.store import _SCHEMAS
-print(json.dumps([[version, statements] for version, statements in _SCHEMAS.items()]))";
-        let own: Vec<_> = (0..10)
-            .filter_map(|version| Some(json!([version, statements(version)?])))
-            .collect();
-        assert_eq!(ask_python(script, &json!(null)), json!(own));
     }
 }

@@ -310,7 +310,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::os::testing::ask_python;
+    use crate::os::testing::{Recorded, ask_python};
 
     #[test]
     fn a_refused_call_shows_only_the_name_of_its_tool() {
@@ -337,13 +337,15 @@ mod tests {
             "",
         ];
         let names: Vec<_> = denials.iter().map(|denial| tool_name(denial)).collect();
-        let expected = ask_python(
-            "import json, sys
+        let ask = || {
+            ask_python(
+                "import json, sys
 from factory.engine import _tool_name
 print(json.dumps([_tool_name(denial) for denial in json.loads(sys.argv[1])]))",
-            &json!(denials),
-        );
-        assert_eq!(json!(names), expected);
+                &json!(denials),
+            )
+        };
+        Recorded::of("tool_names").check("the names", &json!(names), ask);
         assert_eq!(names[1], "Bash");
         assert_eq!(names[13], "tool");
     }

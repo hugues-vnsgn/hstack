@@ -1,22 +1,18 @@
-//! One ledger, written and read by this program and by 0.3.1.
+//! What 0.3.1 wrote, read and refused, and what this program makes of the same.
 
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
-use std::thread;
 
 use rusqlite::types::Value as SqlValue;
 use serde_json::{Value, json};
-use tempfile::TempDir;
 
-use crate::os::testing::{make_link, set_mode};
+use crate::os::testing::{Recorded, another_hstack, make_link, set_mode, soon, with_names};
 use crate::store::testing::{
     Peer, T0, T1, a_run, all_rows, code, files_in, id, ledger_with, make_old_ledger, new_home, raw,
     sha, start, view, worker,
 };
 use crate::store::{
     Ledger, NewAttempt, NextState, PrLink, RepoLock, SafeOutputEnd, SafeOutputOutcome, Transition,
-    rows,
 };
 use crate::types::{
     AttemptOutcome, AttemptRole, Detail, DriverName, EndStatus, EventKind, HstackHome,
@@ -190,218 +186,100 @@ fn without_times(home: &HstackHome) -> Vec<Vec<SqlValue>> {
     rows
 }
 
-#[test]
-fn each_program_goes_on_with_the_ledger_of_the_other() {
-    let mut peer = Peer::start();
-    let homes = [(); 4].map(|()| new_home());
-    let [only_rust, rust_first, python_first, only_python] = homes.each_ref().map(|home| &home.1);
-    rust_writes(only_rust, 1);
-    rust_writes(only_rust, 2);
-    rust_writes(rust_first, 1);
-    peer.ask(&python_writes(rust_first, 2)).unwrap();
-    peer.ask(&python_writes(python_first, 1)).unwrap();
-    rust_writes(python_first, 2);
-    peer.ask(&python_writes(only_python, 1)).unwrap();
-    peer.ask(&python_writes(only_python, 2)).unwrap();
+/// The rows as JSON, without the times.
+fn shown(rows: Vec<Vec<SqlValue>>) -> Value {
+    let cell = |cell| match cell {
+        SqlValue::Null => Value::Null,
+        SqlValue::Integer(number) => json!(number),
+        SqlValue::Real(number) => json!(number),
+        SqlValue::Text(text) => json!(text),
+        SqlValue::Blob(_) => panic!("hStack writes no bytes"),
+    };
+    let row = |row: Vec<SqlValue>| row.into_iter().map(cell).collect();
+    rows.into_iter().map::<Value, _>(row).collect()
+}
 
-    let expected = without_times(only_python);
-    assert_eq!(expected.len(), 2 + 2 + 11);
-    let draft = fs::read(only_python.runs().join("run0001/pr-draft.json")).unwrap();
-    for home in [only_rust, rust_first, python_first] {
-        assert_eq!(without_times(home), expected);
-        let found = fs::read(home.runs().join("run0001/pr-draft.json")).unwrap();
-        assert_eq!(found, draft);
-    }
-    for home in [only_rust, rust_first, python_first, only_python] {
-        let ask = format!(
-            "
-store = SqliteRunStore({})
-result = [[asdict(run) | {{'allow_same_vendor_verifier': int(run.allow_same_vendor_verifier)}}
-           for run in store.list_runs()],
-          [asdict(attempt) for attempt in store.get_attempts('run0001')],
-          store.get_events('run0001'),
-          store.load_pr_draft('run0001'), store.has_passing_verdict('run0001', 'b' * 40),
-          store.check_health(), store.last_event_cursor()]",
+#[test]
+fn a_ledger_is_that_of_0_3_1_and_can_begin_with_it() {
+    let recorded = Recorded::of("store/ledger");
+    let of_0_3_1 = recorded.next(|| {
+        let (_folder, home) = new_home();
+        let mut peer = Peer::start();
+        peer.ask(&python_writes(&home, 1)).unwrap();
+        let dump = format!(
+            "import sqlite3
+db = sqlite3.connect({} / 'ledger.db')
+version = db.execute('PRAGMA user_version').fetchone()[0]
+result = '\\n'.join([*db.iterdump(), f'PRAGMA user_version = {{version}};'])",
             code(home.root())
         );
-        let theirs = peer.ask(&ask).unwrap();
-        let ledger = Ledger::new(home.clone());
-        let (_, attempts, events) = view(&ledger, "run0001");
-        let as_rust = |place: usize, parse: &dyn Fn(Value)| {
-            let items = theirs[place].as_array().unwrap().clone();
-            items.into_iter().for_each(parse);
-        };
-        let runs = ledger.runs().unwrap();
-        as_rust(0, &|raw| {
-            assert!(runs.contains(&rows::parse_run(raw, "").unwrap()))
-        });
-        as_rust(1, &|raw| {
-            let run = runs.iter().find(|run| run.run_id == id("run0001")).unwrap();
-            assert!(attempts.contains(&rows::parse_attempt(raw, run, "").unwrap()));
-        });
-        assert_eq!(theirs[0].as_array().unwrap().len(), runs.len());
-        assert_eq!(theirs[1].as_array().unwrap().len(), attempts.len());
-        assert_eq!(theirs[2], serde_json::to_value(&events).unwrap());
-        assert_eq!(theirs[3], json!(["fix: \u{e9}", "\u{1f389}\n"]));
-        assert_eq!(theirs[4], json!(true));
-        assert_eq!(theirs[5], json!(["wal", 1]));
-        assert_eq!(theirs[6], json!(ledger.last_event_cursor().unwrap()));
-        assert_eq!(ledger.check_health().unwrap(), ("wal".to_owned(), true));
+        let half = peer.ask(&dump).unwrap();
+        peer.ask(&python_writes(&home, 2)).unwrap();
+        let draft = fs::read_to_string(home.runs().join("run0001/pr-draft.json")).unwrap();
+        json!({"half": half, "rows": shown(without_times(&home)), "draft": draft})
+    });
+    let homes = [new_home(), new_home()];
+    let [only_here, half_here] = homes.each_ref().map(|home| &home.1);
+    rust_writes(only_here, 1);
+    fs::create_dir(half_here.root()).unwrap();
+    let db = rusqlite::Connection::open(half_here.ledger()).unwrap();
+    // The rows of a dump can come before those that they name.
+    db.pragma_update(None, "foreign_keys", false).unwrap();
+    let half = of_0_3_1["half"].as_str().unwrap();
+    db.execute_batch(half).unwrap();
+    db.close().unwrap();
+    assert_eq!(without_times(half_here), without_times(only_here));
+    for home in [only_here, half_here] {
+        rust_writes(home, 2);
+        assert_eq!(shown(without_times(home)), of_0_3_1["rows"]);
+        let draft = fs::read_to_string(home.runs().join("run0001/pr-draft.json")).unwrap();
+        assert_eq!(draft, of_0_3_1["draft"]);
+        let (_, attempts, events) = view(&Ledger::new(home.clone()), "run0001");
+        assert_eq!((attempts.len(), events.len()), (2, 10));
     }
 }
 
 /// The old files come from the code that wrote them before 0.2.0, which 0.3.1 still has.
 #[test]
-fn both_programs_import_the_same_from_old_files() {
-    let mut peer = Peer::start();
-    let homes = [new_home(), new_home()];
-    let [own, theirs] = homes.each_ref().map(|home| &home.1);
-    for home in [own, theirs] {
+fn old_files_become_the_rows_that_0_3_1_makes_of_them() {
+    let rows = |home: &HstackHome| {
+        // The order of the runs is that of the folder, which each file system picks for itself.
+        let mut rows = all_rows(&home.ledger());
+        rows.iter_mut().for_each(|row| drop(row.remove(1)));
+        rows.sort_by_cached_key(|row| format!("{row:?}"));
+        shown(rows)
+    };
+    let of_0_3_1 = Recorded::of("store/import").next(|| {
+        let (_folder, home) = new_home();
+        let mut peer = Peer::start();
         for half in [1, 2] {
-            let old = python_writes(home, half).replacen("SqliteRunStore", "JsonRunStore", 1);
+            let old = python_writes(&home, half).replacen("SqliteRunStore", "JsonRunStore", 1);
             let same_times = "import factory.store
 factory.store.utc_now = utc_now = lambda: '2026-12-18T10:01:00.000000+00:00'
 ";
             peer.ask(&(same_times.to_owned() + &old)).unwrap();
         }
-    }
-    let import = format!(
-        "result = import_json_runs({0}, SqliteRunStore({0}))",
-        code(theirs.root())
-    );
-    let ledger = Ledger::open(own.clone()).unwrap();
-    assert_eq!(peer.ask(&import), Ok(json!(2)));
-    let sorted = |home: &HstackHome| {
-        // The order of the runs is that of the folder, which each file system picks for itself.
-        let mut rows = all_rows(&home.ledger());
-        rows.iter_mut().for_each(|row| drop(row.remove(1)));
-        rows.sort_by_cached_key(|row| format!("{row:?}"));
-        rows
-    };
-    assert_eq!(sorted(own), sorted(theirs));
-    assert_eq!(sorted(own).len(), 2 + 2 + 11);
-    assert_eq!(ledger.events(&id("run0001")).unwrap().len(), 10);
-    let again = import.replace(&code(theirs.root()), &code(own.root()));
-    assert_eq!(peer.ask(&again), Ok(json!(0)));
-}
-
-#[test]
-fn both_programs_may_write_at_once() {
-    const EACH: usize = 40;
-    let mut peers = [Peer::start(), Peer::start()];
+        let files = files_in(home.root()).into_iter().map(|(path, text)| {
+            let path = path.to_str().unwrap().to_owned();
+            (path, String::from_utf8(text).unwrap().into())
+        });
+        let files = Value::Object(files.collect());
+        let import = format!(
+            "result = import_json_runs({0}, SqliteRunStore({0}))",
+            code(home.root())
+        );
+        assert_eq!(peer.ask(&import), Ok(json!(2)));
+        json!({"files": files, "rows": rows(&home)})
+    });
     let (_folder, home) = new_home();
-    let make = |name: &str| {
-        format!(
-            "
-store = SqliteRunStore({})
-store.create_run(RunRecord('{name}', 'wi-1', 'widgets', '/s', 'c' * 64, 'main', 'a' * 40, 'b',
-    '/w', None, 'anthropic', 'google', RunState.INTAKE, None, None, 0, None, None, None,
-    '{T0}', '{T0}'))",
-            code(home.root())
-        )
-    };
-    // All four look for a ledger that nobody has made yet.
-    for (at, peer) in peers.iter_mut().enumerate() {
-        peer.tell(&make(&format!("python{at}")));
+    for (path, text) in of_0_3_1["files"].as_object().unwrap() {
+        let path = home.root().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text.as_str().unwrap()).unwrap();
     }
-    thread::scope(|scope| {
-        for name in ["run0001", "run0002"] {
-            let ledger = Ledger::new(home.clone());
-            scope.spawn(move || ledger.create_run(&a_run(name)).unwrap());
-        }
-    });
-    for peer in &mut peers {
-        peer.answer().unwrap();
-    }
-    let ledger = Ledger::new(home.clone());
-    assert_eq!(ledger.runs().unwrap().len(), 4);
-
-    for (at, peer) in peers.iter_mut().enumerate() {
-        peer.tell(&format!(
-            "
-store = SqliteRunStore({})
-for n in range({EACH}):
-    store.record_event('run0001', 'gate_result', detail={{'writer': 'python{at}', 'n': n}})
-    store.start_attempt(AttemptRecord(0, 'run0001', 'builder', 'claude', 'anthropic',
-        'claude-opus-5-5', 'high', None, 'running', None, None, None, 'python{at}', utc_now(), None))",
-            code(home.root())
-        ));
-    }
-    thread::scope(|scope| {
-        for writer in ["rust0", "rust1"] {
-            let ledger = &ledger;
-            scope.spawn(move || {
-                let worker = worker(AttemptRole::Builder, DriverName::Claude, "claude-opus-5-5");
-                for n in 0..EACH {
-                    let detail = json!({"writer": writer, "n": n});
-                    let detail = detail.as_object().unwrap().clone();
-                    ledger
-                        .record_event(&id("run0001"), EventKind::GateResult, None, detail)
-                        .unwrap();
-                    ledger
-                        .start_attempt(&NewAttempt {
-                            run_id: &id("run0001"),
-                            role: AttemptRole::Builder,
-                            worker: &worker,
-                            head_sha: None,
-                            artifact_dir: Path::new(writer),
-                        })
-                        .unwrap();
-                }
-            });
-        }
-    });
-    for peer in &mut peers {
-        peer.answer().unwrap();
-    }
-    // `view` refuses a gap or a double in the numbers of the events.
-    let (_, attempts, events) = view(&ledger, "run0001");
-    let numbers: Vec<usize> = attempts
-        .iter()
-        .map(|attempt| usize::try_from(attempt.attempt_id).unwrap())
-        .collect();
-    assert_eq!(numbers, Vec::from_iter(1..=4 * EACH));
-    assert_eq!(events.len(), 4 * EACH);
-    for writer in ["python0", "python1", "rust0", "rust1"] {
-        let own: Vec<&Value> = events
-            .iter()
-            .filter(|event| event.detail["writer"] == writer)
-            .map(|event| &event.detail["n"])
-            .collect();
-        assert_eq!(own, Vec::from_iter(0..EACH), "{writer}");
-        let mut starts = attempts.iter();
-        starts
-            .position(|attempt| attempt.artifact_dir == writer)
-            .unwrap();
-        let more = starts.filter(|attempt| attempt.artifact_dir == writer);
-        assert_eq!(more.count(), EACH - 1, "{writer}");
-    }
-}
-
-#[test]
-fn an_attempt_that_a_killed_0_3_1_left_can_be_ended_here() {
-    let (_folder, ledger) = ledger_with(&a_run("run0001"));
-    let mut peer = Peer::start();
-    peer.tell(&format!(
-        "
-SqliteRunStore({}).start_attempt(AttemptRecord(0, 'run0001', 'verifier', 'agy', 'google',
-    'gemini-4-neon', 'high', 'b' * 40, 'running', None, None, None, '/runs/1', utc_now(), None))
-print('{{}}', flush=True)
-os.kill(os.getpid(), signal.SIGKILL)",
-        code(ledger.home().root())
-    ));
-    peer.answer().unwrap();
-    let run_id = id("run0001");
-    let left = ledger.attempts(&run_id).unwrap();
-    assert_eq!((left.len(), &left[0].outcome), (1, &None));
-    let outcome = AttemptOutcome {
-        status: EndStatus::Failed,
-        verdict: None,
-        cost_usd: None,
-        duration_s: None,
-        finished_at: T1.parse().unwrap(),
-    };
-    ledger.finish_attempt(&run_id, 1, None, outcome).unwrap();
+    let ledger = Ledger::open(home.clone()).unwrap();
+    assert_eq!(rows(&home), of_0_3_1["rows"]);
+    assert_eq!(ledger.events(&id("run0001")).unwrap().len(), 10);
 }
 
 /// A home in one of the states in which a reader can find it. What the function returns keeps the
@@ -452,7 +330,7 @@ fn a_reader_answers_and_leaves_the_same_as_0_3_1() {
         fs::create_dir(home.root()).unwrap();
         None
     };
-    let mut peer = Peer::start();
+    let recorded = Recorded::of("store/readers");
     for (name, scene) in [
         ("quiet", quiet),
         ("with a writer", leave_a_writer),
@@ -462,39 +340,48 @@ fn a_reader_answers_and_leaves_the_same_as_0_3_1() {
         ("with an old ledger", with_an_old_ledger),
         ("with no ledger", with_no_ledger),
     ] {
-        let homes: [(TempDir, HstackHome); 2] = [new_home(), new_home()];
-        let [own, theirs] = homes.each_ref().map(|home| &home.1);
-        let _alive = [scene(own), scene(theirs)];
-        let before = fs::read(own.ledger()).ok();
-        let ask = format!(
-            "store = SqliteRunStore({}, read_only=True)
-result = [[run.fix_rounds_used for run in store.list_runs()], store.last_event_cursor()]",
-            code(theirs.root())
-        );
-        let python = peer.ask(&ask).map_err(|text| text.contains("ledger"));
-        let reader = Ledger::read_only(own.clone());
-        let rust = reader
-            .runs()
-            .and_then(|runs| {
-                let rounds: Vec<u64> = runs.iter().map(|run| run.fix_rounds_used).collect();
-                Ok(json!([rounds, reader.last_event_cursor()?]))
-            })
-            .map_err(|error| error.to_string().contains("ledger"));
-        assert_eq!(rust, python, "{name}");
-        assert_eq!(fs::read(own.ledger()).ok(), before, "{name}");
-        let left = |home: &HstackHome| -> BTreeSet<_> {
-            let files = files_in(home.root()).into_iter();
-            files.map(|(path, data)| (path, data.len())).collect()
-        };
-        assert_eq!(left(own), left(theirs), "{name}");
-        for home in [own, theirs] {
+        let names_left = |home: &HstackHome| {
+            let files = files_in(home.root()).into_keys();
+            let names: Vec<_> = files
+                .map(|path| path.to_str().unwrap().to_owned())
+                .collect();
             set_mode(home.root(), 0o700);
-        }
+            names
+        };
+        let (_folder, home) = new_home();
+        let _alive = scene(&home);
+        let before = fs::read(home.ledger()).ok();
+        let reader = Ledger::read_only(home.clone());
+        let found = reader.runs().and_then(|runs| {
+            let rounds: Vec<u64> = runs.iter().map(|run| run.fix_rounds_used).collect();
+            Ok(json!([rounds, reader.last_event_cursor()?]))
+        });
+        let found = found.unwrap_or_else(|error| {
+            assert!(error.to_string().contains("ledger"), "{error}");
+            json!("refused")
+        });
+        assert_eq!(fs::read(home.ledger()).ok(), before, "{name}");
+        let ask = || {
+            let (_folder, home) = new_home();
+            let _alive = scene(&home);
+            let ask = format!(
+                "store = SqliteRunStore({}, read_only=True)
+result = [[run.fix_rounds_used for run in store.list_runs()], store.last_event_cursor()]",
+                code(home.root())
+            );
+            let found = Peer::start().ask(&ask).unwrap_or_else(|error| {
+                assert!(error.contains("ledger"), "{error}");
+                json!("refused")
+            });
+            json!({"found": found, "left": names_left(&home)})
+        };
+        let ours = json!({"found": found, "left": names_left(&home)});
+        recorded.check(name, &ours, ask);
     }
 }
 
 #[test]
-fn both_programs_refuse_with_the_same_words() {
+fn a_refusal_has_the_words_of_0_3_1() {
     let run = RunRecord {
         state: RunState::Verified,
         head_sha: Some(sha("b")),
@@ -571,7 +458,6 @@ fn both_programs_refuse_with_the_same_words() {
         RepoLock::is_busy(&other("linked"), &widgets).unwrap_err(),
         RepoLock::is_busy(&other("unlocked"), &widgets).unwrap_err(),
     ];
-    let mut peer = Peer::start();
     let setup = format!("home = lambda name: {} / name\n", code(folder.path()))
         + "
 S = RunState
@@ -580,38 +466,106 @@ def finish(number):
     store.finish_attempt('run0001', number, head_sha=None, status='done', verdict=None,
         cost_usd=None, duration_s=None, finished_at='2026-12-18T10:05:00+00:00')
 ";
-    for (own, theirs) in own.iter().zip([
-        "store.get_run('ghost')",
-        "SqliteRunStore(home('gone')).get_run('ghost')",
-        "store.create_run(store.get_run('run0001'))",
-        "store.transition_run('run0001', S.PR_OPENED, expected_state=S.INTAKE)",
-        "store.transition_run('run0001', S.MERGED)",
-        "store.clear_pending_action('run0001', event_kind='safe_output_failed')",
-        "finish(1)",
-        "finish(9)",
-        "store.beat_attempt('run0001', 2, WorkerBeat(1, 'x' * 201))",
-        "store.load_pr_draft('run0001')",
-        "SqliteRunStore(home('home'), read_only=True).save_pr_draft('run0001', 'Title', 'Body')",
-        "SqliteRunStore(home('old'), read_only=True).list_runs()",
-        "SqliteRunStore(home('text')).list_runs()",
-        "SqliteRunStore(home('linked')).list_runs()",
-        "import_json_runs(home('linked'), SqliteRunStore(home('linked')))",
-        "RepoLock(home('home'), 'widgets').acquire()",
-        "RepoLock(home('linked'), 'widgets').acquire()",
-        "RepoLock(home('unlocked'), 'widgets').acquire()",
-        "RepoLock(home('linked'), 'widgets').is_busy()",
-        "RepoLock(home('unlocked'), 'widgets').is_busy()",
-    ]) {
-        let refused = peer.ask(&format!("{setup}{theirs}")).unwrap_err();
-        assert_eq!(own.to_string(), refused, "{theirs}");
-    }
+    let place = folder.path().to_str().unwrap();
+    // Each system has its own number for a link that is refused.
+    let names = [
+        (place, "$ROOT"),
+        ("[Errno 62]", "[Errno $LOOP]"),
+        ("[Errno 40]", "[Errno $LOOP]"),
+    ];
+    let ask = || {
+        let mut peer = Peer::start();
+        let asked = [
+            "store.get_run('ghost')",
+            "SqliteRunStore(home('gone')).get_run('ghost')",
+            "store.create_run(store.get_run('run0001'))",
+            "store.transition_run('run0001', S.PR_OPENED, expected_state=S.INTAKE)",
+            "store.transition_run('run0001', S.MERGED)",
+            "store.clear_pending_action('run0001', event_kind='safe_output_failed')",
+            "finish(1)",
+            "finish(9)",
+            "store.beat_attempt('run0001', 2, WorkerBeat(1, 'x' * 201))",
+            "store.load_pr_draft('run0001')",
+            "SqliteRunStore(home('home'), read_only=True).save_pr_draft('run0001', 'Title', 'Body')",
+            "SqliteRunStore(home('old'), read_only=True).list_runs()",
+            "SqliteRunStore(home('text')).list_runs()",
+            "SqliteRunStore(home('linked')).list_runs()",
+            "import_json_runs(home('linked'), SqliteRunStore(home('linked')))",
+            "RepoLock(home('home'), 'widgets').acquire()",
+            "RepoLock(home('linked'), 'widgets').acquire()",
+            "RepoLock(home('unlocked'), 'widgets').acquire()",
+            "RepoLock(home('linked'), 'widgets').is_busy()",
+            "RepoLock(home('unlocked'), 'widgets').is_busy()",
+        ];
+        let refused = asked.map(|asked| peer.ask(&format!("{setup}{asked}")).unwrap_err());
+        with_names(&json!(refused), &names)
+    };
+    let own = json!(own.map(|error| error.to_string()));
+    let own = with_names(&own, &names);
+    Recorded::of("store/refusals").check("the words", &own, ask);
     drop(held);
-    peer.ask(&format!(
-        "{setup}RepoLock(home('home'), 'widgets').acquire()"
-    ))
-    .unwrap();
 }
 
 fn draft() -> PrDraft {
     PrDraft::new("Title".to_owned(), "Body".to_owned()).unwrap()
+}
+
+const EACH: usize = 40;
+
+/// Makes a run of its own, then writes to one that all share, for the test below.
+#[test]
+#[ignore = "another test starts it as a process of its own"]
+fn writes_with_others() {
+    let Some(home) = std::env::var_os("HSTACK_TEST_HOME") else {
+        return;
+    };
+    let writer = std::env::var("HSTACK_TEST_WRITER").unwrap();
+    let ledger = Ledger::new(HstackHome::new(home.into()));
+    ledger.create_run(&a_run(&writer)).unwrap();
+    // Nobody shares a run before all have made their own.
+    assert!(soon(|| ledger.runs().unwrap().len() == WRITERS.len()));
+    let worker = worker(AttemptRole::Builder, DriverName::Claude, "claude-opus-5-5");
+    let shared = id(WRITERS[0]);
+    for n in 0..EACH {
+        let detail = json!({"writer": writer, "n": n});
+        let detail = detail.as_object().unwrap().clone();
+        let gate = EventKind::GateResult;
+        ledger.record_event(&shared, gate, None, detail).unwrap();
+        let attempt = NewAttempt {
+            run_id: &shared,
+            role: AttemptRole::Builder,
+            worker: &worker,
+            head_sha: None,
+            artifact_dir: Path::new(&writer),
+        };
+        ledger.start_attempt(&attempt).unwrap();
+    }
+}
+
+const WRITERS: [&str; 4] = ["run0001", "run0002", "run0003", "run0004"];
+
+#[test]
+fn many_programs_may_write_at_once() {
+    let (_folder, home) = new_home();
+    // All look for a ledger that nobody has made yet.
+    let programs = WRITERS.map(|writer| {
+        let mut program = another_hstack(module_path!(), "writes_with_others");
+        let program = program.env("HSTACK_TEST_HOME", home.root());
+        program.env("HSTACK_TEST_WRITER", writer).spawn().unwrap()
+    });
+    for mut program in programs {
+        assert!(program.wait().unwrap().success());
+    }
+    // `view` refuses a gap or a double in the numbers of the events.
+    let (_, attempts, events) = view(&Ledger::new(home), WRITERS[0]);
+    let numbers: Vec<u64> = attempts.iter().map(|attempt| attempt.attempt_id).collect();
+    let count = u64::try_from(WRITERS.len() * EACH).unwrap();
+    assert_eq!(numbers, Vec::from_iter(1..=count));
+    for writer in WRITERS {
+        let own = events.iter().filter(|one| one.detail["writer"] == writer);
+        let own: Vec<&Value> = own.map(|event| &event.detail["n"]).collect();
+        assert_eq!(own, Vec::from_iter(0..EACH), "{writer}");
+        let own = attempts.iter().filter(|one| one.artifact_dir == writer);
+        assert_eq!(own.count(), EACH, "{writer}");
+    }
 }

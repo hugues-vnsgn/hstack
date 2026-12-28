@@ -56,15 +56,21 @@ fn answer((asked, code, stdout, stderr): &Case) -> Value {
     }
 }
 
-/// Each result, after a comparison with that of Python.
-fn answers(cases: &[Case]) -> Vec<Value> {
-    let expected = ask_python(ANSWERS_OF_PYTHON, &json!(cases));
+/// Each result, after a comparison with that of Python in `tests/recorded/answers`.
+fn answers(test: &str, cases: &[Case]) -> Vec<Value> {
+    let recorded = Recorded::of(&format!("answers/{test}"));
+    let expected = recorded
+        .is_new
+        .then(|| ask_python(ANSWERS_OF_PYTHON, &json!(cases)));
     let answers: Vec<Value> = cases.iter().map(answer).collect();
-    assert_eq!(expected.as_array().map(Vec::len), Some(cases.len()));
-    for ((case, answer), expected) in cases.iter().zip(&answers).zip(expected.as_array().unwrap()) {
+    let plain = |answer| with_names(answer, &[(SECRET, "$SECRET")]);
+    for (at, (case, answer)) in cases.iter().zip(&answers).enumerate() {
         let (asked, code, stdout, stderr) = case;
         let [stdout, stderr] = [stdout, stderr].map(|said| String::from_utf8_lossy(said));
-        assert_eq!(answer, expected, "{asked} {code}\n{stdout}\n{stderr}");
+        let about = format!("{asked} {code}\n{stdout}\n{stderr}");
+        recorded.check(&about, &plain(answer), || {
+            plain(&expected.as_ref().unwrap()[at])
+        });
     }
     answers
 }
@@ -123,7 +129,7 @@ fn a_reason_shows_where_an_odd_character_was() {
     let split = SECRET.replace("abc", r"\u0000abc");
     cases.push(("claude builder", 0, claude_failure(&split), Vec::new()));
 
-    let answers = answers(&cases);
+    let answers = answers("odd_characters_in_a_reason", &cases);
     let reasons: Vec<&str> = answers.iter().map(reason).collect();
     let nul = "nul \u{fffd}byte, whole \u{1f389}";
     assert_eq!(
@@ -221,7 +227,7 @@ fn an_odd_character_spoils_a_fixed_word_but_not_a_free_text() {
         nothing(),
     ));
 
-    let answers = answers(&cases);
+    let answers = answers("odd_characters_in_an_answer", &cases);
     assert_eq!(answers[0]["status"], "done");
     assert_eq!(answers[0]["session_id"], "sess\u{fffd}-1");
     assert_eq!(
@@ -267,7 +273,7 @@ fn a_quota_is_only_used_up_if_the_tool_says_so() {
         cases.extend(by_all(1, b"", text.as_bytes()));
     }
     cases.extend(by_all(0, b"", b"rate limit"));
-    let answers = answers(&cases);
+    let answers = answers("quota_words", &cases);
     let is_quota = |answer: &Value| answer["status"] == "blocked";
     let (not_said, rest) = answers.split_at(4 * not_said.len());
     let (said, ended_well) = rest.split_at(4 * said.len());
@@ -280,7 +286,7 @@ fn a_quota_is_only_used_up_if_the_tool_says_so() {
     let odd = r#"{"command":{"data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini\ud83d-5h","remaining_fraction":0,"reset_time":"at \u0000"}]}]}}}"#;
     let quota: Case = ("agy quota", 0, odd.into(), Vec::new());
     assert_eq!(
-        self::answers(&[quota])[0][1],
+        self::answers("quota_bucket", &[quota])[0][1],
         "gemini\u{fffd}-5h at 0%, resets at \u{fffd}"
     );
 }
@@ -295,7 +301,7 @@ fn an_agy_without_an_id_in_its_result_has_that_of_its_newest_event() {
         json!({"event": "result", "result": {"status": "SUCCESS"}}),
     ];
     let said = events.map(|event| format!("{event}\n")).concat();
-    let answers = answers(&[("agy builder", 0, said.into(), Vec::new())]);
+    let answers = answers("newest_id", &[("agy builder", 0, said.into(), Vec::new())]);
     assert_eq!(answers[0]["session_id"], "second");
 }
 
@@ -329,7 +335,8 @@ fn a_reason_ends_with_the_last_words_of_a_tool() {
 from factory.drivers import _tail
 print(json.dumps([_tail(text) for text in json.loads(sys.argv[1])]))";
     let shown: Vec<String> = texts.iter().map(|text| tail(text)).collect();
-    assert_eq!(json!(shown), ask_python(script, &json!(texts)));
+    let ask = || ask_python(script, &json!(texts));
+    Recorded::of("answers/tails").check("the tails", &json!(shown), ask);
     assert_eq!(shown[2], "a b c d e f g\u{fffd}h");
     assert_eq!(shown[3], format!("b{long}"));
 }
