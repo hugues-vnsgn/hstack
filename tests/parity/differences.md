@@ -1,7 +1,9 @@
 # Allowed differences
 
-The Rust factory may differ from the Python factory 0.3.1 in three places. Anything else is a fault.
+The Rust factory may differ from the Python factory 0.3.1 in five places. Anything else is a fault.
 
 1. **The wording of `--help` and of usage errors.** The commands, the flags and the exit codes stay the same.
 2. **The version line.** `hstack --version` names the Rust release.
 3. **`doctor` away from macOS.** It reports a skipped sandbox check as failed.
+4. **The wording of a library's error,** such as the TOML reader's. The same file is refused, and the text before the library's part is equal. The answers mark that part as `library`.
+5. **`NaN` and `Infinity` in the JSON of a worker.** Rust refuses them, and the run treats the answer as broken.
