@@ -9,11 +9,11 @@ name = "my-project"
 ref = "origin/main"
 
 [triage]
-# Leave out host, model and effort to use the host of your session and its model for "judgment and prose".
+# Leave out host, model and effort to use the model of the role "judgment and prose". That model decides the host.
 # host = "claude"          # claude, antigravity or omp
 # model = "claude-opus-5-6"
 # effort = "medium"        # low, medium, high or xhigh
-timeout_minutes = 10
+timeout_minutes = 10       # at most 180
 # Stops a Claude or omp run. Antigravity reports no cost, so there only the time limit holds.
 max_cost_usd = 1
 

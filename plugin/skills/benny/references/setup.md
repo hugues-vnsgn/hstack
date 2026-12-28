@@ -25,8 +25,8 @@ In a new file, ask for or confirm these values:
 
 - `project.name`: a short name, which becomes a folder name.
 - `project.ref`: the revision to read, such as `origin/main`.
-- `triage.host`, `triage.model` and `triage.effort`: only when this project needs its own. Without them, each session uses its own host and model.
-- `triage.timeout_minutes` and `triage.max_cost_usd`: the limits of one run.
+- `triage.host`, `triage.model` and `triage.effort`: only when this project needs its own. Without them, each session uses the model of the role `judgment and prose`, and that model decides the host.
+- `triage.timeout_minutes`, at most 180, and `triage.max_cost_usd`: the limits of one run.
 
 Tell the user that the chosen model's vendor receives each report and the source files that the model opens.
 
@@ -41,6 +41,6 @@ Skip this step unless some reports belong to another team. Without a routing map
 
 ## 4. Check it
 
-Run the [check](../SKILL.md#check). It refuses an unknown key, a wrong value or a missing key, and names it. Fix that key with the user, and run it again until it exits 0. Then offer `--live`.
+Run the [check](../SKILL.md#check). It refuses an unknown key, a wrong value, a missing key, or a model that `worker.py` refuses for that host. The message names the key. Fix that key with the user, and run it again until it exits 0. Then offer `--live`.
 
 Both files are safe to commit, because they hold no secret. Do not commit them unless the user asks.
