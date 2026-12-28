@@ -6,26 +6,39 @@
 //! A driver starts its tool through [`crate::os::process::run_caged`] with a
 //! [`crate::os::cage::WorkerCage`]. In the folder of the attempt it leaves the evidence, all
 //! without secrets: `brief.md`, `raw.json`, `stderr.txt`, the rules of the cage and `result.json`.
-//! While the tool runs, `<driver>.child` there names it. `agy` also gets a `home` there with a
-//! copy of its login, which the driver deletes at the end.
+//! While the tool runs, `<driver>.child` there names it. `agy` also leaves what it said about its
+//! quota in `quota.json`. It gets a `home` there with a copy of its login, which the driver deletes
+//! at the end.
 
+pub mod answer;
+
+mod activity;
 mod agy;
+mod attempt;
 mod claude;
+#[cfg(test)]
+mod tests;
 
 use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub use agy::{AgyDriver, AgyQuota, agy_model_id, check_agy_quota};
+use serde_json::{Value, json};
+
+pub use activity::Activity;
+pub use agy::{AgyDriver, AgyQuota, agy_model_id, check_agy_quota, read_quota};
 pub use claude::{ClaudeDriver, renew_claude_login};
 
 use crate::os::cage::CageError;
-use crate::os::fs::FsError;
-use crate::os::process::{Env, Leftover, PathEntryError, ProcessError};
-use crate::pystr::repr;
+use crate::os::fs::{FsError, resolve};
+use crate::os::process::{
+    Env, Leftover, NameCheck, PathEntryError, ProcessError, SystemTools, search_path, stop_leftover,
+};
+use crate::os::user;
+use crate::pystr::{self, repr};
 use crate::scratch::ScratchError;
 use crate::types::{
-    BuilderResult, DriverName, EffortLevel, ModelName, Vendor, VerifierResult, WorkerBeat,
+    BuilderResult, Concern, DriverName, EffortLevel, ModelName, Vendor, VerifierResult, WorkerBeat,
 };
 
 /// Why a driver did not even start its tool, or could not keep the evidence.
@@ -78,7 +91,7 @@ pub struct BuilderRequest<'a> {
     /// Where the evidence goes. The driver makes the folder.
     pub artifact_dir: &'a Path,
     pub on_beat: Option<OnBeat<'a>>,
-    /// Folders elsewhere that the builder may read.
+    /// Folders elsewhere that the builder may read. `agy` cannot open them.
     pub read_only_dirs: &'a [PathBuf],
 }
 
@@ -95,7 +108,7 @@ pub struct VerifierRequest<'a> {
     /// Where the evidence goes. The driver makes the folder.
     pub artifact_dir: &'a Path,
     pub on_beat: Option<OnBeat<'a>>,
-    /// Folders elsewhere that the verifier may read.
+    /// Folders elsewhere that the verifier may read. `agy` cannot open them.
     pub read_only_dirs: &'a [PathBuf],
 }
 
@@ -177,13 +190,112 @@ pub fn make_verifier_driver(
 /// If a folder is not absolute or cannot stand in a `PATH`, and if the system does not know the
 /// user.
 pub fn worker_env(tmp: &Path, first: &[&Path], user_home: &Path) -> Result<Env, DriverError> {
-    let _ = (tmp, first, user_home);
-    todo!()
+    let home = resolve(user_home);
+    let own = home.join(".local").join("bin");
+    let folders: Vec<&Path> = first.iter().copied().chain([own.as_path()]).collect();
+    let path = search_path(&folders, SystemTools::WithPackages)?;
+    if let Some(folder) = folders.iter().find(|folder| !folder.is_absolute()) {
+        let folder = repr(&folder.to_string_lossy());
+        return Err(DriverError::Refused(format!(
+            "PATH entry {folder} must be absolute"
+        )));
+    }
+    let env = [
+        ("PATH", path),
+        ("HOME", home.into()),
+        ("USER", user::name()?.into()),
+        ("TMPDIR", resolve(tmp).into()),
+        ("LANG", "en_US.UTF-8".into()),
+        ("LC_ALL", "en_US.UTF-8".into()),
+        ("TERM", "dumb".into()),
+        ("HINDSIGHT_DISABLE_HOOKS", "1".into()),
+    ];
+    Ok(env.map(|(name, value)| (name.to_owned(), value)).into())
 }
 
 /// Stops the worker that a killed hStack left running in this attempt, and deletes the copy of its
 /// login.
 pub fn stop_leftover_worker(artifact_dir: &Path, driver: DriverName) -> Leftover {
-    let _ = (artifact_dir, driver);
-    todo!()
+    let record = artifact_dir.join(attempt::child_record(driver));
+    let leftover = stop_leftover(&record, NameCheck::MustMatch);
+    agy::remove_home(&artifact_dir.join(agy::HOME));
+    leftover
+}
+
+/// Refuses what no tool can take. The words are those of the flags of 0.3.1.
+fn check_common(brief: &str, timeout: Duration) -> Result<(), DriverError> {
+    let problem = if pystr::strip(brief).is_empty() {
+        "brief must not be empty"
+    } else if timeout.as_secs() == 0 {
+        "timeout_s must be an integer > 0"
+    } else {
+        return Ok(());
+    };
+    Err(DriverError::Refused(problem.to_owned()))
+}
+
+fn check_builder_request(request: &BuilderRequest<'_>) -> Result<(), DriverError> {
+    check_common(request.brief, request.timeout)?;
+    // The tool gets the number with two digits, and nothing must not become no limit there.
+    let budget = request.max_budget_usd;
+    if budget.is_finite() && budget > 0.0 && format!("{budget:.2}") != "0.00" {
+        Ok(())
+    } else {
+        Err(DriverError::Refused(
+            "max_budget_usd must be a finite number >= 0.01".to_owned(),
+        ))
+    }
+}
+
+fn check_model(driver: &impl WorkerDriver, model: &ModelName) -> Result<(), DriverError> {
+    if model.vendor() == driver.vendor() {
+        Ok(())
+    } else {
+        Err(DriverError::Model {
+            driver: driver.driver_name(),
+            vendor: driver.vendor(),
+            model: model.as_str().to_owned(),
+        })
+    }
+}
+
+/// The form that a verifier must give its answer, as JSON Schema. [`answer::Judgement`] checks it
+/// again, because a tool can ignore it.
+fn verdict_schema() -> Value {
+    let concerns: Vec<&str> = Concern::ALL.iter().map(|word| word.as_str()).collect();
+    json!({
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["verdict", "findings", "unchecked"],
+        "properties": {
+            "verdict": {"type": "string", "enum": ["PASS", "FAIL"]},
+            "findings": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["severity", "path", "message"],
+                    "properties": {
+                        "severity": {"type": "string", "enum": ["blocking", "non-blocking"]},
+                        "path": {"type": "string"},
+                        "line": {"type": ["integer", "null"]},
+                        "message": {"type": "string"},
+                    },
+                },
+            },
+            "unchecked": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["rule", "reason", "concerns"],
+                    "properties": {
+                        "rule": {"type": "string"},
+                        "reason": {"type": "string"},
+                        "concerns": {"type": "string", "enum": concerns},
+                    },
+                },
+            },
+        },
+    })
 }

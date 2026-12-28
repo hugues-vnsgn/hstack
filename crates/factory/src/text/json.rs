@@ -399,7 +399,15 @@ impl<'t> Reader<'t> {
 ///
 /// If the value holds a map whose keys are no text. No type of this crate does.
 pub fn dump(value: &impl Serialize) -> String {
-    write(value, OneLine)
+    write(value, OneLine { is_ascii: true })
+}
+
+/// The value on one line with the keys of each object in order and every character as it is, as
+/// Python's `json.dumps(value, sort_keys=True, ensure_ascii=False)` writes it.
+pub fn dump_sorted(value: &Value) -> String {
+    let mut value = value.clone();
+    value.sort_all_objects();
+    write(&value, OneLine { is_ascii: false })
 }
 
 /// The value on many lines, as Python's `json.dumps(value, indent=2)` writes it. No line end.
@@ -416,10 +424,13 @@ fn write(value: &impl Serialize, formatter: impl Formatter) -> String {
     value
         .serialize(&mut Serializer::with_formatter(&mut written, formatter))
         .expect("each key is a text, and a Vec takes every write");
-    String::from_utf8(written).expect("only ASCII is written")
+    String::from_utf8(written).expect("only whole characters are written")
 }
 
-struct OneLine;
+struct OneLine {
+    /// Whether each other character becomes an escape.
+    is_ascii: bool,
+}
 
 struct ManyLines(PrettyFormatter<'static>);
 
@@ -447,7 +458,11 @@ impl Formatter for OneLine {
         writer: &mut W,
         fragment: &str,
     ) -> io::Result<()> {
-        write_ascii(writer, fragment)
+        if self.is_ascii {
+            write_ascii(writer, fragment)
+        } else {
+            writer.write_all(fragment.as_bytes())
+        }
     }
 
     fn begin_array_value<W: ?Sized + io::Write>(
@@ -816,6 +831,23 @@ mod tests {
         );
         assert_eq!(python_text(&json!("it's")), "it's");
         assert_eq!(python_text(&Value::Null), "None");
+    }
+
+    #[test]
+    fn a_value_with_its_keys_in_order_is_written_as_python_writes_it() {
+        let values = json!([
+            {"b": [1, -0.0, 1e-7, 1e16, true, null], "a": {"d": "x", "c": {}}, "": []},
+            {"é\u{7f}🎉\"\\/": "\n\r\t\u{8}\u{c}\u{1}\u{1f}\u{85}\u{2028}\u{feff}", "Z": 0, "z": 0},
+            {"\u{fffd}": 1, "\u{ffff}": 2, "\u{10000}": 3, "10": 4, "9": 5},
+            [[{"b": 1, "a": [{"d": 1, "c": 2}]}], u64::MAX, i64::MIN],
+            "it's",
+        ]);
+        let script = "import json, sys
+print(json.dumps([json.dumps(value, sort_keys=True, ensure_ascii=False)
+    for value in json.loads(sys.argv[1])]))";
+        let written = values.as_array().unwrap().iter().map(dump_sorted);
+        let expected = crate::os::testing::ask_python(script, &values);
+        assert_eq!(json!(written.collect::<Vec<_>>()), expected);
     }
 
     #[test]
