@@ -396,7 +396,7 @@ test_engine.py	test_run_doctor_reports_a_missing_read_only_folder	doctor	rust:en
 test_engine.py	test_run_doctor_fails_when_sandbox_does_not_enforce_deny_or_ledger_is_symlink	doctor	rust:engine::doctor		
 test_engine.py	test_resume_completes_crashed_diff_gate_and_tier1_checking_runs	resume	scenario		
 test_engine.py	test_resume_from_pending_push_reconciles_existing_pr	resume	scenario		
-test_engine.py	test_record_attempt_vendor_mismatch_is_rejected_and_start_attempt_enforced	ledger	rust:store::ledger		
+test_engine.py	test_record_attempt_vendor_mismatch_is_rejected_and_start_attempt_enforced	ledger	rust:store::ledger		store::ledger::tests::a_worker_of_another_vendor_than_the_run_names_is_refused
 test_engine.py	test_agy_reversed_cross_vendor_run_verifies	run	scenario		
 test_engine.py	test_run_doctor_reports_invalid_agy_model_without_crashing	doctor	rust:engine::doctor		
 test_engine.py	test_one_fix_round_sees_every_red_command_and_can_repair_them_all	base check	scenario		
@@ -711,110 +711,110 @@ test_scratch.py	test_a_second_merge_removes_the_folder_of_a_killed_one	scratch f
 test_scratch.py	test_a_run_has_one_folder_and_removes_it_at_its_end	scratch folders	rust:os::fs		scratch::tests::a_run_has_one_folder_and_removes_it_at_its_end
 test_scratch.py	test_a_leftover_with_write_protected_folders_goes_away	scratch folders	rust:os::fs		scratch::tests::a_leftover_with_write_protected_folders_goes_away
 test_scratch.py	test_a_cleanup_follows_no_link_and_ignores_a_name_that_no_run_makes	scratch folders	rust:os::fs		scratch::tests::a_cleanup_follows_no_link_and_ignores_a_name_that_no_run_makes
-test_store.py	test_run_round_trips_every_field	ledger	rust:store::ledger		
-test_store.py	test_attempt_ids_are_monotonic_per_run	ledger	rust:store::ledger		
-test_store.py	test_attempt_for_a_missing_run_is_refused	ledger	rust:store::ledger		
-test_store.py	test_events_log_in_order_with_detail	ledger	rust:store::ledger		
+test_store.py	test_run_round_trips_every_field	ledger	rust:store::ledger		store::ledger::tests::a_run_reads_back_with_every_field
+test_store.py	test_attempt_ids_are_monotonic_per_run	ledger	rust:store::ledger		store::ledger::tests::attempts_count_from_one_in_each_run
+test_store.py	test_attempt_for_a_missing_run_is_refused	ledger	rust:store::ledger		store::ledger::tests::a_call_on_a_missing_run_says_so_and_makes_no_file
+test_store.py	test_events_log_in_order_with_detail	ledger	rust:store::ledger		store::ledger::tests::events_keep_their_order_and_what_they_say
 test_store.py	test_event_detail_must_be_json	ledger	rust:store::ledger		
-test_store.py	test_pr_draft_round_trips	ledger	rust:store::ledger		
-test_store.py	test_pr_draft_rejects_bad_title_or_body	ledger	rust:store::ledger		
-test_store.py	test_pr_draft_needs_an_existing_run	ledger	rust:store::ledger		
-test_store.py	test_list_runs_is_newest_first_and_skips_junk	ledger	rust:store::ledger		
-test_store.py	test_duplicate_run_is_rejected_and_the_first_survives	ledger	rust:store::ledger		
-test_store.py	test_a_half_created_run_directory_can_still_be_created	ledger	rust:store::ledger	an empty run folder must not stop a new run	
-test_store.py	test_update_of_a_missing_run_is_refused	ledger	rust:store::ledger		
-test_store.py	test_unsafe_run_ids_never_touch_the_filesystem	ledger	rust:store::ledger		
-test_store.py	test_missing_run_is_a_store_error	ledger	rust:store::ledger		
-test_store.py	test_a_second_verdict_on_one_head_is_refused	ledger	rust:store::ledger		
-test_store.py	test_record_attempt_refuses_records_the_ledger_rejects	ledger	rust:store::ledger		
-test_store.py	test_verdicts_need_a_done_verifier_on_a_head	ledger	rust:store::ledger		
-test_store.py	test_create_run_refuses_an_invalid_run_before_writing	ledger	rust:store::ledger		
+test_store.py	test_pr_draft_round_trips	ledger	rust:store::ledger		store::ledger::tests::a_pr_draft_is_the_file_of_0_3_1
+test_store.py	test_pr_draft_rejects_bad_title_or_body	ledger	rust:store::ledger		store::ledger::tests::a_pr_draft_is_the_file_of_0_3_1
+test_store.py	test_pr_draft_needs_an_existing_run	ledger	rust:store::ledger		store::ledger::tests::a_call_on_a_missing_run_says_so_and_makes_no_file
+test_store.py	test_list_runs_is_newest_first_and_skips_junk	ledger	rust:store::ledger		store::ledger::tests::runs_come_newest_first_by_the_moment_and_not_by_the_text
+test_store.py	test_duplicate_run_is_rejected_and_the_first_survives	ledger	rust:store::ledger		store::ledger::tests::a_run_id_is_taken_once
+test_store.py	test_a_half_created_run_directory_can_still_be_created	ledger	rust:store::ledger	an empty run folder must not stop a new run	store::ledger::tests::a_run_folder_without_a_run_does_not_stop_a_new_run
+test_store.py	test_update_of_a_missing_run_is_refused	ledger	rust:store::ledger		store::ledger::tests::a_call_on_a_missing_run_says_so_and_makes_no_file
+test_store.py	test_unsafe_run_ids_never_touch_the_filesystem	ledger	rust:store::ledger		types::ids::tests::run_ids_are_safe_as_a_file_name
+test_store.py	test_missing_run_is_a_store_error	ledger	rust:store::ledger		store::ledger::tests::a_call_on_a_missing_run_says_so_and_makes_no_file
+test_store.py	test_a_second_verdict_on_one_head_is_refused	ledger	rust:store::ledger		store::ledger::tests::a_refused_end_leaves_the_attempt_running
+test_store.py	test_record_attempt_refuses_records_the_ledger_rejects	ledger	rust:store::ledger		store::ledger::tests::a_refused_end_leaves_the_attempt_running
+test_store.py	test_verdicts_need_a_done_verifier_on_a_head	ledger	rust:store::ledger		store::ledger::tests::a_refused_end_leaves_the_attempt_running
+test_store.py	test_create_run_refuses_an_invalid_run_before_writing	ledger	rust:store::ledger		store::ledger::tests::a_run_that_breaks_a_rule_is_refused_before_anything_is_written
 test_store.py	test_hstack_home_expands_the_user_directory	ledger	rust:cli	the home folder comes from the command line	
-test_store.py	test_a_symlinked_ancestor_directory_is_followed	ledger	rust:store::ledger		
-test_store.py	test_concurrent_writers_lose_no_update	ledger	rust:store::ledger		
-test_store.py	test_concurrent_processes_lose_no_update	ledger	rust:store::ledger		
-test_store.py	test_reading_or_writing_a_missing_run_creates_nothing	ledger	rust:store::ledger		
-test_store.py	test_blank_shas_are_refused_on_write	ledger	rust:store::ledger		
-test_store.py	test_transition_run_moves_state_and_logs_one_event	ledger	rust:store::ledger		
-test_store.py	test_transition_run_changes_only_the_fields_it_is_given	ledger	rust:store::ledger		
-test_store.py	test_an_illegal_or_stale_transition_changes_nothing	ledger	rust:store::ledger		
-test_store.py	test_a_transition_with_a_bad_change_changes_nothing	ledger	rust:store::ledger		
-test_store.py	test_one_change_stamps_the_run_and_its_events_alike	ledger	rust:store::ledger		
-test_store.py	test_a_failed_event_insert_rolls_back_the_whole_change	ledger	rust:store::ledger		
-test_store.py	test_an_opted_in_run_may_share_a_vendor_and_the_ledger_keeps_the_choice	ledger	rust:store::ledger		
-test_store.py	test_a_status_file_from_before_the_opt_in_reads_as_not_opted_in	old JSON runs	rust:store::json_import	through the import, the only reader of these files	
-test_store.py	test_run_vendors_cannot_change_under_its_attempts	ledger	rust:store::ledger		
-test_store.py	test_a_started_attempt_survives_a_crash_and_finishes_once	ledger	rust:store::ledger		
-test_store.py	test_start_attempt_records_a_running_attempt_with_no_outcome	ledger	rust:store::ledger		
+test_store.py	test_a_symlinked_ancestor_directory_is_followed	ledger	rust:store::ledger		store::ledger::tests::a_home_behind_a_link_is_the_same_home
+test_store.py	test_concurrent_writers_lose_no_update	ledger	rust:store::ledger		store::ledger::tests::many_writers_at_once_lose_nothing
+test_store.py	test_concurrent_processes_lose_no_update	ledger	rust:store::ledger		store::both_programs::both_programs_may_write_at_once
+test_store.py	test_reading_or_writing_a_missing_run_creates_nothing	ledger	rust:store::ledger		store::ledger::tests::a_call_on_a_missing_run_says_so_and_makes_no_file
+test_store.py	test_blank_shas_are_refused_on_write	ledger	rust:store::ledger		types::ids::tests::commit_ids_are_full_and_lowercase
+test_store.py	test_transition_run_moves_state_and_logs_one_event	ledger	rust:store::ledger		store::ledger::tests::a_step_moves_the_run_and_writes_one_event_with_the_same_time
+test_store.py	test_transition_run_changes_only_the_fields_it_is_given	ledger	rust:store::ledger		store::ledger::tests::a_step_changes_only_the_fields_that_it_names
+test_store.py	test_an_illegal_or_stale_transition_changes_nothing	ledger	rust:store::ledger		store::ledger::tests::a_refused_step_changes_nothing
+test_store.py	test_a_transition_with_a_bad_change_changes_nothing	ledger	rust:store::ledger		store::ledger::tests::a_refused_step_changes_nothing
+test_store.py	test_one_change_stamps_the_run_and_its_events_alike	ledger	rust:store::ledger		store::ledger::tests::a_write_to_github_leaves_its_intent_and_its_end
+test_store.py	test_a_failed_event_insert_rolls_back_the_whole_change	ledger	rust:store::ledger		store::ledger::tests::a_change_whose_event_cannot_be_written_is_taken_back
+test_store.py	test_an_opted_in_run_may_share_a_vendor_and_the_ledger_keeps_the_choice	ledger	rust:store::ledger		store::ledger::tests::a_run_may_share_a_vendor_only_if_the_owner_chose_so
+test_store.py	test_a_status_file_from_before_the_opt_in_reads_as_not_opted_in	old JSON runs	rust:store::json_import	through the import, the only reader of these files	store::json_import::tests::a_file_from_before_the_choice_of_one_vendor_did_not_choose_it
+test_store.py	test_run_vendors_cannot_change_under_its_attempts	ledger	rust:store::ledger		store::ledger::tests::sqlite_itself_refuses_a_bad_row_and_a_bad_change
+test_store.py	test_a_started_attempt_survives_a_crash_and_finishes_once	ledger	rust:store::ledger		store::ledger::tests::an_attempt_ends_once
+test_store.py	test_start_attempt_records_a_running_attempt_with_no_outcome	ledger	rust:store::ledger		store::ledger::tests::attempts_count_from_one_in_each_run
 test_store.py	test_start_attempt_refuses_an_attempt_that_already_has_an_outcome	ledger	rust:store::ledger		
-test_store.py	test_a_refused_finish_leaves_the_attempt_running	ledger	rust:store::ledger		
-test_store.py	test_finish_attempt_needs_a_known_attempt	ledger	rust:store::ledger		
-test_store.py	test_has_passing_verdict_needs_a_done_pass_on_that_head	ledger	rust:store::ledger		
-test_store.py	test_a_safe_output_logs_intent_then_outcome_with_its_transition	ledger	rust:store::ledger		
-test_store.py	test_a_second_intent_is_refused_while_one_is_pending	ledger	rust:store::ledger		
-test_store.py	test_a_refused_outcome_keeps_the_intent_pending	ledger	rust:store::ledger		
-test_store.py	test_an_outcome_needs_an_intent_and_a_reason_needs_a_state	ledger	rust:store::ledger		
+test_store.py	test_a_refused_finish_leaves_the_attempt_running	ledger	rust:store::ledger		store::ledger::tests::a_refused_end_leaves_the_attempt_running
+test_store.py	test_finish_attempt_needs_a_known_attempt	ledger	rust:store::ledger		store::ledger::tests::a_refused_end_leaves_the_attempt_running
+test_store.py	test_has_passing_verdict_needs_a_done_pass_on_that_head	ledger	rust:store::ledger		store::ledger::tests::only_a_pass_on_the_very_commit_counts
+test_store.py	test_a_safe_output_logs_intent_then_outcome_with_its_transition	ledger	rust:store::ledger		store::ledger::tests::a_write_to_github_leaves_its_intent_and_its_end
+test_store.py	test_a_second_intent_is_refused_while_one_is_pending	ledger	rust:store::ledger		store::ledger::tests::a_write_to_github_leaves_its_intent_and_its_end
+test_store.py	test_a_refused_outcome_keeps_the_intent_pending	ledger	rust:store::ledger		store::ledger::tests::a_write_to_github_leaves_its_intent_and_its_end
+test_store.py	test_an_outcome_needs_an_intent_and_a_reason_needs_a_state	ledger	rust:store::ledger		store::ledger::tests::a_failed_write_to_github_ends_without_a_step
 test_store.py	test_status_file_is_private_json_and_leaves_no_temp_files	old JSON runs	dropped	checks the file that is written by the Python class JsonRunStore, which no command writes with any more. A Rust program only reads those old files, once, to import them. The ledger has its own test for this: test_ledger_files_are_private	
 test_store.py	test_a_failed_write_keeps_the_previous_file_and_cleans_up	old JSON runs	dropped	checks a failed write by the Python class JsonRunStore, which no command writes with any more. A Rust program only reads those old files, once, to import them. The ledger has its own test for this: test_a_failed_event_insert_rolls_back_the_whole_change	
-test_store.py	test_corrupt_status_fails_closed	old JSON runs	rust:store::json_import	through the import, the only reader of these files	
-test_store.py	test_corrupt_attempts_fail_closed	old JSON runs	rust:store::json_import	through the import, the only reader of these files	
-test_store.py	test_corrupt_events_fail_closed	old JSON runs	rust:store::json_import	through the import, the only reader of these files	
-test_store.py	test_a_second_verdict_in_the_status_file_fails_closed	old JSON runs	rust:store::json_import	through the import, the only reader of these files	
-test_store.py	test_a_status_file_with_an_infinite_cost_fails_closed	old JSON runs	rust:store::json_import	through the import, the only reader of these files	
-test_store.py	test_symlinks_in_the_store_fail_closed	old JSON runs	rust:store::json_import	through the import, the only reader of these files	
+test_store.py	test_corrupt_status_fails_closed	old JSON runs	rust:store::json_import	through the import, the only reader of these files	store::json_import::tests::a_damaged_run_is_refused, store::json_import::tests::a_file_of_another_form_is_refused
+test_store.py	test_corrupt_attempts_fail_closed	old JSON runs	rust:store::json_import	through the import, the only reader of these files	store::json_import::tests::a_damaged_attempt_is_refused
+test_store.py	test_corrupt_events_fail_closed	old JSON runs	rust:store::json_import	through the import, the only reader of these files	store::json_import::tests::a_damaged_event_is_refused
+test_store.py	test_a_second_verdict_in_the_status_file_fails_closed	old JSON runs	rust:store::json_import	through the import, the only reader of these files	store::json_import::tests::a_damaged_attempt_is_refused
+test_store.py	test_a_status_file_with_an_infinite_cost_fails_closed	old JSON runs	rust:store::json_import	through the import, the only reader of these files	store::json_import::tests::a_file_of_another_form_is_refused
+test_store.py	test_symlinks_in_the_store_fail_closed	old JSON runs	rust:store::json_import	through the import, the only reader of these files	store::json_import::tests::a_link_in_the_folder_of_the_runs_is_refused
 test_store.py	test_writers_wait_for_the_run_lock	old JSON runs	dropped	checks the lock file per run that is taken by the Python class JsonRunStore, which no command writes with any more. A Rust program only reads those old files, once, to import them. The ledger has its own test for this: test_concurrent_writers_lose_no_update	
-test_store.py	test_filesystem_errors_become_store_errors	old JSON runs	rust:store::json_import	through the import, the only reader of these files	
-test_store.py	test_blank_shas_in_the_status_file_fail_closed	old JSON runs	rust:store::json_import	through the import, the only reader of these files	
-test_store.py	test_a_pr_draft_needs_its_run_to_load	old JSON runs	rust:store::json_import	through the import, the only reader of these files	
-test_store.py	test_the_ledger_schema_is_strict_versioned_and_matches_the_records	ledger	rust:store::ledger		
-test_store.py	test_every_ledger_connection_sets_its_pragmas_and_writes_begin_immediate	ledger	rust:store::ledger		
-test_store.py	test_ledger_queries_search_by_index	ledger	rust:store::ledger		
-test_store.py	test_ledger_files_are_private	ledger	rust:store::ledger		
-test_store.py	test_cold_start_writers_share_one_private_ledger	ledger	rust:store::ledger		
-test_store.py	test_sqlite_itself_refuses_a_bad_row	ledger	rust:store::ledger		
-test_store.py	test_sqlite_refuses_a_nul_byte_in_every_text_column	ledger	rust:store::ledger		
-test_store.py	test_sqlite_itself_refuses_a_bad_update	ledger	rust:store::ledger		
-test_store.py	test_a_ledger_with_another_schema_fails_closed	ledger	rust:store::ledger		
-test_store.py	test_a_foreign_database_is_left_alone	ledger	rust:store::ledger		
-test_store.py	test_a_file_that_is_not_a_database_fails_closed	ledger	rust:store::ledger		
-test_store.py	test_ledger_symlinks_fail_closed	ledger	rust:store::ledger		
-test_store.py	test_ledger_paths_that_are_not_files_fail_closed	ledger	rust:store::ledger		
-test_store.py	test_a_writer_that_loses_the_creation_race_keeps_the_winners_runs	ledger	rust:store::ledger		
-test_store.py	test_a_ledger_that_vanishes_before_the_open_is_not_recreated	ledger	rust:store::ledger		
-test_store.py	test_ledger_pr_draft_symlinks_fail_closed	ledger	rust:store::ledger		
-test_store.py	test_a_repo_lock_held_by_another_process_fails_fast_until_released	repo lock	rust:store::lock		
-test_store.py	test_a_repo_lock_dies_with_its_holder	repo lock	rust:store::lock		
-test_store.py	test_asking_whether_a_repo_is_busy_leaves_no_trace	repo lock	rust:store::lock		
-test_store.py	test_a_repo_lock_is_exclusive_in_one_process_and_freed_on_error	repo lock	rust:store::lock		
-test_store.py	test_a_repo_lock_object_tracks_its_hold_and_makes_its_file_private	repo lock	rust:store::lock		
-test_store.py	test_a_repo_lock_refuses_unsafe_repo_ids	repo lock	rust:store::lock		
-test_store.py	test_a_repo_lock_refuses_symlinks	repo lock	rust:store::lock		
-test_store.py	test_a_dangling_run_symlink_fails_closed	ledger	rust:store::ledger		
-test_store.py	test_import_json_runs_copies_each_m1_run_exactly_once	old JSON runs	rust:store::json_import		
-test_store.py	test_import_json_runs_fails_closed_on_a_corrupt_status_file	old JSON runs	rust:store::json_import		
-test_store.py	test_import_json_runs_keeps_runs_the_ledger_already_has	old JSON runs	rust:store::json_import		
-test_store.py	test_import_json_runs_on_empty_home_does_not_create_ledger	old JSON runs	rust:store::json_import		
-test_store.py	test_ledger_opens_cleanly_after_analyze_and_optimize	ledger	rust:store::ledger		
-test_store.py	test_check_health_verifies_empty_home_without_creating_ledger	ledger	rust:store::ledger		
-test_store.py	test_a_released_schema_never_changes	migration	rust:store::migrate		
-test_store.py	test_sqlite_migration_preserves_rows_and_matches_a_fresh_schema	migration	rust:store::migrate		
-test_store.py	test_sqlite_migration_refuses_a_tampered_schema	migration	rust:store::migrate		
-test_store.py	test_sqlite_migration_is_safe_under_concurrent_open	migration	rust:store::migrate		
-test_store.py	test_sqlite_migration_refuses_orphan_foreign_key	migration	rust:store::migrate		
-test_store.py	test_sqlite_migration_keeps_rowids	migration	rust:store::migrate		
-test_store.py	test_an_upgrade_first_keeps_a_private_copy_of_the_old_ledger	migration	rust:store::migrate		
-test_store.py	test_an_upgrade_never_overwrites_a_copy	migration	rust:store::migrate		
-test_store.py	test_an_upgrade_does_not_start_when_the_copy_fails	migration	rust:store::migrate		
-test_store.py	test_a_kill_at_any_step_of_an_upgrade_leaves_a_ledger_the_next_command_recovers	migration	rust:store::migrate		
-test_store.py	test_a_beat_shows_the_last_sign_of_life_of_a_running_attempt	ledger	rust:store::ledger		
-test_store.py	test_a_finished_attempt_keeps_its_last_beat_and_takes_no_more	ledger	rust:store::ledger		
-test_store.py	test_a_beat_the_ledger_cannot_take_is_a_store_error	ledger	rust:store::ledger		
+test_store.py	test_filesystem_errors_become_store_errors	old JSON runs	rust:store::json_import	through the import, the only reader of these files	store::json_import::tests::a_folder_or_file_that_cannot_be_read_is_an_error
+test_store.py	test_blank_shas_in_the_status_file_fail_closed	old JSON runs	rust:store::json_import	through the import, the only reader of these files	store::json_import::tests::a_damaged_attempt_is_refused
+test_store.py	test_a_pr_draft_needs_its_run_to_load	old JSON runs	rust:store::json_import	through the import, the only reader of these files	store::ledger::tests::a_call_on_a_missing_run_says_so_and_makes_no_file
+test_store.py	test_the_ledger_schema_is_strict_versioned_and_matches_the_records	ledger	rust:store::ledger		store::ledger::tests::the_tables_have_a_column_for_each_field, store::schema::tests::both_programs_know_the_same_text_for_each_schema
+test_store.py	test_every_ledger_connection_sets_its_pragmas_and_writes_begin_immediate	ledger	rust:store::ledger		store::ledger::tests::a_connection_waits_for_others_and_writes_safely
+test_store.py	test_ledger_queries_search_by_index	ledger	rust:store::ledger		store::ledger::tests::every_query_finds_its_rows_by_an_index
+test_store.py	test_ledger_files_are_private	ledger	rust:store::ledger		store::ledger::tests::writers_that_all_find_no_ledger_share_one_private_file
+test_store.py	test_cold_start_writers_share_one_private_ledger	ledger	rust:store::ledger		store::ledger::tests::writers_that_all_find_no_ledger_share_one_private_file
+test_store.py	test_sqlite_itself_refuses_a_bad_row	ledger	rust:store::ledger		store::ledger::tests::sqlite_itself_refuses_a_bad_row_and_a_bad_change
+test_store.py	test_sqlite_refuses_a_nul_byte_in_every_text_column	ledger	rust:store::ledger		store::ledger::tests::sqlite_itself_refuses_a_nul_byte_in_every_text
+test_store.py	test_sqlite_itself_refuses_a_bad_update	ledger	rust:store::ledger		store::ledger::tests::sqlite_itself_refuses_a_bad_row_and_a_bad_change
+test_store.py	test_a_ledger_with_another_schema_fails_closed	ledger	rust:store::ledger		store::ledger::tests::a_ledger_with_another_schema_is_refused_and_stays_as_it_is
+test_store.py	test_a_foreign_database_is_left_alone	ledger	rust:store::ledger		store::ledger::tests::a_database_of_someone_else_stays_as_it_is
+test_store.py	test_a_file_that_is_not_a_database_fails_closed	ledger	rust:store::ledger		store::ledger::tests::a_file_that_is_no_ledger_stays_as_it_is
+test_store.py	test_ledger_symlinks_fail_closed	ledger	rust:store::ledger		store::ledger::tests::a_ledger_that_is_no_plain_file_is_refused
+test_store.py	test_ledger_paths_that_are_not_files_fail_closed	ledger	rust:store::ledger		store::ledger::tests::a_ledger_that_is_no_plain_file_is_refused
+test_store.py	test_a_writer_that_loses_the_creation_race_keeps_the_winners_runs	ledger	rust:store::ledger		store::ledger::tests::a_writer_that_makes_its_ledger_too_late_keeps_the_first_one
+test_store.py	test_a_ledger_that_vanishes_before_the_open_is_not_recreated	ledger	rust:store::ledger		store::ledger::tests::a_ledger_that_vanishes_before_the_open_is_not_made_again
+test_store.py	test_ledger_pr_draft_symlinks_fail_closed	ledger	rust:store::ledger		store::ledger::tests::a_pr_draft_behind_a_link_is_refused
+test_store.py	test_a_repo_lock_held_by_another_process_fails_fast_until_released	repo lock	rust:store::lock		os::lock::tests::this_program_respects_a_lock_of_python
+test_store.py	test_a_repo_lock_dies_with_its_holder	repo lock	rust:store::lock		os::lock::tests::a_killed_holder_frees_its_lock
+test_store.py	test_asking_whether_a_repo_is_busy_leaves_no_trace	repo lock	rust:store::lock		store::lock::tests::a_repo_has_one_holder_at_a_time
+test_store.py	test_a_repo_lock_is_exclusive_in_one_process_and_freed_on_error	repo lock	rust:store::lock		store::lock::tests::a_repo_has_one_holder_at_a_time
+test_store.py	test_a_repo_lock_object_tracks_its_hold_and_makes_its_file_private	repo lock	rust:store::lock		os::lock::tests::a_lock_has_one_holder_at_a_time, store::lock::tests::a_repo_has_one_holder_at_a_time
+test_store.py	test_a_repo_lock_refuses_unsafe_repo_ids	repo lock	rust:store::lock		types::ids::tests::slugs_are_lowercase_groups_with_one_joint
+test_store.py	test_a_repo_lock_refuses_symlinks	repo lock	rust:store::lock		store::lock::tests::a_link_in_the_place_of_the_lock_or_its_folder_is_refused
+test_store.py	test_a_dangling_run_symlink_fails_closed	ledger	rust:store::ledger		store::json_import::tests::a_link_in_the_folder_of_the_runs_is_refused
+test_store.py	test_import_json_runs_copies_each_m1_run_exactly_once	old JSON runs	rust:store::json_import		store::json_import::tests::an_open_brings_in_each_old_run_once_and_leaves_its_file, store::both_programs::both_programs_import_the_same_from_old_files
+test_store.py	test_import_json_runs_fails_closed_on_a_corrupt_status_file	old JSON runs	rust:store::json_import		store::json_import::tests::one_damaged_file_stops_the_import_of_all
+test_store.py	test_import_json_runs_keeps_runs_the_ledger_already_has	old JSON runs	rust:store::json_import		store::json_import::tests::a_run_that_the_ledger_has_stays_as_it_is
+test_store.py	test_import_json_runs_on_empty_home_does_not_create_ledger	old JSON runs	rust:store::json_import		store::json_import::tests::a_home_without_old_runs_gets_no_ledger
+test_store.py	test_ledger_opens_cleanly_after_analyze_and_optimize	ledger	rust:store::ledger		store::ledger::tests::every_query_finds_its_rows_by_an_index
+test_store.py	test_check_health_verifies_empty_home_without_creating_ledger	ledger	rust:store::ledger		store::ledger::tests::health_without_a_ledger_is_that_of_a_new_one_which_goes_again
+test_store.py	test_a_released_schema_never_changes	migration	rust:store::migrate		store::schema::tests::a_released_schema_never_changes
+test_store.py	test_sqlite_migration_preserves_rows_and_matches_a_fresh_schema	migration	rust:store::migrate		store::migrate::tests::an_upgrade_keeps_every_row_and_ends_as_0_3_1_does
+test_store.py	test_sqlite_migration_refuses_a_tampered_schema	migration	rust:store::migrate		store::migrate::tests::an_old_ledger_that_someone_changed_is_refused_and_stays_as_it_is
+test_store.py	test_sqlite_migration_is_safe_under_concurrent_open	migration	rust:store::migrate		store::migrate::tests::both_programs_may_find_an_old_ledger_at_once
+test_store.py	test_sqlite_migration_refuses_orphan_foreign_key	migration	rust:store::migrate		store::migrate::tests::an_old_ledger_that_someone_changed_is_refused_and_stays_as_it_is
+test_store.py	test_sqlite_migration_keeps_rowids	migration	rust:store::migrate		store::migrate::tests::an_upgrade_keeps_every_row_and_ends_as_0_3_1_does
+test_store.py	test_an_upgrade_first_keeps_a_private_copy_of_the_old_ledger	migration	rust:store::migrate		store::migrate::tests::a_copy_holds_what_is_still_in_the_log_beside_the_ledger, store::migrate::tests::an_upgrade_keeps_every_row_and_ends_as_0_3_1_does
+test_store.py	test_an_upgrade_never_overwrites_a_copy	migration	rust:store::migrate		store::migrate::tests::an_upgrade_never_replaces_an_older_copy
+test_store.py	test_an_upgrade_does_not_start_when_the_copy_fails	migration	rust:store::migrate		store::migrate::tests::an_upgrade_does_not_start_without_a_copy
+test_store.py	test_a_kill_at_any_step_of_an_upgrade_leaves_a_ledger_the_next_command_recovers	migration	rust:store::migrate		store::migrate::tests::a_stop_at_any_step_leaves_a_ledger_for_both_programs, store::migrate::tests::this_program_goes_on_where_0_3_1_was_killed
+test_store.py	test_a_beat_shows_the_last_sign_of_life_of_a_running_attempt	ledger	rust:store::ledger		store::ledger::tests::a_beat_is_the_last_sign_of_life_of_a_running_attempt
+test_store.py	test_a_finished_attempt_keeps_its_last_beat_and_takes_no_more	ledger	rust:store::ledger		store::ledger::tests::a_beat_is_the_last_sign_of_life_of_a_running_attempt
+test_store.py	test_a_beat_the_ledger_cannot_take_is_a_store_error	ledger	rust:store::ledger		store::ledger::tests::a_beat_is_the_last_sign_of_life_of_a_running_attempt
 test_store.py	test_the_json_store_takes_beats_but_holds_no_liveness	old JSON runs	dropped	checks that beats are not stored by the Python class JsonRunStore, which no command writes with any more. A Rust program only reads those old files, once, to import them. The ledger has its own test for this: test_a_beat_shows_the_last_sign_of_life_of_a_running_attempt	
-test_store.py	test_a_read_only_store_reads_the_ledger_and_leaves_its_bytes_alone	ledger	rust:store::ledger		
-test_store.py	test_a_read_only_store_shows_a_missing_ledger_as_no_runs	ledger	rust:store::ledger		
-test_store.py	test_a_read_only_store_refuses_every_write	ledger	rust:store::ledger		
-test_store.py	test_a_read_only_store_names_the_command_that_upgrades_an_old_ledger	migration	rust:store::migrate		
-test_store.py	test_events_since_follows_every_run_in_insert_order	ledger	rust:store::ledger		
+test_store.py	test_a_read_only_store_reads_the_ledger_and_leaves_its_bytes_alone	ledger	rust:store::ledger		store::ledger::tests::a_reader_sees_everything_and_writes_nothing, store::both_programs::a_reader_answers_and_leaves_the_same_as_0_3_1
+test_store.py	test_a_read_only_store_shows_a_missing_ledger_as_no_runs	ledger	rust:store::ledger		store::ledger::tests::a_reader_finds_no_runs_where_there_is_no_ledger
+test_store.py	test_a_read_only_store_refuses_every_write	ledger	rust:store::ledger		store::ledger::tests::a_reader_sees_everything_and_writes_nothing
+test_store.py	test_a_read_only_store_names_the_command_that_upgrades_an_old_ledger	migration	rust:store::migrate		store::migrate::tests::a_reader_does_not_upgrade_but_says_how_to
+test_store.py	test_events_since_follows_every_run_in_insert_order	ledger	rust:store::ledger		store::ledger::tests::events_since_follow_all_runs_in_the_order_of_writing
 test_types.py	test_vendor_derives_from_lowercase_prefix	types	rust:types		
 test_types.py	test_vendor_rejects_anything_else	types	rust:types		
 test_types.py	test_driver_vendors_mapping	types	rust:types		
