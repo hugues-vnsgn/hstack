@@ -1,16 +1,20 @@
 //! Which test files failed, from command output and Gradle XML reports.
 
 use std::collections::HashSet;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-use roxmltree::{Document, NodeType, ParsingOptions};
+use quick_xml::events::{BytesStart, Event};
+use quick_xml::name::{NamespaceResolver, ResolveResult};
+use quick_xml::reader::NsReader;
 
-use crate::text::pattern::{Pattern, SPACE, WORD};
+use crate::text::pattern::{GaveUp, Groups, Pattern, SPACE, WORD};
 
 use super::paths::suffix_match;
 
 const GRADLE_TEST_FAILURE: &str = "> There were failing tests.";
+const MAX_REPORT_BYTES: u64 = 16 * 1024 * 1024;
 
 static ANSI: LazyLock<Pattern> = LazyLock::new(|| Pattern::new(r"\x1b\[[0-9;?]*[A-Za-z]"));
 static TEST_AT: LazyLock<Pattern> = LazyLock::new(|| {
@@ -35,48 +39,57 @@ static GRADLE_FAILURE: LazyLock<Pattern> = LazyLock::new(|| {
     ))
 });
 
-fn strip_ansi(text: &str) -> String {
+fn strip_ansi(text: &str) -> Result<String, GaveUp> {
     let mut out = String::with_capacity(text.len());
     let mut copy = 0;
     let mut from = 0;
-    loop {
-        match ANSI.find(text, from) {
-            Ok(Some(found)) => {
-                out.push_str(&text[copy..found.start]);
-                copy = found.end;
-                from = found.end;
-            }
-            Ok(None) => break,
-            Err(_) => return text.to_owned(),
-        }
-    }
-    out.push_str(&text[copy..]);
-    out
-}
-
-fn group_matches(pattern: &Pattern, text: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut groups = pattern.groups();
-    let mut from = 0;
-    loop {
-        let whole = match groups.find(text, from) {
-            Ok(Some(whole)) => whole,
-            Ok(None) => break,
-            Err(_) => return Vec::new(),
-        };
-        if let Some(place) = groups.get(1) {
-            found.push(text[place].to_owned());
-        }
-        if whole.end == from {
+    while let Some(found) = ANSI.find(text, from)? {
+        out.push_str(&text[copy..found.start]);
+        copy = found.end;
+        from = found.end;
+        if found.end == found.start {
             let Some(ch) = text[from..].chars().next() else {
                 break;
             };
             from += ch.len_utf8();
-        } else {
-            from = whole.end;
         }
     }
-    found
+    out.push_str(&text[copy..]);
+    Ok(out)
+}
+
+fn walk_groups(
+    pattern: &Pattern,
+    text: &str,
+    mut visit: impl FnMut(&Groups<'_>, std::ops::Range<usize>),
+) -> Result<(), GaveUp> {
+    let mut groups = pattern.groups();
+    let mut from = 0;
+    loop {
+        let Some(whole) = groups.find(text, from)? else {
+            return Ok(());
+        };
+        let next = if whole.end == from {
+            let Some(ch) = text[from..].chars().next() else {
+                return Ok(());
+            };
+            from + ch.len_utf8()
+        } else {
+            whole.end
+        };
+        visit(&groups, whole);
+        from = next;
+    }
+}
+
+fn group_matches(pattern: &Pattern, text: &str) -> Result<Vec<String>, GaveUp> {
+    let mut found = Vec::new();
+    walk_groups(pattern, text, |groups, _| {
+        if let Some(place) = groups.get(1) {
+            found.push(text[place].to_owned());
+        }
+    })?;
+    Ok(found)
 }
 
 fn unquote(text: &str) -> String {
@@ -106,21 +119,21 @@ fn unquote(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn looks_like_test(relative: &str) -> bool {
+fn looks_like_test(relative: &str) -> Result<bool, GaveUp> {
     let parts: Vec<&str> = relative
         .split('/')
         .filter(|part| !part.is_empty())
         .collect();
     let Some((file, directories)) = parts.split_last() else {
-        return false;
+        return Ok(false);
     };
     if directories
         .iter()
         .any(|part| matches!(*part, "test" | "tests" | "__tests__"))
     {
-        return true;
+        return Ok(true);
     }
-    TEST_NAME.find(file, 0).is_ok_and(|found| found.is_some())
+    Ok(TEST_NAME.find(file, 0)?.is_some())
 }
 
 fn utf8_declaration(text: &str) -> bool {
@@ -153,6 +166,21 @@ fn utf8_declaration(text: &str) -> bool {
     matches!(&tail[..end], "utf-8" | "utf8")
 }
 
+fn valid_attributes(resolver: &NamespaceResolver, start: &BytesStart<'_>) -> bool {
+    for attribute in start.attributes() {
+        let Ok(attribute) = attribute else {
+            return false;
+        };
+        if matches!(
+            resolver.resolve_attribute(attribute.key).0,
+            ResolveResult::Unknown(_)
+        ) {
+            return false;
+        }
+    }
+    true
+}
+
 fn has_failed_testcase(report: &Path) -> bool {
     let Ok(metadata) = std::fs::symlink_metadata(report) else {
         return true;
@@ -160,9 +188,19 @@ fn has_failed_testcase(report: &Path) -> bool {
     if metadata.file_type().is_symlink() || !metadata.is_file() {
         return true;
     }
-    let Ok(bytes) = std::fs::read(report) else {
+    if metadata.len() > MAX_REPORT_BYTES {
+        return true;
+    }
+    let Ok(file) = std::fs::File::open(report) else {
         return true;
     };
+    let mut bytes = Vec::with_capacity(metadata.len() as usize);
+    let Ok(_) = file.take(MAX_REPORT_BYTES + 1).read_to_end(&mut bytes) else {
+        return true;
+    };
+    if bytes.len() as u64 > MAX_REPORT_BYTES {
+        return true;
+    }
     let Ok(text) = std::str::from_utf8(&bytes) else {
         return true;
     };
@@ -170,23 +208,103 @@ fn has_failed_testcase(report: &Path) -> bool {
     if !utf8_declaration(text) {
         return true;
     }
-    let options = ParsingOptions {
-        allow_dtd: true,
-        ..ParsingOptions::default()
-    };
-    let Ok(document) = Document::parse_with_options(text, options) else {
-        return true;
-    };
-    document.descendants().any(|node| {
-        node.is_element()
-            && node.tag_name().namespace().is_none()
-            && node.tag_name().name() == "testcase"
-            && node.children().any(|child| {
-                child.node_type() == NodeType::Element
-                    && child.tag_name().namespace().is_none()
-                    && matches!(child.tag_name().name(), "failure" | "error")
-            })
-    })
+    let mut reader = NsReader::from_str(text);
+    let mut in_testcase: Vec<bool> = Vec::new();
+    let mut seen_root = false;
+    let mut seen_declaration = false;
+    loop {
+        let (namespace, event) = match reader.read_resolved_event() {
+            Ok(pair) => pair,
+            Err(_) => return true,
+        };
+        match event {
+            Event::DocType(_) => return true,
+            Event::Start(start) => {
+                let unknown = matches!(namespace, ResolveResult::Unknown(_));
+                let unbound = matches!(namespace, ResolveResult::Unbound);
+                if unknown || !valid_attributes(reader.resolver(), &start) {
+                    return true;
+                }
+                if in_testcase.is_empty() {
+                    if seen_root {
+                        return true;
+                    }
+                    seen_root = true;
+                }
+                let local = start.local_name().into_inner();
+                if unbound
+                    && matches!(local, "failure" | "error")
+                    && in_testcase.last() == Some(&true)
+                {
+                    return true;
+                }
+                in_testcase.push(unbound && local == "testcase");
+            }
+            Event::Empty(start) => {
+                let unknown = matches!(namespace, ResolveResult::Unknown(_));
+                let unbound = matches!(namespace, ResolveResult::Unbound);
+                if unknown || !valid_attributes(reader.resolver(), &start) {
+                    return true;
+                }
+                if in_testcase.is_empty() {
+                    if seen_root {
+                        return true;
+                    }
+                    seen_root = true;
+                }
+                let local = start.local_name().into_inner();
+                if unbound
+                    && matches!(local, "failure" | "error")
+                    && in_testcase.last() == Some(&true)
+                {
+                    return true;
+                }
+            }
+            Event::End(_) => {
+                if matches!(namespace, ResolveResult::Unknown(_)) || in_testcase.pop().is_none() {
+                    return true;
+                }
+            }
+            Event::Text(text) => {
+                if in_testcase.is_empty()
+                    && !text
+                        .as_ref()
+                        .bytes()
+                        .all(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n'))
+                {
+                    return true;
+                }
+            }
+            Event::CData(_) => {
+                if in_testcase.is_empty() {
+                    return true;
+                }
+            }
+            Event::GeneralRef(reference) => {
+                if in_testcase.is_empty() {
+                    return true;
+                }
+                match reference.resolve_char_ref() {
+                    Ok(Some(_)) => {}
+                    Ok(None) => {
+                        if !matches!(reference.as_ref(), "amp" | "lt" | "gt" | "quot" | "apos") {
+                            return true;
+                        }
+                    }
+                    Err(_) => return true,
+                }
+            }
+            Event::Decl(_) => {
+                if seen_declaration || seen_root || !in_testcase.is_empty() {
+                    return true;
+                }
+                seen_declaration = true;
+            }
+            Event::Eof => break,
+            Event::Comment(_) | Event::PI(_) => {}
+        }
+    }
+    !in_testcase.is_empty() || !seen_root
 }
 
 struct GradleFailure {
@@ -194,32 +312,17 @@ struct GradleFailure {
     cause: String,
 }
 
-fn gradle_failures(text: &str) -> Vec<GradleFailure> {
+fn gradle_failures(text: &str) -> Result<Vec<GradleFailure>, GaveUp> {
     let mut failures = Vec::new();
-    let mut groups = GRADLE_FAILURE.groups();
-    let mut from = 0;
-    loop {
-        let whole = match groups.find(text, from) {
-            Ok(Some(whole)) => whole,
-            Ok(None) => break,
-            Err(_) => return Vec::new(),
-        };
+    walk_groups(&GRADLE_FAILURE, text, |groups, _| {
         let task = groups.get(1).map(|place| text[place].to_owned());
         let cause = groups
             .get(2)
             .map(|place| text[place].to_owned())
             .unwrap_or_default();
         failures.push(GradleFailure { task, cause });
-        if whole.end == from {
-            let Some(ch) = text[from..].chars().next() else {
-                break;
-            };
-            from += ch.len_utf8();
-        } else {
-            from = whole.end;
-        }
-    }
-    failures
+    })?;
+    Ok(failures)
 }
 
 fn relative_posix(path: &Path) -> String {
@@ -232,22 +335,22 @@ fn relative_posix(path: &Path) -> String {
         .join("/")
 }
 
-fn gradle_failed_reports(text: &str, root: &Path) -> Option<Vec<String>> {
-    let failures = gradle_failures(text);
+fn gradle_failed_reports(text: &str, root: &Path) -> Result<Option<Vec<String>>, GaveUp> {
+    let failures = gradle_failures(text)?;
     if failures.is_empty() {
-        return None;
+        return Ok(None);
     }
     let mut found = Vec::new();
     let mut seen = HashSet::new();
     for failure in failures {
         let Some(task) = failure.task else {
-            return Some(Vec::new());
+            return Ok(Some(Vec::new()));
         };
         if task.is_empty() || !failure.cause.starts_with(GRADLE_TEST_FAILURE) {
-            return Some(Vec::new());
+            return Ok(Some(Vec::new()));
         }
         let Some(colon) = task.rfind(':') else {
-            return Some(Vec::new());
+            return Ok(Some(Vec::new()));
         };
         let project = &task[..colon];
         let name = &task[colon + 1..];
@@ -260,10 +363,10 @@ fn gradle_failed_reports(text: &str, root: &Path) -> Option<Vec<String>> {
         results.push(name);
         let results = crate::os::fs::resolve(&results);
         if results.strip_prefix(root).is_err() || !results.is_dir() {
-            return Some(Vec::new());
+            return Ok(Some(Vec::new()));
         }
         let Ok(entries) = std::fs::read_dir(&results) else {
-            return Some(Vec::new());
+            return Ok(Some(Vec::new()));
         };
         let mut reports: Vec<PathBuf> = entries
             .filter_map(Result::ok)
@@ -280,11 +383,11 @@ fn gradle_failed_reports(text: &str, root: &Path) -> Option<Vec<String>> {
             .filter(|report| has_failed_testcase(report))
             .collect();
         if failed.is_empty() {
-            return Some(Vec::new());
+            return Ok(Some(Vec::new()));
         }
         for report in failed {
             let Ok(relative) = report.strip_prefix(root) else {
-                return Some(Vec::new());
+                return Ok(Some(Vec::new()));
             };
             let relative = relative_posix(relative);
             if seen.insert(relative.clone()) {
@@ -292,27 +395,45 @@ fn gradle_failed_reports(text: &str, root: &Path) -> Option<Vec<String>> {
             }
         }
     }
-    Some(found)
+    Ok(Some(found))
 }
 
 /// The failed test files named by a command's output, in first-seen order.
 pub fn parse_failed_test_files(output: &str, repo_dir: &Path) -> Vec<String> {
     let root = crate::os::fs::resolve(repo_dir);
-    let text = strip_ansi(output);
-    if let Some(gradle) = gradle_failed_reports(&text, &root) {
+    let Ok(text) = strip_ansi(output) else {
+        return Vec::new();
+    };
+    let gradle = match gradle_failed_reports(&text, &root) {
+        Ok(gradle) => gradle,
+        Err(GaveUp) => return Vec::new(),
+    };
+    if let Some(gradle) = gradle {
         return gradle;
     }
     let mut candidates = Vec::new();
-    for raw in group_matches(&TEST_AT, &text) {
+    let Ok(found) = group_matches(&TEST_AT, &text) else {
+        return Vec::new();
+    };
+    for raw in found {
         candidates.push((raw, false));
     }
-    for raw in group_matches(&CROSS, &text) {
+    let Ok(found) = group_matches(&CROSS, &text) else {
+        return Vec::new();
+    };
+    for raw in found {
         candidates.push((raw, false));
     }
-    for raw in group_matches(&FILE_URL, &text) {
+    let Ok(found) = group_matches(&FILE_URL, &text) else {
+        return Vec::new();
+    };
+    for raw in found {
         candidates.push((unquote(&raw), true));
     }
-    for raw in group_matches(&PYTEST_FAILED, &text) {
+    let Ok(found) = group_matches(&PYTEST_FAILED, &text) else {
+        return Vec::new();
+    };
+    for raw in found {
         candidates.push((raw, false));
     }
     let mut found = Vec::new();
@@ -330,12 +451,81 @@ pub fn parse_failed_test_files(output: &str, repo_dir: &Path) -> Vec<String> {
             continue;
         }
         let relative = relative_posix(relative);
-        if relative.is_empty() || (needs_test_name && !looks_like_test(&relative)) {
+        if relative.is_empty() {
             continue;
+        }
+        if needs_test_name {
+            let Ok(looks_like) = looks_like_test(&relative) else {
+                return Vec::new();
+            };
+            if !looks_like {
+                continue;
+            }
         }
         if seen.insert(relative.clone()) {
             found.push(relative);
         }
     }
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+    use crate::os::testing::make_link;
+
+    const GRADLE: &str = "* What went wrong:\nExecution failed for task ':core:test'.\n\
+                        > There were failing tests.\n";
+
+    #[test]
+    fn a_report_over_the_limit_or_with_a_document_type_counts_as_failed() {
+        let folder = tempfile::tempdir().unwrap();
+        let big = folder.path().join("big.xml");
+        fs::write(&big, b"").unwrap();
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&big)
+            .unwrap()
+            .set_len(MAX_REPORT_BYTES + 1)
+            .unwrap();
+        assert!(has_failed_testcase(&big));
+        let doctype = folder.path().join("doctype.xml");
+        fs::write(
+            &doctype,
+            "<!DOCTYPE a [<!ENTITY e \"x\">]><testsuite><testcase>&e;</testcase></testsuite>",
+        )
+        .unwrap();
+        assert!(has_failed_testcase(&doctype));
+    }
+
+    #[test]
+    fn a_linked_report_is_not_followed() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path();
+        let reports = root.join("core/build/test-results/test");
+        fs::create_dir_all(&reports).unwrap();
+        let target = root.join("target.xml");
+        fs::write(&target, "<testsuite><testcase/></testsuite>").unwrap();
+        make_link(&target, &reports.join("TEST-a.xml"));
+        assert_eq!(
+            parse_failed_test_files(GRADLE, root),
+            ["core/build/test-results/test/TEST-a.xml"]
+        );
+    }
+
+    #[test]
+    fn a_pattern_that_gives_up_returns_no_files() {
+        let folder = tempfile::tempdir().unwrap();
+        let tests = folder.path().join("tests");
+        fs::create_dir_all(&tests).unwrap();
+        fs::write(tests.join("a.test.ts"), "x\n").unwrap();
+        fs::write(tests.join("b.test.ts"), "x\n").unwrap();
+        let output = format!(
+            "file://tests/a.test.ts:1:1 file://{} ✖ tests/b.test.ts",
+            "a".repeat(11_000_000)
+        );
+        assert!(parse_failed_test_files(&output, folder.path()).is_empty());
+    }
 }

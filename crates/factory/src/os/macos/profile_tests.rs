@@ -431,13 +431,16 @@ fn tier1_cage_dispatch(_call: &str, args: &Value) -> Result<Value, String> {
                 .ok_or_else(|| "sandbox_allow entry is not a string".to_owned())
         })
         .collect::<Result<_, _>>()?;
-    let known: std::collections::BTreeSet<String> =
-        SandboxAllow::ALL.iter().map(ToString::to_string).collect();
-    let unknown: std::collections::BTreeSet<String> = words
-        .iter()
-        .filter(|word| !known.contains(*word))
-        .cloned()
-        .collect();
+    let mut allow = Vec::with_capacity(words.len());
+    let mut unknown = std::collections::BTreeSet::new();
+    for word in words {
+        match word.parse::<SandboxAllow>() {
+            Ok(entry) => allow.push(entry),
+            Err(_) => {
+                unknown.insert(word);
+            }
+        }
+    }
     if !unknown.is_empty() {
         let shown = unknown
             .iter()
@@ -446,10 +449,6 @@ fn tier1_cage_dispatch(_call: &str, args: &Value) -> Result<Value, String> {
             .join(", ");
         return Err(format!("unknown sandbox_allow entries: [{shown}]"));
     }
-    let allow: Vec<SandboxAllow> = words
-        .iter()
-        .map(|word| word.parse::<SandboxAllow>().expect("a known entry"))
-        .collect();
     let user_temp = PathBuf::from(support::arg_str(args, "user_temp_dir"));
     let cage = CheckCage {
         checkout: PathBuf::from(support::arg_str(args, "checkout")),
@@ -523,4 +522,33 @@ fn worker_cage() {
         support::run_area_without_env("worker_cage", &worker_cage_dispatch, &|_id, _outcome| None);
     eprintln!("{}", report.summary("worker_cage"));
     report.assert_clean("worker_cage");
+}
+
+#[test]
+fn repo_config_refuses_an_unknown_sandbox_allow_entry() {
+    let folder = tempdir().unwrap();
+    let root = folder.path();
+    let quote = |path: PathBuf| serde_json::to_string(&path.to_string_lossy()).unwrap();
+    let config = format!(
+        "repo_id = \"widgets\"\nrepo_path = {}\ndefault_base_branch = \"main\"\n\
+         forge_account = \"octo\"\ntoolchain_path = {}\n\n\
+         [drivers]\nbuilder_driver = \"claude\"\nbuilder_model = \"claude-opus-5-5\"\n\
+         builder_effort = \"high\"\nverifier_driver = \"agy\"\nverifier_model = \"gemini-4-neon\"\n\
+         verifier_effort = \"high\"\n\n[budgets]\nmax_fix_rounds = 2\n\
+         max_builder_turns = 30\nmax_builder_budget_usd = 5.0\nmax_worker_timeout_s = 600\n\n\
+         [setup]\ndeps_cache_dir = {}\nlockfiles = []\ninstall_commands = [[\"true\"]]\n\n\
+         [verification]\ntier1_commands = [[\"true\"]]\nprotected_paths = []\n\
+         protected_existing_paths = []\nprotected_package_json_keys = []\n\
+         sandbox_allow = [\"network\"]\n",
+        quote(root.join("repo")),
+        quote(root.join("tools")),
+        quote(root.join("deps")),
+    );
+    let path = root.join("widgets.toml");
+    fs::write(&path, config).unwrap();
+    let home = crate::types::HstackHome::new(root.join("home"));
+    let error = crate::config::load_repo_config(&path, &home).unwrap_err();
+    let text = error.to_string();
+    assert!(text.contains("sandbox_allow"), "{text}");
+    assert!(text.contains("network"), "{text}");
 }

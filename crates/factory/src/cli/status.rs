@@ -90,10 +90,6 @@ fn printable(text: &str) -> String {
         .collect()
 }
 
-fn printable_line(line: &str) -> String {
-    printable(line)
-}
-
 fn opt_string(value: Option<&str>) -> &str {
     value.unwrap_or("-")
 }
@@ -249,7 +245,7 @@ pub(super) fn show_text(
             verdict,
             head
         );
-        text.push_str(&format!("{}\n", printable_line(&line)));
+        text.push_str(&format!("{}\n", printable(&line)));
     }
     if run.state == RunState::Verified && run.head_sha.is_some() {
         let title = run.pr_draft_title.as_deref().unwrap_or("(missing)");
@@ -1171,15 +1167,17 @@ mod comparison_tests {
             &["mcp"],
             Some(input),
         );
-        let mut output = Vec::new();
+        let output_file = tempfile::NamedTempFile::new().unwrap();
+        let output_path = output_file.path().to_owned();
         let ledger = Ledger::read_only(resolve_home(home));
-        crate::mcp::serve(
+        crate::mcp::serve_owned(
             &ledger,
             env!("CARGO_PKG_VERSION"),
             std::io::Cursor::new(input.to_vec()),
-            &mut output,
+            output_file.reopen().unwrap(),
         )
         .unwrap();
+        let output = std::fs::read(output_path).unwrap();
         assert_eq!(
             py.0,
             Some(0),
@@ -1236,9 +1234,19 @@ mod comparison_tests {
             &crate::board::board(&fixture.ledger, &Timestamp::now(), crate::board::pid_alive)
                 .unwrap(),
         );
+        // Both programs read the clock on their own, so an age can differ by a second.
+        let ageless = |table: &str| {
+            let is_age = |word: &str| {
+                let digits = word.strip_suffix('s').unwrap_or_default();
+                !digits.is_empty() && digits.bytes().all(|digit| digit.is_ascii_digit())
+            };
+            let words = table.split(' ');
+            let words = words.map(|word| if is_age(word) { "<AGE>" } else { word });
+            normalize(&words.collect::<Vec<_>>().join(" "))
+        };
         assert_eq!(
-            normalize(&frame),
-            normalize(&format!("{table}\n")),
+            ageless(&frame),
+            ageless(&format!("{table}\n")),
             "watch table differs\npy:\n{frame}\nrs:\n{table}"
         );
     }

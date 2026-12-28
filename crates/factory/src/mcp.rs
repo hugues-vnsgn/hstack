@@ -144,15 +144,6 @@ fn supported_versions() -> Vec<&'static str> {
     vec![MODERN, LEGACY[0], LEGACY[1]]
 }
 
-/// Answers one request per line until the input ends.
-///
-/// A line that is no request gets an error as its answer, and a notification gets none. If the
-/// ledger refuses a call, for example for a run that does not exist, the answer is a tool result
-/// with `isError`, so that the chat can read why. That includes a run id of the wrong form.
-///
-/// # Errors
-///
-/// If the input or the output is gone.
 fn response_bytes(reply: Value) -> Vec<u8> {
     let mut response = Map::new();
     response.insert("jsonrpc".to_owned(), json!("2.0"));
@@ -166,34 +157,19 @@ fn response_bytes(reply: Value) -> Vec<u8> {
     written
 }
 
-pub fn serve(
-    ledger: &Ledger,
-    version: &str,
-    mut input: impl BufRead,
-    mut output: impl Write,
-) -> io::Result<()> {
-    let mut line = Vec::new();
-    loop {
-        line.clear();
-        let read = input.read_until(b'\n', &mut line)?;
-        if read == 0 {
-            return Ok(());
-        }
-        let Some(reply) = reply(ledger, version, &line) else {
-            continue;
-        };
-        let written = response_bytes(reply);
-        match output.write_all(&written).and_then(|()| output.flush()) {
-            Ok(()) => {}
-            Err(error) if error.kind() == io::ErrorKind::BrokenPipe => return Ok(()),
-            Err(error) => return Err(error),
-        }
-    }
-}
-
-/// Like [`serve`], with an output of its own and a writer thread, so that a client that does not
-/// read cannot hold the input loop. On end of input it waits briefly for the writer to drain, then
-/// returns even if the client is still not reading.
+/// Answers one request per line until the input ends.
+///
+/// A line that is no request gets an error as its answer, and a notification gets none. If the
+/// ledger refuses a call, for example for a run that does not exist, the answer is a tool result
+/// with `isError`, so that the chat can read why. That includes a run id of the wrong form.
+///
+/// The output is written on a thread of its own, so that a client that does not read cannot hold
+/// the input loop. On end of input it waits briefly for the writer to drain, then returns even if
+/// the client is still not reading.
+///
+/// # Errors
+///
+/// If the input is gone.
 pub(crate) fn serve_owned(
     ledger: &Ledger,
     version: &str,
@@ -484,9 +460,17 @@ mod tests {
             input.extend_from_slice(line);
             input.push(b'\n');
         }
-        let mut output = Vec::new();
-        serve(ledger, "test-version", Cursor::new(input), &mut output).unwrap();
-        output
+        let output = tempfile::NamedTempFile::new().unwrap();
+        let path = output.path().to_owned();
+        serve_owned(
+            ledger,
+            "test-version",
+            Cursor::new(input),
+            output.reopen().unwrap(),
+        )
+        .unwrap();
+        std::fs::read(path)
+            .unwrap()
             .split(|byte| *byte == b'\n')
             .filter(|line| !line.is_empty())
             .map(|line| serde_json::from_slice(line).unwrap())

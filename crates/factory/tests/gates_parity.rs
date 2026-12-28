@@ -1,14 +1,18 @@
-use std::collections::{BTreeMap, HashMap, VecDeque};
-use std::path::PathBuf;
+use std::collections::VecDeque;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 use hstack_factory::gates::{
-    Side, parse_failed_test_files, path_matches, path_protected, run_diff_gate_rules,
+    parse_failed_test_files, repo_path_matches, repo_path_protected, run_diff_gate,
     run_tier1_commands,
 };
-use hstack_factory::git::{self, DiffEntry as GitDiffEntry};
+use hstack_factory::git::{self, DiffEntry as GitDiffEntry, Mirror};
 use hstack_factory::pystr::repr;
 use hstack_factory::types::{
-    Argv, CommandResult, Ended, EnvTemplates, RepoPath, SetupConfig, VerificationConfig,
+    Argv, AttemptRole, BudgetsConfig, CommandResult, CommitId, DriverName, DriversConfig,
+    EffortLevel, Ended, EnvTemplates, HstackHome, RepoConfig, RepoPath, SetupConfig,
+    TrustedAuthors, VerificationConfig, WorkerConfig,
 };
 use serde_json::{Value, json};
 
@@ -114,100 +118,196 @@ fn file_list(value: &Value) -> Result<Vec<FileData>, String> {
     Ok(files)
 }
 
-fn ascii_lower(bytes: &[u8]) -> Vec<u8> {
-    bytes
-        .iter()
-        .map(|byte| match byte {
-            b'A'..=b'Z' => byte + 32,
-            _ => *byte,
-        })
-        .collect()
+fn system_git() -> PathBuf {
+    let path = std::env::var_os("PATH").expect("PATH is set");
+    std::env::split_paths(&path)
+        .map(|directory| directory.join("git"))
+        .find(|candidate| candidate.is_file())
+        .expect("git is on PATH")
 }
 
-fn derive_entries(base: &[FileData], head: &[FileData]) -> Result<Vec<GitDiffEntry>, String> {
-    let base_map: BTreeMap<&[u8], &FileData> = base
-        .iter()
-        .map(|file| (file.path.as_slice(), file))
-        .collect();
-    let head_map: BTreeMap<&[u8], &FileData> = head
-        .iter()
-        .map(|file| (file.path.as_slice(), file))
-        .collect();
-    let base_only: Vec<&FileData> = base
-        .iter()
-        .filter(|file| !head_map.contains_key(file.path.as_slice()))
-        .collect();
-    let head_only: Vec<&FileData> = head
-        .iter()
-        .filter(|file| !base_map.contains_key(file.path.as_slice()))
-        .collect();
-    for old in &base_only {
-        for new in &head_only {
-            if old.text == new.text {
-                return support::wait("git::Git rename detection");
+fn run_git(folder: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
+    let output = Command::new("git")
+        .current_dir(folder)
+        .args(args)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|error| format!("git {args:?} could not start: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    Ok(output.stdout)
+}
+
+fn fast_import_stream(base: &[FileData], head: &[FileData]) -> Vec<u8> {
+    let mut stream = Vec::new();
+    for files in [base, head] {
+        stream.extend_from_slice(
+            b"commit refs/heads/main\ncommitter Robin <robin@example.invalid> 0 +0000\n",
+        );
+        let message = b"change";
+        stream.extend_from_slice(format!("data {}\n", message.len()).as_bytes());
+        stream.extend_from_slice(message);
+        stream.push(b'\n');
+        stream.extend_from_slice(b"deleteall\n");
+        for file in files {
+            let mode = if file.mode.is_empty() {
+                "100644"
+            } else {
+                file.mode.as_str()
+            };
+            stream.extend_from_slice(format!("M {mode} inline \"").as_bytes());
+            for byte in &file.path {
+                stream.extend_from_slice(format!("\\{byte:03o}").as_bytes());
             }
+            stream.extend_from_slice(b"\"\n");
+            stream.extend_from_slice(format!("data {}\n", file.text.len()).as_bytes());
+            stream.extend_from_slice(&file.text);
+            stream.push(b'\n');
         }
     }
-    let mut lowered: HashMap<Vec<u8>, Vec<u8>> = HashMap::new();
-    for file in base.iter().chain(head.iter()) {
-        let lower = ascii_lower(&file.path);
-        if let Some(previous) = lowered.insert(lower, file.path.clone())
-            && previous != file.path
-        {
-            return support::wait("git::Git case-sensitive paths");
-        }
+    stream
+}
+
+fn mirror_repo(toolchain: &Path) -> RepoConfig {
+    let worker = |role, driver, model| {
+        WorkerConfig::new(role, driver, model, EffortLevel::High).expect("a worker")
+    };
+    let drivers = DriversConfig::new(
+        worker(AttemptRole::Builder, DriverName::Claude, "claude-opus-5-5"),
+        worker(AttemptRole::Verifier, DriverName::Agy, "gemini-4-neon"),
+        false,
+        Vec::new(),
+    )
+    .expect("drivers");
+    RepoConfig {
+        repo_id: "demo-repo".parse().expect("a slug"),
+        repo_path: PathBuf::from("/repo"),
+        default_base_branch: "main".to_owned(),
+        forge_account: "octo".to_owned(),
+        toolchain_path: toolchain.to_owned(),
+        drivers,
+        budgets: BudgetsConfig::new(2, 30, 5.0, 600).expect("budgets"),
+        setup: SetupConfig {
+            deps_cache_dir: PathBuf::from("deps"),
+            lockfiles: Vec::new(),
+            install_commands: Vec::new(),
+            cache_dirs: Vec::new(),
+            env: EnvTemplates::default(),
+        },
+        verification: VerificationConfig {
+            tier1_commands: Vec::new(),
+            protected_paths: Vec::new(),
+            protected_existing_paths: Vec::new(),
+            protected_package_json_keys: Vec::new(),
+            sandbox_allow: Vec::new(),
+            format_commands: Vec::new(),
+        },
+        trusted_authors: TrustedAuthors::ForgeAccount,
     }
-    let mut all_paths: Vec<Vec<u8>> = base
-        .iter()
-        .chain(head.iter())
-        .map(|file| file.path.clone())
-        .collect();
-    all_paths.sort();
-    all_paths.dedup();
-    let mut entries = Vec::new();
-    for path in all_paths {
-        match (
-            base_map.get(path.as_slice()).copied(),
-            head_map.get(path.as_slice()).copied(),
-        ) {
-            (None, Some(_)) => entries.push(GitDiffEntry {
-                status: "A".to_owned(),
-                path: RepoPath::new(path),
-                new_path: None,
-            }),
-            (Some(_), None) => entries.push(GitDiffEntry {
-                status: "D".to_owned(),
-                path: RepoPath::new(path),
-                new_path: None,
-            }),
-            (Some(old), Some(new)) => {
-                if old.text != new.text || old.mode != new.mode {
-                    let status = if (old.mode == "120000") != (new.mode == "120000") {
-                        "T"
-                    } else {
-                        "M"
-                    };
-                    entries.push(GitDiffEntry {
-                        status: status.to_owned(),
-                        path: RepoPath::new(path),
-                        new_path: None,
-                    });
-                }
-            }
-            (None, None) => {}
-        }
+}
+
+fn fake_status_git(toolchain: &Path, raw: &[u8]) -> Result<(), String> {
+    let raw_path = toolchain.join("name-status.raw");
+    std::fs::write(&raw_path, raw).map_err(|error| format!("write raw status: {error}"))?;
+    let shell = ["", "bin", "sh"].join("/");
+    let real_git = system_git();
+    let script = format!(
+        "#!{shell}\nfor word in \"$@\"; do\n  if [ \"$word\" = \"diff\" ]; then\n    \
+         cat '{}'\n    exit 0\n  fi\ndone\nexec '{}' \"$@\"\n",
+        raw_path.display(),
+        real_git.display()
+    );
+    let path = toolchain.join("git");
+    std::fs::write(&path, script).map_err(|error| format!("write fake git: {error}"))?;
+    let status = Command::new("chmod")
+        .arg("0755")
+        .arg(&path)
+        .status()
+        .map_err(|error| format!("chmod fake git: {error}"))?;
+    if !status.success() {
+        return Err("chmod fake git failed".to_owned());
     }
-    Ok(entries)
+    Ok(())
+}
+
+fn make_mirror(
+    folder: &Path,
+    base: &[FileData],
+    head: &[FileData],
+    name_status: Option<&[u8]>,
+) -> Result<(Mirror, CommitId, CommitId), String> {
+    let toolchain = folder.join("toolchain");
+    std::fs::create_dir_all(&toolchain).map_err(|error| format!("toolchain folder: {error}"))?;
+    if let Some(raw) = name_status {
+        fake_status_git(&toolchain, raw)?;
+    }
+    let home = HstackHome::new(folder.join("home"));
+    let repo = mirror_repo(&toolchain);
+    let mirror_path = home.mirror(&repo.repo_id);
+    if let Some(parent) = mirror_path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| format!("mirror parent: {error}"))?;
+    }
+    let status = Command::new("git")
+        .current_dir(folder)
+        .args(["init", "-q", "--bare"])
+        .arg(&mirror_path)
+        .status()
+        .map_err(|error| format!("git init: {error}"))?;
+    if !status.success() {
+        return Err("git init failed".to_owned());
+    }
+    let stream = fast_import_stream(base, head);
+    let mut child = Command::new("git")
+        .current_dir(&mirror_path)
+        .args(["fast-import", "--quiet"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("git fast-import: {error}"))?;
+    child
+        .stdin
+        .take()
+        .expect("fast-import stdin")
+        .write_all(&stream)
+        .map_err(|error| format!("write fast-import: {error}"))?;
+    let output = child
+        .wait_with_output()
+        .map_err(|error| format!("wait fast-import: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "git fast-import failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    let found = run_git(&mirror_path, &["rev-parse", "main~1", "main"])?;
+    let text = String::from_utf8(found).map_err(|error| format!("rev-parse text: {error}"))?;
+    let mut lines = text.split_whitespace();
+    let base = lines
+        .next()
+        .ok_or("no base commit")?
+        .parse::<CommitId>()
+        .map_err(|error| format!("base commit: {error}"))?;
+    let head = lines
+        .next()
+        .ok_or("no head commit")?
+        .parse::<CommitId>()
+        .map_err(|error| format!("head commit: {error}"))?;
+    Ok((Mirror::at(&home, &repo), base, head))
 }
 
 fn dispatch(call: &str, args: &Value) -> Result<Value, String> {
     match call {
         "path_matches" => {
-            let path = support::arg_str(args, "path");
+            let path = RepoPath::new(support::arg_str(args, "path").as_bytes().to_vec());
             let patterns = string_list(args, "patterns")?;
             Ok(json!({
-                "allowed": path_matches(path, &patterns),
-                "protected": path_protected(path, &patterns),
+                "allowed": repo_path_matches(&path, &patterns),
+                "protected": repo_path_protected(&path, &patterns),
             }))
         }
         "parse_name_status" => {
@@ -224,15 +324,28 @@ fn dispatch(call: &str, args: &Value) -> Result<Value, String> {
             ))
         }
         "diff_gate" => {
-            let base = file_list(support::arg(args, "base"))?;
-            let head = file_list(support::arg(args, "head"))?;
-            let entries = match args.get("name_status") {
-                Some(raw) => {
-                    let bytes = support::bytes_of(raw);
-                    git::parse_name_status(&bytes).map_err(|err| err.to_string())?
-                }
-                None => derive_entries(&base, &head)?,
-            };
+            let base_files = file_list(support::arg(args, "base"))?;
+            let head_files = file_list(support::arg(args, "head"))?;
+            let name_status = args.get("name_status").map(support::bytes_of);
+            let scratch = std::env::var_os("CARGO_TARGET_TMPDIR")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| {
+                    Path::new(env!("CARGO_MANIFEST_DIR"))
+                        .join("../../target")
+                        .join("parity-tmp")
+                });
+            std::fs::create_dir_all(&scratch)
+                .map_err(|error| format!("scratch folder: {error}"))?;
+            let folder = tempfile::Builder::new()
+                .prefix("hstack-gates-")
+                .tempdir_in(&scratch)
+                .map_err(|error| format!("temp folder: {error}"))?;
+            let (mirror, base, head) = make_mirror(
+                folder.path(),
+                &base_files,
+                &head_files,
+                name_status.as_deref(),
+            )?;
             let lockfiles = string_list(args, "lockfiles")?;
             let protected_paths = string_list(args, "protected_paths")?;
             let protected_existing_paths = string_list(args, "protected_existing_paths")?;
@@ -253,29 +366,15 @@ fn dispatch(call: &str, args: &Value) -> Result<Value, String> {
                 sandbox_allow: Vec::new(),
                 format_commands: Vec::new(),
             };
-            let base_map: HashMap<Vec<u8>, Vec<u8>> = base
-                .iter()
-                .map(|file| (file.path.clone(), file.text.clone()))
-                .collect();
-            let head_map: HashMap<Vec<u8>, Vec<u8>> = head
-                .iter()
-                .map(|file| (file.path.clone(), file.text.clone()))
-                .collect();
-            let reader = |side: Side, path: &RepoPath| -> Option<Vec<u8>> {
-                match side {
-                    Side::Base => base_map.get(path.as_bytes()).cloned(),
-                    Side::Head => head_map.get(path.as_bytes()).cloned(),
-                }
-            };
-            let result = run_diff_gate_rules(
-                &entries,
-                "$BASE",
-                "$HEAD",
+            let result = run_diff_gate(
+                &mirror,
+                &base,
+                &head,
                 &verification,
                 &setup,
                 &allowed_protected_paths,
-                reader,
-            );
+            )
+            .map_err(|error| error.to_string())?;
             let violations: Vec<Value> = result
                 .violations
                 .iter()
@@ -284,7 +383,10 @@ fn dispatch(call: &str, args: &Value) -> Result<Value, String> {
                         "path": item.path,
                         "status": item.status,
                         "rule": item.rule,
-                        "detail": item.detail,
+                        "detail": item
+                            .detail
+                            .replace(base.as_str(), "$BASE")
+                            .replace(head.as_str(), "$HEAD"),
                     })
                 })
                 .collect();
@@ -411,13 +513,7 @@ fn parity_area(area: &str) {
 }
 
 fn parity_area_with(area: &str, allowed: &[&str], overrides: &[(&str, Value)]) {
-    let is_wait = |_id: &str, outcome: &support::Outcome| match outcome {
-        support::Outcome::Panic(message) if message.contains("not yet implemented") => {
-            Some("text".to_owned())
-        }
-        _ => None,
-    };
-    let (report, _lock) = support::run_area_with(area, allowed, overrides, &dispatch, &is_wait);
+    let (report, _lock) = support::run_area_with(area, allowed, overrides, &dispatch, &|_, _| None);
     eprintln!("{}", report.summary(area));
     report.assert_clean(area);
 }
@@ -437,10 +533,16 @@ fn failed_test_files() {
     parity_area_with(
         "failed_test_files",
         &[],
-        &[(
-            "edge-gradle-report-9",
-            json!({"ok": ["core/build/test-results/test/TEST-a.xml"]}),
-        )],
+        &[
+            (
+                "edge-gradle-report-5",
+                json!({"ok": ["core/build/test-results/test/TEST-a.xml"]}),
+            ),
+            (
+                "edge-gradle-report-9",
+                json!({"ok": ["core/build/test-results/test/TEST-a.xml"]}),
+            ),
+        ],
     );
 }
 
@@ -448,12 +550,40 @@ fn failed_test_files() {
 fn diff_gate() {
     parity_area_with(
         "diff_gate",
-        // types::DiffViolation.path is String and cannot carry these non-UTF-8 RepoPath bytes.
+        &[],
         &[
-            "a-protected-file-name-that-is-not-utf8-blocks-the-diff-gate",
-            "edge-name-not-utf8",
-        ],
-        &[
+            (
+                "a-protected-file-name-that-is-not-utf8-blocks-the-diff-gate",
+                json!({"ok": {
+                    "passed": false,
+                    "changed_files": [
+                        {"$bytes": "Y29uZmlnL3Jhd/8udHh0"},
+                        "src/app.txt",
+                    ],
+                    "violations": [{
+                        "path": "config/raw\u{fffd}.txt",
+                        "status": "D",
+                        "rule": "protected_path",
+                        "detail": "path is protected",
+                    }],
+                }}),
+            ),
+            (
+                "edge-name-not-utf8",
+                json!({"ok": {
+                    "passed": false,
+                    "changed_files": [
+                        {"$bytes": "c3JjL/8udHM="},
+                        {"$bytes": "dGVzdHMv/y50cw=="},
+                    ],
+                    "violations": [{
+                        "path": "tests/\u{fffd}.ts",
+                        "status": "A",
+                        "rule": "protected_path",
+                        "detail": "path is protected",
+                    }],
+                }}),
+            ),
             (
                 "edge-package-json-nan",
                 json!({"ok": {
@@ -490,14 +620,8 @@ fn tier1_summary() {
         "edge-no-exit-code",
         "no real program has no exit code without timing out",
     )];
-    let is_wait = |_id: &str, outcome: &support::Outcome| match outcome {
-        support::Outcome::Panic(message) if message.contains("not yet implemented") => {
-            Some("text".to_owned())
-        }
-        _ => None,
-    };
     let (report, _lock) =
-        support::run_area_with_skips("tier1_summary", &[], &[], &skips, &dispatch, &is_wait);
+        support::run_area_with_skips("tier1_summary", &[], &[], &skips, &dispatch, &|_, _| None);
     eprintln!("{}", report.summary("tier1_summary"));
     report.assert_clean("tier1_summary");
 }

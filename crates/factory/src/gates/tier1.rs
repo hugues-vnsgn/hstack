@@ -118,7 +118,7 @@ pub fn run_tier1_commands(
     let mut failed_commands = Vec::new();
     for command in commands {
         let recorded = redact_command(command);
-        let result = run(command)?;
+        let mut result = run(command)?;
         recorded_commands.push(recorded.clone());
         results.push(result.clone());
         lines.push(describe(&result));
@@ -147,23 +147,18 @@ pub fn run_tier1_commands(
                     reruns.push(file.clone());
                 }
             }
-            let result = run(command)?;
-            results.push(result.clone());
+            let rerun = run(command)?;
+            results.push(rerun.clone());
             lines.push(format!(
                 "1x flake rerun after {} failed: {}",
                 listed(&failed),
-                describe(&result)
+                describe(&rerun)
             ));
-            if result.end == Ended::Exited(0) {
+            if rerun.end == Ended::Exited(0) {
                 continue;
             }
             outcome = "flake rerun failed";
-            failed_commands.push(recorded);
-            lines.push(format!("{outcome}\n{}", stream_tails(&result)));
-            if result.end == Ended::TimedOut {
-                break;
-            }
-            continue;
+            result = rerun;
         }
         failed_commands.push(recorded);
         lines.push(format!("{outcome}\n{}", stream_tails(&result)));
