@@ -32,8 +32,9 @@ newest version.
   steps could turn foreign keys off inside the transaction, where SQLite ignores it.
   Dropping the old table then deleted the rows that point to it through
   `ON DELETE CASCADE`, and SQLite's own check reported no error. The new steps turn
-  foreign keys off first. They also keep every index, view and trigger. If an agent
-  rebuilt a SQLite table with an earlier version, compare its child tables with a backup.
+  foreign keys off first. They also keep the indexes, and every view and trigger that is
+  not temporary. If an agent rebuilt a SQLite table with an earlier version, compare its
+  child tables with a backup.
 - **Full support means a live run.** From this release on, every skills release runs live
   in Claude Code, Antigravity, Orca and omp before it is published.
 
@@ -152,9 +153,11 @@ These runs used the text of one change at a time, not the release. All are from
 - **Same vendor twice:** setup compares omp models by name. It counts OpenAI's `gpt` and
   `o` models as two vendors, so it gives no warning when one reviews the other.
 - **Codex and Cursor:** no run with the new text.
-- **SQLite rebuilds:** the new steps do not cover temporary views and triggers, or views
-  and triggers that name a column you drop. SQLite recreates those without an error, and
-  they fail when used. Test every view and trigger after such a rebuild.
+- **SQLite rebuilds, a dropped column:** SQLite recreates a view or trigger that names the
+  column without an error, and it fails when used. Test each one after such a rebuild.
+- **SQLite rebuilds, temporary objects:** the new steps do not save them. A temporary
+  trigger on the table is lost without an error, and a temporary view on it stops the
+  rebuild at the rename. Drop such views first, and create both again afterwards.
 - `check_records.py` cannot tell whether evidence is true.
 - The other gaps in the [0.9.0 notes](https://github.com/hugues-vnsgn/hstack/blob/v0.9.0/docs/RELEASE-0.9.0.md#known-gaps)
   carry over, except one: Antigravity has now led a playbook run.
