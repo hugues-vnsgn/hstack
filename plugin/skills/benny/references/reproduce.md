@@ -28,7 +28,7 @@ The outcome is one of three:
 
 Create `<evidence>` and copy the report into it as `report.md`.
 
-With a run folder, read the category in `verdict.json` first. If it is neither `bug` nor `performance`, stop and tell the user that there is nothing to reproduce.
+With a run folder, read `answer.category` in `verdict.json` first. If it is neither `bug` nor `performance`, stop and tell the user that there is nothing to reproduce.
 
 Read the full report, and look at its screenshots and video. Collect:
 
