@@ -76,7 +76,7 @@ pub fn read_token(account: &str, toolchain: &Path) -> Result<ForgeToken, ForgeEr
         Some(toolchain),
         None,
         None,
-        false,
+        Mode::Read,
     )?;
     if said.code != 0 {
         let (code, said) = (said.code, tail(&said.stderr, None));
@@ -178,7 +178,7 @@ pub fn verify_merge_preconditions(
             run.run_id
         ));
     };
-    require_pr_number(number)?;
+    require_number(number, "PR")?;
     if run.head_sha.as_ref() != Some(commit) {
         return refused(format!(
             "--sha {commit} does not match run {} head_sha {}",
@@ -244,7 +244,7 @@ impl<'a> Forge<'a> {
     fn gh(
         &self,
         args: &[&str],
-        write: bool,
+        mode: Mode,
         folder: Option<TempFolder<'_>>,
     ) -> Result<Answer, ForgeError> {
         let folder = match folder {
@@ -258,7 +258,7 @@ impl<'a> Forge<'a> {
             Some(&self.config.toolchain_path),
             Some(token),
             Some(folder.path()),
-            write,
+            mode,
         );
         drop(folder);
         let said = said?;
@@ -269,7 +269,7 @@ impl<'a> Forge<'a> {
                 said.code,
                 tail(stderr_or_stdout(&said), Some(token))
             );
-            return Err(failed(write, message));
+            return Err(failed(mode, message));
         }
         Ok(said)
     }
@@ -297,6 +297,7 @@ impl<'a> Forge<'a> {
         check_publishable(run, commit)?;
         check_repo(run, self.config)?;
         require_branch(&self.config.toolchain_path, &run.branch_name)?;
+        check_branch_not_base(run)?;
         let token = self.remote.token.expose();
         mirror
             .push(commit, &run.branch_name, &self.remote)
@@ -328,6 +329,7 @@ impl<'a> Forge<'a> {
         check_repo(run, self.config)?;
         require_branch(&self.config.toolchain_path, &run.base_branch)?;
         require_branch(&self.config.toolchain_path, &run.branch_name)?;
+        check_branch_not_base(run)?;
         if let Some(problem) = draft::private_draft_text(&run.run_id, draft, hider) {
             return refused(problem);
         }
@@ -344,7 +346,7 @@ impl<'a> Forge<'a> {
         let args = [
             "pr", "create", &repo_arg, &base_arg, &head_arg, &title_arg, &body_arg,
         ];
-        let said = self.gh(&args, true, Some(folder))?;
+        let said = self.gh(&args, Mode::Write, Some(folder))?;
         let stdout = String::from_utf8_lossy(&said.stdout);
         let (number, url) = pr_url(&stdout, &repo, token)?;
         Ok(PullRequest {
@@ -374,7 +376,7 @@ impl<'a> Forge<'a> {
             "--state=all",
             "--json=number,url,state,headRefOid",
         ];
-        let said = self.gh(&args, false, None)?;
+        let said = self.gh(&args, Mode::Read, None)?;
         let raw = parse_gh_json(&said.stdout, "gh pr list", token)?;
         let Value::Array(items) = raw else {
             return refused("gh pr list returned non-array JSON".to_owned());
@@ -395,7 +397,7 @@ impl<'a> Forge<'a> {
     ///
     /// If `gh` fails or answers with something else.
     pub fn inspect_pr(&self, number: u64) -> Result<PrInfo, ForgeError> {
-        require_pr_number(number)?;
+        require_number(number, "PR")?;
         let token = self.remote.token.expose();
         let repo = self.repo.to_string();
         let number_text = number.to_string();
@@ -407,7 +409,7 @@ impl<'a> Forge<'a> {
             &repo_arg,
             "--json=number,url,state,headRefOid",
         ];
-        let said = self.gh(&args, false, None)?;
+        let said = self.gh(&args, Mode::Read, None)?;
         let raw = parse_gh_json(&said.stdout, "gh pr view", token)?;
         let info = parse_pr_info(&raw, &repo, "gh pr view", token)?;
         if info.number != number {
@@ -419,13 +421,13 @@ impl<'a> Forge<'a> {
         Ok(info)
     }
 
-    /// Whether the checks of a pull request let it be merged.
+    /// Whether the checks of a pull request let it be merged. No checks at all is a refusal.
     ///
     /// # Errors
     ///
-    /// If there is none, or if one failed, was canceled or still runs. The message names each of them.
+    /// If there are no checks at all, or if one failed, was canceled or still runs. The message names each of them.
     pub fn check_pr_checks(&self, number: u64) -> Result<(), ForgeError> {
-        require_pr_number(number)?;
+        require_number(number, "PR")?;
         let token = self.remote.token.expose();
         let repo = self.repo.to_string();
         let number_text = number.to_string();
@@ -437,7 +439,7 @@ impl<'a> Forge<'a> {
             &repo_arg,
             "--json=name,bucket",
         ];
-        let said = self.gh(&args, false, None)?;
+        let said = self.gh(&args, Mode::Read, None)?;
         let raw = parse_gh_json(&said.stdout, "gh pr checks", token)?;
         let checks = parse_pr_checks(&raw, token)?;
         let mut refusing: Vec<(usize, &PrCheck)> = checks
@@ -475,7 +477,7 @@ impl<'a> Forge<'a> {
     ///
     /// A `gh` that failed is [`ForgeError::Unknown`].
     pub fn execute_pr_merge(&self, pr: PullRequest) -> Result<PullRequest, ForgeError> {
-        require_pr_number(pr.number)?;
+        require_number(pr.number, "PR")?;
         let repo = self.repo.to_string();
         let number_text = pr.number.to_string();
         let repo_arg = format!("--repo={repo}");
@@ -488,7 +490,7 @@ impl<'a> Forge<'a> {
             "--squash",
             &commit_arg,
         ];
-        self.gh(&args, true, None)?;
+        self.gh(&args, Mode::Write, None)?;
         Ok(pr)
     }
 
@@ -498,12 +500,12 @@ impl<'a> Forge<'a> {
     ///
     /// If `gh` fails or answers with something else.
     pub fn fetch_issue(&self, number: u64) -> Result<GitHubIssue, ForgeError> {
-        require_issue_number(number)?;
+        require_number(number, "issue")?;
         let token = self.remote.token.expose();
         let repo = self.repo.to_string();
         let endpoint = format!("repos/{repo}/issues/{number}");
         let args = ["api", &endpoint];
-        let said = self.gh(&args, false, None)?;
+        let said = self.gh(&args, Mode::Read, None)?;
         let what = format!("gh api {endpoint}");
         let raw = parse_gh_json(&said.stdout, &what, token)?;
         parse_github_issue(&raw, number, &what, token)
@@ -521,11 +523,16 @@ fn gh_what(args: &[&str]) -> String {
     )
 }
 
-fn failed(write: bool, message: String) -> ForgeError {
-    if write {
-        ForgeError::Unknown(message)
-    } else {
-        ForgeError::Refused(message)
+#[derive(Debug, Clone, Copy)]
+enum Mode {
+    Read,
+    Write,
+}
+
+fn failed(mode: Mode, message: String) -> ForgeError {
+    match mode {
+        Mode::Write => ForgeError::Unknown(message),
+        Mode::Read => ForgeError::Refused(message),
     }
 }
 
@@ -558,20 +565,22 @@ fn require_branch(toolchain: &Path, branch: &str) -> Result<(), ForgeError> {
     }
 }
 
-fn require_pr_number(number: u64) -> Result<(), ForgeError> {
+fn require_number(number: u64, what: &str) -> Result<(), ForgeError> {
     if number < 1 {
-        refused(format!("invalid PR number {number}"))
+        refused(format!("invalid {what} number {number}"))
     } else {
         Ok(())
     }
 }
 
-fn require_issue_number(number: u64) -> Result<(), ForgeError> {
-    if number < 1 {
-        refused(format!("invalid issue number {number}"))
-    } else {
-        Ok(())
+fn check_branch_not_base(run: &RunRecord) -> Result<(), ForgeError> {
+    if run.branch_name == run.base_branch {
+        return refused(format!(
+            "run {} branch {} is its base branch; refusing to publish",
+            run.run_id, run.branch_name
+        ));
     }
+    Ok(())
 }
 
 /// What `gh` said, and its exit code.
@@ -597,7 +606,7 @@ fn run_gh(
     toolchain: Option<&Path>,
     token: Option<&str>,
     cwd: Option<&Path>,
-    write: bool,
+    mode: Mode,
 ) -> Result<Answer, ForgeError> {
     let env = gh_env(toolchain, token)?;
     let Some(gh) = find_program("gh", &env) else {
@@ -626,7 +635,7 @@ fn run_gh(
             stderr: exit.stderr,
         }),
         Ended::TimedOut => Err(failed(
-            write,
+            mode,
             format!("{what} timed out after {}s", limit.as_secs()),
         )),
     }
@@ -634,14 +643,6 @@ fn run_gh(
 
 /// All variables that `gh` gets. `token` is `None` only when `gh` looks for the login of the user.
 fn gh_env(toolchain: Option<&Path>, token: Option<&str>) -> Result<Env, ForgeError> {
-    if let Some(folder) = toolchain
-        && folder.to_string_lossy().contains(':')
-    {
-        return refused(format!(
-            "toolchain_path {} must not contain ':'",
-            folder.to_string_lossy()
-        ));
-    }
     let home =
         user::home().or_else(|error| refused(format!("cannot find the home folder: {error}")))?;
     let own_tools = home.join(".local").join("bin");
@@ -981,7 +982,8 @@ mod tests {
     use tempfile::{TempDir, tempdir};
 
     use super::*;
-    use crate::os::testing::{another_hstack, write_program};
+    use crate::os::stop;
+    use crate::os::testing::{Signal, another_hstack, send, soon, write_program};
     use crate::types::{
         AttemptRole, BudgetsConfig, DriverName, DriversConfig, EffortLevel, EnvTemplates,
         HstackHome, SetupConfig, Slug, Timestamp, TrustedAuthors, Vendor, VerificationConfig,
@@ -1038,7 +1040,15 @@ mod tests {
         let toolchain = gh("sleep 60");
         let limit = Duration::from_secs(1);
         let asked = ["auth", "token", "--user", "octo"];
-        let read = run_gh(limit, &asked, Some(toolchain.path()), None, None, false).unwrap_err();
+        let read = run_gh(
+            limit,
+            &asked,
+            Some(toolchain.path()),
+            None,
+            None,
+            Mode::Read,
+        )
+        .unwrap_err();
         assert!(matches!(read, ForgeError::Refused(_)), "{read}");
         assert_eq!(read.to_string(), "gh auth token timed out after 1s");
         let write = run_gh(
@@ -1047,7 +1057,7 @@ mod tests {
             Some(toolchain.path()),
             Some(TOKEN),
             None,
-            true,
+            Mode::Write,
         )
         .unwrap_err();
         assert!(matches!(write, ForgeError::Unknown(_)), "{write}");
@@ -1319,6 +1329,78 @@ mod tests {
         }
     }
 
+    fn merge_ready_run(site: &Site) -> RunRecord {
+        let mut run = site.run.clone();
+        run.state = RunState::PrOpened;
+        run.pr_number = Some(42);
+        run.pr_url = Some("https://github.com/acme/widgets/pull/42".to_owned());
+        run
+    }
+
+    #[test]
+    fn merge_refuses_a_run_that_is_not_pr_opened() {
+        let site = Site::new();
+        let mut run = merge_ready_run(&site);
+        run.state = RunState::Verified;
+        let error =
+            verify_merge_preconditions(&run, &site.config, &site.mirror, &site.head).unwrap_err();
+        assert!(matches!(error, ForgeError::Refused(_)), "{error}");
+        assert!(error.to_string().contains("not PR_OPENED"), "{error}");
+    }
+
+    #[test]
+    fn merge_refuses_a_commit_that_is_not_the_head() {
+        let site = Site::new();
+        let run = merge_ready_run(&site);
+        let error =
+            verify_merge_preconditions(&run, &site.config, &site.mirror, &site.base).unwrap_err();
+        assert!(matches!(error, ForgeError::Refused(_)), "{error}");
+        assert!(error.to_string().contains("does not match"), "{error}");
+    }
+
+    #[test]
+    fn merge_refuses_a_run_of_another_repo() {
+        let site = Site::new();
+        let run = merge_ready_run(&site);
+        let mut config = site.config.clone();
+        config.repo_id = "other".parse().unwrap();
+        let error =
+            verify_merge_preconditions(&run, &config, &site.mirror, &site.head).unwrap_err();
+        assert!(matches!(error, ForgeError::Refused(_)), "{error}");
+        assert!(
+            error
+                .to_string()
+                .contains("belongs to repo widgets, not other"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn publish_refuses_a_branch_that_is_its_base_branch() {
+        let site = Site::new();
+        site.marker_gh();
+        let mut run = site.run.clone();
+        run.branch_name = run.base_branch.clone();
+        let scratch = Scratch::unrecorded();
+        let forge = site.forge(&scratch, TOKEN);
+        let error = forge
+            .push_verified_branch(&run, &site.mirror, &site.head)
+            .unwrap_err();
+        assert!(matches!(error, ForgeError::Refused(_)), "{error}");
+        assert!(error.to_string().contains("is its base branch"), "{error}");
+        let error = forge
+            .open_verified_pr(&run, &site.head, &site.draft("Greet", BODY), &site.hider)
+            .unwrap_err();
+        assert!(matches!(error, ForgeError::Refused(_)), "{error}");
+        assert!(error.to_string().contains("is its base branch"), "{error}");
+        assert!(!site.marker.exists());
+        let pushed = git_at(
+            &site.origin,
+            &["for-each-ref", "--format=%(objectname)", "refs/heads/main"],
+        );
+        assert_eq!(pushed, "");
+    }
+
     #[test]
     fn publish_refuses_before_touching_the_forge() {
         let site = Site::new();
@@ -1546,6 +1628,106 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_push_is_unknown() {
+        let site = Site::new();
+        let hook = site.origin.join("hooks/pre-receive");
+        write_program(&hook, "#!/bin/sh\necho rejected >&2\nexit 1\n");
+        let scratch = Scratch::unrecorded();
+        let error = site
+            .forge(&scratch, TOKEN)
+            .push_verified_branch(&site.run, &site.mirror, &site.head)
+            .unwrap_err();
+        assert!(matches!(error, ForgeError::Unknown(_)), "{error}");
+        let message = error.to_string();
+        assert!(message.contains("push of hstack/run-1 failed"), "{message}");
+        assert!(!message.contains(TOKEN), "{message}");
+    }
+
+    #[test]
+    #[ignore = "another test starts it as a process of its own"]
+    fn pushes_until_stopped() {
+        let Ok(marker) = env::var("HSTACK_TEST_MARKER") else {
+            return;
+        };
+        let site = Site::new();
+        let hook = site.origin.join("hooks/pre-receive");
+        write_program(
+            &hook,
+            &format!("#!/bin/sh\necho started > '{marker}'\nsleep 60\n"),
+        );
+        stop::listen().unwrap();
+        let scratch = Scratch::unrecorded();
+        let error = site
+            .forge(&scratch, TOKEN)
+            .push_verified_branch(&site.run, &site.mirror, &site.head)
+            .unwrap_err();
+        assert!(matches!(error, ForgeError::Stopped(_)), "{error}");
+    }
+
+    #[test]
+    fn a_push_stopped_by_a_signal_is_stopped() {
+        let folder = tempdir().unwrap();
+        let marker = folder.path().join("push-started");
+        let mut hstack = another_hstack(module_path!(), "pushes_until_stopped")
+            .env("HSTACK_TEST_MARKER", &marker)
+            .spawn()
+            .unwrap();
+        if !soon(|| marker.exists()) {
+            let _ = hstack.kill();
+            let _ = hstack.wait();
+            panic!("the push did not start");
+        }
+        send(Signal::TERM, &hstack);
+        assert!(
+            hstack.wait().unwrap().success(),
+            "the stopped push did not end as ForgeError::Stopped"
+        );
+    }
+
+    #[test]
+    #[ignore = "another test starts it as a process of its own"]
+    fn merges_until_stopped() {
+        let Ok(marker) = env::var("HSTACK_TEST_MARKER") else {
+            return;
+        };
+        let site = Site::new();
+        site.write_gh(&format!("echo started > '{marker}'\nsleep 60\nexit 0"));
+        stop::listen().unwrap();
+        let scratch = Scratch::unrecorded();
+        let pr = PullRequest {
+            number: 42,
+            url: "https://github.com/acme/widgets/pull/42".to_owned(),
+            head_sha: site.head.clone(),
+            branch_name: BRANCH.to_owned(),
+        };
+        let error = site
+            .forge(&scratch, TOKEN)
+            .execute_pr_merge(pr)
+            .unwrap_err();
+        assert!(matches!(error, ForgeError::Stopped(_)), "{error}");
+    }
+
+    #[test]
+    fn a_merge_stopped_by_a_signal_is_stopped() {
+        let folder = tempdir().unwrap();
+        let marker = folder.path().join("merge-started");
+        let mut hstack = another_hstack(module_path!(), "merges_until_stopped")
+            .env("HSTACK_TEST_MARKER", &marker)
+            .spawn()
+            .unwrap();
+        if !soon(|| marker.exists()) {
+            let _ = hstack.kill();
+            let _ = hstack.wait();
+            panic!("gh pr merge did not start");
+        }
+        send(Signal::TERM, &hstack);
+        assert!(
+            hstack.wait().unwrap().success(),
+            "the stopped gh merge did not end as ForgeError::Stopped"
+        );
+    }
+
+    #[test]
     fn publish_pr_failure_never_leaks_the_token() {
         let site = Site::new();
         site.write_gh("echo \"HTTP 422 for token $GH_TOKEN\" >&2\nexit 1");
@@ -1662,8 +1844,10 @@ mod tests {
     fn split_publish_primitives_push_and_open_pr() {
         let site = Site::new();
         let body_copy = site.root.join("body-copy");
+        let cwd_copy = site.root.join("gh-cwd");
         site.write_gh(&format!(
-            "for arg in \"$@\"; do\n  case \"$arg\" in\n    --body-file=*) cp \"${{arg#--body-file=}}\" '{}' ;;\n  esac\ndone\necho https://github.com/acme/widgets/pull/42",
+            "pwd -P > '{}'\nfor arg in \"$@\"; do\n  case \"$arg\" in\n    --body-file=*) cp \"${{arg#--body-file=}}\" '{}' ;;\n  esac\ndone\necho https://github.com/acme/widgets/pull/42",
+            cwd_copy.display(),
             body_copy.display()
         ));
         let draft = site.draft("Greet the whole world", BODY);
@@ -1698,8 +1882,13 @@ mod tests {
         assert_eq!(opened.branch_name, BRANCH);
         assert_eq!(fs::read_to_string(&body_copy).unwrap(), BODY);
         assert_eq!(crate::os::testing::mode_of(&body_copy), 0o600);
-        // The temporary folder of the body is gone.
-        assert!(!Path::new(&site.toolchain).join("body.md").exists());
+        let cwd = fs::read_to_string(&cwd_copy).unwrap();
+        let cwd = cwd.trim_end();
+        assert!(cwd.contains("hstack-pr-"), "{cwd}");
+        assert!(
+            !Path::new(cwd).exists(),
+            "the temporary folder of gh stayed: {cwd}"
+        );
     }
 
     #[test]

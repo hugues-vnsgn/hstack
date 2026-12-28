@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use hstack_factory::config::hstack_home;
-use hstack_factory::forge::ingest::{render_spec, write_spec};
+use hstack_factory::forge::ingest::{IngestError, render_spec, write_spec};
 use hstack_factory::forge::{self, Forge};
 use hstack_factory::os::user;
 use hstack_factory::pystr::repr;
@@ -307,20 +307,63 @@ fn check_calls(expected: &[Value], calls: &[RecordedCall]) -> Result<(), String>
     Ok(())
 }
 
-fn require_owner_repo(text: &str) -> Result<GithubRepo, String> {
-    if text.is_empty() || text.starts_with('-') || text.matches('/').count() != 1 {
-        return Err(format!(
-            "invalid GitHub repo {}",
-            repr(&redact_secrets(text))
-        ));
-    }
-    forge::parse_github_repo(&format!("https://github.com/{text}"))
-        .map_err(|error| error.to_string())
+#[derive(Debug)]
+struct CaseError {
+    class: &'static str,
+    message: String,
 }
 
-fn require_token(args: &Value) -> Result<ForgeToken, String> {
+impl CaseError {
+    fn safe(message: impl Into<String>) -> Self {
+        Self {
+            class: "SafeOutputError",
+            message: message.into(),
+        }
+    }
+
+    fn forge(error: forge::ForgeError) -> Self {
+        let class = match error {
+            forge::ForgeError::Unknown(_) => "SafeOutputUnknownError",
+            _ => "SafeOutputError",
+        };
+        Self {
+            class,
+            message: error.to_string(),
+        }
+    }
+
+    fn ingest(error: IngestError) -> Self {
+        Self::ingest_message(error.to_string())
+    }
+
+    fn ingest_message(message: impl Into<String>) -> Self {
+        Self {
+            class: "IngestError",
+            message: message.into(),
+        }
+    }
+
+    fn harness(message: impl Into<String>) -> Self {
+        Self {
+            class: "",
+            message: message.into(),
+        }
+    }
+}
+
+fn require_owner_repo(text: &str) -> Result<GithubRepo, CaseError> {
+    if text.is_empty() || text.starts_with('-') || text.matches('/').count() != 1 {
+        return Err(CaseError::safe(format!(
+            "invalid GitHub repo {}",
+            repr(&redact_secrets(text))
+        )));
+    }
+    forge::parse_github_repo(&format!("https://github.com/{text}")).map_err(CaseError::forge)
+}
+
+fn require_token(args: &Value) -> Result<ForgeToken, CaseError> {
     let text = support::arg_str(args, "token");
-    ForgeToken::new(text.to_owned()).map_err(|error| error.to_string())
+    ForgeToken::new(text.to_owned()).map_err(|error| CaseError::safe(error.to_string()))
 }
 
 fn show_json(value: &Value) -> String {
@@ -334,22 +377,22 @@ fn show_json(value: &Value) -> String {
     }
 }
 
-fn pr_number(args: &Value) -> Result<u64, String> {
+fn pr_number(args: &Value) -> Result<u64, CaseError> {
     let value = support::arg(args, "number");
     let number = match value {
         Value::Number(number) => number.as_u64().filter(|number| *number >= 1),
         _ => None,
     };
-    number.ok_or_else(|| format!("invalid PR number {}", show_json(value)))
+    number.ok_or_else(|| CaseError::safe(format!("invalid PR number {}", show_json(value))))
 }
 
-fn issue_number(args: &Value) -> Result<u64, String> {
+fn issue_number(args: &Value) -> Result<u64, CaseError> {
     let value = support::arg(args, "number");
     let number = match value {
         Value::Number(number) => number.as_u64().filter(|number| *number >= 1),
         _ => None,
     };
-    number.ok_or_else(|| format!("invalid issue number {}", show_json(value)))
+    number.ok_or_else(|| CaseError::safe(format!("invalid issue number {}", show_json(value))))
 }
 
 fn worker(role: AttemptRole, driver: DriverName, model: &str) -> WorkerConfig {
@@ -524,7 +567,7 @@ fn encode_pull(pr: &PullRequest) -> Value {
     })
 }
 
-fn run_case(call: &str, args: &Value) -> (Result<Value, String>, Vec<RecordedCall>) {
+fn run_case(call: &str, args: &Value) -> (Result<Value, CaseError>, Vec<RecordedCall>) {
     match call {
         "render_spec" => {
             let issue = parse_issue(support::arg(args, "issue"));
@@ -539,18 +582,21 @@ fn run_case(call: &str, args: &Value) -> (Result<Value, String>, Vec<RecordedCal
             let owner_repo = support::arg_str(args, "owner_repo");
             let hstack_home = support::arg_str(args, "hstack_home");
             let home = HstackHome::new(PathBuf::from(hstack_home));
-            let result = require_owner_repo(owner_repo).and_then(|owner_repo| {
-                render_spec(&issue, &config, &owner_repo, &home)
-                    .map_err(|error| error.to_string())
-                    .and_then(|(work_item_id, content)| {
-                        let text = String::from_utf8(content)
-                            .map_err(|error| format!("the spec is not UTF-8: {error}"))?;
-                        Ok(json!({
-                            "work_item_id": work_item_id.as_str(),
-                            "spec": text,
-                        }))
-                    })
-            });
+            let result = require_owner_repo(owner_repo)
+                .map_err(|error| CaseError::ingest_message(error.message))
+                .and_then(|owner_repo| {
+                    render_spec(&issue, &config, &owner_repo, &home)
+                        .map_err(CaseError::ingest)
+                        .and_then(|(work_item_id, content)| {
+                            let text = String::from_utf8(content).map_err(|error| {
+                                CaseError::harness(format!("the spec is not UTF-8: {error}"))
+                            })?;
+                            Ok(json!({
+                                "work_item_id": work_item_id.as_str(),
+                                "spec": text,
+                            }))
+                        })
+                });
             return (result, Vec::new());
         }
         "write_spec" => {
@@ -561,16 +607,17 @@ fn run_case(call: &str, args: &Value) -> (Result<Value, String>, Vec<RecordedCal
                 .expect("an issue number");
             let refresh = support::arg(args, "refresh").as_bool().expect("a bool");
             let result = write_spec(&path, content.as_bytes(), issue_number, refresh)
-                .map_err(|error| error.to_string())
+                .map_err(CaseError::ingest)
                 .and_then(|()| {
                     let mut files = Vec::new();
                     for entry in fs::read_dir(path.parent().expect("a parent"))
-                        .map_err(|error| error.to_string())?
+                        .map_err(|error| CaseError::harness(error.to_string()))?
                     {
-                        let entry = entry.map_err(|error| error.to_string())?;
+                        let entry = entry.map_err(|error| CaseError::harness(error.to_string()))?;
                         let name = entry.file_name().to_string_lossy().into_owned();
-                        let text = fs::read_to_string(entry.path())
-                            .map_err(|error| format!("read {}: {error}", entry.path().display()))?;
+                        let text = fs::read_to_string(entry.path()).map_err(|error| {
+                            CaseError::harness(format!("read {}: {error}", entry.path().display()))
+                        })?;
                         // Python's `Path.read_text()` opens with universal newlines.
                         let text = text.replace("\r\n", "\n").replace('\r', "\n");
                         files.push((name, text));
@@ -592,7 +639,7 @@ fn run_case(call: &str, args: &Value) -> (Result<Value, String>, Vec<RecordedCal
         .unwrap_or_default();
     let standin = match StandIn::new(&gh_answers) {
         Ok(standin) => standin,
-        Err(error) => return (Err(error), Vec::new()),
+        Err(error) => return (Err(CaseError::harness(error)), Vec::new()),
     };
     let toolchain = standin.path().to_owned();
     let result = match call {
@@ -600,7 +647,7 @@ fn run_case(call: &str, args: &Value) -> (Result<Value, String>, Vec<RecordedCal
             let account = support::arg_str(args, "account");
             forge::read_token(account, &toolchain)
                 .map(|token| Value::String(token.expose().to_owned()))
-                .map_err(|error| error.to_string())
+                .map_err(CaseError::forge)
         }
         "find_pr" => {
             let owner = support::arg_str(args, "owner_repo");
@@ -611,9 +658,7 @@ fn run_case(call: &str, args: &Value) -> (Result<Value, String>, Vec<RecordedCal
                 let config = make_repo("widgets", "main", &[], &toolchain);
                 let scratch = Scratch::unrecorded();
                 let client = Forge::with_token(&config, repo, &scratch, token);
-                client
-                    .find_pr_for_branch(branch)
-                    .map_err(|error| error.to_string())
+                client.find_pr_for_branch(branch).map_err(CaseError::forge)
             })();
             work.map(|info| info.map_or(Value::Null, |info| encode_pr(&info)))
         }
@@ -626,7 +671,7 @@ fn run_case(call: &str, args: &Value) -> (Result<Value, String>, Vec<RecordedCal
                 let config = make_repo("widgets", "main", &[], &toolchain);
                 let scratch = Scratch::unrecorded();
                 let client = Forge::with_token(&config, repo, &scratch, token);
-                client.inspect_pr(number).map_err(|error| error.to_string())
+                client.inspect_pr(number).map_err(CaseError::forge)
             })();
             work.map(|info| encode_pr(&info))
         }
@@ -639,19 +684,20 @@ fn run_case(call: &str, args: &Value) -> (Result<Value, String>, Vec<RecordedCal
             let work = (|| {
                 let sha = sha_text
                     .parse::<CommitId>()
-                    .map_err(|error| format!("--sha {error}"))?;
+                    .map_err(|error| CaseError::safe(format!("--sha {error}")))?;
                 let repo = parse_repo_config(args, &toolchain);
                 let parsed_repo = require_owner_repo(owner)?;
                 let token = require_token(args)?;
                 let draft = PrDraft::new(title.to_owned(), body.to_owned())
-                    .map_err(|error| error.to_string())?;
-                let default_home = hstack_home(None).map_err(|error| error.to_string())?;
+                    .map_err(|error| CaseError::safe(error.to_string()))?;
+                let default_home =
+                    hstack_home(None).map_err(|error| CaseError::harness(error.to_string()))?;
                 let hider = PathHider::new(&HstackHome::new(default_home));
                 let scratch = Scratch::unrecorded();
                 let client = Forge::with_token(&repo, parsed_repo, &scratch, token);
                 client
                     .open_verified_pr(&run, &sha, &draft, &hider)
-                    .map_err(|error| error.to_string())
+                    .map_err(CaseError::forge)
             })();
             work.map(|pr| encode_pull(&pr))
         }
@@ -663,7 +709,7 @@ fn run_case(call: &str, args: &Value) -> (Result<Value, String>, Vec<RecordedCal
                 let sha_text = support::arg_str(args, "sha");
                 let sha = sha_text
                     .parse::<CommitId>()
-                    .map_err(|error| format!("--sha {error}"))?;
+                    .map_err(|error| CaseError::safe(format!("--sha {error}")))?;
                 let token = require_token(args)?;
                 let config = make_repo("widgets", "main", &[], &toolchain);
                 let scratch = Scratch::unrecorded();
@@ -675,9 +721,7 @@ fn run_case(call: &str, args: &Value) -> (Result<Value, String>, Vec<RecordedCal
                     head_sha: sha,
                     branch_name: "hstack/x".to_owned(),
                 };
-                client
-                    .execute_pr_merge(pr)
-                    .map_err(|error| error.to_string())
+                client.execute_pr_merge(pr).map_err(CaseError::forge)
             })();
             work.map(|pr| encode_pull(&pr))
         }
@@ -690,9 +734,7 @@ fn run_case(call: &str, args: &Value) -> (Result<Value, String>, Vec<RecordedCal
                 let config = make_repo("widgets", "main", &[], &toolchain);
                 let scratch = Scratch::unrecorded();
                 let client = Forge::with_token(&config, repo, &scratch, token);
-                client
-                    .check_pr_checks(number)
-                    .map_err(|error| error.to_string())
+                client.check_pr_checks(number).map_err(CaseError::forge)
             })();
             work.map(|()| Value::String("every check passed".to_owned()))
         }
@@ -705,17 +747,15 @@ fn run_case(call: &str, args: &Value) -> (Result<Value, String>, Vec<RecordedCal
                 let config = make_repo("widgets", "main", &[], &toolchain);
                 let scratch = Scratch::unrecorded();
                 let client = Forge::with_token(&config, repo, &scratch, token);
-                client
-                    .fetch_issue(number)
-                    .map_err(|error| error.to_string())
+                client.fetch_issue(number).map_err(CaseError::forge)
             })();
             work.map(|issue| encode_issue(&issue))
         }
-        other => Err(format!("unknown call {other}")),
+        other => Err(CaseError::harness(format!("unknown call {other}"))),
     };
     let calls = match standin.calls() {
         Ok(calls) => calls,
-        Err(error) => return (Err(error), Vec::new()),
+        Err(error) => return (Err(CaseError::harness(error)), Vec::new()),
     };
     (result, calls)
 }
@@ -829,6 +869,19 @@ fn compare(
         };
         let index = ran_indices[position];
         let (result, calls) = run_case(call, args);
+        if let Err(actual) = &result
+            && let Some(expected_class) = answers
+                .get(index)
+                .and_then(|answer| answer.get("error"))
+                .and_then(|error| error.get("class"))
+                .and_then(Value::as_str)
+            && actual.class != expected_class
+        {
+            problems.borrow_mut().push(format!(
+                "case {index}: expected error class {expected_class}, got {} (message {})",
+                actual.class, actual.message
+            ));
+        }
         let expected = answers
             .get(index)
             .and_then(|answer| answer.get("gh"))
@@ -840,7 +893,7 @@ fn compare(
                 .borrow_mut()
                 .push(format!("case {}: {problem}", index));
         }
-        result
+        result.map_err(|error| error.message)
     };
     let (report, _lock) =
         support::run_area_with_skips(area, allowed, overrides, &skips, &ask, &|_, _| None);

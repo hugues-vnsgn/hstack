@@ -1,6 +1,6 @@
 # Allowed differences
 
-The Rust factory may differ from the Python factory 0.3.1 in eighteen places. Anything else is a fault.
+The Rust factory may differ from the Python factory 0.3.1 in nineteen places. Anything else is a fault.
 
 1. **The wording of `--help` and of usage errors.** The commands, the flags and the exit codes stay the same.
 2. **The version line.** `hstack --version` names the Rust release.
@@ -20,3 +20,4 @@ The Rust factory may differ from the Python factory 0.3.1 in eighteen places. An
 16. **How the Diff Gate starts Git.** Rust uses the repo's toolchain and none of the owner's Git settings, as for every other call. Python uses the `git` on hStack's own `PATH` with the owner's settings. A changed `package.json` in a folder whose name is not UTF-8 fails the change in Rust.
 17. **A program file that is no program,** such as a text file without a `#!` line. The system runs it as a shell script for Rust. Python stops with an error. Only a broken toolchain folder has one.
 18. **Half of an emoji in an issue or a pull request.** Python refuses such an issue, Rust shows U+FFFD in its place.
+19. **A run whose branch is its base branch.** Rust refuses it before pushing or opening a pull request. Python does not check it.
