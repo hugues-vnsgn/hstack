@@ -315,9 +315,10 @@ def check_out(repo: Path, revision: str, folder: Path) -> Source:
                           stdout=subprocess.PIPE) as archive:
         try:
             with tarfile.open(fileobj=archive.stdout, mode="r|") as tar:
-                tar.extraction_filter = lambda member, path: member
+                # Python before 3.11.4 has no such filter, and git itself writes no path that leaves the folder.
+                tar.extraction_filter = getattr(tarfile, "data_filter", lambda member, path: member)
                 tar.extractall(folder, members=(member for member in tar if member.isfile() or member.isdir()))
-        except tarfile.ReadError as error:
+        except tarfile.TarError as error:
             raise Refused(f"git archive of {revision} failed in {repo}: {error}") from None
     subjects = git(repo, "log", f"-{COMMITS}", "--no-show-signature", "--format=%s", revision).splitlines()
     return Source(folder, revision, tuple(subjects))
