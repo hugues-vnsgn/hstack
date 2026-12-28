@@ -217,7 +217,24 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
             Ok(ExitCode::SUCCESS)
         }
         Command::Publish { run_id: _, sha: _ } => todo!("engine::publish_verified_run"),
-        Command::Doctor { repo: _ } => todo!("engine::run_doctor"),
+        Command::Doctor { repo } => {
+            use std::io::Write as _;
+            let home = resolve_home(&home);
+            let report = crate::engine::run_doctor(&home, repo.as_ref())?;
+            let mut out = std::io::stdout().lock();
+            for check in &report.checks {
+                let status = if check.passed { "PASS" } else { "FAIL" };
+                let line = format!("{status}  {:<28}  {}", check.name, check.detail);
+                writeln!(out, "{}", redact_secrets(&line))?;
+            }
+            let status = if report.passed() { "PASS" } else { "FAIL" };
+            writeln!(out, "doctor: {status}")?;
+            Ok(if report.passed() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            })
+        }
         Command::Resume { run_id: _ } => todo!("engine::resume_run"),
         Command::OverrideVerifier {
             run_id: _,
@@ -227,10 +244,12 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
             todo!("engine::override_verifier")
         }
         Command::Merge { run_id: _, sha: _ } => todo!("engine::merge_verified_run"),
-        Command::Close {
-            run_id: _,
-            reason: _,
-        } => todo!("engine::close_run"),
+        Command::Close { run_id, reason } => {
+            let home = resolve_home(&home);
+            let run = crate::engine::close_run(&home, &run_id, &reason)?;
+            status::show(&Ledger::new(home), &run.run_id)?;
+            Ok(ExitCode::SUCCESS)
+        }
         Command::Ingest {
             source:
                 Source::Gh {
@@ -262,11 +281,21 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
             Ok(ExitCode::SUCCESS)
         }
         Command::CheckHoldout {
-            repo_id: _,
-            name: _,
-            base_branch: _,
+            repo_id,
+            name,
+            base_branch,
         } => {
-            todo!("engine::check_holdout")
+            use std::io::Write as _;
+            let home = resolve_home(&home);
+            let check =
+                crate::engine::check_holdout(&home, &repo_id, &name, base_branch.as_deref())?;
+            let mut out = std::io::stdout().lock();
+            writeln!(out, "{}", check.lines().join("\n"))?;
+            Ok(if check.passed() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            })
         }
     }
 }
