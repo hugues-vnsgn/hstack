@@ -1,0 +1,124 @@
+{
+ "format": 1,
+ "run": {
+  "run_id": "old-run",
+  "work_item_id": "wi-old",
+  "repo_id": "widgets",
+  "spec_path": "/old/specs/wi-old.md",
+  "spec_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "base_branch": "main",
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "branch_name": "hstack/wi-old-old-run",
+  "clone_path": "/old/home/work/old-run",
+  "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "builder_vendor": "anthropic",
+  "verifier_vendor": "google",
+  "state": "VERIFIED",
+  "block_reason": null,
+  "pending_action": null,
+  "fix_rounds_used": 0,
+  "override_sha": null,
+  "pr_number": null,
+  "pr_url": null,
+  "created_at": "2026-10-01T08:00:00.000000+00:00",
+  "updated_at": "2026-10-05T08:00:00.000000+00:00"
+ },
+ "attempts": [
+  {
+   "attempt_id": 1,
+   "run_id": "old-run",
+   "role": "builder",
+   "driver": "claude",
+   "vendor": "anthropic",
+   "model": "claude-opus-5-6",
+   "effort": "high",
+   "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "status": "done",
+   "verdict": null,
+   "cost_usd": 0.5,
+   "duration_s": 12.5,
+   "artifact_dir": "/old/home/runs/old-run/attempts/builder-1",
+   "started_at": "2026-10-01T08:00:00.000000+00:00",
+   "finished_at": "2026-10-02T08:00:00.000000+00:00"
+  },
+  {
+   "attempt_id": 2,
+   "run_id": "old-run",
+   "role": "verifier",
+   "driver": "agy",
+   "vendor": "google",
+   "model": "gemini-4-neon",
+   "effort": "high",
+   "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "status": "done",
+   "verdict": "PASS",
+   "cost_usd": null,
+   "duration_s": 12.5,
+   "artifact_dir": "/old/home/runs/old-run/attempts/verifier-1",
+   "started_at": "2026-10-02T08:00:00.000000+00:00",
+   "finished_at": "2026-10-03T08:00:00.000000+00:00"
+  }
+ ],
+ "events": [
+  {
+   "event_id": 1,
+   "run_id": "old-run",
+   "kind": "transition",
+   "head_sha": null,
+   "from_state": "INTAKE",
+   "to_state": "BASELINE_CHECKING",
+   "detail": {},
+   "created_at": "2026-10-01T08:00:00.000000+00:00"
+  },
+  {
+   "event_id": 2,
+   "run_id": "old-run",
+   "kind": "transition",
+   "head_sha": null,
+   "from_state": "BASELINE_CHECKING",
+   "to_state": "EXECUTING",
+   "detail": {},
+   "created_at": "2026-10-02T08:00:00.000000+00:00"
+  },
+  {
+   "event_id": 3,
+   "run_id": "old-run",
+   "kind": "transition",
+   "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "from_state": "EXECUTING",
+   "to_state": "DIFF_GATE",
+   "detail": {},
+   "created_at": "2026-10-02T08:00:00.000000+00:00"
+  },
+  {
+   "event_id": 4,
+   "run_id": "old-run",
+   "kind": "transition",
+   "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "from_state": "DIFF_GATE",
+   "to_state": "TIER1_CHECKING",
+   "detail": {},
+   "created_at": "2026-10-03T08:00:00.000000+00:00"
+  },
+  {
+   "event_id": 5,
+   "run_id": "old-run",
+   "kind": "transition",
+   "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "from_state": "TIER1_CHECKING",
+   "to_state": "TIER3_REVIEWING",
+   "detail": {},
+   "created_at": "2026-10-03T08:00:00.000000+00:00"
+  },
+  {
+   "event_id": 6,
+   "run_id": "old-run",
+   "kind": "transition",
+   "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "from_state": "TIER3_REVIEWING",
+   "to_state": "VERIFIED",
+   "detail": {},
+   "created_at": "2026-10-04T08:00:00.000000+00:00"
+  }
+ ]
+}
