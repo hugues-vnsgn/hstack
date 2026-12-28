@@ -7,7 +7,7 @@ use std::str::FromStr;
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Serialize, Serializer};
 
-use crate::text::pystr;
+use crate::pystr;
 use crate::types::{TypesError, Vendor};
 
 /// Gives a type that wraps a checked text the traits that a text has.
@@ -271,6 +271,33 @@ impl RepoPath {
 impl fmt::Display for RepoPath {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         out.pad(&self.to_text())
+    }
+}
+
+/// Why the owner closes a run or accepts it without a verifier: one line that is not empty.
+///
+/// It can hold a secret, so whoever writes it down hides that first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reason(String);
+
+impl Reason {
+    /// The reason as the owner typed it.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl FromStr for Reason {
+    type Err = TypesError;
+
+    fn from_str(text: &str) -> Result<Self, TypesError> {
+        if pystr::strip(text).is_empty() {
+            Err(TypesError::Reason("must not be empty"))
+        } else if text.contains(['\r', '\n', '\0']) {
+            Err(TypesError::Reason("must be one line with no NUL byte"))
+        } else {
+            Ok(Self(text.to_owned()))
+        }
     }
 }
 
@@ -584,6 +611,19 @@ mod tests {
                 refused.to_string(),
                 "forge token must be non-empty and single-line"
             );
+        }
+    }
+
+    #[test]
+    fn a_reason_is_one_line_with_words() {
+        assert_eq!(" done ".parse::<Reason>().unwrap().as_str(), " done ");
+        for (text, message) in [
+            ("", "reason must not be empty"),
+            (" \n", "reason must not be empty"),
+            ("a\nb", "reason must be one line with no NUL byte"),
+            ("a\0", "reason must be one line with no NUL byte"),
+        ] {
+            assert_eq!(text.parse::<Reason>().unwrap_err().to_string(), message);
         }
     }
 

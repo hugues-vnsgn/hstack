@@ -1,4 +1,4 @@
-use crate::text::pystr::repr;
+use crate::pystr::repr;
 use crate::types::{AttemptRole, DriverName, Vendor};
 
 /// Why a value cannot exist. Each message is the one that 0.3.1 shows for the same value.
@@ -45,6 +45,8 @@ pub enum TypesError {
     EmptyCommand,
     #[error("{} is not an ISO-8601 timestamp with a UTC offset", repr(.0))]
     Timestamp(String),
+    #[error("reason {0}")]
+    Reason(&'static str),
     /// The text stays out of the message, because it can be part of a token.
     #[error("forge token must be non-empty and single-line")]
     ForgeToken,

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use serde::{Serialize, Serializer};
 
-use crate::text::pystr;
+use crate::pystr;
 use crate::types::{
     Argv, CommitId, Concern, EndStatus, PrState, RepoPath, Severity, TypesError, Verdict,
 };
