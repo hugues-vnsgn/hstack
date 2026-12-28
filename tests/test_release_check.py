@@ -241,12 +241,10 @@ def test_release_publishes_the_shared_tag_title_and_notes() -> None:
     }
 
 
-def test_the_committed_version_fields_agree() -> None:
+def test_the_committed_version_fields_and_notes_are_ready_for_a_release() -> None:
     manifest = json.loads((ROOT / "plugin/.claude-plugin/plugin.json").read_text(encoding="utf-8"))
     version = manifest["version"]
-    failures = check(version, ROOT, no_tags)
-    notes_path = f"docs/RELEASE-{version}.md"
-    assert all(failure.kind == "notes" and failure.subject == notes_path for failure in failures)
+    assert check(version, ROOT, no_tags) == []
 
 
 def test_tags_on_origin_sees_only_tags_pushed_to_origin(repo: Path, tmp_path: Path) -> None:

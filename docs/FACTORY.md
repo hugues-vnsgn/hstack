@@ -573,7 +573,7 @@ The skills and the factory have one version and one release, `v<version>`. A mai
 
 1. `check` runs `scripts/release_check.py`. The version fields of `Cargo.toml` and of the plugin and marketplace manifests must equal the version, `docs/RELEASE-<version>.md` must not be empty, and `origin` must not have the tag yet.
 2. `program` builds `hstack` on a Mac with Apple silicon. It checks what `hstack --version` prints, that macOS 11 is the oldest system it is built for, and that it needs no library from outside macOS. Then it runs all 104 scenarios against that program, and packs it with its license, the licenses of the libraries inside it, and a checksum.
-3. `release` pushes the annotated tag and publishes the release with both files, as GitHub's latest.
+3. `release` pushes the annotated tag and publishes the release with both files, as GitHub's latest. If it fails after it pushed the tag, choose **Re-run failed jobs** on GitHub. A new run stops in `check`, because the tag exists.
 
 On any other branch, only `check` and `program` run, so you can try a release and publish nothing.
 

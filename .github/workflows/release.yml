@@ -92,7 +92,7 @@ jobs:
           set -eu
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          # A run that failed after the push can be started again.
+          # After a failure behind the push, "Re-run failed jobs" gets here again. A new run does not.
           if git fetch --depth 1 origin "refs/tags/$TAG:refs/tags/$TAG" 2>/dev/null; then
             if [ "$(git rev-parse "$TAG^{commit}")" != "$(git rev-parse HEAD)" ]; then
               echo "::error::$TAG is on another commit."; exit 1
