@@ -251,7 +251,7 @@ test_drivers.py	test_redact_secrets_masks_many_secret_values_in_linear_time	hidi
 test_drivers.py	test_redact_secrets_masks_every_family_in_one_log	hiding secrets	parity:redact_secrets		
 test_drivers.py	test_reap_orphan_child_kills_a_matching_group	stopping workers	rust:os::process		os::process::unix_tests::a_leftover_must_fit_its_record
 test_drivers.py	test_reap_orphan_child_ignores_a_mismatched_pid	stopping workers	rust:os::process		os::process::unix_tests::a_leftover_must_fit_its_record
-test_drivers.py	test_reap_orphan_child_kills_a_group_whose_first_process_has_ended	stopping workers	rust:os::process		
+test_drivers.py	test_reap_orphan_child_kills_a_group_whose_first_process_has_ended	stopping workers	rust:os::process		os::process::unix_tests::a_child_that_started_long_after_its_ended_leader_is_still_stopped
 test_drivers.py	test_a_group_that_starts_a_process_during_the_kill_ends_as_a_whole	stopping workers	rust:os::process		os::process::unix_tests::a_group_that_starts_a_process_during_the_kill_ends_as_a_whole
 test_drivers.py	test_reap_orphan_child_ignores_another_group_with_the_same_number	stopping workers	rust:os::process		os::process::unix_tests::another_group_with_the_same_number_stays
 test_drivers.py	test_reap_orphan_child_ignores_an_unreadable_record	stopping workers	rust:os::process		os::process::unix_tests::a_record_that_no_hstack_wrote_stops_nothing
