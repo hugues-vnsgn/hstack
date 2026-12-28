@@ -359,15 +359,16 @@ Observed 2026-12-27: `orca terminal send --wait-submit 20` to an omp pane return
 
 omp as a worker in its own terminal. Observed 2026-12-28 on macOS with Orca 1.4.324, omp 19.8.15 and `vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214`, in scratch repositories.
 
-- **Two leads.** Claude Code 2.1.358 on `claude-opus-5-6` and `agy` 1.6.4 on `gemini-4-neon-high` each led a bug fix in an Orca pane, with this branch loaded. The prompt named the models file and not how to start omp. Each lead ran `orca terminal create` with `exec omp`, sent a second task to the same session, ran the test itself and closed the terminal. omp showed $0.01 for the first and $0.00 for the second. A few lines of `orca-pane-omp.md`, `omp.md` and `antigravity.md` were reworded afterwards from their reports, and the runs were not repeated.
+- **Two leads.** Claude Code 2.1.358 on `claude-opus-5-6` and `agy` 1.6.4 on `gemini-4-neon-high` each led a bug fix in an Orca pane, with this branch loaded. The prompt named the models file and not how to start omp. Each lead ran `orca terminal create` with `exec omp`, sent a second task to the same session, ran the test itself and closed the terminal. No worker cost more than about $0.02. Both runs were repeated after the page got its settings file. Each lead then wrote one that allowed only the test command, passed it with `--config` and `--approval-mode write`, and saw no question from omp.
 - **Cost cap.** With `--max-cost 0.0001`, an open omp stopped after one tool call and showed `Cost cap reached`. `orca agent launch` has no option that passes this flag.
 - **omp ends.** After `/exit`, a wait returned `terminal_exited` when the command was `exec omp`. Without `exec` the shell stayed open and the wait timed out.
+- **Command rules.** With a settings file that allowed `ls` and `git commit *` and `--approval-mode write`, an open omp ran both without a question. It asked on its screen before `touch made.txt`, `ls && touch made.txt` and `git push --dry-run`, and a wait returned `blockedReason` `agent-interactive-prompt`. Nothing ran while it asked.
 - **Wrong model.** omp opened, showed `No model selected` and was idle.
 - **Tools.** With `--no-tools --tools read,grep,glob,write` the model had no shell and wrote its report.
-- **Questions.** With `--approval-mode write`, a wait returned `blockedReason` `agent-interactive-prompt` while omp asked about a command. By default it asked nothing, and one worker chained three allowed commands in one call.
+- **No rules.** Without that file and flag omp asked nothing, and one worker chained three commands in one call.
 - **Input line.** An idle omp showed a guess at the next prompt, which looks like typed text. Both leads sent over it, and the worker got only the sent text.
 - **A checkout made with `git worktree add`.** `orca worktree list` left it out, but `orca agent launch --worktree path:<abs>` started omp in it.
-- Unobserved: an omp terminal that the owner names, a Codex lead, an omp lead, and Windows.
+- Unobserved: an answer to such a question, a provider error with `retry.modelFallback` off, whether omp asks before an MCP call, an omp terminal that the owner names, a Codex lead, an omp lead, and Windows.
 
 ### omp: Tools
 
