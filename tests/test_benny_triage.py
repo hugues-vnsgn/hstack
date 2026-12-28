@@ -580,6 +580,17 @@ def test_a_stopped_command_stops_every_cli_and_removes_its_copy(benny: Benny, li
 # Bad input
 
 
+def test_a_project_copy_that_git_cuts_short_starts_nothing(benny: Benny) -> None:
+    # With this size, git's first block ends with the file, so the cut archive looks complete.
+    (benny.repo / "a.txt").write_text("a" * 8_704)
+    (benny.repo / "z.txt").write_text("lost\n")
+    benny.git("add", "a.txt", "z.txt")
+    benny.git("commit", "-q", "-m", "Add two files")
+    lost = benny.git("rev-parse", "HEAD:z.txt").strip()
+    (benny.repo / ".git/objects" / lost[:2] / lost[2:]).unlink()
+    assert "git archive of " in benny.refusal("triage", "--report", str(benny.report))
+
+
 @pytest.mark.parametrize(
     ("old", "new", "named"),
     [

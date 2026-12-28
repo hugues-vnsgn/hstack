@@ -335,8 +335,11 @@ def check_out(repo: Path, revision: str, folder: Path) -> Source:
                 # Python before 3.11.4 has no such filter, and git itself writes no path that leaves the folder.
                 tar.extraction_filter = getattr(tarfile, "data_filter", lambda member, path: member)
                 tar.extractall(folder, members=(member for member in tar if member.isfile() or member.isdir()))
-        except tarfile.TarError as error:
+            archive.stdout.read()  # tarfile leaves the padding at the end, and git fails on a pipe closed before it.
+        except (tarfile.TarError, OSError) as error:
             raise Refused(f"git archive of {revision} failed in {repo}: {error}") from None
+    if archive.returncode:  # A cut archive can look complete to tarfile.
+        raise Refused(f"git archive of {revision} failed in {repo} with exit code {archive.returncode}")
     subjects = git(repo, "log", f"-{COMMITS}", "--no-show-signature", "--format=%s", revision).splitlines()
     return Source(folder, revision, tuple(subjects))
 
