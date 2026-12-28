@@ -101,6 +101,14 @@ pub(crate) fn send(signal: Signal, to: &Child) {
     kill_process(Pid::from_child(to), signal).expect("it runs");
 }
 
+/// Whether hStack can confine a program here. A test that needs it ends early if not, and says so.
+pub(crate) fn has_cage() -> bool {
+    if !crate::os::cage::IS_SUPPORTED {
+        eprintln!("NOT RUN: this system has no cage yet");
+    }
+    crate::os::cage::IS_SUPPORTED
+}
+
 /// Makes a link with the name `link` that leads to `target`, which need not exist.
 pub(crate) fn make_link(target: &Path, link: &Path) {
     symlink(target, link).expect("the folder takes a link");

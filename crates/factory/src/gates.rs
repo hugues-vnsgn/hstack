@@ -428,7 +428,7 @@ mod tests {
 
     #[test]
     fn run_sandboxed_command_passes_profile_and_env() {
-        if !crate::os::cage::IS_SUPPORTED {
+        if !crate::os::testing::has_cage() {
             return;
         }
         let folder = tempfile::tempdir().expect("a temp folder");
@@ -454,7 +454,7 @@ mod tests {
 
     #[test]
     fn run_sandboxed_command_replaces_invalid_utf8() {
-        if !crate::os::cage::IS_SUPPORTED {
+        if !crate::os::testing::has_cage() {
             return;
         }
         let folder = tempfile::tempdir().expect("a temp folder");
@@ -468,7 +468,7 @@ mod tests {
 
     #[test]
     fn run_tier1_uses_the_given_tmp_dir_and_env_templates() {
-        if !crate::os::cage::IS_SUPPORTED {
+        if !crate::os::testing::has_cage() {
             return;
         }
         let folder = tempfile::tempdir().expect("a temp folder");
@@ -505,7 +505,7 @@ mod tests {
 
     #[test]
     fn profile_has_the_room_rules_and_only_the_allowed_rights() {
-        if !crate::os::cage::IS_SUPPORTED {
+        if !crate::os::testing::has_cage() {
             return;
         }
         let folder = tempfile::tempdir().expect("a temp folder");
@@ -560,7 +560,7 @@ mod tests {
 
     #[test]
     fn run_uses_checkout_and_enforces_the_limits() {
-        if !crate::os::cage::IS_SUPPORTED {
+        if !crate::os::testing::has_cage() {
             return;
         }
         let folder = tempfile::tempdir().expect("a temp folder");
@@ -601,7 +601,7 @@ mod tests {
 
     #[test]
     fn run_records_the_child_while_it_runs() {
-        if !crate::os::cage::IS_SUPPORTED {
+        if !crate::os::testing::has_cage() {
             return;
         }
         let folder = tempfile::tempdir().expect("a temp folder");
@@ -636,7 +636,7 @@ mod tests {
 
     #[test]
     fn open_refuses_a_linked_tmp_or_checkout() {
-        if !crate::os::cage::IS_SUPPORTED {
+        if !crate::os::testing::has_cage() {
             return;
         }
         let folder = tempfile::tempdir().expect("a temp folder");
@@ -672,7 +672,7 @@ mod tests {
 
     #[test]
     fn run_does_not_keep_the_parent_gh_token() {
-        if !crate::os::cage::IS_SUPPORTED {
+        if !crate::os::testing::has_cage() {
             return;
         }
         let folder = tempfile::tempdir().expect("a temp folder");
