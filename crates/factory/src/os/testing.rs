@@ -1,6 +1,7 @@
 //! What the tests of other modules need from the system, so that they stay free of its calls.
 
 use std::fs;
+use std::io::Write;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -104,9 +105,17 @@ pub(crate) fn send(signal: Signal, to: &Child) {
 /// Whether hStack can confine a program here. A test that needs it ends early if not, and says so.
 pub(crate) fn has_cage() -> bool {
     if !crate::os::cage::IS_SUPPORTED {
-        eprintln!("NOT RUN: this system has no cage yet");
+        not_run("this system has no cage yet");
     }
     crate::os::cage::IS_SUPPORTED
+}
+
+/// Says that a test did not run. `eprintln!` would not do, because `cargo test` hides its text when
+/// the test passes.
+pub(crate) fn not_run(reason: &str) {
+    let test = thread::current();
+    let test = test.name().unwrap_or("a test");
+    let _ = writeln!(std::io::stderr(), "NOT RUN: {test}: {reason}");
 }
 
 /// Makes a link with the name `link` that leads to `target`, which need not exist.

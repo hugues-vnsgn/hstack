@@ -254,7 +254,7 @@ const GIT: &str = "git init -q r && cd r && git -c user.name=t -c user.email=t@e
 fn the_toolchain_of_a_repo_works_in_its_cage() {
     let toolchain = "/opt/homebrew/bin";
     if !Path::new(toolchain).join("node").exists() {
-        eprintln!("NOT RUN: this test needs node from Homebrew");
+        crate::os::testing::not_run("it needs node from Homebrew");
         return;
     }
     let (_folder, root) = folder_in_home();
