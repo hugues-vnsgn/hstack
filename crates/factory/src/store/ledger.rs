@@ -2,12 +2,13 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, Params, Transaction, TransactionBehavior, params};
 use serde_json::{Value, json};
 
-use crate::os::fs::{FsError, write_atomic};
+use crate::os::fs::{FsError, temporary_folder, write_atomic};
 use crate::store::json_import::{JsonRun, read_runs};
 use crate::store::{Fault, StoreError, file, rows};
 use crate::text::json::{dump, dump_pretty, python_text};
@@ -571,10 +572,13 @@ impl Ledger {
         let place = path.display();
         let raw = file::read_json(&path, &format!("PR draft for run {run_id}"))?;
         let mut parts = rows::object_in(raw, &place.to_string())?;
+        let mut keys: Vec<String> = parts.keys().cloned().collect();
         let (title, body) = (parts.remove("title"), parts.remove("body"));
         let (Some(title), Some(body), true) = (title, body, parts.is_empty()) else {
+            keys.sort();
             return Err(StoreError::Refused(format!(
-                "{place}: it must have the keys title and body and no other"
+                "{place}: keys are {}, expected title and body",
+                python_text(&json!(keys))
             )));
         };
         let (Value::String(title), Value::String(body)) = (title, body) else {
@@ -647,12 +651,15 @@ impl Ledger {
         };
         let mut folder = tempfile::Builder::new();
         folder.prefix(".ledger-check-");
-        let folder = if home.is_dir() {
-            folder.tempdir_in(home)
+        let place = if home.is_dir() {
+            Some(home.to_owned())
         } else {
-            folder.tempdir()
+            temporary_folder()
         };
-        let folder = folder.map_err(failed)?;
+        let folder = place
+            .ok_or_else(|| ErrorKind::NotFound.into())
+            .and_then(|place| folder.tempdir_in(place))
+            .map_err(failed)?;
         let probe = Self::new(HstackHome::new(folder.path().to_owned()));
         probe.make_sure_it_exists()?;
         let found = probe.read(modes)?;

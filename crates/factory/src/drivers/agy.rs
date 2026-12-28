@@ -418,12 +418,14 @@ fn ask_quota(
             Ok(read_quota(model_id, output.end, &output.stdout))
         }
         Err(ProcessError::Stopped(stopped)) => Err(stopped),
-        Err(ProcessError::Start(error)) => Ok(unreadable(match error.source.kind() {
-            io::ErrorKind::NotFound => "FileNotFoundError",
-            io::ErrorKind::PermissionDenied => "PermissionError",
-            io::ErrorKind::NotADirectory => "NotADirectoryError",
-            _ => "OSError",
-        })),
+        Err(ProcessError::Start(error) | ProcessError::Lost(error)) => {
+            Ok(unreadable(match error.source.kind() {
+                io::ErrorKind::NotFound => "FileNotFoundError",
+                io::ErrorKind::PermissionDenied => "PermissionError",
+                io::ErrorKind::NotADirectory => "NotADirectoryError",
+                _ => "OSError",
+            }))
+        }
     }
 }
 

@@ -9,9 +9,11 @@
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::{env, fs, io};
+use std::{fs, io};
 
-use crate::os::fs::{FsError, create_private_folder, random_name, remove_folder, write_atomic};
+use crate::os::fs::{
+    FsError, create_private_folder, random_name, remove_folder, temporary_folder, write_atomic,
+};
 use crate::os::process::{Leftover, NameCheck, stop_leftover};
 use crate::types::{HstackHome, RunId, Slug};
 
@@ -20,6 +22,8 @@ use crate::types::{HstackHome, RunId, Slug};
 pub enum ScratchError {
     #[error("{0}")]
     File(#[from] FsError),
+    #[error("no usable temporary folder, not even that of the system")]
+    NoPlace,
     /// Such a folder must be recorded, and without a run there is no record.
     #[error("a {0} folder needs an active run")]
     NoRun(&'static str),
@@ -94,13 +98,20 @@ impl Scratch {
     /// Stops the command that a killed hStack left running, and deletes the folders that it
     /// recorded. Call it before the first folder is made.
     ///
-    /// Of a folder that stays it logs a warning, and it stays in the record.
+    /// Of a folder that stays it logs a warning, and it stays in the record. All of them stay while
+    /// the command may still run, because it can work there.
     pub fn clear_earlier(&self) -> Leftover {
+        self.clear_with(|command| stop_leftover(command, NameCheck::Ignore))
+    }
+
+    fn clear_with(&self, stop: impl Fn(&Path) -> Leftover) -> Leftover {
         let Some(command) = self.command_record() else {
             return Leftover::NoRecord;
         };
-        let leftover = stop_leftover(&command, NameCheck::Ignore);
-        self.discard(&self.recorded());
+        let leftover = stop(&command);
+        if !matches!(leftover, Leftover::StillRuns(_)) {
+            self.discard(&self.recorded());
+        }
         leftover
     }
 
@@ -116,16 +127,15 @@ impl Scratch {
     ///
     /// # Errors
     ///
-    /// If the temporary folder of the system takes no new one.
+    /// If no temporary folder of the system takes a new one.
     pub fn temp_folder(&self, prefix: &str) -> Result<TempFolder<'_>, ScratchError> {
-        let system = std::path::absolute(env::temp_dir())
-            .map_err(|source| FsError::new(env::temp_dir(), source))?;
+        let system = || temporary_folder().ok_or(ScratchError::NoPlace);
         let parent = if self.run_dir.is_none() {
-            system
+            system()?
         } else {
             match self.run_folder() {
                 Some(folder) => folder,
-                None => self.claim(&system, Prefix::Run)?,
+                None => self.claim(&system()?, Prefix::Run)?,
             }
         };
         let path = new_folder(&parent, prefix, |_| Ok(()))?;
@@ -351,7 +361,7 @@ mod tests {
         let second = scratch.temp_folder("").unwrap();
         let of_run = first.path().parent().unwrap().to_owned();
         assert_eq!(second.path().parent(), Some(of_run.as_path()));
-        assert_eq!(of_run.parent(), Some(env::temp_dir().as_path()));
+        assert_eq!(of_run.parent(), Some(std::env::temp_dir().as_path()));
         assert_eq!(kind_of(&of_run), Some(Prefix::Run));
         let name_of = |path: &Path| path.file_name().unwrap().to_str().unwrap().to_owned();
         assert_eq!(name_of(first.path()).len(), "hstack-gh-01234567".len());
@@ -411,7 +421,7 @@ mod tests {
             scratch.temp_folder("hstack-doctor-").unwrap(),
             scratch.temp_folder("hstack-doctor-").unwrap(),
         );
-        assert_eq!(one.path().parent(), Some(env::temp_dir().as_path()));
+        assert_eq!(one.path().parent(), Some(std::env::temp_dir().as_path()));
         assert_ne!(one.path(), other.path());
         let path = one.path().to_owned();
         drop(one);
@@ -456,6 +466,22 @@ mod tests {
         std::mem::forget(folder);
         std::mem::forget(scratch);
         path
+    }
+
+    #[test]
+    fn the_folders_stay_while_the_command_may_still_run() {
+        let home = Home::new();
+        let left = left_by_a_killed_run(&home);
+        let on_record = home.on_record();
+        let fails = |_: &Path| Leftover::StillRuns(io::Error::other("no luck"));
+        assert!(matches!(
+            home.scratch().clear_with(fails),
+            Leftover::StillRuns(_)
+        ));
+        assert!(left.exists());
+        assert_eq!(home.on_record(), on_record);
+        home.scratch().clear_earlier();
+        assert!(!left.exists() && !home.record().exists());
     }
 
     #[test]
@@ -520,7 +546,7 @@ mod tests {
     #[test]
     #[ignore = "another test starts it as a process of its own"]
     fn works_on_a_run() {
-        let Some(home) = env::var_os("HSTACK_TEST_HOME") else {
+        let Some(home) = std::env::var_os("HSTACK_TEST_HOME") else {
             return;
         };
         let home = HstackHome::new(home.into());

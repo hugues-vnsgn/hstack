@@ -577,6 +577,14 @@ pub fn python_text(value: &Value) -> String {
     }
 }
 
+/// The value as Python's `repr()` shows it, such as `'a'` or `{'a': None}`.
+pub fn repr(value: &Value) -> String {
+    match value {
+        Value::String(text) => pystr::repr(text),
+        _ => python_text(value),
+    }
+}
+
 fn push_repr(shown: &mut String, value: &Value) {
     match value {
         Value::Null => shown.push_str("None"),
@@ -831,6 +839,8 @@ mod tests {
         );
         assert_eq!(python_text(&json!("it's")), "it's");
         assert_eq!(python_text(&Value::Null), "None");
+        assert_eq!(repr(&json!("it's")), "\"it's\"");
+        assert_eq!(repr(&json!(1e-7)), "1e-07");
     }
 
     #[test]

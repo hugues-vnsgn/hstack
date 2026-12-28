@@ -8,6 +8,7 @@ pub(super) struct Other;
 impl System for Other {
     const NULL_DEVICE: &'static str = "NUL";
     const PATH_SEPARATOR: char = ';';
+    const SHARED_TEMPORARY: &'static [&'static str] = &[];
 
     fn tool_folders(_tools: SystemTools) -> &'static [&'static str] {
         &[]

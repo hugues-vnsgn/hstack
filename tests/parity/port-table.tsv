@@ -6,22 +6,22 @@ test_base_check.py	test_a_base_that_is_red_on_a_command_of_the_check_blocks_the_
 test_base_check.py	test_a_later_base_check_that_is_red_blocks_the_run	base check	scenario		red_base_found_in_a_later_round
 test_base_check.py	test_a_listed_command_keeps_the_full_check_before_the_builder	base check	scenario		red_base_that_the_spec_allows
 test_base_check.py	test_a_kill_during_the_base_check_resumes_with_the_same_commands	base check	scenario		killed_in_the_base_check
-test_base_check.py	test_resume_reads_from_the_ledger_how_far_the_base_check_goes	base check	rust:engine::resume		
-test_base_check.py	test_of_two_commands_with_the_same_recorded_form_the_later_one_counts	base check	rust:engine::resume		
-test_base_check.py	test_a_timeout_counts_as_failed_and_a_passed_flake_rerun_does_not	base check	rust:engine::run		
-test_base_check.py	test_a_quoted_password_in_a_command_reaches_no_record_brief_or_draft	base check	rust:engine::run		
-test_base_check.py	test_a_command_that_the_config_gained_checks_the_whole_base_of_a_listed_spec	base check	rust:engine::resume		
-test_base_check.py	test_the_base_event_lists_no_command_after_a_timeout	base check	rust:engine::run		
+test_base_check.py	test_resume_reads_from_the_ledger_how_far_the_base_check_goes	base check	rust:engine::resume		engine::run::tests::base_check::a_resume_reads_from_the_ledger_how_far_the_base_check_goes
+test_base_check.py	test_of_two_commands_with_the_same_recorded_form_the_later_one_counts	base check	rust:engine::resume		engine::run::tests::base_check::of_two_commands_with_the_same_recorded_form_the_later_one_counts
+test_base_check.py	test_a_timeout_counts_as_failed_and_a_passed_flake_rerun_does_not	base check	rust:engine::run		engine::run::tests::base_check::a_timeout_counts_as_failed_and_a_rerun_that_passed_does_not
+test_base_check.py	test_a_quoted_password_in_a_command_reaches_no_record_brief_or_draft	base check	rust:engine::run		engine::run::tests::base_check::a_secret_in_a_command_reaches_no_record_brief_or_draft
+test_base_check.py	test_a_command_that_the_config_gained_checks_the_whole_base_of_a_listed_spec	base check	rust:engine::resume		engine::run::tests::base_check::a_command_that_the_config_gained_checks_the_whole_base_of_a_listed_spec
+test_base_check.py	test_the_base_event_lists_no_command_after_a_timeout	base check	rust:engine::run		engine::run::tests::base_check::a_command_that_runs_out_of_time_counts_as_failed_and_ends_the_list
 test_base_check_runs.py	test_the_base_runs_the_commands_up_to_the_last_one_that_failed_on_the_head	base check	scenario		base_checked_for_a_later_command
 test_base_check_runs.py	test_a_red_base_still_blocks_the_run	base check	scenario		red_base_found_in_a_later_round
-test_base_check_runs.py	test_a_command_that_timed_out_counts_as_failed	base check	rust:engine::run		
-test_base_check_runs.py	test_a_command_counts_as_failed_only_if_its_flake_rerun_fails	base check	rust:engine::run		
-test_base_check_runs.py	test_commands_are_shell_quoted_and_hide_their_secrets	base check	rust:engine::run		
+test_base_check_runs.py	test_a_command_that_timed_out_counts_as_failed	base check	rust:engine::run		engine::run::tests::base_check::a_command_that_runs_out_of_time_counts_as_failed_and_ends_the_list
+test_base_check_runs.py	test_a_command_counts_as_failed_only_if_its_flake_rerun_fails	base check	rust:engine::run		engine::run::tests::base_check::a_test_command_counts_as_failed_only_if_its_rerun_fails
+test_base_check_runs.py	test_commands_are_shell_quoted_and_hide_their_secrets	base check	rust:engine::run		engine::run::tests::base_check::a_secret_in_a_command_reaches_no_record_brief_or_draft
 test_base_check_runs.py	test_a_spec_with_listed_commands_checks_the_whole_base_before_the_builder	base check	scenario		red_base_that_the_spec_allows
 test_base_check_runs.py	test_a_run_killed_in_the_base_check_resumes_with_the_same_commands	base check	scenario		killed_in_the_base_check
 test_base_check_runs.py	test_a_run_killed_in_the_second_base_check_resumes_with_the_same_commands	base check	scenario		killed_in_the_base_check
 test_base_check_runs.py	test_a_recorded_red_base_never_starts_a_fix_round	base check	scenario		red_base_found_in_a_later_round
-test_base_check_runs.py	test_events_of_an_older_hstack_count_as_a_full_check	base check	rust:engine::resume	events of an older version	
+test_base_check_runs.py	test_events_of_an_older_hstack_count_as_a_full_check	base check	rust:engine::resume	events of an older version	engine::run::tests::base_check::a_base_check_of_an_older_hstack_counts_for_the_whole_run
 test_base_check_runs.py	test_briefs_and_the_pr_draft_do_not_tell_of_the_base_check	base check	scenario		fix_round_after_red_tier1
 test_board.py	test_the_board_shows_a_live_run_with_its_latest_attempt	board	rust:board		board::tests::the_board_shows_a_live_run_with_its_latest_attempt
 test_board.py	test_the_board_and_the_detail_mark_a_same_vendor_run	board	rust:board		board::tests::the_board_and_the_detail_mark_a_same_vendor_run
@@ -54,17 +54,17 @@ test_cli.py	test_a_closed_run_can_no_longer_be_published	cli	scenario		resume_re
 test_cli.py	test_status_text_drops_control_characters_and_secrets	cli	rust:cli		cli::status::tests::status_text_drops_control_characters_and_secrets
 test_cli.py	test_watch_redraws_the_live_column_until_ctrl_c	cli	rust:cli	Ctrl-C on a real program is a scenario on macOS and Linux only	cli::status::tests::watch_redraws_the_live_column
 test_cli.py	test_ctrl_c_ends_a_real_watch_with_no_traceback	cli	rust:cli	Ctrl-C on a real program is a scenario on macOS and Linux only	status_watch::ctrl_c_ends_a_real_watch_with_no_traceback
-test_cli.py	test_version_prints_the_package_version	cli	rust:cli	the wording may differ, see differences.md	
-test_cli.py	test_runtime_errors_exit_one_with_a_message	cli	rust:cli	exit codes count, the wording of usage errors does not	
-test_cli.py	test_invalid_arguments_exit_two	cli	rust:cli	exit codes count, the wording of usage errors does not	
-test_cli.py	test_help_exits_zero	cli	rust:cli	exit codes count, the wording of usage errors does not	
-test_cli.py	test_python_dash_m_factory_lists_exact_eleven_commands	cli	rust:cli	the list of eleven commands stays; `python -m factory` does not	
-test_cli.py	test_home_works_before_and_after_the_command_and_expands_the_user	cli	rust:cli		
-test_cli.py	test_errors_are_redacted_on_stderr	cli	rust:cli		
-test_cli.py	test_unexpected_os_and_value_errors_exit_one_redacted	cli	rust:cli		
+test_cli.py	test_version_prints_the_package_version	cli	rust:cli	the wording may differ, see differences.md	command_line::version_prints_the_package_version
+test_cli.py	test_runtime_errors_exit_one_with_a_message	cli	rust:cli	exit codes count, the wording of usage errors does not	run_command::a_run_that_cannot_start_says_why_in_one_line_without_secrets
+test_cli.py	test_invalid_arguments_exit_two	cli	rust:cli	exit codes count, the wording of usage errors does not	command_line::invalid_arguments_exit_two
+test_cli.py	test_help_exits_zero	cli	rust:cli	exit codes count, the wording of usage errors does not	command_line::help_exits_zero
+test_cli.py	test_python_dash_m_factory_lists_exact_eleven_commands	cli	rust:cli	the list of eleven commands stays; `python -m factory` does not	command_line::lists_the_exact_eleven_commands
+test_cli.py	test_home_works_before_and_after_the_command_and_expands_the_user	cli	rust:cli		run_command::a_run_takes_its_home_before_and_after_the_command_and_knows_the_folder_of_the_user
+test_cli.py	test_errors_are_redacted_on_stderr	cli	rust:cli		run_command::a_run_that_cannot_start_says_why_in_one_line_without_secrets
+test_cli.py	test_unexpected_os_and_value_errors_exit_one_redacted	cli	rust:cli		run_command::a_run_that_cannot_start_says_why_in_one_line_without_secrets
 test_cli.py	test_status_survives_a_missing_pr_draft_but_publish_fails_closed	cli	scenario		publish_refused
 test_cli.py	test_override_verifier_and_resume_and_doctor_commands_end_to_end	cli	scenario		agy_gives_no_verdict_then_override
-test_cli.py	test_doctor_command_exits_zero_when_healthy_and_one_when_failing	cli	rust:cli		
+test_cli.py	test_doctor_command_exits_zero_when_healthy_and_one_when_failing	cli	rust:cli		commands::doctor_command_exits_zero_when_healthy_and_one_when_failing
 test_cli.py	test_cli_imports_m1_json_runs_transparently	cli	scenario		run_from_before_the_ledger_published
 test_cli.py	test_cli_subprocess_status_and_doctor	cli	scenario		doctor_finds_faults
 test_cli.py	test_real_drivers_run_the_toolchain_binaries_end_to_end	cli	scenario		verified_published_merged
@@ -219,7 +219,7 @@ test_drivers.py	test_agy_unlaunchable_cwd_fails_closed	workers	rust:drivers::agy
 test_drivers.py	test_agy_brief_at_the_cap_still_runs	workers	rust:drivers::agy		drivers::tests::against_python::a_brief_that_agy_cannot_take_starts_nothing
 test_drivers.py	test_agy_exhausted_quota_blocks_before_running	workers	rust:drivers::agy	the reading of the quota answer is in agy_quota	drivers::tests::against_python::the_quota_decides_whether_agy_starts
 test_drivers.py	test_agy_unreadable_quota_proceeds	workers	rust:drivers::agy	the reading of the quota answer is in agy_quota	drivers::tests::against_python::the_quota_decides_whether_agy_starts
-test_drivers.py	test_agy_skip_quota_check_never_calls_usage	workers	rust:drivers::agy	the reading of the quota answer is in agy_quota	
+test_drivers.py	test_agy_skip_quota_check_never_calls_usage	workers	rust:drivers::agy	the reading of the quota answer is in agy_quota	drivers::tests::against_python::the_quota_decides_whether_agy_starts
 test_drivers.py	test_agy_bad_output_fails_closed	workers	parity:agy_stream		drivers_parity::agy_answers_are_read_as_python_reads_them
 test_drivers.py	test_agy_output_nested_too_deeply_is_a_failed_attempt	workers	parity:agy_stream		drivers_parity::agy_answers_are_read_as_python_reads_them
 test_drivers.py	test_agy_failure_reason_shows_where_an_odd_character_was	workers	parity:agy_stream		drivers::tests::answers::a_reason_shows_where_an_odd_character_was
@@ -275,7 +275,7 @@ test_drivers.py	test_agy_builder_denials_on_success_return_done	workers	parity:a
 test_drivers.py	test_agy_builder_preflight_quota_blocks	workers	rust:drivers::agy		drivers::tests::against_python::the_quota_decides_whether_agy_starts
 test_drivers.py	test_agy_builder_oversize_and_nul_brief_fail_not_block	workers	rust:drivers::agy		drivers::tests::against_python::a_brief_that_agy_cannot_take_starts_nothing
 test_drivers.py	test_agy_builder_error_classification	workers	parity:agy_stream		drivers_parity::agy_answers_are_read_as_python_reads_them
-test_drivers.py	test_agy_builder_timeout_redaction_and_orphan_cleanup	workers	rust:os::process	the masked output is in agy_stream	
+test_drivers.py	test_agy_builder_timeout_redaction_and_orphan_cleanup	workers	rust:os::process	the masked output is in agy_stream	drivers::tests::against_python::what_a_tool_says_is_kept_without_secrets, drivers::tests::login::the_copy_of_the_login_goes_away_however_the_attempt_ends
 test_drivers.py	test_agy_builder_rejects_wrong_vendor_and_model	workers	rust:drivers::agy		drivers::tests::against_python::a_request_that_nobody_can_meet_is_refused_before_anything_starts
 test_drivers.py	test_agy_verifier_supports_anthropic_vendor_and_quota_group	workers	rust:drivers::agy		drivers::tests::against_python::agy_gets_the_same_and_leaves_the_same
 test_drivers.py	test_every_driver_runs_its_cli_under_the_attempt_worker_profile	worker cage	rust:drivers		drivers::tests::against_python::every_start_of_a_tool_is_in_its_cage
@@ -287,7 +287,7 @@ test_drivers.py	test_agy_token_write_back_refuses_unsafe_or_stale_copies	agy log
 test_drivers.py	test_a_planted_symlink_never_lets_write_back_or_cleanup_touch_its_target	agy login	rust:drivers::agy		drivers::tests::login::a_planted_link_is_not_followed_when_the_home_is_read_or_deleted
 test_drivers.py	test_an_unwritable_owner_token_folder_still_saves_the_result	agy login	rust:drivers::agy		drivers::tests::login::a_new_login_that_cannot_be_saved_does_not_cost_the_result
 test_drivers.py	test_agy_without_an_owner_token_fails_before_spawn	agy login	rust:drivers::agy		drivers::tests::login::agy_does_not_start_without_a_login
-test_drivers.py	test_every_worker_fails_closed_without_sandbox_exec	worker cage	rust:os::cage		
+test_drivers.py	test_every_worker_fails_closed_without_sandbox_exec	worker cage	rust:os::cage		drivers::tests::against_python::a_worker_that_cannot_start_is_a_failed_attempt
 test_drivers.py	test_beats_follow_the_tool_calls_of_a_worker	heartbeat	rust:drivers		drivers::tests::requests::a_worker_beats_with_its_last_tool_and_the_quota_check_does_not_beat
 test_drivers.py	test_the_verifier_beats_but_its_quota_check_does_not	heartbeat	rust:drivers		drivers::tests::requests::a_worker_beats_with_its_last_tool_and_the_quota_check_does_not_beat
 test_drivers.py	test_an_activity_line_names_only_the_newest_tool_and_its_path	heartbeat	parity:activity		drivers_parity::the_last_tool_of_a_worker_is_the_one_that_python_finds
@@ -301,82 +301,82 @@ test_engine.py	test_run_refuses_to_start_without_a_readable_forge_token	run	scen
 test_engine.py	test_spec_without_base_branch_uses_the_repo_default	run	scenario		usual_base_branch_and_ssh_origin
 test_engine.py	test_cache_dirs_and_env_reach_the_base_and_head_tier1	run	scenario		tool_cache_and_environment
 test_engine.py	test_a_red_base_found_after_a_red_head_stops_without_a_fix_round	run	scenario		red_base
-test_engine.py	test_a_green_base_is_checked_once_however_many_heads_are_red	run	rust:engine::run	counts the calls of a stand-in	
-test_engine.py	test_failed_setup_on_base_blocks_the_baseline	run	rust:engine::run		
-test_engine.py	test_a_nul_byte_in_failed_setup_output_blocks_the_baseline	run	rust:engine::run		
-test_engine.py	test_builder_stops_are_never_committed	run	rust:engine::run		
+test_engine.py	test_a_green_base_is_checked_once_however_many_heads_are_red	run	rust:engine::run	counts the calls of a stand-in	engine::run::tests::base_check::a_green_base_is_checked_once_however_many_heads_are_red
+test_engine.py	test_failed_setup_on_base_blocks_the_baseline	run	rust:engine::run		engine::run::tests::start::a_setup_that_fails_on_the_base_blocks_the_run_before_a_builder_starts
+test_engine.py	test_a_nul_byte_in_failed_setup_output_blocks_the_baseline	run	rust:engine::run		engine::run::tests::start::a_setup_that_fails_on_the_base_blocks_the_run_before_a_builder_starts
+test_engine.py	test_builder_stops_are_never_committed	run	rust:engine::run		engine::run::tests::builder::a_stopped_builder_is_never_committed
 test_engine.py	test_builder_without_a_diff_is_a_failed_worker	run	scenario		builder_fails
 test_engine.py	test_a_denied_builder_without_a_diff_gets_one_retry_in_the_same_run	run	scenario		builder_is_denied_a_tool
 test_engine.py	test_a_builder_denied_twice_stops_and_names_only_the_tool	run	scenario		builder_is_denied_a_tool
-test_engine.py	test_a_retry_without_a_diff_or_a_denial_names_the_tool_of_the_first_attempt	run	rust:engine::run	a stand-in worker plays each step	
-test_engine.py	test_each_build_round_gets_its_own_retry_and_keeps_its_feedback	run	rust:engine::run	a stand-in worker plays each step	
-test_engine.py	test_a_retry_keeps_the_committed_work_that_the_denied_attempt_reverted	run	rust:engine::run	a stand-in worker plays each step	
-test_engine.py	test_a_fix_round_denied_twice_trips_the_breaker_and_names_only_the_tool	run	rust:engine::run	a stand-in worker plays each step	
-test_engine.py	test_a_crash_around_the_retry_does_not_grant_another_one	run	rust:engine::run	a stand-in worker plays each step	
-test_engine.py	test_a_quota_stop_on_the_retry_does_not_grant_another_one	run	rust:engine::run	a stand-in worker plays each step	
-test_engine.py	test_builder_attempt_is_recorded_when_the_commit_fails	run	rust:engine::run	a stand-in worker plays each step	
-test_engine.py	test_logged_denials_still_commit_and_verify	run	rust:engine::run		
+test_engine.py	test_a_retry_without_a_diff_or_a_denial_names_the_tool_of_the_first_attempt	run	rust:engine::run	a stand-in worker plays each step	engine::run::tests::builder::a_retry_without_a_change_names_the_tool_that_the_first_attempt_was_refused
+test_engine.py	test_each_build_round_gets_its_own_retry_and_keeps_its_feedback	run	rust:engine::run	a stand-in worker plays each step	engine::run::tests::builder::each_round_has_a_retry_of_its_own_and_keeps_its_feedback
+test_engine.py	test_a_retry_keeps_the_committed_work_that_the_denied_attempt_reverted	run	rust:engine::run	a stand-in worker plays each step	engine::run::tests::builder::a_retry_keeps_the_committed_work_that_the_refused_attempt_reverted
+test_engine.py	test_a_fix_round_denied_twice_trips_the_breaker_and_names_only_the_tool	run	rust:engine::run	a stand-in worker plays each step	engine::run::tests::builder::a_fix_round_that_is_refused_twice_ends_the_run_and_names_only_the_tool
+test_engine.py	test_a_crash_around_the_retry_does_not_grant_another_one	run	rust:engine::run	a stand-in worker plays each step	engine::run::tests::builder::a_crash_around_the_retry_does_not_grant_another_one
+test_engine.py	test_a_quota_stop_on_the_retry_does_not_grant_another_one	run	rust:engine::run	a stand-in worker plays each step	engine::run::tests::builder::a_quota_stop_on_the_retry_does_not_grant_another_one
+test_engine.py	test_builder_attempt_is_recorded_when_the_commit_fails	run	rust:engine::run	a stand-in worker plays each step	engine::run::tests::builder::an_attempt_is_on_record_when_the_commit_fails
+test_engine.py	test_logged_denials_still_commit_and_verify	run	rust:engine::run		engine::run::tests::builder::a_refused_call_does_not_stop_a_change
 test_engine.py	test_diff_gate_blocks_before_tier1_touches_head	run	scenario		diff_gate_protected_files, diff_gate_package_json
-test_engine.py	test_a_protected_file_name_that_is_not_utf8_blocks_the_diff_gate	run	rust:engine::run		
+test_engine.py	test_a_protected_file_name_that_is_not_utf8_blocks_the_diff_gate	run	rust:engine::run		engine::run::tests::change::a_protected_name_that_is_no_text_blocks_the_diff_gate
 test_engine.py	test_new_test_files_pass_the_diff_gate	run	scenario		diff_gate_allowed_changes
 test_engine.py	test_red_tier1_gets_a_fix_round_with_feedback	run	scenario		fix_round_after_red_tier1
 test_engine.py	test_a_fix_round_run_verifies_and_publishes_on_either_store	run	scenario	with the ledger only; the JSON store cannot run work any more	fix_round_after_red_tier1
-test_engine.py	test_a_run_another_writer_moved_mid_review_is_not_overwritten	run	rust:engine::run	another writer changes the run between two steps	
+test_engine.py	test_a_run_another_writer_moved_mid_review_is_not_overwritten	run	rust:engine::run	another writer changes the run between two steps	engine::run::tests::review::a_run_that_another_program_moved_is_not_overwritten
 test_engine.py	test_red_tier1_through_every_fix_round_trips_the_breaker	run	scenario		fix_rounds_run_out
 test_engine.py	test_fix_round_without_a_new_commit_trips_the_breaker	run	scenario		fix_round_without_a_change
 test_engine.py	test_review_fail_gets_a_fix_round_with_the_findings	run	scenario		fix_round_after_failed_review
 test_engine.py	test_review_fail_through_every_fix_round_trips_the_breaker	run	scenario		failed_reviews_run_out
 test_engine.py	test_unavailable_verifier_fails_closed	run	scenario		agy_gives_no_verdict_then_override
-test_engine.py	test_pass_with_a_blocking_finding_fails_closed	run	rust:engine::run	a stand-in reviewer gives the answer	
-test_engine.py	test_pass_with_only_non_blocking_findings_verifies	run	rust:engine::run	a stand-in reviewer gives the answer	
-test_engine.py	test_pass_with_an_unchecked_sensitive_rule_waits_for_the_owner	run	rust:engine::run	a stand-in reviewer gives the answer	
-test_engine.py	test_resume_after_an_unchecked_sensitive_rule_asks_the_verifier_again	run	rust:engine::run	a stand-in reviewer gives the answer	
-test_engine.py	test_an_override_draft_shows_the_reason_and_the_unchecked_rule	run	rust:engine::run	a stand-in reviewer gives the answer	
-test_engine.py	test_pass_with_only_other_unchecked_rules_verifies_and_shows_them	run	rust:engine::run	a stand-in reviewer gives the answer	
-test_engine.py	test_review_fail_with_an_unchecked_rule_gets_a_fix_round_that_shows_it	run	rust:engine::run	a stand-in reviewer gives the answer	
-test_engine.py	test_a_crash_right_after_the_verdict_is_stored_keeps_the_whole_review	run	rust:engine::run	a stand-in reviewer gives the answer	
-test_engine.py	test_done_review_without_a_verdict_fails_closed	run	rust:engine::run	a stand-in reviewer gives the answer	
-test_engine.py	test_odd_test_tool_output_gets_a_fix_round	run	rust:engine::run	the masking itself is in the parity areas	
-test_engine.py	test_odd_characters_from_a_failed_builder_end_the_run_with_a_readable_reason	run	rust:engine::run	the masking itself is in the parity areas	
-test_engine.py	test_odd_characters_from_a_failed_verifier_end_the_run_with_a_readable_reason	run	rust:engine::run	the masking itself is in the parity areas	
-test_engine.py	test_a_finding_with_odd_characters_still_reaches_the_fix_round	run	rust:engine::run	the masking itself is in the parity areas	
-test_engine.py	test_odd_tier1_output_reaches_the_fix_round_without_its_secret	run	rust:engine::run	the masking itself is in the parity areas	
-test_engine.py	test_tier1_output_in_an_old_encoding_still_names_the_failed_test	run	rust:engine::run	the masking itself is in the parity areas	
-test_engine.py	test_a_secret_beside_an_odd_character_stays_masked_when_a_builder_fails	run	rust:engine::run	the masking itself is in the parity areas	
-test_engine.py	test_a_secret_beside_an_odd_character_stays_masked_in_a_finding	run	rust:engine::run	the masking itself is in the parity areas	
-test_engine.py	test_a_review_that_only_almost_says_pass_never_verifies_the_run	run	rust:engine::run		
-test_engine.py	test_publish_refuses_a_wrong_sha_and_an_unverified_run	run	rust:engine::publish		
+test_engine.py	test_pass_with_a_blocking_finding_fails_closed	run	rust:engine::run	a stand-in reviewer gives the answer	engine::run::tests::review::a_pass_with_a_blocking_finding_is_no_verdict
+test_engine.py	test_pass_with_only_non_blocking_findings_verifies	run	rust:engine::run	a stand-in reviewer gives the answer	engine::run::tests::review::a_pass_may_have_findings_that_do_not_block_and_rules_that_nobody_must_accept
+test_engine.py	test_pass_with_an_unchecked_sensitive_rule_waits_for_the_owner	run	rust:engine::run	a stand-in reviewer gives the answer	engine::run::tests::review::a_pass_with_a_sensitive_rule_unchecked_waits_for_the_owner
+test_engine.py	test_resume_after_an_unchecked_sensitive_rule_asks_the_verifier_again	run	rust:engine::run	a stand-in reviewer gives the answer	engine::run::tests::review::a_run_that_waits_for_a_verdict_asks_again
+test_engine.py	test_an_override_draft_shows_the_reason_and_the_unchecked_rule	run	rust:engine::run	a stand-in reviewer gives the answer	engine::run::tests::resume::the_draft_of_an_override_shows_the_reason_and_the_unchecked_rules
+test_engine.py	test_pass_with_only_other_unchecked_rules_verifies_and_shows_them	run	rust:engine::run	a stand-in reviewer gives the answer	engine::run::tests::review::a_pass_may_have_findings_that_do_not_block_and_rules_that_nobody_must_accept
+test_engine.py	test_review_fail_with_an_unchecked_rule_gets_a_fix_round_that_shows_it	run	rust:engine::run	a stand-in reviewer gives the answer	engine::run::tests::review::a_fix_round_after_a_fail_shows_the_findings_and_the_unchecked_rules
+test_engine.py	test_a_crash_right_after_the_verdict_is_stored_keeps_the_whole_review	run	rust:engine::run	a stand-in reviewer gives the answer	engine::run::tests::review::a_stored_verdict_is_used_with_its_whole_review
+test_engine.py	test_done_review_without_a_verdict_fails_closed	run	rust:engine::run	`VerifierEnd::Judged` always has a verdict, so only the answer of a tool can lack one	engine::run::tests::answers::a_review_that_only_almost_says_pass_never_verifies_the_run
+test_engine.py	test_odd_test_tool_output_gets_a_fix_round	run	rust:engine::run	the masking itself is in the parity areas	engine::run::tests::answers::odd_tier1_output_reaches_the_fix_round_readable_and_without_its_secret
+test_engine.py	test_odd_characters_from_a_failed_builder_end_the_run_with_a_readable_reason	run	rust:engine::run	the masking itself is in the parity areas	engine::run::tests::answers::a_failed_worker_with_odd_characters_ends_the_run_with_a_readable_reason
+test_engine.py	test_odd_characters_from_a_failed_verifier_end_the_run_with_a_readable_reason	run	rust:engine::run	the masking itself is in the parity areas	engine::run::tests::answers::a_failed_worker_with_odd_characters_ends_the_run_with_a_readable_reason
+test_engine.py	test_a_finding_with_odd_characters_still_reaches_the_fix_round	run	rust:engine::run	the masking itself is in the parity areas	engine::run::tests::answers::an_odd_finding_reaches_the_fix_round_without_its_secret
+test_engine.py	test_odd_tier1_output_reaches_the_fix_round_without_its_secret	run	rust:engine::run	the masking itself is in the parity areas	engine::run::tests::answers::odd_tier1_output_reaches_the_fix_round_readable_and_without_its_secret
+test_engine.py	test_tier1_output_in_an_old_encoding_still_names_the_failed_test	run	rust:engine::run	the masking itself is in the parity areas	engine::run::tests::answers::odd_tier1_output_reaches_the_fix_round_readable_and_without_its_secret
+test_engine.py	test_a_secret_beside_an_odd_character_stays_masked_when_a_builder_fails	run	rust:engine::run	the masking itself is in the parity areas	engine::run::tests::answers::a_secret_beside_an_odd_character_stays_masked_if_a_builder_fails
+test_engine.py	test_a_secret_beside_an_odd_character_stays_masked_in_a_finding	run	rust:engine::run	the masking itself is in the parity areas	engine::run::tests::answers::an_odd_finding_reaches_the_fix_round_without_its_secret
+test_engine.py	test_a_review_that_only_almost_says_pass_never_verifies_the_run	run	rust:engine::run		engine::run::tests::answers::a_review_that_only_almost_says_pass_never_verifies_the_run
+test_engine.py	test_publish_refuses_a_wrong_sha_and_an_unverified_run	run	rust:engine::publish		engine::run::tests::publishing::a_run_goes_out_only_at_the_commit_that_the_owner_names
 test_engine.py	test_failed_publish_keeps_the_run_verified_and_logs_it	run	scenario		publish_calls_fail
-test_engine.py	test_hstack_home_expands_the_user_directory	run	rust:cli		
-test_engine.py	test_a_co_authored_by_title_is_stripped_from_the_commit_and_the_draft	briefs and drafts	rust:engine::draft		
-test_engine.py	test_a_claude_verifier_reads_a_checkout_of_the_head_without_its_git_data	run	rust:engine::run		
-test_engine.py	test_a_claude_verifier_that_changes_its_checkout_gives_no_verdict	run	rust:engine::run		
+test_engine.py	test_hstack_home_expands_the_user_directory	run	rust:cli		run_command::a_run_takes_its_home_before_and_after_the_command_and_knows_the_folder_of_the_user
+test_engine.py	test_a_co_authored_by_title_is_stripped_from_the_commit_and_the_draft	briefs and drafts	rust:engine::draft		engine::run::tests::start::a_title_that_names_a_co_author_is_in_neither_the_commit_nor_the_draft
+test_engine.py	test_a_claude_verifier_reads_a_checkout_of_the_head_without_its_git_data	run	rust:engine::run		engine::run::tests::review::claude_reviews_a_checkout_of_the_head_without_its_git_data
+test_engine.py	test_a_claude_verifier_that_changes_its_checkout_gives_no_verdict	run	rust:engine::run		engine::run::tests::review::a_verifier_that_changes_its_folder_gives_no_verdict
 test_engine.py	test_a_same_vendor_pair_without_the_opt_in_key_starts_no_run	run	scenario		same_vendor_review
 test_engine.py	test_a_same_vendor_pass_reaches_verified_as_advice	run	scenario		same_vendor_review
 test_engine.py	test_a_same_vendor_fail_starts_a_fix_round_that_names_the_review	run	scenario		same_vendor_review
-test_engine.py	test_the_ledger_stores_what_each_claude_review_cost	run	rust:engine::run		
-test_engine.py	test_a_resumed_same_vendor_run_keeps_its_label_in_feedback_and_override	run	rust:engine::resume		
-test_engine.py	test_a_run_keeps_the_vendors_it_started_with	run	rust:engine::resume		
+test_engine.py	test_the_ledger_stores_what_each_claude_review_cost	run	rust:engine::run		engine::run::tests::review::the_ledger_has_what_each_review_cost
+test_engine.py	test_a_resumed_same_vendor_run_keeps_its_label_in_feedback_and_override	run	rust:engine::resume		engine::run::tests::resume::a_resumed_run_of_one_vendor_keeps_its_label_in_the_feedback_and_the_override
+test_engine.py	test_a_run_keeps_the_vendors_it_started_with	run	rust:engine::resume		engine::run::tests::resume::a_run_keeps_the_vendors_that_it_started_with
 test_engine.py	test_dual_agy_cross_vendor_run_and_resume_record_distinct_vendors	run	scenario		agy_builds_and_reviews
-test_engine.py	test_injected_drivers_must_match_the_repo_config	run	rust:engine::run		
-test_engine.py	test_unsafe_run_id_is_refused_before_anything_is_written	run	rust:engine::run		
+test_engine.py	test_injected_drivers_must_match_the_repo_config	run	rust:engine::run		engine::run::tests::start::a_worker_of_another_kind_than_the_config_names_starts_no_run
+test_engine.py	test_unsafe_run_id_is_refused_before_anything_is_written	run	rust:engine::run		types::ids::tests::run_ids_are_safe_as_a_file_name
 test_engine.py	test_builder_brief_carries_rules_and_feedback	briefs and drafts	parity:briefs		texts_parity::briefs
 test_engine.py	test_verifier_brief_fences_a_diff_that_holds_backticks	briefs and drafts	parity:briefs		texts_parity::briefs
 test_engine.py	test_both_briefs_name_the_read_only_folders_only_when_there_are_some	briefs and drafts	parity:briefs		texts_parity::briefs
-test_engine.py	test_only_claude_workers_get_the_read_only_folders	run	rust:engine::run		
-test_engine.py	test_resume_asks_the_verifier_again_with_the_folder_that_was_missing	run	rust:engine::resume		
+test_engine.py	test_only_claude_workers_get_the_read_only_folders	run	rust:engine::run		engine::run::tests::start::only_claude_gets_the_read_only_folders
+test_engine.py	test_resume_asks_the_verifier_again_with_the_folder_that_was_missing	run	rust:engine::resume		engine::run::tests::resume::a_resume_asks_the_verifier_again_with_the_folder_that_was_missing
 test_engine.py	test_pr_draft_stays_within_forty_lines	briefs and drafts	parity:pr_text		texts_parity::pr_text
 test_engine.py	test_pr_draft_is_scrubbed_single_line_and_capped	briefs and drafts	parity:pr_text		texts_parity::pr_text
 test_engine.py	test_an_empty_title_after_scrubbing_falls_back_to_the_work_item	briefs and drafts	parity:pr_text		texts_parity::pr_text
 test_engine.py	test_pr_draft_masks_a_secret_beside_an_odd_character	briefs and drafts	parity:pr_text		texts_parity::pr_text
 test_engine.py	test_pr_draft_holds_no_nul_byte_so_it_always_saves	briefs and drafts	parity:pr_text		texts_parity::pr_text
-test_engine.py	test_setup_failure_secrets_stay_out_of_the_status_file	hiding secrets	rust:engine::run		
-test_engine.py	test_tier3_event_secrets_stay_out_of_the_status_file	hiding secrets	rust:engine::run		
-test_engine.py	test_an_unavailable_verifier_reason_is_scrubbed	hiding secrets	rust:engine::run		
-test_engine.py	test_worker_beats_land_on_their_own_running_attempt	heartbeat	rust:engine::run		
-test_engine.py	test_a_beat_the_store_refuses_does_not_stop_the_run	heartbeat	rust:engine::run		
-test_engine.py	test_attempts_start_running_before_spawn_and_finish_failed_on_exception	run	rust:engine::run		
-test_engine.py	test_tier3_verifier_runs_in_clean_empty_temp_cwd_and_fails_closed_on_write	run	rust:engine::run		
+test_engine.py	test_setup_failure_secrets_stay_out_of_the_status_file	hiding secrets	rust:engine::run		engine::run::tests::start::a_setup_that_fails_on_the_base_blocks_the_run_before_a_builder_starts
+test_engine.py	test_tier3_event_secrets_stay_out_of_the_status_file	hiding secrets	rust:engine::run		engine::run::tests::review::what_a_review_says_is_kept_without_secrets
+test_engine.py	test_an_unavailable_verifier_reason_is_scrubbed	hiding secrets	rust:engine::run		engine::run::tests::review::what_a_review_says_is_kept_without_secrets
+test_engine.py	test_worker_beats_land_on_their_own_running_attempt	heartbeat	rust:engine::run		engine::run::tests::start::a_beat_lands_on_the_running_attempt_of_its_worker
+test_engine.py	test_a_beat_the_store_refuses_does_not_stop_the_run	heartbeat	rust:engine::run		engine::run::tests::start::a_beat_that_the_ledger_refuses_does_not_stop_the_run
+test_engine.py	test_attempts_start_running_before_spawn_and_finish_failed_on_exception	run	rust:engine::run		engine::run::tests::start::an_attempt_runs_before_its_worker_starts_and_fails_if_that_dies
+test_engine.py	test_tier3_verifier_runs_in_clean_empty_temp_cwd_and_fails_closed_on_write	run	rust:engine::run		engine::run::tests::review::a_verifier_that_changes_its_folder_gives_no_verdict
 test_engine.py	test_repo_lock_blocks_all_mutating_operations_while_held	run	scenario		two_programs_want_one_repo
 test_engine.py	test_m1_json_run_is_imported_automatically_into_sqlite	run	scenario		run_from_before_the_ledger_published
 test_engine.py	test_resume_reaps_orphan_builder_wipes_dirty_clone_and_verifies	resume	scenario		killed_in_the_build
@@ -391,14 +391,14 @@ test_engine.py	test_resume_reconciles_external_github_ui_state_on_pr_opened	resu
 test_engine.py	test_override_verifier_unblocks_publishes_and_merges_and_validates_inputs	override	scenario		agy_gives_no_verdict_then_override
 test_engine.py	test_pr_draft_adds_single_closes_line_at_end_of_why_only_when_source_is_set	briefs and drafts	parity:pr_text		texts_parity::pr_text
 test_engine.py	test_merge_verified_run_enforces_verdict_drift_checks_and_squash_merge	merge	scenario		merge_checks, pr_closed_or_merged_on_github, merge_call_fails
-test_engine.py	test_run_doctor_passes_when_healthy_and_reports_every_failure_mode	doctor	rust:engine::doctor		
-test_engine.py	test_run_doctor_reports_a_missing_read_only_folder	doctor	rust:engine::doctor		
-test_engine.py	test_run_doctor_fails_when_sandbox_does_not_enforce_deny_or_ledger_is_symlink	doctor	rust:engine::doctor		
+test_engine.py	test_run_doctor_passes_when_healthy_and_reports_every_failure_mode	doctor	rust:engine::doctor		engine::doctor::tests::run_doctor_passes_when_healthy_and_reports_every_failure_mode
+test_engine.py	test_run_doctor_reports_a_missing_read_only_folder	doctor	rust:engine::doctor		engine::doctor::tests::run_doctor_reports_a_missing_read_only_folder
+test_engine.py	test_run_doctor_fails_when_sandbox_does_not_enforce_deny_or_ledger_is_symlink	doctor	rust:engine::doctor		engine::doctor::tests::run_doctor_shows_the_cage_check_and_refuses_a_ledger_that_is_a_link, os::macos::live_tests::doctor_finds_a_cage_that_lets_everything_through_and_one_that_starts_nothing
 test_engine.py	test_resume_completes_crashed_diff_gate_and_tier1_checking_runs	resume	scenario		killed_in_the_formatter, killed_in_tier1
 test_engine.py	test_resume_from_pending_push_reconciles_existing_pr	resume	scenario		publish_finds_a_pr
 test_engine.py	test_record_attempt_vendor_mismatch_is_rejected_and_start_attempt_enforced	ledger	rust:store::ledger		store::ledger::tests::a_worker_of_another_vendor_than_the_run_names_is_refused
 test_engine.py	test_agy_reversed_cross_vendor_run_verifies	run	scenario		agy_builds_and_reviews
-test_engine.py	test_run_doctor_reports_invalid_agy_model_without_crashing	doctor	rust:engine::doctor		
+test_engine.py	test_run_doctor_reports_invalid_agy_model_without_crashing	doctor	rust:engine::doctor		engine::doctor::tests::run_doctor_reports_invalid_agy_model_without_crashing
 test_engine.py	test_one_fix_round_sees_every_red_command_and_can_repair_them_all	base check	scenario		fix_round_after_red_tier1
 test_engine.py	test_red_base_listed_command_verifies_when_head_is_green	base check	scenario		red_base_that_the_spec_allows
 test_engine.py	test_red_base_listed_command_still_red_on_head_gets_fix_round_and_never_verifies	base check	scenario		red_base_that_the_spec_allows
@@ -407,17 +407,17 @@ test_engine.py	test_red_base_listed_command_that_passes_on_base_still_verifies	b
 test_engine.py	test_unknown_allowed_failing_base_command_fails_closed_before_workers	base check	scenario		refused_spec
 test_engine.py	test_briefs_and_baseline_event_match_the_base_release_when_nothing_is_listed	briefs and drafts	parity:briefs		texts_parity::briefs
 test_engine.py	test_only_the_builder_is_told_in_every_round_that_its_tests_bind_later_work_items	briefs and drafts	parity:briefs		texts_parity::briefs
-test_engine.py	test_resume_and_override_reload_recorded_base_failures_consistently	base check	rust:engine::resume		
+test_engine.py	test_resume_and_override_reload_recorded_base_failures_consistently	base check	rust:engine::resume		engine::run::tests::resume::a_later_command_knows_what_was_red_on_the_base
 test_engine.py	test_pr_draft_scrubs_base_failure_commands_and_handles_backticks	briefs and drafts	parity:pr_text		texts_parity::pr_text
 test_format.py	test_a_layout_error_reaches_the_hidden_tests_without_a_fix_round	format step	scenario		format_commands
 test_format.py	test_a_layout_error_beside_a_red_test_uses_one_fix_round_for_the_test	format step	scenario		format_commands
 test_format.py	test_other_edits_of_a_formatter_stay_out_of_the_commit_and_the_run_names_them	format step	scenario		format_commands_with_faults
 test_format.py	test_a_formatted_file_that_breaks_the_diff_gate_is_not_used	format step	scenario		format_commands_with_faults
 test_format.py	test_a_failing_formatter_leaves_the_change_to_tier1	format step	scenario		format_commands_with_faults
-test_format.py	test_a_tidy_change_keeps_the_head_that_the_builder_made	format step	rust:engine::run		
-test_format.py	test_no_formatter_runs_on_a_change_that_the_diff_gate_refuses	format step	rust:engine::run		
-test_format.py	test_a_repo_without_a_formatter_records_no_format_step	format step	rust:engine::run		
-test_format.py	test_the_formatter_runs_in_the_real_sandbox_without_any_network	format step	rust:os::cage	macOS only, with the real sandbox-exec	
+test_format.py	test_a_tidy_change_keeps_the_head_that_the_builder_made	format step	rust:engine::run		engine::run::tests::change::a_tidy_change_keeps_the_commit_of_the_builder
+test_format.py	test_no_formatter_runs_on_a_change_that_the_diff_gate_refuses	format step	rust:engine::run		engine::run::tests::change::no_formatter_runs_on_a_change_that_the_diff_gate_refuses
+test_format.py	test_a_repo_without_a_formatter_records_no_format_step	format step	rust:engine::run		engine::run::tests::change::a_repo_without_a_formatter_has_no_format_step
+test_format.py	test_the_formatter_runs_in_the_real_sandbox_without_any_network	format step	rust:os::cage	macOS only, with the real sandbox-exec	os::macos::live_tests::the_formatter_runs_in_the_real_sandbox_without_any_network, engine::run::tests::change::a_formatter_gets_none_of_what_the_checks_may_do
 test_format.py	test_a_kill_during_the_format_step_formats_again_without_a_new_builder_turn	format step	scenario		killed_in_the_formatter
 test_format.py	test_a_stop_after_the_formatted_commit_can_still_take_a_later_fix_round	format step	scenario		killed_in_the_formatter
 test_format.py	test_a_repository_that_the_formatter_planted_in_a_submodule_does_not_run	format step	rust:git		git::step_tests::planted::a_repository_in_a_submodule_does_not_run
@@ -512,11 +512,11 @@ test_holdout_check.py	test_a_gap_in_the_numbers_of_the_patches_is_refused	hidden
 test_holdout_check.py	test_check_holdout_fetches_the_configured_base_branch_or_the_one_it_is_told	hidden tests	scenario		check_holdout
 test_holdout_check.py	test_run_checks_every_set_and_names_the_bad_one	hidden tests	scenario		hidden_set_fails_its_own_check
 test_holdout_check.py	test_a_good_set_runs_as_before_and_no_worker_or_draft_learns_of_a_patch	hidden tests	scenario		hidden_sets_pass
-test_holdout_check.py	test_a_pass_is_remembered_for_the_next_run	hidden tests	rust:engine::holdout		
-test_holdout_check.py	test_a_remembered_pass_ends_when_the_set_or_the_base_changes	hidden tests	rust:engine::holdout		
-test_holdout_check.py	test_a_refused_set_is_refused_again_by_the_next_run	hidden tests	rust:engine::holdout		
+test_holdout_check.py	test_a_pass_is_remembered_for_the_next_run	hidden tests	rust:engine::holdout		engine::run::tests::hidden_sets::a_pass_of_a_set_counts_for_later_runs_until_the_set_or_the_base_changes
+test_holdout_check.py	test_a_remembered_pass_ends_when_the_set_or_the_base_changes	hidden tests	rust:engine::holdout		engine::run::tests::hidden_sets::a_pass_of_a_set_counts_for_later_runs_until_the_set_or_the_base_changes
+test_holdout_check.py	test_a_refused_set_is_refused_again_by_the_next_run	hidden tests	rust:engine::holdout		engine::run::tests::hidden_sets::a_set_that_failed_its_own_check_is_checked_again
 test_holdout_check.py	test_a_resume_after_a_kill_in_the_check_repeats_it_and_removes_its_folders	hidden tests	scenario		killed_in_the_check_of_a_hidden_set
-test_holdout_check.py	test_a_patch_that_changes_after_the_run_started_stops_the_run	hidden tests	rust:engine::holdout	the set changes between two steps	
+test_holdout_check.py	test_a_patch_that_changes_after_the_run_started_stops_the_run	hidden tests	rust:engine::holdout	the set changes between two steps	engine::run::tests::hidden_sets::a_set_that_changes_during_a_run_stops_it_before_it_runs
 test_holdout_check.py	test_a_set_without_a_patch_goes_straight_to_the_builder_and_status_says_not_proven	hidden tests	scenario		hidden_sets_pass
 test_holdout_check.py	test_a_set_without_a_patch_keeps_its_hash_and_status_still_shows_an_older_run	hidden tests	scenario		hidden_sets_pass
 test_holdout_check.py	test_after_the_last_red_fix_round_the_owner_hears_how_to_check_the_set	hidden tests	scenario		hidden_set_stays_red
@@ -526,9 +526,9 @@ test_holdout_references.py	test_the_blocker_names_a_base_branch_that_is_not_the_
 test_holdout_references.py	test_check_holdout_is_refused_while_a_run_works_in_the_repo	hidden tests	scenario		two_programs_want_one_repo
 test_holdout_references.py	test_a_set_whose_path_is_on_the_base_is_red_everywhere	hidden tests	scenario		check_holdout
 test_holdout_references.py	test_a_set_without_a_patch_runs_and_status_says_that_it_is_not_proven	hidden tests	scenario		hidden_sets_pass
-test_holdout_references.py	test_a_run_remembers_a_pass_for_the_same_hash_and_base	hidden tests	rust:engine::holdout		
-test_holdout_references.py	test_a_run_does_not_remember_a_set_that_failed	hidden tests	rust:engine::holdout		
-test_holdout_references.py	test_the_hash_covers_each_patch_and_stays_the_same_without_one	hidden tests	rust:engine::holdout		
+test_holdout_references.py	test_a_run_remembers_a_pass_for_the_same_hash_and_base	hidden tests	rust:engine::holdout		engine::run::tests::hidden_sets::a_pass_of_a_set_counts_for_later_runs_until_the_set_or_the_base_changes
+test_holdout_references.py	test_a_run_does_not_remember_a_set_that_failed	hidden tests	rust:engine::holdout		engine::run::tests::hidden_sets::a_set_that_failed_its_own_check_is_checked_again
+test_holdout_references.py	test_the_hash_covers_each_patch_and_stays_the_same_without_one	hidden tests	rust:engine::holdout		engine::run::tests::hidden_sets::the_hash_covers_each_patch_and_is_that_of_older_sets_without_one
 test_holdout_references.py	test_a_gap_in_the_patch_numbers_makes_the_set_malformed	hidden tests	parity:holdout_set		config_parity::holdout_set
 test_holdout_references.py	test_resume_repeats_a_check_that_did_not_finish	hidden tests	scenario		killed_in_the_check_of_a_hidden_set
 test_holdout_references.py	test_the_next_command_removes_what_a_killed_check_left	hidden tests	scenario		killed_in_check_holdout, killed_in_the_check_of_a_hidden_set
@@ -536,16 +536,16 @@ test_holdout_references.py	test_check_holdout_uses_the_branch_it_is_given	hidden
 test_holdouts.py	test_a_passing_holdout_set_verifies_and_the_draft_names_only_set_head_and_hash	hidden tests	scenario		hidden_sets_pass
 test_holdouts.py	test_a_failing_holdout_set_gets_a_fix_round_that_carries_no_holdout_content	hidden tests	scenario		hidden_set_costs_a_fix_round
 test_holdouts.py	test_each_holdout_run_gets_a_fresh_checkout_under_the_factory_home_and_deletes_it	hidden tests	scenario		hidden_set_costs_a_fix_round, killed_in_a_hidden_set
-test_holdouts.py	test_holdout_commands_get_the_setup_env_and_cached_home_dirs	hidden tests	rust:engine::holdout		
+test_holdouts.py	test_holdout_commands_get_the_setup_env_and_cached_home_dirs	hidden tests	rust:engine::holdout		engine::run::tests::hidden_sets::a_set_gets_the_variables_and_the_cached_home_folders_of_the_repo
 test_holdouts.py	test_holdout_failures_count_toward_the_circuit_breaker	hidden tests	scenario		hidden_set_stays_red
-test_holdouts.py	test_a_fix_round_that_changes_nothing_still_tells_the_owner_which_set_is_red	hidden tests	rust:engine::holdout		
-test_holdouts.py	test_a_holdout_set_edited_mid_run_fails_closed	hidden tests	rust:engine::holdout	the set changes between two steps	
+test_holdouts.py	test_a_fix_round_that_changes_nothing_still_tells_the_owner_which_set_is_red	hidden tests	rust:engine::holdout		engine::run::tests::hidden_sets::a_fix_round_without_a_change_tells_only_the_owner_which_set_is_red
+test_holdouts.py	test_a_holdout_set_edited_mid_run_fails_closed	hidden tests	rust:engine::holdout	the set changes between two steps	engine::run::tests::hidden_sets::a_set_that_changes_during_a_run_stops_it_before_it_runs
 test_holdouts.py	test_a_head_that_shadows_an_overlay_path_fails_closed	hidden tests	scenario		hidden_set_is_shadowed, check_holdout
 test_holdouts.py	test_a_malformed_or_missing_set_fails_before_any_worker_starts	hidden tests	parity:holdout_set	that no worker starts is a scenario	config_parity::holdout_set
 test_holdouts.py	test_a_bad_holdouts_key_fails_before_any_worker_starts	hidden tests	parity:spec	that no worker starts is a scenario	config_parity::spec
-test_holdouts.py	test_a_holdout_root_outside_the_home_directory_is_refused	hidden tests	rust:engine::holdout		
+test_holdouts.py	test_a_holdout_root_outside_the_home_directory_is_refused	hidden tests	rust:engine::holdout		engine::run::tests::hidden_sets::a_set_outside_the_home_folder_of_the_user_is_refused
 test_holdouts.py	test_the_pin_covers_the_manifest_and_every_file	hidden tests	parity:holdout_set		config_parity::holdout_set
-test_holdouts.py	test_resume_keeps_the_pinned_hash	hidden tests	rust:engine::holdout		
+test_holdouts.py	test_resume_keeps_the_pinned_hash	hidden tests	rust:engine::holdout		engine::run::tests::hidden_sets::a_run_that_goes_on_keeps_the_hash_from_its_start
 test_holdouts.py	test_override_verifier_requires_a_passing_holdout_result_at_the_head	hidden tests	scenario		hidden_set_changes_during_a_run
 test_holdouts.py	test_without_the_key_runs_record_no_holdout_trace	hidden tests	scenario		verified_published_merged
 test_holdouts.py	test_without_the_key_briefs_and_drafts_keep_their_pinned_bytes	hidden tests	parity:briefs	pr_text holds the draft half	texts_parity::briefs
@@ -554,14 +554,14 @@ test_ingest.py	test_ingest_gh_supports_ssh_origin_and_home_flag_positions	ingest
 test_ingest.py	test_ingest_gh_is_idempotent_and_requires_refresh_on_diff	ingest	scenario		ingest_an_issue
 test_ingest.py	test_ingest_gh_refuses_a_retitled_issue_only_within_its_own_repo	ingest	scenario		ingest_an_issue
 test_ingest.py	test_ingest_gh_enforces_trusted_authors_from_default_and_intake_table	ingest	scenario		ingest_refused
-test_ingest.py	test_ingest_gh_trust_gate_fails_closed_with_clear_reason	ingest	parity:ingest		
-test_ingest.py	test_ingest_gh_allows_exact_64kib_and_valid_whitespace_bodies	ingest	parity:ingest		
-test_ingest.py	test_ingest_gh_never_sets_holdouts_even_when_the_issue_asks	ingest	parity:ingest		
-test_ingest.py	test_ingest_gh_round_trips_tricky_titles_through_load_spec_and_repo	ingest	parity:ingest		
-test_ingest.py	test_ingest_gh_derives_a_stable_bounded_slug_id_from_the_title	ingest	parity:ingest		
+test_ingest.py	test_ingest_gh_trust_gate_fails_closed_with_clear_reason	ingest	parity:ingest		forge_parity::specs
+test_ingest.py	test_ingest_gh_allows_exact_64kib_and_valid_whitespace_bodies	ingest	parity:ingest		forge_parity::specs
+test_ingest.py	test_ingest_gh_never_sets_holdouts_even_when_the_issue_asks	ingest	parity:ingest		forge_parity::specs
+test_ingest.py	test_ingest_gh_round_trips_tricky_titles_through_load_spec_and_repo	ingest	parity:ingest		forge_parity::specs
+test_ingest.py	test_ingest_gh_derives_a_stable_bounded_slug_id_from_the_title	ingest	parity:ingest		forge_parity::specs
 test_ingest.py	test_ingest_gh_fails_closed_on_bad_repo_origin_or_gh_errors_without_token_leak	ingest	scenario		ingest_refused
-test_ingest.py	test_fetch_github_issue_rejects_malformed_payloads	ingest	parity:gh_issue		
-test_ingest.py	test_ingest_gh_body_cannot_set_allowed_failing_base_commands	ingest	parity:ingest		
+test_ingest.py	test_fetch_github_issue_rejects_malformed_payloads	ingest	parity:gh_issue		forge_parity::issues
+test_ingest.py	test_ingest_gh_body_cannot_set_allowed_failing_base_commands	ingest	parity:ingest		forge_parity::specs
 test_ingest.py	test_end_to_end_ingest_run_and_publish_links_pr_to_issue	ingest	scenario		ingest_an_issue
 test_killed_runs.py	test_resume_leaves_nothing_of_the_process_that_was_killed	resume	scenario		killed_in_the_formatter, killed_in_tier1, killed_in_a_hidden_set, killed_in_the_review_of_agy
 test_killed_runs.py	test_resume_leaves_the_folder_of_a_second_run_that_still_works	resume	scenario		killed_beside_a_working_run
@@ -574,8 +574,8 @@ test_login.py	test_the_renewal_uses_the_login_of_the_workers_and_no_folder_a_wor
 test_login.py	test_a_login_that_ends_in_a_fix_round_pauses_the_run_and_resume_keeps_the_first_change	login renewal	scenario		stopped_in_a_fix_round
 test_login.py	test_a_review_with_an_ended_login_is_asked_again_after_the_renewal	login renewal	scenario		login_renewed
 test_login.py	test_a_review_that_cannot_get_a_login_pauses_and_resume_needs_no_new_builder	login renewal	scenario	The scenario shows a renewal that fails. One that hangs needs a short time limit, so it is a unit test in drivers::claude.	login_lost
-test_login.py	test_a_worker_gets_one_renewal_per_start_of_the_run	login renewal	rust:engine::run		
-test_login.py	test_a_login_that_ends_twice_in_a_run_is_renewed_twice	login renewal	rust:engine::run		
+test_login.py	test_a_worker_gets_one_renewal_per_start_of_the_run	login renewal	rust:engine::run		engine::run::tests::login::a_worker_gets_one_renewal_until_the_run_starts_again
+test_login.py	test_a_login_that_ends_twice_in_a_run_is_renewed_twice	login renewal	rust:engine::run		engine::run::tests::login::a_login_that_ends_twice_in_a_run_is_renewed_twice
 test_mcp.py	test_a_legacy_client_starts_with_initialize	mcp	rust:mcp		mcp::tests::a_legacy_client_starts_with_initialize
 test_mcp.py	test_a_modern_client_starts_with_discover	mcp	rust:mcp		mcp::tests::a_modern_client_starts_with_discover
 test_mcp.py	test_the_three_tools_say_that_they_only_read	mcp	rust:mcp		mcp::tests::the_three_tools_say_that_they_only_read
@@ -591,31 +591,31 @@ test_mcp.py	test_a_missing_home_is_an_empty_board_and_stays_missing	mcp	rust:mcp
 test_merge_checks.py	test_a_cancelled_check_stops_the_merge_until_it_ran_again	PR checks	scenario		merge_checks
 test_merge_checks.py	test_the_merge_waits_for_every_check	PR checks	scenario		merge_checks
 test_merge_checks.py	test_skipped_and_neutral_checks_pass	PR checks	scenario		merge_checks
-test_merge_checks.py	test_an_error_of_gh_stops_the_merge_and_is_shown	PR checks	parity:gh_checks	that no merge follows is a scenario	
-test_merge_checks.py	test_an_answer_that_is_no_list_of_checks_stops_the_merge	PR checks	parity:gh_checks		
-test_merge_checks.py	test_an_entry_that_is_no_known_check_stops_the_merge	PR checks	parity:gh_checks		
-test_merge_checks.py	test_a_long_list_starts_with_the_cancelled_checks_and_stays_short	PR checks	parity:gh_checks		
-test_merge_checks.py	test_a_check_name_cannot_write_to_the_terminal_or_show_the_token	PR checks	parity:gh_checks		
-test_merge_checks.py	test_the_merge_step_itself_refuses_a_cancelled_check	PR checks	rust:engine::merge		
-test_plugin_drift.py	test_restored_plugin_names_only_real_commands_states_and_keys	plugin pages	rust:cli	the check of the plugin pages must stay, and read the names from the Rust types	
-test_plugin_drift.py	test_fake_command_flag_state_and_key_are_each_reported	plugin pages	rust:cli	proves that the check above can fail	
-test_plugin_drift.py	test_a_misspelt_table_key_and_broken_toml_are_reported	plugin pages	rust:cli	proves that the check above can fail	
+test_merge_checks.py	test_an_error_of_gh_stops_the_merge_and_is_shown	PR checks	parity:gh_checks	that no merge follows is a scenario	forge_parity::pr_checks
+test_merge_checks.py	test_an_answer_that_is_no_list_of_checks_stops_the_merge	PR checks	parity:gh_checks		forge_parity::pr_checks
+test_merge_checks.py	test_an_entry_that_is_no_known_check_stops_the_merge	PR checks	parity:gh_checks		forge_parity::pr_checks
+test_merge_checks.py	test_a_long_list_starts_with_the_cancelled_checks_and_stays_short	PR checks	parity:gh_checks		forge_parity::pr_checks
+test_merge_checks.py	test_a_check_name_cannot_write_to_the_terminal_or_show_the_token	PR checks	parity:gh_checks		forge_parity::pr_checks
+test_merge_checks.py	test_the_merge_step_itself_refuses_a_cancelled_check	PR checks	rust:engine::merge		engine::run::tests::publishing::a_merge_needs_green_checks_and_says_which_are_not
+test_plugin_drift.py	test_restored_plugin_names_only_real_commands_states_and_keys	plugin pages	rust:cli	the check of the plugin pages must stay, and read the names from the Rust types	plugin_pages::restored_plugin_names_only_real_commands_states_and_keys
+test_plugin_drift.py	test_fake_command_flag_state_and_key_are_each_reported	plugin pages	rust:cli	proves that the check above can fail	plugin_pages::fake_command_flag_state_and_key_are_each_reported
+test_plugin_drift.py	test_a_misspelt_table_key_and_broken_toml_are_reported	plugin pages	rust:cli	proves that the check above can fail	plugin_pages::a_misspelt_table_key_and_broken_toml_are_reported
 test_plugin_drift.py	test_every_config_key_set_is_wired_as_a_table_or_named_as_not_one	plugin pages	dropped	checks that the map of TOML tables inside this test file names every `*_KEYS` variable of the Python module `factory.config`. It guards that map, and both the map and the variables go away. The Rust check of the plugin pages reads its keys from the config reader itself	
 test_pr_checks.py	test_merge_refuses_a_cancelled_check_until_it_has_passed	PR checks	scenario		merge_checks
 test_pr_checks.py	test_merge_pr_refuses_a_cancelled_check_too	PR checks	scenario		merge_checks
-test_pr_checks.py	test_passed_and_skipped_checks_let_the_merge_go_on	PR checks	parity:gh_checks		
-test_pr_checks.py	test_a_passed_check_does_not_make_up_for_another_of_the_same_name	PR checks	parity:gh_checks		
-test_pr_checks.py	test_the_error_names_cancelled_then_failed_then_pending_checks_by_name	PR checks	parity:gh_checks		
-test_pr_checks.py	test_hundreds_of_pending_checks_do_not_hide_the_cancelled_one	PR checks	parity:gh_checks		
-test_pr_checks.py	test_an_exit_code_other_than_zero_refuses_without_a_second_call	PR checks	parity:gh_checks		
-test_pr_checks.py	test_an_answer_that_is_no_list_of_checks_refuses	PR checks	parity:gh_checks		
-test_pr_checks.py	test_one_invalid_entry_beside_a_passed_check_refuses	PR checks	parity:gh_checks		
-test_pr_checks.py	test_a_check_name_cannot_break_the_line_or_show_the_token	PR checks	parity:gh_checks		
-test_pr_checks.py	test_the_token_is_removed_before_the_name_is_escaped_and_cut	PR checks	parity:gh_checks		
+test_pr_checks.py	test_passed_and_skipped_checks_let_the_merge_go_on	PR checks	parity:gh_checks		forge_parity::pr_checks
+test_pr_checks.py	test_a_passed_check_does_not_make_up_for_another_of_the_same_name	PR checks	parity:gh_checks		forge_parity::pr_checks
+test_pr_checks.py	test_the_error_names_cancelled_then_failed_then_pending_checks_by_name	PR checks	parity:gh_checks		forge_parity::pr_checks
+test_pr_checks.py	test_hundreds_of_pending_checks_do_not_hide_the_cancelled_one	PR checks	parity:gh_checks		forge_parity::pr_checks
+test_pr_checks.py	test_an_exit_code_other_than_zero_refuses_without_a_second_call	PR checks	parity:gh_checks		forge_parity::pr_checks
+test_pr_checks.py	test_an_answer_that_is_no_list_of_checks_refuses	PR checks	parity:gh_checks		forge_parity::pr_checks
+test_pr_checks.py	test_one_invalid_entry_beside_a_passed_check_refuses	PR checks	parity:gh_checks		forge_parity::pr_checks
+test_pr_checks.py	test_a_check_name_cannot_break_the_line_or_show_the_token	PR checks	parity:gh_checks		forge_parity::pr_checks
+test_pr_checks.py	test_the_token_is_removed_before_the_name_is_escaped_and_cut	PR checks	parity:gh_checks		forge_parity::pr_checks
 test_private_paths.py	test_run_refuses_a_private_path_in_the_title_before_any_work	hiding paths	scenario		private_paths_in_a_spec
 test_private_paths.py	test_run_refuses_a_private_path_in_the_first_paragraph_and_names_the_line	hiding paths	parity:private_spec_text		texts_parity::private_spec_text_names_the_line
 test_private_paths.py	test_text_that_is_not_copied_may_hold_a_private_path	hiding paths	parity:private_spec_text		texts_parity::private_spec_text_names_the_line
-test_private_paths.py	test_ingest_refuses_a_private_path_in_the_title_or_the_first_paragraph	hiding paths	parity:ingest		
+test_private_paths.py	test_ingest_refuses_a_private_path_in_the_title_or_the_first_paragraph	hiding paths	parity:ingest		forge_parity::specs
 test_private_paths.py	test_intake_refuses_every_private_path_and_no_other_text	hiding paths	parity:private_spec_text		texts_parity::private_spec_text_names_the_line
 test_private_paths.py	test_a_private_path_after_a_tag_or_an_at_sign_is_hidden	hiding paths	parity:hide_private_paths		text_parity::hide_private_paths_answers_as_python
 test_private_paths.py	test_a_path_after_a_placeholder_or_an_import_alias_stays	hiding paths	parity:hide_private_paths		text_parity::hide_private_paths_answers_as_python
@@ -630,49 +630,49 @@ test_private_paths.py	test_tier1_text_shows_a_placeholder_in_the_draft	hiding pa
 test_private_paths.py	test_publish_refuses_an_edited_draft_before_any_push	hiding paths	scenario		publish_refused
 test_private_paths.py	test_a_run_whose_pending_push_is_refused_can_be_closed	hiding paths	scenario		pending_push_with_a_private_path
 test_private_paths.py	test_a_run_whose_pending_push_is_refused_publishes_after_the_draft_is_fixed	hiding paths	scenario		pending_push_with_a_private_path
-test_private_paths.py	test_a_private_path_in_a_commit_message_is_never_pushed	hiding paths	rust:engine::publish		
+test_private_paths.py	test_a_private_path_in_a_commit_message_is_never_pushed	hiding paths	rust:engine::publish		engine::run::tests::publishing::a_commit_with_a_private_path_in_its_message_is_never_pushed
 test_private_paths.py	test_a_path_under_the_hstack_home_is_private_wherever_that_home_is	hiding paths	parity:hide_private_paths		text_parity::hide_private_paths_answers_as_python
 test_private_paths.py	test_the_commit_message_keeps_a_normal_repo_path	hiding paths	scenario		private_paths_in_a_spec
 test_resume.py	test_a_control_plane_killed_mid_build_resumes_on_a_clean_clone	resume	scenario		killed_in_the_build, two_programs_want_one_repo
 test_resume.py	test_a_kill_during_the_late_base_check_resumes_at_the_base_check	resume	scenario		killed_in_the_base_check
-test_resume.py	test_resume_trusts_the_base_check_an_older_version_ran_before_the_builder	resume	rust:engine::resume	events of an older version	
+test_resume.py	test_resume_trusts_the_base_check_an_older_version_ran_before_the_builder	resume	rust:engine::resume	events of an older version	engine::run::tests::base_check::a_resume_reads_from_the_ledger_how_far_the_base_check_goes
 test_resume.py	test_close_waits_for_a_live_engine_then_kills_the_worker_a_dead_one_left	resume	scenario		two_programs_want_one_repo, killed_in_the_build
 test_resume.py	test_a_control_plane_killed_mid_review_reaps_agy_and_reviews_again	resume	scenario		killed_in_the_review_of_agy
 test_resume.py	test_close_removes_the_agy_login_that_a_killed_control_plane_left	resume	scenario		killed_in_the_review_of_agy
 test_resume.py	test_a_kill_between_push_and_pr_create_resumes_without_a_second_push	resume	scenario		publish_killed_around_the_push
 test_resume.py	test_a_kill_around_pr_create_never_opens_a_second_pr	resume	scenario		publish_killed_around_the_pr
 test_resume.py	test_a_kill_around_pr_merge_resumes_to_one_merge	resume	scenario		merge_killed
-test_resume.py	test_pre_exec_error_clears_pending_action_while_unknown_write_keeps_it	resume	rust:engine::publish	`gh` goes missing between two steps	
-test_resume.py	test_pre_exec_missing_gh_during_open_and_merge_clears_intent	resume	rust:engine::publish	`gh` goes missing between two steps	
+test_resume.py	test_pre_exec_error_clears_pending_action_while_unknown_write_keeps_it	resume	rust:engine::publish	`gh` goes missing between two steps	engine::run::tests::publishing::a_write_that_never_began_is_pending_no_more, engine::run::tests::publishing::a_write_without_an_answer_is_pending_until_a_resume_has_asked
+test_resume.py	test_pre_exec_missing_gh_during_open_and_merge_clears_intent	resume	rust:engine::publish	`gh` goes missing between two steps	engine::run::tests::publishing::a_write_that_never_began_is_pending_no_more
 test_safe_output.py	test_parse_github_repo_accepts_github_remotes	forge	parity:identifiers		config_parity::identifiers
 test_safe_output.py	test_parse_github_repo_rejects_everything_else	forge	parity:identifiers		config_parity::identifiers
 test_safe_output.py	test_parse_github_repo_never_echoes_credentials	forge	parity:identifiers		config_parity::identifiers
 test_safe_output.py	test_read_forge_token_reads_one_account_with_a_clean_env	forge	rust:forge	the environment of the call	forge::github::tests::gh_gets_the_login_of_the_user_and_no_token_of_hstack
-test_safe_output.py	test_read_forge_token_rejects_malformed_tokens	forge	parity:gh_pr		gh_parity::forge_token
-test_safe_output.py	test_read_forge_token_failure_never_leaks_the_token	forge	parity:gh_pr		gh_parity::forge_token
-test_safe_output.py	test_read_forge_token_refuses_a_flag_like_account	forge	parity:gh_pr		gh_parity::forge_token
+test_safe_output.py	test_read_forge_token_rejects_malformed_tokens	forge	parity:gh_pr		forge_parity::forge_token_and_prs
+test_safe_output.py	test_read_forge_token_failure_never_leaks_the_token	forge	parity:gh_pr		forge_parity::forge_token_and_prs
+test_safe_output.py	test_read_forge_token_refuses_a_flag_like_account	forge	parity:gh_pr		forge_parity::forge_token_and_prs
 test_safe_output.py	test_publish_pushes_the_pinned_sha_and_opens_the_pr	forge	scenario		verified_published_merged
-test_safe_output.py	test_publish_refuses_before_touching_the_forge	forge	rust:forge		
-test_safe_output.py	test_publish_checks_the_base_branch_like_the_head_branch	forge	rust:forge		
-test_safe_output.py	test_publish_refuses_a_drifted_mirror_branch	forge	rust:forge		
-test_safe_output.py	test_publish_refuses_a_non_github_origin	forge	rust:forge		
-test_safe_output.py	test_publish_pr_failure_never_leaks_the_token	forge	rust:forge		
-test_safe_output.py	test_publish_rejects_a_pr_url_for_another_repo	forge	parity:gh_pr		
+test_safe_output.py	test_publish_refuses_before_touching_the_forge	forge	rust:forge		forge::github::tests::publish_refuses_before_touching_the_forge, forge::github::tests::publish_refuses_private_paths_in_the_draft_and_commits
+test_safe_output.py	test_publish_checks_the_base_branch_like_the_head_branch	forge	rust:forge		forge::github::tests::publish_checks_the_base_branch_like_the_head_branch
+test_safe_output.py	test_publish_refuses_a_drifted_mirror_branch	forge	rust:forge		forge::github::tests::publish_refuses_a_drifted_mirror_branch
+test_safe_output.py	test_publish_refuses_a_non_github_origin	forge	rust:forge		forge::github::tests::publish_refuses_a_non_github_origin
+test_safe_output.py	test_publish_pr_failure_never_leaks_the_token	forge	rust:forge		forge::github::tests::publish_pr_failure_never_leaks_the_token
+test_safe_output.py	test_publish_rejects_a_pr_url_for_another_repo	forge	parity:gh_pr		forge_parity::forge_token_and_prs
 test_safe_output.py	test_publish_push_failure_never_leaks_the_token	forge	rust:git	an error of `git push`	git::step_tests::mirror::an_error_shows_no_part_of_a_secret, git::step_tests::mirror::a_push_that_the_far_side_refuses_has_failed
 test_safe_output.py	test_publish_never_runs_mirror_hooks	forge	rust:git		git::step_tests::planted::no_hook_and_no_config_beside_a_mirror_runs
-test_safe_output.py	test_an_unstartable_gh_is_a_scrubbed_safe_output_error	forge	rust:forge		
+test_safe_output.py	test_an_unstartable_gh_is_a_scrubbed_safe_output_error	forge	rust:forge		forge::github::tests::an_unstartable_gh_is_a_scrubbed_safe_output_error
 test_safe_output.py	test_a_long_push_error_never_leaks_a_cut_secret	forge	rust:git	an error of `git push`	git::step_tests::mirror::an_error_shows_no_part_of_a_secret
 test_safe_output.py	test_push_branch_errors_never_carry_a_secret	forge	rust:git	an error of `git push`	git::step_tests::mirror::an_error_shows_no_part_of_a_secret
-test_safe_output.py	test_a_long_pr_create_error_never_leaks_a_cut_token	forge	parity:gh_pr		
-test_safe_output.py	test_a_toolchain_path_with_a_colon_is_refused_before_gh_runs	forge	rust:forge		
-test_safe_output.py	test_split_publish_primitives_push_and_open_pr	forge	rust:forge		
-test_safe_output.py	test_find_pr_for_branch_passes_state_all_and_parses_info	forge	parity:gh_pr		
-test_safe_output.py	test_inspect_pr_and_check_pr_checks_enforce_clean_env_and_redaction	forge	rust:forge	gh_pr and gh_checks hold the answers	
-test_safe_output.py	test_inspect_pr_refuses_json_nested_too_deeply	forge	parity:gh_pr		
+test_safe_output.py	test_a_long_pr_create_error_never_leaks_a_cut_token	forge	parity:gh_pr		forge_parity::forge_token_and_prs
+test_safe_output.py	test_a_toolchain_path_with_a_colon_is_refused_before_gh_runs	forge	rust:forge		forge::github::tests::a_toolchain_path_with_a_colon_is_refused_before_gh_runs
+test_safe_output.py	test_split_publish_primitives_push_and_open_pr	forge	rust:forge		forge::github::tests::split_publish_primitives_push_and_open_pr
+test_safe_output.py	test_find_pr_for_branch_passes_state_all_and_parses_info	forge	parity:gh_pr		forge_parity::forge_token_and_prs
+test_safe_output.py	test_inspect_pr_and_check_pr_checks_enforce_clean_env_and_redaction	forge	rust:forge	gh_pr and gh_checks hold the answers	forge::github::tests::a_token_call_gets_the_token_and_no_config_of_hstack, forge_parity::pr_checks, forge_parity::forge_token_and_prs
+test_safe_output.py	test_inspect_pr_refuses_json_nested_too_deeply	forge	parity:gh_pr		forge_parity::forge_token_and_prs
 test_safe_output.py	test_merge_pr_happy_path_idempotent_merged_closed_checks_and_drift	forge	scenario	gh_pr holds the call and its answers	pr_closed_or_merged_on_github, merge_checks
-test_safe_output.py	test_standalone_publish_primitives_enforce_state_and_repo_before_io	forge	rust:forge		
-test_safe_output.py	test_open_verified_pr_rejects_invalid_branch_names_before_gh	forge	parity:gh_pr		
-test_safe_output.py	test_ambiguous_write_outcomes_raise_safe_output_unknown_error	forge	rust:forge		
+test_safe_output.py	test_standalone_publish_primitives_enforce_state_and_repo_before_io	forge	rust:forge		forge::github::tests::standalone_publish_primitives_enforce_state_and_repo_before_io
+test_safe_output.py	test_open_verified_pr_rejects_invalid_branch_names_before_gh	forge	parity:gh_pr		forge_parity::forge_token_and_prs, forge::github::tests::publish_checks_the_base_branch_like_the_head_branch
+test_safe_output.py	test_ambiguous_write_outcomes_raise_safe_output_unknown_error	forge	rust:forge		forge::github::tests::ambiguous_write_outcomes_raise_safe_output_unknown_error
 test_sandbox.py	test_agy_profile_grants_exactly_its_workspace_attempt_dirs_and_binary	worker cage	parity:worker_cage		os::macos::profile_tests::worker_cage
 test_sandbox.py	test_claude_profile_adds_only_keychain_config_and_lock_paths_from_the_owner_home	worker cage	parity:worker_cage		os::macos::profile_tests::worker_cage
 test_sandbox.py	test_no_later_rule_opens_what_the_git_folder_rules_close	worker cage	parity:worker_cage	the order of the rules counts, so the text must be equal	os::macos::profile_tests::worker_cage
@@ -729,7 +729,7 @@ test_store.py	test_a_second_verdict_on_one_head_is_refused	ledger	rust:store::le
 test_store.py	test_record_attempt_refuses_records_the_ledger_rejects	ledger	rust:store::ledger		store::ledger::tests::a_refused_end_leaves_the_attempt_running
 test_store.py	test_verdicts_need_a_done_verifier_on_a_head	ledger	rust:store::ledger		store::ledger::tests::a_refused_end_leaves_the_attempt_running
 test_store.py	test_create_run_refuses_an_invalid_run_before_writing	ledger	rust:store::ledger		store::ledger::tests::a_run_that_breaks_a_rule_is_refused_before_anything_is_written
-test_store.py	test_hstack_home_expands_the_user_directory	ledger	rust:cli	the home folder comes from the command line	
+test_store.py	test_hstack_home_expands_the_user_directory	ledger	rust:cli	the home folder comes from the command line	run_command::a_run_takes_its_home_before_and_after_the_command_and_knows_the_folder_of_the_user
 test_store.py	test_a_symlinked_ancestor_directory_is_followed	ledger	rust:store::ledger		store::ledger::tests::a_home_behind_a_link_is_the_same_home
 test_store.py	test_concurrent_writers_lose_no_update	ledger	rust:store::ledger		store::ledger::tests::many_writers_at_once_lose_nothing
 test_store.py	test_concurrent_processes_lose_no_update	ledger	rust:store::ledger		store::both_programs::both_programs_may_write_at_once
@@ -844,13 +844,13 @@ test_unfinished.py	test_a_run_without_a_stop_has_no_unfinished_line	unfinished e
 test_unfinished.py	test_two_stops_in_a_fix_round_add_up_and_the_next_round_starts_from_the_commit	unfinished edits	scenario		stopped_in_a_fix_round
 test_unfinished.py	test_a_refused_login_saves_the_edits_before_the_renewal	unfinished edits	scenario		killed_in_the_login_renewal
 test_unfinished.py	test_every_kind_of_file_comes_back_as_it_was	unfinished edits	rust:git		git::step_tests::parity::every_kind_of_file_gives_the_commits_of_0_3_1
-test_unfinished.py	test_an_attempt_that_took_everything_back_leaves_a_clean_start	unfinished edits	rust:engine::resume		
+test_unfinished.py	test_an_attempt_that_took_everything_back_leaves_a_clean_start	unfinished edits	rust:engine::resume		engine::run::tests::unfinished::an_attempt_that_took_everything_back_leaves_a_clean_start
 test_unfinished.py	test_edits_that_break_the_diff_gate_stay_away	unfinished edits	scenario		unfinished_edits_break_the_diff_gate
 test_unfinished.py	test_a_path_that_the_spec_allows_comes_back	unfinished edits	scenario		builder_quota_and_unfinished_edits
 test_unfinished.py	test_a_crash_brings_back_the_saved_edits_and_nothing_of_the_dead_attempt	unfinished edits	scenario		killed_after_a_quota_stop
 test_unfinished.py	test_a_crash_of_the_first_attempt_starts_clean	unfinished edits	scenario		killed_in_the_build
-test_unfinished.py	test_edits_that_cannot_be_saved_leave_the_stop_and_the_earlier_save	unfinished edits	rust:engine::resume	a failure of git at one step	
-test_unfinished.py	test_a_folder_that_git_cannot_read_is_not_left_out_silently	unfinished edits	rust:engine::resume	a failure of git at one step	
+test_unfinished.py	test_edits_that_cannot_be_saved_leave_the_stop_and_the_earlier_save	unfinished edits	rust:engine::resume	a failure of git at one step	engine::run::tests::unfinished::edits_that_cannot_be_saved_leave_the_stop_and_the_earlier_save
+test_unfinished.py	test_a_folder_that_git_cannot_read_is_not_left_out_silently	unfinished edits	rust:engine::resume	a failure of git at one step	engine::run::tests::unfinished::a_folder_that_git_cannot_read_is_not_left_out_silently
 test_unfinished.py	test_a_deleted_mirror_gives_a_clean_start	unfinished edits	scenario		mirror_deleted_after_a_quota_stop
 test_unfinished.py	test_no_command_that_the_builder_planted_runs	unfinished edits	rust:git		git::step_tests::planted::nothing_that_a_worker_planted_runs
 test_unfinished.py	test_a_secret_in_the_edits_reaches_nothing_that_hstack_shows_or_publishes	unfinished edits	scenario		builder_quota_and_unfinished_edits, unfinished_edits_break_the_diff_gate
@@ -870,14 +870,14 @@ test_unfinished_work.py	test_a_renewed_login_goes_on_with_the_edits	unfinished e
 test_unfinished_work.py	test_a_kill_after_the_resume_loses_only_what_the_killed_attempt_wrote	unfinished edits	scenario		killed_after_a_quota_stop
 test_unfinished_work.py	test_edits_that_break_the_diff_gate_stay_away_and_status_says_why	unfinished edits	scenario		unfinished_edits_break_the_diff_gate
 test_unfinished_work.py	test_a_protected_path_that_the_spec_allows_comes_back	unfinished edits	scenario		builder_quota_and_unfinished_edits
-test_unfinished_work.py	test_the_diff_gate_reads_the_repo_config_of_the_resume	unfinished edits	rust:engine::resume		
-test_unfinished_work.py	test_the_diff_gate_checks_the_commits_of_earlier_rounds_too	unfinished edits	rust:engine::resume		
-test_unfinished_work.py	test_a_secret_in_a_forbidden_file_name_stays_hidden	unfinished edits	rust:engine::resume		
+test_unfinished_work.py	test_the_diff_gate_reads_the_repo_config_of_the_resume	unfinished edits	rust:engine::resume		engine::run::tests::unfinished::the_diff_gate_of_saved_edits_reads_the_repo_config_of_the_resume
+test_unfinished_work.py	test_the_diff_gate_checks_the_commits_of_earlier_rounds_too	unfinished edits	rust:engine::resume		engine::run::tests::unfinished::the_diff_gate_of_saved_edits_checks_the_commits_of_earlier_rounds_too
+test_unfinished_work.py	test_a_secret_in_a_forbidden_file_name_stays_hidden	unfinished edits	rust:engine::resume		engine::run::tests::unfinished::a_secret_in_a_forbidden_file_name_stays_hidden
 test_unfinished_work.py	test_after_edits_that_stayed_away_only_the_newer_ones_come_back	unfinished edits	scenario		unfinished_edits_break_the_diff_gate
-test_unfinished_work.py	test_a_mirror_that_was_made_again_does_not_stop_the_resume	unfinished edits	rust:engine::resume	a failure of git at one step	
-test_unfinished_work.py	test_edits_that_come_back_only_in_part_are_taken_away_again	unfinished edits	rust:engine::resume	a failure of git at one step	
-test_unfinished_work.py	test_edits_that_cannot_be_saved_still_stop_the_run_as_a_usage_limit	unfinished edits	rust:engine::resume	a failure of git at one step	
-test_unfinished_work.py	test_edits_that_cannot_be_saved_leave_the_earlier_ones	unfinished edits	rust:engine::resume	a failure of git at one step	
+test_unfinished_work.py	test_a_mirror_that_was_made_again_does_not_stop_the_resume	unfinished edits	rust:engine::resume	a failure of git at one step	engine::run::tests::unfinished::a_mirror_that_was_made_again_does_not_stop_the_resume
+test_unfinished_work.py	test_edits_that_come_back_only_in_part_are_taken_away_again	unfinished edits	rust:engine::resume	a failure of git at one step	engine::run::tests::unfinished::edits_that_come_back_only_in_part_are_taken_away_again
+test_unfinished_work.py	test_edits_that_cannot_be_saved_still_stop_the_run_as_a_usage_limit	unfinished edits	rust:engine::resume	a failure of git at one step	engine::run::tests::unfinished::edits_that_cannot_be_saved_leave_the_stop_and_the_earlier_save
+test_unfinished_work.py	test_edits_that_cannot_be_saved_leave_the_earlier_ones	unfinished edits	rust:engine::resume	a failure of git at one step	engine::run::tests::unfinished::edits_that_cannot_be_saved_leave_the_stop_and_the_earlier_save
 test_unfinished_work.py	test_nothing_that_the_builder_planted_runs	unfinished edits	rust:git		git::step_tests::planted::nothing_that_a_worker_planted_runs
 test_unfinished_work.py	test_a_repository_that_the_builder_planted_in_a_submodule_does_not_run	unfinished edits	rust:git		git::step_tests::planted::a_repository_in_a_submodule_does_not_run
 test_unfinished_work.py	test_status_and_the_ledger_tell_that_the_edits_are_saved	unfinished edits	scenario		builder_quota_and_unfinished_edits

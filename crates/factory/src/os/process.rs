@@ -141,6 +141,9 @@ pub enum ProcessError {
     /// The program could not start, or its record could not be written.
     #[error("{0}")]
     Start(#[from] FsError),
+    /// The program started, but the system does not say how it ended. It may have done its work.
+    #[error("cannot tell how it ended: {0}")]
+    Lost(FsError),
     /// hStack must end. The program and everything it started are gone already.
     #[error("{0}")]
     Stopped(#[from] Stopped),
@@ -157,7 +160,7 @@ pub trait Watch {
 ///
 /// # Errors
 ///
-/// If it cannot start, and if hStack must end.
+/// If it cannot start, if its end stays unknown, and if hStack must end.
 pub fn run(command: &Command<'_>) -> Result<Exit, ProcessError> {
     supervise(|| Current::start(command), command, None, &WITH_STOP)
 }
@@ -166,7 +169,7 @@ pub fn run(command: &Command<'_>) -> Result<Exit, ProcessError> {
 ///
 /// # Errors
 ///
-/// If it cannot start, and if hStack must end.
+/// If it cannot start, if its end stays unknown, and if hStack must end.
 pub fn run_caged(
     command: &Command<'_>,
     cage: &ReadyCage,
@@ -271,7 +274,7 @@ fn wait(
             let limit = if has_ended { limit } else { Duration::ZERO };
             let code = child
                 .wait(limit)
-                .map_err(|source| FsError::new(&command.program, source))?;
+                .map_err(|source| ProcessError::Lost(FsError::new(&command.program, source)))?;
             if code.is_some() {
                 return Ok(code);
             }

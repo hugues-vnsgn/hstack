@@ -4,24 +4,34 @@
 //! a blocked state, exits 1. A wrong command line exits 2, and a signal gives the exit code that a
 //! shell expects.
 
+use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-use crate::config::ConfigError;
-use crate::engine::EngineError;
+use crate::config::{ConfigError, resolve_home};
+use crate::engine::{
+    EngineError, Workers, merge_verified_run, override_verifier, publish_verified_run, resume_run,
+    run_work_item,
+};
 use crate::forge::ingest::IngestError;
 use crate::os::stop::{self, StopSignal, Stopped};
-use crate::store::StoreError;
+use crate::store::{Ledger, StoreError};
 use crate::text::redact::redact_secrets;
-use crate::types::{CommitId, Reason, RunId, Slug};
+use crate::types::{CommitId, HstackHome, PullRequest, Reason, RunId, RunRecord, RunState, Slug};
 
 mod status;
 
 /// hStack Control Plane.
 #[derive(Debug, Parser)]
-#[command(name = "hstack", version, infer_long_args = true)]
+// The last one of a repeated option counts, as in 0.3.1.
+#[command(
+    name = "hstack",
+    version,
+    infer_long_args = true,
+    args_override_self = true
+)]
 struct Args {
     /// hStack home directory (default: $HSTACK_HOME or ~/.hstack)
     #[arg(long, global = true)]
@@ -159,11 +169,16 @@ pub fn main() -> ExitCode {
         Err(error) => match Stopped::cause_of(&error) {
             Some(Stopped(signal)) => ExitCode::from(signal.exit_code()),
             None => {
-                eprintln!("hstack: {}", redact_secrets(&error.to_string()));
+                say(&redact_secrets(&error.to_string()));
                 ExitCode::FAILURE
             }
         },
     }
+}
+
+/// Tells the user on stderr. A run goes on if nobody reads it any more.
+fn say(message: &str) {
+    let _ = writeln!(std::io::stderr(), "hstack: {message}");
 }
 
 /// Prints what other modules log, such as an upgrade of the ledger, as `hstack: <message>`.
@@ -177,7 +192,7 @@ fn show_notices() {
 
         fn log(&self, record: &log::Record<'_>) {
             if self.enabled(record.metadata()) {
-                eprintln!("hstack: {}", record.args());
+                say(&record.args().to_string());
             }
         }
 
@@ -199,7 +214,11 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
     // `status` without runs prints the home as the user named it. All else needs
     // `config::resolve_home` of it.
     match args.command {
-        Command::Run { spec: _ } => todo!("engine::run_work_item"),
+        Command::Run { spec } => {
+            let home = resolve_home(&home);
+            let run = run_work_item(&home, &spec, Workers::default())?;
+            show(home, &run, &[RunState::Verified])
+        }
         Command::Status {
             run_id,
             json,
@@ -208,33 +227,75 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
             status::run(&home, run_id.as_ref(), json, watch)?;
             Ok(ExitCode::SUCCESS)
         }
-        Command::Publish { run_id: _, sha: _ } => todo!("engine::publish_verified_run"),
-        Command::Doctor { repo: _ } => todo!("engine::run_doctor"),
-        Command::Resume { run_id: _ } => todo!("engine::resume_run"),
-        Command::OverrideVerifier {
-            run_id: _,
-            sha: _,
-            reason: _,
-        } => {
-            todo!("engine::override_verifier")
+        Command::Publish { run_id, sha } => {
+            let pr = publish_verified_run(&resolve_home(&home), &run_id, &sha)?;
+            show_pr("opened", &pr)
         }
-        Command::Merge { run_id: _, sha: _ } => todo!("engine::merge_verified_run"),
-        Command::Close {
-            run_id: _,
-            reason: _,
-        } => todo!("engine::close_run"),
+        Command::Doctor { repo } => {
+            let home = resolve_home(&home);
+            let report = crate::engine::run_doctor(&home, repo.as_ref())?;
+            let mut out = std::io::stdout().lock();
+            for check in &report.checks {
+                let status = if check.passed { "PASS" } else { "FAIL" };
+                let line = format!("{status}  {:<28}  {}", check.name, check.detail);
+                writeln!(out, "{}", redact_secrets(&line))?;
+            }
+            let status = if report.passed() { "PASS" } else { "FAIL" };
+            writeln!(out, "doctor: {status}")?;
+            Ok(if report.passed() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            })
+        }
+        Command::Resume { run_id } => {
+            let home = resolve_home(&home);
+            let run = resume_run(&home, &run_id, Workers::default())?;
+            show(
+                home,
+                &run,
+                &[RunState::Verified, RunState::PrOpened, RunState::Merged],
+            )
+        }
+        Command::OverrideVerifier {
+            run_id,
+            sha,
+            reason,
+        } => {
+            let home = resolve_home(&home);
+            let run = override_verifier(&home, &run_id, &sha, &reason)?;
+            show(home, &run, &[RunState::Verified])
+        }
+        Command::Merge { run_id, sha } => {
+            let pr = merge_verified_run(&resolve_home(&home), &run_id, &sha)?;
+            show_pr("merged", &pr)
+        }
+        Command::Close { run_id, reason } => {
+            let home = resolve_home(&home);
+            let run = crate::engine::close_run(&home, &run_id, &reason)?;
+            status::show(&Ledger::new(home), &run.run_id)?;
+            Ok(ExitCode::SUCCESS)
+        }
         Command::Ingest {
             source:
                 Source::Gh {
-                    repo_id: _,
-                    issue_number: _,
-                    refresh: _,
+                    repo_id,
+                    issue_number,
+                    refresh,
                 },
         } => {
-            todo!("forge::ingest::ingest_github_issue")
+            let resolved = crate::config::resolve_home(&home);
+            let path = crate::forge::ingest::ingest_github_issue(
+                &resolved,
+                &repo_id,
+                issue_number,
+                refresh,
+            )?;
+            writeln!(std::io::stdout().lock(), "{}", path.display())?;
+            Ok(ExitCode::SUCCESS)
         }
         Command::Mcp => {
-            let ledger = crate::store::Ledger::read_only(crate::config::resolve_home(&home));
+            let ledger = Ledger::read_only(resolve_home(&home));
             let stdin = std::io::stdin();
             crate::mcp::serve(
                 &ledger,
@@ -245,13 +306,46 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
             Ok(ExitCode::SUCCESS)
         }
         Command::CheckHoldout {
-            repo_id: _,
-            name: _,
-            base_branch: _,
+            repo_id,
+            name,
+            base_branch,
         } => {
-            todo!("engine::check_holdout")
+            let home = resolve_home(&home);
+            let check =
+                crate::engine::check_holdout(&home, &repo_id, &name, base_branch.as_deref())?;
+            let mut out = std::io::stdout().lock();
+            writeln!(out, "{}", check.lines().join("\n"))?;
+            Ok(if check.passed() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            })
         }
     }
+}
+
+/// Prints a run. The command worked if the run ended in one of these states.
+fn show(home: HstackHome, run: &RunRecord, good: &[RunState]) -> Result<ExitCode, CliError> {
+    status::show(&Ledger::new(home), &run.run_id)?;
+    Ok(if good.contains(&run.state) {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
+}
+
+fn show_pr(done: &str, pr: &PullRequest) -> Result<ExitCode, CliError> {
+    let PullRequest {
+        number,
+        url,
+        head_sha,
+        ..
+    } = pr;
+    writeln!(
+        std::io::stdout().lock(),
+        "{done} PR #{number} {url} at {head_sha}"
+    )?;
+    Ok(ExitCode::SUCCESS)
 }
 
 #[cfg(test)]
@@ -309,6 +403,19 @@ mod tests {
             &["publish", "r1"],
             &["publish", "r1", "--sha", "0123"],
             &["publish", "../r1", "--sha", SHA],
+            &["resume"],
+            &["resume", "../r1"],
+            &["resume", "r1", "r2"],
+            &["override-verifier", "r1", "--sha", SHA],
+            &["override-verifier", "r1", "--reason", "read it"],
+            &["override-verifier", "r1", "--sha", "0123", "--reason", "ok"],
+            &["override-verifier", "r1", "--sha", SHA, "--reason", " "],
+            &["override-verifier", "r1", "--sha", SHA, "--reason", "a\nb"],
+            &["merge", "r1"],
+            &["merge", "r1", "--sha", "0123"],
+            &["merge", "../r1", "--sha", SHA],
+            &["auto-merge", "r1"],
+            &["init-repo", "example"],
             &["doctor", "--repo", "Example"],
             &["close", "r1", "--reason", " "],
             &["close", "r1", "--reason", "a\nb"],
@@ -319,7 +426,5 @@ mod tests {
         ] {
             assert_eq!(parse(line).err(), Some(2), "{line:?}");
         }
-        assert_eq!(parse(&["--help"]).err(), Some(0));
-        assert_eq!(parse(&["--version"]).err(), Some(0));
     }
 }

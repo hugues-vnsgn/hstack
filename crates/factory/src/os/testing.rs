@@ -15,6 +15,9 @@ use serde_json::Value;
 
 use crate::os::unix::group_id;
 
+/// A folder that a check can write to only if its repo allows it.
+pub(crate) const SHARED_TMP: &str = "/private/tmp";
+
 /// A call of Python with the `factory` package of 0.3.1, which is the reference of this crate.
 ///
 /// `script` finds the further arguments in `sys.argv[1:]`.

@@ -165,6 +165,35 @@ fn replace(
     written.map_err(failed)
 }
 
+/// The folder for temporary files: what the user's variables name, or else one of the system.
+///
+/// It is the first one that takes a file, as in Python. So a variable that is empty, or that names
+/// a folder that is gone, does not stop a run in the middle.
+pub fn temporary_folder() -> Option<PathBuf> {
+    let named = ["TMPDIR", "TEMP", "TMP"]
+        .into_iter()
+        .filter_map(std::env::var_os)
+        .filter(|name| !name.is_empty())
+        .map(PathBuf::from);
+    first_that_takes_a_file(named.chain(Current::SHARED_TEMPORARY.iter().map(PathBuf::from)))
+}
+
+fn first_that_takes_a_file(folders: impl Iterator<Item = PathBuf>) -> Option<PathBuf> {
+    folders
+        .filter_map(|folder| std::path::absolute(folder).ok())
+        .find(|folder| {
+            let probe = folder.join(random_name());
+            let Err(error) = create_file(&probe, b"probe", Readers::Owner) else {
+                return fs::remove_file(&probe).is_ok();
+            };
+            // On a full disk the file is there and empty.
+            if error.source.kind() == io::ErrorKind::StorageFull {
+                let _ = fs::remove_file(&probe);
+            }
+            false
+        })
+}
+
 /// 8 hex digits, for a name that nobody else uses.
 pub(crate) fn random_name() -> String {
     let mut name = uuid::Uuid::new_v4().simple().to_string();

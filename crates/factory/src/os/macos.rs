@@ -21,8 +21,10 @@ use rustix::process::getuid;
 use crate::os::cage::{
     Access, Cage, CageError, CheckCage, Login, Probe, ReadyCage, WorkerCage, check_path,
 };
-use crate::os::fs::{FsError, resolve, write_atomic};
-use crate::os::process::{Command, Env, SystemTools, ask_system, run_caged, search_path};
+use crate::os::fs::{FsError, resolve, temporary_folder, write_atomic};
+use crate::os::process::{
+    Command, Env, Exit, ProcessError, SystemTools, ask_system, run_caged, search_path,
+};
 use crate::os::system::{Cages, Child, Confinement};
 use crate::os::unix;
 use crate::types::{DoctorCheck, Ended, SandboxAllow};
@@ -49,7 +51,8 @@ impl Cages for Seatbelt {
     }
 
     fn check() -> DoctorCheck {
-        let (passed, detail) = match check_cage() {
+        let caged = |command: &Command<'_>, cage: &ReadyCage| run_caged(command, cage, None);
+        let (passed, detail) = match check_cage(caged) {
             Ok(()) => (
                 true,
                 format!("{SANDBOX_EXEC} enforces default-deny profile"),
@@ -450,11 +453,16 @@ fn user_temporary_folder() -> Result<PathBuf, CageError> {
 }
 
 /// Lets one program run in a cage and keeps another out of a home folder made for this.
-fn check_cage() -> Result<(), String> {
+///
+/// `start` runs a program in a cage. A test takes one that leaves the cage out.
+fn check_cage(
+    start: impl Fn(&Command<'_>, &ReadyCage) -> Result<Exit, ProcessError>,
+) -> Result<(), String> {
     let shown = |error: &dyn std::error::Error| error.to_string();
+    let system = temporary_folder().ok_or("no usable temporary folder")?;
     let folder = tempfile::Builder::new()
         .prefix("hstack-doctor-sb-")
-        .tempdir()
+        .tempdir_in(system)
         .map_err(|error| shown(&error))?;
     let root = resolve(folder.path());
     let [home, checkout, tmp] = ["home", "tier1", "tmp"].map(|name| root.join(name));
@@ -477,7 +485,7 @@ fn check_cage() -> Result<(), String> {
         let command = Command::new(program, &env, Duration::from_secs(15))
             .args(args)
             .cwd(&checkout);
-        run_caged(&command, &cage, None).map_err(|error| shown(&error))
+        start(&command, &cage).map_err(|error| shown(&error))
     };
     let allowed = run("/usr/bin/true", &[])?;
     match allowed.end {

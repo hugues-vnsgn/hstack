@@ -1,0 +1,350 @@
+use serde_json::json;
+use unicode_properties::{GeneralCategoryGroup, UnicodeGeneralCategory};
+
+use crate::draft::title;
+use crate::drivers::{BuilderRequest, renew_claude_login};
+use crate::engine::EngineError;
+use crate::engine::briefs::BuilderBrief;
+use crate::engine::run::history;
+use crate::engine::run::{Work, fields, unless_stopped, worker_tools};
+use crate::gates::run_diff_gate;
+use crate::git::DiffEntry;
+use crate::pystr::is_space;
+use crate::store::Transition;
+use crate::text::markdown::{one_line, visible};
+use crate::types::{AttemptRole, BuilderEnd, CommitId, EventRecord, GateName, RunRecord, RunState};
+
+/// What came of one start of a builder.
+enum Built {
+    /// It stopped before its work was done, so nothing is committed. The run goes to this state.
+    Stopped(RunState),
+    Committed(CommitId),
+    /// It changed nothing. These tools were refused in this round.
+    Nothing {
+        refused: Vec<String>,
+    },
+    /// It changed nothing because a tool was refused. It may try once more without that tool.
+    TryAgain,
+}
+
+/// What became of a login that a worker was refused with.
+pub(super) enum Renewal {
+    /// The same worker starts again.
+    Renewed,
+    /// The result of the worker counts. The text ends the reason that it gave.
+    Counts(String),
+}
+
+impl Work<'_> {
+    /// Lets a builder work in the clone, and commits what it changed.
+    pub(super) fn build(&mut self) -> Result<RunRecord, EngineError> {
+        let (run, budgets) = (&self.record, &self.repo.budgets);
+        let drivers = &self.repo.drivers;
+        let artifact_dir = self.artifact_dir(AttemptRole::Builder)?;
+        let events = self.events()?;
+        let refused = history::refused_tools(&events, run.head_sha.as_ref());
+        let read_only_dirs = drivers.read_only_dirs_for(drivers.builder().driver());
+        let unfinished = self.bring_back_edits(&events)?;
+        let brief = BuilderBrief {
+            spec: self.spec,
+            feedback: self.feedback.as_deref(),
+            base_failures: &self.base_failures,
+            refused_tools: &refused,
+            read_only_dirs,
+            unfinished: &unfinished,
+        };
+        let (role, brief) = (AttemptRole::Builder, brief.text());
+        let (result, built) = self.attempt(role, None, &artifact_dir, |on_beat, ending| {
+            let clone = self.worker_clone();
+            let result = self.builder.run_builder(&BuilderRequest {
+                brief: &brief,
+                cwd: clone.path,
+                model: drivers.builder().model(),
+                effort: drivers.builder().effort(),
+                max_turns: budgets.max_builder_turns(),
+                max_budget_usd: budgets.max_builder_budget_usd(),
+                timeout: budgets.max_worker_timeout(),
+                artifact_dir: &artifact_dir,
+                on_beat: Some(on_beat),
+                read_only_dirs,
+            })?;
+            ending.built(&result);
+            if let Some(state) = stop_state(result.end) {
+                return Ok((result, Built::Stopped(state)));
+            }
+            let message = format!("{}\n\n{}", title(self.spec), self.commit_note());
+            if let Some(head) = clone.commit(&run.base_sha, &message)? {
+                ending.head_sha = Some(head.clone());
+                return Ok((result, Built::Committed(head)));
+            }
+            let has_tried_again = !refused.is_empty();
+            let mut refused = refused;
+            for tool in result.denials.iter().map(|denial| tool_name(denial)) {
+                if !refused.contains(&tool) {
+                    refused.push(tool);
+                }
+            }
+            if refused.is_empty() || has_tried_again {
+                return Ok((result, Built::Nothing { refused }));
+            }
+            // On record before the attempt ends, so a kill cannot grant a second try.
+            let gate = GateName::Builder;
+            self.record_gate(
+                run.head_sha.as_ref(),
+                json!({"gate": gate, "passed": false, "refused_tools": refused}),
+            )?;
+            clone.reset(run.clean_sha())?;
+            Ok((result, Built::TryAgain))
+        })?;
+        match &built {
+            Built::TryAgain => return Ok(self.record.clone()),
+            // Before the login is renewed, so a kill in between loses nothing.
+            Built::Stopped(RunState::BlockedBuilderQuota) => self.save_edits(&events)?,
+            _ => {}
+        }
+        let note = match self.renew_login(result.end == BuilderEnd::LoginRefused)? {
+            Renewal::Renewed => {
+                self.worker_clone().reset(self.record.clean_sha())?;
+                return Ok(self.record.clone());
+            }
+            Renewal::Counts(note) => note,
+        };
+        let status = result.end.status();
+        let detail = fields(json!({"status": status, "denials": result.denials}));
+        let step = match built {
+            Built::Committed(head) => Transition {
+                head_sha: Some(head),
+                ..Transition::to(RunState::DiffGate)
+            },
+            Built::Stopped(state) => Transition {
+                block_reason: Some(format!("builder {status}: {}{note}", result.reason)),
+                ..Transition::to(state)
+            },
+            Built::Nothing { refused } => self.nothing_built(&refused)?,
+            Built::TryAgain => unreachable!("it returned above"),
+        };
+        self.advance(Transition { detail, ..step })
+    }
+
+    /// Ends a run whose builder changed nothing.
+    fn nothing_built(&self, refused: &[String]) -> Result<Transition, EngineError> {
+        let is_first = self.record.fix_rounds_used == 0;
+        let mut reason = if is_first {
+            "builder left no diff".to_owned()
+        } else {
+            "fix round produced no new commit".to_owned()
+        };
+        if !refused.is_empty() {
+            reason = format!("{reason} after a denied {}", refused.join(", "));
+        }
+        if is_first {
+            return Ok(Transition {
+                block_reason: Some(reason),
+                ..Transition::to(RunState::FailedWorker)
+            });
+        }
+        let cause = history::fix_round_cause(&self.events()?, &self.record)?;
+        Ok(Transition {
+            block_reason: Some(format!("{reason} ({cause})")),
+            ..Transition::to(RunState::BlockedCircuitBreaker)
+        })
+    }
+
+    /// Keeps what a stopped builder wrote, for the next builder of this round. `events` are those
+    /// from before it started.
+    fn save_edits(&self, events: &[EventRecord]) -> Result<(), EngineError> {
+        let clean = self.record.clean_sha();
+        let message = format!("Unfinished edits\n\n{}", self.commit_note());
+        let save = || {
+            let clone = self.worker_clone();
+            let saved = clone.save_edits(clean, &message, self.scratch)?;
+            let edits = match &saved {
+                Some(saved) => self.mirror.changed_files(clean, saved)?,
+                None => Vec::new(),
+            };
+            Ok((saved, edits.len()))
+        };
+        let summary = match unless_stopped(save())? {
+            Err(problem) => {
+                let problem = one_line(&problem);
+                let summary = format!("the edits of the stopped builder are not saved: {problem}");
+                return self.record_unfinished(false, &summary, json!({}));
+            }
+            Ok((Some(saved), count)) => {
+                let summary = format!("saved {} of the stopped builder", files(count));
+                return self.record_unfinished(true, &summary, json!({"commit": saved}));
+            }
+            Ok((None, _)) => "the stopped builder left no edits, so the next one starts clean",
+        };
+        if history::saved_edits(events, &self.record).is_none() {
+            return Ok(());
+        }
+        self.record_unfinished(true, summary, json!({"commit": null}))
+    }
+
+    /// Puts the saved edits of this round into the clean clone, all of them or none.
+    fn bring_back_edits(&self, events: &[EventRecord]) -> Result<Vec<DiffEntry>, EngineError> {
+        let Some(saved) = history::saved_edits(events, &self.record) else {
+            return Ok(Vec::new());
+        };
+        let (clean, refused) = (
+            self.record.clean_sha(),
+            "the saved edits did not come back, so the builder starts clean",
+        );
+        let restore = || {
+            let saved: CommitId = saved.parse()?;
+            if !self.mirror.has_commit(&saved)? {
+                return Ok(Err(format!("the mirror has no commit {saved}")));
+            }
+            let edits = self.mirror.changed_files(clean, &saved)?;
+            let gate = run_diff_gate(
+                self.mirror,
+                &self.record.base_sha,
+                &saved,
+                &self.repo.verification,
+                &self.repo.setup,
+                &self.spec.allowed_protected_paths,
+            )?;
+            if !gate.passed() {
+                return Ok(Err(super::change::violations(&gate)));
+            }
+            self.worker_clone()
+                .restore_edits(clean, &saved, self.scratch)?;
+            Ok(Ok(edits))
+        };
+        let problem = match unless_stopped(restore())? {
+            Ok(Ok(edits)) => {
+                let summary = format!("brought back {} of a stopped builder", files(edits.len()));
+                self.record_unfinished(true, &summary, json!({}))?;
+                return Ok(edits);
+            }
+            Ok(Err(problem)) => problem,
+            Err(problem) => {
+                let summary = format!("{refused}: {}", one_line(&problem));
+                self.record_unfinished(false, &summary, json!({}))?;
+                self.worker_clone().reset(clean)?;
+                return Ok(Vec::new());
+            }
+        };
+        self.record_unfinished(false, &format!("{refused}: {problem}"), json!({}))?;
+        Ok(Vec::new())
+    }
+
+    fn record_unfinished(
+        &self,
+        passed: bool,
+        summary: &str,
+        more: serde_json::Value,
+    ) -> Result<(), EngineError> {
+        let (gate, sha) = (GateName::UnfinishedWork, self.record.clean_sha());
+        self.record_summary(gate, sha, passed, &visible(summary), more)
+    }
+
+    /// Renews the login once after a worker was refused with it. A second refusal in a row counts.
+    pub(super) fn renew_login(&mut self, was_refused: bool) -> Result<Renewal, EngineError> {
+        if !was_refused || self.login_renewed {
+            self.login_renewed = false;
+            let note = if was_refused {
+                " (just after a renewal)"
+            } else {
+                ""
+            };
+            return Ok(Renewal::Counts(note.to_owned()));
+        }
+        let failure = renew_claude_login(&worker_tools(self.repo)?, self.scratch)?;
+        self.login_renewed = failure.is_none();
+        let gate = GateName::Login;
+        self.record_gate(
+            self.record.head_sha.as_ref(),
+            json!({"gate": gate, "passed": self.login_renewed, "reason": failure}),
+        )?;
+        Ok(match failure {
+            None => Renewal::Renewed,
+            Some(failure) => Renewal::Counts(format!(" (the renewal failed too: {failure})")),
+        })
+    }
+}
+
+/// Where the run goes if the builder did not finish its work.
+fn stop_state(end: BuilderEnd) -> Option<RunState> {
+    match end {
+        BuilderEnd::Done => None,
+        BuilderEnd::QuotaExhausted | BuilderEnd::LoginRefused => {
+            Some(RunState::BlockedBuilderQuota)
+        }
+        BuilderEnd::BudgetExceeded | BuilderEnd::TimedOut => Some(RunState::BlockedCircuitBreaker),
+        BuilderEnd::Failed => Some(RunState::FailedWorker),
+    }
+}
+
+/// The name at the start of a refused call, without the call itself, which can hold a secret.
+fn tool_name(denial: &str) -> String {
+    let is_word = |ch: char| {
+        let group = ch.general_category_group();
+        ch == '_'
+            || matches!(
+                group,
+                GeneralCategoryGroup::Letter | GeneralCategoryGroup::Number
+            )
+    };
+    let end = denial.find(|ch| !is_word(ch) && ch != '-');
+    let (name, rest) = denial.split_at(end.unwrap_or(denial.len()));
+    let starts_well = name.starts_with(|ch: char| ch.is_ascii_alphabetic());
+    let ends_well = rest.is_empty() || rest.starts_with(|ch| is_space(ch) || "(:".contains(ch));
+    if starts_well && ends_well {
+        name.to_owned()
+    } else {
+        "tool".to_owned()
+    }
+}
+
+fn files(count: usize) -> String {
+    match count {
+        1 => "1 file".to_owned(),
+        count => format!("{count} files"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::os::testing::ask_python;
+
+    #[test]
+    fn a_refused_call_shows_only_the_name_of_its_tool() {
+        let denials = [
+            "Bash",
+            "Bash(rm -rf /)",
+            "Bash: curl -H 'token'",
+            "Write src/private/plan.md",
+            "mcp__server__do-it(x)",
+            "read_file\targs",
+            "Bash\u{a0}rm",
+            "Bash\n",
+            "Édit x",
+            "Edité x",
+            "Edit\u{663} x",
+            "Edit\u{bd}(x)",
+            "Edit\u{301} x",
+            "Edit/x",
+            "Edit,x",
+            "2fast x",
+            "_edit x",
+            "-edit x",
+            " Bash",
+            "",
+        ];
+        let names: Vec<_> = denials.iter().map(|denial| tool_name(denial)).collect();
+        let expected = ask_python(
+            "import json, sys
+from factory.engine import _tool_name
+print(json.dumps([_tool_name(denial) for denial in json.loads(sys.argv[1])]))",
+            &json!(denials),
+        );
+        assert_eq!(json!(names), expected);
+        assert_eq!(names[1], "Bash");
+        assert_eq!(names[13], "tool");
+    }
+}

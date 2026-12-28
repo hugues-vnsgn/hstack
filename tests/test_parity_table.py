@@ -108,3 +108,6 @@ def test_final_asks_that_each_row_is_done(tmp_path: Path) -> None:
 
     table.write_text(f"{head}\ntest_a.py\ttest_one\tx\tscenario\t\ta::tests::inner, story\n")
     assert check.problems(tmp_path, tmp_path, crates, final=True) == []
+
+    table.write_text(f"{head}\ntest_a.py\ttest_one\tx\tdropped\tthe compiler sees to it\t\n")
+    assert check.problems(tmp_path, tmp_path, crates, final=True) == []

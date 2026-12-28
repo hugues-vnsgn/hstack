@@ -878,10 +878,13 @@ fn a_pr_draft_is_the_file_of_0_3_1() {
     for (text, rule) in [
         ("{not json", "corrupt JSON"),
         ("[]", "must be a JSON object"),
-        (r#"{"title": "a"}"#, "the keys title and body"),
+        (
+            r#"{"title": "a"}"#,
+            "keys are ['title'], expected title and body",
+        ),
         (
             r#"{"title": "a", "body": "b", "c": 1}"#,
-            "the keys title and body",
+            "keys are ['body', 'c', 'title'], expected title and body",
         ),
         (
             r#"{"title": "a", "title": "a", "body": "b"}"#,

@@ -57,6 +57,41 @@ fn run_with(
     supervise(|| Current::start(command), command, watch, pulse)
 }
 
+/// A program that runs, but whose end the system does not tell.
+struct NoEnd;
+
+impl Child for NoEnd {
+    fn pid(&self) -> u32 {
+        0
+    }
+
+    fn take_stdin(&mut self) -> Option<Box<dyn Write + Send>> {
+        None
+    }
+
+    fn take_stdout(&mut self) -> Option<Box<dyn Read + Send>> {
+        None
+    }
+
+    fn take_stderr(&mut self) -> Option<Box<dyn Read + Send>> {
+        None
+    }
+
+    fn wait(&mut self, _: Duration) -> io::Result<Option<i32>> {
+        Err(io::ErrorKind::Other.into())
+    }
+
+    fn stop_all(&mut self) {}
+}
+
+#[test]
+fn a_program_whose_end_is_unknown_is_not_one_that_never_started() {
+    let env = env();
+    let command = shell(&env, "", &[]);
+    let lost = supervise(|| Ok(Box::new(NoEnd)), &command, None, &PULSE);
+    assert!(matches!(lost, Err(ProcessError::Lost(_))));
+}
+
 #[test]
 fn a_program_gives_its_code_and_both_outputs() {
     let env = env();
@@ -555,6 +590,13 @@ fn a_child_that_started_long_after_its_ended_leader_is_still_stopped() {
     killed.assert_gone();
 }
 
+/// `ps` shows a program that is just ending under another name, and then nobody knows it.
+fn wait_for_its_end(leader: u32, script: &str) {
+    if script == LATE_CHILD {
+        assert!(dies(leader));
+    }
+}
+
 const PYTHON_HSTACK: &str = "import sys
 from pathlib import Path
 from factory import drivers
@@ -572,6 +614,7 @@ fn hstack_stops_what_a_killed_0_3_1_left() {
         fs::write(folder.at("script"), script).unwrap();
         let hstack = python(PYTHON_HSTACK).arg(folder.0.path()).spawn().unwrap();
         let killed = Killed::after(hstack, folder);
+        wait_for_its_end(killed.group.0, script);
         let left = stop_leftover(&killed.folder.at("record"), NameCheck::MustMatch);
         assert!(matches!(left, Leftover::Stopped));
         killed.assert_gone();
@@ -584,10 +627,7 @@ fn python_0_3_1_stops_what_a_killed_hstack_left() {
         let folder = Folder::new();
         let hstack = hstack_that_runs(&folder, script).spawn().unwrap();
         let killed = Killed::after(hstack, folder);
-        if script == LATE_CHILD {
-            // While `ps` shows it as dead, 0.3.1 takes the whole group for gone.
-            assert!(dies(killed.group.0), "the leader ends by itself");
-        }
+        wait_for_its_end(killed.group.0, script);
         let reap = "import sys; from pathlib import Path; \
             from factory.drivers import reap_orphan_child; \
             print(reap_orphan_child(Path(sys.argv[1])))";

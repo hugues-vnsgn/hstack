@@ -11,11 +11,13 @@ pub mod briefs;
 
 mod close;
 mod doctor;
+mod github;
 mod holdout;
 mod locked;
 mod merge;
 mod override_verifier;
 mod publish;
+mod reconcile;
 mod resume;
 mod run;
 
@@ -34,6 +36,7 @@ use crate::forge::ForgeError;
 use crate::gates::GateError;
 use crate::git::GitError;
 use crate::os::fs::FsError;
+use crate::os::stop::Stopped;
 use crate::scratch::ScratchError;
 use crate::store::StoreError;
 use crate::types::TypesError;
@@ -68,6 +71,12 @@ pub enum EngineError {
     Value(#[from] TypesError),
     #[error("cannot find the home folder: {0}")]
     NoUserHome(#[from] std::io::Error),
+    #[error("{0}")]
+    Stopped(#[from] Stopped),
+}
+
+fn refused<T>(text: String) -> Result<T, EngineError> {
+    Err(EngineError::Refused(text))
 }
 
 /// Workers that stand in for those of the repo config, so that a test needs no `claude`.
@@ -83,13 +92,14 @@ pub struct Workers<'a> {
 mod tests {
     use super::*;
     use crate::os::process::ProcessError;
-    use crate::os::stop::{StopSignal, Stopped};
+    use crate::os::stop::StopSignal;
 
     #[test]
     fn a_stop_shows_through_every_error_that_can_hold_one() {
         let stopped = Stopped(StopSignal::Terminate);
         let process = || ProcessError::from(stopped);
-        let errors: [EngineError; 5] = [
+        let errors: [EngineError; 6] = [
+            stopped.into(),
             GitError::from(stopped).into(),
             GateError::from(process()).into(),
             GateError::from(GitError::from(stopped)).into(),

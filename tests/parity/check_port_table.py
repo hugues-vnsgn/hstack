@@ -3,10 +3,10 @@
     python3 tests/parity/check_port_table.py [--final]
 
 The last column names the Rust tests and the scenarios that hold the behavior of the row, with a
-comma between two. Each must exist. `--final` also asks that each row is done.
+comma between two. Each must exist. `--final` also asks that each row is done or dropped.
 
-This check runs none of them. Before the Python source goes, `--final` must hold, and all Rust
-tests and all scenarios must pass, the latter with the Rust program in `HSTACK_BIN`.
+This check runs none of them, but `check-all.sh` does so on macOS. Both must hold before the Python
+source goes.
 """
 
 import argparse
@@ -119,7 +119,7 @@ def problems(tests: Path, parity: Path, crates: Path, final: bool) -> list[str]:
         for name in done.split(", ") if done else []:
             if name not in exists:
                 found.append(f"{where}: no Rust test or scenario {name!r}")
-        if final and not done:
+        if final and not done and goes_to != "dropped":
             found.append(f"{where}: not done")
     wanted = Counter(python_tests(tests))
     found += [f"no row for {file} {test}" for file, test in sorted((wanted - held).elements())]

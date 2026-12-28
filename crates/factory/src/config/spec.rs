@@ -10,7 +10,7 @@ use super::{
 use crate::pystr::{lines_with_ends, repr, strip};
 use crate::types::{Argv, HstackHome, IssueUrl, RepoConfig, Slug, TypesError, WorkItemSpec};
 
-const SPEC_KEYS: &[&str] = &[
+pub const SPEC_KEYS: &[&str] = &[
     "id",
     "repo",
     "title",
