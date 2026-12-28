@@ -569,7 +569,7 @@ mod tests {
         let site = Site::new();
         let report = run_doctor(&site.home, Some(&widgets())).unwrap();
         let cage = crate::os::cage::check();
-        assert_eq!(by_name(&report, "sandbox_exec"), &cage);
+        assert_eq!(by_name(&report, &cage.name), &cage);
         if !crate::os::cage::IS_SUPPORTED {
             assert!(!cage.passed);
         }

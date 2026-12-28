@@ -133,7 +133,7 @@ fn doctor_command_exits_zero_when_healthy_and_one_when_failing() {
         assert!(out.contains("PASS  repo:widgets"), "{out}");
         assert!(out.contains("PASS  sqlite_ledger"), "{out}");
     } else {
-        assert!(out.contains("FAIL  sandbox_exec"), "{out}");
+        assert!(out.contains("FAIL  sandbox "), "{out}");
     }
 
     let no_repos = root.join("no-repos");
