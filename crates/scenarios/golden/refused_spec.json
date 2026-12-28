@@ -48,6 +48,7 @@
     "a base branch with a space": "hstack: <root>/specs/refused.md: base_branch must not start with '-' or contain whitespace or control characters, got 'a b'",
     "a command that Tier 1 does not run": "hstack: spec <root>/specs/refused.md lists allowed_failing_base_commands not in widgets tier1_commands: 'make all'",
     "a command that is no shell text": "hstack: <root>/specs/refused.md:6: unexpected text after the closing quote or list item",
+    "a command with a secret that Tier 1 does not run": "hstack: spec <root>/specs/refused.md lists allowed_failing_base_commands not in widgets tier1_commands: \"make '--token=[REDACTED]'\"",
     "a hidden set two times": "hstack: <root>/specs/refused.md: holdouts names a duplicate set",
     "a hidden set with a bad name": "hstack: <root>/specs/refused.md: holdouts must be a lowercase slug, got 'A'",
     "a key two times": "hstack: <root>/specs/refused.md:5: duplicate frontmatter key 'title'",

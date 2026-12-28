@@ -1126,6 +1126,26 @@
       "stdout": ""
     },
     {
+      "args": ["status","<run-2>"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": [
+        "run         <run-2>",
+        "state       VERIFIED",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-2:8>",
+        "head_sha    <commit-3>",
+        "fix rounds  0",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-3>",
+        "   2 verifier gemini-4-neon high done PASS at <commit-3>",
+        "pr draft    (missing)",
+        "next        hstack publish <run-2> --sha <commit-3>"
+      ]
+    },
+    {
       "args": ["publish","<run-2>","--sha","<commit-3>"],
       "exit": 1,
       "stderr": "hstack: no PR draft for run <run-2> at <home>/runs/<run-2>/pr-draft.json",

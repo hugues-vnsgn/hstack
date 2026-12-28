@@ -216,6 +216,20 @@
         "FAIL  sqlite_ledger                 ledger <home>/ledger.db: file is not a database",
         "doctor: FAIL"
       ]
+    },
+    {
+      "args": ["--home","/no/such/home","doctor"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "FAIL  repos                         no *.toml repo configs under /no/such/home/repos",
+        "PASS  claude                        2.1.400 (Claude Code)",
+        "PASS  agy                           agy 1.7.0",
+        "PASS  agy_quota:gemini-4-neon-high  ok",
+        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
+        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
+        "doctor: FAIL"
+      ]
     }
   ]
 }

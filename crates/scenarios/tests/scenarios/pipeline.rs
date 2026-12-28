@@ -1,6 +1,6 @@
 //! A run from its spec to `MERGED`, and what stops it on the way to the review.
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use factory_scenarios::{Scenario, Spec, World};
 use serde_json::json;
 
@@ -46,6 +46,14 @@ pub const ALL: &[Scenario] = &[
         play: allowed_red_base,
     },
     Scenario {
+        name: "base_checked_for_a_later_command",
+        play: base_checked_again,
+    },
+    Scenario {
+        name: "red_base_found_in_a_later_round",
+        play: base_red_later,
+    },
+    Scenario {
         name: "flaky_test",
         play: flaky_test,
     },
@@ -78,8 +86,14 @@ pub const ALL: &[Scenario] = &[
 fn verified_published_merged(world: &mut World) -> Result<()> {
     world.full_text = true;
     let run = world.run_to("VERIFIED")?;
+    let canary = world.root().join("hook-ran");
+    let hook = format!("#!/bin/sh\ntouch '{}'\n", canary.display());
+    world.write_program("home/.hstack/mirrors/widgets.git/hooks/pre-push", &hook)?;
     let run = world.then(0, "publish", &run, "PR_OPENED")?;
+    ensure!(!canary.exists(), "the push ran a hook of the mirror");
     world.then(0, "merge", &run, "MERGED")?;
+    world.expect(0, &["status"])?;
+    world.expect(0, &["status", &run.id])?;
     // The Python factory refuses a ledger whose schema has another text.
     let query = "SELECT type, name, tbl_name, sql, user_version, journal_mode FROM sqlite_schema, \
                  pragma_user_version, pragma_journal_mode ORDER BY name";
@@ -104,7 +118,7 @@ fn usual_base_branch(world: &mut World) -> Result<()> {
         ..Spec::default()
     };
     let run = world.run_spec_to(&spec, "VERIFIED")?;
-    anyhow::ensure!(
+    ensure!(
         run.base == release,
         "the run does not start from the release branch"
     );
@@ -114,6 +128,7 @@ fn usual_base_branch(world: &mut World) -> Result<()> {
 fn builder_fails(world: &mut World) -> Result<()> {
     for step in [
         json!({"edits": {}}),
+        json!({"edits": {"src/app.txt": "hello\n"}}),
         json!({"stdout": "Segmentation fault\n", "stderr": "core dumped\n", "exit": 139}),
         json!({"exit": 1, "result": {"is_error": true, "result": "The model stopped."}}),
     ] {
@@ -183,13 +198,57 @@ fn red_base(world: &mut World) -> Result<()> {
 }
 
 fn allowed_red_base(world: &mut World) -> Result<()> {
-    world.push_upstream("src/app.txt", "BROKEN on main\n")?;
+    let secret = "ghp_Heron0123456789abcdefABCDEF012345";
+    world.push_upstream("src/app.txt", &format!("BROKEN on main {secret}\n"))?;
+    world.claude(json!({"builder-1": {"edits": {"src/app.txt": "still BROKEN\n"}}}))?;
     let allows = |command| Spec::with(&format!("allowed_failing_base_commands: [{command}]"));
     let run = world.run_spec_to(&allows("widget check"), "VERIFIED")?;
     world.then(0, "publish", &run, "PR_OPENED")?;
-    world.run_spec_to(&allows("widget lint"), "BLOCKED_BASELINE")?;
+    // The whole base is checked, so the command after the allowed one is seen too.
+    world.push_upstream("src/app.txt", "BROKEN on main \n")?;
+    world.run_spec_to(&allows("widget check"), "BLOCKED_BASELINE")?;
+    world.push_upstream("src/app.txt", "hello\n")?;
+    world.claude(json!({}))?;
+    world.run_spec_to(&allows("widget check"), "VERIFIED")?;
     let unknown = world.write_spec(&allows("make all"))?;
     world.expect(1, &["run", &unknown])?;
+    Ok(())
+}
+
+fn app(text: &str) -> serde_json::Value {
+    json!({"edits": {"src/app.txt": text}})
+}
+
+/// The base runs the commands up to the last one that failed on the head, and only when that one
+/// comes after all that ran there before.
+fn base_checked_again(world: &mut World) -> Result<()> {
+    world.config["verification"]["tier1_commands"] = json!([
+        ["widget", "build"],
+        ["widget", "check-built"],
+        ["widget", "lint"]
+    ]);
+    world.config["budgets"]["max_fix_rounds"] = json!(4);
+    world.claude(json!({
+        "builder-1": app("BROKEN\n"),
+        "builder-2": app("hello there \n"),
+        "builder-3": app("BROKEN again\n"),
+        "builder-4": app("BROKEN again \n"),
+    }))?;
+    world.run_to("VERIFIED")?;
+    Ok(())
+}
+
+fn base_red_later(world: &mut World) -> Result<()> {
+    world.push_upstream("src/app.txt", "hello \n")?;
+    world.claude(json!({"builder-1": app("BROKEN\n"), "builder-2": app("hello there \n")}))?;
+    let run = world.run_to("BLOCKED_BASELINE")?;
+    // Killed after the red base was written down. Another builder would make the head green.
+    world.rewind(&run, "TIER1_CHECKING")?;
+    world.then(1, "resume", &run, "BLOCKED_BASELINE")?;
+    // The command that is red on the base is not the one that is red on the head.
+    world.push_upstream("src/app.txt", "BROKEN\n")?;
+    world.claude(json!({"builder-1": app("hello there \n")}))?;
+    world.run_to("BLOCKED_BASELINE")?;
     Ok(())
 }
 
@@ -206,21 +265,38 @@ fn format_commands(world: &mut World) -> Result<()> {
     world.config["verification"]["format_commands"] = json!([["widget", "format"]]);
     let edits = json!({"src/app.txt": "hello world  \n", "src/new.txt": "new\n"});
     world.claude(json!({"builder-1": {"edits": edits}}))?;
-    let run = world.run_to("VERIFIED")?;
+    // The hidden test passes only on the formatted text.
+    world.add_hidden_set("greets", "hello world\n", &[])?;
+    let run = world.run_spec_to(&Spec::with("holdouts: [greets]"), "VERIFIED")?;
     world.then(0, "publish", &run, "PR_OPENED")?;
+    // A fix round hears only of the red test and starts from the formatted commit.
+    let edits = json!({"src/app.txt": "hello BROKEN world  \n"});
+    world.claude(json!({"builder-1": {"edits": edits}, "builder-2": app("hello world  \n")}))?;
+    world.run_to("VERIFIED")?;
     Ok(())
 }
 
 fn format_faults(world: &mut World) -> Result<()> {
-    let edits = json!({"src/app.txt": "hello world  \n"});
+    let package = "{\"name\": \"widgets\", \"scripts\": {\"test\": \"widget check\"}, \
+                   \"version\": \"2.0.0\"}\n";
+    let edits = json!({"src/app.txt": "hello world  \n", "src/new.txt": "new\n"});
     world.claude(json!({"builder-1": {"edits": edits}}))?;
     world.config["verification"]["format_commands"] = json!([
-        ["widget", "format-also", "README.md"],
-        ["widget", "format-also", "src/made.txt"]
+        ["widget", "format-also", "config/settings.yml"],
+        ["widget", "format-also", "src/made.txt"],
+        ["widget", "format-link", "src/new.txt"]
     ]);
+    let run = world.run_to("VERIFIED")?;
+    world.expect(0, &["status", &run.id])?;
+
+    // What the formatter makes of a file must pass the Diff Gate too.
+    let edits = json!({"src/app.txt": "hello world\n", "package.json": package});
+    world.claude(json!({"builder-1": {"edits": edits}}))?;
+    world.config["verification"]["format_commands"] =
+        json!([["widget", "format-also", "package.json"]]);
     world.run_to("VERIFIED")?;
 
-    world.claude(json!({}))?;
+    world.claude(json!({"builder-1": app("hello world  \n")}))?;
     world.config["verification"]["format_commands"] = json!([["widget", "format-fails"]]);
     world.run_to("VERIFIED")?;
 

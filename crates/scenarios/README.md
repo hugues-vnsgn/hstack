@@ -17,7 +17,7 @@ commands, states, transitions, event kinds and pending actions the recorded answ
 | Variable | Meaning |
 |---|---|
 | `HSTACK_BIN` | The program to judge. It must be the program itself and not a wrapper, because scenarios kill it. |
-| `HSTACK_SCENARIO_JOBS` | How many scenarios run side by side. The default is 4. |
+| `HSTACK_SCENARIO_JOBS` | How many scenarios run side by side. The default is half of the cores. |
 | `HSTACK_KEEP=1` | Keep the folder of each scenario in the temporary folder. |
 | `HSTACK_BLESS=1` | Record new answers. Do this only with the Python factory, and read the diff. |
 
