@@ -12,8 +12,10 @@ use crate::forge::ForgeError;
 use crate::git::testing::git;
 use crate::os::stop::{self, StopSignal, Stopped};
 use crate::os::testing::{Signal, another_hstack, send, soon, write_program};
+use crate::store::NewAttempt;
 use crate::types::{
-    CommitId, EventKind, PendingAction, PullRequest, RunRecord, RunState, VerifierEnd,
+    AttemptRole, AttemptStatus, CommitId, DriverName, EffortLevel, EventKind, PendingAction,
+    PullRequest, RunRecord, RunState, VerifierEnd, WorkerConfig,
 };
 
 /// Ends the call with these words after GitHub did what it was asked, or before.
@@ -697,4 +699,46 @@ fn a_commit_with_a_private_path_in_its_message_is_never_pushed() {
     assert_eq!(rig.now(&run).pending_action, None);
     assert_eq!(rig.writes(&run), Vec::<String>::new());
     assert_eq!(rig.branches(), [format!("main {base}")]);
+}
+
+/// A command that is refused changes nothing, so it leaves that alone too.
+#[test]
+fn each_later_command_ends_the_attempt_that_a_killed_hstack_left() {
+    let Some(rig) = Rig::new() else { return };
+    let no_answer = Verifier::new().says(Review::of(VerifierEnd::TimedOut));
+    let run = rig.run(&Builder::new().edits(edit(&[GOOD])), &no_answer);
+    let (id, home, base) = (&run.run_id, &rig.home, &run.base_sha);
+    let worker = WorkerConfig::new(
+        AttemptRole::Verifier,
+        DriverName::Agy,
+        "gemini-4-neon",
+        EffortLevel::High,
+    );
+    let leave = || {
+        let attempt = NewAttempt {
+            run_id: id,
+            role: AttemptRole::Verifier,
+            worker: worker.as_ref().unwrap(),
+            head_sha: run.head_sha.as_ref(),
+            artifact_dir: &rig.root.join("left"),
+        };
+        rig.ledger().start_attempt(&attempt).unwrap();
+    };
+    let last = || rig.attempts(&run).pop().unwrap().status();
+    let reason = "I read it".parse().unwrap();
+    let does = |command: &str, commit: &CommitId| match command {
+        "override" => override_verifier(home, id, commit, &reason).map(drop),
+        "publish" => publish_verified_run(home, id, commit).map(drop),
+        _ => merge_verified_run(home, id, commit).map(drop),
+    };
+    for command in ["override", "publish", "merge"] {
+        leave();
+        does(command, base).unwrap_err();
+        assert_eq!(last(), AttemptStatus::Running, "{command}");
+        does(command, head(&run)).unwrap();
+        assert_eq!(last(), AttemptStatus::Failed, "{command}");
+    }
+    leave();
+    assert_eq!(rig.go_on(&run).unwrap().state, RunState::Merged);
+    assert_eq!(last(), AttemptStatus::Failed);
 }
