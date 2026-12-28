@@ -48,7 +48,7 @@ Also:
 | omp | `worker.py` with `harness: claude` | `worker.py` or `agy -p` | `worker.py` |
 | Orca bot chat, any host | `worker-start --agent claude` | `worker-start --agent antigravity` | None |
 
-- In an Orca pane, run every `worker.py` job with `--pane` [in a split](hosts/orca-pane-one-shot.md), and never `agy -p`.
+- In an Orca pane, `<provider>/<id>` gets [an omp terminal](hosts/orca-pane-omp.md). Run other `worker.py` jobs with `--pane` [in a split](hosts/orca-pane-one-shot.md), never `agy -p`.
 - Not yet seen: Codex rejecting a Claude ID or running `agy`.
 - When a step requires Claude, as Factory run's review does, take no other model. Outside Claude Code and Orca bot chats, start it with `worker.py` and `harness: claude`.
 - `python3 "<plugin>/adapters/worker.py" --help` explains jobs, states and exit codes. [Call Gemini through agy](hosts/antigravity.md#call-gemini-through-agy) lists the checks to run first.
@@ -56,7 +56,7 @@ Also:
 - **Commands.** One command outside the access and `allow` ends a run `denied`. List every command the job needs in `allow`, and say in the brief to run no other. [Gemini](hosts/antigravity.md#start-a-gemini-worker) needs exact wording. If you cannot list them, use an agent-tool worker.
 - **Rejected runs.** Before you discard a `denied` or `failed` run, read its `structured` and `text`. If `git status` shows that it changed files, start the next alternative in a fresh checkout of the same base.
 - Never retry around a denial or classifier block.
-- Start an interactive `agy` pane only when the owner asks. Its answer is never a verdict.
+- Start an interactive `agy` only when the owner asks, never for a verdict.
 
 ## Model defaults and role labels
 
