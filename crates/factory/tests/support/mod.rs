@@ -569,6 +569,37 @@ pub fn run_area_with(
     dispatch: &dyn Fn(&str, &Value) -> Result<Value, String>,
     is_wait: &dyn Fn(&str, &Outcome) -> Option<String>,
 ) -> (Report, MutexGuard<'static, ()>) {
+    run_area_with_skips(area, allowed_ids, overrides, &[], dispatch, is_wait)
+}
+
+pub fn run_area_with_skips(
+    area: &str,
+    allowed_ids: &[&str],
+    overrides: &[(&str, Value)],
+    skips: &[(&str, &str)],
+    dispatch: &dyn Fn(&str, &Value) -> Result<Value, String>,
+    is_wait: &dyn Fn(&str, &Outcome) -> Option<String>,
+) -> (Report, MutexGuard<'static, ()>) {
+    run_area_inner(area, allowed_ids, overrides, skips, dispatch, is_wait, true)
+}
+
+pub fn run_area_without_env(
+    area: &str,
+    dispatch: &dyn Fn(&str, &Value) -> Result<Value, String>,
+    is_wait: &dyn Fn(&str, &Outcome) -> Option<String>,
+) -> (Report, MutexGuard<'static, ()>) {
+    run_area_inner(area, &[], &[], &[], dispatch, is_wait, false)
+}
+
+fn run_area_inner(
+    area: &str,
+    allowed_ids: &[&str],
+    overrides: &[(&str, Value)],
+    skips: &[(&str, &str)],
+    dispatch: &dyn Fn(&str, &Value) -> Result<Value, String>,
+    is_wait: &dyn Fn(&str, &Outcome) -> Option<String>,
+    isolate_env: bool,
+) -> (Report, MutexGuard<'static, ()>) {
     let parity = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/parity");
     let cases_text =
         std::fs::read_to_string(parity.join(format!("cases/{area}.jsonl"))).expect("read cases");

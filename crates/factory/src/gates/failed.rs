@@ -12,6 +12,29 @@ use super::paths::suffix_match;
 
 const GRADLE_TEST_FAILURE: &str = "> There were failing tests.";
 
+static ANSI: LazyLock<Pattern> = LazyLock::new(|| Pattern::new(r"\x1b\[[0-9;?]*[A-Za-z]"));
+static TEST_AT: LazyLock<Pattern> = LazyLock::new(|| {
+    Pattern::new(&format!(
+        r"(?<![{WORD}])test at (?:file://)?([^{SPACE}]+?):\d+:\d+"
+    ))
+});
+static CROSS: LazyLock<Pattern> =
+    LazyLock::new(|| Pattern::new(&format!("\\x{{2716}}[{SPACE}]+([^{SPACE}]+)")));
+static FILE_URL: LazyLock<Pattern> =
+    LazyLock::new(|| Pattern::new(&format!(r"file://([^{SPACE}]+?):\d+:\d+")));
+static PYTEST_FAILED: LazyLock<Pattern> = LazyLock::new(|| {
+    Pattern::new(&format!(
+        r"(?m)^(?:FAILED|ERROR) ([^{SPACE}]+?\.py)(?:::|[{SPACE}]|$)"
+    ))
+});
+static TEST_NAME: LazyLock<Pattern> =
+    LazyLock::new(|| Pattern::new(r"(^|[._-])(test|spec)s?([._-]|$)"));
+static GRADLE_FAILURE: LazyLock<Pattern> = LazyLock::new(|| {
+    Pattern::new(&format!(
+        r"(?m)^\* What went wrong:\n(?:Execution failed for task '(:[{WORD}.:-]+)'(?: \(registered by [^)\n]*\))?\.\n)?(.*)$"
+    ))
+});
+
 fn strip_ansi(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut copy = 0;

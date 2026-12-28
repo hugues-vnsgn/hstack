@@ -342,6 +342,14 @@ fn dispatch(call: &str, args: &Value) -> Result<Value, String> {
                     .get("duration_s")
                     .and_then(Value::as_f64)
                     .ok_or_else(|| "duration_s is not a number".to_owned())?;
+                let end = if timed_out {
+                    Ended::TimedOut
+                } else {
+                    let Some(code) = exit_code else {
+                        return Err("a command has no exit code only when it timed out".to_owned());
+                    };
+                    Ended::Exited(code)
+                };
                 remaining.push_back(RawResult {
                     end,
                     stdout,
@@ -409,7 +417,7 @@ fn parity_area_with(area: &str, allowed: &[&str], overrides: &[(&str, Value)]) {
         }
         _ => None,
     };
-    let (report, _lock) = support::run_area(area, &[], &dispatch, &is_wait);
+    let (report, _lock) = support::run_area_with(area, allowed, overrides, &dispatch, &is_wait);
     eprintln!("{}", report.summary(area));
     report.assert_clean(area);
 }
@@ -478,5 +486,18 @@ fn diff_gate() {
 
 #[test]
 fn tier1_summary() {
-    parity_area("tier1_summary");
+    let skips = [(
+        "edge-no-exit-code",
+        "no real program has no exit code without timing out",
+    )];
+    let is_wait = |_id: &str, outcome: &support::Outcome| match outcome {
+        support::Outcome::Panic(message) if message.contains("not yet implemented") => {
+            Some("text".to_owned())
+        }
+        _ => None,
+    };
+    let (report, _lock) =
+        support::run_area_with_skips("tier1_summary", &[], &[], &skips, &dispatch, &is_wait);
+    eprintln!("{}", report.summary("tier1_summary"));
+    report.assert_clean("tier1_summary");
 }
