@@ -26,7 +26,6 @@ jobs:
       - name: Run every source check
         env:
           CARGO_BUILD_JOBS: '4'
-          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/hstack-factory-venv
         run: ./scripts/check-all.sh
 
   # The job above has no cage, so it skips the scenarios and the tests of the cage.
@@ -35,13 +34,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      # The Rust tests compare with the Python factory, which they start through uv.
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.14'
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: '0.13.9'
       - name: Install Rust
         run: |
           rustup toolchain install 1.100.0 --profile minimal

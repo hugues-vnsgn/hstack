@@ -2,10 +2,9 @@
 
 hStack ships two parts from this repository, in one release, `v*`. `crates/factory` is the
 AI Software Factory Control Plane, the Rust program `hstack`, and `crates/scenarios` judges
-it from outside. `plugin/` holds the hStack skills. `tests/` covers the skills, the scripts
-and the old Python factory. That one is in `factory/`, takes no changes, and goes away in the
-next pull request. Branch `legacy/0.5` is frozen history and takes no new commits. This file
-holds only what the checks cannot enforce.
+it from outside. `plugin/` holds the hStack skills. `tests/` covers the skills and the scripts,
+and `tests/parity` holds answers that the old Python factory gave. Branch `legacy/0.5` is
+frozen history and takes no new commits. This file holds only what the checks cannot enforce.
 
 ## Checks
 
@@ -37,8 +36,8 @@ On a mismatch or refusal, stop and tell the owner.
 
 Pushing, opening a PR, merging and releasing each need the owner's go-ahead for the
 current task. An operator's autopilot grant is that go-ahead for the run's PRs, within
-the playbook's gates. A merge of a PR that touches `crates/`, `factory/`, `tests/`,
-`.github/` or `plugin/` needs the owner's go-ahead for that task. For such a merge, an
+the playbook's gates. A merge of a PR that touches `crates/`, `tests/`, `.github/` or
+`plugin/` needs the owner's go-ahead for that task. For such a merge, an
 autopilot grant counts only for the task it names, and a grant for a whole run does not
 cover it.
 

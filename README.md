@@ -5,7 +5,7 @@ hStack ships two parts from this repository, in one release.
 - **The skills.** `plugin/` holds 67 skills and two agents for Claude Code, Codex, Cursor, Google Antigravity and omp. The `hugues-mode` skill matches each coding task to a playbook, such as Bug fix or Feature, and ends the task in evidence you can check.
 - **The factory.** `crates/factory/` is a Rust program, the `hstack` command. It turns a Markdown work item spec into a verified, human-approved pull request and squash merge.
 
-Since 0.11.0, both parts have the same version and the tag `v<version>`. Up to 0.3.1, the factory was a Python program with tags of its own, `factory-v<version>`. Its source in `factory/` takes no more changes and will be deleted.
+Since 0.11.0, both parts have the same version and the tag `v<version>`. Up to 0.3.1, the factory was a Python program with tags of its own, `factory-v<version>`. Its source is at the tag `factory-v0.3.1`.
 
 The Factory run playbook in `hugues-mode` joins the two parts. With it, a coding agent drives one factory work item from spec to merge, and the owner approves each write, publish and merge.
 
@@ -210,7 +210,7 @@ See [docs/FACTORY.md](docs/FACTORY.md) for the full operator guide.
 ./scripts/check-all.sh
 ```
 
-`check-all.sh` needs `uv` and Rust 1.100 or newer. For the Rust program in `crates/` it runs `scripts/check_os_rule.py`, `cargo fmt`, `cargo clippy` and `cargo test`. On macOS the last one also runs the 104 [scenarios](crates/scenarios/README.md) against the program. For the skills, the scripts and the old Python factory it runs `scripts/check_whitespace.py`, `ruff check factory tests`, `mypy --strict factory tests`, and `pytest tests` on up to six cores at once, using an external `UV_PROJECT_ENVIRONMENT`.
+`check-all.sh` needs `uv` and Rust 1.100 or newer. For the Rust program in `crates/` it runs `scripts/check_os_rule.py`, `cargo fmt`, `cargo clippy` and `cargo test`. On macOS the last one also runs the 104 [scenarios](crates/scenarios/README.md) against the program. For the skills and the scripts it runs `scripts/check_whitespace.py`, `ruff check tests`, `mypy --strict tests`, and `pytest tests` on up to six cores at once.
 
 ## License
 
