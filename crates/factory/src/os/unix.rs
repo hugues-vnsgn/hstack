@@ -140,8 +140,14 @@ impl Child for Session {
         let collect = || {
             let _ = self.child.try_wait();
         };
-        if kill_group(leader, collect).is_err() {
-            let _ = self.child.kill();
+        match kill_group(leader, KILL_LIMIT, collect) {
+            Err(error) if error.kind() == io::ErrorKind::TimedOut => {
+                log::warn!("process group {}: {error}", self.child.id());
+            }
+            Err(_) => {
+                let _ = self.child.kill();
+            }
+            Ok(()) => {}
         }
         let _ = self.wait(KILL_LIMIT);
     }
@@ -153,21 +159,22 @@ impl Drop for Session {
     }
 }
 
-/// Kills a process group, and fails if nothing of it runs.
+/// Kills a process group, and fails if nothing of it runs or if some of it still runs at the limit.
 ///
 /// macOS can miss a process that the group starts at that moment, so this sends the signal until
 /// none is left. On Linux a dead leader counts as running until `collect` takes its exit code.
-fn kill_group(leader: Pid, mut collect: impl FnMut()) -> io::Result<()> {
+fn kill_group(leader: Pid, limit: Duration, mut collect: impl FnMut()) -> io::Result<()> {
     kill_process_group(leader, Signal::KILL)?;
     let started = Instant::now();
-    while started.elapsed() < KILL_LIMIT {
+    while started.elapsed() < limit {
         thread::sleep(Duration::from_millis(5));
         collect();
         if kill_process_group(leader, Signal::KILL).is_err() {
-            break;
+            return Ok(());
         }
     }
-    Ok(())
+    let complaint = "it still runs after it was killed";
+    Err(io::Error::new(io::ErrorKind::TimedOut, complaint))
 }
 
 /// The number of a process as the system takes it. `None` if no process can have it.
@@ -307,7 +314,7 @@ impl System for Unix {
 
     fn stop_group(leader: u32) -> io::Result<()> {
         let leader = group_id(leader).ok_or(io::ErrorKind::InvalidInput)?;
-        match kill_group(leader, || ()) {
+        match kill_group(leader, KILL_LIMIT, || ()) {
             // It has ended by itself in the meantime.
             Err(error) if error.raw_os_error() == Some(libc::ESRCH) => Ok(()),
             stopped => stopped,
@@ -470,6 +477,19 @@ mod tests {
             assert_eq!(group_id(number), None);
         }
         assert_eq!(group_id(2), Pid::from_raw(2));
+    }
+
+    #[test]
+    fn a_group_that_outlives_the_limit_is_not_called_stopped() {
+        let mut child = process::Command::new("/bin/sleep")
+            .arg("60")
+            .process_group(0)
+            .spawn()
+            .unwrap();
+        // Without any time left, nobody has seen it end.
+        let error = kill_group(Pid::from_child(&child), Duration::ZERO, || ()).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+        assert_eq!(child.wait().unwrap().signal(), Some(libc::SIGKILL));
     }
 
     #[test]
