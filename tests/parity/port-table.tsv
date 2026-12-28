@@ -715,7 +715,7 @@ test_store.py	test_run_round_trips_every_field	ledger	rust:store::ledger		store:
 test_store.py	test_attempt_ids_are_monotonic_per_run	ledger	rust:store::ledger		store::ledger::tests::attempts_count_from_one_in_each_run
 test_store.py	test_attempt_for_a_missing_run_is_refused	ledger	rust:store::ledger		store::ledger::tests::a_call_on_a_missing_run_says_so_and_makes_no_file
 test_store.py	test_events_log_in_order_with_detail	ledger	rust:store::ledger		store::ledger::tests::events_keep_their_order_and_what_they_say
-test_store.py	test_event_detail_must_be_json	ledger	rust:store::ledger		
+test_store.py	test_event_detail_must_be_json	ledger	dropped	a Detail is always JSON, so no caller can hand over anything else	
 test_store.py	test_pr_draft_round_trips	ledger	rust:store::ledger		store::ledger::tests::a_pr_draft_is_the_file_of_0_3_1
 test_store.py	test_pr_draft_rejects_bad_title_or_body	ledger	rust:store::ledger		store::ledger::tests::a_pr_draft_is_the_file_of_0_3_1
 test_store.py	test_pr_draft_needs_an_existing_run	ledger	rust:store::ledger		store::ledger::tests::a_call_on_a_missing_run_says_so_and_makes_no_file
@@ -746,7 +746,7 @@ test_store.py	test_a_status_file_from_before_the_opt_in_reads_as_not_opted_in	ol
 test_store.py	test_run_vendors_cannot_change_under_its_attempts	ledger	rust:store::ledger		store::ledger::tests::sqlite_itself_refuses_a_bad_row_and_a_bad_change
 test_store.py	test_a_started_attempt_survives_a_crash_and_finishes_once	ledger	rust:store::ledger		store::ledger::tests::an_attempt_ends_once
 test_store.py	test_start_attempt_records_a_running_attempt_with_no_outcome	ledger	rust:store::ledger		store::ledger::tests::attempts_count_from_one_in_each_run
-test_store.py	test_start_attempt_refuses_an_attempt_that_already_has_an_outcome	ledger	rust:store::ledger		
+test_store.py	test_start_attempt_refuses_an_attempt_that_already_has_an_outcome	ledger	dropped	a NewAttempt has no outcome, so no caller can hand one over	
 test_store.py	test_a_refused_finish_leaves_the_attempt_running	ledger	rust:store::ledger		store::ledger::tests::a_refused_end_leaves_the_attempt_running
 test_store.py	test_finish_attempt_needs_a_known_attempt	ledger	rust:store::ledger		store::ledger::tests::a_refused_end_leaves_the_attempt_running
 test_store.py	test_has_passing_verdict_needs_a_done_pass_on_that_head	ledger	rust:store::ledger		store::ledger::tests::only_a_pass_on_the_very_commit_counts
