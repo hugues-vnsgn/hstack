@@ -21,6 +21,8 @@ pub(super) trait System {
     const NULL_DEVICE: &'static str;
     /// The character between two folders of a `PATH`.
     const PATH_SEPARATOR: char;
+    /// Where every user may make temporary files, the best one first.
+    const SHARED_TEMPORARY: &'static [&'static str];
 
     /// The system's own folders with programs.
     fn tool_folders(tools: SystemTools) -> &'static [&'static str];

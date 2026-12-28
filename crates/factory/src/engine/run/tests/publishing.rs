@@ -5,11 +5,13 @@ use std::env;
 
 use serde_json::{Value, json};
 
+use crate::engine::github::PendingWrite;
 use crate::engine::run::tests::rig::{GOOD, PR_URL, Rig, TOKEN};
 use crate::engine::run::tests::workers::{Builder, Review, Verifier, edit};
 use crate::engine::{EngineError, merge_verified_run, override_verifier, publish_verified_run};
 use crate::forge::ForgeError;
 use crate::git::testing::git;
+use crate::os::fs::FsError;
 use crate::os::stop::{self, StopSignal, Stopped};
 use crate::os::testing::{Signal, another_hstack, send, soon, write_program};
 use crate::store::NewAttempt;
@@ -442,6 +444,43 @@ fn a_write_without_an_answer_is_pending_until_a_resume_has_asked() {
         assert_eq!(rig.writes(&run), then, "{action} {is_done}");
         assert_eq!(resumed, rig.now(&run));
     }
+}
+
+/// The owner can point their checkout elsewhere in the meantime. The run was checked against the
+/// repository that the mirror comes from, so its write belongs there.
+#[test]
+fn a_resume_asks_the_repository_that_the_write_went_to() {
+    let Some(rig) = Rig::new() else { return };
+    let run = rig.verified();
+    rig.begin(&run, PendingAction::Push);
+    let other = "https://github.com/acme/other.git";
+    let owner = rig.root.join("owner");
+    git(&owner, &["remote", "set-url", "origin", other]);
+    assert_eq!(rig.go_on(&run).unwrap().state, RunState::PrOpened);
+    let calls = rig.calls(&run.run_id);
+    assert!(calls.iter().any(|call| call.what == "gh pr create"));
+    for call in calls {
+        assert!(call.said.contains("acme/widgets"), "{}", call.said);
+    }
+}
+
+/// GitHub may have done it before the system refused the file, so only a resume can tell.
+#[test]
+fn a_file_that_fails_in_a_write_leaves_it_pending() {
+    let Some(rig) = Rig::new() else { return };
+    let run = rig.verified();
+    let ledger = rig.ledger();
+    let action = PendingAction::PrCreate;
+    let write = PendingWrite::begin(&ledger, &run, head(&run), action, json!({})).unwrap();
+    let before = rig.events(&run);
+    let refused = || std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+    let error = write.attempt(|| Err::<(), _>(FsError::new("/x", refused()).into()));
+    assert!(matches!(
+        error,
+        Err(EngineError::Forge(ForgeError::File(_)))
+    ));
+    assert_eq!(rig.now(&run).pending_action, Some(action));
+    assert_eq!(rig.events(&run), before);
 }
 
 /// An hStack that publishes or merges the run of the test below until that stops it.

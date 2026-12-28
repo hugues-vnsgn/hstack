@@ -621,3 +621,22 @@ fn a_folder_that_cannot_be_read_has_no_state() {
     set_mode(&root.join("empty"), 0o700);
     assert!(FolderState::of(&root).is_ok());
 }
+
+#[test]
+fn a_temporary_folder_is_the_first_one_that_takes_a_file() {
+    let folder = tempdir().unwrap();
+    let at = |name: &str| folder.path().join(name);
+    for name in ["closed", "good", "later"] {
+        fs::create_dir(at(name)).unwrap();
+    }
+    fs::write(at("a file"), "").unwrap();
+    set_mode(&at("closed"), 0o500);
+    let all = ["gone", "a file", "closed", "good", "later"].map(at);
+    assert_eq!(
+        first_that_takes_a_file(all.clone().into_iter()),
+        Some(at("good"))
+    );
+    let bad = all.into_iter().take(3);
+    assert_eq!(first_that_takes_a_file(bad), None);
+    assert_eq!(names_in(&at("good")), Vec::<String>::new());
+}

@@ -278,6 +278,7 @@ fn is_ignored(signal: i32) -> io::Result<bool> {
 impl System for Unix {
     const NULL_DEVICE: &'static str = "/dev/null";
     const PATH_SEPARATOR: char = ':';
+    const SHARED_TEMPORARY: &'static [&'static str] = &["/tmp", "/var/tmp", "/usr/tmp"];
 
     fn tool_folders(tools: SystemTools) -> &'static [&'static str] {
         match tools {

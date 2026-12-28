@@ -25,7 +25,13 @@ mod status;
 
 /// hStack Control Plane.
 #[derive(Debug, Parser)]
-#[command(name = "hstack", version, infer_long_args = true)]
+// The last one of a repeated option counts, as in 0.3.1.
+#[command(
+    name = "hstack",
+    version,
+    infer_long_args = true,
+    args_override_self = true
+)]
 struct Args {
     /// hStack home directory (default: $HSTACK_HOME or ~/.hstack)
     #[arg(long, global = true)]

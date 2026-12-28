@@ -110,6 +110,34 @@ fn invalid_arguments_exit_two() {
     }
 }
 
+/// The command then fails for a run that is not there, in the home that was named last.
+#[test]
+fn the_last_one_of_a_repeated_option_counts() {
+    let folder = tempfile::tempdir().unwrap();
+    let at = |name: &str| folder.path().join(name).to_str().unwrap().to_owned();
+    let (first, second, last) = (at("first"), at("second"), at("last"));
+    let (one, two) = ("a".repeat(40), "b".repeat(40));
+    for words in [
+        &["merge", "run1", "--sha", &one, "--sha", &two][..],
+        &["close", "run1", "--reason", "one", "--reason", "two"],
+    ] {
+        let homes = ["--home", &second, "--home", &last];
+        let args = [&["--home", &first], words, &homes].concat();
+        let done = run(folder.path(), &args);
+        let said = String::from_utf8(done.stderr).unwrap();
+        assert_eq!(done.status.code(), Some(1), "{said}");
+        assert!(said.contains("run1"), "{said}");
+        assert!(
+            !said.contains("first") && !said.contains("second"),
+            "{said}"
+        );
+    }
+    let args = ["status", "--home", &first, "--home", &last];
+    let done = run(folder.path(), &args);
+    let said = String::from_utf8(done.stdout).unwrap();
+    assert!(said.contains(&last), "{said}");
+}
+
 #[test]
 fn help_exits_zero() {
     let folder = tempfile::tempdir().unwrap();

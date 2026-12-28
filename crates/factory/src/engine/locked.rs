@@ -114,11 +114,15 @@ fn warn_of(leftover: Leftover, run_id: &RunId, what: &str) {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::{Duration, Instant};
+    use std::{fs, thread};
 
+    use serde_json::json;
     use tempfile::TempDir;
 
     use super::*;
+    use crate::engine::github::PendingWrite;
     use crate::scratch::Prefix;
     use crate::store::NewAttempt;
     use crate::types::{
@@ -183,6 +187,45 @@ mod tests {
         assert!(LockedRun::open(&home, &"other".parse().unwrap()).is_err());
     }
 
+    /// Another hStack can change the run between the two looks at the ledger. That moment is short, so
+    /// one thread changes the run again and again while this one opens it.
+    #[test]
+    fn a_command_works_on_the_run_as_the_last_hstack_left_it() {
+        let (_folder, home, run_id) = ledger_with_run(RunState::Verified);
+        let change = || {
+            let Ok(LockedRun { ledger, run, .. }) = &LockedRun::open(&home, &run_id) else {
+                return;
+            };
+            let (head, action) = (run.head_sha.as_ref().unwrap(), PendingAction::Push);
+            if ledger.run(&run_id).unwrap().pending_action.is_none() {
+                PendingWrite::begin(ledger, run, head, action, json!({})).unwrap();
+            } else {
+                let write = PendingWrite::left_open(ledger, run, head, action);
+                write.failed(json!({})).unwrap();
+            }
+        };
+        let is_over = AtomicBool::new(false);
+        let (looks, stale) = thread::scope(|scope| {
+            scope.spawn(|| {
+                while !is_over.load(Ordering::Relaxed) {
+                    change();
+                }
+            });
+            let (mut looks, mut stale) = (0, 0);
+            let started = Instant::now();
+            while started.elapsed() < Duration::from_secs(2) {
+                if let Ok(locked) = LockedRun::open(&home, &run_id) {
+                    looks += 1;
+                    stale += u32::from(locked.run != locked.ledger.run(&run_id).unwrap());
+                }
+            }
+            is_over.store(true, Ordering::Relaxed);
+            (looks, stale)
+        });
+        assert!(looks > 0);
+        assert_eq!(stale, 0, "of {looks}");
+    }
+
     /// The next hStack of the repo clears what the record of the run names. So a folder that is
     /// still there once the repo is free could be gone in the middle of its work.
     #[test]
@@ -197,12 +240,12 @@ mod tests {
         for number in 0..2000 {
             fs::write(path.join(number.to_string()), "").unwrap();
         }
-        let waits = std::thread::spawn(move || {
+        let waits = thread::spawn(move || {
             while RepoLock::acquire(&home, &repo_id).is_err() {}
             path.exists()
         });
         // The other thread must be there first, or it finds the lock free and learns nothing.
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        thread::sleep(Duration::from_millis(50));
         drop(locked);
         assert!(
             !waits.join().unwrap(),

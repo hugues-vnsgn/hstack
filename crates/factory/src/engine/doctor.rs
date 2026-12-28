@@ -10,9 +10,7 @@ use crate::pystr::{lines, repr, strip};
 use crate::scratch::Scratch;
 use crate::store::Ledger;
 use crate::text::redact::redact_secrets;
-use crate::types::{
-    DoctorCheck, DoctorReport, DriverName, Ended, HstackHome, RepoConfig, Slug, WorkerConfig,
-};
+use crate::types::{DoctorCheck, DoctorReport, DriverName, Ended, HstackHome, RepoConfig, Slug};
 
 const DEFAULT_VERIFIER_MODEL: &str = "gemini-4-neon-high";
 const VERSION_TIMEOUT: Duration = Duration::from_secs(15);
@@ -27,112 +25,10 @@ const VERSION_TIMEOUT: Duration = Duration::from_secs(15);
 ///
 /// If hStack must end, and if there is no temporary folder to start a tool in.
 pub fn run_doctor(home: &HstackHome, repo_id: Option<&Slug>) -> Result<DoctorReport, EngineError> {
-    let (mut checks, configs) = check_repos(home, repo_id)?;
-    let mut toolchain_dirs: Vec<PathBuf> = Vec::new();
-    for config in &configs {
-        if !toolchain_dirs.contains(&config.toolchain_path) {
-            toolchain_dirs.push(config.toolchain_path.clone());
-        }
-    }
-    let mut raw_agy_models: Vec<String> = Vec::new();
-    let (need_claude, need_agy) = if configs.is_empty() {
-        raw_agy_models.push(DEFAULT_VERIFIER_MODEL.to_owned());
-        (true, true)
-    } else {
-        let (mut claude, mut agy) = (false, false);
-        for config in &configs {
-            for (role, worker) in [
-                ("builder", config.drivers.builder()),
-                ("verifier", config.drivers.verifier()),
-            ] {
-                match worker.driver() {
-                    DriverName::Claude => claude = true,
-                    DriverName::Agy => {
-                        agy = true;
-                        add_agy_model(&mut checks, &mut raw_agy_models, config, role, worker);
-                    }
-                }
-            }
-        }
-        (claude, agy)
-    };
-    let mut agy_models: Vec<String> = Vec::new();
-    for model in raw_agy_models {
-        if !agy_models.contains(&model) {
-            agy_models.push(model);
-        }
-    }
-    {
-        let scratch = Scratch::unrecorded();
-        let folder = scratch.temp_folder("hstack-doctor-")?;
-        let scratch_dir = folder.path();
-        let first: Vec<&Path> = toolchain_dirs.iter().map(PathBuf::as_path).collect();
-        let user_home = crate::os::user::home()?;
-        let env = worker_env(scratch_dir, &first, &user_home)?;
-        if need_claude {
-            let (check, _) = check_cli_version("claude", "claude", &env, scratch_dir)?;
-            checks.push(check);
-        }
-        let mut agy_resolved: Option<PathBuf> = None;
-        if need_agy {
-            let (check, resolved) = check_cli_version("agy", "agy", &env, scratch_dir)?;
-            checks.push(check);
-            agy_resolved = resolved;
-        }
-        for model_id in &agy_models {
-            let check = match &agy_resolved {
-                None => DoctorCheck {
-                    name: format!("agy_quota:{model_id}"),
-                    passed: false,
-                    detail: "agy not found on PATH".to_owned(),
-                },
-                Some(agy) => {
-                    let quota = check_agy_quota(model_id, agy, &env, scratch_dir)?;
-                    let (passed, detail) = match quota {
-                        AgyQuota::Left => (true, "ok".to_owned()),
-                        AgyQuota::Exhausted(text) | AgyQuota::Unreadable(text) => {
-                            let detail = if text.is_empty() {
-                                "ok".to_owned()
-                            } else {
-                                text
-                            };
-                            (false, detail)
-                        }
-                    };
-                    DoctorCheck {
-                        name: format!("agy_quota:{model_id}"),
-                        passed,
-                        detail,
-                    }
-                }
-            };
-            checks.push(check);
-        }
-    }
-    let mut seen_accounts: Vec<(String, PathBuf)> = Vec::new();
-    for config in &configs {
-        if !seen_accounts
-            .iter()
-            .any(|(account, _)| account == &config.forge_account)
-        {
-            seen_accounts.push((config.forge_account.clone(), config.toolchain_path.clone()));
-        }
-    }
-    for (account, toolchain) in seen_accounts {
-        match crate::forge::read_token(&account, &toolchain) {
-            Ok(_) => checks.push(DoctorCheck {
-                name: format!("forge:{account}"),
-                passed: true,
-                detail: "token readable".to_owned(),
-            }),
-            Err(ForgeError::Stopped(stopped)) => return Err(stopped.into()),
-            Err(error) => checks.push(DoctorCheck {
-                name: format!("forge:{account}"),
-                passed: false,
-                detail: redact_secrets(&error.to_string()),
-            }),
-        }
-    }
+    let (mut checks, configs) = check_repos(home, repo_id);
+    let workers = Workers::of(&configs, &mut checks);
+    check_workers(&workers, &configs, &mut checks)?;
+    check_accounts(&configs, &mut checks)?;
     checks.push(crate::os::cage::check());
     checks.push(check_ledger(home));
     for check in &mut checks {
@@ -141,195 +37,232 @@ pub fn run_doctor(home: &HstackHome, repo_id: Option<&Slug>) -> Result<DoctorRep
     Ok(DoctorReport { checks })
 }
 
-fn add_agy_model(
-    checks: &mut Vec<DoctorCheck>,
-    models: &mut Vec<String>,
-    config: &RepoConfig,
-    role: &str,
-    worker: &WorkerConfig,
-) {
-    match agy_model_id(worker.model(), worker.effort()) {
-        Ok(model_id) => models.push(model_id),
-        Err(error) => checks.push(DoctorCheck {
-            name: format!("agy_model:{}:{role}", config.repo_id),
-            passed: false,
-            detail: redact_secrets(&error.to_string()),
-        }),
+/// The tools that the configs name, and the models that `agy` has to have quota for.
+struct Workers {
+    claude: bool,
+    agy: bool,
+    agy_models: Vec<String>,
+}
+
+impl Workers {
+    /// A model that `agy` cannot have is a failed check.
+    fn of(configs: &[RepoConfig], checks: &mut Vec<DoctorCheck>) -> Self {
+        if configs.is_empty() {
+            return Self {
+                claude: true,
+                agy: true,
+                agy_models: vec![DEFAULT_VERIFIER_MODEL.to_owned()],
+            };
+        }
+        let mut found = Self {
+            claude: false,
+            agy: false,
+            agy_models: Vec::new(),
+        };
+        for config in configs {
+            for (role, worker) in [
+                ("builder", config.drivers.builder()),
+                ("verifier", config.drivers.verifier()),
+            ] {
+                if worker.driver() == DriverName::Claude {
+                    found.claude = true;
+                    continue;
+                }
+                found.agy = true;
+                match agy_model_id(worker.model(), worker.effort()) {
+                    Ok(model) if found.agy_models.contains(&model) => {}
+                    Ok(model) => found.agy_models.push(model),
+                    Err(error) => checks.push(DoctorCheck::fail(
+                        format!("agy_model:{}:{role}", config.repo_id),
+                        error.to_string(),
+                    )),
+                }
+            }
+        }
+        found
     }
 }
 
-fn check_repos(
-    home: &HstackHome,
-    repo_id: Option<&Slug>,
-) -> Result<(Vec<DoctorCheck>, Vec<RepoConfig>), EngineError> {
+fn check_repos(home: &HstackHome, repo_id: Option<&Slug>) -> (Vec<DoctorCheck>, Vec<RepoConfig>) {
+    let names = match repo_id {
+        Some(repo_id) => vec![repo_id.to_string()],
+        None => config_names(home),
+    };
     let mut checks = Vec::new();
     let mut configs = Vec::new();
-    if let Some(repo_id) = repo_id {
-        match resolve_repo_config(repo_id, home) {
-            Err(error) => checks.push(config_failed(repo_id.as_str(), &error)),
-            Ok(config) => judge_config(&mut checks, &mut configs, config),
-        }
-        return Ok((checks, configs));
+    if names.is_empty() {
+        let folder = home.repo_configs();
+        checks.push(DoctorCheck::fail(
+            "repos",
+            format!("no *.toml repo configs under {}", folder.display()),
+        ));
     }
-    let repos_dir = home.repo_configs();
-    // A folder that cannot be read counts as one without configs, which is a failed check.
-    let mut paths: Vec<PathBuf> = std::fs::read_dir(&repos_dir)
+    for name in names {
+        let check = format!("repo:{name}");
+        match load_named_repo(&name, home) {
+            Err(error) => checks.push(DoctorCheck::fail(check, error.to_string())),
+            Ok(config) if config.toolchain_path.to_string_lossy().contains(':') => {
+                let folder = config.toolchain_path.display();
+                let detail = format!("toolchain_path {folder} must not contain ':'");
+                checks.push(DoctorCheck::fail(check, detail));
+            }
+            Ok(config) => {
+                checks.push(DoctorCheck::pass(check, config.repo_path.to_string_lossy()));
+                configs.push(config);
+            }
+        }
+    }
+    (checks, configs)
+}
+
+/// The names of the config files without their ending. A folder that cannot be read has none.
+fn config_names(home: &HstackHome) -> Vec<String> {
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(home.repo_configs())
         .into_iter()
         .flatten()
         .filter_map(|entry| Some(entry.ok()?.path()))
         .filter(|path| path.to_string_lossy().ends_with(".toml"))
         .collect();
     paths.sort();
-    if paths.is_empty() {
-        checks.push(DoctorCheck {
-            name: "repos".to_owned(),
-            passed: false,
-            detail: format!("no *.toml repo configs under {}", repos_dir.display()),
-        });
-        return Ok((checks, configs));
-    }
-    for path in paths {
-        let stem = path
-            .file_stem()
-            .map(|stem| stem.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        match load_named_repo(&stem, home) {
-            Err(error) => checks.push(config_failed(&stem, &error)),
-            Ok(config) => judge_config(&mut checks, &mut configs, config),
+    let stem = |path: &PathBuf| Some(path.file_stem()?.to_string_lossy().into_owned());
+    paths
+        .iter()
+        .map(|path| stem(path).unwrap_or_default())
+        .collect()
+}
+
+fn load_named_repo(name: &str, home: &HstackHome) -> Result<RepoConfig, ConfigError> {
+    let repo_id: Slug = name
+        .parse()
+        .map_err(|_| ConfigError::RepoId(name.to_owned()))?;
+    resolve_repo_config(&repo_id, home)
+}
+
+/// Starts each tool with `--version`, and asks `agy` what is left for each model.
+fn check_workers(
+    workers: &Workers,
+    configs: &[RepoConfig],
+    checks: &mut Vec<DoctorCheck>,
+) -> Result<(), EngineError> {
+    let mut toolchains: Vec<&Path> = Vec::new();
+    for config in configs {
+        if !toolchains.contains(&config.toolchain_path.as_path()) {
+            toolchains.push(&config.toolchain_path);
         }
     }
-    Ok((checks, configs))
-}
-
-fn load_named_repo(stem: &str, home: &HstackHome) -> Result<RepoConfig, ConfigError> {
-    let slug: Slug = stem
-        .parse()
-        .map_err(|_| ConfigError::RepoId(stem.to_owned()))?;
-    resolve_repo_config(&slug, home)
-}
-
-fn config_failed(name: &str, error: &ConfigError) -> DoctorCheck {
-    DoctorCheck {
-        name: format!("repo:{name}"),
-        passed: false,
-        detail: redact_secrets(&error.to_string()),
+    let scratch = Scratch::unrecorded();
+    let folder = scratch.temp_folder("hstack-doctor-")?;
+    let env = worker_env(folder.path(), &toolchains, &crate::os::user::home()?)?;
+    if workers.claude {
+        let program = find_program("claude", &env);
+        checks.push(check_version(
+            "claude",
+            program.as_deref(),
+            &env,
+            folder.path(),
+        )?);
     }
-}
-
-fn judge_config(checks: &mut Vec<DoctorCheck>, configs: &mut Vec<RepoConfig>, config: RepoConfig) {
-    if config.toolchain_path.to_string_lossy().contains(':') {
-        checks.push(DoctorCheck {
-            name: format!("repo:{}", config.repo_id),
-            passed: false,
-            detail: format!(
-                "toolchain_path {} must not contain ':'",
-                config.toolchain_path.display()
-            ),
-        });
-    } else {
-        checks.push(DoctorCheck {
-            name: format!("repo:{}", config.repo_id),
-            passed: true,
-            detail: config.repo_path.to_string_lossy().into_owned(),
-        });
-        configs.push(config);
+    if !workers.agy {
+        return Ok(());
     }
+    let agy = find_program("agy", &env);
+    checks.push(check_version("agy", agy.as_deref(), &env, folder.path())?);
+    for model in &workers.agy_models {
+        let name = format!("agy_quota:{model}");
+        let Some(agy) = &agy else {
+            checks.push(DoctorCheck::fail(name, "agy not found on PATH"));
+            continue;
+        };
+        checks.push(match check_agy_quota(model, agy, &env, folder.path())? {
+            AgyQuota::Left => DoctorCheck::pass(name, "ok"),
+            AgyQuota::Exhausted(why) | AgyQuota::Unreadable(why) => {
+                let why = if why.is_empty() { "ok" } else { &why };
+                DoctorCheck::fail(name, why)
+            }
+        });
+    }
+    Ok(())
 }
 
-fn check_cli_version(
+fn check_version(
     name: &str,
-    binary: &str,
+    program: Option<&Path>,
     env: &Env,
     cwd: &Path,
-) -> Result<(DoctorCheck, Option<PathBuf>), EngineError> {
-    let Some(resolved) = find_program(binary, env) else {
-        return Ok((
-            DoctorCheck {
-                name: name.to_owned(),
-                passed: false,
-                detail: format!("{binary} not found on PATH"),
-            },
-            None,
-        ));
+) -> Result<DoctorCheck, EngineError> {
+    let Some(program) = program else {
+        return Ok(DoctorCheck::fail(name, format!("{name} not found on PATH")));
     };
-    let command = Command::new(&resolved, env, VERSION_TIMEOUT)
+    let command = Command::new(program, env, VERSION_TIMEOUT)
         .args(["--version"])
         .cwd(cwd);
     let exit = match run(&command) {
         Ok(exit) => exit,
         Err(ProcessError::Stopped(stopped)) => return Err(stopped.into()),
-        Err(error) => {
-            return Ok((
-                DoctorCheck {
-                    name: name.to_owned(),
-                    passed: false,
-                    detail: redact_secrets(&error.to_string()),
-                },
-                Some(resolved),
-            ));
-        }
+        Err(error) => return Ok(DoctorCheck::fail(name, error.to_string())),
     };
-    let code = match exit.end {
-        Ended::TimedOut => {
-            let args = [repr(&resolved.to_string_lossy()), repr("--version")].join(", ");
-            let detail = format!(
-                "Command '[{args}]' timed out after {} seconds",
-                VERSION_TIMEOUT.as_secs()
-            );
-            return Ok((
-                DoctorCheck {
-                    name: name.to_owned(),
-                    passed: false,
-                    detail: redact_secrets(&detail),
-                },
-                Some(resolved),
-            ));
-        }
-        Ended::Exited(code) => code,
+    let Ended::Exited(code) = exit.end else {
+        let command = [repr(&program.to_string_lossy()), repr("--version")].join(", ");
+        let seconds = VERSION_TIMEOUT.as_secs();
+        let detail = format!("Command '[{command}]' timed out after {seconds} seconds");
+        return Ok(DoctorCheck::fail(name, detail));
     };
-    let raw = if exit.stdout.is_empty() {
+    let said = if exit.stdout.is_empty() {
         &exit.stderr
     } else {
         &exit.stdout
     };
-    let decoded = String::from_utf8_lossy(raw);
-    let output = redact_secrets(strip(&decoded));
-    let first = if output.is_empty() {
+    // Before the cut, because half a secret is one that nobody would recognize.
+    let said = redact_secrets(strip(&String::from_utf8_lossy(said)));
+    let first = if said.is_empty() {
         format!("exit {code}")
     } else {
-        lines(&output).first().copied().unwrap_or("").to_owned()
+        lines(&said).first().copied().unwrap_or("").to_owned()
     };
     let shown: String = first.chars().take(200).collect();
-    let detail = if code == 0 {
-        shown
+    Ok(if code == 0 {
+        DoctorCheck::pass(name, shown)
     } else {
-        format!("exited {code}: {shown}")
-    };
-    Ok((
-        DoctorCheck {
-            name: name.to_owned(),
-            passed: code == 0,
-            detail,
-        },
-        Some(resolved),
-    ))
+        DoctorCheck::fail(name, format!("exited {code}: {shown}"))
+    })
+}
+
+/// Asks for the token of each account once, with the tools of the first repo that has it.
+fn check_accounts(
+    configs: &[RepoConfig],
+    checks: &mut Vec<DoctorCheck>,
+) -> Result<(), EngineError> {
+    let mut asked: Vec<&str> = Vec::new();
+    for config in configs {
+        let account = config.forge_account.as_str();
+        if asked.contains(&account) {
+            continue;
+        }
+        asked.push(account);
+        let name = format!("forge:{account}");
+        checks.push(
+            match crate::forge::read_token(account, &config.toolchain_path) {
+                Ok(_) => DoctorCheck::pass(name, "token readable"),
+                Err(ForgeError::Stopped(stopped)) => return Err(stopped.into()),
+                Err(error) => DoctorCheck::fail(name, error.to_string()),
+            },
+        );
+    }
+    Ok(())
 }
 
 fn check_ledger(home: &HstackHome) -> DoctorCheck {
+    let name = "sqlite_ledger";
     match Ledger::new(home.clone()).check_health() {
         Ok((mode, foreign_keys)) => DoctorCheck {
-            name: "sqlite_ledger".to_owned(),
+            name: name.to_owned(),
             passed: mode == "wal" && foreign_keys,
             detail: format!(
                 "journal_mode={mode}, foreign_keys={}",
                 i32::from(foreign_keys)
             ),
         },
-        Err(error) => DoctorCheck {
-            name: "sqlite_ledger".to_owned(),
-            passed: false,
-            detail: redact_secrets(&error.to_string()),
-        },
+        Err(error) => DoctorCheck::fail(name, error.to_string()),
     }
 }
 
@@ -679,5 +612,30 @@ mod tests {
             invalid.detail
         );
         assert!(by_name(&report, "agy_quota:gemini-4-neon-high").passed);
+    }
+
+    #[test]
+    fn run_doctor_asks_for_the_token_of_each_account_once() {
+        let site = Site::new();
+        let config = fs::read_to_string(site.home.repo_config(&widgets())).unwrap();
+        for (repo_id, account) in [("a-shared", "octo"), ("x-other", "hubot")] {
+            let config = config
+                .replace("\"widgets\"", &format!("\"{repo_id}\""))
+                .replace("\"octo\"", &format!("\"{account}\""));
+            fs::write(site.home.repo_config(&repo_id.parse().unwrap()), config).unwrap();
+        }
+        write_program(
+            &site.toolchain.join("gh"),
+            "#!/bin/sh\ncase \"$*\" in *hubot*) echo 'no such login' >&2; exit 1;; esac\necho a-token\n",
+        );
+        let report = run_doctor(&site.home, None).unwrap();
+        let accounts = report.checks.iter().filter_map(|check| {
+            let account = check.name.strip_prefix("forge:")?;
+            Some((account, check.passed))
+        });
+        assert_eq!(
+            accounts.collect::<Vec<_>>(),
+            [("octo", true), ("hubot", false)]
+        );
     }
 }

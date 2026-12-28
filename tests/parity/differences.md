@@ -1,8 +1,8 @@
 # Allowed differences
 
-The Rust factory may differ from the Python factory 0.3.1 in twenty-two places. Anything else is a fault.
+The Rust factory may differ from the Python factory 0.3.1 in twenty-five places. Anything else is a fault.
 
-1. **The wording of `--help` and of usage errors.** The commands, the flags and the exit codes stay the same.
+1. **The wording of `--help` and of usage errors.** The commands, the flags and the exit codes stay the same. `hstack help` and `hstack -V` work too.
 2. **The version line.** `hstack --version` names the Rust release.
 3. **`doctor` away from macOS.** It reports a skipped sandbox check as failed.
 4. **The wording of a library's error,** such as the TOML reader's. The same file is refused, and the text before the library's part is equal. The answers mark that part as `library`.
@@ -24,3 +24,6 @@ The Rust factory may differ from the Python factory 0.3.1 in twenty-two places. 
 20. **An `origin` whose host has `ı` or `İ` for the `i` of `github.com`.** Rust refuses it. Python takes it for `github.com`.
 21. **A verifier whose login was refused and that also changed its folder.** Rust blocks the run. Python renews the login and asks again. The cage makes that folder read-only, so it should never happen.
 22. **A worker or a stop that fails together with the ledger.** Rust tells the first cause, and after a stop it exits with the code of the signal. Python tells the error of the ledger.
+23. **An empty path on the command line,** such as `--home ""`. Rust refuses it with exit code 2. Python takes the current folder.
+24. **A `claude` or `agy` that answers `doctor` and leaves a program behind that holds its output open.** Rust takes the answer. Python waits 15 seconds and fails the check.
+25. **No folder for temporary files.** If neither `TMPDIR`, `TEMP` or `TMP` nor a folder of the system takes a file, Rust stops. Python tries the current folder last.
