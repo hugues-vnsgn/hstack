@@ -199,7 +199,7 @@ See [docs/FACTORY.md](docs/FACTORY.md) for the full operator guide.
 ./scripts/check-all.sh
 ```
 
-`check-all.sh` runs `scripts/check_whitespace.py`, `ruff check factory tests`, `mypy --strict factory tests`, and `pytest tests` on up to six cores at once, using an external `UV_PROJECT_ENVIRONMENT`.
+`check-all.sh` needs `uv` and Rust 1.100 or newer. For Python it runs `scripts/check_whitespace.py`, `ruff check factory tests`, `mypy --strict factory tests`, and `pytest tests` on up to six cores at once, using an external `UV_PROJECT_ENVIRONMENT`. For the Rust rewrite in `crates/`, which no release contains yet, it runs `scripts/check_os_rule.py`, `cargo fmt`, `cargo clippy` and `cargo test`.
 
 ## License
 
