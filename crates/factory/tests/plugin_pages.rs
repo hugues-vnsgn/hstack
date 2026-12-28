@@ -581,10 +581,6 @@ fn restored_plugin_names_only_real_commands_states_and_keys() {
     );
 }
 
-fn temporary_root() -> String {
-    format!("/{}", ["tmp"].join(""))
-}
-
 const FIXTURE: &str = r#"# Notes
 
 Start with `hstack run spec.md`, then `hstack frobnicate --all`.
@@ -600,8 +596,8 @@ Any BLOCKED_* state needs triage, and TIER1_CHECKING is not one of them.
 hstack status && hstack resume r-1; ls
 hstack merge r-1 --sha abc | tee out.txt
 hstack publish r-1 --shaa abc
-hstack --home TMP/h frobnicate
-hstack --home=TMP/h overide-verifier r-1
+hstack --home /some/h frobnicate
+hstack --home=/some/h overide-verifier r-1
 out=$(hstack frobnicat)
 echo "next: hstack doctr"
 bash -c 'hstack resum'
@@ -690,46 +686,46 @@ fn line_of(text: &str, needle: &str, nth: usize) -> usize {
 #[test]
 fn fake_command_flag_state_and_key_are_each_reported() {
     let parser = build_parser(&[]);
-    let text = FIXTURE.replace("TMP", &temporary_root());
-    let findings: Vec<(usize, &str, String)> = scan(&text, "fixture.md", &parser)
+    let text = FIXTURE;
+    let findings: Vec<(usize, &str, String)> = scan(text, "fixture.md", &parser)
         .into_iter()
         .map(|finding| (finding.line, finding.kind, finding.name))
         .collect();
-    let plain = line_of(&text, "--home ", 0);
-    let equals = line_of(&text, "--home=", 0);
+    let plain = line_of(text, "--home ", 0);
+    let equals = line_of(text, "--home=", 0);
     let expected = [
         (
-            line_of(&text, "frobnicate --all", 0),
+            line_of(text, "frobnicate --all", 0),
             "command",
             "hstack frobnicate",
         ),
         (
-            line_of(&text, "ingest jira", 0),
+            line_of(text, "ingest jira", 0),
             "command",
             "hstack ingest jira",
         ),
-        (line_of(&text, "statsu,", 0), "command", "hstack statsu"),
-        (line_of(&text, "BLOCKED_NOPE", 0), "state", "BLOCKED_NOPE"),
+        (line_of(text, "statsu,", 0), "command", "hstack statsu"),
+        (line_of(text, "BLOCKED_NOPE", 0), "state", "BLOCKED_NOPE"),
         (
-            line_of(&text, "--shaa", 0),
+            line_of(text, "--shaa", 0),
             "command",
             "hstack publish --shaa",
         ),
         (plain, "command", "hstack frobnicate"),
         (equals, "command", "hstack overide-verifier"),
-        (line_of(&text, "out=$(", 0), "command", "hstack frobnicat"),
-        (line_of(&text, "doctr", 0), "command", "hstack doctr"),
-        (line_of(&text, "resum'", 0), "command", "hstack resum"),
+        (line_of(text, "out=$(", 0), "command", "hstack frobnicat"),
+        (line_of(text, "doctr", 0), "command", "hstack doctr"),
+        (line_of(text, "resum'", 0), "command", "hstack resum"),
         (
-            line_of(&text, "## Then", 0),
+            line_of(text, "## Then", 0),
             "command",
             "hstack frobnicate-all",
         ),
-        (line_of(&text, "nope_key", 0) - 1, "config key", "nope_key"),
-        (line_of(&text, "[package]", 1) - 1, "config key", "package"),
-        (line_of(&text, "nope_spec", 0), "spec key", "nope_spec"),
-        (line_of(&text, "nope_text", 0), "spec key", "nope_text"),
-        (line_of(&text, "nope_bare", 0), "spec key", "nope_bare"),
+        (line_of(text, "nope_key", 0) - 1, "config key", "nope_key"),
+        (line_of(text, "[package]", 1) - 1, "config key", "package"),
+        (line_of(text, "nope_spec", 0), "spec key", "nope_spec"),
+        (line_of(text, "nope_text", 0), "spec key", "nope_text"),
+        (line_of(text, "nope_bare", 0), "spec key", "nope_bare"),
     ];
     let mut expected: Vec<(usize, &str, String)> = expected
         .into_iter()

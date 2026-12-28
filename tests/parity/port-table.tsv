@@ -417,7 +417,7 @@ test_format.py	test_a_failing_formatter_leaves_the_change_to_tier1	format step	s
 test_format.py	test_a_tidy_change_keeps_the_head_that_the_builder_made	format step	rust:engine::run		engine::run::tests::change::a_tidy_change_keeps_the_commit_of_the_builder
 test_format.py	test_no_formatter_runs_on_a_change_that_the_diff_gate_refuses	format step	rust:engine::run		engine::run::tests::change::no_formatter_runs_on_a_change_that_the_diff_gate_refuses
 test_format.py	test_a_repo_without_a_formatter_records_no_format_step	format step	rust:engine::run		engine::run::tests::change::a_repo_without_a_formatter_has_no_format_step
-test_format.py	test_the_formatter_runs_in_the_real_sandbox_without_any_network	format step	rust:os::cage	macOS only, with the real sandbox-exec	os::macos::live_tests::the_formatter_runs_in_the_real_sandbox_without_any_network
+test_format.py	test_the_formatter_runs_in_the_real_sandbox_without_any_network	format step	rust:os::cage	macOS only, with the real sandbox-exec	os::macos::live_tests::the_formatter_runs_in_the_real_sandbox_without_any_network, engine::run::tests::change::a_formatter_gets_none_of_what_the_checks_may_do
 test_format.py	test_a_kill_during_the_format_step_formats_again_without_a_new_builder_turn	format step	scenario		killed_in_the_formatter
 test_format.py	test_a_stop_after_the_formatted_commit_can_still_take_a_later_fix_round	format step	scenario		killed_in_the_formatter
 test_format.py	test_a_repository_that_the_formatter_planted_in_a_submodule_does_not_run	format step	rust:git		git::step_tests::planted::a_repository_in_a_submodule_does_not_run
