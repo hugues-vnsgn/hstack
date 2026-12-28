@@ -70,6 +70,10 @@ pub enum EngineError {
     NoUserHome(#[from] std::io::Error),
 }
 
+fn refused<T>(text: String) -> Result<T, EngineError> {
+    Err(EngineError::Refused(text))
+}
+
 /// Workers that stand in for those of the repo config, so that a test needs no `claude`.
 ///
 /// Each must have the driver name and the vendor that the config names.

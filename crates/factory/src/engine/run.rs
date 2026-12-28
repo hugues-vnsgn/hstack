@@ -1,14 +1,44 @@
-use std::path::Path;
+//! The steps of a run, from its spec to VERIFIED or blocked.
+//!
+//! A step looks at the state in the ledger, does its work, writes the next state and gives the run
+//! as it is then. No step calls the next one. So [`Work::run_to_end`] goes on in the same way after
+//! a step of this process and after one that a killed hStack finished.
 
-use crate::drivers::{BuilderDriver, VerifierDriver};
-use crate::engine::{EngineError, Workers};
-use crate::forge::Forge;
-use crate::git::{DepsCache, Mirror};
+mod attempt;
+mod baseline;
+mod build;
+mod change;
+mod check;
+pub(super) mod history;
+mod review;
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+
+use crate::config::load_spec_and_repo;
+use crate::draft::private_spec_text;
+use crate::drivers::{
+    BuilderDriver, VerifierDriver, WorkerDriver, WorkerTools, make_builder_driver,
+    make_verifier_driver,
+};
+use crate::engine::holdout::pin_sets;
+use crate::engine::{EngineError, Workers, refused};
+use crate::forge::{parse_github_repo, read_token};
+use crate::git::{DepsCache, ForgeRemote, Git, Mirror, WorkerClone};
+use crate::os::fs::{FsError, resolve};
+use crate::os::stop::Stopped;
+use crate::os::user;
+use crate::pystr::{lines, repr};
 use crate::scratch::Scratch;
-use crate::store::Ledger;
+use crate::store::{Ledger, RepoLock, Transition};
 use crate::text::private_paths::PathHider;
+use crate::text::redact::redact_command;
 use crate::types::{
-    AllowedBaseFailure, HoldoutPin, HstackHome, RepoConfig, RunRecord, WorkItemSpec,
+    AllowedBaseFailure, AttemptRole, CommitId, Detail, EventKind, EventRecord, GateName,
+    HoldoutPin, HstackHome, RepoConfig, RunId, RunRecord, RunState, Timestamp, WorkItemSpec,
+    WorkerConfig,
 };
 
 /// Starts a run for a spec and works on it until it is VERIFIED or blocked.
@@ -23,15 +53,195 @@ pub fn run_work_item(
     spec: &Path,
     workers: Workers<'_>,
 ) -> Result<RunRecord, EngineError> {
-    let _ = (home, spec, workers);
-    todo!()
+    let (spec, repo) = load_spec_and_repo(spec, home)?;
+    let hider = PathHider::new(home);
+    refuse_private_spec(&spec, &hider, "")?;
+    check_allowed_base_failures(&spec, &repo)?;
+    let holdouts = pin_sets(home, &spec)?;
+    let own = OwnDrivers::new(&repo)?;
+    let (builder, verifier) = own.or(workers, &repo)?;
+    let remote = base_remote(&repo)?;
+
+    let _lock = RepoLock::acquire(home, &repo.repo_id)?;
+    let ledger = Ledger::open(home.clone())?;
+    let (mirror, base) = Mirror::fetch_base(home, &repo, &spec.base_branch, &remote)?;
+    let record = new_run(home, &spec, &repo, base)?;
+    ledger.create_run(&record)?;
+    // Declared after the lock, so the folders are gone before another hStack can have the repo.
+    let scratch = Scratch::for_run(home, &record.run_id);
+    let work = Work {
+        ledger: &ledger,
+        spec: &spec,
+        repo: &repo,
+        mirror: &mirror,
+        scratch: &scratch,
+        hider: &hider,
+        builder,
+        verifier,
+        record,
+        holdouts,
+        deps: None,
+        feedback: None,
+        tier1_summary: String::new(),
+        base_failures: Vec::new(),
+        resuming: false,
+        login_renewed: false,
+    };
+    work.run_to_end()
+}
+
+fn new_run(
+    home: &HstackHome,
+    spec: &WorkItemSpec,
+    repo: &RepoConfig,
+    base_sha: CommitId,
+) -> Result<RunRecord, EngineError> {
+    let run_id = RunId::random();
+    let now = Timestamp::now();
+    Ok(RunRecord {
+        work_item_id: spec.work_item_id.clone(),
+        repo_id: spec.repo_id.clone(),
+        spec_path: text_of(&resolve(&spec.spec_path))?,
+        spec_sha256: spec.spec_sha256.clone(),
+        base_branch: spec.base_branch.clone(),
+        base_sha,
+        branch_name: format!("hstack/{}-{}", spec.work_item_id, run_id.short()),
+        clone_path: text_of(&home.worker_clone(&run_id))?,
+        head_sha: None,
+        builder_vendor: repo.drivers.builder().vendor(),
+        verifier_vendor: repo.drivers.verifier().vendor(),
+        state: RunState::Intake,
+        block_reason: None,
+        pending_action: None,
+        fix_rounds_used: 0,
+        override_sha: None,
+        pr_number: None,
+        pr_url: None,
+        created_at: now.clone(),
+        updated_at: now,
+        allow_same_vendor_verifier: repo.drivers.allows_same_vendor_verifier(),
+        run_id,
+    })
+}
+
+/// The ledger holds a path as text.
+fn text_of(path: &Path) -> Result<String, EngineError> {
+    match path.to_str() {
+        Some(text) => Ok(text.to_owned()),
+        None => refused(format!("{} must be UTF-8 text", path.display())),
+    }
+}
+
+/// Refuses a spec that would show a private path in the pull request. `advice` ends the message.
+pub(super) fn refuse_private_spec(
+    spec: &WorkItemSpec,
+    hider: &PathHider,
+    advice: &str,
+) -> Result<(), EngineError> {
+    let path = &spec.spec_path;
+    let text = fs::read_to_string(path).map_err(|source| FsError::new(path, source))?;
+    // The body ends with the file.
+    let body_starts_at = (lines(&text).len() + 1).saturating_sub(lines(&spec.body).len());
+    match private_spec_text(spec, hider, body_starts_at) {
+        Some(problem) => refused(format!("{}: {problem}{advice}", path.display())),
+        None => Ok(()),
+    }
+}
+
+/// Refuses a spec that allows a command to fail on the base which the repo config does not have.
+pub(super) fn check_allowed_base_failures(
+    spec: &WorkItemSpec,
+    repo: &RepoConfig,
+) -> Result<(), EngineError> {
+    let configured = &repo.verification.tier1_commands;
+    let unknown: Vec<String> = spec
+        .allowed_failing_base_commands
+        .iter()
+        .filter(|command| !configured.contains(command))
+        .map(|command| repr(&redact_command(command)))
+        .collect();
+    if unknown.is_empty() {
+        return Ok(());
+    }
+    refused(format!(
+        "spec {} lists allowed_failing_base_commands not in {} tier1_commands: {}",
+        spec.spec_path.display(),
+        repo.repo_id,
+        unknown.join(", ")
+    ))
+}
+
+/// Where the base is fetched from: the repository on GitHub that the `origin` of the owner's
+/// checkout names, with the login of the forge account.
+///
+/// # Errors
+///
+/// If the checkout has no `origin` on GitHub, or the forge account has no token.
+pub(super) fn base_remote(repo: &RepoConfig) -> Result<ForgeRemote, EngineError> {
+    let origin = Git::new(&repo.toolchain_path).origin_url(&repo.repo_path)?;
+    let url = parse_github_repo(&origin)?.https_url();
+    let token = read_token(&repo.forge_account, &repo.toolchain_path)?;
+    Ok(ForgeRemote { url, token })
+}
+
+/// The drivers that the repo config names.
+pub(super) struct OwnDrivers {
+    builder: Box<dyn BuilderDriver>,
+    verifier: Box<dyn VerifierDriver>,
+}
+
+impl OwnDrivers {
+    pub(super) fn new(repo: &RepoConfig) -> Result<Self, EngineError> {
+        let (builder, verifier) = (repo.drivers.builder(), repo.drivers.verifier());
+        let tools = worker_tools(repo)?;
+        Ok(Self {
+            builder: make_builder_driver(builder.driver(), builder.vendor(), tools.clone())?,
+            verifier: make_verifier_driver(verifier.driver(), verifier.vendor(), tools)?,
+        })
+    }
+
+    /// The workers of the caller where it gave some, and these for the others.
+    ///
+    /// # Errors
+    ///
+    /// If one of the caller's is not of the kind that the repo config names.
+    pub(super) fn or<'a>(
+        &'a self,
+        workers: Workers<'a>,
+        repo: &RepoConfig,
+    ) -> Result<(&'a dyn BuilderDriver, &'a dyn VerifierDriver), EngineError> {
+        let builder = workers.builder.unwrap_or(&*self.builder);
+        let verifier = workers.verifier.unwrap_or(&*self.verifier);
+        check_driver(AttemptRole::Builder, builder, repo.drivers.builder())?;
+        check_driver(AttemptRole::Verifier, verifier, repo.drivers.verifier())?;
+        Ok((builder, verifier))
+    }
+}
+
+fn check_driver(
+    role: AttemptRole,
+    driver: &(impl WorkerDriver + ?Sized),
+    config: &WorkerConfig,
+) -> Result<(), EngineError> {
+    let (name, vendor) = (driver.driver_name(), driver.vendor());
+    if (name, vendor) == (config.driver(), config.vendor()) {
+        return Ok(());
+    }
+    refused(format!(
+        "{role} driver is {name} ({vendor}) but the repo config names {} ({})",
+        config.driver(),
+        config.vendor()
+    ))
+}
+
+fn worker_tools(repo: &RepoConfig) -> Result<WorkerTools, EngineError> {
+    Ok(WorkerTools {
+        toolchain: repo.toolchain_path.clone(),
+        user_home: user::home()?,
+    })
 }
 
 /// A run that this process works on. The caller holds the lock of the repo.
-#[expect(
-    dead_code,
-    reason = "run_work_item and resume_run build it once they have bodies"
-)]
 pub(super) struct Work<'a> {
     pub(super) ledger: &'a Ledger,
     pub(super) spec: &'a WorkItemSpec,
@@ -62,29 +272,129 @@ impl Work<'_> {
     /// # Errors
     ///
     /// Leaves the run in the state of the step that failed.
-    #[expect(
-        dead_code,
-        reason = "run_work_item and resume_run call it once they have bodies"
-    )]
-    pub(super) fn run_to_end(self) -> Result<RunRecord, EngineError> {
-        todo!()
+    pub(super) fn run_to_end(mut self) -> Result<RunRecord, EngineError> {
+        loop {
+            let step = match self.record.state {
+                RunState::Intake => Self::begin,
+                RunState::BaselineChecking => Self::check_baseline,
+                RunState::Executing => Self::build,
+                RunState::DiffGate => Self::gate_change,
+                RunState::Tier1Checking => Self::check_head,
+                RunState::Tier3Reviewing => Self::review,
+                RunState::Verified
+                | RunState::PrOpened
+                | RunState::Merged
+                | RunState::BlockedBaseline
+                | RunState::BlockedBuilderQuota
+                | RunState::BlockedDiffGate
+                | RunState::BlockedCircuitBreaker
+                | RunState::BlockedVerifierUnavailable
+                | RunState::BlockedPrDrifted
+                | RunState::FailedWorker
+                | RunState::Aborted => return Ok(self.record),
+            };
+            self.record = step(&mut self)?;
+        }
+    }
+
+    /// Moves the run on from the state in which this process has it. It keeps its head and its
+    /// count of fix rounds unless `step` names others.
+    fn advance(&self, step: Transition) -> Result<RunRecord, EngineError> {
+        let run = &self.record;
+        let step = Transition {
+            from: Some(run.state),
+            head_sha: step.head_sha.or_else(|| run.head_sha.clone()),
+            fix_rounds_used: step.fix_rounds_used.or(Some(run.fix_rounds_used)),
+            ..step
+        };
+        Ok(self.ledger.transition(&run.run_id, step)?)
+    }
+
+    fn block(&self, to: RunState, reason: String) -> Result<RunRecord, EngineError> {
+        self.advance(Transition {
+            block_reason: Some(reason),
+            ..Transition::to(to)
+        })
+    }
+
+    fn events(&self) -> Result<Vec<EventRecord>, EngineError> {
+        Ok(self.ledger.events(&self.record.run_id)?)
+    }
+
+    fn record_gate(&self, sha: Option<&CommitId>, detail: Value) -> Result<(), EngineError> {
+        let (run_id, kind) = (&self.record.run_id, EventKind::GateResult);
+        Ok(self
+            .ledger
+            .record_event(run_id, kind, sha, fields(detail))?)
+    }
+
+    /// Notes the result of a gate with a text about it, and what else there is to say.
+    fn record_summary(
+        &self,
+        gate: GateName,
+        sha: &CommitId,
+        passed: bool,
+        summary: &str,
+        more: Value,
+    ) -> Result<(), EngineError> {
+        let mut detail =
+            fields(serde_json::json!({"gate": gate, "passed": passed, "summary": summary}));
+        detail.extend(fields(more));
+        self.record_gate(Some(sha), detail.into())
+    }
+
+    fn worker_clone(&self) -> WorkerClone<'_> {
+        WorkerClone {
+            mirror: self.mirror,
+            path: Path::new(&self.record.clone_path),
+            branch: &self.record.branch_name,
+        }
+    }
+
+    /// The end of the message of each commit that this round makes.
+    fn commit_note(&self) -> String {
+        let run = &self.record;
+        format!(
+            "hStack run {}, work item {}, round {}.",
+            run.run_id,
+            self.spec.work_item_id,
+            run.fix_rounds_used + 1
+        )
+    }
+
+    fn head(&self) -> Result<&CommitId, EngineError> {
+        let run = &self.record;
+        match &run.head_sha {
+            Some(head) => Ok(head),
+            None => refused(format!(
+                "run {} has no head_sha in {}",
+                run.run_id, run.state
+            )),
+        }
+    }
+
+    /// Where the evidence of the next attempt goes.
+    fn artifact_dir(&self, role: AttemptRole) -> Result<PathBuf, EngineError> {
+        let run_id = &self.record.run_id;
+        let attempts = self.ledger.attempts(run_id)?;
+        let number = attempts.iter().filter(|done| done.role == role).count() + 1;
+        let attempts = self.ledger.home().run(run_id).join("attempts");
+        Ok(attempts.join(format!("{role}-{number}")))
     }
 }
 
-/// Logs in to the repository that the `origin` of the owner's checkout names. The base is fetched
-/// from there.
-///
-/// # Errors
-///
-/// If the checkout has no `origin` on GitHub, or the forge account has no token.
-#[expect(
-    dead_code,
-    reason = "run_work_item and check_holdout call it once they have bodies"
-)]
-pub(super) fn base_forge<'a>(
-    repo: &'a RepoConfig,
-    scratch: &'a Scratch,
-) -> Result<Forge<'a>, EngineError> {
-    let _ = (repo, scratch);
-    todo!()
+/// The detail of an event, which `json!` made.
+fn fields(object: Value) -> Detail {
+    match object {
+        Value::Object(fields) => fields,
+        other => unreachable!("the detail of an event is an object and not {other}"),
+    }
+}
+
+/// Gives the text of an error that the run can note down. A stop of hStack stays an error.
+fn unless_stopped<T>(tried: Result<T, EngineError>) -> Result<Result<T, String>, EngineError> {
+    match tried {
+        Err(error) if Stopped::cause_of(&error).is_none() => Ok(Err(error.to_string())),
+        other => other.map(Ok),
+    }
 }

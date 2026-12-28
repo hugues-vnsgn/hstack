@@ -1,35 +1,44 @@
-use crate::engine::EngineError;
+use std::path::Path;
+
+use crate::drivers::stop_leftover_worker;
+use crate::engine::{EngineError, refused};
+use crate::os::process::Leftover;
 use crate::scratch::Scratch;
 use crate::store::{Ledger, RepoLock};
-use crate::types::{HstackHome, RunId, RunRecord};
+use crate::types::{
+    AttemptOutcome, AttemptStatus, EndStatus, HstackHome, RunId, RunRecord, Timestamp,
+};
 
 /// A run that no other hStack can touch now. Every command on a run that exists starts with it.
 ///
 /// Dropping it deletes the temporary folders of this process, and only then frees the repo.
-#[expect(
-    dead_code,
-    reason = "close, publish, merge, override and resume use it with their bodies"
-)]
+#[cfg_attr(not(test), expect(dead_code, reason = "`resume_run` has no body yet"))]
 #[derive(Debug)]
 pub(super) struct LockedRun {
     pub(super) ledger: Ledger,
     /// As it was once the lock was taken.
     pub(super) run: RunRecord,
+    // The fields are dropped in this order, and the folders must go while the lock holds.
     pub(super) scratch: Scratch,
+    #[expect(dead_code, reason = "dropping it frees the repo")]
     lock: RepoLock,
 }
 
-#[expect(
-    dead_code,
-    reason = "close, publish, merge, override and resume call it with their bodies"
-)]
+#[cfg_attr(not(test), expect(dead_code, reason = "`resume_run` has no body yet"))]
 impl LockedRun {
     /// # Errors
     ///
     /// If there is no such run, and if another hStack holds the repo.
     pub(super) fn open(home: &HstackHome, run_id: &RunId) -> Result<Self, EngineError> {
-        let _ = (home, run_id);
-        todo!()
+        let ledger = Ledger::open(home.clone())?;
+        let lock = RepoLock::acquire(home, &ledger.run(run_id)?.repo_id)?;
+        Ok(Self {
+            // Again, because another hStack may have changed the run before the lock was taken.
+            run: ledger.run(run_id)?,
+            ledger,
+            scratch: Scratch::for_run(home, run_id),
+            lock,
+        })
     }
 
     /// # Errors
@@ -37,7 +46,13 @@ impl LockedRun {
     /// If a write to GitHub has begun and nobody knows how it ended. Only `hstack resume` may go on
     /// then.
     pub(super) fn refuse_pending_action(&self) -> Result<(), EngineError> {
-        todo!()
+        let run_id = &self.run.run_id;
+        match self.run.pending_action {
+            None => Ok(()),
+            Some(action) => refused(format!(
+                "run {run_id} has pending action {action}; run `hstack resume {run_id}`"
+            )),
+        }
     }
 
     /// Stops what a killed hStack left running for this run, notes its attempts as failed and
@@ -49,6 +64,172 @@ impl LockedRun {
     ///
     /// If the ledger cannot be written.
     pub(super) fn clear_earlier_process(&self) -> Result<(), EngineError> {
-        todo!("drivers::stop_leftover_worker for each running attempt, then Scratch::clear_earlier")
+        let run_id = &self.run.run_id;
+        for attempt in self.ledger.attempts(run_id)? {
+            if attempt.status() != AttemptStatus::Running {
+                continue;
+            }
+            let leftover = stop_leftover_worker(Path::new(&attempt.artifact_dir), attempt.driver);
+            warn_of(leftover, run_id, attempt.driver.as_str());
+            self.ledger.finish_attempt(
+                run_id,
+                attempt.attempt_id,
+                attempt.head_sha.as_ref(),
+                AttemptOutcome {
+                    status: EndStatus::Failed,
+                    verdict: None,
+                    cost_usd: None,
+                    duration_s: None,
+                    finished_at: Timestamp::now(),
+                },
+            )?;
+        }
+        warn_of(self.scratch.clear_earlier(), run_id, "command");
+        Ok(())
+    }
+}
+
+/// The run goes on, as in 0.3.1, but the owner has to know.
+fn warn_of(leftover: Leftover, run_id: &RunId, what: &str) {
+    if let Leftover::StillRuns(error) = leftover {
+        log::warn!("the {what} that a killed hStack left for run {run_id} may still run: {error}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use tempfile::TempDir;
+
+    use super::*;
+    use crate::scratch::Prefix;
+    use crate::store::NewAttempt;
+    use crate::types::{
+        AttemptRole, DriverName, EffortLevel, PendingAction, RunState, Vendor, Verdict,
+        WorkerConfig,
+    };
+
+    fn ledger_with_run(state: RunState) -> (TempDir, HstackHome, RunId) {
+        let folder = tempfile::tempdir().unwrap();
+        let home = HstackHome::new(crate::os::fs::resolve(folder.path()));
+        let now = Timestamp::now();
+        let run = RunRecord {
+            run_id: "run0001".parse().unwrap(),
+            work_item_id: "wi-1".parse().unwrap(),
+            repo_id: "widgets".parse().unwrap(),
+            spec_path: "/specs/wi-1.md".to_owned(),
+            spec_sha256: "c".repeat(64),
+            base_branch: "main".to_owned(),
+            base_sha: "a".repeat(40).parse().unwrap(),
+            branch_name: "hstack/wi-1-run0001".to_owned(),
+            clone_path: "/work/run0001".to_owned(),
+            head_sha: Some("b".repeat(40).parse().unwrap()),
+            builder_vendor: Vendor::Anthropic,
+            verifier_vendor: Vendor::Google,
+            state,
+            block_reason: None,
+            pending_action: None,
+            fix_rounds_used: 0,
+            override_sha: None,
+            pr_number: None,
+            pr_url: None,
+            created_at: now.clone(),
+            updated_at: now,
+            allow_same_vendor_verifier: false,
+        };
+        Ledger::new(home.clone()).create_run(&run).unwrap();
+        (folder, home, run.run_id)
+    }
+
+    #[test]
+    fn only_one_hstack_has_a_run_and_the_next_one_may_have_it_later() {
+        let (_folder, home, run_id) = ledger_with_run(RunState::Verified);
+        let locked = LockedRun::open(&home, &run_id).unwrap();
+        assert!(matches!(
+            LockedRun::open(&home, &run_id),
+            Err(EngineError::Store(_))
+        ));
+        locked.refuse_pending_action().unwrap();
+        let head = locked.run.head_sha.clone().unwrap();
+        locked
+            .ledger
+            .set_pending_action(&run_id, PendingAction::Push, &head, serde_json::Map::new())
+            .unwrap();
+        drop(locked);
+
+        let locked = LockedRun::open(&home, &run_id).unwrap();
+        let error = locked.refuse_pending_action().unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "run run0001 has pending action push; run `hstack resume run0001`"
+        );
+        assert!(LockedRun::open(&home, &"other".parse().unwrap()).is_err());
+    }
+
+    #[test]
+    fn what_a_killed_hstack_left_is_cleared_and_what_it_finished_stays() {
+        let (_folder, home, run_id) = ledger_with_run(RunState::Tier3Reviewing);
+        let ledger = Ledger::new(home.clone());
+        let artifacts = home.run(&run_id).join("attempts").join("verifier-1");
+        fs::create_dir_all(artifacts.join("home")).unwrap();
+        fs::write(artifacts.join("home/login"), "a login").unwrap();
+        let worker = WorkerConfig::new(
+            AttemptRole::Verifier,
+            DriverName::Agy,
+            "gemini-4-neon",
+            EffortLevel::High,
+        );
+        let start = || {
+            let run = ledger.run(&run_id).unwrap();
+            let attempt = NewAttempt {
+                run_id: &run_id,
+                role: AttemptRole::Verifier,
+                worker: worker.as_ref().unwrap(),
+                head_sha: run.head_sha.as_ref(),
+                artifact_dir: &artifacts,
+            };
+            ledger.start_attempt(&attempt).unwrap()
+        };
+        let done = start();
+        let outcome = AttemptOutcome {
+            status: EndStatus::Done,
+            verdict: Some(Verdict::Pass),
+            cost_usd: None,
+            duration_s: Some(1.0),
+            finished_at: Timestamp::now(),
+        };
+        let head = done.head_sha.as_ref();
+        ledger
+            .finish_attempt(&run_id, done.attempt_id, head, outcome)
+            .unwrap();
+        start();
+        let killed = Scratch::for_run(&home, &run_id);
+        let left = killed
+            .recorded_folder(home.root(), Prefix::Holdout)
+            .unwrap();
+        let path = left.path().to_owned();
+        std::mem::forget(left);
+        std::mem::forget(killed);
+        assert!(path.exists());
+
+        let locked = LockedRun::open(&home, &run_id).unwrap();
+        locked.clear_earlier_process().unwrap();
+        let attempts = ledger.attempts(&run_id).unwrap();
+        let ends: Vec<_> = attempts
+            .iter()
+            .map(|attempt| (attempt.status(), attempt.verdict()))
+            .collect();
+        assert_eq!(
+            ends,
+            [
+                (AttemptStatus::Done, Some(Verdict::Pass)),
+                (AttemptStatus::Failed, None)
+            ]
+        );
+        assert_eq!(attempts[1].head_sha, attempts[0].head_sha);
+        assert_eq!(attempts[1].outcome.as_ref().unwrap().duration_s, None);
+        assert!(!path.exists());
+        assert!(!artifacts.join("home").exists());
     }
 }
