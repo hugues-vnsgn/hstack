@@ -1,0 +1,173 @@
+{
+  "board": {
+    "all": {
+      "args": ["status","--json"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": {"events_cursor":3,"generated_at":"<time>","runs":[]}
+    },
+    "each": [
+      {
+        "args": ["status","<run-1>","--json"],
+        "exit": 0,
+        "stderr": "",
+        "stdout": {
+          "attempts": [],
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": "Holdout set greets failed its own check (base: red, reference: red). Fix the set, then run `hstack check-holdout widgets greets`",
+          "branch_name": "hstack/wi-1-<run-1:8>",
+          "fix_rounds_used": 0,
+          "head_sha": null,
+          "next": "this run is final. Read the blocker. Fix the failing [setup] command o...#203cbd28abd13865",
+          "override_sha": null,
+          "pending_action": null,
+          "pr_draft_title": null,
+          "pr_url": null,
+          "repo_busy": false,
+          "repo_id": "widgets",
+          "review": "cross-vendor",
+          "run_id": "<run-1>",
+          "state": "BLOCKED_BASELINE",
+          "work_item_id": "wi-1"
+        }
+      }
+    ]
+  },
+  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":[]},
+  "commits": [
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "parents": [],
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    }
+  ],
+  "forge": {
+    "calls": [
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      }
+    ],
+    "prs": []
+  },
+  "left": {
+    "cache": [".promote.lock","<cache>","_npm-cache"],
+    "home": ["deps-cache","holdouts","ledger.db","locks","mirrors","repos","runs"],
+    "runs": ["<run-1>"],
+    "tmp": []
+  },
+  "notes": {},
+  "runs": [
+    {
+      "attempts": [],
+      "clone": null,
+      "events": [
+        {
+          "detail": {
+            "holdouts": {"greets":"098a423fddd635b107119354e3b05b2e691f7070e3930a91d6903c57b0f9bc7f"},
+            "holdouts_with_reference": ["greets"]
+          },
+          "event_id": 1,
+          "from_state": "INTAKE",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "BASELINE_CHECKING"
+        },
+        {
+          "detail": {
+            "gate": "holdout_reference",
+            "passed": false,
+            "set": "greets",
+            "sha256": "098a423fddd635b107119354e3b05b2e691f7070e3930a91d6903c57b0f9bc7f",
+            "summary": ["base: red","reference: red"]
+          },
+          "event_id": 2,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "reason": "Holdout set greets failed its own check (base: red, reference: red). Fix the set, then run `hstack check-holdout widgets greets`"
+          },
+          "event_id": 3,
+          "from_state": "BASELINE_CHECKING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "BLOCKED_BASELINE"
+        }
+      ],
+      "files": {},
+      "record": [
+        {
+          "allow_same_vendor_verifier": 0,
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": "Holdout set greets failed its own check (base: red, reference: red). Fix the set, then run `hstack check-holdout widgets greets`",
+          "branch_name": "hstack/wi-1-<run-1:8>",
+          "builder_vendor": "anthropic",
+          "clone_path": "<home>/work/<run-1>",
+          "fix_rounds_used": 0,
+          "head_sha": null,
+          "override_sha": null,
+          "pending_action": null,
+          "pr_number": null,
+          "pr_url": null,
+          "repo_id": "widgets",
+          "spec_path": "<root>/specs/wi-1.md",
+          "spec_sha256": "b4d7f450bbef01ce8c4bcd713cd3d586516661565861e97099d8791940c511cc",
+          "state": "BLOCKED_BASELINE",
+          "updated_at": "<time>",
+          "verifier_vendor": "google",
+          "work_item_id": "wi-1"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_BASELINE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    -",
+        "fix rounds  0",
+        "blocker     Holdout set greets failed its own check (base: red, reference: red). Fix the set, then run `hstack check-holdout widgets greets`",
+        "next        this run is final. Read the blocker. Fix the failing [setu...#249b2a1860ff779a"
+      ]
+    }
+  ]
+}

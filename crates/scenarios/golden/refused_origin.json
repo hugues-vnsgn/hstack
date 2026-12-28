@@ -1,0 +1,92 @@
+{
+  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":null},
+  "commits": [
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "parents": [],
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    }
+  ],
+  "forge": {
+    "calls": [
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      }
+    ],
+    "prs": []
+  },
+  "left": {"cache":[],"home":["locks","mirrors","repos"],"runs":[],"tmp":[]},
+  "notes": {
+    "../widgets.git": "hstack: origin '<root>/widgets.git' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>",
+    "a fetch that fails": "hstack: git -c credential.helper= -c credential.https://github.com.helper=!f() { test \"$1\" = get || exit 0; printf 'username=x-access-token\\npassword=%s\\n' \"$GH_TOKEN\"; }; f --git-dir=<home>/mirrors/widgets.git fetch -q --no-tags -- https://github.com/acme/widgets.git +refs/heads/main:refs/remotes/origin/main failed with exit 128: fatal: unable to access GitHub",
+    "a mirror that is no repository": "hstack: <home>/mirrors/widgets.git exists but is not a bare git repository",
+    "a repo path without a repository": "hstack: <root>/specs has no remote.origin.url",
+    "a token that is not ASCII": "hstack: `gh auth token --user octo` printed a token that is not ASCII",
+    "an empty token": "hstack: `gh auth token --user octo` printed an empty or multi-line token",
+    "https://github.com/acme/widgets/tree/main": "hstack: origin 'https://github.com/acme/widgets/tree/main' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>",
+    "https://gitlab.example/acme/widgets.git": "hstack: origin 'https://gitlab.example/acme/widgets.git' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>",
+    "https://user:hunter2secret@github.com/acme/widgets.git": "hstack: origin 'https://[REDACTED]@github.com/acme/widgets.git' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>",
+    "no login": "hstack: `gh auth token --user octo` failed with exit 4: no oauth token for octo",
+    "no origin": "hstack: <root>/owner has no remote.origin.url",
+    "ssh://git@github.com/acme/widgets.git": "hstack: origin 'ssh://git@github.com/acme/widgets.git' is not https://github.com/<owner>/<repo> or git@github.com:<owner>/<repo>",
+    "two tokens": "hstack: `gh auth token --user octo` printed an empty or multi-line token"
+  },
+  "runs": [],
+  "steps": []
+}

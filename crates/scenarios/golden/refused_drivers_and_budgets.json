@@ -1,0 +1,55 @@
+{
+  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":null},
+  "commits": [
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "parents": [],
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    }
+  ],
+  "forge": {"calls":[],"prs":[]},
+  "left": {"cache":[],"home":["repos"],"runs":[],"tmp":[]},
+  "notes": {
+    "[budgets] max_builder_budget_usd = \"5\"": "hstack: <home>/repos/widgets.toml: max_builder_budget_usd must be a number",
+    "[budgets] max_builder_budget_usd = 0": "hstack: <home>/repos/widgets.toml: [budgets]: max_builder_budget_usd must be a finite number > 0",
+    "[budgets] max_builder_turns = \"30\"": "hstack: <home>/repos/widgets.toml: max_builder_turns must be an integer",
+    "[budgets] max_builder_turns = 0": "hstack: <home>/repos/widgets.toml: [budgets]: max_builder_turns must be > 0",
+    "[budgets] max_fix_rounds = -1": "hstack: <home>/repos/widgets.toml: [budgets]: max_fix_rounds must be >= 0",
+    "[budgets] max_fix_rounds = 1.5": "hstack: <home>/repos/widgets.toml: max_fix_rounds must be an integer",
+    "[budgets] max_fix_rounds = true": "hstack: <home>/repos/widgets.toml: max_fix_rounds must be an integer",
+    "[budgets] max_worker_timeout_s = 0": "hstack: <home>/repos/widgets.toml: [budgets]: max_worker_timeout_s must be > 0",
+    "[drivers] allow_same_vendor_verifier = \"yes\"": "hstack: <home>/repos/widgets.toml: allow_same_vendor_verifier must be true or false",
+    "[drivers] builder_driver = \"codex\"": "hstack: <home>/repos/widgets.toml: builder_driver must be one of agy, claude, got 'codex'",
+    "[drivers] builder_effort = \"max\"": "hstack: <home>/repos/widgets.toml: builder_effort must be one of high, low, medium, xhigh, got 'max'",
+    "[drivers] builder_model = \"claude-opus 5\"": "hstack: <home>/repos/widgets.toml: [drivers]: model 'claude-opus 5' must not contain whitespace",
+    "[drivers] builder_model = \"gemini-4-neon\"": "hstack: <home>/repos/widgets.toml: [drivers]: builder driver 'claude' cannot run model 'gemini-4-neon'",
+    "[drivers] builder_model = \"opus\"": "hstack: <home>/repos/widgets.toml: [drivers]: unknown model vendor for 'opus': expected claude-* or gemini-*",
+    "[drivers] read_only_dirs = [\"/no/such/folder\"]": "hstack: <home>/repos/widgets.toml: read_only_dirs[0] must be an existing folder, not a glob, got '/no/such/folder'",
+    "[drivers] read_only_dirs = [\"<home>\"]": "hstack: <home>/repos/widgets.toml: read_only_dirs[0] must not hold or lie in <home>, got '<home>'",
+    "[drivers] read_only_dirs = [\"<home>/repos\"]": "hstack: <home>/repos/widgets.toml: read_only_dirs[0] must not hold or lie in <home>, got '<home>/repos'",
+    "[drivers] read_only_dirs = [\"<root>/library\"]": "hstack: <home>/repos/widgets.toml: [drivers]: read_only_dirs needs a claude builder or verifier, not only agy",
+    "[drivers] read_only_dirs = [\"<root>/odd\\\"name\"]": "hstack: <home>/repos/widgets.toml: read_only_dirs[0]: path '<root>/odd\"name' contains a character unsafe in a sandbox profile",
+    "[drivers] read_only_dirs = [\"<root>/owner\"]": "hstack: <home>/repos/widgets.toml: read_only_dirs[0] must not hold or lie in <root>/owner, got '<root>/owner'",
+    "[drivers] read_only_dirs = [\"<user>/.SSH\"]": "hstack: <home>/repos/widgets.toml: read_only_dirs[0] must not hold or lie in <user>/.ssh, got '<user>/.SSH'",
+    "[drivers] read_only_dirs = [\"crates/lib\"]": "hstack: <home>/repos/widgets.toml: read_only_dirs[0] must be an absolute path, got 'crates/lib'",
+    "[drivers] read_only_dirs = [\"~\"]": "hstack: <home>/repos/widgets.toml: read_only_dirs[0] must not be or hold the home folder, got '<user>'",
+    "[drivers] temperature = 1": "hstack: <home>/repos/widgets.toml: [drivers]: unknown key(s) temperature",
+    "[drivers] verifier_effort = null": "hstack: <home>/repos/widgets.toml: [drivers]: missing key(s) verifier_effort",
+    "[drivers] verifier_model = \"claude-opus-5-6\"": "hstack: <home>/repos/widgets.toml: [drivers]: builder and verifier share vendor 'anthropic'; verification must be cross-vendor unless allow_same_vendor_verifier = true, which makes a verifier PASS advice only",
+    "a budget of inf": "hstack: <home>/repos/widgets.toml: max_builder_budget_usd must be finite",
+    "a budget of nan": "hstack: <home>/repos/widgets.toml: max_builder_budget_usd must be finite"
+  },
+  "runs": [],
+  "steps": []
+}

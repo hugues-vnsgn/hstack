@@ -1,0 +1,35 @@
+//! Every scenario. See `run` in the library for how they are chosen and compared.
+
+mod diff_gate;
+mod holdouts;
+mod intake;
+mod killed;
+mod ledgers;
+mod pipeline;
+mod publishing;
+mod refusals;
+mod stops;
+mod verifier;
+mod views;
+
+use std::path::Path;
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("golden");
+    let all: Vec<_> = [
+        pipeline::ALL,
+        diff_gate::ALL,
+        verifier::ALL,
+        stops::ALL,
+        holdouts::ALL,
+        publishing::ALL,
+        killed::ALL,
+        ledgers::ALL,
+        refusals::ALL,
+        intake::ALL,
+        views::ALL,
+    ]
+    .concat();
+    factory_scenarios::run(&all, env!("CARGO_BIN_EXE_hstack-stand-in"), &golden)
+}
