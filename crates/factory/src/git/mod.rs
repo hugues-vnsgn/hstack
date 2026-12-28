@@ -8,25 +8,35 @@
 //! variables, no home folder and no system or user config. A step that works on files which a
 //! worker could change reads the mirror's `.git`, never the one beside those files.
 
+mod call;
 mod clone;
 mod deps;
 mod mirror;
+#[cfg(test)]
+mod step_tests;
+#[cfg(test)]
+mod testing;
 
+use std::fs;
 use std::path::{Path, PathBuf};
 
+use call::{args, hide};
 pub use clone::WorkerClone;
 pub use deps::{DepsCache, copy_cache_dirs};
 pub use mirror::{Formatted, Mirror};
 
-use crate::os::fs::FsError;
+use crate::os::fs::{FsError, resolve};
+use crate::os::process::PathEntryError;
 use crate::os::stop::Stopped;
-use crate::pystr::repr;
+use crate::pystr::{is_space, repr, strip};
 use crate::scratch::ScratchError;
-use crate::types::{ForgeToken, RepoPath};
+use crate::types::{CommitId, ForgeToken, RepoPath, TypesError};
 
 /// Why a step with Git failed. A token never shows in it.
 #[derive(Debug, thiserror::Error)]
 pub enum GitError {
+    #[error("toolchain_path {0}")]
+    Toolchain(#[from] PathEntryError),
     #[error("git not found on PATH {0}")]
     NotFound(String),
     #[error("git {args} could not start: {source}")]
@@ -40,6 +50,9 @@ pub enum GitError {
         code: i32,
         stderr: String,
     },
+    /// A push ended without an answer about the commit, so it may be on GitHub or not.
+    #[error("{0}")]
+    PushUnknown(#[source] Box<Self>),
     #[error("invalid branch name {}", repr(.0))]
     Branch(String),
     /// Something is not as hStack left it, or a rule forbids the step. The text is the whole
@@ -153,8 +166,25 @@ impl Git {
     ///
     /// If it has none, and if the address starts with `-`.
     pub fn origin_url(&self, repo: &Path) -> Result<String, GitError> {
-        let _ = (&self.toolchain, repo);
-        todo!()
+        let asked = self
+            .in_checkout(repo)
+            .run(args!["config", "--get", "remote.origin.url"])?;
+        let url = asked.value();
+        if asked.code != 0 || url.is_empty() {
+            return refused(format!("{} has no remote.origin.url", repo.display()));
+        }
+        if url.starts_with('-') {
+            let (repo, url) = (repo.display(), repr(&url));
+            return refused(format!(
+                "{repo} remote.origin.url {url} must not start with '-'"
+            ));
+        }
+        // An address has a `:` in it, and so has a path on Windows, which names its drive.
+        if url.starts_with('/') || url.contains(':') {
+            return Ok(url);
+        }
+        let path = resolve(&repo.join(url));
+        Ok(path.to_string_lossy().into_owned())
     }
 
     /// Asks Git whether a branch can have this name.
@@ -163,8 +193,16 @@ impl Git {
     ///
     /// [`GitError::Branch`] if not.
     pub fn check_branch(&self, name: &str) -> Result<(), GitError> {
-        let _ = name;
-        todo!()
+        let is_plain = !name.starts_with('-') && !strip(name).is_empty();
+        let ask = || {
+            self.call()
+                .run(args!["check-ref-format", format!("refs/heads/{name}")])
+        };
+        if is_plain && ask()?.code == 0 {
+            Ok(())
+        } else {
+            Err(GitError::Branch(name.to_owned()))
+        }
     }
 
     /// Applies a patch to a checkout in which nothing has run yet. Says whether it fits.
@@ -173,9 +211,103 @@ impl Git {
     ///
     /// If Git cannot start.
     pub fn apply_patch(&self, checkout: &Path, patch: &Path) -> Result<bool, GitError> {
-        let _ = (checkout, patch);
-        todo!()
+        // With --index, Git also tracks the files that the patch adds, as it does in a commit.
+        let applied = self
+            .in_checkout(checkout)
+            .run(args!["apply", "--index", "--", patch])?;
+        Ok(applied.code == 0)
     }
+
+    /// The commit that a checkout is at.
+    fn head_of(&self, checkout: &Path) -> Result<CommitId, GitError> {
+        let head =
+            self.in_checkout(checkout)
+                .checked(args!["rev-parse", "--verify", "HEAD^{commit}"])?;
+        commit_id(&head.value(), None)
+    }
+}
+
+/// The text can hold what Git or a command said, or a name that a worker chose.
+fn refused<T>(text: impl AsRef<str>) -> Result<T, GitError> {
+    Err(GitError::Refused(hide(text.as_ref(), None)))
+}
+
+/// Reads a commit id that Git printed. An error shows the text without `token`.
+fn commit_id(text: &str, token: Option<&ForgeToken>) -> Result<CommitId, GitError> {
+    text.parse()
+        .map_err(|error: TypesError| GitError::Refused(hide(&error.to_string(), token)))
+}
+
+/// Refuses a message that is empty or names a second author.
+fn check_message(message: &str) -> Result<(), GitError> {
+    if strip(message).is_empty() {
+        return refused("commit message must not be empty");
+    }
+    if message.contains('\0') {
+        return refused("commit message must not contain a NUL byte");
+    }
+    if names_second_author(message) {
+        return refused("commit message must not carry a Co-Authored-By trailer");
+    }
+    Ok(())
+}
+
+/// Whether a line starts with `Co-Authored-By:`, with any space before it and before the colon.
+fn names_second_author(message: &str) -> bool {
+    let message = message.to_ascii_lowercase();
+    message
+        .match_indices("co-authored-by")
+        .any(|(at, trailer)| {
+            let before = &message[..at];
+            let line = before.trim_end_matches(is_space);
+            let after = message[at + trailer.len()..].trim_start_matches(is_space);
+            let starts_line = line.is_empty() || before[line.len()..].contains('\n');
+            starts_line && after.starts_with(':')
+        })
+}
+
+fn check_absolute(path: &Path, name: &str) -> Result<(), GitError> {
+    if path.is_absolute() {
+        Ok(())
+    } else {
+        let path = path.display();
+        refused(format!("{name} {path} must be an absolute path"))
+    }
+}
+
+fn check_free(path: &Path, what: &str) -> Result<(), GitError> {
+    if fs::symlink_metadata(path).is_ok() {
+        let path = path.display();
+        return refused(format!(
+            "{what} {path} already exists; refusing to reuse it"
+        ));
+    }
+    Ok(())
+}
+
+/// Makes sure that the folder is a repository of its own. A link or a file with the name `.git`
+/// leads Git to another one, with a config that hStack does not know.
+fn check_own_repository(folder: &Path) -> Result<(), GitError> {
+    if is_folder(&folder.join(".git")) {
+        return Ok(());
+    }
+    let folder = folder.display();
+    refused(format!(
+        "{folder}/.git must be a real directory, never a linked worktree file"
+    ))
+}
+
+/// Whether this is a folder and no link to one.
+fn is_folder(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|known| known.is_dir())
+}
+
+fn create_folder(path: &Path) -> Result<(), GitError> {
+    fs::create_dir_all(path).map_err(|source| FsError::new(path, source).into())
+}
+
+fn create_parent(path: &Path) -> Result<(), GitError> {
+    path.parent().map_or(Ok(()), create_folder)
 }
 
 #[cfg(test)]

@@ -68,51 +68,51 @@ test_cli.py	test_doctor_command_exits_zero_when_healthy_and_one_when_failing	cli
 test_cli.py	test_cli_imports_m1_json_runs_transparently	cli	scenario		run_from_before_the_ledger_published
 test_cli.py	test_cli_subprocess_status_and_doctor	cli	scenario		doctor_finds_faults
 test_cli.py	test_real_drivers_run_the_toolchain_binaries_end_to_end	cli	scenario		verified_published_merged
-test_clone.py	test_cp_mirror_path_lives_under_hstack_home	git	rust:git		
-test_clone.py	test_read_origin_url	git	rust:git		
-test_clone.py	test_fetch_base_sha_uses_origin_not_stale_local_branch	git	rust:git		
-test_clone.py	test_fetch_base_sha_with_forge_token_keeps_token_out_of_the_mirror	git	rust:git		
-test_clone.py	test_fetch_base_sha_rejects_missing_and_invalid_branches	git	rust:git		
-test_clone.py	test_fetch_base_sha_refuses_a_non_bare_mirror_path	git	rust:git		
-test_clone.py	test_create_worker_clone_is_independent_and_carries_no_owner_files	git	rust:git		
-test_clone.py	test_create_worker_clone_rejects_bad_inputs	git	rust:git		
-test_clone.py	test_planted_hooks_never_run	git	rust:git		
-test_clone.py	test_commit_worker_changes_returns_none_without_changes	git	rust:git		
-test_clone.py	test_commit_worker_changes_commits_as_control_plane_and_imports	git	rust:git		
-test_clone.py	test_commit_worker_changes_rejects_bad_messages	git	rust:git		
-test_clone.py	test_commit_worker_changes_refuses_a_clone_off_its_branch	git	rust:git		
-test_clone.py	test_lockfile_cache_key_is_deterministic_and_content_addressed	git	rust:git		
-test_clone.py	test_deps_cache_installs_once_per_lockfile_hash	git	rust:git		
-test_clone.py	test_deps_cache_without_ready_marker_is_rebuilt	git	rust:git		
-test_clone.py	test_deps_cache_failed_install_leaves_no_cache	git	rust:git		
-test_clone.py	test_deps_cache_missing_lockfile_and_no_installs	git	rust:git		
-test_clone.py	test_tier1_checkouts_are_depth1_and_carry_base_deps	git	rust:git		
-test_clone.py	test_tier1_checkout_without_deps_and_refusals	git	rust:git		
+test_clone.py	test_cp_mirror_path_lives_under_hstack_home	git	rust:git		types::home::tests::everything_lies_where_0_3_1_puts_it, types::ids::tests::slugs_are_lowercase_groups_with_one_joint
+test_clone.py	test_read_origin_url	git	rust:git		git::step_tests::mirror::an_origin_beside_the_checkout_becomes_absolute
+test_clone.py	test_fetch_base_sha_uses_origin_not_stale_local_branch	git	rust:git		git::step_tests::mirror::the_base_is_what_the_far_side_has_now
+test_clone.py	test_fetch_base_sha_with_forge_token_keeps_token_out_of_the_mirror	git	rust:git		git::step_tests::mirror::the_token_stands_only_in_the_variables_of_git
+test_clone.py	test_fetch_base_sha_rejects_missing_and_invalid_branches	git	rust:git		git::step_tests::mirror::a_name_that_is_no_branch_is_refused_before_anything_is_made
+test_clone.py	test_fetch_base_sha_refuses_a_non_bare_mirror_path	git	rust:git		git::step_tests::mirror::something_else_with_the_name_of_the_mirror_stays
+test_clone.py	test_create_worker_clone_is_independent_and_carries_no_owner_files	git	rust:git		git::step_tests::clone::a_clone_is_a_repository_of_its_own
+test_clone.py	test_create_worker_clone_rejects_bad_inputs	git	rust:git		git::step_tests::parity::a_refusal_reads_as_that_of_0_3_1, types::ids::tests::commit_ids_are_full_and_lowercase
+test_clone.py	test_planted_hooks_never_run	git	rust:git		git::step_tests::planted::no_hook_and_no_config_beside_a_mirror_runs, git::step_tests::planted::nothing_that_a_worker_planted_runs
+test_clone.py	test_commit_worker_changes_returns_none_without_changes	git	rust:git		git::step_tests::clone::a_clone_without_edits_gives_no_commit
+test_clone.py	test_commit_worker_changes_commits_as_control_plane_and_imports	git	rust:git		git::step_tests::clone::a_commit_is_by_hstack_and_reaches_the_mirror
+test_clone.py	test_commit_worker_changes_rejects_bad_messages	git	rust:git		git::step_tests::clone::a_refused_commit_changes_nothing, git::step_tests::clone::a_second_author_is_found_at_the_start_of_a_line
+test_clone.py	test_commit_worker_changes_refuses_a_clone_off_its_branch	git	rust:git		git::step_tests::clone::a_refused_commit_changes_nothing
+test_clone.py	test_lockfile_cache_key_is_deterministic_and_content_addressed	git	rust:git		git::step_tests::deps::the_key_is_that_of_0_3_1, git::step_tests::deps::an_install_runs_once_for_the_same_lockfiles
+test_clone.py	test_deps_cache_installs_once_per_lockfile_hash	git	rust:git		git::step_tests::deps::an_install_runs_once_for_the_same_lockfiles, git::step_tests::deps::an_install_gets_an_empty_home_and_nothing_of_hstack
+test_clone.py	test_deps_cache_without_ready_marker_is_rebuilt	git	rust:git		git::step_tests::deps::an_entry_that_is_not_ready_is_made_again
+test_clone.py	test_deps_cache_failed_install_leaves_no_cache	git	rust:git		git::step_tests::deps::a_failed_install_leaves_no_entry
+test_clone.py	test_deps_cache_missing_lockfile_and_no_installs	git	rust:git		git::step_tests::deps::an_install_needs_its_lockfiles
+test_clone.py	test_tier1_checkouts_are_depth1_and_carry_base_deps	git	rust:git		git::step_tests::deps::a_checkout_has_one_commit_and_the_dependencies
+test_clone.py	test_tier1_checkout_without_deps_and_refusals	git	rust:git		git::step_tests::deps::a_checkout_that_fails_leaves_no_folder, git::step_tests::deps::a_checkout_has_one_commit_and_the_dependencies
 test_clone.py	test_copy_tree_cow_preserves_symlinks	git	rust:os::fs	a fast copy of a folder differs per system	os::fs::unix_tests::a_copy_keeps_links_modes_and_contents
-test_clone.py	test_commit_worker_changes_round_two_revert_makes_no_commit	git	rust:git		
-test_clone.py	test_deps_cache_key_follows_the_toolchain	git	rust:git		
-test_clone.py	test_deps_cache_rejects_install_commands_without_lockfiles	git	rust:git		
-test_clone.py	test_deps_cache_keeps_a_ready_cache_another_run_promoted	git	rust:git		
-test_clone.py	test_failed_worker_clone_leaves_nothing_behind	git	rust:git		
-test_clone.py	test_failed_tier1_checkout_leaves_nothing_behind	git	rust:git		
-test_clone.py	test_lockfiles_sharing_a_directory_share_one_node_modules	git	rust:git		
-test_clone.py	test_a_bun_lockb_lockfile_brings_its_node_modules	git	rust:git		
-test_clone.py	test_token_helper_returns_the_token_verbatim	git	rust:git		
-test_clone.py	test_token_helper_offers_nothing_to_a_host_other_than_github	git	rust:git		
-test_clone.py	test_git_never_sends_the_forge_token_to_a_host_other_than_github	git	rust:git		
-test_clone.py	test_git_ignores_the_operators_netrc	git	rust:git		
-test_clone.py	test_fetch_base_sha_rejects_control_characters_in_forge_token	git	rust:git		
+test_clone.py	test_commit_worker_changes_round_two_revert_makes_no_commit	git	rust:git		git::step_tests::clone::a_commit_is_by_hstack_and_reaches_the_mirror
+test_clone.py	test_deps_cache_key_follows_the_toolchain	git	rust:git		git::step_tests::deps::the_key_is_that_of_0_3_1
+test_clone.py	test_deps_cache_rejects_install_commands_without_lockfiles	git	rust:git		git::step_tests::deps::an_install_needs_its_lockfiles
+test_clone.py	test_deps_cache_keeps_a_ready_cache_another_run_promoted	git	rust:git		git::step_tests::deps::the_first_of_two_entries_stays
+test_clone.py	test_failed_worker_clone_leaves_nothing_behind	git	rust:git		git::step_tests::clone::a_clone_that_fails_leaves_no_folder
+test_clone.py	test_failed_tier1_checkout_leaves_nothing_behind	git	rust:git		git::step_tests::deps::a_checkout_that_fails_leaves_no_folder
+test_clone.py	test_lockfiles_sharing_a_directory_share_one_node_modules	git	rust:git		git::step_tests::deps::each_node_lockfile_brings_the_folder_beside_it_once
+test_clone.py	test_a_bun_lockb_lockfile_brings_its_node_modules	git	rust:git		git::step_tests::deps::each_node_lockfile_brings_the_folder_beside_it_once
+test_clone.py	test_token_helper_returns_the_token_verbatim	git	rust:git		git::step_tests::mirror::git_gets_the_token_as_it_is_and_only_for_github_over_https
+test_clone.py	test_token_helper_offers_nothing_to_a_host_other_than_github	git	rust:git		git::step_tests::mirror::git_gets_the_token_as_it_is_and_only_for_github_over_https
+test_clone.py	test_git_never_sends_the_forge_token_to_a_host_other_than_github	git	rust:git		git::step_tests::mirror::no_other_host_gets_a_login
+test_clone.py	test_git_ignores_the_operators_netrc	git	rust:git		git::step_tests::mirror::git_gets_none_of_the_owners_variables_and_no_login_of_his
+test_clone.py	test_fetch_base_sha_rejects_control_characters_in_forge_token	git	rust:git		types::ids::tests::a_forge_token_is_one_line_and_never_shows_itself
 test_clone.py	test_copy_tree_cow_failure_leaves_no_partial_copy	git	rust:os::fs	a fast copy of a folder differs per system	os::fs::unix_tests::a_copy_that_fails_leaves_nothing_behind
-test_clone.py	test_reset_worker_clone_wipes_dirty_and_tmp_files_and_recreates_when_missing	git	rust:git		
-test_clone.py	test_reset_worker_clone_replaces_a_clone_that_a_stop_left_half_made	git	rust:git		
-test_clone.py	test_reset_worker_clone_uses_nothing_that_a_worker_left_in_the_old_git_folder	git	rust:git		
-test_clone.py	test_reset_worker_clone_refuses_a_symlink_and_a_folder_it_cannot_delete	git	rust:git		
-test_clone.py	test_remote_branch_sha_and_sync_mirror_branch	git	rust:git		
-test_clone.py	test_remote_branch_sha_scrubs_token_before_truncation	git	rust:git		
-test_clone.py	test_cache_dirs_are_filled_by_setup_keyed_and_copied_into_a_tier1_home	git	rust:git		
-test_clone.py	test_cache_key_follows_every_listed_build_file_and_the_cache_layout	git	rust:git		
-test_clone.py	test_setup_fails_closed_when_a_cache_dir_is_not_filled	git	rust:git		
-test_clone.py	test_copy_cache_dirs_needs_a_ready_cache_with_every_dir	git	rust:git		
+test_clone.py	test_reset_worker_clone_wipes_dirty_and_tmp_files_and_recreates_when_missing	git	rust:git		git::step_tests::clone::a_reset_gives_a_clean_clone
+test_clone.py	test_reset_worker_clone_replaces_a_clone_that_a_stop_left_half_made	git	rust:git		git::step_tests::clone::a_clone_that_a_stop_left_half_made_is_replaced
+test_clone.py	test_reset_worker_clone_uses_nothing_that_a_worker_left_in_the_old_git_folder	git	rust:git		git::step_tests::clone::a_reset_reads_and_changes_nothing_outside_the_clone
+test_clone.py	test_reset_worker_clone_refuses_a_symlink_and_a_folder_it_cannot_delete	git	rust:git		git::step_tests::clone::a_reset_reads_and_changes_nothing_outside_the_clone, git::step_tests::clone::a_clone_that_cannot_be_deleted_stops_the_reset
+test_clone.py	test_remote_branch_sha_and_sync_mirror_branch	git	rust:git		git::step_tests::mirror::a_branch_moves_on_both_sides
+test_clone.py	test_remote_branch_sha_scrubs_token_before_truncation	git	rust:git		git::step_tests::mirror::an_error_shows_no_part_of_a_secret
+test_clone.py	test_cache_dirs_are_filled_by_setup_keyed_and_copied_into_a_tier1_home	git	rust:git		git::step_tests::deps::folders_of_a_home_come_from_the_cache, git::step_tests::deps::an_install_gets_an_empty_home_and_nothing_of_hstack
+test_clone.py	test_cache_key_follows_every_listed_build_file_and_the_cache_layout	git	rust:git		git::step_tests::deps::the_key_is_that_of_0_3_1, git::step_tests::deps::an_install_runs_once_for_the_same_lockfiles
+test_clone.py	test_setup_fails_closed_when_a_cache_dir_is_not_filled	git	rust:git		git::step_tests::deps::a_failed_install_leaves_no_entry
+test_clone.py	test_copy_cache_dirs_needs_a_ready_cache_with_every_dir	git	rust:git		git::step_tests::deps::folders_of_a_home_come_from_the_cache
 test_config.py	test_loads_the_rfc_repo_config	repo config	parity:repo_config		config_parity::repo_config
 test_config.py	test_loads_setup_cache_dirs_and_env_templates	repo config	parity:repo_config		config_parity::repo_config
 test_config.py	test_env_paths_may_follow_any_delimiter	repo config	parity:repo_config		config_parity::repo_config
@@ -420,7 +420,7 @@ test_format.py	test_a_repo_without_a_formatter_records_no_format_step	format ste
 test_format.py	test_the_formatter_runs_in_the_real_sandbox_without_any_network	format step	rust:os::cage	macOS only, with the real sandbox-exec	
 test_format.py	test_a_kill_during_the_format_step_formats_again_without_a_new_builder_turn	format step	scenario		killed_in_the_formatter
 test_format.py	test_a_stop_after_the_formatted_commit_can_still_take_a_later_fix_round	format step	scenario		killed_in_the_formatter
-test_format.py	test_a_repository_that_the_formatter_planted_in_a_submodule_does_not_run	format step	rust:git		
+test_format.py	test_a_repository_that_the_formatter_planted_in_a_submodule_does_not_run	format step	rust:git		git::step_tests::planted::a_repository_in_a_submodule_does_not_run
 test_gates.py	test_empty_diff_fails	diff gate	parity:diff_gate		gates_parity::diff_gate
 test_gates.py	test_src_edit_and_new_test_file_pass	diff gate	parity:diff_gate		gates_parity::diff_gate
 test_gates.py	test_full_match_on_real_test_paths	diff gate	parity:path_patterns	tests the pattern rules of Python's `full_match`, which the gate relies on	gates_parity::path_patterns
@@ -658,11 +658,11 @@ test_safe_output.py	test_publish_refuses_a_drifted_mirror_branch	forge	rust:forg
 test_safe_output.py	test_publish_refuses_a_non_github_origin	forge	rust:forge		
 test_safe_output.py	test_publish_pr_failure_never_leaks_the_token	forge	rust:forge		
 test_safe_output.py	test_publish_rejects_a_pr_url_for_another_repo	forge	parity:gh_pr		
-test_safe_output.py	test_publish_push_failure_never_leaks_the_token	forge	rust:git	an error of `git push`	
-test_safe_output.py	test_publish_never_runs_mirror_hooks	forge	rust:git		
+test_safe_output.py	test_publish_push_failure_never_leaks_the_token	forge	rust:git	an error of `git push`	git::step_tests::mirror::an_error_shows_no_part_of_a_secret, git::step_tests::mirror::a_push_that_the_far_side_refuses_has_failed
+test_safe_output.py	test_publish_never_runs_mirror_hooks	forge	rust:git		git::step_tests::planted::no_hook_and_no_config_beside_a_mirror_runs
 test_safe_output.py	test_an_unstartable_gh_is_a_scrubbed_safe_output_error	forge	rust:forge		
-test_safe_output.py	test_a_long_push_error_never_leaks_a_cut_secret	forge	rust:git	an error of `git push`	
-test_safe_output.py	test_push_branch_errors_never_carry_a_secret	forge	rust:git	an error of `git push`	
+test_safe_output.py	test_a_long_push_error_never_leaks_a_cut_secret	forge	rust:git	an error of `git push`	git::step_tests::mirror::an_error_shows_no_part_of_a_secret
+test_safe_output.py	test_push_branch_errors_never_carry_a_secret	forge	rust:git	an error of `git push`	git::step_tests::mirror::an_error_shows_no_part_of_a_secret
 test_safe_output.py	test_a_long_pr_create_error_never_leaks_a_cut_token	forge	parity:gh_pr		
 test_safe_output.py	test_a_toolchain_path_with_a_colon_is_refused_before_gh_runs	forge	rust:forge		
 test_safe_output.py	test_split_publish_primitives_push_and_open_pr	forge	rust:forge		
@@ -843,7 +843,7 @@ test_unfinished.py	test_a_quota_stop_keeps_the_edits_and_they_become_the_change	
 test_unfinished.py	test_a_run_without_a_stop_has_no_unfinished_line	unfinished edits	scenario		verified_published_merged
 test_unfinished.py	test_two_stops_in_a_fix_round_add_up_and_the_next_round_starts_from_the_commit	unfinished edits	scenario		stopped_in_a_fix_round
 test_unfinished.py	test_a_refused_login_saves_the_edits_before_the_renewal	unfinished edits	scenario		killed_in_the_login_renewal
-test_unfinished.py	test_every_kind_of_file_comes_back_as_it_was	unfinished edits	rust:git		
+test_unfinished.py	test_every_kind_of_file_comes_back_as_it_was	unfinished edits	rust:git		git::step_tests::parity::every_kind_of_file_gives_the_commits_of_0_3_1
 test_unfinished.py	test_an_attempt_that_took_everything_back_leaves_a_clean_start	unfinished edits	rust:engine::resume		
 test_unfinished.py	test_edits_that_break_the_diff_gate_stay_away	unfinished edits	scenario		unfinished_edits_break_the_diff_gate
 test_unfinished.py	test_a_path_that_the_spec_allows_comes_back	unfinished edits	scenario		builder_quota_and_unfinished_edits
@@ -852,13 +852,13 @@ test_unfinished.py	test_a_crash_of_the_first_attempt_starts_clean	unfinished edi
 test_unfinished.py	test_edits_that_cannot_be_saved_leave_the_stop_and_the_earlier_save	unfinished edits	rust:engine::resume	a failure of git at one step	
 test_unfinished.py	test_a_folder_that_git_cannot_read_is_not_left_out_silently	unfinished edits	rust:engine::resume	a failure of git at one step	
 test_unfinished.py	test_a_deleted_mirror_gives_a_clean_start	unfinished edits	scenario		mirror_deleted_after_a_quota_stop
-test_unfinished.py	test_no_command_that_the_builder_planted_runs	unfinished edits	rust:git		
+test_unfinished.py	test_no_command_that_the_builder_planted_runs	unfinished edits	rust:git		git::step_tests::planted::nothing_that_a_worker_planted_runs
 test_unfinished.py	test_a_secret_in_the_edits_reaches_nothing_that_hstack_shows_or_publishes	unfinished edits	scenario		builder_quota_and_unfinished_edits, unfinished_edits_break_the_diff_gate
 test_unfinished.py	test_the_brief_names_fifty_files_and_counts_the_rest	unfinished edits	parity:briefs		texts_parity::briefs
 test_unfinished_work.py	test_the_next_builder_starts_with_the_edits_and_can_finish_them	unfinished edits	scenario		builder_quota_and_unfinished_edits, login_lost
 test_unfinished_work.py	test_edits_that_are_already_complete_need_no_further_edit	unfinished edits	scenario		builder_quota_and_unfinished_edits
-test_unfinished_work.py	test_every_kind_of_file_comes_back_as_it_was	unfinished edits	rust:git		
-test_unfinished_work.py	test_files_that_git_ignores_do_not_come_back	unfinished edits	rust:git		
+test_unfinished_work.py	test_every_kind_of_file_comes_back_as_it_was	unfinished edits	rust:git		git::step_tests::parity::every_kind_of_file_gives_the_commits_of_0_3_1
+test_unfinished_work.py	test_files_that_git_ignores_do_not_come_back	unfinished edits	rust:git		git::step_tests::clone::saved_edits_are_on_no_branch_and_come_back
 test_unfinished_work.py	test_the_brief_names_the_files_and_says_what_they_are	unfinished edits	parity:briefs		texts_parity::briefs
 test_unfinished_work.py	test_the_brief_names_at_most_50_files	unfinished edits	parity:briefs		texts_parity::briefs
 test_unfinished_work.py	test_a_file_name_cannot_add_a_line_to_the_brief	unfinished edits	parity:briefs		texts_parity::briefs
@@ -878,7 +878,7 @@ test_unfinished_work.py	test_a_mirror_that_was_made_again_does_not_stop_the_resu
 test_unfinished_work.py	test_edits_that_come_back_only_in_part_are_taken_away_again	unfinished edits	rust:engine::resume	a failure of git at one step	
 test_unfinished_work.py	test_edits_that_cannot_be_saved_still_stop_the_run_as_a_usage_limit	unfinished edits	rust:engine::resume	a failure of git at one step	
 test_unfinished_work.py	test_edits_that_cannot_be_saved_leave_the_earlier_ones	unfinished edits	rust:engine::resume	a failure of git at one step	
-test_unfinished_work.py	test_nothing_that_the_builder_planted_runs	unfinished edits	rust:git		
-test_unfinished_work.py	test_a_repository_that_the_builder_planted_in_a_submodule_does_not_run	unfinished edits	rust:git		
+test_unfinished_work.py	test_nothing_that_the_builder_planted_runs	unfinished edits	rust:git		git::step_tests::planted::nothing_that_a_worker_planted_runs
+test_unfinished_work.py	test_a_repository_that_the_builder_planted_in_a_submodule_does_not_run	unfinished edits	rust:git		git::step_tests::planted::a_repository_in_a_submodule_does_not_run
 test_unfinished_work.py	test_status_and_the_ledger_tell_that_the_edits_are_saved	unfinished edits	scenario		builder_quota_and_unfinished_edits
 test_unfinished_work.py	test_hstack_run_and_resume_with_a_claude_that_hits_its_limit	unfinished edits	scenario		builder_quota_and_unfinished_edits
