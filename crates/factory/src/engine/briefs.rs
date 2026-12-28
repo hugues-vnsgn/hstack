@@ -10,8 +10,7 @@ use crate::pystr;
 use crate::text::markdown::{fenced, inline_code, one_line, visible};
 use crate::text::redact::redact_secrets;
 use crate::types::{
-    AllowedBaseFailure, CommitId, RepoPath, ReviewKind, UncheckedRule, VerifierFinding,
-    WorkItemSpec,
+    AllowedBaseFailure, CommitId, ReviewKind, UncheckedRule, VerifierFinding, WorkItemSpec,
 };
 
 /// The most unfinished files that a brief names.
@@ -212,7 +211,7 @@ fn unfinished_edits(edits: &[DiffEntry]) -> Vec<String> {
     }
     let named = edits.iter().take(UNFINISHED_LIMIT).map(|edit| {
         let deleted = if edit.status == "D" { " (deleted)" } else { "" };
-        let path = inline_code(&visible(&path_text(&edit.path)));
+        let path = inline_code(&visible(&edit.path.to_text()));
         format!("- {path}{deleted}")
     });
     let mut listed: Vec<String> = named.collect();
@@ -227,17 +226,6 @@ fn unfinished_edits(edits: &[DiffEntry]) -> Vec<String> {
             .to_owned(),
         listed.join("\n"),
     ]
-}
-
-/// The path with one U+FFFD for each byte that is no text, as 0.3.1 shows it. `RepoPath::to_text`
-/// gives only one for the bytes of a cut-off character.
-fn path_text(path: &RepoPath) -> String {
-    let mut text = String::new();
-    for chunk in path.as_bytes().utf8_chunks() {
-        text.push_str(chunk.valid());
-        text.extend(chunk.invalid().iter().map(|_| '\u{fffd}'));
-    }
-    text
 }
 
 fn red_base_checks(base_failures: &[AllowedBaseFailure]) -> Vec<String> {
@@ -274,7 +262,7 @@ mod tests {
     fn a_file_name_that_is_no_text_shows_a_mark_for_each_bad_byte() {
         let edit = |status: &str, path: &[u8]| DiffEntry {
             status: status.to_owned(),
-            path: RepoPath::new(path),
+            path: crate::types::RepoPath::new(path),
             new_path: None,
         };
         let shown = unfinished_edits(&[
