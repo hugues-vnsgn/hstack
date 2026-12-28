@@ -473,6 +473,23 @@ impl System for Unix {
         Ok(())
     }
 
+    #[expect(unsafe_code, reason = "a signal handler must keep to a few calls")]
+    fn end_at_once(ctrl_c: u8) -> io::Result<()> {
+        for (signal, code) in [
+            (SIGINT, ctrl_c),
+            (SIGTERM, StopSignal::Terminate.exit_code()),
+            (SIGHUP, StopSignal::Hangup.exit_code()),
+        ] {
+            if is_ignored(signal)? {
+                continue;
+            }
+            let end = move || signal_hook::low_level::exit(code.into());
+            // SAFETY: the handler only calls `_exit`, which a handler may do.
+            unsafe { signal_hook::low_level::register(signal, end) }?;
+        }
+        Ok(())
+    }
+
     fn stop_signal() -> Option<StopSignal> {
         match FIRST_SIGNAL.load(Ordering::SeqCst) {
             SIGINT => Some(StopSignal::Interrupt),

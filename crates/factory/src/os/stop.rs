@@ -66,14 +66,26 @@ impl Stopped {
 /// Only the first one counts. A closed terminal can send two, and the second must not cut off the
 /// clean-up. A signal that hStack was told to ignore at its start, as `nohup` does, stays ignored.
 ///
-/// `hstack mcp` does not call this. It holds nothing that needs a clean-up, and it waits for its
-/// input, where nobody would look for the signal.
+/// Only for a command that has something to clean up. While it waits for its input, or for someone
+/// to read its output, nobody looks for the signal. The others call [`end_at_once`].
 ///
 /// # Errors
 ///
 /// If the system takes no handler.
 pub fn listen() -> std::io::Result<()> {
     Current::listen_for_stop()
+}
+
+/// Lets a signal of [`StopSignal`] end hStack at once from now on, also while it reads or writes.
+///
+/// Ctrl-C ends it with the exit code `ctrl_c`, which is 0 for a command that runs until then. One
+/// that was ignored at the start stays ignored, as with [`listen`].
+///
+/// # Errors
+///
+/// If the system takes no handler.
+pub fn end_at_once(ctrl_c: u8) -> std::io::Result<()> {
+    Current::end_at_once(ctrl_c)
 }
 
 /// The first signal since [`listen`], if there was one.

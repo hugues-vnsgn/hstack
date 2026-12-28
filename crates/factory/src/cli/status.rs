@@ -2,10 +2,10 @@
 
 use std::io::{IsTerminal, Write};
 use std::path::Path;
+use std::thread;
 use std::time::Duration;
 
 use crate::board::{Board, board, pid_alive, run_detail};
-use crate::os::stop::{self, StopSignal, Stopped};
 use crate::pystr;
 use crate::store::Ledger;
 use crate::text::json::dump_pretty;
@@ -352,28 +352,15 @@ fn watch_home(home: &Path) -> Result<(), CliError> {
         ""
     };
     let mut out = std::io::stdout().lock();
-    watch_loop(&ledger, clear, &mut out, || {
-        stop::sleep(Duration::from_secs(WATCH_S))
-    })
+    loop {
+        show_frame(&ledger, clear, &mut out)?;
+        thread::sleep(Duration::from_secs(WATCH_S));
+    }
 }
 
-fn watch_loop(
-    ledger: &Ledger,
-    clear: &str,
-    out: &mut impl Write,
-    mut pause: impl FnMut() -> Result<(), Stopped>,
-) -> Result<(), CliError> {
-    loop {
-        let now = Timestamp::now();
-        let shown = board(ledger, &now, pid_alive)?;
-        let frame = board_table(&shown);
-        write_flush(out, &format!("{clear}{frame}\n"))?;
-        match pause() {
-            Ok(()) => {}
-            Err(Stopped(StopSignal::Interrupt)) => return Ok(()),
-            Err(stopped) => return Err(CliError::Stopped(stopped)),
-        }
-    }
+fn show_frame(ledger: &Ledger, clear: &str, out: &mut impl Write) -> Result<(), CliError> {
+    let shown = board(ledger, &Timestamp::now(), pid_alive)?;
+    write_flush(out, &format!("{clear}{}\n", board_table(&shown)))
 }
 
 #[cfg(test)]
@@ -544,7 +531,7 @@ mod tests {
     }
 
     #[test]
-    fn watch_redraws_the_live_column_until_ctrl_c() {
+    fn watch_redraws_the_live_column() {
         let fixture = home();
         let ledger = &fixture.ledger;
         let mut live = run("live1", RunState::Executing);
@@ -562,17 +549,9 @@ mod tests {
         aborted.block_reason = Some("done".to_owned());
         ledger.create_run(&aborted).unwrap();
         let mut out = Vec::new();
-        let mut calls = 0;
-        watch_loop(ledger, "", &mut out, || {
-            calls += 1;
-            if calls == 1 {
-                beat(ledger, "live1", u32::MAX, Some("Read notes.md"));
-                Ok(())
-            } else {
-                Err(Stopped(StopSignal::Interrupt))
-            }
-        })
-        .unwrap();
+        show_frame(ledger, "", &mut out).unwrap();
+        beat(ledger, "live1", u32::MAX, Some("Read notes.md"));
+        show_frame(ledger, "", &mut out).unwrap();
         let text = String::from_utf8(out).unwrap();
         assert!(!text.contains('\x1b'));
         let lines: Vec<&str> = text.lines().collect();
