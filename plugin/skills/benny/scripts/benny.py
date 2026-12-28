@@ -121,28 +121,37 @@ FIXED = {
 FIXED_QUESTION = "Which exact steps lead to it, and what did you expect to see?"
 
 MARKER = re.compile(r"\[\s*benny\b|\btracker\s*=", re.I)
-MENTION = re.compile(r"<[@!#]|@(?:channel|here|everyone)\b", re.I)
-LINK = re.compile(r"\w://|\bwww\.|\bmailto:|\w\.(?:com|org)\b|(?<!asp)\.net\b|\w\.(?:io|dev|app|co|ly|me)/", re.I)
-_US = r"(?:we|(?-i:I)|our team)"
-_TICKET = r"(?:tickets?|issues?|bug reports?)"
-_DONE = r"(?:logged|opened|filed|created|raised|submitted)"
+MENTION = re.compile(r"<[@#](?-i:[A-Z][A-Z0-9]+)|<!(?:channel|here|everyone|subteam)\b|@(?:channel|here|everyone)\b", re.I)
+# What Slack would make a link. A bare name such as linear.app passes, because it looks like socket.io or a file name.
+# So post a reply only with link parsing off.
+LINK = re.compile(r"\w://|\bwww\.|\bmailto:|(?<![\w:/])//[\w-]+(?:\.[\w-]+)+/|\w\.(?:com|org)\b|\w(?<!asp)\.net/|"
+                  r"\w\.(?:io|dev|app|co|ly|me|ai|uk|cloud|gg|info|xyz|site|page|link)(?::\d+)?/", re.I)
+
+# Clear claims by a person or about a record. No list finds them all, so ticket_line() states the truth itself.
+_RECORD = r"(?:tickets?|issues?|bugs?|reports?)"
+_DONE = r"(?:logged|opened|filed|created|raised|submitted|tracked)"
+_BEEN = r"(?:(?:has|have)\s+(?:\w+\s+)?been|will\s+be|(?:is|are)\s+(?:being|now|already))"
+_START = r"(?:^|[.!?]\s+|\band\s+have\s+)"
 ACTION = re.compile("|".join((
-    # We will fix it. We've logged it. Someone will look.
-    rf"\b{_US}(?:['\u2019](?:ve|re|ll|m|d)|\s+(?:have|are|am|will|shall|can|could|would|plan|intend|is|has))\b",
-    rf"\b{_US}\s+(?:\w+\s+)?(?:{_DONE}|fixed|added|reported|escalated|forwarded|assigned)\b",
-    r"\b(?:the team|someone|engineering|a developer|an engineer)\s+(?:will|is\s+(?:looking|working|going))\b",
-    # Logged a ticket. Filing this as a bug. To open an issue.
-    rf"\b(?:{_DONE}|logging|opening|filing|creating|raising|submitting)\s+(?:[\w-]+\s+){{0,3}}{_TICKET}\b",
-    rf"\b(?:will|to|please)\s+(?:log|open|file|create|raise|submit)\s+(?:[\w-]+\s+){{0,3}}{_TICKET}\b",
-    r"\b(?:logged|filed|tracked|escalated|forwarded)\s+(?:this|it|that|your report)\b",
-    r"\b(?:is|are|was|been|being)\s+(?:\w+\s+)?(?:logged|filed|tracked|escalated|forwarded)\s+(?:as|under|with)\b",
-    # A ticket has been opened. Ticket created.
-    rf"\b{_TICKET}\s+(?:has|have|is|was|were|will)\s+(?:\w+\s+){{0,2}}(?:{_DONE}|tracked|assigned)\b",
-    rf"\btickets?\s+{_DONE}\b",
-    # It will be fixed soon. A fix is on the way.
-    r"\bwill\s+(?:\w+\s+)?be\s+(?:fixed|resolved|addressed|patched|released|shipped|looked)\b(?!\s+by\b)",
-    r"\bfix\s+is\s+(?:on|coming|under|in|being|planned|scheduled)\b",
-    r"\b(?:working on|looking into)\s+(?:a fix|this|it)\b",
+    # We will fix it. We've logged it. Our team is on it.
+    r"\b(?:we|(?-i:I))(?:['\u2019](?:ve|re|ll|m|d)|\s+(?:have|are|am|will|shall|can|could|would|plan|intend))\b",
+    r"\bour team\s+(?:has|is|will|can|plans)\b",
+    rf"\b(?:we|(?-i:I)|our team)\s+(?:\w+\s+)?(?:{_DONE}|fixed|added|reported|escalated|forwarded|assigned)\b",
+    # The team is looking into it. Engineering has been notified.
+    r"\b(?:the team|engineering|an engineer|a developer)\s+(?:has\s+been\s+notified|is\s+(?:looking|working|investigating)|"
+    r"will\s+(?:fix|look|investigate))\b",
+    # A bug has been filed. Ticket opened. Filed this as a bug. And have logged a ticket.
+    rf"\b{_RECORD}\s+(?:{_BEEN}|was|were)\s+(?:(?!not\b|never\b)\w+\s+)?{_DONE}\b",
+    # "Is created" and "is opened" pass, because software does that to an issue or a report.
+    rf"\b{_RECORD}\s+(?:is|are)\s+(?:filed|tracked)\b",
+    rf"{_START}(?:ticket|issue|bug)\s+{_DONE}\b",
+    rf"{_START}{_DONE}\s+(?:as|this|it|that|your|the|an?|one)\s+(?:[\w-]+\s+){{0,3}}{_RECORD}\b",
+    rf"{_START}(?:logged|filed|tracked)\s+(?:this|it|that)\b",
+    # This has been logged in the tracker. This is being investigated.
+    rf"\bthis\s+{_BEEN}\s+(?:logged|filed|tracked|investigated)\b",
+    # A fix is underway. It will be fixed in the next release.
+    r"\bfix\s+is\s+(?:underway|coming|planned|scheduled|in\s+progress|on\s+the\s+way)\b",
+    r"\bwill\s+be\s+(?:fixed|patched)\s+(?:soon|in\s+(?:the\s+next|a\s+future))\b",
 )), re.I)
 BANNED = (("a marker", MARKER), ("a mention", MENTION), ("a link", LINK), ("a claim about an action", ACTION))
 
@@ -154,36 +163,44 @@ def plain(text: str) -> str:
     return " ".join("".join(kept).split())
 
 
-def fault(text: str) -> str:
-    if len(text) > FINDING_CHARS:
-        return f"more than {FINDING_CHARS} characters"
+def banned(text: str) -> str:
     folded = unicodedata.normalize("NFKC", text)
     return next((name for name, pattern in BANNED if pattern.search(folded)), "")
 
 
+def ticket_line(would_file: bool) -> str:
+    """The one place where a reply speaks of a ticket. Only this program knows whether there is one."""
+    return "Ticket: <added when it is filed>" if would_file else "No ticket was filed for this report."
+
+
 def compose(answer: Answer, routes: tuple[Route, ...]) -> Verdict:
-    """The reply, its marker and the ticket decision. The model writes no marker, and no sentence about an action."""
+    """The reply, its marker and the ticket decision. The model writes no marker and no ticket line."""
     notes = []
 
     def screened(name: str, text: str, fixed: str) -> str:
         text = plain(text)
-        found = fault(text)
+        found = f"more than {FINDING_CHARS} characters" if len(text) > FINDING_CHARS else banned(text)
         if found:
             notes.append(f"{name} dropped, because it holds {found}")
         return fixed if found else text
 
     finding = screened("finding", answer.finding, FIXED[answer.category]) or FIXED[answer.category]
     question = screened("missing_fact", answer.missing_fact, FIXED_QUESTION)
+    together = banned(f"{finding} {question}")
+    if together:
+        notes.append(f"finding and missing_fact dropped, because together they hold {together}")
+        finding, question = FIXED[answer.category], FIXED_QUESTION
     route = next((known for known in routes if known.name == answer.route), None)
     if answer.route and not route:
         notes.append(f"unknown route {plain(answer.route)!r}, so none was used")
 
     marker = MARKERS.get(answer.category, OTHER_MARKER)
+    would_file = answer.category in MARKERS and answer.clearly_broken and not route and not question
     sentences = [finding, f"This belongs to {route.destination}. Please report it there." if route else "", question]
     return Verdict(
-        reply=" ".join(filter(None, sentences)) + "\n\n" + marker,
+        reply="\n\n".join((" ".join(filter(None, sentences)), ticket_line(would_file), marker)),
         marker=marker,
-        would_file=answer.category in MARKERS and answer.clearly_broken and not route and not question,
+        would_file=would_file,
         notes=tuple(notes),
     )
 

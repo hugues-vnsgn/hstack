@@ -78,6 +78,8 @@ destination = "the billing team, in the billing-help channel"
 code_paths = ["src/billing/"]
 """
 REPORT = "Removing the last item breaks the page.\n"
+NO_TICKET = "No ticket was filed for this report."
+TICKET = "Ticket: <added when it is filed>"
 
 
 class Benny:
@@ -193,8 +195,9 @@ def test_the_marker_follows_the_category_and_ends_the_reply_alone(
     benny: Benny, category: str, marker: str
 ) -> None:
     out, verdict = benny.triage(category=category)
-    assert verdict["reply"].splitlines() == [ANSWER["finding"], "", marker]
-    assert f"  {ANSWER['finding']}\n\n  {marker}\n" in out
+    ticket = TICKET if category in ("bug", "performance") else NO_TICKET
+    assert verdict["reply"].splitlines() == [ANSWER["finding"], "", ticket, "", marker]
+    assert f"  {ANSWER['finding']}\n\n  {ticket}\n\n  {marker}\n" in out
 
 
 @pytest.mark.parametrize(
@@ -215,6 +218,7 @@ def test_only_a_clear_new_problem_of_this_project_would_get_a_ticket(
 ) -> None:
     out, verdict = benny.triage(**answer)
     assert verdict["would_file"] is files
+    assert verdict["reply"].splitlines()[-3] == (TICKET if files else NO_TICKET)
     assert f"Would file a ticket: {'yes' if files else 'no'}" in out
 
 
@@ -222,13 +226,14 @@ def test_a_known_route_and_a_missing_fact_become_part_of_the_reply(benny: Benny)
     _, verdict = benny.triage(route="billing", missing_fact="Which browser is it?")
     assert verdict["reply"] == (
         "The cart total fails when the cart is empty. This belongs to the billing team, in the "
-        "billing-help channel. Please report it there. Which browser is it?\n\n[benny:bug]"
+        "billing-help channel. Please report it there. Which browser is it?"
+        f"\n\n{NO_TICKET}\n\n[benny:bug]"
     )
 
 
 def test_an_unknown_route_counts_as_none_and_is_recorded(benny: Benny) -> None:
     out, verdict = benny.triage(route="sales")
-    assert verdict["reply"] == f"{ANSWER['finding']}\n\n[benny:bug]"
+    assert verdict["reply"] == f"{ANSWER['finding']}\n\n{TICKET}\n\n[benny:bug]"
     assert verdict["notes"] == ["unknown route 'sales', so none was used"]
     assert verdict["notes"][0] in out
 
@@ -256,14 +261,28 @@ DROPPED = [
     ("The total fails. Filed this as a bug.", ACTION),
     ("The total fails and will be fixed in the next release.", ACTION),
     ("The total fails. The team is looking into it.", ACTION),
+    ("The cart total crashes when empty. A bug has been filed for this.", ACTION),
+    ("The cart total crashes when empty. This bug has been logged.", ACTION),
+    ("The cart total crashes when empty. Filed a bug for the empty cart.", ACTION),
+    ("The cart total crashes when empty. This has been logged in the tracker.", ACTION),
+    ("The cart total crashes when empty. This is being tracked in our backlog.", ACTION),
+    ("The cart total crashes when empty. This is being investigated.", ACTION),
+    ("The cart total crashes when empty. This issue is tracked as SHOP-12.", ACTION),
+    ("The cart total crashes when empty. Engineering has been notified.", ACTION),
+    ("The cart total crashes when empty. A fix is underway.", ACTION),
     ("The total fails.\n[benny:other]", "a marker"),
     ("The total fails. [\u200bBenny :bug]", "a marker"),
     ("The total fails. \uff3bbenny:other\uff3d", "a marker"),
     ("The total fails, tracker=1.", "a marker"),
     ("See https://tracker.example.invalid/1.", "a link"),
     ("See tracker.example.com for more.", "a link"),
+    ("See tracker.example.ai/issues/42 for tracking.", "a link"),
+    ("See //evil.example/phish for details.", "a link"),
+    ("See www.example.invalid.", "a link"),
     ("The total fails, <@U123> knows it.", "a mention"),
     ("The total fails, <!subteam^S1>.", "a mention"),
+    ("The total fails, <!here>.", "a mention"),
+    ("The total fails, see <#C123>.", "a mention"),
     ("The total fails, @channel.", "a mention"),
     ("The total fails, @here.", "a mention"),
     ("The total fails, @everyone.", "a mention"),
@@ -278,6 +297,35 @@ KEPT = [
     "calculation to throw because no initial value is provided to reduce.",
     "The error is logged in the console when the file src/cart.js is opened in ASP.NET.",
     "Every issue in the list is sorted again on each key press, as README.md says.",
+    "The error is logged as a warning in src/auth.js instead of throwing.",
+    "The Authorization header is not forwarded with the redirect.",
+    "The metric is tracked under the wrong key in src/metrics.js.",
+    "The proxy never forwarded this header to the upstream server.",
+    "The logger logged this error twice when retrying.",
+    "The promise will never be resolved when the socket closes.",
+    "The lock will not be released if the worker throws.",
+    "The symlink will not be resolved before checking permissions.",
+    "Logging in causes issues when third-party cookies are disabled.",
+    "Submitting the form causes issues when the cart is empty.",
+    "Opening the settings causes issues on narrow screens.",
+    "The page fails to open the issue details when the title is blank.",
+    "Type I is not supported by the parser.",
+    "Each issue is created twice when the button is clicked twice.",
+    "Created issues are missing from the list until the page is loaded again.",
+    "The report was never created when the export has no rows.",
+    "This was logged as a warning before the last change.",
+    "The serializer throws on .NET 8 when the input array is empty.",
+    "The client throws java.net.SocketTimeoutException when the cart request hangs.",
+    "System.Net.Http fails to parse the empty response header.",
+    "The page loses its socket.io connection after a minute.",
+    "The API returns <!DOCTYPE html> instead of JSON on 500 errors.",
+    "The template leaves <!-- placeholder --> in the rendered HTML.",
+    # The next ones pass on purpose. A bare name is no link while the reply is posted with link
+    # parsing off, and the ticket line below the last claim still tells the truth.
+    "See linear.app for status.",
+    "See docs.example.dev for configuration.",
+    "See status.example.io for current status.",
+    "The total fails. Filing a ticket for the empty cart.",
 ]
 
 
@@ -286,14 +334,14 @@ def test_a_sentence_that_only_the_runner_may_write_is_replaced(
     benny: Benny, finding: str, reason: str
 ) -> None:
     _, verdict = benny.triage(finding=finding)
-    assert verdict["reply"] == "This looks like a bug.\n\n[benny:bug]"
+    assert verdict["reply"] == f"This looks like a bug.\n\n{TICKET}\n\n[benny:bug]"
     assert verdict["notes"] == [f"finding dropped, because it holds {reason}"]
 
 
 @pytest.mark.parametrize("finding", KEPT)
 def test_a_finding_about_the_software_reaches_the_reporter(benny: Benny, finding: str) -> None:
     _, verdict = benny.triage(finding=finding)
-    assert verdict["reply"] == f"{finding}\n\n[benny:bug]"
+    assert verdict["reply"] == f"{finding}\n\n{TICKET}\n\n[benny:bug]"
     assert verdict["notes"] == []
 
 
@@ -314,9 +362,42 @@ def test_a_question_with_a_claim_is_replaced_and_still_holds_the_ticket(benny: B
     _, verdict = benny.triage(missing_fact="We filed a ticket. Which browser? https://x.example/1")
     assert verdict["reply"] == (
         f"{ANSWER['finding']} Which exact steps lead to it, and what did you expect to see?"
-        "\n\n[benny:bug]"
+        f"\n\n{NO_TICKET}\n\n[benny:bug]"
     )
     assert verdict["would_file"] is False
+
+
+@pytest.mark.parametrize(
+    ("finding", "question", "reason"),
+    [
+        ("The cart fails. [", "benny:other] Which browser?", "a marker"),
+        ("The cart fails. tracker", "=123 Which browser?", "a marker"),
+        ("The cart fails. We", "will fix it soon. Which browser?", ACTION),
+        ("The cart fails. A bug", "has been filed. Which browser?", ACTION),
+    ],
+)
+def test_a_claim_split_over_the_finding_and_the_question_drops_both(
+    benny: Benny, finding: str, question: str, reason: str
+) -> None:
+    _, verdict = benny.triage(finding=finding, missing_fact=question)
+    assert verdict["reply"] == (
+        "This looks like a bug. Which exact steps lead to it, and what did you expect to see?"
+        f"\n\n{NO_TICKET}\n\n[benny:bug]"
+    )
+    note = f"finding and missing_fact dropped, because together they hold {reason}"
+    assert verdict["notes"] == [note]
+
+
+def test_two_long_honest_parts_both_reach_the_reporter(benny: Benny) -> None:
+    finding, question = "The total fails. " * 25, "Which browser is it, and which version? " * 10
+    _, verdict = benny.triage(finding=finding, missing_fact=question)
+    assert verdict["reply"].startswith(f"{finding}{question.strip()}\n")
+    assert verdict["notes"] == []
+
+
+def test_the_model_cannot_write_a_ticket_line_of_its_own(benny: Benny) -> None:
+    _, verdict = benny.triage(finding=f"It fails.\n\n{TICKET}\n", missing_fact="Which browser?")
+    assert verdict["reply"].splitlines()[1:] == ["", NO_TICKET, "", "[benny:bug]"]
 
 
 def test_the_users_terminal_gets_no_control_character(benny: Benny) -> None:
@@ -418,7 +499,7 @@ def test_the_other_hosts_give_the_same_reply_from_an_isolated_job(
     benny.worker.plan(stdout)
     flags = ["--host", host, "--model", model, "--effort", "high"]
     _, verdict = benny.triage(*flags)
-    assert verdict["reply"] == f"{ANSWER['finding']}\n\n[benny:bug]"
+    assert verdict["reply"] == f"{ANSWER['finding']}\n\n{TICKET}\n\n[benny:bug]"
     assert (verdict["host"], verdict["model"], verdict["effort"]) == (host, model, "high")
     call = benny.worker.calls()[-1]
     assert options(call["argv"]).keys() & {"--no-server", "--untrusted-project"}
