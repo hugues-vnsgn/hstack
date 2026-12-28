@@ -23,7 +23,9 @@ run cargo fmt --all --check
 run cargo clippy --locked --workspace --all-targets -- -D warnings
 # The scenarios judge the program that this build makes. They need the macOS cage.
 if [ "$(uname)" = Darwin ]; then
-  export HSTACK_BIN="${HSTACK_BIN:-$PWD/target/debug/hstack}"
+  target=$(cargo metadata --locked --no-deps --format-version 1 |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
+  export HSTACK_BIN="${HSTACK_BIN:-$target/debug/hstack}"
 fi
 run cargo test --locked --workspace --no-fail-fast
 if [ -n "$failed" ]; then

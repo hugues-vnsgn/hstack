@@ -8,7 +8,7 @@
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, exit};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use std::{env, fs, thread};
 
 pub fn main() {
@@ -75,8 +75,11 @@ pub fn main() {
         let child = child.expect("a tool may start itself");
         note("child", child.id().to_string().as_bytes());
     }
+    // A test that was itself ended says nothing more, and nobody else stops this program.
+    let give_up = Instant::now() + Duration::from_secs(120);
     let wait_for = |name| {
         while !at(name).exists() {
+            assert!(Instant::now() < give_up, "nobody made {name}");
             thread::sleep(Duration::from_millis(5));
         }
     };
