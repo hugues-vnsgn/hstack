@@ -1,7 +1,7 @@
 //! What a person or a chat sees of the runs, as values that become JSON.
 //!
-//! From `factory/board.py`. `hstack status --json` and `hstack mcp` print these, so the names and
-//! the order of the fields are part of the interface. All text in them is free of secrets.
+//! `hstack status --json` and `hstack mcp` print these, so the names and the order of the fields
+//! are part of the interface. All text in them is free of secrets.
 
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};

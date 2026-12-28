@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 
 use crate::os::testing::{Recorded, another_hstack, make_link, set_mode, soon, with_names};
 use crate::store::testing::{
-    Peer, T0, T1, a_run, all_rows, code, files_in, id, ledger_with, make_old_ledger, new_home, raw,
-    sha, start, view, worker,
+    T0, T1, a_run, all_rows, files_in, id, ledger_with, make_old_ledger, new_home, raw, sha, start,
+    view, worker,
 };
 use crate::store::{
     Ledger, NewAttempt, NextState, PrLink, RepoLock, SafeOutputEnd, SafeOutputOutcome, Transition,
@@ -19,8 +19,9 @@ use crate::types::{
     PendingAction, PrDraft, RunRecord, RunState, Timestamp, Verdict, WorkerBeat,
 };
 
-/// What [`python_writes`] does, with this program. Each half ends where a command could end.
-fn rust_writes(home: &HstackHome, half: u8) {
+/// Two runs from their start, as the recorded answers of 0.3.1 have them. Each half ends where a
+/// command could end.
+fn write_runs(home: &HstackHome, half: u8) {
     let ledger = Ledger::new(home.clone());
     let run_id = id("run0001");
     let step = |to| Transition::to(to);
@@ -115,62 +116,7 @@ fn rust_writes(home: &HstackHome, half: u8) {
     ledger.clear_pending_action(&run_id, end).unwrap();
 }
 
-/// The same calls as [`rust_writes`], as code for 0.3.1.
-fn python_writes(home: &HstackHome, half: u8) -> String {
-    let start = format!(
-        "
-S, sha = RunState, 'b' * 40
-store = SqliteRunStore({})
-def start(role, driver, vendor, model, head):
-    store.start_attempt(AttemptRecord(0, 'run0001', role, driver, vendor, model, 'high', head,
-        'running', None, None, None, '/runs/attempts/1', utc_now(), None))
-def finish(number, verdict, cost, duration):
-    store.finish_attempt('run0001', number, head_sha=sha, status='done', verdict=verdict,
-        cost_usd=cost, duration_s=duration, finished_at='{T1}')
-",
-        code(home.root())
-    );
-    let calls = if half == 1 {
-        format!(
-            "
-def run(run_id, **changes):
-    store.create_run(replace(RunRecord(run_id, 'wi-1', 'widgets', '/specs/wi-1.md', 'c' * 64,
-        'main', 'a' * 40, 'hstack/wi-1-' + run_id, '/home/.hstack/work/' + run_id, None,
-        'anthropic', 'google', S.INTAKE, None, None, 0, None, None, None, '{T0}', '{T0}'),
-        **changes))
-run('run0001')
-run('run0002', fix_rounds_used=3, allow_same_vendor_verifier=True)
-store.transition_run('run0002', S.ABORTED, block_reason='\"red\" \\u00e9 \\U0001f389\\n')
-store.transition_run('run0001', S.BASELINE_CHECKING)
-store.transition_run('run0001', S.EXECUTING)
-start('builder', 'claude', 'anthropic', 'claude-opus-5-5', None)
-store.beat_attempt('run0001', 1, WorkerBeat(4242, 'Read \\u00e9.txt'))
-"
-        )
-    } else {
-        "
-finish(1, None, 0.1, 12.0)
-passed = {'gate': 'diff_gate', 'passed': True, 'files': ['\\u00e9\\x7f', '\\U0001f389\\t\\0'],
-    'none': None, 'n': [0, -1, 1.5, 0.1, 1e-7, 1e16, 100.0], 'deep': {'a': [{}, []]}}
-store.transition_run('run0001', S.DIFF_GATE, head_sha=sha, detail=passed)
-store.transition_run('run0001', S.TIER1_CHECKING)
-store.transition_run('run0001', S.TIER3_REVIEWING)
-start('verifier', 'agy', 'google', 'gemini-4-neon', sha)
-finish(2, 'PASS', None, 1.25)
-store.transition_run('run0001', S.VERIFIED, expected_state=S.TIER3_REVIEWING, override_sha=sha,
-    fix_rounds_used=1)
-store.record_event('run0001', 'gate_result', head_sha=sha, detail=passed)
-store.save_pr_draft('run0001', 'fix: \\u00e9', '\\U0001f389\\n')
-store.set_pending_action('run0001', 'push', head_sha=sha, detail={'to': 'origin'})
-store.clear_pending_action('run0001', event_kind='safe_output_done', head_sha=sha,
-    to_state=S.PR_OPENED, pr_number=7, pr_url='https://github.com/acme/widgets/pull/7')
-"
-        .to_owned()
-    };
-    start + &calls
-}
-
-/// The rows, with one word in the place of each time that a program took from the clock.
+/// The rows, with one word in the place of each time that came from the clock.
 fn without_times(home: &HstackHome) -> Vec<Vec<SqlValue>> {
     let mut rows = all_rows(&home.ledger());
     for cell in rows.iter_mut().flatten() {
@@ -202,25 +148,11 @@ fn shown(rows: Vec<Vec<SqlValue>>) -> Value {
 #[test]
 fn a_ledger_is_that_of_0_3_1_and_can_begin_with_it() {
     let recorded = Recorded::of("store/ledger");
-    let of_0_3_1 = recorded.next(|| {
-        let (_folder, home) = new_home();
-        let mut peer = Peer::start();
-        peer.ask(&python_writes(&home, 1)).unwrap();
-        let dump = format!(
-            "import sqlite3
-db = sqlite3.connect({} / 'ledger.db')
-version = db.execute('PRAGMA user_version').fetchone()[0]
-result = '\\n'.join([*db.iterdump(), f'PRAGMA user_version = {{version}};'])",
-            code(home.root())
-        );
-        let half = peer.ask(&dump).unwrap();
-        peer.ask(&python_writes(&home, 2)).unwrap();
-        let draft = fs::read_to_string(home.runs().join("run0001/pr-draft.json")).unwrap();
-        json!({"half": half, "rows": shown(without_times(&home)), "draft": draft})
-    });
+    // The dump of the first half, and the rows and the draft at the end.
+    let of_0_3_1 = recorded.next();
     let homes = [new_home(), new_home()];
     let [only_here, half_here] = homes.each_ref().map(|home| &home.1);
-    rust_writes(only_here, 1);
+    write_runs(only_here, 1);
     fs::create_dir(half_here.root()).unwrap();
     let db = rusqlite::Connection::open(half_here.ledger()).unwrap();
     // The rows of a dump can come before those that they name.
@@ -230,7 +162,7 @@ result = '\\n'.join([*db.iterdump(), f'PRAGMA user_version = {{version}};'])",
     db.close().unwrap();
     assert_eq!(without_times(half_here), without_times(only_here));
     for home in [only_here, half_here] {
-        rust_writes(home, 2);
+        write_runs(home, 2);
         assert_eq!(shown(without_times(home)), of_0_3_1["rows"]);
         let draft = fs::read_to_string(home.runs().join("run0001/pr-draft.json")).unwrap();
         assert_eq!(draft, of_0_3_1["draft"]);
@@ -239,7 +171,7 @@ result = '\\n'.join([*db.iterdump(), f'PRAGMA user_version = {{version}};'])",
     }
 }
 
-/// The old files come from the code that wrote them before 0.2.0, which 0.3.1 still has.
+/// The old files come from the code that wrote them before 0.2.0, which 0.3.1 still had.
 #[test]
 fn old_files_become_the_rows_that_0_3_1_makes_of_them() {
     let rows = |home: &HstackHome| {
@@ -249,28 +181,8 @@ fn old_files_become_the_rows_that_0_3_1_makes_of_them() {
         rows.sort_by_cached_key(|row| format!("{row:?}"));
         shown(rows)
     };
-    let of_0_3_1 = Recorded::of("store/import").next(|| {
-        let (_folder, home) = new_home();
-        let mut peer = Peer::start();
-        for half in [1, 2] {
-            let old = python_writes(&home, half).replacen("SqliteRunStore", "JsonRunStore", 1);
-            let same_times = "import factory.store
-factory.store.utc_now = utc_now = lambda: '2026-12-18T10:01:00.000000+00:00'
-";
-            peer.ask(&(same_times.to_owned() + &old)).unwrap();
-        }
-        let files = files_in(home.root()).into_iter().map(|(path, text)| {
-            let path = path.to_str().unwrap().to_owned();
-            (path, String::from_utf8(text).unwrap().into())
-        });
-        let files = Value::Object(files.collect());
-        let import = format!(
-            "result = import_json_runs({0}, SqliteRunStore({0}))",
-            code(home.root())
-        );
-        assert_eq!(peer.ask(&import), Ok(json!(2)));
-        json!({"files": files, "rows": rows(&home)})
-    });
+    // The old files, and the rows that came of them.
+    let of_0_3_1 = Recorded::of("store/import").next();
     let (_folder, home) = new_home();
     for (path, text) in of_0_3_1["files"].as_object().unwrap() {
         let path = home.root().join(path);
@@ -287,7 +199,7 @@ factory.store.utc_now = utc_now = lambda: '2026-12-18T10:01:00.000000+00:00'
 type Scene = fn(&HstackHome) -> Option<rusqlite::Connection>;
 
 fn leave_a_writer(home: &HstackHome) -> Option<rusqlite::Connection> {
-    rust_writes(home, 1);
+    write_runs(home, 1);
     let writer = raw(&home.ledger());
     writer
         .execute_batch("UPDATE runs SET fix_rounds_used = 5; BEGIN IMMEDIATE")
@@ -298,7 +210,7 @@ fn leave_a_writer(home: &HstackHome) -> Option<rusqlite::Connection> {
 #[test]
 fn a_reader_answers_and_leaves_the_same_as_0_3_1() {
     let quiet: Scene = |home| {
-        rust_writes(home, 1);
+        write_runs(home, 1);
         None
     };
     let after_a_crash: Scene = |home| {
@@ -311,14 +223,14 @@ fn a_reader_answers_and_leaves_the_same_as_0_3_1() {
         None
     };
     let without_a_log: Scene = |home| {
-        rust_writes(home, 1);
+        write_runs(home, 1);
         raw(&home.ledger())
             .execute_batch("PRAGMA journal_mode = DELETE")
             .unwrap();
         None
     };
     let in_a_closed_folder: Scene = |home| {
-        rust_writes(home, 1);
+        write_runs(home, 1);
         set_mode(home.root(), 0o500);
         None
     };
@@ -361,22 +273,8 @@ fn a_reader_answers_and_leaves_the_same_as_0_3_1() {
             json!("refused")
         });
         assert_eq!(fs::read(home.ledger()).ok(), before, "{name}");
-        let ask = || {
-            let (_folder, home) = new_home();
-            let _alive = scene(&home);
-            let ask = format!(
-                "store = SqliteRunStore({}, read_only=True)
-result = [[run.fix_rounds_used for run in store.list_runs()], store.last_event_cursor()]",
-                code(home.root())
-            );
-            let found = Peer::start().ask(&ask).unwrap_or_else(|error| {
-                assert!(error.contains("ledger"), "{error}");
-                json!("refused")
-            });
-            json!({"found": found, "left": names_left(&home)})
-        };
         let ours = json!({"found": found, "left": names_left(&home)});
-        recorded.check(name, &ours, ask);
+        recorded.check(name, &ours);
     }
 }
 
@@ -458,14 +356,6 @@ fn a_refusal_has_the_words_of_0_3_1() {
         RepoLock::is_busy(&other("linked"), &widgets).unwrap_err(),
         RepoLock::is_busy(&other("unlocked"), &widgets).unwrap_err(),
     ];
-    let setup = format!("home = lambda name: {} / name\n", code(folder.path()))
-        + "
-S = RunState
-store = SqliteRunStore(home('home'))
-def finish(number):
-    store.finish_attempt('run0001', number, head_sha=None, status='done', verdict=None,
-        cost_usd=None, duration_s=None, finished_at='2026-12-18T10:05:00+00:00')
-";
     let place = folder.path().to_str().unwrap();
     // Each system has its own number for a link that is refused.
     let names = [
@@ -473,36 +363,9 @@ def finish(number):
         ("[Errno 62]", "[Errno $LOOP]"),
         ("[Errno 40]", "[Errno $LOOP]"),
     ];
-    let ask = || {
-        let mut peer = Peer::start();
-        let asked = [
-            "store.get_run('ghost')",
-            "SqliteRunStore(home('gone')).get_run('ghost')",
-            "store.create_run(store.get_run('run0001'))",
-            "store.transition_run('run0001', S.PR_OPENED, expected_state=S.INTAKE)",
-            "store.transition_run('run0001', S.MERGED)",
-            "store.clear_pending_action('run0001', event_kind='safe_output_failed')",
-            "finish(1)",
-            "finish(9)",
-            "store.beat_attempt('run0001', 2, WorkerBeat(1, 'x' * 201))",
-            "store.load_pr_draft('run0001')",
-            "SqliteRunStore(home('home'), read_only=True).save_pr_draft('run0001', 'Title', 'Body')",
-            "SqliteRunStore(home('old'), read_only=True).list_runs()",
-            "SqliteRunStore(home('text')).list_runs()",
-            "SqliteRunStore(home('linked')).list_runs()",
-            "import_json_runs(home('linked'), SqliteRunStore(home('linked')))",
-            "RepoLock(home('home'), 'widgets').acquire()",
-            "RepoLock(home('linked'), 'widgets').acquire()",
-            "RepoLock(home('unlocked'), 'widgets').acquire()",
-            "RepoLock(home('linked'), 'widgets').is_busy()",
-            "RepoLock(home('unlocked'), 'widgets').is_busy()",
-        ];
-        let refused = asked.map(|asked| peer.ask(&format!("{setup}{asked}")).unwrap_err());
-        with_names(&json!(refused), &names)
-    };
     let own = json!(own.map(|error| error.to_string()));
     let own = with_names(&own, &names);
-    Recorded::of("store/refusals").check("the words", &own, ask);
+    Recorded::of("store/refusals").check("the words", &own);
     drop(held);
 }
 

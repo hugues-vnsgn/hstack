@@ -1,39 +1,12 @@
-//! The same request to 0.3.1 and to this crate. Everything that the tool gets, everything that
-//! stays on the disk and the answer must be equal.
+//! Whole requests to a driver. Everything that the tool gets, everything that stays on the disk and
+//! the answer must be as with 0.3.1.
 
 use std::collections::BTreeMap;
 use std::slice;
 
 use super::*;
-use crate::os::testing::{ask_python, mode_of, portable, write_program};
+use crate::os::testing::{mode_of, portable, write_program};
 use crate::os::user;
-
-const RUN_WITH_PYTHON: &str = "import json, sys
-from dataclasses import asdict
-from pathlib import Path
-from factory import drivers
-task = json.loads(sys.argv[1])
-folder, beats, records = Path(task['attempt']), [], []
-def on_beat(beat):
-    beats.append([beat.pid, beat.last_activity])
-    records.append(json.loads((folder / f\"{task['driver']}.child\").read_text()))
-places = {'vendor': task['vendor'], 'toolchain_path': Path(task['toolchain']),
-    'home_dir': Path(task['home'])}
-fields = {'brief': task['brief'], 'cwd': Path(task['cwd']), 'model': task['model'],
-    'effort': task['effort'], 'timeout_s': task['timeout_s'], 'artifact_dir': folder,
-    'on_beat': on_beat, 'read_only_dirs': tuple(map(Path, task['read_only_dirs']))}
-try:
-    if task['role'] == 'builder':
-        limits = {'max_turns': task['max_turns'], 'max_budget_usd': task['max_budget_usd']}
-        driver = drivers.make_builder_driver(task['driver'], **places)
-        result = driver.run_builder(drivers.BuilderRequest(**limits, **fields))
-    else:
-        driver = drivers.make_verifier_driver(task['driver'], **places)
-        result = driver.run_verifier(drivers.VerifierRequest(**fields))
-    said = {'result': asdict(result)}
-except drivers.DriverError as error:
-    said = {'error': str(error)}
-print(json.dumps({'said': said, 'beats': beats, 'records': records}, default=str))";
 
 /// What a worker left behind: each file, folder and link with its rights and its text.
 pub(super) type Evidence = BTreeMap<String, String>;
@@ -67,14 +40,6 @@ fn without_chance(mut evidence: Evidence) -> Evidence {
         *result = lines.join("\n") + if result.ends_with('\n') { "\n" } else { "" };
     }
     evidence
-}
-
-/// Python names its class of paths in one message, `No such file or directory: PosixPath('/x')`.
-/// Every other message of its kind has only `'/x'`, and so does each one here.
-fn without_path_class(text: &str) -> String {
-    let mut parts = text.split("PosixPath(");
-    let first = parts.next().unwrap_or_default().to_owned();
-    parts.fold(first, |shown, part| shown + &part.replacen("')", "'", 1))
 }
 
 /// The answer and the signs of life, without numbers of processes and times.
@@ -143,30 +108,17 @@ fn left(rig: &Rig, evidence: &Evidence) -> Value {
 }
 
 /// Runs the task and compares what it said and left with 0.3.1. Gives both.
+#[track_caller]
 pub(super) fn compare(rig: &Rig, prepare: &dyn Fn(&Rig), task: &Task) -> (Value, Evidence) {
-    let run = |run: &dyn Fn() -> Value| {
-        rig.reset();
-        prepare(rig);
-        let heard = run();
-        (said(rig, heard), without_chance(collect(rig)))
-    };
-    let shown = |(said, evidence): &(Value, Evidence)| json!({"heard": rig.plain(said), "left": left(rig, evidence)});
-    let ask = || {
-        let (expected, mut evidence) = run(&|| {
-            let heard = ask_python(RUN_WITH_PYTHON, &json!(task));
-            serde_json::from_str(&without_path_class(&heard.to_string())).unwrap()
-        });
-        if let Some(result) = evidence.get_mut("attempt/result.json") {
-            *result = without_path_class(result);
-        }
-        shown(&(expected, evidence))
-    };
+    rig.reset();
+    prepare(rig);
+    let said = said(rig, run_here(rig, task));
+    let evidence = without_chance(collect(rig));
     let recorded = rig.recorded.as_ref().expect("the rig has answers");
-    let asked = recorded.is_new.then(ask);
-    let found = run(&|| run_here(rig, task));
     let about = format!("{} {} {:.60}", task.driver, task.role, task.brief);
-    recorded.check(&about, &shown(&found), || asked.unwrap());
-    found
+    let shown = json!({"heard": rig.plain(&said), "left": left(rig, &evidence)});
+    recorded.check(&about, &shown);
+    (said, evidence)
 }
 
 fn files(evidence: &Evidence) -> Vec<&str> {

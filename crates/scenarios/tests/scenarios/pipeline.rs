@@ -94,7 +94,7 @@ fn verified_published_merged(world: &mut World) -> Result<()> {
     world.then(0, "merge", &run, "MERGED")?;
     world.expect(0, &["status"])?;
     world.expect(0, &["status", &run.id])?;
-    // The Python factory refuses a ledger whose schema has another text.
+    // hStack refuses a ledger whose schema has another text.
     let query = "SELECT type, name, tbl_name, sql, user_version, journal_mode FROM sqlite_schema, \
                  pragma_user_version, pragma_journal_mode ORDER BY name";
     let schema = world.query(&world.ledger(), query)?;

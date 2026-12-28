@@ -3,11 +3,11 @@ use std::os::unix::fs::MetadataExt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use rustix::fs::{CWD, Mode, mkfifoat};
-use serde_json::{Value, json};
+use serde_json::json;
 use tempfile::{TempDir, tempdir};
 
 use super::*;
-use crate::os::testing::{Recorded, ask_python, make_link, mode_of, set_mode, with_names};
+use crate::os::testing::{Recorded, make_link, mode_of, set_mode, with_names};
 
 fn names_in(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(folder)
@@ -22,7 +22,7 @@ fn make_pipe(path: &Path) {
     mkfifoat(CWD, path, Mode::from_raw_mode(0o640)).unwrap();
 }
 
-/// Checks that each path leads where Python says. The recorded answers name `folder` as `$ROOT`.
+/// Checks that each path leads where Python said. The recorded answers name `folder` as `$ROOT`.
 fn assert_resolve_as_in_python(test: &str, folder: &Path, paths: &[PathBuf]) {
     let real = folder.canonicalize().unwrap();
     let own = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -31,13 +31,12 @@ fn assert_resolve_as_in_python(test: &str, folder: &Path, paths: &[PathBuf]) {
     let above = real.parent().unwrap();
     let names = [(&*real, "$ROOT"), (above, "$ABOVE"), (&own, "$CRATE")];
     let names = names.map(|(from, to)| (from.to_str().unwrap(), to));
-    let plain = |places: Value| with_names(&places, &names);
     let resolved: Vec<PathBuf> = paths.iter().map(|path| resolve(path)).collect();
-    let script = "import json, sys; from pathlib import Path; \
-        print(json.dumps([str(Path(p).resolve()) for p in json.loads(sys.argv[1])]))";
-    let ask = || plain(ask_python(script, &json!(paths)));
     let recorded = Recorded::of(&format!("paths/{test}"));
-    recorded.check(&format!("{paths:#?}"), &plain(json!(resolved)), ask);
+    recorded.check(
+        &format!("{paths:#?}"),
+        &with_names(&json!(resolved), &names),
+    );
 }
 
 #[test]

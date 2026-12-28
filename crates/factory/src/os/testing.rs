@@ -9,7 +9,6 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -22,84 +21,50 @@ use crate::os::unix::group_id;
 /// A folder that a check can write to only if its repo allows it.
 pub(crate) const SHARED_TMP: &str = "/private/tmp";
 
-/// A call of Python with the `factory` package of 0.3.1, which is the reference of this crate.
-///
-/// `script` finds the further arguments in `sys.argv[1:]`.
-pub(crate) fn python(script: &str) -> Command {
-    static PROGRAM: OnceLock<PathBuf> = OnceLock::new();
-    let program = PROGRAM.get_or_init(|| {
-        let own = std::env::current_exe().expect("a test has a program");
-        // An environment of its own, because `check-all.sh` keeps the tools for Python in another.
-        let environment = own.ancestors().nth(3).expect("cargo has a target folder");
-        let done = Command::new("uv")
-            .args(["run", "--locked", "--no-dev", "python", "-c"])
-            .arg("import factory, sys; print(sys.executable)")
-            .current_dir(env!("CARGO_MANIFEST_DIR"))
-            .env("UV_PROJECT_ENVIRONMENT", environment.join("python-0.3.1"))
-            .output()
-            .expect("uv starts");
-        let complaint = String::from_utf8_lossy(&done.stderr);
-        assert!(done.status.success(), "{complaint}");
-        String::from_utf8_lossy(&done.stdout).trim().into()
-    });
-    let mut command = Command::new(program);
-    command.args(["-B", "-c", script]);
-    command
-}
-
-/// What a script for [`python`] prints as JSON when it gets `given` as JSON.
-pub(crate) fn ask_python(script: &str, given: &Value) -> Value {
-    let done = python(script)
-        .arg(given.to_string())
-        .output()
-        .expect("Python starts");
-    let complaint = String::from_utf8_lossy(&done.stderr);
-    assert!(done.status.success(), "{complaint}");
-    serde_json::from_slice(&done.stdout).expect("the script prints JSON")
-}
-
 /// The answers of 0.3.1 to the questions of one test, in their order.
 ///
-/// They lie in `tests/recorded`, one on each line. `HSTACK_RECORD=1` asks 0.3.1 again.
+/// They lie in `tests/recorded`, one on each line. `HSTACK_BLESS=1` writes what the factory answers
+/// now in their place. Read the diff then, because each change in it is one that users get.
 pub(crate) struct Recorded {
     file: PathBuf,
-    pub(crate) is_new: bool,
-    answers: RefCell<VecDeque<Value>>,
+    left: RefCell<VecDeque<Value>>,
+    /// What replaces the file, if it is to be written again.
+    new: Option<RefCell<Vec<Value>>>,
 }
 
 impl Recorded {
     pub(crate) fn of(name: &str) -> Self {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recorded");
         let file = folder.join(format!("{name}.jsonl"));
-        let is_new = std::env::var_os("HSTACK_RECORD").is_some();
-        let lines = if is_new {
-            String::new()
-        } else {
-            fs::read_to_string(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()))
-        };
+        let lines = fs::read_to_string(&file);
+        let lines = lines.unwrap_or_else(|error| panic!("{}: {error}", file.display()));
         let read = |line| serde_json::from_str(line).expect("a line is JSON");
-        let answers = RefCell::new(lines.lines().map(read).collect());
         Self {
             file,
-            is_new,
-            answers,
+            left: RefCell::new(lines.lines().map(read).collect()),
+            new: std::env::var_os("HSTACK_BLESS").map(|_| RefCell::default()),
         }
     }
 
-    /// The next answer. `ask` gets it from 0.3.1.
-    pub(crate) fn next(&self, ask: impl FnOnce() -> Value) -> Value {
-        if self.is_new {
-            let answer = ask();
-            self.answers.borrow_mut().push_back(answer.clone());
-            return answer;
+    /// The next answer, for a test that begins with something that 0.3.1 wrote.
+    #[track_caller]
+    pub(crate) fn next(&self) -> Value {
+        let Some(answer) = self.left.borrow_mut().pop_front() else {
+            panic!("no answer is left in {}", self.file.display());
+        };
+        if let Some(new) = &self.new {
+            new.borrow_mut().push(answer.clone());
         }
-        let next = self.answers.borrow_mut().pop_front();
-        next.unwrap_or_else(|| panic!("no answer is left in {}", self.file.display()))
+        answer
     }
 
     /// Compares `ours` with the next answer.
-    pub(crate) fn check(&self, about: &str, ours: &Value, ask: impl FnOnce() -> Value) {
-        if let Some(difference) = difference(ours, &self.next(ask)) {
+    #[track_caller]
+    pub(crate) fn check(&self, about: &str, ours: &Value) {
+        if let Some(new) = &self.new {
+            self.left.borrow_mut().pop_front();
+            new.borrow_mut().push(ours.clone());
+        } else if let Some(difference) = difference(ours, &self.next()) {
             panic!("{about}: {difference}");
         }
     }
@@ -110,12 +75,12 @@ impl Drop for Recorded {
         if thread::panicking() {
             return;
         }
-        let answers = self.answers.get_mut();
-        if self.is_new {
-            let lines: String = answers.iter().map(|answer| format!("{answer}\n")).collect();
+        if let Some(new) = &mut self.new {
+            let answers = new.get_mut().iter();
+            let lines: String = answers.map(|answer| format!("{answer}\n")).collect();
             fs::write(&self.file, lines).expect("the folder is there");
         } else {
-            let left = answers.len();
+            let left = self.left.get_mut().len();
             assert_eq!(left, 0, "answers left in {}", self.file.display());
         }
     }

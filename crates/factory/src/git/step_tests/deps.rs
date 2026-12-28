@@ -3,12 +3,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::git::deps::{READY, node_modules_of};
 use crate::git::testing::*;
 use crate::git::{DepsCache, Git, GitError, Mirror, copy_cache_dirs};
-use crate::os::testing::{Recorded, ask_python, make_link, write_program};
+use crate::os::testing::{Recorded, make_link, write_program};
 use crate::types::{Argv, CommitId, EnvTemplates, SetupConfig};
 
 const LIMIT: Duration = Duration::from_secs(60);
@@ -290,36 +290,6 @@ fn the_first_of_two_entries_stays() {
 
 // The key.
 
-/// Asks 0.3.1 with the same mirror. `$key` stands for its key function with this setup.
-fn ask_0_3_1(world: &World, base: &CommitId, setup: &SetupConfig, ask: &str) -> Value {
-    let script = format!(
-        "import json, sys; from pathlib import Path; from factory.clone import *
-from factory.scratch import run_scratch
-from factory.types import SetupConfig
-home, base, cache, tools, locks, commands, dirs, env = json.loads(sys.argv[1])
-home, tools = Path(home), Path(tools)
-pairs = lambda items: tuple(tuple(item) for item in items)
-setup = SetupConfig(Path(cache), tuple(locks), pairs(commands), tuple(dirs), pairs(env))
-mirror = home / 'mirrors/demo-repo.git'
-key = lambda: lockfile_cache_key(mirror, base, setup.lockfiles, install_commands=setup.install_commands,
-    cache_dirs=setup.cache_dirs, env=setup.env, toolchain_path=tools)
-with run_scratch(home, 'run-2'):
-    print(json.dumps({ask}, default=str))"
-    );
-    let commands: Vec<_> = setup.install_commands.iter().map(Argv::words).collect();
-    let given = json!([
-        world.home.root(),
-        base,
-        setup.deps_cache_dir,
-        world.repo.toolchain_path,
-        setup.lockfiles,
-        commands,
-        setup.cache_dirs,
-        setup.env.0
-    ]);
-    ask_python(&script, &given)
-}
-
 #[test]
 fn the_key_is_that_of_0_3_1() {
     let mut world = World::new();
@@ -381,8 +351,7 @@ fn the_key_is_that_of_0_3_1() {
     let mut keys = Vec::new();
     for setup in &setups {
         let key = of_system.deps_key(&base, setup).unwrap();
-        let ask = || ask_0_3_1(&world, &base, setup, "key()");
-        recorded.check(&format!("{setup:?}"), &json!(key), ask);
+        recorded.check(&format!("{setup:?}"), &json!(key));
         keys.push(key);
     }
     // The order of the lockfiles does not count, and all else does.
@@ -410,7 +379,7 @@ fn an_entry_holds_what_0_3_1_puts_there() {
     fake_npm(&world);
     let (mirror, base) = world.fetch();
     let ours = install(&world, &mirror, &base);
-    let entry = || {
+    let found = {
         let key = ours.folder().file_name().unwrap().to_str().unwrap();
         let files = files_in(ours.folder()).into_iter();
         let files = files.map(|(path, (kind, content))| {
@@ -420,15 +389,7 @@ fn an_entry_holds_what_0_3_1_puts_there() {
         });
         files.collect()
     };
-    let found = entry();
-    let ask = || {
-        fs::remove_dir_all(ours.folder()).unwrap();
-        let get = "ensure_base_deps_cache(mirror, base, setup, tools)";
-        let made = ask_0_3_1(&world, &base, &world.repo.setup, get);
-        assert_eq!(made, json!(ours.folder()));
-        entry()
-    };
-    Recorded::of("deps/entry").check("the entry", &found, ask);
+    Recorded::of("deps/entry").check("the entry", &found);
 }
 
 // Checkouts.

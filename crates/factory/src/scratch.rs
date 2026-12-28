@@ -1,11 +1,11 @@
 //! The temporary folders of a run, and what a killed hStack left of them.
 //!
-//! From `factory/scratch.py`. A run keeps all its temporary folders below one, `hst-` and 8 hex
-//! digits, and writes the name of that one to `runs/<run id>/temporary-folders.json` before it
-//! makes it. So the next hStack that works on the run can delete them, even after a power cut.
+//! A run keeps all its temporary folders below one, `hst-` and 8 hex digits, and writes the name of
+//! that one to `runs/<run id>/temporary-folders.json` before it makes it. So the next hStack that
+//! works on the run can delete them, even after a power cut.
 //!
-//! 0.3.1 finds the folder of the active run in a `ContextVar`. Here whoever needs one gets a
-//! [`Scratch`], so a function without that parameter cannot leave a folder behind.
+//! Whoever needs such a folder gets a [`Scratch`], so a function without that parameter cannot
+//! leave a folder behind.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};

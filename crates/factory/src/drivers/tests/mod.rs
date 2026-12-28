@@ -3,12 +3,12 @@
 //! What a tool can answer is asked in `tests/drivers_parity.rs`. Here it counts what a tool gets,
 //! what it leaves on the disk and what becomes of the login.
 
-mod against_python;
 mod answers;
 mod login;
 mod requests;
 #[allow(dead_code, reason = "it is a program of its own")]
 mod stand_in;
+mod whole_requests;
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -16,7 +16,6 @@ use std::process::Command as StdCommand;
 use std::sync::OnceLock;
 use std::{env, fs};
 
-use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tempfile::{TempDir, tempdir};
@@ -72,8 +71,8 @@ pub(crate) fn stand_in() -> &'static Path {
     })
 }
 
-/// What a test asks of a worker, for this crate and for Python.
-#[derive(Clone, Serialize)]
+/// What a test asks of a worker.
+#[derive(Clone)]
 struct Task {
     role: &'static str,
     driver: DriverName,
@@ -95,7 +94,7 @@ struct Task {
 struct Rig {
     _folder: Option<TempDir>,
     root: PathBuf,
-    /// What [`against_python::compare`] compares with.
+    /// What [`whole_requests::compare`] compares with.
     recorded: Option<Recorded>,
 }
 
@@ -219,7 +218,7 @@ impl Rig {
     }
 }
 
-/// A result of either role as `asdict` of Python gives it.
+/// A result of either role as JSON.
 type Answer = Result<Value, DriverError>;
 
 impl Task {

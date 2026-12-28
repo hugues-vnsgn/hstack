@@ -58,7 +58,7 @@ mod tests {
     use tempfile::tempdir;
 
     use super::*;
-    use crate::os::testing::{Recorded, another_hstack, ask_python, with_names};
+    use crate::os::testing::{Recorded, another_hstack, with_names};
 
     /// Writes what this module says to a file, for the test below.
     #[test]
@@ -76,20 +76,6 @@ mod tests {
             fs::write(file, said.to_string()).unwrap();
         }
     }
-
-    const PYTHON: &str = "
-import json, os, pwd, sys
-from pathlib import Path
-home, paths = json.loads(sys.argv[1])
-os.environ.pop('HOME', None)
-if home is not None:
-    os.environ['HOME'] = home
-def expanded(path):
-    try:
-        return str(Path(path).expanduser())
-    except RuntimeError:
-        return None
-print(json.dumps([str(Path.home()), [expanded(path) for path in paths]]))";
 
     #[test]
     fn the_user_is_found_with_and_without_variables() {
@@ -123,16 +109,17 @@ print(json.dumps([str(Path.home()), [expanded(path) for path in paths]]))";
         let folder = tempdir().unwrap();
         let file = folder.path().join("said");
         let recorded = Recorded::of("home_folders");
-        // 0.3.1 takes `/` for the home folder if `HOME` is empty. Then it would not protect the
-        // folder of the user.
-        for (home, as_in_python) in [
-            (Some("/h"), Some("/h")),
-            (Some("/h/"), Some("/h/")),
-            (Some("/h//x/./y/.."), Some("/h//x/./y/..")),
-            (Some("h"), Some("h")),
-            (Some(""), None),
-            (None, None),
-        ] {
+        // An empty `HOME` counts as none. 0.3.1 took `/` for the home folder then, and that would
+        // not protect the folder of the user.
+        let homes = [
+            Some("/h"),
+            Some("/h/"),
+            Some("/h//x/./y/.."),
+            Some("h"),
+            Some(""),
+            None,
+        ];
+        for home in homes {
             fs::write(&file, paths.to_string()).unwrap();
             let mut hstack = another_hstack(module_path!(), "says_who_runs_it");
             hstack.env("HSTACK_TEST_FILE", &file).env_remove("HOME");
@@ -140,9 +127,8 @@ print(json.dumps([str(Path.home()), [expanded(path) for path in paths]]))";
             assert!(status.unwrap().success());
             let said: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
             let names = [(&*root_home, "$ROOT_HOME"), (&*own_home, "$OWN_HOME")];
-            let plain = |said: Value| with_names(&said, &names);
-            let ask = || plain(ask_python(PYTHON, &json!([as_in_python, paths])));
-            recorded.check(&format!("{home:?}"), &plain(json!([said[1], said[2]])), ask);
+            let said = with_names(&json!([said[1], said[2]]), &names);
+            recorded.check(&format!("{home:?}"), &said);
         }
 
         for (user, expected) in [(Some("me"), "me"), (Some(""), &own_name), (None, &own_name)] {

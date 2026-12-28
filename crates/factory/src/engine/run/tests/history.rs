@@ -6,53 +6,11 @@ use serde_json::{Value, json};
 use crate::config::parse_work_item_spec;
 use crate::engine::EngineError;
 use crate::engine::run::history;
-use crate::os::testing::{Recorded, ask_python};
+use crate::os::testing::Recorded;
 use crate::types::{
     CommitId, Detail, EventKind, EventRecord, HoldoutPin, RunId, RunRecord, RunState, Timestamp,
     Vendor, WorkItemSpec,
 };
-
-const PYTHON: &str = "import json, sys
-from dataclasses import asdict
-from types import SimpleNamespace as Object
-from factory import engine
-given = json.load(open(json.loads(sys.argv[1])))
-spec = Object(**{name: tuple(value) for name, value in given['spec'].items()})
-def ask(call):
-    try:
-        return call()
-    except engine.EngineError as error:
-        return {'error': str(error)}
-def answers(events, head):
-    run = Object(**(given['run'] | {'head_sha': head}))
-    store = Object(get_events=lambda run_id: events)
-    store.list_runs = lambda: [run]
-    clean = head or run.base_sha
-    check = engine._last_head_tier1(store, run.run_id, clean)
-    if check is not None:
-        names = check[2] if isinstance(check[2], list) else []
-        check = [*check[:2], names if all(isinstance(name, str) for name in names) else []]
-    notes = next((event['detail'] for event in reversed(events)
-        if event['kind'] == 'gate_result' and event['head_sha'] == clean
-        and event['detail'].get('gate') == 'tier3'), {})
-    return {
-        'pins': ask(lambda: engine._holdout_pins(store, run.run_id, spec)),
-        'base failures': ask(lambda: [asdict(failure)
-            for failure in engine._load_baseline_failures(store, run, spec)]),
-        'head check': check,
-        'base passed': [engine._base_already_passed(store, run, *lists) for lists in given['lists']],
-        'summary': engine._last_tier1_summary(store, run.run_id, clean),
-        'cause': ask(lambda: engine._fix_round_cause(store, run.run_id)),
-        'feedback': engine._last_failure_feedback(store, run) if head else None,
-        'refused': list(engine._refused_tools(store, run)),
-        'saved': engine._saved_edits(store, run),
-        'findings': [asdict(finding) for finding in engine._findings_from_event(notes.get('findings'))],
-        'unchecked': [asdict(rule) for rule in engine._unchecked_from_event(notes.get('unchecked'))],
-        'proven': engine._holdout_proven(store, run, 'pin'),
-    }
-print(json.dumps([answers(*case) for case in given['cases']]))";
-
-const SETS: [&str; 2] = ["greets", "it-s-loud"];
 
 fn sha(digit: char) -> CommitId {
     digit.to_string().repeat(40).parse().unwrap()
@@ -355,30 +313,11 @@ fn the_state_from_the_events_is_that_of_0_3_1() {
     let cases = cases();
     let recorded = Recorded::of("history");
     for verifier in [Vendor::Google, Vendor::Anthropic] {
-        let review = run(None, verifier).review();
-        let ask = || {
-            let given: Vec<Value> = cases
-                .iter()
-                .map(|(events, head)| json!([events, head]))
-                .collect();
-            // One argument would be too long.
-            let folder = tempfile::tempdir().unwrap();
-            let file = folder.path().join("given.json");
-            let given = json!({
-                "run": {"run_id": "run0001", "base_sha": sha('a'), "review": review,
-                    "repo_id": "widgets"},
-                "spec": {"holdouts": SETS, "allowed_failing_base_commands": [["lint"]]},
-                "lists": lists,
-                "cases": given,
-            });
-            std::fs::write(&file, given.to_string()).unwrap();
-            distinct(ask_python(PYTHON, &json!(file)).as_array().unwrap())
-        };
         let answers: Vec<Value> = cases
             .iter()
             .map(|(events, head)| answer(events, &run(head.clone(), verifier), &lists))
             .collect();
-        recorded.check(&format!("{verifier}"), &distinct(&answers), ask);
+        recorded.check(&format!("{verifier}"), &distinct(&answers));
     }
 }
 

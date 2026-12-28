@@ -4,36 +4,10 @@
 use super::*;
 use crate::drivers::answer::{Output, builder_result, tail, verifier_result};
 use crate::os::process::Exit;
-use crate::os::testing::ask_python;
 use crate::types::Ended;
 
 /// Who wrote it, the code at the end, and what went to both outputs.
 type Case = (&'static str, i32, Vec<u8>, Vec<u8>);
-
-const ANSWERS_OF_PYTHON: &str = "import json, os, sys, tempfile
-from dataclasses import asdict
-from pathlib import Path
-from factory import drivers
-run_process, attempt = drivers._run_process, Path('/attempt')
-def answer(asked, code, *written):
-    with tempfile.TemporaryDirectory() as folder:
-        for name, content in zip(('out', 'err'), written):
-            Path(folder, name).write_bytes(bytes(content))
-        done = run_process(['sh', '-c', f'cat out; cat err >&2; exit {code}'],
-            cwd=Path(folder), env=dict(os.environ), timeout_s=60)
-    said = (done.code, done.stdout, done.stderr, 1.5)
-    if asked == 'agy quota':
-        drivers._run_process = lambda *_, **__: done
-        quota = drivers.check_agy_quota('gemini-4-neon', binary='agy', env={'TMPDIR': '.'})
-        return [quota.check, quota.reason]
-    result = {
-        'claude builder': lambda: drivers._classify_claude(*said, attempt),
-        'claude verifier': lambda: drivers._classify_claude_review(drivers._Exit(*said), attempt),
-        'agy builder': lambda: drivers._classify_agy_builder(*said, attempt),
-        'agy verifier': lambda: drivers._classify_agy(*said, attempt),
-    }[asked]()
-    return asdict(result) | {'artifact_dir': '/attempt'}
-print(json.dumps([answer(*case) for case in json.loads(sys.argv[1])]))";
 
 fn answer((asked, code, stdout, stderr): &Case) -> Value {
     let output = Output::from(Exit {
@@ -56,21 +30,16 @@ fn answer((asked, code, stdout, stderr): &Case) -> Value {
     }
 }
 
-/// Each result, after a comparison with that of Python in `tests/recorded/answers`.
+/// Each result, after a comparison with that of 0.3.1 in `tests/recorded/answers`.
 fn answers(test: &str, cases: &[Case]) -> Vec<Value> {
     let recorded = Recorded::of(&format!("answers/{test}"));
-    let expected = recorded
-        .is_new
-        .then(|| ask_python(ANSWERS_OF_PYTHON, &json!(cases)));
     let answers: Vec<Value> = cases.iter().map(answer).collect();
     let plain = |answer| with_names(answer, &[(SECRET, "$SECRET")]);
-    for (at, (case, answer)) in cases.iter().zip(&answers).enumerate() {
+    for (case, answer) in cases.iter().zip(&answers) {
         let (asked, code, stdout, stderr) = case;
         let [stdout, stderr] = [stdout, stderr].map(|said| String::from_utf8_lossy(said));
         let about = format!("{asked} {code}\n{stdout}\n{stderr}");
-        recorded.check(&about, &plain(answer), || {
-            plain(&expected.as_ref().unwrap()[at])
-        });
+        recorded.check(&about, &plain(answer));
     }
     answers
 }
@@ -331,12 +300,8 @@ fn a_reason_ends_with_the_last_words_of_a_tool() {
         "password=\"two\nlines here\" was refused".to_owned(),
         format!("field \0password\0: x\n{SECRET}\nlast"),
     ];
-    let script = "import json, sys
-from factory.drivers import _tail
-print(json.dumps([_tail(text) for text in json.loads(sys.argv[1])]))";
     let shown: Vec<String> = texts.iter().map(|text| tail(text)).collect();
-    let ask = || ask_python(script, &json!(texts));
-    Recorded::of("answers/tails").check("the tails", &json!(shown), ask);
+    Recorded::of("answers/tails").check("the tails", &json!(shown));
     assert_eq!(shown[2], "a b c d e f g\u{fffd}h");
     assert_eq!(shown[3], format!("b{long}"));
 }

@@ -1,18 +1,13 @@
-//! Homes, runs and workers for the tests of this module, the same as in `tests/test_store.py`.
+//! Homes, runs and workers for the tests of this module.
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Stdio};
 
 use rusqlite::Connection;
 use rusqlite::types::Value as SqlValue;
-use serde_json::Value;
 use tempfile::TempDir;
 
-use crate::os::testing::python;
-use crate::pystr;
 use crate::store::{Ledger, NewAttempt, StoreError, schema};
 use crate::types::{
     AttemptOutcome, AttemptRecord, AttemptRole, CommitId, DriverName, EffortLevel, EndStatus,
@@ -174,85 +169,7 @@ pub(super) fn rows_of(db: &Connection) -> Vec<Vec<SqlValue>> {
     rows
 }
 
-/// A Python program with the `factory` of 0.3.1 that works beside the test.
-pub(super) struct Peer {
-    child: Child,
-    input: ChildStdin,
-    output: BufReader<ChildStdout>,
-}
-
-impl Peer {
-    pub(super) fn start() -> Self {
-        let mut child = python(
-            "
-import json, logging, os, signal, sys
-from dataclasses import asdict, replace
-from pathlib import Path
-from factory.store import *
-from factory.types import *
-logging.disable()
-for line in sys.stdin:
-    try:
-        scope = dict(globals(), result=None)
-        exec(json.loads(line), scope)
-        answer = {'result': scope['result']}
-    except StoreError as error:
-        answer = {'error': str(error)}
-    print(json.dumps(answer), flush=True)
-",
-        )
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-        let input = child.stdin.take().unwrap();
-        let output = BufReader::new(child.stdout.take().unwrap());
-        let mut peer = Self {
-            child,
-            input,
-            output,
-        };
-        peer.ask("").unwrap();
-        peer
-    }
-
-    /// Lets it run some code and goes on at once.
-    pub(super) fn tell(&mut self, code: &str) {
-        writeln!(self.input, "{}", serde_json::json!(code)).unwrap();
-        self.input.flush().unwrap();
-    }
-
-    /// What the code left in `result`, or the text of its `StoreError`.
-    pub(super) fn answer(&mut self) -> Result<Value, String> {
-        let mut line = String::new();
-        self.output.read_line(&mut line).unwrap();
-        let mut answer: Value = serde_json::from_str(&line).expect("the code ends well");
-        match answer["error"].take() {
-            Value::String(error) => Err(error),
-            _ => Ok(answer["result"].take()),
-        }
-    }
-
-    pub(super) fn ask(&mut self, code: &str) -> Result<Value, String> {
-        self.tell(code);
-        self.answer()
-    }
-}
-
-impl Drop for Peer {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-/// A path as Python code.
-pub(super) fn code(path: &Path) -> String {
-    format!("Path({})", pystr::repr(path.to_str().unwrap()))
-}
-
-/// Makes a ledger of an older schema with one run, two attempts and an event, as
-/// `_create_old_ledger` of `tests/test_store.py` does.
+/// Makes a ledger of an older schema with one run, two attempts and an event.
 pub(super) fn make_old_ledger(home: &HstackHome, version: i64) {
     fs::create_dir_all(home.root()).unwrap();
     let db = raw(&home.ledger());

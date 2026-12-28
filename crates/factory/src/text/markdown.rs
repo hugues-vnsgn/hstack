@@ -1,6 +1,6 @@
 //! Putting a text from outside into a brief or a pull request, so that it cannot break out.
 //!
-//! From the end of `factory/engine.py`. All but the last two hide secrets first.
+//! All but the last two hide secrets first.
 
 use crate::pystr;
 use crate::text::redact::redact_secrets;

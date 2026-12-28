@@ -1,11 +1,9 @@
 //! What a commit must pass before a second model sees it: the Diff Gate, then Tier 1.
 //!
-//! From `factory/gates.py`. The Diff Gate reads only the diff. Tier 1 runs the commands of the
-//! repo, each in a cage and in a fresh checkout. Hidden test sets and format commands run in the
-//! same kind of [`CheckRoom`].
+//! The Diff Gate reads only the diff. Tier 1 runs the commands of the repo, each in a cage and in a
+//! fresh checkout. Hidden test sets and format commands run in the same kind of [`CheckRoom`].
 //!
-//! The profile and the self-check of the macOS cage, which 0.3.1 has here too, are in
-//! [`crate::os::cage`].
+//! The profile and the self-check of the macOS cage are in [`crate::os::cage`].
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -246,9 +244,7 @@ mod tests {
     use std::time::Instant;
 
     use super::*;
-    use crate::os::testing::{
-        Recorded, another_hstack, ask_python, make_link, set_mode, write_program,
-    };
+    use crate::os::testing::{Recorded, another_hstack, make_link, set_mode, write_program};
     use crate::types::{
         AttemptRole, BudgetsConfig, DriverName, DriversConfig, EffortLevel, Ended, HstackHome,
         RunId, SandboxAllow, TIER1_ENV_KEYS, TrustedAuthors, WorkerConfig,
@@ -794,41 +790,6 @@ mod tests {
         (verification, setup)
     }
 
-    fn python_gate(
-        repo: &Path,
-        base: &CommitId,
-        head: &CommitId,
-        verification: &VerificationConfig,
-        setup: &SetupConfig,
-    ) -> serde_json::Value {
-        const SCRIPT: &str = r#"import json, os, sys
-os.environ["GIT_CONFIG_GLOBAL"] = "/dev/null"
-os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
-from pathlib import Path
-from factory.gates import run_diff_gate
-from factory.types import SetupConfig, VerificationConfig
-d = json.loads(sys.argv[1])
-r = run_diff_gate(Path(d["repo"]), d["base"], d["head"],
-    VerificationConfig((("true",),), tuple(d["protected_paths"]), tuple(d["protected_existing_paths"]), tuple(d["protected_package_json_keys"]), ()),
-    SetupConfig(Path("/deps"), tuple(d["lockfiles"]), ()),
-    tuple(d["allowed"]))
-print(json.dumps({"passed": r.passed, "changed_files": list(r.changed_files), "violations": [{"path": v.path, "status": v.status, "rule": v.rule, "detail": v.detail} for v in r.violations]}))
-"#;
-        ask_python(
-            SCRIPT,
-            &serde_json::json!({
-                "repo": repo.to_string_lossy(),
-                "base": base.as_str(),
-                "head": head.as_str(),
-                "protected_paths": verification.protected_paths,
-                "protected_existing_paths": verification.protected_existing_paths,
-                "protected_package_json_keys": verification.protected_package_json_keys,
-                "lockfiles": setup.lockfiles,
-                "allowed": [],
-            }),
-        )
-    }
-
     fn gate_value(result: &DiffGateResult) -> serde_json::Value {
         serde_json::json!({
             "passed": result.passed(),
@@ -850,7 +811,8 @@ print(json.dumps({"passed": r.passed, "changed_files": list(r.changed_files), "v
         })
     }
 
-    fn compare_with_python(
+    #[track_caller]
+    fn compare(
         work: &Path,
         base: CommitId,
         head: CommitId,
@@ -861,10 +823,9 @@ print(json.dumps({"passed": r.passed, "changed_files": list(r.changed_files), "v
         let (verification, setup) = gate_configuration();
         let (verification, setup) = (&verification, &setup);
         let mirror = mirror_for(work, home, repo);
-        let rust =
-            run_diff_gate(&mirror, &base, &head, verification, setup, &[]).expect("the Rust gate");
-        let ask = || python_gate(mirror.path(), &base, &head, verification, setup);
-        Recorded::of(&format!("diff_gate/{name}")).check(name, &gate_value(&rust), ask);
+        let result =
+            run_diff_gate(&mirror, &base, &head, verification, setup, &[]).expect("the gate runs");
+        Recorded::of(&format!("diff_gate/{name}")).check(name, &gate_value(&result));
     }
 
     #[test]
@@ -966,7 +927,7 @@ print(json.dumps({"passed": r.passed, "changed_files": list(r.changed_files), "v
     }
 
     #[test]
-    fn a_changed_file_mode_matches_python() {
+    fn a_changed_file_mode_is_judged_as_by_0_3_1() {
         let folder = tempfile::tempdir().expect("a temp folder");
         let home = HstackHome::new(folder.path().join("home"));
         let repo = repo(Path::new("/usr/bin"), EnvTemplates::default(), 30);
@@ -978,11 +939,11 @@ print(json.dumps({"passed": r.passed, "changed_files": list(r.changed_files), "v
         let base = commit_staged(&work, "base", true);
         set_mode(&file, 0o755);
         let head = commit_staged(&work, "mode", true);
-        compare_with_python(&work, base, head, &home, &repo, "file_mode");
+        compare(&work, base, head, &home, &repo, "file_mode");
     }
 
     #[test]
-    fn a_file_that_becomes_a_link_matches_python() {
+    fn a_file_that_becomes_a_link_is_judged_as_by_0_3_1() {
         let folder = tempfile::tempdir().expect("a temp folder");
         let home = HstackHome::new(folder.path().join("home"));
         let repo = repo(Path::new("/usr/bin"), EnvTemplates::default(), 30);
@@ -997,11 +958,11 @@ print(json.dumps({"passed": r.passed, "changed_files": list(r.changed_files), "v
         std::fs::remove_file(&link).expect("the old file");
         make_link(Path::new("../src/a.ts"), &link);
         let head = commit_staged(&work, "link", true);
-        compare_with_python(&work, base, head, &home, &repo, "file_to_link");
+        compare(&work, base, head, &home, &repo, "file_to_link");
     }
 
     #[test]
-    fn a_changed_submodule_matches_python() {
+    fn a_changed_submodule_is_judged_as_by_0_3_1() {
         let folder = tempfile::tempdir().expect("a temp folder");
         let home = HstackHome::new(folder.path().join("home"));
         let repo = repo(Path::new("/usr/bin"), EnvTemplates::default(), 30);
@@ -1033,6 +994,6 @@ print(json.dumps({"passed": r.passed, "changed_files": list(r.changed_files), "v
             ],
         );
         let head = commit_staged(&work, "submodule", false);
-        compare_with_python(&work, base, head, &home, &repo, "submodule");
+        compare(&work, base, head, &home, &repo, "submodule");
     }
 }

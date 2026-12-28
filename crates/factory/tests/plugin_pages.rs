@@ -1,7 +1,7 @@
 //! The pages below `plugin/` may name only commands, flags, states and keys that the program has.
 //!
 //! The name lists come from the built program's clap help, `RunState`, and the keys that the config
-//! reader knows. See `tests/test_plugin_drift.py` in 0.3.1.
+//! reader knows.
 
 #![allow(clippy::unwrap_used)]
 

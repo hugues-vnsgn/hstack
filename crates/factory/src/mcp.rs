@@ -1,6 +1,6 @@
 //! The board for a chat: an MCP server over stdin and stdout with three tools that only read.
 //!
-//! From `factory/mcp.py`. It answers the protocol of 2026-07-28 and the two versions before it.
+//! It answers the protocol of 2026-07-28 and the two versions before it.
 
 use std::io::{self, BufRead, Write};
 use std::sync::LazyLock;

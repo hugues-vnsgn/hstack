@@ -617,10 +617,7 @@ mod tests {
 
 #[cfg(test)]
 mod comparison_tests {
-    use std::ffi::OsStr;
-    use std::io::{BufRead, BufReader};
     use std::path::Path;
-    use std::process::{Command, Stdio};
 
     use serde_json::{Value, json};
 
@@ -630,12 +627,6 @@ mod comparison_tests {
     use crate::os::testing::{Recorded, with_names};
     use crate::store::Ledger;
     use crate::types::{EventKind, PendingAction, RunId, RunState, Timestamp, Vendor};
-
-    fn python() -> std::ffi::OsString {
-        crate::os::testing::python("pass")
-            .get_program()
-            .to_os_string()
-    }
 
     fn comparison_home() -> Fixture {
         let fixture = home();
@@ -870,52 +861,11 @@ mod comparison_tests {
             out.push(ch);
             at += ch.len_utf8();
         }
-        let rust_version = format!("\"version\": \"{}\"", env!("CARGO_PKG_VERSION"));
-        for version in [
-            rust_version.as_str(),
-            "\"version\": \"0.3.1\"",
-            "\"version\": \"unknown (not installed)\"",
-        ] {
-            out = out.replace(version, "\"version\": \"<VERSION>\"");
-        }
-        out
+        let version = format!("\"version\": \"{}\"", env!("CARGO_PKG_VERSION"));
+        out.replace(&version, "\"version\": \"<VERSION>\"")
     }
 
-    fn run_program(
-        program: &OsStr,
-        prefix: &[&str],
-        home: &Path,
-        args: &[&str],
-        stdin: Option<&[u8]>,
-    ) -> (Option<i32>, Vec<u8>, Vec<u8>) {
-        let mut command = Command::new(program);
-        command.args(prefix);
-        command.arg("--home").arg(home);
-        command.args(args);
-        command.stdin(if stdin.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        });
-        command.stdout(Stdio::piped()).stderr(Stdio::piped());
-        let mut child = command.spawn().unwrap();
-        if let Some(input) = stdin {
-            use std::io::Write;
-            let mut handle = child.stdin.take().unwrap();
-            let input = input.to_vec();
-            let writer = std::thread::spawn(move || {
-                let _ = handle.write_all(&input);
-            });
-            let output = child.wait_with_output().unwrap();
-            writer.join().unwrap();
-            (output.status.code(), output.stdout, output.stderr)
-        } else {
-            let output = child.wait_with_output().unwrap();
-            (output.status.code(), output.stdout, output.stderr)
-        }
-    }
-
-    fn rust_status(home: &Path, args: &[&str]) -> (Option<i32>, String, String) {
+    fn status(home: &Path, args: &[&str]) -> (Option<i32>, String, String) {
         let result: Result<String, CliError> = match args {
             ["status"] => {
                 let ledger = Ledger::open(resolve_home(home));
@@ -964,17 +914,16 @@ mod comparison_tests {
         with_names(&json!(text), &[(real, "$FOLDER"), (folder, "$FOLDER")])
     }
 
+    #[track_caller]
     fn compare_status(recorded: &Recorded, home: &Path, args: &[&str]) {
-        let seen = |code: Option<i32>, out: &[u8], err: &[u8]| json!({"code": code, "out": plain(home, out), "err": plain(home, err)});
-        let rs = rust_status(home, args);
-        let ours = seen(rs.0, rs.1.as_bytes(), rs.2.as_bytes());
-        recorded.check(&format!("{args:?}"), &ours, || {
-            let py = run_program(&python(), &["-I", "-m", "factory"], home, args, None);
-            seen(py.0, &py.1, &py.2)
-        });
+        let (code, out, err) = status(home, args);
+        let [out, err] = [out, err].map(|text| plain(home, text.as_bytes()));
+        let found = json!({"code": code, "out": out, "err": err});
+        recorded.check(&format!("{args:?}"), &found);
     }
+
     #[test]
-    fn both_programs_answer_status_the_same() {
+    fn status_answers_as_in_0_3_1() {
         let fixture = comparison_home();
         let recorded = Recorded::of("views/status");
         let home = fixture.path.as_path();
@@ -1134,6 +1083,7 @@ mod comparison_tests {
         input
     }
 
+    #[track_caller]
     fn compare_mcp(recorded: &Recorded, home: &Path, input: &[u8]) {
         let mut output = Vec::new();
         let ledger = Ledger::read_only(resolve_home(home));
@@ -1144,16 +1094,11 @@ mod comparison_tests {
             &mut output,
         )
         .unwrap();
-        recorded.check("the session", &plain(home, &output), || {
-            let args = ["-I", "-m", "factory"];
-            let py = run_program(&python(), &args, home, &["mcp"], Some(input));
-            assert_eq!((py.0, plain(home, &py.2)), (Some(0), json!("")));
-            plain(home, &py.1)
-        });
+        recorded.check("the session", &plain(home, &output));
     }
 
     #[test]
-    fn both_programs_print_the_same_watch_table() {
+    fn the_watch_table_is_that_of_0_3_1() {
         let fixture = comparison_home();
         let table = crate::cli::status::board_table(
             &crate::board::board(&fixture.ledger, &Timestamp::now(), crate::board::pid_alive)
@@ -1171,49 +1116,11 @@ mod comparison_tests {
         };
         let recorded = Recorded::of("views/watch");
         let ours = json!(ageless(&format!("{table}\n")));
-        recorded.check("the table", &ours, || {
-            let active = fixture
-                .ledger
-                .runs()
-                .unwrap()
-                .iter()
-                .filter(|run| !run.state.is_final())
-                .count();
-            let mut child = Command::new(python())
-                .args([
-                    "-I",
-                    "-m",
-                    "factory",
-                    "--home",
-                    fixture.path.to_str().unwrap(),
-                    "status",
-                    "--watch",
-                ])
-                .stdin(Stdio::null())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()
-                .unwrap();
-            let stdout = child.stdout.take().unwrap();
-            let mut reader = BufReader::new(stdout);
-            let mut frame = String::new();
-            for _ in 0..(active + 2) {
-                let mut line = String::new();
-                reader.read_line(&mut line).unwrap();
-                frame.push_str(&line);
-            }
-            let pid = child.id().to_string();
-            let status = Command::new("kill").args(["-INT", &pid]).status().unwrap();
-            assert!(status.success());
-            let output = child.wait_with_output().unwrap();
-            assert_eq!(output.status.code(), Some(0));
-            assert!(output.stderr.is_empty());
-            json!(ageless(&frame))
-        });
+        recorded.check("the table", &ours);
     }
 
     #[test]
-    fn both_programs_answer_the_same_mcp_session() {
+    fn an_mcp_session_gets_the_answers_of_0_3_1() {
         let fixture = comparison_home();
         let recorded = Recorded::of("views/mcp");
         let input = session();

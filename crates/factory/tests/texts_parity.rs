@@ -1,4 +1,4 @@
-//! Asks for the briefs and the texts of a pull request in each case that the Python factory has
+//! Asks for the briefs and the texts of a pull request in each case that hStack 0.3.1 has
 //! answered. See `tests/parity`.
 
 use std::path::Path;

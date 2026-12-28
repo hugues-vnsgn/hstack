@@ -1,10 +1,8 @@
-//! Each step in two equal worlds, once by this crate and once by 0.3.1: the same calls of Git with
-//! the same variables, the same answer and the same commits.
+//! Each step makes the same calls of Git with the same variables as in 0.3.1, and gives the same
+//! answer and the same commits.
 
 use std::fs;
-use std::io::{BufRead, BufReader, Write};
-use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Stdio};
+use std::path::Path;
 
 use serde_json::{Value, json};
 
@@ -12,56 +10,11 @@ use crate::git::testing::*;
 use crate::git::{
     DepsCache, DiffEntry, ForgeRemote, Formatted, GitError, Mirror, WorkerClone, copy_cache_dirs,
 };
-use crate::os::testing::{Recorded, make_link, python, set_mode, write_program};
+use crate::os::testing::{Recorded, make_link, set_mode, write_program};
 use crate::scratch::Scratch;
 use crate::types::{CommitId, EnvTemplates, RepoPath};
 
-/// Answers one expression after the other, with the functions of `factory/clone.py`.
-const SERVER: &str = r#"
-import json, sys
-from pathlib import Path
-from factory.clone import *
-from factory.gates import DiffEntry
-from factory.scratch import run_scratch
-from factory.types import *
-
-root = Path(sys.argv[1])
-home, tools, repo = root / "home", root / "toolchain", root / "owner"
-clone, origin = home / "work/run-1", str(root / "origin.git")
-BRANCH, TOKEN = sys.argv[2:]
-tc = {"toolchain_path": tools}
-installs = (("npm", "ci"), ("npm", "ci", "--prefix", "stack"))
-locks = ("package-lock.json", "stack/package-lock.json")
-setup = SetupConfig(home / "deps-cache/demo-repo", locks, installs)
-cfg = RepoConfig(
-    "demo-repo", repo, "main", "someone", tools,
-    DriversConfig("claude", "claude-opus-5-5", "high", "agy", "gemini-4-neon", "high"),
-    BudgetsConfig(2, 30, 5.0, 600), setup, VerificationConfig((), (), (), (), ()), ("someone",))
-
-def shown(value):
-    if isinstance(value, DiffEntry):
-        return [shown(value.status), shown(value.path), shown(value.new_path)]
-    if isinstance(value, (tuple, list)):
-        return [shown(item) for item in value]
-    if isinstance(value, (str, Path)):
-        return str(value).encode("utf-8", "surrogateescape").decode("utf-8", "replace")
-    return value
-
-known = dict(globals())
-with run_scratch(home, "run-1"):
-    for line in sys.stdin:
-        try:
-            answer = {"ok": shown(eval(json.loads(line), known))}
-        except (CloneError, OSError, ValueError) as error:
-            answer = {"error": shown(str(error))}
-        print(json.dumps(answer), flush=True)
-"#;
-
-/// Also names the mirror and the commit for the expressions after it.
-const FETCH: &str = "(got := fetch_base_sha(cfg, 'main', hstack_home=home, forge_token=TOKEN, \
-                     remote_url=origin), globals().update(mirror=got[0], base=got[1]))[0]";
-
-/// A result as Python shows it.
+/// A result as the recorded answers show it.
 trait Shown {
     fn shown(&self) -> Value;
 }
@@ -172,135 +125,63 @@ impl Names {
     }
 }
 
-/// A world for this crate, and what 0.3.1 did in an equal one.
-struct Pair {
-    ours: World,
+/// A world for the steps of a test, and what 0.3.1 did in an equal one.
+struct Replay {
+    world: World,
     names: Names,
     scratch: Scratch,
     recorded: Recorded,
-    theirs: Option<Python>,
 }
 
-/// 0.3.1 in a world of its own, while its answers are recorded.
-struct Python {
-    world: World,
-    names: Names,
-    child: Child,
-    /// `None` once the test is over.
-    ask: Option<ChildStdin>,
-    answers: BufReader<ChildStdout>,
-}
-
-impl Python {
-    fn start() -> Self {
+impl Replay {
+    fn new(test: &str) -> Self {
         let world = World::new();
         world.record_calls();
-        let mut child = python(SERVER)
-            .arg(&world.root)
-            .args([BRANCH, TOKEN])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .unwrap();
         Self {
+            scratch: world.scratch(),
             names: Names::new(&world),
+            recorded: Recorded::of(&format!("git/{test}")),
             world,
-            ask: child.stdin.take(),
-            answers: BufReader::new(child.stdout.take().unwrap()),
-            child,
         }
     }
 
-    fn ask(&mut self, python: &str) -> Value {
-        writeln!(self.ask.as_mut().unwrap(), "{}", json!(python)).unwrap();
-        let mut answer = String::new();
-        self.answers.read_line(&mut answer).unwrap();
-        serde_json::from_str(&answer).unwrap()
-    }
-}
-
-impl Drop for Python {
-    fn drop(&mut self) {
-        // Python deletes the folder of its run when its input ends. A signal would leave it.
-        self.ask = None;
-        let _ = self.child.wait();
-    }
-}
-
-impl Pair {
-    fn new(test: &str) -> Self {
-        let ours = World::new();
-        ours.record_calls();
-        let recorded = Recorded::of(&format!("git/{test}"));
-        Self {
-            scratch: ours.scratch(),
-            names: Names::new(&ours),
-            theirs: recorded.is_new.then(Python::start),
-            recorded,
-            ours,
-        }
-    }
-
-    /// Changes something in both worlds.
-    fn both(&self, change: impl Fn(&World)) {
-        change(&self.ours);
-        if let Some(theirs) = &self.theirs {
-            change(&theirs.world);
-        }
-    }
-
-    /// Lets both programs do a step, and compares all that can be seen of it.
+    /// Does a step, and compares all that can be seen of it.
+    #[track_caller]
     fn step<T: Shown>(
         &mut self,
-        python: &str,
-        ours: impl FnOnce(&World, &Scratch) -> Result<T, GitError>,
+        step: impl FnOnce(&World, &Scratch) -> Result<T, GitError>,
     ) -> Result<T, GitError> {
-        let result = ours(&self.ours, &self.scratch);
-        let shown = match &result {
+        let result = step(&self.world, &self.scratch);
+        let answer = match &result {
             Ok(value) => json!({"ok": value.shown()}),
             Err(error) => json!({"error": error.to_string()}),
         };
-        let seen = |world: &World, names: &mut Names, answer: &Value| {
-            let calls = calls(world, names);
-            json!({"calls": calls, "answer": without_words_of_git(names.plain_value(answer))})
-        };
-        let found = seen(&self.ours, &mut self.names, &shown);
-        self.recorded.check(python, &found, || {
-            let theirs = self.theirs.as_mut().unwrap();
-            let answer = theirs.ask(python);
-            seen(&theirs.world, &mut theirs.names, &answer)
-        });
+        let calls = calls(&self.world, &mut self.names);
+        let answer = without_words_of_git(self.names.plain_value(&answer));
+        let found = json!({"calls": calls, "answer": answer});
+        self.recorded.check("the step", &found);
         result
     }
 
-    /// Checks that both made the same commit, but for its time.
-    fn same_commit(&mut self, python: &str, commit: &CommitId) {
-        let seen = |world: &World, names: &mut Names, commit: &str| {
-            let mirror = world.home.mirror(&world.repo.repo_id);
-            let tree = git(&mirror, &["ls-tree", "-r", "-t", commit]);
-            json!({"commit": names.plain(&content(world, commit)), "tree": tree})
-        };
-        let found = seen(&self.ours, &mut self.names, commit.as_str());
-        self.recorded.check(python, &found, || {
-            let theirs = self.theirs.as_mut().unwrap();
-            let commit = theirs.ask(python)["ok"].take();
-            seen(&theirs.world, &mut theirs.names, commit.as_str().unwrap())
-        });
+    /// Checks a commit but for its time.
+    #[track_caller]
+    fn same_commit(&mut self, commit: &CommitId) {
+        let mirror = self.world.home.mirror(&self.world.repo.repo_id);
+        let tree = git(&mirror, &["ls-tree", "-r", "-t", commit.as_str()]);
+        let commit = self.names.plain(&content(&self.world, commit.as_str()));
+        let found = json!({"commit": commit, "tree": tree});
+        self.recorded.check("the commit", &found);
     }
 
-    /// Checks that a folder of both holds the same files.
-    fn same_files(&self, folder: impl Fn(&World) -> PathBuf) {
-        let seen = |world: &World| {
-            let files = files_in(&folder(world)).into_iter();
-            let files = files.map(|(path, (kind, content))| {
-                let content = String::from_utf8_lossy(&content).into_owned();
-                (path.to_str().unwrap().to_owned(), json!([kind, content]))
-            });
-            Value::Object(files.collect())
-        };
-        self.recorded.check("the files", &seen(&self.ours), || {
-            seen(&self.theirs.as_ref().unwrap().world)
+    #[track_caller]
+    fn same_files(&self, folder: &Path) {
+        let files = files_in(folder).into_iter();
+        let files = files.map(|(path, (kind, content))| {
+            let content = String::from_utf8_lossy(&content).into_owned();
+            (path.to_str().unwrap().to_owned(), json!([kind, content]))
         });
+        let found = Value::Object(files.collect());
+        self.recorded.check("the files", &found);
     }
 }
 
@@ -392,109 +273,90 @@ fn kinds_before(world: &World) {
 
 #[test]
 fn a_run_calls_git_as_0_3_1_does() {
-    let mut pair = Pair::new("run");
-    let remote = pair.ours.remote();
+    let mut replay = Replay::new("run");
+    let remote = replay.world.remote();
 
-    let ours = |world: &World, _: &Scratch| world.try_fetch("main");
-    let first = pair.step(FETCH, ours).unwrap();
-    pair.both(|world| drop(world.push_upstream("VERSION", "v2\n")));
-    let (mirror, base) = pair.step(FETCH, ours).unwrap();
+    let act = |world: &World, _: &Scratch| world.try_fetch("main");
+    let first = replay.step(act).unwrap();
+    replay.world.push_upstream("VERSION", "v2\n");
+    let (mirror, base) = replay.step(act).unwrap();
     assert_ne!(first.1, base);
 
-    let origin_url = "read_origin_url(mirror, **tc)";
-    pair.step(origin_url, |_, _| mirror.origin_url()).unwrap();
+    replay.step(|_, _| mirror.origin_url()).unwrap();
 
-    let path = pair.ours.clone_path();
+    let path = replay.world.clone_path();
     let clone = clone_of(&mirror, &path);
-    let create = "create_worker_clone(mirror, base, clone, BRANCH, **tc) and None";
-    pair.step(create, |_, _| clone.create(&base)).unwrap();
-    pair.step(create, |_, _| clone.create(&base)).unwrap_err();
+    replay.step(|_, _| clone.create(&base)).unwrap();
+    replay.step(|_, _| clone.create(&base)).unwrap_err();
 
-    let commit = "globals().update(head=commit_worker_changes(clone, mirror, base, BRANCH, \
-                  'feat: edit\\n\\nBody.', **tc)) or head";
-    let ours = |_: &World, _: &Scratch| clone.commit(&base, "feat: edit\n\nBody.");
-    assert_eq!(pair.step(commit, ours).unwrap(), None);
-    pair.both(|world| write(&world.clone_path(), "notes.local", "ignored\n"));
-    assert_eq!(pair.step(commit, ours).unwrap(), None);
-    pair.both(|world| write(&world.clone_path(), "src/app.ts", "changed\n"));
-    let head = pair.step(commit, ours).unwrap().unwrap();
-    pair.same_commit("head", &head);
-    pair.both(|world| write(&world.clone_path(), "src/app.ts", "export const a = 1;\n"));
-    assert_eq!(pair.step(commit, ours).unwrap(), None);
-    pair.both(|world| write(&world.clone_path(), "src/app.ts", "a\r\nb\rc\n"));
-    let head = pair.step(commit, ours).unwrap().unwrap();
-    pair.same_commit("head", &head);
-
-    let branch = "branch_sha(mirror, BRANCH, **tc)";
-    assert_eq!(
-        pair.step(branch, |_, _| mirror.branch(BRANCH)).unwrap(),
-        head
+    let act = |_: &World, _: &Scratch| clone.commit(&base, "feat: edit\n\nBody.");
+    assert_eq!(replay.step(act).unwrap(), None);
+    write(&replay.world.clone_path(), "notes.local", "ignored\n");
+    assert_eq!(replay.step(act).unwrap(), None);
+    write(&replay.world.clone_path(), "src/app.ts", "changed\n");
+    let head = replay.step(act).unwrap().unwrap();
+    replay.same_commit(&head);
+    write(
+        &replay.world.clone_path(),
+        "src/app.ts",
+        "export const a = 1;\n",
     );
-    let messages = "commit_messages(mirror, base, head, **tc)";
-    pair.step(messages, |_, _| mirror.commit_messages(&base, &head))
-        .unwrap();
-    let diff = "diff_commits(mirror, base, head, **tc)";
-    let diff = pair.step(diff, |_, _| mirror.diff(&base, &head)).unwrap();
-    assert!(diff.contains("+a\n+b\nc\n"), "{diff}");
-    let changed = "changed_files(mirror, base, head, **tc)";
-    pair.step(changed, |_, _| mirror.changed_files(&base, &head))
-        .unwrap();
-    let has = "has_commit(mirror, head, **tc)";
-    assert!(pair.step(has, |_, _| mirror.has_commit(&head)).unwrap());
-    let nothing: CommitId = "0".repeat(40).parse().unwrap();
-    let has = "has_commit(mirror, '0' * 40, **tc)";
-    assert!(!pair.step(has, |_, _| mirror.has_commit(&nothing)).unwrap());
+    assert_eq!(replay.step(act).unwrap(), None);
+    write(&replay.world.clone_path(), "src/app.ts", "a\r\nb\rc\n");
+    let head = replay.step(act).unwrap().unwrap();
+    replay.same_commit(&head);
 
-    let look = "remote_branch_sha(mirror, BRANCH, origin, TOKEN, **tc)";
-    let ours = |_: &World, _: &Scratch| mirror.remote_branch(BRANCH, &remote);
-    assert_eq!(pair.step(look, ours).unwrap(), None);
-    let push = "push_branch(mirror, head, BRANCH, origin, TOKEN, **tc)";
-    pair.step(push, |_, _| mirror.push(&head, BRANCH, &remote))
+    assert_eq!(replay.step(|_, _| mirror.branch(BRANCH)).unwrap(), head);
+    replay
+        .step(|_, _| mirror.commit_messages(&base, &head))
         .unwrap();
-    assert_eq!(pair.step(look, ours).unwrap(), Some(head.clone()));
-    let push = "push_branch(mirror, base, BRANCH, origin, TOKEN, **tc)";
-    pair.step(push, |_, _| mirror.push(&base, BRANCH, &remote))
+    let diff = replay.step(|_, _| mirror.diff(&base, &head)).unwrap();
+    assert!(diff.contains("+a\n+b\nc\n"), "{diff}");
+    replay
+        .step(|_, _| mirror.changed_files(&base, &head))
+        .unwrap();
+    assert!(replay.step(|_, _| mirror.has_commit(&head)).unwrap());
+    let nothing: CommitId = "0".repeat(40).parse().unwrap();
+    assert!(!replay.step(|_, _| mirror.has_commit(&nothing)).unwrap());
+
+    let act = |_: &World, _: &Scratch| mirror.remote_branch(BRANCH, &remote);
+    assert_eq!(replay.step(act).unwrap(), None);
+    replay
+        .step(|_, _| mirror.push(&head, BRANCH, &remote))
+        .unwrap();
+    assert_eq!(replay.step(act).unwrap(), Some(head.clone()));
+    replay
+        .step(|_, _| mirror.push(&base, BRANCH, &remote))
         .unwrap_err();
 
-    let save =
-        "globals().update(saved=save_worker_edits(clone, mirror, head, 'half', **tc)) or saved";
-    let ours = |_: &World, scratch: &Scratch| clone.save_edits(&head, "half", scratch);
-    assert_eq!(pair.step(save, ours).unwrap(), None);
-    pair.both(|world| write(&world.clone_path(), "src/half.ts", "half\n"));
-    let saved = pair.step(save, ours).unwrap().unwrap();
-    pair.same_commit("saved", &saved);
-    let restore = "restore_worker_edits(clone, mirror, head, saved, BRANCH, **tc)";
-    pair.step(restore, |_, scratch| {
-        clone.restore_edits(&head, &saved, scratch)
-    })
-    .unwrap();
-    let reset = "reset_worker_clone(clone, mirror, base, BRANCH, **tc)";
-    pair.step(reset, |_, _| clone.reset(&base)).unwrap();
+    let act = |_: &World, scratch: &Scratch| clone.save_edits(&head, "half", scratch);
+    assert_eq!(replay.step(act).unwrap(), None);
+    write(&replay.world.clone_path(), "src/half.ts", "half\n");
+    let saved = replay.step(act).unwrap().unwrap();
+    replay.same_commit(&saved);
+    replay
+        .step(|_, scratch| clone.restore_edits(&head, &saved, scratch))
+        .unwrap();
+    replay.step(|_, _| clone.reset(&base)).unwrap();
 
-    let set = "sync_mirror_branch(mirror, BRANCH, base, **tc)";
-    pair.step(set, |_, _| mirror.set_branch(BRANCH, Some(&base)))
+    replay
+        .step(|_, _| mirror.set_branch(BRANCH, Some(&base)))
         .unwrap();
-    let delete = "sync_mirror_branch(mirror, BRANCH, None, **tc)";
-    pair.step(delete, |_, _| mirror.set_branch(BRANCH, None))
-        .unwrap();
-    pair.step(delete, |_, _| mirror.set_branch(BRANCH, None))
-        .unwrap();
-    pair.step(branch, |_, _| mirror.branch(BRANCH)).unwrap_err();
+    replay.step(|_, _| mirror.set_branch(BRANCH, None)).unwrap();
+    replay.step(|_, _| mirror.set_branch(BRANCH, None)).unwrap();
+    replay.step(|_, _| mirror.branch(BRANCH)).unwrap_err();
 }
 
 #[test]
 fn a_checkout_and_its_dependencies_call_git_as_0_3_1_does() {
-    let mut pair = Pair::new("checkout");
-    let (mirror, base) = pair
-        .step(FETCH, |world, _| world.try_fetch("main"))
-        .unwrap();
-    pair.both(|world| {
-        let npm = "for dir in . stack; do mkdir -p $dir/node_modules \"$HOME/.tool\"; \
+    let mut replay = Replay::new("checkout");
+    let (mirror, base) = replay.step(|world, _| world.try_fetch("main")).unwrap();
+    let world = &replay.world;
+    let npm = "for dir in . stack; do mkdir -p $dir/node_modules \"$HOME/.tool\"; \
                    echo x > $dir/node_modules/x; done\n";
-        write_program(&world.toolchain().join("npm"), &shell(npm));
-    });
+    write_program(&world.toolchain().join("npm"), &shell(npm));
 
-    let mut repo = pair.ours.repo.clone();
+    let mut repo = replay.world.repo.clone();
     let deps = |repo: &crate::types::RepoConfig, scratch: &Scratch| {
         mirror.deps_cache(
             &base,
@@ -503,114 +365,96 @@ fn a_checkout_and_its_dependencies_call_git_as_0_3_1_does() {
             scratch,
         )
     };
-    let get = "globals().update(cache=ensure_base_deps_cache(mirror, base, setup, tools)) or cache";
     // The key hashes the path of the toolchain, so the names of the entries differ here. That the
     // key is the same for the same files is a test of its own.
     let entry = |cache: Option<DepsCache>| cache.is_some();
-    let get = format!("({get}) is not None");
     assert!(
-        pair.step(&get, |_, scratch| deps(&repo, scratch).map(entry))
+        replay
+            .step(|_, scratch| deps(&repo, scratch).map(entry))
             .unwrap()
     );
     assert!(
-        pair.step(&get, |_, scratch| deps(&repo, scratch).map(entry))
+        replay
+            .step(|_, scratch| deps(&repo, scratch).map(entry))
             .unwrap()
     );
 
-    let cache = deps(&repo, &pair.scratch).unwrap().unwrap();
-    pair.ours.take_calls();
-    let plain = "create_tier1_checkout(mirror, base, root / 'plain', None, locks, **tc) and None";
-    pair.step(plain, |world, _| {
-        mirror.checkout(&base, &world.root.join("plain"), None)
-    })
-    .unwrap();
-    let full = "create_tier1_checkout(mirror, base, root / 'full', cache, locks, **tc) and None";
+    let cache = deps(&repo, &replay.scratch).unwrap().unwrap();
+    replay.world.take_calls();
+    replay
+        .step(|world, _| mirror.checkout(&base, &world.root.join("plain"), None))
+        .unwrap();
     let with_deps = Some((&cache, repo.setup.lockfiles.as_slice()));
-    let ours =
+    let act =
         |world: &World, _: &Scratch| mirror.checkout(&base, &world.root.join("full"), with_deps);
-    pair.step(full, ours).unwrap();
-    pair.step(full, ours).unwrap_err();
-    pair.same_files(|world| world.root.join("full"));
+    replay.step(act).unwrap();
+    replay.step(act).unwrap_err();
+    replay.same_files(&replay.world.root.join("full"));
 
     let good = "--- a/VERSION\n+++ b/VERSION\n@@ -1 +1 @@\n-v1\n+v2\n";
-    pair.both(|world| write(&world.root, "good.patch", good));
+    write(&replay.world.root, "good.patch", good);
     for (name, fits) in [("good", true), ("good", false), ("missing", false)] {
-        let apply = format!("apply_patch(root / 'plain', root / '{name}.patch', **tc)");
-        let ours = |world: &World, _: &Scratch| {
+        let act = |world: &World, _: &Scratch| {
             let patch = world.root.join(format!("{name}.patch"));
             mirror.git().apply_patch(&world.root.join("plain"), &patch)
         };
-        assert_eq!(pair.step(&apply, ours).unwrap(), fits, "{name}");
+        assert_eq!(replay.step(act).unwrap(), fits, "{name}");
     }
 
     repo.setup.cache_dirs = vec![".tool".to_owned()];
     repo.setup.env = EnvTemplates(vec![("TOOL".to_owned(), "{home}/.tool".to_owned())]);
-    let more = "globals().update(setup=SetupConfig(setup.deps_cache_dir, locks, installs, \
-                ('.tool',), (('TOOL', '{home}/.tool'),)))";
-    pair.step(more, |_, _| Ok(())).unwrap();
     assert!(
-        pair.step(&get, |_, scratch| deps(&repo, scratch).map(entry))
+        replay
+            .step(|_, scratch| deps(&repo, scratch).map(entry))
             .unwrap()
     );
-    let cache = deps(&repo, &pair.scratch).unwrap();
-    pair.ours.take_calls();
-    let copy = "copy_cache_dirs(cache, ('.tool',), root / 'a-home')";
-    let ours = |world: &World, _: &Scratch| {
+    let cache = deps(&repo, &replay.scratch).unwrap();
+    replay.world.take_calls();
+    let act = |world: &World, _: &Scratch| {
         copy_cache_dirs(
             cache.as_ref(),
             &repo.setup.cache_dirs,
             &world.root.join("a-home"),
         )
     };
-    pair.step(copy, ours).unwrap();
-    pair.step(copy, ours).unwrap_err();
+    replay.step(act).unwrap();
+    replay.step(act).unwrap_err();
 }
 
 #[test]
 fn every_kind_of_file_gives_the_commits_of_0_3_1() {
-    let mut pair = Pair::new("kinds");
-    pair.both(kinds_before);
-    let (mirror, base) = pair
-        .step(FETCH, |world, _| world.try_fetch("main"))
-        .unwrap();
-    let path = pair.ours.clone_path();
+    let mut replay = Replay::new("kinds");
+    kinds_before(&replay.world);
+    let (mirror, base) = replay.step(|world, _| world.try_fetch("main")).unwrap();
+    let path = replay.world.clone_path();
     let clone = clone_of(&mirror, &path);
-    let create = "create_worker_clone(mirror, base, clone, BRANCH, **tc) and None";
-    pair.step(create, |_, _| clone.create(&base)).unwrap();
-    pair.both(|world| edit_all_kinds(&world.clone_path()));
+    replay.step(|_, _| clone.create(&base)).unwrap();
+    edit_all_kinds(&replay.world.clone_path());
     let edited = files_in(&path);
 
-    let save =
-        "globals().update(saved=save_worker_edits(clone, mirror, base, 'half', **tc)) or saved";
-    let ours = |_: &World, scratch: &Scratch| clone.save_edits(&base, "half", scratch);
-    let saved = pair.step(save, ours).unwrap().unwrap();
-    pair.same_commit("saved", &saved);
-    let changed = "changed_files(mirror, base, saved, **tc)";
-    let changed = pair
-        .step(changed, |_, _| mirror.changed_files(&base, &saved))
+    let act = |_: &World, scratch: &Scratch| clone.save_edits(&base, "half", scratch);
+    let saved = replay.step(act).unwrap().unwrap();
+    replay.same_commit(&saved);
+    let changed = replay
+        .step(|_, _| mirror.changed_files(&base, &saved))
         .unwrap();
     assert_eq!(changed.len(), 28, "{changed:?}");
-    let diff = "diff_commits(mirror, base, saved, **tc)";
-    pair.step(diff, |_, _| mirror.diff(&base, &saved)).unwrap();
+    replay.step(|_, _| mirror.diff(&base, &saved)).unwrap();
 
-    let restore = "restore_worker_edits(clone, mirror, base, saved, BRANCH, **tc)";
-    pair.step(restore, |_, scratch| {
-        clone.restore_edits(&base, &saved, scratch)
-    })
-    .unwrap();
+    replay
+        .step(|_, scratch| clone.restore_edits(&base, &saved, scratch))
+        .unwrap();
     let restored = files_in(&path);
-    pair.same_files(World::clone_path);
+    replay.same_files(&path);
     let mut expected = edited;
     for ignored in ["node_modules/other.js", "notes.local"] {
         expected.remove(Path::new(ignored)).unwrap();
     }
     assert_eq!(restored, expected);
 
-    let commit = "globals().update(head=commit_worker_changes(clone, mirror, base, BRANCH, \
-                  'feat: all', **tc)) or head";
-    let ours = |_: &World, _: &Scratch| clone.commit(&base, "feat: all");
-    let head = pair.step(commit, ours).unwrap().unwrap();
-    pair.same_commit("head", &head);
+    let act = |_: &World, _: &Scratch| clone.commit(&base, "feat: all");
+    let head = replay.step(act).unwrap().unwrap();
+    replay.same_commit(&head);
     assert_eq!(
         git(mirror.path(), &["rev-parse", &format!("{head}^{{tree}}")]),
         git(mirror.path(), &["rev-parse", &format!("{saved}^{{tree}}")]),
@@ -620,30 +464,21 @@ fn every_kind_of_file_gives_the_commits_of_0_3_1() {
 /// Not every disk takes such a name, macOS refuses it. So this puts it into a commit without a file.
 #[test]
 fn a_name_that_is_no_text_reads_as_in_0_3_1() {
-    let mut pair = Pair::new("no_text");
-    let (mirror, before) = pair
-        .step(FETCH, |world, _| world.try_fetch("main"))
-        .unwrap();
-    pair.step("globals().update(before=base)", |_, _| Ok(()))
-        .unwrap();
-    pair.both(|world| {
-        let add = "alias.odd=!printf '100644 blob %s\\tsrc/\\377\\303\\251.txt\\n' \
+    let mut replay = Replay::new("no_text");
+    let (mirror, before) = replay.step(|world, _| world.try_fetch("main")).unwrap();
+    let world = &replay.world;
+    let add = "alias.odd=!printf '100644 blob %s\\tsrc/\\377\\303\\251.txt\\n' \
                    $(git hash-object -w VERSION) | git update-index --index-info";
-        git(&world.upstream(), &["-c", add, "odd"]);
-        git(&world.upstream(), &["commit", "-q", "-m", "an odd name"]);
-        world.publish_upstream();
-    });
-    let (_, base) = pair
-        .step(FETCH, |world, _| world.try_fetch("main"))
-        .unwrap();
-    let changed = "changed_files(mirror, before, base, **tc)";
-    let ours = |_: &World, _: &Scratch| mirror.changed_files(&before, &base);
-    let changed = pair.step(changed, ours).unwrap();
+    git(&world.upstream(), &["-c", add, "odd"]);
+    git(&world.upstream(), &["commit", "-q", "-m", "an odd name"]);
+    world.publish_upstream();
+    let (_, base) = replay.step(|world, _| world.try_fetch("main")).unwrap();
+    let act = |_: &World, _: &Scratch| mirror.changed_files(&before, &base);
+    let changed = replay.step(act).unwrap();
     assert_eq!(changed[0].path.as_bytes(), b"src/\xff\xc3\xa9.txt");
-    let diff = "diff_commits(mirror, before, base, **tc)";
-    pair.step(diff, |_, _| mirror.diff(&before, &base)).unwrap();
+    replay.step(|_, _| mirror.diff(&before, &base)).unwrap();
 
-    let path = pair.ours.clone_path();
+    let path = replay.world.clone_path();
     let clone = clone_of(&mirror, &path);
     // macOS refuses the name, and other systems take it.
     if clone.create(&base).is_err() {
@@ -651,29 +486,21 @@ fn a_name_that_is_no_text_reads_as_in_0_3_1() {
         return;
     }
     fs::remove_dir_all(path.join("src")).unwrap();
-    let saved = clone.save_edits(&base, "x", &pair.scratch).unwrap();
+    let saved = clone.save_edits(&base, "x", &replay.scratch).unwrap();
     let gone = mirror.changed_files(&base, &saved.unwrap()).unwrap();
     assert!(gone.iter().any(|entry| entry.path == changed[0].path));
 }
 
 #[test]
 fn a_formatter_gives_the_commit_of_0_3_1() {
-    let mut pair = Pair::new("formatter");
-    pair.both(|world| {
-        write(&world.upstream(), "src/line\nbreak.txt", "odd\n");
-        world.push_upstream("src/left.ts", "left\n");
-    });
-    let (mirror, base) = pair
-        .step(FETCH, |world, _| world.try_fetch("main"))
-        .unwrap();
-    let checkout =
-        "create_tier1_checkout(mirror, base, root / 'checkout', None, locks, **tc) and None";
-    let ours =
+    let mut replay = Replay::new("formatter");
+    let world = &replay.world;
+    write(&world.upstream(), "src/line\nbreak.txt", "odd\n");
+    world.push_upstream("src/left.ts", "left\n");
+    let (mirror, base) = replay.step(|world, _| world.try_fetch("main")).unwrap();
+    let act =
         |world: &World, _: &Scratch| mirror.checkout(&base, &world.root.join("checkout"), None);
-    pair.step(checkout, ours).unwrap();
-    let format = "(got := commit_formatted_files(mirror, root / 'checkout', base, ('src/app.ts', \
-                  'src/old.ts', 'src/line\\nbreak.txt', 'src/new.ts', 'VERSION'), \
-                  'style: format', **tc), globals().update(tidy=got[0]))[0]";
+    replay.step(act).unwrap();
     let allowed = paths(&[
         "src/app.ts",
         "src/old.ts",
@@ -681,47 +508,45 @@ fn a_formatter_gives_the_commit_of_0_3_1() {
         "src/new.ts",
         "VERSION",
     ]);
-    let ours = |world: &World, scratch: &Scratch| {
+    let act = |world: &World, scratch: &Scratch| {
         let folder = world.root.join("checkout");
         mirror.commit_formatted(&folder, &base, &allowed, "style: format", scratch)
     };
-    let nothing = pair.step(format, ours).unwrap();
+    let nothing = replay.step(act).unwrap();
     assert_eq!(
         (nothing.commit, nothing.files.len(), nothing.left_out.len()),
         (None, 0, 0)
     );
 
-    pair.both(|world| {
-        let checkout = world.root.join("checkout");
-        write(&checkout, "src/left.ts", "not of this change\n");
-        write(&checkout, "src/new.ts", "new\n");
-        write(&checkout, "new folder/a.ts", "new\n");
-        fs::remove_file(checkout.join("VERSION")).unwrap();
-    });
-    let nothing = pair.step(format, ours).unwrap();
+    let world = &replay.world;
+    let checkout = world.root.join("checkout");
+    write(&checkout, "src/left.ts", "not of this change\n");
+    write(&checkout, "src/new.ts", "new\n");
+    write(&checkout, "new folder/a.ts", "new\n");
+    fs::remove_file(checkout.join("VERSION")).unwrap();
+    let nothing = replay.step(act).unwrap();
     assert_eq!((nothing.commit, nothing.files), (None, vec![]));
     assert_eq!(
         nothing.left_out,
         paths(&["VERSION", "src/left.ts", "new folder/", "src/new.ts"])
     );
 
-    pair.both(|world| {
-        let checkout = world.root.join("checkout");
-        write(&checkout, "src/app.ts", "tidy\n");
-        write(&checkout, "src/line\nbreak.txt", "tidy too\n");
-        // The builder's link would lead Git to another file.
-        fs::remove_file(checkout.join("src/old.ts")).unwrap();
-        make_link(Path::new("app.ts"), &checkout.join("src/old.ts"));
-    });
-    let tidy = pair.step(format, ours).unwrap();
+    let world = &replay.world;
+    let checkout = world.root.join("checkout");
+    write(&checkout, "src/app.ts", "tidy\n");
+    write(&checkout, "src/line\nbreak.txt", "tidy too\n");
+    // The builder's link would lead Git to another file.
+    fs::remove_file(checkout.join("src/old.ts")).unwrap();
+    make_link(Path::new("app.ts"), &checkout.join("src/old.ts"));
+    let tidy = replay.step(act).unwrap();
     assert_eq!(tidy.files, paths(&["src/app.ts", "src/line\nbreak.txt"]));
-    pair.same_commit("tidy", &tidy.commit.unwrap());
+    replay.same_commit(&tidy.commit.unwrap());
 }
 
 #[test]
 fn a_refusal_reads_as_that_of_0_3_1() {
-    let mut pair = Pair::new("refusals");
-    let remote = pair.ours.remote();
+    let mut replay = Replay::new("refusals");
+    let remote = replay.world.remote();
     for name in [
         "no-such-branch",
         "-upload-pack=x",
@@ -730,36 +555,25 @@ fn a_refusal_reads_as_that_of_0_3_1() {
         " ",
         "it's",
     ] {
-        let python = FETCH.replace("'main'", &json!(name).to_string());
-        pair.step(&python, |world, _| world.try_fetch(name))
-            .unwrap_err();
+        replay.step(|world, _| world.try_fetch(name)).unwrap_err();
     }
-    let (mirror, base) = pair
-        .step(FETCH, |world, _| world.try_fetch("main"))
-        .unwrap();
+    let (mirror, base) = replay.step(|world, _| world.try_fetch("main")).unwrap();
     let unknown: CommitId = "1".repeat(40).parse().unwrap();
 
-    let path = pair.ours.clone_path();
+    let path = replay.world.clone_path();
     let clone = clone_of(&mirror, &path);
-    let create = "create_worker_clone(mirror, '1' * 40, clone, BRANCH, **tc)";
-    pair.step(create, |_, _| clone.create(&unknown))
-        .unwrap_err();
+    replay.step(|_, _| clone.create(&unknown)).unwrap_err();
     assert!(!path.exists());
-    let relative = "create_worker_clone(mirror, base, Path('relative/clone'), BRANCH, **tc)";
-    let ours =
-        |_: &World, _: &Scratch| clone_of(&mirror, Path::new("relative/clone")).create(&base);
-    pair.step(relative, ours).unwrap_err();
-    let option = "create_worker_clone(mirror, base, clone, '-b', **tc)";
+    let act = |_: &World, _: &Scratch| clone_of(&mirror, Path::new("relative/clone")).create(&base);
+    replay.step(act).unwrap_err();
     let as_option = WorkerClone {
         branch: "-b",
         ..clone
     };
-    pair.step(option, |_, _| as_option.create(&base))
-        .unwrap_err();
-    let create = "create_worker_clone(mirror, base, clone, BRANCH, **tc) and None";
-    pair.step(create, |_, _| clone.create(&base)).unwrap();
+    replay.step(|_, _| as_option.create(&base)).unwrap_err();
+    replay.step(|_, _| clone.create(&base)).unwrap();
 
-    pair.both(|world| write(&world.clone_path(), "src/app.ts", "changed\n"));
+    write(&replay.world.clone_path(), "src/app.ts", "changed\n");
     for message in [
         "",
         " \n",
@@ -767,85 +581,69 @@ fn a_refusal_reads_as_that_of_0_3_1() {
         "x\n\nCo-Authored-By: A <a@b.c>",
         "x\n\n\t co-authored-BY\u{a0}\n: A <a@b.c>",
     ] {
-        let message_ = json!(message);
-        let commit =
-            format!("commit_worker_changes(clone, mirror, base, BRANCH, {message_}, **tc)");
-        pair.step(&commit, |_, _| clone.commit(&base, message))
+        replay
+            .step(|_, _| clone.commit(&base, message))
             .unwrap_err();
-        let save = format!("save_worker_edits(clone, mirror, base, {message_}, **tc)");
-        let ours = |_: &World, scratch: &Scratch| clone.save_edits(&base, message, scratch);
-        pair.step(&save, ours).unwrap_err();
+        let act = |_: &World, scratch: &Scratch| clone.save_edits(&base, message, scratch);
+        replay.step(act).unwrap_err();
     }
-    let commit = "commit_worker_changes(clone, mirror, '1' * 40, BRANCH, 'x', **tc)";
-    pair.step(commit, |_, _| clone.commit(&unknown, "x"))
-        .unwrap_err();
-    pair.both(|world| {
-        drop(git(
-            &world.clone_path(),
-            &["checkout", "-q", "-b", "elsewhere"],
-        ))
-    });
-    let commit = "commit_worker_changes(clone, mirror, base, BRANCH, 'x', **tc)";
-    pair.step(commit, |_, _| clone.commit(&base, "x"))
-        .unwrap_err();
-    let save = "save_worker_edits(clone, mirror, base, 'x', **tc)";
-    let ours = |_: &World, scratch: &Scratch| clone.save_edits(&base, "x", scratch);
-    pair.both(|world| {
-        git(&world.clone_path(), &["init", "-q", "src/nested"]);
-        write(&world.clone_path(), "src/nested/a", "a\n");
-    });
-    pair.step(save, ours).unwrap_err();
-    pair.both(|world| {
-        fs::remove_dir_all(world.clone_path().join("src/nested")).unwrap();
-        write(&world.clone_path(), "src/closed", "a\n");
-        set_mode(&world.clone_path().join("src/closed"), 0);
-    });
-    pair.step(save, ours).unwrap_err();
+    replay.step(|_, _| clone.commit(&unknown, "x")).unwrap_err();
+    let world = &replay.world;
+    git(&world.clone_path(), &["checkout", "-q", "-b", "elsewhere"]);
+    replay.step(|_, _| clone.commit(&base, "x")).unwrap_err();
+    let act = |_: &World, scratch: &Scratch| clone.save_edits(&base, "x", scratch);
+    let world = &replay.world;
+    git(&world.clone_path(), &["init", "-q", "src/nested"]);
+    write(&world.clone_path(), "src/nested/a", "a\n");
+    replay.step(act).unwrap_err();
+    let world = &replay.world;
+    fs::remove_dir_all(world.clone_path().join("src/nested")).unwrap();
+    write(&world.clone_path(), "src/closed", "a\n");
+    set_mode(&world.clone_path().join("src/closed"), 0);
+    replay.step(act).unwrap_err();
 
-    let push = "push_branch(mirror, '1' * 40, BRANCH, origin, TOKEN, **tc)";
-    pair.step(push, |_, _| mirror.push(&unknown, BRANCH, &remote))
+    replay
+        .step(|_, _| mirror.push(&unknown, BRANCH, &remote))
         .unwrap_err();
     let option = ForgeRemote {
         url: "--upload-pack=x".to_owned(),
         ..remote.clone()
     };
-    let push = "push_branch(mirror, base, BRANCH, '--upload-pack=x', TOKEN, **tc)";
-    pair.step(push, |_, _| mirror.push(&base, BRANCH, &option))
+    replay
+        .step(|_, _| mirror.push(&base, BRANCH, &option))
         .unwrap_err();
-    let look = "remote_branch_sha(mirror, BRANCH, '--upload-pack=x', TOKEN, **tc)";
-    pair.step(look, |_, _| mirror.remote_branch(BRANCH, &option))
+    replay
+        .step(|_, _| mirror.remote_branch(BRANCH, &option))
         .unwrap_err();
     let away = ForgeRemote {
-        url: text(&pair.ours.root.join("away")).to_owned(),
+        url: text(&replay.world.root.join("away")).to_owned(),
         ..remote
     };
-    let look = "remote_branch_sha(mirror, BRANCH, str(root / 'away'), TOKEN, **tc)";
-    pair.step(look, |_, _| mirror.remote_branch(BRANCH, &away))
+    replay
+        .step(|_, _| mirror.remote_branch(BRANCH, &away))
         .unwrap_err();
-    let diff = "diff_commits(mirror, base, '1' * 40, **tc)";
-    pair.step(diff, |_, _| mirror.diff(&base, &unknown))
+    replay
+        .step(|_, _| mirror.diff(&base, &unknown))
         .unwrap_err();
-    let set = "sync_mirror_branch(mirror, BRANCH, '1' * 40, **tc)";
-    pair.step(set, |_, _| mirror.set_branch(BRANCH, Some(&unknown)))
+    replay
+        .step(|_, _| mirror.set_branch(BRANCH, Some(&unknown)))
         .unwrap_err();
-    let checkout = "create_tier1_checkout(mirror, '1' * 40, root / 'gone', None, locks, **tc)";
-    let ours =
+    let act =
         |world: &World, _: &Scratch| mirror.checkout(&unknown, &world.root.join("gone"), None);
-    pair.step(checkout, ours).unwrap_err();
+    replay.step(act).unwrap_err();
 
     // Something else has the name of the mirror.
-    pair.both(|world| {
-        let mirror = world.home.mirror(&world.repo.repo_id);
-        fs::remove_file(mirror.join("HEAD")).unwrap();
-    });
-    pair.step(FETCH, |world, _| world.try_fetch("main"))
-        .unwrap_err();
-    pair.both(|world| drop(git(&world.owner(), &["config", "remote.origin.url", "-x"])));
-    pair.step(FETCH, |world, _| world.try_fetch("main"))
-        .unwrap_err();
-    pair.both(|world| drop(git(&world.owner(), &["remote", "remove", "origin"])));
-    pair.step(FETCH, |world, _| world.try_fetch("main"))
-        .unwrap_err();
+    let world = &replay.world;
+    let mirror = world.home.mirror(&world.repo.repo_id);
+    fs::remove_file(mirror.join("HEAD")).unwrap();
+    replay.step(|world, _| world.try_fetch("main")).unwrap_err();
+    git(
+        &replay.world.owner(),
+        &["config", "remote.origin.url", "-x"],
+    );
+    replay.step(|world, _| world.try_fetch("main")).unwrap_err();
+    git(&replay.world.owner(), &["remote", "remove", "origin"]);
+    replay.step(|world, _| world.try_fetch("main")).unwrap_err();
 }
 
 /// The answer without the words of Git itself, which each version of Git picks for itself.

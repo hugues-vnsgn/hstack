@@ -1,7 +1,7 @@
 //! Reading what the owner wrote: repo configs, work item specs and hidden test sets.
 //!
-//! From `factory/config.py`. Everything is checked here, at the border. What the other modules get
-//! is a type of [`crate::types`] that keeps its own rules.
+//! Everything is checked here, at the border. What the other modules get is a type of
+//! [`crate::types`] that keeps its own rules.
 //!
 //! An unknown key is refused, because a typo in a rule must not switch the rule off. The keys of a
 //! file are checked in the order of 0.3.1, so a file with two faults names the same one.

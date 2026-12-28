@@ -223,6 +223,7 @@ name = "factory-scenarios"
 version = "0.11.0"
 dependencies = [
  "anyhow",
+ "hstack-factory",
  "regex",
  "rusqlite",
  "rustix",

@@ -1,4 +1,4 @@
-//! Asks the hiding code each case that the Python factory has answered. See `tests/parity`.
+//! Asks the hiding code each case that hStack 0.3.1 has answered. See `tests/parity`.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 
 #[cfg(test)]
 mod environment {
-    /// `ENV` in `oracle.py`.
+    /// The home and the temporary folder in the recorded cases.
     pub const HOME: &str = "/Users/robin";
     pub const TMPDIR: &str = "/var/folders/zz/robin/T/";
 }
@@ -156,7 +156,7 @@ fn compare(folder: &Path, area: &str) -> (usize, Vec<String>) {
             halves.push(id);
         } else {
             let shown: String = shown.chars().take(300).collect();
-            let both = format!("{id}\n   rust {shown:?}\n python {}", expected["ok"]);
+            let both = format!("{id}\n     ours {shown:?}\n expected {}", expected["ok"]);
             wrong.push((id, both));
         }
     }

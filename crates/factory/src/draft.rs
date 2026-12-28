@@ -1,8 +1,7 @@
 //! The title and the text of a pull request, and what of them would show a private path.
 //!
-//! From `build_pr_draft` and its neighbors in `factory/engine.py`. This is a module of its own
-//! because `forge` asks too: [`private_spec_text`] before a run exists, and [`private_draft_text`]
-//! before a draft goes out.
+//! This is a module of its own because `forge` asks too: [`private_spec_text`] before a run exists,
+//! and [`private_draft_text`] before a draft goes out.
 
 use crate::pystr;
 use crate::text::markdown::{clean, inline_code, one_line};

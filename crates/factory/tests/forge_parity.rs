@@ -1,4 +1,4 @@
-//! The answers of the Python factory for `gh`, issues and specs, with a stand-in `gh`.
+//! The answers of hStack 0.3.1 for `gh`, issues and specs, with a stand-in `gh`.
 #![allow(unsafe_code)]
 
 use std::cell::RefCell;

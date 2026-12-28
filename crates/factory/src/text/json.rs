@@ -852,13 +852,9 @@ mod tests {
             [[{"b": 1, "a": [{"d": 1, "c": 2}]}], u64::MAX, i64::MIN],
             "it's",
         ]);
-        let script = "import json, sys
-print(json.dumps([json.dumps(value, sort_keys=True, ensure_ascii=False)
-    for value in json.loads(sys.argv[1])]))";
         let written = values.as_array().unwrap().iter().map(dump_sorted);
-        let ask = || crate::os::testing::ask_python(script, &values);
         let recorded = crate::os::testing::Recorded::of("sorted_json");
-        recorded.check("the values", &json!(written.collect::<Vec<_>>()), ask);
+        recorded.check("the values", &json!(written.collect::<Vec<_>>()));
     }
 
     #[test]

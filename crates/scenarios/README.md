@@ -1,13 +1,14 @@
 # Scenarios
 
 These scenarios judge a whole `hstack` program from outside. They start the program that
-`HSTACK_BIN` names, and compare everything it leaves with a recorded answer in `golden/`. The
-Python factory made these answers, so a program that gives the same ones can take its place.
+`HSTACK_BIN` names, and compare everything it leaves with a recorded answer in `golden/`. hStack
+0.3.1, which was a Python program, gave these answers.
 
 ```sh
-crates/scenarios/against-python.sh              # the Python factory of this checkout
-crates/scenarios/against-python.sh publish      # only scenarios with this text in their name
-HSTACK_BIN="$PWD/target/debug/hstack" cargo test -p factory-scenarios --test scenarios
+cargo build --locked
+export HSTACK_BIN="$PWD/target/debug/hstack"
+cargo test -p factory-scenarios --test scenarios              # all of them
+cargo test -p factory-scenarios --test scenarios -- publish   # those with this text in their name
 cargo run -p factory-scenarios --bin scenario-coverage
 ```
 
@@ -19,7 +20,7 @@ commands, states, transitions, event kinds and pending actions the recorded answ
 | `HSTACK_BIN` | The program to judge. It must be the program itself and not a wrapper, because scenarios kill it. |
 | `HSTACK_SCENARIO_JOBS` | How many scenarios run side by side. The default is half of the cores. |
 | `HSTACK_KEEP=1` | Keep the folder of each scenario in the temporary folder. |
-| `HSTACK_BLESS=1` | Record new answers. Do this only with the Python factory, and read the diff. |
+| `HSTACK_BLESS=1` | Record new answers. Read the diff, because each change in it is one that users get. |
 
 A scenario is a function in `tests/scenarios/`. It plays with a `World`: an origin, an owner's
 checkout, an hStack home and stand-ins for `claude`, `agy`, `gh`, `git` and the build tools. The

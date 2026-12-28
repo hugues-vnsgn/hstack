@@ -1,9 +1,9 @@
 //! The hStack Control Plane: it lets one model build a work item, checks the result, lets a second
 //! model judge it, and publishes only what passed.
 //!
-//! This is the Rust version of `factory/` 0.3.1, and that one stays the reference. Both use the
-//! same hStack home, so a ledger, a lock and a cache entry of one serve the other. Each module
-//! names the Python file that it comes from.
+//! Up to 0.3.1 this was a Python program. Both use the same hStack home, so a ledger, a lock and a
+//! cache entry of 0.3.1 serve this one. The files in `tests/parity` and `tests/recorded` hold what
+//! 0.3.1 answered, and the tests compare with them.
 //!
 //! # Modules
 //!
