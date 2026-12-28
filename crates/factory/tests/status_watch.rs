@@ -2,7 +2,7 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use hstack_factory::config::resolve_home;
 use hstack_factory::store::Ledger;
@@ -184,7 +184,8 @@ fn mcp_sees_a_ledger_that_grows_while_it_runs() {
 }
 
 #[test]
-fn mcp_does_not_hang_when_the_client_does_not_read() {
+fn mcp_waits_for_a_client_that_reads_late() {
+    const REQUESTS: usize = 3;
     let (_folder, home) = home_with_run();
     let ledger = Ledger::new(resolve_home(&home));
     for number in 0..200 {
@@ -199,24 +200,18 @@ fn mcp_does_not_hang_when_the_client_does_not_read() {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
+    let request = b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"board\",\"arguments\":{}}}\n";
     let mut stdin = child.stdin.take().unwrap();
-    stdin
-        .write_all(
-            b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"board\",\"arguments\":{}}}\n",
-        )
-        .unwrap();
+    stdin.write_all(&request.repeat(REQUESTS)).unwrap();
     drop(stdin);
-    let started = Instant::now();
-    loop {
-        if let Some(status) = child.try_wait().unwrap() {
-            assert_eq!(status.code(), Some(0));
-            break;
-        }
-        if started.elapsed() > Duration::from_secs(5) {
-            let _ = child.kill();
-            let _ = child.wait();
-            panic!("mcp waited for a client that does not read");
-        }
-        std::thread::sleep(Duration::from_millis(20));
+    std::thread::sleep(Duration::from_millis(1200));
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(0));
+    let replies = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(replies.lines().count(), REQUESTS);
+    for reply in replies.lines() {
+        let reply: serde_json::Value = serde_json::from_str(reply).unwrap();
+        let runs = &reply["result"]["structuredContent"]["runs"];
+        assert_eq!(runs.as_array().unwrap().len(), 201);
     }
 }

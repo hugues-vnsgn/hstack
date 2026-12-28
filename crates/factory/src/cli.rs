@@ -234,7 +234,7 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
         Command::Mcp => {
             let ledger = crate::store::Ledger::read_only(crate::config::resolve_home(&home));
             let stdin = std::io::stdin();
-            crate::mcp::serve_owned(
+            crate::mcp::serve(
                 &ledger,
                 env!("CARGO_PKG_VERSION"),
                 stdin.lock(),
