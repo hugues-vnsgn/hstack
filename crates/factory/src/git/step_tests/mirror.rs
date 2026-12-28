@@ -10,7 +10,7 @@ use crate::git::{Git, GitError, Mirror, args};
 use crate::os::process::NULL_DEVICE;
 use crate::os::testing::{another_hstack, set_mode, write_program};
 use crate::text::redact::MASK;
-use crate::types::{CommitId, ForgeToken};
+use crate::types::{CommitId, ForgeToken, RepoPath};
 
 #[test]
 fn the_base_is_what_the_far_side_has_now() {
@@ -589,4 +589,29 @@ fn a_push_without_an_answer_is_no_failed_push() {
     assert!(matches!(push(&lost, 60), GitError::PushUnknown(_)));
     world.fake_git("");
     assert_eq!(mirror.remote_branch(BRANCH, &remote).unwrap(), Some(head));
+}
+
+#[test]
+fn a_change_names_renamed_files_and_gives_what_they_held() {
+    let world = World::new();
+    let body = "a line\n".repeat(20);
+    let base = world.push_upstream("web/package.json", &body);
+    git(&world.owner(), &["pull", "-q", "origin", "main"]);
+    git(
+        &world.owner(),
+        &["mv", "web/package.json", "web/other.json"],
+    );
+    let head = commit_all(&world.owner(), "rename");
+    let (mirror, _) = world.fetch();
+
+    let changes = mirror.changes(&base, &head).unwrap();
+
+    let renamed = changes.iter().find(|change| change.status == "R100");
+    let change = renamed.expect("Git finds the renamed file");
+    let [old, new] = ["web/package.json", "web/other.json"].map(RepoPath::new);
+    assert!(change.touched().eq([&old, &new]));
+    assert_eq!(mirror.file(&base, &old).unwrap(), Some(body.into_bytes()));
+    assert_eq!(mirror.file(&head, &old).unwrap(), None);
+    assert_eq!(mirror.file(&head, &RepoPath::new(*b"\xff")).unwrap(), None);
+    assert!(mirror.changes(&base, &base).unwrap().is_empty());
 }

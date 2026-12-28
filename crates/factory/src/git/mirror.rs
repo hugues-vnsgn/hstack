@@ -349,6 +349,34 @@ impl Mirror {
         parse_name_status(&diff.stdout)
     }
 
+    /// The files that differ between two commits, for the rules on a change. Git finds renamed
+    /// files.
+    ///
+    /// # Errors
+    ///
+    /// If the mirror does not have both.
+    pub fn changes(&self, base: &CommitId, head: &CommitId) -> Result<Vec<DiffEntry>, GitError> {
+        let range = format!("{base}..{head}");
+        let diff = self
+            .call()
+            .checked(args!["diff", "--name-status", "-M", "-z", range, "--"])?;
+        parse_name_status(&diff.stdout)
+    }
+
+    /// What a file holds in a commit. `None` if Git gives no such file, for whatever reason, and for
+    /// a name that is no UTF-8, because not every system can hand such a name to Git.
+    ///
+    /// # Errors
+    ///
+    /// If Git cannot start.
+    pub fn file(&self, commit: &CommitId, path: &RepoPath) -> Result<Option<Vec<u8>>, GitError> {
+        let Ok(path) = std::str::from_utf8(path.as_bytes()) else {
+            return Ok(None);
+        };
+        let shown = self.call().run(args!["show", format!("{commit}:{path}")])?;
+        Ok((shown.code == 0).then_some(shown.stdout))
+    }
+
     /// The messages of all commits after `base` up to `head`, the newest first.
     ///
     /// # Errors
