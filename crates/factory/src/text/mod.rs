@@ -2,5 +2,6 @@
 
 pub mod json;
 pub mod markdown;
+mod pattern;
 pub mod private_paths;
 pub mod redact;

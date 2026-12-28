@@ -132,6 +132,16 @@ fn work(step: &Value) -> Result<()> {
     }
     std::io::stdout().flush()?;
     if step["hold"] == true {
+        if step["keeps_login"] == true {
+            let login = env_path("HOME")?.join(AGY_LOGIN);
+            std::thread::spawn(move || {
+                loop {
+                    // The folder can go away between the two calls.
+                    let _ = login.parent().map(fs::create_dir_all);
+                    let _ = fs::write(&login, "{}");
+                }
+            });
+        }
         hold(&env_path("TMPDIR")?, None)?;
     }
     Ok(())
@@ -205,6 +215,9 @@ fn renew(args: &[String], stdin: &str, login: &Path, state: &mut Value) -> Resul
     let log = env_path("HOME")?.join("renewals.jsonl");
     let mut log = fs::OpenOptions::new().append(true).create(true).open(log)?;
     writeln!(log, "{}", call(args, stdin)?)?;
+    if state["renewal"] == "waits" {
+        hold(&env_path("HOME")?, None)?;
+    }
     if state["renewal"] == "fails" {
         println!("Not logged in. Please run /login");
         return Ok(1);

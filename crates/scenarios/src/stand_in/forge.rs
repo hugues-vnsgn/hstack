@@ -64,6 +64,19 @@ impl Forge {
         }
     }
 
+    /// Say in the log what no call may do. Other programs can read the arguments of a process, and
+    /// the settings of the owner's checkout must not reach a call.
+    fn note_faults(&self, entry: &mut Value, args: &[String]) -> Result<()> {
+        let token = self.text("token")?;
+        if args.iter().any(|arg| arg.contains(token)) {
+            entry["fault"] = json!("the token is in the arguments");
+        }
+        if std::env::current_dir()?.starts_with(self.root.join("owner").canonicalize()?) {
+            entry["fault"] = json!("the call ran in the checkout of the owner");
+        }
+        Ok(())
+    }
+
     fn head(&self, branch: &str) -> Result<Option<String>> {
         let done = Command::new(self.text("git")?)
             .arg(format!("--git-dir={}", self.text("origin")?))
@@ -131,8 +144,9 @@ pub fn git(root: &Path, args: &[String]) -> Result<u8> {
     }
     let name = format!("git {verb}");
     let step = forge.step(&name)?;
-    let token = forge.token();
-    forge.log(&json!({"program": "git", "args": given, "token": token}))?;
+    let mut entry = json!({"program": "git", "args": given, "token": forge.token()});
+    forge.note_faults(&mut entry, args)?;
+    forge.log(&entry)?;
     hold_if_armed(&forge.root, &name.replace(' ', "-"), &forge.folder)?;
     if step["kill"] == "before" {
         forge.kill_control_plane()?;
@@ -204,7 +218,12 @@ pub fn gh(root: &Path, args: &[String]) -> Result<u8> {
     let body = option(args, "body-file");
     if !body.is_empty() {
         entry["body"] = json!(fs::read_to_string(body)?);
+        #[cfg(unix)]
+        if std::os::unix::fs::PermissionsExt::mode(&fs::metadata(body)?.permissions()) & 0o77 != 0 {
+            entry["fault"] = json!("others can read the body");
+        }
     }
+    forge.note_faults(&mut entry, args)?;
     forge.log(&entry)?;
     let step = forge.step(&format!("gh {name}"))?;
     hold_if_armed(

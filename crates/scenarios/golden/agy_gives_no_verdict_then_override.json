@@ -340,7 +340,7 @@
           "## Verification",
           "",
           "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-2>`.",
-          "- Tier 3 cross-vendor review bypassed by human override at `<commit-2>`: I read the framework: it logs no path.",
+          "- Tier 3 cross-vendor review bypassed by human override at `<commit-2>`: I read the framework with [REDACTED]: it logs no path.",
           "  - unchecked [secrets] Never log the token. (the framework is not here)"
         ],
         "config_folders": [false,false],
@@ -1211,7 +1211,7 @@
           "to_state": "BLOCKED_VERIFIER_UNAVAILABLE"
         },
         {
-          "detail": {"reason":"I read the framework: it logs no path"},
+          "detail": {"reason":"I read the framework with [REDACTED]: it logs no path"},
           "event_id": 49,
           "from_state": null,
           "head_sha": "<commit-2>",
@@ -1219,7 +1219,10 @@
           "to_state": null
         },
         {
-          "detail": {"override_sha":"<commit-2>","reason":"I read the framework: it logs no path"},
+          "detail": {
+            "override_sha": "<commit-2>",
+            "reason": "I read the framework with [REDACTED]: it logs no path"
+          },
           "event_id": 50,
           "from_state": "BLOCKED_VERIFIER_UNAVAILABLE",
           "head_sha": "<commit-2>",
@@ -2098,7 +2101,7 @@
             "## Verification",
             "",
             "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-2>`.",
-            "- Tier 3 cross-vendor review bypassed by human override at `<commit-2>`: I read the framework: it logs no path.",
+            "- Tier 3 cross-vendor review bypassed by human override at `<commit-2>`: I read the framework with [REDACTED]: it logs no path.",
             "  - unchecked [secrets] Never log the token. (the framework is not here)"
           ],
           "title": "Greet the whole world"
@@ -2509,7 +2512,7 @@
         "--sha",
         "<commit-1>",
         "--reason",
-        "I read the framework: it logs no path"
+        "I read the framework with ghp_Heron0123456789abcdefABCDEF012345: it logs no path"
       ],
       "exit": 1,
       "stderr": "hstack: --sha <commit-1> does not match run <run-1> head_sha <commit-2>",
@@ -2522,7 +2525,7 @@
         "--sha",
         "<commit-2>",
         "--reason",
-        "I read the framework: it logs no path"
+        "I read the framework with ghp_Heron0123456789abcdefABCDEF012345: it logs no path"
       ],
       "exit": 0,
       "stderr": "",
@@ -2563,7 +2566,7 @@
         "--sha",
         "<commit-2>",
         "--reason",
-        "I read the framework: it logs no path"
+        "I read the framework with ghp_Heron0123456789abcdefABCDEF012345: it logs no path"
       ],
       "exit": 1,
       "stderr": "hstack: run <run-1> is VERIFIED, not BLOCKED_VERIFIER_UNAVAILABLE; refusing to override verifier",

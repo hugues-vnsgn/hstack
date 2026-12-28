@@ -5,7 +5,7 @@
       "exit": 0,
       "stderr": "",
       "stdout": {
-        "events_cursor": 28,
+        "events_cursor": 31,
         "generated_at": "<time>",
         "runs": [
           {
@@ -271,6 +271,7 @@
           "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-2>`.",
           "- Holdout set `greets` passed at `<commit-2>` (sha256 `aa2dc025ea25`).",
           "- Holdout set `unproven` passed at `<commit-2>` (sha256 `d6a3b4707317`).",
+          "- Holdout set `caged` passed at `<commit-2>` (sha256 `75000f5d1f36`).",
           "- Tier 3 cross-vendor review (google): PASS at `<commit-2>`, 0 findings."
         ],
         "config_folders": [false,false],
@@ -308,7 +309,7 @@
   },
   "left": {
     "cache": [".promote.lock","<cache>","_npm-cache"],
-    "home": ["deps-cache","holdouts","ledger.db","locks","mirrors","repos","runs","work"],
+    "home": ["deps-cache","ledger.db","locks","mirrors","repos","runs","work"],
     "runs": ["<run-1>","<run-2>"],
     "tmp": []
   },
@@ -360,10 +361,11 @@
         {
           "detail": {
             "holdouts": {
+              "caged": "75000f5d1f36165166333ac9984211b22845243f2323059ac8622f1caa6b4c47",
               "greets": "aa2dc025ea25597620c7459f34a4924d16f25c53359443a7ea01b6a02656d8a3",
               "unproven": "d6a3b4707317b4d39b528abeb7e151cda27cf6b4ae749c700b25b0a99deddeb2"
             },
-            "holdouts_with_reference": ["greets"]
+            "holdouts_with_reference": ["greets","caged"]
           },
           "event_id": 1,
           "from_state": "INTAKE",
@@ -386,8 +388,22 @@
           "to_state": null
         },
         {
-          "detail": {},
+          "detail": {
+            "gate": "holdout_reference",
+            "passed": true,
+            "set": "caged",
+            "sha256": "75000f5d1f36165166333ac9984211b22845243f2323059ac8622f1caa6b4c47",
+            "summary": ["base: red","reference: green"]
+          },
           "event_id": 3,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 4,
           "from_state": "BASELINE_CHECKING",
           "head_sha": null,
           "kind": "transition",
@@ -395,7 +411,7 @@
         },
         {
           "detail": {"denials":[],"status":"done"},
-          "event_id": 4,
+          "event_id": 5,
           "from_state": "EXECUTING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -403,7 +419,7 @@
         },
         {
           "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-          "event_id": 5,
+          "event_id": 6,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -411,7 +427,7 @@
         },
         {
           "detail": {},
-          "event_id": 6,
+          "event_id": 7,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -427,7 +443,7 @@
               "- `widget lint`: exit 0 in <seconds>"
             ]
           },
-          "event_id": 7,
+          "event_id": 8,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -440,7 +456,7 @@
             "set": "greets",
             "sha256": "aa2dc025ea25597620c7459f34a4924d16f25c53359443a7ea01b6a02656d8a3"
           },
-          "event_id": 8,
+          "event_id": 9,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -453,7 +469,20 @@
             "set": "unproven",
             "sha256": "d6a3b4707317b4d39b528abeb7e151cda27cf6b4ae749c700b25b0a99deddeb2"
           },
-          "event_id": 9,
+          "event_id": 10,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "gate": "holdout",
+            "passed": true,
+            "set": "caged",
+            "sha256": "75000f5d1f36165166333ac9984211b22845243f2323059ac8622f1caa6b4c47"
+          },
+          "event_id": 11,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -461,7 +490,7 @@
         },
         {
           "detail": {},
-          "event_id": 10,
+          "event_id": 12,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -478,7 +507,7 @@
             "unchecked": [],
             "verdict": "PASS"
           },
-          "event_id": 11,
+          "event_id": 13,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -486,7 +515,7 @@
         },
         {
           "detail": {"verdict":"PASS"},
-          "event_id": 12,
+          "event_id": 14,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -494,7 +523,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 13,
+          "event_id": 15,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -502,7 +531,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 14,
+          "event_id": 16,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -510,7 +539,7 @@
         },
         {
           "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 15,
+          "event_id": 17,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -523,7 +552,7 @@
             "pr_number": 42,
             "pr_url": "https://github.com/acme/widgets/pull/42"
           },
-          "event_id": 16,
+          "event_id": 18,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -531,7 +560,7 @@
         },
         {
           "detail": {},
-          "event_id": 17,
+          "event_id": 19,
           "from_state": "VERIFIED",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -742,6 +771,7 @@
             "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-2>`.",
             "- Holdout set `greets` passed at `<commit-2>` (sha256 `aa2dc025ea25`).",
             "- Holdout set `unproven` passed at `<commit-2>` (sha256 `d6a3b4707317`).",
+            "- Holdout set `caged` passed at `<commit-2>` (sha256 `75000f5d1f36`).",
             "- Tier 3 cross-vendor review (google): PASS at `<commit-2>`, 0 findings."
           ],
           "title": "Greet the whole world"
@@ -764,7 +794,7 @@
           "pr_url": "https://github.com/acme/widgets/pull/42",
           "repo_id": "widgets",
           "spec_path": "<root>/specs/wi-1.md",
-          "spec_sha256": "85a3a8cc60c698e2ebcd998a10fe49f454beb9d324ae5c535ff7aec51f3e9f10",
+          "spec_sha256": "7990dc5e9787271a51e794bb928ae291a2d4b33c378caecea2842d53ad0aa075",
           "state": "PR_OPENED",
           "updated_at": "<time>",
           "verifier_vendor": "google",
@@ -818,10 +848,11 @@
         {
           "detail": {
             "holdouts": {
+              "caged": "75000f5d1f36165166333ac9984211b22845243f2323059ac8622f1caa6b4c47",
               "greets": "aa2dc025ea25597620c7459f34a4924d16f25c53359443a7ea01b6a02656d8a3",
               "unproven": "d6a3b4707317b4d39b528abeb7e151cda27cf6b4ae749c700b25b0a99deddeb2"
             },
-            "holdouts_with_reference": ["greets"]
+            "holdouts_with_reference": ["greets","caged"]
           },
           "event_id": 1,
           "from_state": "INTAKE",
@@ -904,8 +935,21 @@
           "to_state": null
         },
         {
-          "detail": {},
+          "detail": {
+            "gate": "holdout",
+            "passed": true,
+            "set": "caged",
+            "sha256": "75000f5d1f36165166333ac9984211b22845243f2323059ac8622f1caa6b4c47"
+          },
           "event_id": 9,
+          "from_state": null,
+          "head_sha": "<commit-3>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 10,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-3>",
           "kind": "transition",
@@ -922,7 +966,7 @@
             "unchecked": [],
             "verdict": "PASS"
           },
-          "event_id": 10,
+          "event_id": 11,
           "from_state": null,
           "head_sha": "<commit-3>",
           "kind": "gate_result",
@@ -930,7 +974,7 @@
         },
         {
           "detail": {"verdict":"PASS"},
-          "event_id": 11,
+          "event_id": 12,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-3>",
           "kind": "transition",
@@ -1105,6 +1149,7 @@
             "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-3>`.",
             "- Holdout set `greets` passed at `<commit-3>` (sha256 `aa2dc025ea25`).",
             "- Holdout set `unproven` passed at `<commit-3>` (sha256 `d6a3b4707317`).",
+            "- Holdout set `caged` passed at `<commit-3>` (sha256 `75000f5d1f36`).",
             "- Tier 3 cross-vendor review (google): PASS at `<commit-3>`, 0 findings."
           ],
           "title": "Greet the whole world"
@@ -1127,7 +1172,7 @@
           "pr_url": null,
           "repo_id": "widgets",
           "spec_path": "<root>/specs/wi-1.md",
-          "spec_sha256": "85a3a8cc60c698e2ebcd998a10fe49f454beb9d324ae5c535ff7aec51f3e9f10",
+          "spec_sha256": "7990dc5e9787271a51e794bb928ae291a2d4b33c378caecea2842d53ad0aa075",
           "state": "VERIFIED",
           "updated_at": "<time>",
           "verifier_vendor": "google",
@@ -1183,6 +1228,27 @@
         "   2 verifier gemini-4-neon high done PASS at <commit-3>",
         "pr draft    Greet the whole world",
         "next        hstack publish <run-2> --sha <commit-3>"
+      ]
+    },
+    {
+      "args": ["status","<run-1>"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       PR_OPENED",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "holdout     unproven is not proven, because it has no reference patch",
+        "pr          https://github.com/acme/widgets/pull/42",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "next        hstack merge <run-1> --sha <commit-2>"
       ]
     }
   ]

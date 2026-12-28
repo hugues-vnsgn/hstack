@@ -94,10 +94,18 @@ fn dead_run(world: &mut World) -> Result<()> {
     let held = world.kill_in_step(&["run", &spec])?;
     let run = world.newest_run()?;
     world.expect(0, &["status", "--json"])?;
+    // The worker still runs, and its last sign of life is old.
+    let beat = "SELECT heartbeat_at FROM attempts";
+    let last = world.query(&world.ledger(), beat)?[0]["heartbeat_at"].clone();
+    let set = |time: &str| format!("UPDATE attempts SET heartbeat_at = '{time}'");
+    world.change_ledger(&set("2026-01-02T03:04:05.000000+00:00"))?;
+    world.expect(0, &["status", "--json"])?;
+    world.change_ledger(&set(last.as_str().context("no sign of life")?))?;
     held.release()?;
     held.check_stopped()?;
     ensure!(!alive(held.pid), "the worker still runs");
     world.expect(0, &["status", &run.id, "--json"])?;
+    world.expect(1, &["status", "no-such-run", "--json"])?;
     watch(world, "a board with a dead run")
 }
 
@@ -268,5 +276,6 @@ fn doctor_finds_faults(world: &mut World) -> Result<()> {
         &"no database, only text\n".repeat(50),
     )?;
     world.expect(1, &["doctor"])?;
+    world.expect(1, &["--home", "/no/such/home", "doctor"])?;
     world.remove_ledger()
 }

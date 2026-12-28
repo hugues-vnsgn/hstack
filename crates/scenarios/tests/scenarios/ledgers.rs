@@ -4,7 +4,7 @@ use std::fs;
 
 use anyhow::{Result, ensure};
 use factory_scenarios::{Scenario, Spec, World};
-use serde_json::json;
+use serde_json::{Value, json};
 
 pub const ALL: &[Scenario] = &[
     Scenario {
@@ -14,6 +14,10 @@ pub const ALL: &[Scenario] = &[
     Scenario {
         name: "resume_refused",
         play: resume_refused,
+    },
+    Scenario {
+        name: "each_state_closed_and_resumed",
+        play: each_state,
     },
     Scenario {
         name: "old_ledger_version_1",
@@ -35,6 +39,10 @@ pub const ALL: &[Scenario] = &[
         name: "runs_from_before_the_ledger",
         play: runs_from_before_the_ledger,
     },
+    Scenario {
+        name: "run_from_before_the_ledger_published",
+        play: old_run_published,
+    },
 ];
 
 fn two_programs(world: &mut World) -> Result<()> {
@@ -50,8 +58,22 @@ fn two_programs(world: &mut World) -> Result<()> {
     world.expect(1, &["run", &spec])?;
     for verb in ["resume", "close"] {
         world.then(1, verb, &working, "TIER1_CHECKING")?;
+    }
+    for verb in ["resume", "close", "publish", "merge"] {
         world.then(1, verb, &waiting, "BLOCKED_VERIFIER_UNAVAILABLE")?;
     }
+    let sha = waiting.head().to_owned();
+    let words = [
+        "override-verifier",
+        &waiting.id,
+        "--sha",
+        &sha,
+        "--reason",
+        "read it",
+    ];
+    world.expect(1, &words)?;
+    world.add_hidden_set("greets", "hello world\n", &[])?;
+    world.expect(1, &["check-holdout", "widgets", "greets"])?;
     world.expect(0, &["status", &working.id])?;
     world.expect(0, &["status", "--json"])?;
 
@@ -97,6 +119,53 @@ fn resume_refused(world: &mut World) -> Result<()> {
     Ok(())
 }
 
+/// `status`, `close` and `resume` for a run in each state. A copy of one run stands in for each.
+fn each_state(world: &mut World) -> Result<()> {
+    let run = world.run_to("VERIFIED")?;
+    let moves = [
+        "INTAKE",
+        "BASELINE_CHECKING",
+        "EXECUTING",
+        "DIFF_GATE",
+        "TIER1_CHECKING",
+        "TIER3_REVIEWING",
+        "VERIFIED",
+        "BLOCKED_BUILDER_QUOTA",
+        "BLOCKED_VERIFIER_UNAVAILABLE",
+    ];
+    let ended = [
+        "MERGED",
+        "ABORTED",
+        "FAILED_WORKER",
+        "BLOCKED_BASELINE",
+        "BLOCKED_DIFF_GATE",
+        "BLOCKED_CIRCUIT_BREAKER",
+        "BLOCKED_PR_DRIFTED",
+    ];
+    let mut copies = Vec::new();
+    for state in moves.iter().chain(&ended) {
+        copies.push(world.copy_run(&run, &format!(", state = '{state}'"))?);
+    }
+    world.expect(0, &["status", "--json"])?;
+    let reason = " replaced by wi-2, see ghp_Heron0123456789abcdefABCDEF012345 ";
+    for (copy, state) in copies.iter().zip(moves) {
+        world.expect(0, &["close", &copy.id, "--reason", reason])?;
+        let closed = world.run(&copy.id)?;
+        ensure!(
+            closed.state == "ABORTED",
+            "{state} is closed as {}",
+            closed.state
+        );
+    }
+    for (copy, state) in copies.iter().skip(moves.len()).zip(ended) {
+        world.then(1, "close", copy, state)?;
+        // To resume a merged run is no fault.
+        world.then(i32::from(state != "MERGED"), "resume", copy, state)?;
+    }
+    world.expect(0, &["status", "--json"])?;
+    Ok(())
+}
+
 fn schema(version: u8) -> &'static str {
     match version {
         1 => include_str!("../../fixtures/ledger-v1.sql"),
@@ -110,6 +179,7 @@ fn old_ledger(world: &mut World, version: u8) -> Result<()> {
     // The board opens the ledger read-only, so it only says what to do.
     world.expect(1, &["status", "--json"])?;
     world.expect(1, &["status", "old-run", "--json"])?;
+    world.expect(1, &["status", "--watch"])?;
     world.expect(0, &["status", "old-run"])?;
     world.expect(0, &["status"])?;
     let backup = world.home().join(format!("ledger.db.v{version}-backup"));
@@ -155,6 +225,45 @@ fn strange_ledgers(world: &mut World) -> Result<()> {
 #[cfg(unix)]
 fn link(from: &str, to: &std::path::Path) -> Result<()> {
     Ok(std::os::unix::fs::symlink(from, to)?)
+}
+
+/// The JSON file that the first factory wrote, made from the rows of a real run.
+fn status_file(world: &World) -> Result<String> {
+    let rows = |table: &str, without: &[&str]| -> Result<Vec<Value>> {
+        let found = world.query(
+            &world.ledger(),
+            &format!("SELECT * FROM {table} ORDER BY 1"),
+        )?;
+        let mut rows = found.as_array().cloned().unwrap_or_default();
+        for row in rows.iter_mut().filter_map(Value::as_object_mut) {
+            for column in without {
+                row.remove(*column);
+            }
+            if let Some(Value::String(detail)) = row.remove("detail_json") {
+                row.insert("detail".into(), serde_json::from_str(&detail)?);
+            }
+        }
+        Ok(rows)
+    };
+    let run = rows("runs", &["allow_same_vendor_verifier"])?;
+    let attempts = rows("attempts", &["pid", "heartbeat_at", "last_activity"])?;
+    Ok(json!({"format": 1, "run": run[0], "attempts": attempts,
+        "events": rows("events", &[])?})
+    .to_string())
+}
+
+fn old_run_published(world: &mut World) -> Result<()> {
+    let run = world.run_to("VERIFIED")?;
+    let status = status_file(world)?;
+    world.write_file(
+        &format!("home/.hstack/runs/{}/status.json", run.id),
+        &status,
+    )?;
+    world.remove_ledger()?;
+    world.expect(0, &["status", &run.id])?;
+    world.then(0, "publish", &run, "PR_OPENED")?;
+    world.then(0, "merge", &run, "MERGED")?;
+    Ok(())
 }
 
 fn runs_from_before_the_ledger(world: &mut World) -> Result<()> {
