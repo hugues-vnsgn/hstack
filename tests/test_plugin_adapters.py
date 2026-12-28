@@ -145,7 +145,7 @@ def test_the_folder_holds_only_these_files() -> None:
         ("hosts/orca-bot.md", 950),
         ("hosts/orca-pane-commands.md", 225),
         ("hosts/orca-pane-interactive.md", 275),
-        ("hosts/orca-pane-omp.md", 425),
+        ("hosts/orca-pane-omp.md", 450),
         ("hosts/orca-pane-one-shot.md", 225),
         ("hosts/orca-pane.md", 650),
     ],
@@ -280,7 +280,10 @@ def test_the_rules_of_an_omp_terminal_are_those_that_worker_py_gives_its_own_omp
     spec.loader.exec_module(worker)
     rules = worker.omp_settings({"access": "edit", "allow": ["git commit *"]})
     rules.pop("skills")  # The terminal is the owner's own omp, so it keeps the owner's skills.
-    assert json.loads(shown) == rules
+    # A person can type in a terminal, so what stands on the input line must be theirs.
+    assert json.loads(shown) == {**rules, "composer": {"predictions": False}}
+    tools = [*worker.OMP_ACCESS["edit"][1], "bash"]
+    assert f"--no-tools --tools {','.join(tools)} '" in OMP_PANE.read_text(encoding="utf-8")
 
 
 def test_every_lane_to_omp_keeps_claude_and_gemini_off_its_provider() -> None:
