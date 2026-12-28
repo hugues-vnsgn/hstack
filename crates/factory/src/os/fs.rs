@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
-use std::fs;
+use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::thread;
@@ -108,6 +108,19 @@ pub fn resolve(path: &Path) -> PathBuf {
 ///
 /// If the folder takes no new file. Then the old file is still there and nothing else is.
 pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), FsError> {
+    replace(path, data, File::sync_all)
+}
+
+/// As [`write_atomic`], but a power cut can empty the file. This is quicker by some milliseconds.
+pub(super) fn write_atomic_unsaved(path: &Path, data: &[u8]) -> Result<(), FsError> {
+    replace(path, data, |_| Ok(()))
+}
+
+fn replace(
+    path: &Path,
+    data: &[u8],
+    save: impl FnOnce(&File) -> io::Result<()>,
+) -> Result<(), FsError> {
     let failed = |source| FsError::new(path, source);
     let Some(name) = path.file_name() else {
         return Err(failed(io::ErrorKind::InvalidInput.into()));
@@ -119,7 +132,7 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), FsError> {
     let mut file = Current::create_file(&temporary, false).map_err(failed)?;
     let written = file
         .write_all(data)
-        .and_then(|()| file.sync_all())
+        .and_then(|()| save(&file))
         .and_then(|()| fs::rename(&temporary, path));
     if written.is_err() {
         let _ = fs::remove_file(&temporary);

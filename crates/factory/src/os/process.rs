@@ -30,7 +30,7 @@ use serde_json::{Value, json};
 
 use crate::os::Current;
 use crate::os::cage::ReadyCage;
-use crate::os::fs::{FsError, write_atomic};
+use crate::os::fs::{FsError, write_atomic_unsaved};
 use crate::os::stop::{self, CHECK_EVERY, StopSignal, Stopped};
 use crate::os::system::{Child, System};
 use crate::types::Ended;
@@ -333,12 +333,14 @@ fn take(kept: &Mutex<Vec<u8>>) -> Vec<u8> {
 }
 
 impl ChildRecord<'_> {
+    /// Until this is done, nobody can find the program of a killed hStack. So it is quick, and a
+    /// power cut ends the program anyway.
     fn write(&self, pid: u32) -> Result<(), FsError> {
         if let Some(folder) = self.path.parent() {
             fs::create_dir_all(folder).map_err(|source| FsError::new(folder, source))?;
         }
         let record = json!({"pid": pid, "cli": self.name, "started": seconds(SystemTime::now())});
-        write_atomic(self.path, format!("{record}\n").as_bytes())
+        write_atomic_unsaved(self.path, format!("{record}\n").as_bytes())
     }
 
     /// Notes that hStack still waits. If the record is gone, the program goes on without it.
