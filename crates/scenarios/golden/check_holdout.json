@@ -1,0 +1,216 @@
+{
+  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":[]},
+  "commits": [
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "parents": [],
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    }
+  ],
+  "forge": {
+    "calls": [
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/missing:refs/remotes/origin/missing"
+        ],
+        "program": "git",
+        "token": "forge"
+      }
+    ],
+    "prs": []
+  },
+  "left": {
+    "cache": [".promote.lock","<cache>","_npm-cache"],
+    "home": ["deps-cache","holdouts","locks","mirrors","repos","runs"],
+    "runs": [],
+    "tmp": []
+  },
+  "notes": {},
+  "runs": [],
+  "steps": [
+    {
+      "args": ["check-holdout","widgets","right"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": ["base: red","reference: green"]
+    },
+    {
+      "args": ["check-holdout","widgets","half-right"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": ["base: red","reference: green","reference-2: red","reference-3: red"]
+    },
+    {
+      "args": ["check-holdout","widgets","unproven"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": ["base: red","reference: none"]
+    },
+    {
+      "args": ["check-holdout","widgets","always-green"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": ["base: green","reference: red"]
+    },
+    {
+      "args": ["check-holdout","widgets","missing"],
+      "exit": 1,
+      "stderr": "hstack: holdout set 'missing' at <home>/holdouts/widgets/missing: cannot read: No such file or directory",
+      "stdout": ""
+    },
+    {
+      "args": ["check-holdout","widgets","right","--base-branch","missing"],
+      "exit": 1,
+      "stderr": "hstack: git -c credential.helper= -c credential.https://github.com.hel...#430a740d6014622e",
+      "stdout": ""
+    },
+    {
+      "args": ["check-holdout","gadgets","right"],
+      "exit": 1,
+      "stderr": "hstack: <home>/repos/gadgets.toml: cannot read repo config: <detail>",
+      "stdout": ""
+    },
+    {
+      "args": ["check-holdout","widgets","extra-entry"],
+      "exit": 1,
+      "stderr": "hstack: holdout set 'extra-entry' at <home>/holdouts/widgets/extra-ent...#5452053eed133fb7",
+      "stdout": ""
+    },
+    {
+      "args": ["check-holdout","widgets","patch-gap"],
+      "exit": 1,
+      "stderr": "hstack: holdout set 'patch-gap' at <home>/holdouts/widgets/patch-gap: ...#de18be4ede572757",
+      "stdout": ""
+    },
+    {
+      "args": ["check-holdout","widgets","extra-file"],
+      "exit": 1,
+      "stderr": "hstack: holdout set 'extra-file' at <home>/holdouts/widgets/extra-file: files/ holds 2 file(s); it must hold exactly the 1 the manifest names",
+      "stdout": ""
+    },
+    {
+      "args": ["check-holdout","widgets","bad-toml"],
+      "exit": 1,
+      "stderr": "hstack: holdout set 'bad-toml' at <home>/holdouts/widgets/bad-toml: invalid holdout.toml: <detail>",
+      "stdout": ""
+    },
+    {
+      "args": ["check-holdout","widgets","no-commands"],
+      "exit": 1,
+      "stderr": "hstack: holdout set 'no-commands' at <home>/holdouts/widgets/no-commands: files and commands must each list at least one entry",
+      "stdout": ""
+    },
+    {
+      "args": ["check-holdout","widgets","unknown-key"],
+      "exit": 1,
+      "stderr": "hstack: holdout set 'unknown-key' at <home>/holdouts/widgets/unknown-key: holdout.toml: unknown key(s) shell",
+      "stdout": ""
+    },
+    {
+      "args": ["check-holdout","widgets","escape"],
+      "exit": 1,
+      "stderr": "hstack: holdout set 'escape' at <home>/holdouts/widgets/escape: files[0] must be a repository-relative path, got '../tests/hidden/greeting.txt'",
+      "stdout": ""
+    },
+    {
+      "args": ["check-holdout","widgets","git-folder"],
+      "exit": 1,
+      "stderr": "hstack: holdout set 'git-folder' at <home>/holdouts/widgets/git-folder: files overlap each other or reach into .git/",
+      "stdout": ""
+    }
+  ]
+}

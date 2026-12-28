@@ -1,0 +1,54 @@
+{
+  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":null},
+  "commits": [
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "parents": [],
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    }
+  ],
+  "forge": {"calls":[],"prs":[]},
+  "left": {"cache":[],"home":["repos"],"runs":[],"tmp":[]},
+  "notes": {
+    "[setup] cache_dirs = [\".tools\",\".tools\"]": "hstack: <home>/repos/widgets.toml: cache_dirs must not repeat a directory",
+    "[setup] cache_dirs = [\".tools\"]": "hstack: <home>/repos/widgets.toml: cache_dirs requires install_commands to fill them",
+    "[setup] cache_dirs = [\".tools/bin\"]": "hstack: <home>/repos/widgets.toml: cache_dirs[0] must be one directory name under HOME, got '.tools/bin'",
+    "[setup] deps_cache_dir = \"cache\"": "hstack: <home>/repos/widgets.toml: deps_cache_dir must be an absolute path, got 'cache'",
+    "[setup] env = [\"A=1\"]": "hstack: <home>/repos/widgets.toml: [setup] env must be a table",
+    "[setup] env = {\"A\":\"$HOME\"}": "hstack: <home>/repos/widgets.toml: [setup] env.A may name paths only as {home} or {tmp} plus relative segments, got '$HOME'",
+    "[setup] env = {\"A\":\"/usr/lib\"}": "hstack: <home>/repos/widgets.toml: [setup] env.A may name paths only as {home} or {tmp} plus relative segments, got '/usr/lib'",
+    "[setup] env = {\"A\":\"x{tmp}\"}": "hstack: <home>/repos/widgets.toml: [setup] env.A may name paths only as {home} or {tmp} plus relative segments, got 'x{tmp}'",
+    "[setup] env = {\"A\":\"{home}/../x\"}": "hstack: <home>/repos/widgets.toml: [setup] env.A may name paths only as {home} or {tmp} plus relative segments, got '{home}/../x'",
+    "[setup] env = {\"A-B\":\"x\"}": "hstack: <home>/repos/widgets.toml: [setup] env: 'A-B' is not a settable variable name",
+    "[setup] env = {\"PATH\":\"x\"}": "hstack: <home>/repos/widgets.toml: [setup] env: 'PATH' is not a settable variable name",
+    "[setup] install_commands = [\"make\"]": "hstack: <home>/repos/widgets.toml: install_commands[0] must be a list",
+    "[setup] install_commands = [[\"make\",\"\"]]": "hstack: <home>/repos/widgets.toml: install_commands[0][1] must be a non-empty string",
+    "[setup] install_commands = [[]]": "hstack: <home>/repos/widgets.toml: install_commands[0] must be a non-empty command",
+    "[setup] lockfiles = \"package-lock.json\"": "hstack: <home>/repos/widgets.toml: lockfiles must be a list",
+    "[setup] lockfiles = [\"../package-lock.json\"]": "hstack: <home>/repos/widgets.toml: lockfiles[0] must be a repository-relative path, got '../package-lock.json'",
+    "[setup] lockfiles = [\"/package-lock.json\"]": "hstack: <home>/repos/widgets.toml: lockfiles[0] must be a repository-relative path, got '/package-lock.json'",
+    "[setup] lockfiles = [\"app//package-lock.json\"]": "hstack: <home>/repos/widgets.toml: lockfiles[0] must be a repository-relative path, got 'app//package-lock.json'",
+    "[setup] lockfiles = [\"app\\\\package-lock.json\"]": "hstack: <home>/repos/widgets.toml: lockfiles[0] must be a repository-relative path, got 'app\\\\package-lock.json'",
+    "[verification] format_commands = [[\"\\u0000\"]]": "hstack: <home>/repos/widgets.toml: format_commands[0][0] must not contain a NUL byte",
+    "[verification] protected_existing_paths = [1]": "hstack: <home>/repos/widgets.toml: protected_existing_paths[0] must be a non-empty string",
+    "[verification] protected_package_json_keys = [\" \"]": "hstack: <home>/repos/widgets.toml: protected_package_json_keys[0] must be a non-empty string",
+    "[verification] protected_paths = [\" config\"]": "hstack: <home>/repos/widgets.toml: protected_paths[0] must be a repository-relative path, got ' config'",
+    "[verification] protected_paths = [\".\"]": "hstack: <home>/repos/widgets.toml: protected_paths[0] must be a repository-relative path, got '.'",
+    "[verification] sandbox_allow = [\"internet\"]": "hstack: <home>/repos/widgets.toml: sandbox_allow[0] must be one of bin_ps_no_sandbox, localhost, private_tmp_write, sqlite_jdbc_native_lib, sysv_ipc, tmpdir_unix_sockets, got 'internet'",
+    "[verification] tier1_commands = []": "hstack: <home>/repos/widgets.toml: tier1_commands must list at least one command",
+    "[verification] tier1_commands = null": "hstack: <home>/repos/widgets.toml: [verification]: missing key(s) tier1_commands"
+  },
+  "runs": [],
+  "steps": []
+}
