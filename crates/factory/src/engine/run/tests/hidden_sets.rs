@@ -305,3 +305,17 @@ fn a_set_outside_the_home_folder_of_the_user_is_refused() {
     make_set(&rig, &[]);
     load_holdout_set(&rig.home, &repo, &name).unwrap();
 }
+
+/// Then no change can be judged by the set, so its patches do not run.
+#[test]
+fn a_set_whose_test_the_base_already_has_fails_its_own_check() {
+    let Some(rig) = Rig::new() else { return };
+    rig.push_upstream((HIDDEN, "exit 0\n"));
+    make_set(&rig, &[RIGHT]);
+    let run = rig
+        .try_run(&with_set(), &Builder::new(), &Verifier::new())
+        .unwrap();
+    assert_eq!(run.state, RunState::BlockedBaseline);
+    let detail = rig.details(&run, GateName::HoldoutReference).remove(0);
+    assert_eq!(detail["summary"], "base: red\nreference: red");
+}

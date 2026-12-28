@@ -235,3 +235,40 @@ fn a_spec_that_names_a_private_path_starts_no_run() {
     assert!(error.to_string().contains("private path"), "{error}");
     assert!(rig.ledger().runs().unwrap().is_empty());
 }
+
+#[test]
+fn a_spec_that_allows_an_unknown_command_to_fail_starts_no_run() {
+    let Some(rig) = Rig::new() else { return };
+    let item = Item {
+        allowed_failing_base_commands: vec![
+            "sh check.sh".to_owned(),
+            format!("sh other.sh {SECRET}"),
+        ],
+        ..Item::default()
+    };
+    let error = rig
+        .try_run(&item, &Builder::new(), &Verifier::new())
+        .unwrap_err();
+    let expected = format!(
+        "spec {} lists allowed_failing_base_commands not in widgets tier1_commands: 'sh other.sh \
+         [REDACTED]'",
+        rig.root.join("specs/wi-1.md").display()
+    );
+    assert_eq!(error.to_string(), expected);
+    assert!(rig.ledger().runs().unwrap().is_empty());
+}
+
+/// Above all a stop must stay a stop.
+#[test]
+fn a_ledger_that_fails_after_a_worker_does_not_hide_why_that_died() {
+    let Some(rig) = Rig::new() else { return };
+    let (ledger, away) = (rig.home.ledger(), rig.root.join("ledger.db"));
+    let builder = Builder::new().acts(|_| {
+        fs::rename(&ledger, &away).unwrap();
+        Err(DriverError::Refused("the tool is gone".to_owned()))
+    });
+    let error = rig
+        .try_run(&Item::default(), &builder, &Verifier::new())
+        .unwrap_err();
+    assert_eq!(error.to_string(), "the tool is gone");
+}
