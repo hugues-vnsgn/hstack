@@ -25,6 +25,8 @@ Preconditions:
 - The disposable data directory contains `Quarterly plan` with body text `Draft budget`.
 - `control-notes doctor` reports the expected URL and data directory.
 
+- **States.** Closed, open with recent notes, matching results, no matches, search unavailable.
+- **Reset.** Close the dialog and reload the page. Search changes no note data.
 - **Toolbar entry.** Choose the `Search` button. Run `control-notes browser click --role button --name "Search"`. A dialog named `Search notes` appears with focus in its searchbox.
 - **Keyboard entry.** Close the dialog, focus the page, and press `/`. Run `control-notes browser press --key "/"`. The same dialog appears and the page does not insert a slash.
 - **Title match.** Type `quarterly`. Run `control-notes browser fill --role searchbox --name "Search notes" --value "quarterly"`. The `Search results` list contains `Quarterly plan` and does not contain `Grocery list`.
