@@ -1,5 +1,5 @@
 {
-  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":[]},
+  "branches": {"github":["refs/heads/main <commit-4>","refs/heads/release <commit-2>"],"mirror":[]},
   "commits": [
     {
       "author": "Owner <owner@example.invalid>",
@@ -16,6 +16,30 @@
       "message": "base",
       "parents": [],
       "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    },
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": ["M\tsrc/app.txt"],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "change src/app.txt",
+      "parents": ["<commit-1>"],
+      "tree": "1ef4122bd425e46a47cc805e0421333a9dc467bd"
+    },
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": ["M\tsrc/app.txt"],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "change src/app.txt",
+      "parents": ["<commit-2>"],
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    },
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": ["A\ttests/hidden/greeting.txt"],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "change tests/hidden/greeting.txt",
+      "parents": ["<commit-3>"],
+      "tree": "9dc4baf225d1253fdcfb047e5e33321be4204f03"
     }
   ],
   "forge": {
@@ -105,7 +129,157 @@
           "--no-tags",
           "--",
           "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/release:refs/remotes/origin/release"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
           "+refs/heads/missing:refs/remotes/origin/missing"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
         ],
         "program": "git",
         "token": "forge"
@@ -153,10 +327,64 @@
       "stdout": ""
     },
     {
+      "args": ["check-holdout","widgets","adds-the-file"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": ["base: red","reference: green","reference-2: red"]
+    },
+    {
+      "args": ["check-holdout","widgets","adds-its-name-in-capitals"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": ["base: red","reference: green","reference-2: red"]
+    },
+    {
+      "args": ["check-holdout","widgets","adds-its-folder-in-capitals"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": ["base: red","reference: green","reference-2: red"]
+    },
+    {
+      "args": ["check-holdout","widgets","links-its-folder"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": ["base: red","reference: green","reference-2: red"]
+    },
+    {
+      "args": ["check-holdout","widgets","links-to-nothing"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": ["base: red","reference: green","reference-2: red"]
+    },
+    {
+      "args": ["check-holdout","widgets","right"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": ["base: green","reference: red"]
+    },
+    {
+      "args": ["check-holdout","widgets","right","--base-branch","main"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": ["base: red","reference: green"]
+    },
+    {
       "args": ["check-holdout","widgets","right","--base-branch","missing"],
       "exit": 1,
       "stderr": "hstack: git -c credential.helper= -c credential.https://github.com.hel...#430a740d6014622e",
       "stdout": ""
+    },
+    {
+      "args": ["check-holdout","widgets","right","--base-branch",""],
+      "exit": 1,
+      "stderr": "hstack: invalid branch name ''",
+      "stdout": ""
+    },
+    {
+      "args": ["check-holdout","widgets","right","--base-branch","main"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": ["base: red","reference: red","reference-2: red"]
     },
     {
       "args": ["check-holdout","gadgets","right"],

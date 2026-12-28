@@ -138,27 +138,33 @@
     },
     {
       "author": "hStack Control Plane <hstack-control-plane@local>",
-      "changes": ["D\tREADME.md","M\tsrc/app.txt","A\tsrc/other half.txt"],
+      "changes": ["D\tREADME.md","M\tconfig/settings.yml","M\tsrc/app.txt","A\tsrc/other half.txt"],
       "committer": "hStack Control Plane <hstack-control-plane@local>",
       "message": ["Greet the whole world","","hStack run <run-1>, work item wi-1, round 1."],
       "parents": ["<commit-1>"],
-      "tree": "66b9847b40920d42661fd744cfa4f9376f7b5cc4"
+      "tree": "6f7c84f9c2d56ea30cca58f718c20dd87d7ea29d"
     },
     {
       "author": "hStack Control Plane <hstack-control-plane@local>",
-      "changes": ["D\tREADME.md","M\tsrc/app.txt","A\tsrc/half.txt"],
+      "changes": [
+        "D\tREADME.md",
+        "M\tconfig/settings.yml",
+        "M\tsrc/app.txt",
+        "A\tsrc/ghp_Stop00123456789abcdefABCDEF012345.txt",
+        "A\tsrc/half.txt"
+      ],
       "committer": "hStack Control Plane <hstack-control-plane@local>",
       "message": ["Unfinished edits","","hStack run <run-1>, work item wi-1, round 1."],
       "parents": ["<commit-1>"],
-      "tree": "5ff2de42c6395be54108e508a21ba3a324fe0e2e"
+      "tree": "ae1ea636650835c3400a20c8bc9ea546ebf8650d"
     },
     {
       "author": "hStack Control Plane <hstack-control-plane@local>",
-      "changes": ["D\tREADME.md","M\tsrc/app.txt","A\tsrc/other half.txt"],
+      "changes": ["D\tREADME.md","M\tconfig/settings.yml","M\tsrc/app.txt","A\tsrc/other half.txt"],
       "committer": "hStack Control Plane <hstack-control-plane@local>",
       "message": ["Unfinished edits","","hStack run <run-1>, work item wi-1, round 1."],
       "parents": ["<commit-1>"],
-      "tree": "258861a133ccc8a8465e3b4d7aacf9fe0075338c"
+      "tree": "6f7c84f9c2d56ea30cca58f718c20dd87d7ea29d"
     }
   ],
   "forge": {
@@ -294,7 +300,7 @@
             "commit": "<commit-3>",
             "gate": "unfinished_work",
             "passed": true,
-            "summary": "saved 3 files of the stopped builder"
+            "summary": "saved 5 files of the stopped builder"
           },
           "event_id": 3,
           "from_state": null,
@@ -322,7 +328,7 @@
           "detail": {
             "gate": "unfinished_work",
             "passed": true,
-            "summary": "brought back 3 files of a stopped builder"
+            "summary": "brought back 5 files of a stopped builder"
           },
           "event_id": 6,
           "from_state": null,
@@ -335,7 +341,7 @@
             "commit": "<commit-4>",
             "gate": "unfinished_work",
             "passed": true,
-            "summary": "saved 3 files of the stopped builder"
+            "summary": "saved 4 files of the stopped builder"
           },
           "event_id": 7,
           "from_state": null,
@@ -363,7 +369,7 @@
           "detail": {
             "gate": "unfinished_work",
             "passed": true,
-            "summary": "brought back 3 files of a stopped builder"
+            "summary": "brought back 4 files of a stopped builder"
           },
           "event_id": 10,
           "from_state": null,
@@ -381,7 +387,7 @@
         },
         {
           "detail": {
-            "changed_files": ["README.md","src/app.txt","src/other half.txt"],
+            "changed_files": ["README.md","config/settings.yml","src/app.txt","src/other half.txt"],
             "gate": "diff_gate",
             "passed": true,
             "violations": []
@@ -472,7 +478,7 @@
           "- You have no shell. Use only built-in file read, edit, write, directory listing and search tools inside this checkout; never run shell commands.",
           "- Do not commit, push or touch `.git/`. The Control Plane commits your edits.",
           "- Do not change lockfiles, protected paths, existing files under `tests/` or `package.json` scripts. The Diff Gate rejects such a diff before any check runs.",
-          "- Protected paths this work item may change: none.",
+          "- Protected paths this work item may change: `config/**`.",
           "- New test files are welcome. Leave only the edits the spec needs.",
           "- Later work items add fields and columns, and they cannot change your...#4c5ca5eeee5991e8"
         ],
@@ -562,7 +568,7 @@
           "- You have no shell. Use only built-in file read, edit, write, directory listing and search tools inside this checkout; never run shell commands.",
           "- Do not commit, push or touch `.git/`. The Control Plane commits your edits.",
           "- Do not change lockfiles, protected paths, existing files under `tests/` or `package.json` scripts. The Diff Gate rejects such a diff before any check runs.",
-          "- Protected paths this work item may change: none.",
+          "- Protected paths this work item may change: `config/**`.",
           "- New test files are welcome. Leave only the edits the spec needs.",
           "- Later work items add fields and columns, and they cannot change your...#4c5ca5eeee5991e8",
           "",
@@ -571,7 +577,9 @@
           "An earlier attempt at this work was cut off, and its edits are in this...#b881bb2300370daf",
           "",
           "- `README.md` (deleted)",
+          "- `config/settings.yml`",
           "- `src/app.txt`",
+          "- `src/[REDACTED].txt`",
           "- `src/half.txt`"
         ],
         "attempts/builder-2/raw.json": {
@@ -651,7 +659,7 @@
           "- You have no shell. Use only built-in file read, edit, write, directory listing and search tools inside this checkout; never run shell commands.",
           "- Do not commit, push or touch `.git/`. The Control Plane commits your edits.",
           "- Do not change lockfiles, protected paths, existing files under `tests/` or `package.json` scripts. The Diff Gate rejects such a diff before any check runs.",
-          "- Protected paths this work item may change: none.",
+          "- Protected paths this work item may change: `config/**`.",
           "- New test files are welcome. Leave only the edits the spec needs.",
           "- Later work items add fields and columns, and they cannot change your...#4c5ca5eeee5991e8",
           "",
@@ -660,6 +668,7 @@
           "An earlier attempt at this work was cut off, and its edits are in this...#b881bb2300370daf",
           "",
           "- `README.md` (deleted)",
+          "- `config/settings.yml`",
           "- `src/app.txt`",
           "- `src/other half.txt`"
         ],
@@ -760,6 +769,13 @@
           "+++ /dev/null",
           "@@ -1 +0,0 @@",
           "-# Widgets",
+          "diff --git a/config/settings.yml b/config/settings.yml",
+          "index d7164ad..0c478dd 100644",
+          "--- a/config/settings.yml",
+          "+++ b/config/settings.yml",
+          "@@ -1 +1 @@",
+          "-level: 1",
+          "+level: 2",
           "diff --git a/src/app.txt b/src/app.txt",
           "index ce01362..3b18e51 100644",
           "--- a/src/app.txt",
@@ -866,7 +882,7 @@
           "pr_url": null,
           "repo_id": "widgets",
           "spec_path": "<root>/specs/wi-1.md",
-          "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
+          "spec_sha256": "26a20dea3e9a0e8a8f30d71349636055e3f9519360739045df9285185172aa61",
           "state": "VERIFIED",
           "updated_at": "<time>",
           "verifier_vendor": "google",
@@ -890,7 +906,7 @@
         "head_sha    -",
         "fix rounds  0",
         "blocker     builder blocked: claude quota: usage limit",
-        "unfinished  saved 3 files of the stopped builder",
+        "unfinished  saved 5 files of the stopped builder",
         "attempts",
         "   1 builder  claude-opus-5-6 high blocked at None",
         "next        hstack resume <run-1>"
@@ -910,7 +926,7 @@
         "head_sha    -",
         "fix rounds  0",
         "blocker     builder blocked: claude quota: usage limit",
-        "unfinished  saved 3 files of the stopped builder",
+        "unfinished  saved 4 files of the stopped builder",
         "attempts",
         "   1 builder  claude-opus-5-6 high blocked at None",
         "   2 builder  claude-opus-5-6 high blocked at None",
@@ -930,7 +946,7 @@
         "branch      hstack/wi-1-<run-1:8>",
         "head_sha    <commit-2>",
         "fix rounds  0",
-        "unfinished  brought back 3 files of a stopped builder",
+        "unfinished  brought back 4 files of a stopped builder",
         "attempts",
         "   1 builder  claude-opus-5-6 high blocked at None",
         "   2 builder  claude-opus-5-6 high blocked at None",

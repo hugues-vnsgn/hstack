@@ -267,7 +267,7 @@
   },
   "left": {
     "cache": [".promote.lock","<cache>","_npm-cache"],
-    "home": ["deps-cache","ledger.db","locks","mirrors","repos","runs","work"],
+    "home": ["deps-cache","holdouts","ledger.db","locks","mirrors","repos","runs","work"],
     "runs": ["<run-1>","<run-2>"],
     "tmp": []
   },
@@ -1093,19 +1093,43 @@
       "stdout": ""
     },
     {
-      "args": ["resume","<run-1>"],
-      "exit": 1,
-      "stderr": "hstack: repo widgets is locked by another run: <home>/locks/widgets.lock",
-      "stdout": ""
-    },
-    {
       "args": ["close","<run-2>","--reason","not needed"],
       "exit": 1,
       "stderr": "hstack: repo widgets is locked by another run: <home>/locks/widgets.lock",
       "stdout": ""
     },
     {
+      "args": ["resume","<run-1>"],
+      "exit": 1,
+      "stderr": "hstack: repo widgets is locked by another run: <home>/locks/widgets.lock",
+      "stdout": ""
+    },
+    {
       "args": ["close","<run-1>","--reason","not needed"],
+      "exit": 1,
+      "stderr": "hstack: repo widgets is locked by another run: <home>/locks/widgets.lock",
+      "stdout": ""
+    },
+    {
+      "args": ["publish","<run-1>","--sha","<commit-2>"],
+      "exit": 1,
+      "stderr": "hstack: repo widgets is locked by another run: <home>/locks/widgets.lock",
+      "stdout": ""
+    },
+    {
+      "args": ["merge","<run-1>","--sha","<commit-2>"],
+      "exit": 1,
+      "stderr": "hstack: repo widgets is locked by another run: <home>/locks/widgets.lock",
+      "stdout": ""
+    },
+    {
+      "args": ["override-verifier","<run-1>","--sha","<commit-2>","--reason","read it"],
+      "exit": 1,
+      "stderr": "hstack: repo widgets is locked by another run: <home>/locks/widgets.lock",
+      "stdout": ""
+    },
+    {
+      "args": ["check-holdout","widgets","greets"],
       "exit": 1,
       "stderr": "hstack: repo widgets is locked by another run: <home>/locks/widgets.lock",
       "stdout": ""

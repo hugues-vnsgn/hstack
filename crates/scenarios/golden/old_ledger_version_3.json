@@ -713,6 +713,12 @@
       "stdout": ""
     },
     {
+      "args": ["status","--watch"],
+      "exit": 1,
+      "stderr": "hstack: ledger <home>/ledger.db has schema version 3, and a read-only view needs version 4; run hstack status once to upgrade it",
+      "stdout": ""
+    },
+    {
       "args": ["status","<run-1>"],
       "exit": 0,
       "stderr": "hstack: upgraded ledger <home>/ledger.db from schema version 3 to 4; the old ledger is kept at <home>/ledger.db.v3-backup",

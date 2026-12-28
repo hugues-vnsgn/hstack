@@ -1,0 +1,4 @@
+# Link the PCRE2 that the crate brings, never one of the system. The patterns that hide secrets are
+# tested with that version.
+[env]
+PCRE2_SYS_STATIC = "1"

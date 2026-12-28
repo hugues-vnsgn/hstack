@@ -85,6 +85,7 @@ fn inline(value: &Value) -> String {
 #[derive(Debug, Clone)]
 pub struct Spec {
     pub id: String,
+    pub repo: String,
     pub title: String,
     pub front: Vec<String>,
     pub body: String,
@@ -94,6 +95,7 @@ impl Default for Spec {
     fn default() -> Self {
         Self {
             id: "wi-1".into(),
+            repo: "widgets".into(),
             title: "Greet the whole world".into(),
             front: vec!["base_branch: main".into()],
             body: "\n## Problem\n\nThe greeting in src/app.txt is too short.\nUsers expect the \
@@ -115,8 +117,8 @@ impl Spec {
     pub(crate) fn text(&self) -> String {
         let front: String = self.front.iter().map(|line| format!("{line}\n")).collect();
         format!(
-            "---\nid: {}\nrepo: widgets\ntitle: {}\n{front}---\n{}",
-            self.id, self.title, self.body
+            "---\nid: {}\nrepo: {}\ntitle: {}\n{front}---\n{}",
+            self.id, self.repo, self.title, self.body
         )
     }
 }

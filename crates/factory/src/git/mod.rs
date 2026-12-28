@@ -13,9 +13,9 @@ mod clone;
 mod deps;
 mod mirror;
 #[cfg(test)]
-mod testing;
+mod step_tests;
 #[cfg(test)]
-mod tests;
+mod testing;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -101,8 +101,50 @@ impl DiffEntry {
 /// If it does not end with a NUL, and for a status that this does not know, such as an unmerged
 /// file.
 pub fn parse_name_status(output: &[u8]) -> Result<Vec<DiffEntry>, GitError> {
-    let _ = output;
-    todo!()
+    let mut fields: Vec<&[u8]> = output.split(|byte| *byte == 0).collect();
+    if fields.last().is_some_and(|field| field.is_empty()) {
+        fields.pop();
+    }
+    let malformed = |at: usize| {
+        GitError::Refused(format!(
+            "malformed git diff --name-status -z output near field {at}"
+        ))
+    };
+    let mut entries = Vec::new();
+    let mut i = 0;
+    while i < fields.len() {
+        let field = fields[i];
+        let mut status = String::with_capacity(field.len());
+        for (at, &byte) in field.iter().enumerate() {
+            if byte >= 0x80 {
+                return Err(GitError::Refused(format!(
+                    "'ascii' codec can't decode byte 0x{byte:02x} in position {at}: ordinal not in range(128)"
+                )));
+            }
+            status.push(char::from(byte));
+        }
+        let width = if matches!(status.as_bytes().first(), Some(b'R' | b'C')) {
+            3
+        } else {
+            2
+        };
+        if status.is_empty() || i + width > fields.len() {
+            return Err(malformed(i));
+        }
+        let path = RepoPath::new(fields[i + 1].to_vec());
+        let new_path = if width == 3 {
+            Some(RepoPath::new(fields[i + 2].to_vec()))
+        } else {
+            None
+        };
+        entries.push(DiffEntry {
+            status,
+            path,
+            new_path,
+        });
+        i += width;
+    }
+    Ok(entries)
 }
 
 /// `git` from the toolchain folder of a repo, or from the system.
@@ -266,4 +308,37 @@ fn create_folder(path: &Path) -> Result<(), GitError> {
 
 fn create_parent(path: &Path) -> Result<(), GitError> {
     path.parent().map_or(Ok(()), create_folder)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn name_status_reads_changed_and_renamed_paths() {
+        let entries = parse_name_status(b"M\0a\0R100\0old\0new\0").expect("parses");
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].status, "M");
+        assert_eq!(entries[0].path.as_bytes(), b"a");
+        assert_eq!(entries[0].new_path, None);
+        assert_eq!(entries[1].status, "R100");
+        assert_eq!(entries[1].path.as_bytes(), b"old");
+        assert_eq!(
+            entries[1].new_path.as_ref().map(RepoPath::as_bytes),
+            Some(&b"new"[..])
+        );
+    }
+
+    #[test]
+    fn name_status_keeps_non_utf8_paths_and_refuses_broken_output() {
+        let entries = parse_name_status(b"M\0\xff\0").expect("parses bytes");
+        assert_eq!(entries[0].path.as_bytes(), b"\xff");
+        let error = parse_name_status(b"R100\0only-one\0").expect_err("refuses");
+        assert_eq!(
+            error.to_string(),
+            "malformed git diff --name-status -z output near field 0"
+        );
+        let error = parse_name_status(b"\xff\0").expect_err("refuses ascii");
+        assert!(error.to_string().starts_with("'ascii' codec can't decode"));
+    }
 }

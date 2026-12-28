@@ -263,8 +263,18 @@ impl RepoPath {
         &self.0
     }
 
+    /// The path with one U+FFFD for each byte that is no text, as 0.3.1 shows it. The standard
+    /// library gives only one for the bytes of a cut-off character.
     pub fn to_text(&self) -> Cow<'_, str> {
-        String::from_utf8_lossy(&self.0)
+        if let Ok(text) = std::str::from_utf8(&self.0) {
+            return text.into();
+        }
+        let mut text = String::new();
+        for chunk in self.0.utf8_chunks() {
+            text.push_str(chunk.valid());
+            text.extend(chunk.invalid().iter().map(|_| char::REPLACEMENT_CHARACTER));
+        }
+        text.into()
     }
 }
 
@@ -391,6 +401,13 @@ impl Serialize for Timestamp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_path_shows_one_mark_for_each_byte_that_is_no_text() {
+        assert_eq!(RepoPath::new("é.ts").to_text(), "é.ts");
+        let cut = RepoPath::new(*b"a\xf0\x9f\x98.ts");
+        assert_eq!(cut.to_text(), "a\u{fffd}\u{fffd}\u{fffd}.ts");
+    }
 
     #[test]
     fn run_ids_are_safe_as_a_file_name() {

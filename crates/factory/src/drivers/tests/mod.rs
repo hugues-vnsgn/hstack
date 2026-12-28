@@ -1,0 +1,304 @@
+//! Starts both tools as a run does, in the real cage, with a stand-in for `claude` and `agy`.
+//!
+//! What a tool can answer is asked in `tests/drivers_parity.rs`. Here it counts what a tool gets,
+//! what it leaves on the disk and what becomes of the login.
+
+mod against_python;
+mod answers;
+mod login;
+mod requests;
+#[allow(dead_code, reason = "it is a program of its own")]
+mod stand_in;
+
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::process::Command as StdCommand;
+use std::sync::OnceLock;
+use std::{env, fs};
+
+use serde::Serialize;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use tempfile::{TempDir, tempdir};
+
+use super::*;
+use crate::os::cage;
+use crate::os::testing::make_link;
+use crate::text::json;
+
+const LOGIN: &str = ".gemini/antigravity-cli/antigravity-oauth-token";
+const OLD_LOGIN: &str = r#"{"access_token": "old"}"#;
+const NEW_LOGIN: &str = r#"{"access_token": "new", "expires_at": 1}"#;
+/// It has the form of a token of GitHub, so it must never show.
+const SECRET: &str = concat!("ghp", "_abcdefghijklmnopqrstuvwxyz0123456789");
+
+/// Whether a tool can start here. Without a cage nothing does.
+fn has_cage() -> bool {
+    if !cage::IS_SUPPORTED {
+        eprintln!("NOT RUN: this system has no cage for a worker yet");
+    }
+    cage::IS_SUPPORTED
+}
+
+/// The program that `stand_in.rs` becomes. It is built once for each content of that file.
+fn stand_in() -> &'static Path {
+    static PROGRAM: OnceLock<PathBuf> = OnceLock::new();
+    PROGRAM.get_or_init(|| {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/drivers/tests/stand_in.rs");
+        let hash = Sha256::digest(include_str!("stand_in.rs"));
+        let own = env::current_exe().unwrap();
+        let folder = own.ancestors().nth(3).expect("cargo has a target folder");
+        let program = folder.join(format!(
+            "stand-in-{:x}",
+            u64::from_be_bytes(hash[..8].try_into().unwrap())
+        ));
+        if !program.exists() {
+            let scratch = tempfile::tempdir_in(folder).unwrap();
+            let built = scratch.path().join("stand-in");
+            let mut rustc = StdCommand::new("rustc");
+            rustc.args([
+                "--edition",
+                "2024",
+                "--crate-name",
+                "stand_in",
+                "-A",
+                "warnings",
+                "-o",
+            ]);
+            let done = rustc
+                .arg(&built)
+                .arg(&source)
+                .output()
+                .expect("rustc starts");
+            assert!(
+                done.status.success(),
+                "{}",
+                String::from_utf8_lossy(&done.stderr)
+            );
+            fs::rename(built, &program).unwrap();
+        }
+        program
+    })
+}
+
+/// What a test asks of a worker, for this crate and for Python.
+#[derive(Clone, Serialize)]
+struct Task {
+    role: &'static str,
+    driver: DriverName,
+    vendor: Vendor,
+    model: String,
+    effort: &'static str,
+    brief: String,
+    max_turns: u64,
+    max_budget_usd: f64,
+    timeout_s: u64,
+    read_only_dirs: Vec<PathBuf>,
+    cwd: PathBuf,
+    toolchain: PathBuf,
+    home: PathBuf,
+    attempt: PathBuf,
+}
+
+/// The folders of one worker, with an owner who is logged in to both tools.
+struct Rig {
+    _folder: Option<TempDir>,
+    root: PathBuf,
+}
+
+impl Rig {
+    fn new() -> Self {
+        let folder = tempdir().unwrap();
+        let root = resolve(folder.path());
+        let rig = Self {
+            _folder: Some(folder),
+            root,
+        };
+        fs::create_dir(rig.at("toolchain")).unwrap();
+        for name in ["claude", "agy"] {
+            make_link(stand_in(), &rig.at("toolchain").join(name));
+        }
+        rig.reset();
+        rig
+    }
+
+    fn at(&self, name: &str) -> PathBuf {
+        self.root.join(name)
+    }
+
+    /// Takes away what an earlier worker changed.
+    fn reset(&self) {
+        for name in ["home", "clone", "attempt"] {
+            let _ = fs::remove_dir_all(self.at(name));
+        }
+        self.write("home/.claude.json", "{}");
+        self.write(&format!("home/{LOGIN}"), OLD_LOGIN);
+        self.write("clone/a.txt", "a\n");
+        fs::create_dir_all(self.at("attempt/tmp/stage")).unwrap();
+        self.stage("usage.stdout", &usage(0.5, 0.5));
+    }
+
+    fn write(&self, name: &str, text: &str) {
+        let path = self.at(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+
+    fn read(&self, name: &str) -> String {
+        let path = self.at(name);
+        fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+    }
+
+    /// Gives the stand-in an order. See `stand_in.rs`.
+    fn stage(&self, name: &str, text: &str) {
+        self.write(&format!("attempt/tmp/stage/{name}"), text);
+    }
+
+    /// What the stand-in wrote down.
+    fn seen(&self, name: &str) -> String {
+        self.read(&format!("attempt/tmp/stage/{name}"))
+    }
+
+    fn has_started(&self, act: &str) -> bool {
+        self.at(&format!("attempt/tmp/stage/{act}.pid")).exists()
+    }
+
+    fn tools(&self) -> WorkerTools {
+        WorkerTools {
+            toolchain: self.at("toolchain"),
+            user_home: self.at("home"),
+        }
+    }
+
+    fn task(&self, role: &'static str, driver: DriverName, vendor: Vendor) -> Task {
+        let model = match vendor {
+            Vendor::Anthropic => "claude-opus-5-5",
+            Vendor::Google => "gemini-4-neon",
+        };
+        Task {
+            role,
+            driver,
+            vendor,
+            model: model.to_owned(),
+            effort: "high",
+            brief: "---\nname: unit\n---\nfix the bug\n".to_owned(),
+            max_turns: 12,
+            max_budget_usd: 1.5,
+            timeout_s: 60,
+            read_only_dirs: Vec::new(),
+            cwd: self.at("clone"),
+            toolchain: self.at("toolchain"),
+            home: self.at("home"),
+            attempt: self.at("attempt"),
+        }
+    }
+
+    fn builder(&self, driver: DriverName) -> Task {
+        self.task("builder", driver, Vendor::Anthropic)
+    }
+
+    fn verifier(&self, driver: DriverName) -> Task {
+        let vendor = match driver {
+            DriverName::Claude => Vendor::Anthropic,
+            DriverName::Agy => Vendor::Google,
+        };
+        self.task("verifier", driver, vendor)
+    }
+}
+
+/// A result of either role as `asdict` of Python gives it.
+type Answer = Result<Value, DriverError>;
+
+impl Task {
+    fn run(&self, on_beat: OnBeat<'_>) -> Answer {
+        let model: ModelName = self.model.parse().unwrap();
+        let effort: EffortLevel = self.effort.parse().unwrap();
+        let tools = WorkerTools {
+            toolchain: self.toolchain.clone(),
+            user_home: self.home.clone(),
+        };
+        let timeout = Duration::from_secs(self.timeout_s);
+        let result = if self.role == "builder" {
+            let driver = make_builder_driver(self.driver, self.vendor, tools)?;
+            serde_json::to_value(driver.run_builder(&BuilderRequest {
+                brief: &self.brief,
+                cwd: &self.cwd,
+                model: &model,
+                effort,
+                max_turns: self.max_turns.try_into().unwrap(),
+                max_budget_usd: self.max_budget_usd,
+                timeout,
+                artifact_dir: &self.attempt,
+                on_beat: Some(on_beat),
+                read_only_dirs: &self.read_only_dirs,
+            })?)
+        } else {
+            let driver = make_verifier_driver(self.driver, self.vendor, tools)?;
+            serde_json::to_value(driver.run_verifier(&VerifierRequest {
+                brief: &self.brief,
+                cwd: &self.cwd,
+                model: &model,
+                effort,
+                timeout,
+                artifact_dir: &self.attempt,
+                on_beat: Some(on_beat),
+                read_only_dirs: &self.read_only_dirs,
+            })?)
+        };
+        Ok(result.unwrap())
+    }
+
+    /// Runs the worker, and calls `act` once while it runs.
+    fn run_while(&self, act: impl Fn()) -> Value {
+        let is_new = RefCell::new(true);
+        let result = self.run(&|_| {
+            if is_new.replace(false) {
+                act();
+            }
+        });
+        result.unwrap()
+    }
+
+    fn finish(&self) -> Value {
+        self.run(&|_| ()).unwrap()
+    }
+}
+
+/// What `agy usage` writes if so much is left for the models of both vendors.
+fn usage(google: f64, anthropic: f64) -> String {
+    let bucket = |id: &str, left: f64| json!([{"id": id, "remaining_fraction": left, "reset_time": "2026-12-19T00:00:00Z"}]);
+    let groups = json!([
+        {"name": "Claude and GPT models", "buckets": bucket("claude-5h", anthropic)},
+        {"name": "Gemini Models", "buckets": bucket("gemini-5h", google)},
+    ]);
+    json!({"command": {"data": {"groups": groups}}}).to_string()
+}
+
+fn pass() -> Value {
+    json!({"verdict": "PASS", "findings": [], "unchecked": []})
+}
+
+/// The last event of a `claude` that did its work, with other fields.
+fn claude_result(more: Value) -> String {
+    let mut event = json!({
+        "type": "result", "subtype": "success", "is_error": false, "result": "done",
+        "total_cost_usd": 0.42, "num_turns": 7, "session_id": "sess-1", "permission_denials": [],
+    });
+    let Value::Object(more) = more else {
+        panic!("the fields are an object");
+    };
+    event.as_object_mut().unwrap().extend(more);
+    format!("{event}\n")
+}
+
+/// The events of an `agy` in plan mode that did its work.
+fn agy_result(answer: &Value) -> String {
+    let init = json!({"expanded_commands": [{"name": "plan", "type": "system"}]});
+    let result = json!({"status": "SUCCESS", "structured_output": answer, "denied_actions": [],
+        "num_turns": 3});
+    let events = [
+        json!({"event": "init", "conversation_id": "conv-9", "init": init}),
+        json!({"event": "result", "result": result}),
+    ];
+    events.map(|event| format!("{event}\n")).concat()
+}

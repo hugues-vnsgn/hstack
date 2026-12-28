@@ -292,6 +292,10 @@ mod tests {
                 "sysv_ipc",
             ]
         );
+        assert_eq!(
+            "network".parse::<SandboxAllow>().unwrap_err().to_string(),
+            "'network' is not a known sandbox_allow entry"
+        );
     }
 
     #[test]

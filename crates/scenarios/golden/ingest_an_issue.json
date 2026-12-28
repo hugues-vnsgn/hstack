@@ -196,6 +196,114 @@
         "token": "none"
       },
       {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/71"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/7"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/8"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["api","repos/acme/widgets/issues/8"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
         "args": ["api","repos/acme/widgets/issues/20"],
         "config_folders": [false,false],
         "program": "gh",
@@ -398,6 +506,21 @@
           "## Why",
           "",
           "The greeting is still too short."
+        ]
+      ],
+      [
+        "gh-8-greet-the-whole-world.md",
+        [
+          "---",
+          "id: gh-8-greet-the-whole-world",
+          "repo: widgets",
+          "title: Greet the whole world",
+          "base_branch: main",
+          "source: https://github.com/acme/widgets/issues/8",
+          "---",
+          "## Why",
+          "",
+          "The greeting is too short."
         ]
       ]
     ]
@@ -818,6 +941,30 @@
       "stdout": "<home>/specs/widgets/gh-7-greet-the-whole-world.md"
     },
     {
+      "args": ["--home","<home>","ingest","gh","widgets","7"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": "<home>/specs/widgets/gh-7-greet-the-whole-world.md"
+    },
+    {
+      "args": ["ingest","--home","<home>","gh","widgets","7"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": "<home>/specs/widgets/gh-7-greet-the-whole-world.md"
+    },
+    {
+      "args": ["ingest","gh","widgets","7","--home","<home>"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": "<home>/specs/widgets/gh-7-greet-the-whole-world.md"
+    },
+    {
+      "args": ["ingest","gh","widgets","7","--refresh"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": "<home>/specs/widgets/gh-7-greet-the-whole-world.md"
+    },
+    {
       "args": ["ingest","gh","widgets","7"],
       "exit": 1,
       "stderr": "hstack: spec <home>/specs/widgets/gh-7-greet-the-whole-world.md already exists with different contents; pass --refresh to overwrite",
@@ -830,10 +977,40 @@
       "stdout": "<home>/specs/widgets/gh-7-greet-the-whole-world.md"
     },
     {
+      "args": ["ingest","gh","widgets","7"],
+      "exit": 1,
+      "stderr": "hstack: issue #7 already has spec <home>/specs/widgets/gh-7-greet-the-whole-world.md; delete it before ingesting the retitled issue",
+      "stdout": ""
+    },
+    {
       "args": ["ingest","gh","widgets","7","--refresh"],
       "exit": 1,
       "stderr": "hstack: issue #7 already has spec <home>/specs/widgets/gh-7-greet-the-whole-world.md; delete it before ingesting the retitled issue",
       "stdout": ""
+    },
+    {
+      "args": ["ingest","gh","gadgets","71"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": "<home>/specs/gadgets/gh-71-greet-the-whole-world.md"
+    },
+    {
+      "args": ["ingest","gh","gadgets","7"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": "<home>/specs/gadgets/gh-7-greet-everybody.md"
+    },
+    {
+      "args": ["ingest","gh","widgets","8","--refresh"],
+      "exit": 1,
+      "stderr": "hstack: issue #8 already has spec <home>/specs/widgets/gh-8.md; delete it before ingesting the retitled issue",
+      "stdout": ""
+    },
+    {
+      "args": ["ingest","gh","widgets","8"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": "<home>/specs/widgets/gh-8-greet-the-whole-world.md"
     },
     {
       "args": ["ingest","gh","widgets","20"],

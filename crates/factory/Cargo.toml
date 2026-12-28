@@ -17,6 +17,7 @@ path = "src/main.rs"
 chrono.workspace = true
 clap.workspace = true
 log.workspace = true
+pcre2.workspace = true
 roxmltree.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
