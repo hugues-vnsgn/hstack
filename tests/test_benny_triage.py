@@ -7,6 +7,7 @@ import shlex
 import signal
 import subprocess
 import sys
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -663,6 +664,7 @@ def test_a_second_signal_during_a_stop_changes_nothing(benny: Benny) -> None:
         "class Running(set):\n"
         "    def remove(self, worker):\n"
         "        super().remove(worker)\n"
+        f"        benny.Path({str(benny.root / 'stopping')!r}).touch()\n"
         "        os.kill(os.getpid(), signal.SIGINT)\n"
         "class Folder(benny.tempfile.TemporaryDirectory):\n"
         "    def __exit__(self, *error):\n"
@@ -680,13 +682,18 @@ def test_a_second_signal_during_a_stop_changes_nothing(benny: Benny) -> None:
         wait_until(lambda: any(benny.state.rglob("triage.child")), "the start of the CLI", 30)
         pid = json.loads(next(benny.state.rglob("triage.child")).read_text())["pid"]
         process.send_signal(signal.SIGTERM)
+        wait_until((benny.root / "stopping").exists, "the start of the stop")
+        deadline = time.monotonic() + 20
+        while not (benny.root / "ended").exists() and time.monotonic() < deadline:
+            process.send_signal(signal.SIGINT)  # Also while benny.py waits for worker.py.
+            time.sleep(0.01)
         assert process.wait(timeout=20) == 128 + signal.SIGTERM
+        assert not alive(pid)
     finally:
         process.kill()
         process.wait()
         for record in benny.state.rglob("triage.child"):
             os.kill(json.loads(record.read_text())["pid"], signal.SIGKILL)
-    assert not alive(pid)
     assert (benny.root / "ended").read_text() == "1"  # The project's copy outlives worker.py.
 
 
