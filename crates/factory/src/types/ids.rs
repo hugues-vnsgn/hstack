@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::fmt;
 use std::str::FromStr;
 
-use chrono::{DateTime, SecondsFormat, Utc};
+use chrono::{DateTime, SecondsFormat, SubsecRound, Utc};
 use serde::{Serialize, Serializer};
 
 use crate::pystr;
@@ -349,13 +349,20 @@ pub struct Timestamp {
     at: DateTime<Utc>,
 }
 
-impl Timestamp {
-    pub fn now() -> Self {
-        let at = Utc::now();
+impl From<DateTime<Utc>> for Timestamp {
+    /// Drops what is finer than the text, so that a moment equals itself once it was read back.
+    fn from(at: DateTime<Utc>) -> Self {
+        let at = at.trunc_subsecs(6);
         Self {
             text: at.to_rfc3339_opts(SecondsFormat::Micros, false),
             at,
         }
+    }
+}
+
+impl Timestamp {
+    pub fn now() -> Self {
+        Self::from(Utc::now())
     }
 
     pub fn as_str(&self) -> &str {
@@ -401,6 +408,14 @@ impl Serialize for Timestamp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_moment_equals_itself_once_it_was_read_back() {
+        let at = DateTime::from_timestamp(1_798_444_635, 683_873_375).unwrap();
+        let moment = Timestamp::from(at);
+        assert_eq!(moment.as_str(), "2026-12-28T07:57:15.683873+00:00");
+        assert_eq!(moment.as_str().parse::<Timestamp>().unwrap(), moment);
+    }
 
     #[test]
     fn a_path_shows_one_mark_for_each_byte_that_is_no_text() {
