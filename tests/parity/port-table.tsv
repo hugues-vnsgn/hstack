@@ -704,7 +704,7 @@ test_scratch.py	test_a_kill_in_the_hidden_tests_leaves_no_folder_after_resume_or
 test_scratch.py	test_a_kill_in_the_setup_leaves_no_install_folder_after_resume_or_close	scratch folders	scenario	a kill or a signal at a set step	killed_beside_a_working_run, killed_in_setup
 test_scratch.py	test_a_stop_signal_leaves_nothing_behind_and_the_run_resumes	scratch folders	scenario	a kill or a signal at a set step	stopped_by_a_signal
 test_scratch.py	test_a_run_under_nohup_survives_a_closed_terminal	scratch folders	scenario	a kill or a signal at a set step	hangup_under_nohup
-test_scratch.py	test_a_second_signal_does_not_cut_the_cleanup_short	scratch folders	rust:os::process	The second signal has to come while the folders go away. A test inside the module can hold that moment, and a scenario could only hope to hit it.	
+test_scratch.py	test_a_second_signal_does_not_cut_the_cleanup_short	scratch folders	rust:os::process	The second signal has to come while the folders go away. A test inside the module can hold that moment, and a scenario could only hope to hit it.	os::process::unix_tests::a_real_signal_ends_hstack_with_all_that_it_started
 test_scratch.py	test_a_resume_stops_the_group_of_a_command_whose_first_process_has_ended	scratch folders	scenario	a kill or a signal at a set step	killed_in_tier1
 test_scratch.py	test_a_resume_after_a_kill_in_pr_create_removes_the_folder	scratch folders	scenario	a kill or a signal at a set step	publish_killed_around_the_pr
 test_scratch.py	test_a_second_merge_removes_the_folder_of_a_killed_one	scratch folders	scenario	a kill or a signal at a set step	merge_checks
