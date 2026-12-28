@@ -264,18 +264,18 @@ pub(super) fn text(path: &Path) -> &str {
 }
 
 /// A program that the system has for hStack too.
-pub(super) fn system_program(name: &str) -> PathBuf {
+pub(crate) fn system_program(name: &str) -> PathBuf {
     let path = search_path(&[], SystemTools::Base).unwrap();
     let env = Env::from([("PATH".to_owned(), path)]);
     find_program(name, &env).unwrap()
 }
 
 /// A script that the system can start.
-pub(super) fn shell(script: &str) -> String {
+pub(crate) fn shell(script: &str) -> String {
     format!("#!{}\n{script}", system_program("sh").display())
 }
 
-pub(super) fn write(folder: &Path, path: &str, content: impl AsRef<[u8]>) {
+pub(crate) fn write(folder: &Path, path: &str, content: impl AsRef<[u8]>) {
     let path = folder.join(path);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, content).unwrap();
@@ -312,7 +312,7 @@ pub(super) fn plain_git(folder: &Path, args: &[&str]) -> Output {
 }
 
 /// What Git prints, without the hooks of the repository.
-pub(super) fn git(folder: &Path, args: &[&str]) -> String {
+pub(crate) fn git(folder: &Path, args: &[&str]) -> String {
     let no_hooks = format!("core.hooksPath={NULL_DEVICE}");
     let done = plain_git(folder, &[&["-c", &no_hooks], args].concat());
     let complaint = String::from_utf8_lossy(&done.stderr);
@@ -320,7 +320,7 @@ pub(super) fn git(folder: &Path, args: &[&str]) -> String {
     String::from_utf8(done.stdout).unwrap().trim().to_owned()
 }
 
-pub(super) fn commit_all(repo: &Path, message: &str) -> CommitId {
+pub(crate) fn commit_all(repo: &Path, message: &str) -> CommitId {
     git(repo, &["add", "-A"]);
     git(repo, &["commit", "-q", "--no-verify", "-m", message]);
     git(repo, &["rev-parse", "HEAD"]).parse().unwrap()
@@ -328,7 +328,7 @@ pub(super) fn commit_all(repo: &Path, message: &str) -> CommitId {
 
 /// Everything in a folder: for each path what a link leads to, whether a file is executable and
 /// what is in it. A `.git` right in the folder is left out.
-pub(super) fn files_in(folder: &Path) -> BTreeMap<PathBuf, (&'static str, Vec<u8>)> {
+pub(crate) fn files_in(folder: &Path) -> BTreeMap<PathBuf, (&'static str, Vec<u8>)> {
     let mut found = BTreeMap::new();
     let mut left = vec![folder.to_owned()];
     while let Some(at) = left.pop() {

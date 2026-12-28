@@ -15,7 +15,7 @@ mod mirror;
 #[cfg(test)]
 mod step_tests;
 #[cfg(test)]
-mod testing;
+pub(crate) mod testing;
 
 use std::fs;
 use std::path::{Path, PathBuf};

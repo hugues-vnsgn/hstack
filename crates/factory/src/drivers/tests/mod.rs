@@ -32,7 +32,7 @@ const NEW_LOGIN: &str = r#"{"access_token": "new", "expires_at": 1}"#;
 const SECRET: &str = concat!("ghp", "_abcdefghijklmnopqrstuvwxyz0123456789");
 
 /// The program that `stand_in.rs` becomes. It is built once for each content of that file.
-fn stand_in() -> &'static Path {
+pub(crate) fn stand_in() -> &'static Path {
     static PROGRAM: OnceLock<PathBuf> = OnceLock::new();
     PROGRAM.get_or_init(|| {
         let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/drivers/tests/stand_in.rs");
@@ -256,7 +256,7 @@ impl Task {
 }
 
 /// What `agy usage` writes if so much is left for the models of both vendors.
-fn usage(google: f64, anthropic: f64) -> String {
+pub(crate) fn usage(google: f64, anthropic: f64) -> String {
     let bucket = |id: &str, left: f64| json!([{"id": id, "remaining_fraction": left, "reset_time": "2026-12-19T00:00:00Z"}]);
     let groups = json!([
         {"name": "Claude and GPT models", "buckets": bucket("claude-5h", anthropic)},
