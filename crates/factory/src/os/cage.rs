@@ -98,6 +98,8 @@ pub enum CageError {
     Unsupported(#[from] Unsupported),
     #[error("a worker profile needs at least one binary")]
     NoProgram,
+    #[error("a rule of a sandbox profile needs at least one path")]
+    NoPath,
     #[error("path {} contains a character unsafe in a sandbox profile", crate::pystr::repr(.0))]
     UnsafePath(String),
     #[error("sandbox root {} would expose the home directory {}", folder.display(), home.display())]
