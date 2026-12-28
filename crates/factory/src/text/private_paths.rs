@@ -258,6 +258,21 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "needs os::user::home and os::fs::resolve, which have no body on this branch"]
+    fn the_folders_of_this_computer_are_private() {
+        let hider = PathHider::new(&HstackHome::new("/srv/hstack".into()));
+        let mut folders = vec![os::user::home().unwrap(), "/srv/hstack".into()];
+        folders.extend(std::env::var_os("TMPDIR").map(PathBuf::from));
+        for folder in folders {
+            for spelling in [os::fs::resolve(&folder), folder] {
+                let text = format!("see {}/x", spelling.display());
+                assert_eq!(hider.hide(&text), "see [path]");
+            }
+        }
+        assert!(hider.is_clean("see /srv/hstack-docs/x"));
+    }
+
+    #[test]
     fn a_folder_that_names_no_place_hides_nothing() {
         for (user_home, temporary) in [("/", Some("/")), ("home", Some("scratch")), ("", None)] {
             let hider = hider(user_home, "/", temporary);
