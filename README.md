@@ -19,60 +19,54 @@ Install the skills in each host you use, such as Claude Code or Codex. Install t
 
 Pin each host to a release tag. A host that follows `main` with no ref gets skills changes that no release has checked. Each command carries a label. Observed means that it ran on the maintainer's Mac.
 
-Claude Code, Google Antigravity, Orca and omp have full support. From the first release after 0.9.0 on, every skills release is run live in each of them first.
+Claude Code, Google Antigravity, Orca and omp have full support. Every skills release is run live in each of them first.
 
 #### Claude Code
 
-Add the pinned marketplace, then install the plugin. Observed on 2026-12-25: the host installed `hstack` 0.9.0 with 67 skills.
+Add the pinned marketplace, then install the plugin. Observed on 2026-12-28: the host installed `hstack` 0.10.0 with 67 skills.
 
 ```sh
-claude plugin marketplace add hugues-vnsgn/hstack#v0.9.0
+claude plugin marketplace add hugues-vnsgn/hstack#v0.10.0
 claude plugin install hstack@hstack
 ```
 
-If an `hstack` marketplace is already configured, run `claude plugin marketplace remove hstack` first. The remove also uninstalls the plugin, so run both commands above after it. Then restart Claude Code and start a new session. Observed on 2026-12-25 from 0.8.0, with a new session that ran a 0.9.0 skill.
+If an `hstack` marketplace is already configured, run `claude plugin marketplace remove hstack` first. The remove also uninstalls the plugin, so run both commands above after it. Then restart Claude Code and start a new session. Observed on 2026-12-28 from 0.9.0, with a new session that ran a 0.10.0 skill.
 
 #### Codex
 
-Add the pinned marketplace, then add the plugin. Observed on 2026-12-25: Codex cached `hstack` 0.9.0 with 67 skills. A Codex session that uses a 0.9.0 skill is unobserved.
+Add the pinned marketplace, then add the plugin. Observed on 2026-12-28: Codex cached `hstack` 0.10.0 with 67 skills. A Codex session that uses a 0.10.0 skill is unobserved.
 
 ```sh
-codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.9.0
+codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.10.0
 codex plugin add hstack@hstack
 ```
 
-Keep the `--ref`. A Codex marketplace entry without a ref follows `main`. If an `hstack` entry exists, run `codex plugin marketplace remove hstack` first, then both commands above. Observed on 2026-12-25 from 0.8.0.
+Keep the `--ref`. A Codex marketplace entry without a ref follows `main`. If an `hstack` entry exists, run `codex plugin marketplace remove hstack` first, then both commands above. Observed on 2026-12-28 from 0.9.0.
 
 #### Google Antigravity
 
-Install the release from GitHub. Observed on 2026-12-25 with `agy` 1.6.4 and `v0.9.0`. An Antigravity session that uses a 0.9.0 skill is unobserved.
+Install the release from GitHub. Observed on 2026-12-28 with `v0.10.0`, and a new session that ran a 0.10.0 skill.
 
 ```sh
-agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.9.0/plugin
+agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.10.0/plugin
 ```
 
-The install replaces an installed copy in place, so you do not need to uninstall it first. After the install, `agy plugin list` must show `hstack` at 0.9.0 with `Source: antigravity`. Observed on 2026-12-25 for the update from 0.7.0 to 0.9.0. To install from a checkout instead, follow [the plugin README](plugin/README.md#install).
+The install replaces an installed copy in place, so you do not need to uninstall it first. After the install, `agy plugin list` must show `hstack` at 0.10.0 with `Source: antigravity`. Observed on 2026-12-28 for the update from 0.9.0. To install from a checkout instead, follow [the plugin README](plugin/README.md#install).
 
 #### Cursor
 
-Cursor loads hStack from the Claude Code install. Install the skills for Claude Code, then reload the Cursor window. Observed with 0.5.8 on 2026-11-01, unobserved with 0.9.0.
+Cursor loads hStack from the Claude Code install. Install the skills for Claude Code, then reload the Cursor window. Observed with 0.5.8 on 2026-11-01, unobserved with 0.10.0.
 
 #### omp
 
-omp (Oh My Pi) needs the first skills release after 0.9.0, because 0.9.0 has no page for omp. Until then, start omp from a checkout. Observed on 2026-12-27 with omp 19.8.14.
+omp (Oh My Pi) needs hStack 0.10.0 or newer. It cannot pin a marketplace to a release tag, so clone the tag and add the clone. Observed on 2026-12-28 with omp 19.8.14 in an empty home folder. A session that uses the installed copy is unobserved. The live run before the release loaded the skills from a folder with `omp --plugin-dir`. The SQLite page and the help text of `worker.py` changed after it.
 
 ```sh
-omp --plugin-dir "/absolute/path/to/hstack/plugin"
-```
-
-omp cannot pin a marketplace to a release tag. Clone the tag and add the clone instead. Observed on 2026-12-27 with `v0.9.0` in an empty home folder. omp copies the plugin into its own cache.
-
-```sh
-git clone --depth 1 --branch v<version> https://github.com/hugues-vnsgn/hstack.git "/absolute/path/to/clone"
+git clone --depth 1 --branch v0.10.0 https://github.com/hugues-vnsgn/hstack.git "/absolute/path/to/clone"
 omp plugin marketplace add "/absolute/path/to/clone" && omp plugin install hstack@hstack
 ```
 
-Keep the `&&`. If the marketplace is missing, `omp plugin install hstack@hstack` looks for the npm package `hstack`, which belongs to someone else. After the install, `omp plugin list` must show `hstack@hstack` at the version you cloned. An update of an installed copy is unobserved.
+Keep the `&&`. If the marketplace is missing, `omp plugin install hstack@hstack` looks for the npm package `hstack`, which belongs to someone else. After the install, `omp plugin list` must show `hstack@hstack` at 0.10.0. omp copies the plugin into its own cache. An update of an installed copy is unobserved.
 
 Then type `/skill:hugues-mode` and the task. Workers run through the `claude` CLI and `agy`, so install and log in to at least one of them. Without either, workers run on your omp session's model, and hStack holds the final review until a Claude or Gemini model can do it.
 
