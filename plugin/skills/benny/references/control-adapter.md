@@ -16,7 +16,7 @@ If the skill, the feature file, or a required capability is absent, ambiguous, o
 | Drive UI | Drive | [control-ui](../../control-ui/SKILL.md) for web and Electron, [control-cli](../../control-cli/SKILL.md) for a CLI or TUI, the repository's simulator skill for iOS and Android |
 | Drive mapped features and states | `features/` | None. Without a matching feature file, the run is blocked. |
 | Inspect state | Evidence, and the feature file | The same control skill, read-only |
-| Screenshot | Evidence | The same control skill |
+| Screenshot | Evidence | The same control skill. control-cli saves the terminal's text instead. |
 | Recording | Evidence | The [recording commands](#recording) |
 | Cleanup | Cleanup | None. Stop only what this run started. |
 
@@ -54,11 +54,11 @@ Use what the project's skill says. Otherwise, use these commands. They are the s
 |---|---|---|
 | Web | Playwright: `browser.newContext({ recordVideo: { dir: "<folder>" } })` | The file exists only after `await context.close()`. It needs Playwright's own ffmpeg. `npx playwright install ffmpeg` is an install, so ask the user first. Without it, `page.screencast.start({ onFrame })` in newer versions still delivers each frame as a JPEG. |
 | iOS simulator | `xcrun simctl io <udid> recordVideo --codec=h264 <file>.mov` | Wait for `Recording started` on stderr. Send SIGINT to that process to stop, then wait until it exits. Use the UDID of the simulator that this run started, not `booted`. |
-| Android | `adb -s <serial> shell screenrecord --time-limit <seconds> /sdcard/<file>.mp4`, then `adb -s <serial> pull` | It stops at the limit, which is at most 180 seconds. Delete the copy on the device. |
+| Android | `adb -s <serial> shell screenrecord --time-limit <seconds> /sdcard/<file>.mp4`, then `adb -s <serial> pull /sdcard/<file>.mp4 <folder>` | It stops at the limit, which is at most 180 seconds. Delete the copy on the device. |
 | macOS | `screencapture -x -V <seconds> <file>.mov` | It records the whole main screen, so ask the user to close private windows. macOS wants the Screen Recording permission for the terminal, which only the user can grant. |
 | CLI or TUI on macOS | `script -q -r <file> <command>` | `script -p <file>` plays it back. |
 
-hStack has not yet seen the iOS, Android and macOS rows work.
+hStack has seen only the frame-by-frame way of the web row and the `script` row work. The others are not yet seen.
 
 The recording must show the discriminating final state, not only setup or a loading screen. Open it after you stop it. Keep passwords, tokens and other people's data out of it.
 

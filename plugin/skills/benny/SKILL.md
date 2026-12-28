@@ -98,7 +98,7 @@ The pane stays open for the user.
 
 Read [reproduce](references/reproduce.md) in full and follow it in your own session. It drives the real app from a new worktree, so it needs the project's `verify-<app>` skill. It asks the user once before it changes anything.
 
-Never start it because a triage said `bug`. Offer it, and wait for the user.
+Never start it on the strength of a triage. Offer it, and wait for the user.
 
 ## How a verdict is made
 

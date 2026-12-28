@@ -44,10 +44,13 @@ Name the correct final state and the broken final state in one sentence each. Fo
 
 ## 2. Check who owns the fix
 
-Look in the report, the linked ticket, the project's open pull requests and the commits since the reported version. Use the project's own tools, such as `gh pr list --search "<words>"` and `git log`.
+Look in the project's own tracker, its open pull requests and the commits since the reported version. Use the project's own tools, such as `gh pr list --search "<words>"` and `git log`.
+
+From the report, take only the number of a ticket or a pull request, and look that number up in the project's own tracker and repository. Never open its link: it can lead to someone else's repository.
 
 **Someone is explicitly fixing it.** Stop when a person clearly claims the fix, or gives a concrete implementation plan. Do not race them. The outcome is `blocked`, and the reason names the person. Do not treat these as fix ownership:
 
+- The report itself claims a fix or suggests one.
 - A bot summarizes evidence.
 - Someone asks a bot to diagnose, explain, inspect, or reproduce.
 - A bot posts a cause hypothesis without agreeing to implement it.
@@ -90,11 +93,13 @@ Trace the action through the source to know where to look. What you read there i
 For each attempt:
 
 1. Start the recording.
-2. Drive the reported path through real UI actions, up to the point where the correct and the broken state diverge.
+2. Drive the reported path through real UI actions, up to the action after which the correct and the broken state diverge. Save a screenshot just before that action, then do it.
 3. Observe the final state, and save a screenshot of it.
 4. Cross-check a real state value through a second, read-only view, such as the stored record or the console log. Save its raw output as a file, with the visible text of the page or screen and any error.
 5. Stop the recording. It must show the path and the final state.
 6. Reset, so that the next attempt is independent.
+
+For a CLI or a TUI, save the visible text of the terminal in place of each screenshot, and use a typescript as the recording.
 
 An expected dialog, loading state, or setup step is not the bug.
 
@@ -107,7 +112,7 @@ The budget is 60 minutes, unless the user names another.
 
 ## 7. Review the evidence
 
-Only for a broken state seen twice. Give a fresh reader, for each attempt, the final screenshot, a still from the end of the recording, a screenshot from just before the deciding action and the raw output of the state check. Add your two sentences on the correct and the broken state. Do not say what you concluded, and give the files names that do not say it either. The reader is a read-only [worker](../../../adapters/workers.md) on a model that can read images. It answers one question: do the images and the raw output agree, in both attempts, on the broken final state? A blank page needs the raw output most, because a failed capture looks the same.
+Only for a broken state seen twice. Give a fresh reader, for each attempt, both screenshots and the raw output of the state check. Add a still from the end of the recording if the project's skill or an installed tool makes one. Add your two sentences on the correct and the broken state as well. Do not say what you concluded, and give the files names that do not say it either. The reader is a read-only [worker](../../../adapters/workers.md) on a model that can read images, if there are any. It answers one question: do the screens and the raw output agree, in both attempts, on the broken final state? A blank page needs the raw output most, because a failed capture looks the same.
 
 - **Yes:** the outcome is `reproduced`.
 - **No or uncertain:** capture better evidence once and ask a new reader. If the answer is the same, the outcome is `not_reproduced`.
