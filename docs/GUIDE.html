@@ -83,7 +83,7 @@ details{font:14px system-ui;margin-top:12px;color:#222}details pre{background:#f
 <header>
 <h1>hStack and the software factory: a guide for developers</h1>
 <p class="lede">hStack makes a coding agent follow a fixed procedure and show proof. The software factory is a separate program that builds one small change, checks it, and waits for your approval before anything reaches GitHub.</p>
-<p class="meta">Updated 2026-12-25 for skills <code>v0.9.0</code> and factory <code>factory-v0.3.1</code>. Source: <a href="https://github.com/hugues-vnsgn/hstack">hugues-vnsgn/hstack</a>, MIT license.</p>
+<p class="meta">Updated 2026-12-28 for skills <code>v0.10.0</code> and factory <code>factory-v0.3.1</code>. Source: <a href="https://github.com/hugues-vnsgn/hstack">hugues-vnsgn/hstack</a>, MIT license.</p>
 <p>This guide is for developers who want to use hStack in their own projects. You need to know Git, pull requests and a terminal. You do not need to know hStack.</p>
 <ul>
 <li><strong>New here?</strong> Read <a href="#part-1">Part 1</a>, <a href="#install-skills">install the skills</a>, then send <a href="#p-basic">the first three prompts</a>. Leave the factory for later.</li>
@@ -143,12 +143,12 @@ details{font:14px system-ui;margin-top:12px;color:#222}details pre{background:#f
 </tr>
 <tr>
 <td>Version in this guide</td>
-<td><code>v0.9.0</code></td>
+<td><code>v0.10.0</code></td>
 <td><code>factory-v0.3.1</code></td>
 </tr>
 <tr>
 <td>Works in</td>
-<td>Claude Code, Google Antigravity, Codex, Cursor. <a href="#hosts">What was seen on each</a></td>
+<td>Claude Code, Google Antigravity, omp, Codex, Cursor. <a href="#hosts">What was seen on each</a></td>
 <td>macOS only, for real runs</td>
 </tr>
 </tbody>
@@ -364,22 +364,22 @@ details{font:14px system-ui;margin-top:12px;color:#222}details pre{background:#f
 <p>So start both parts on small work, read the evidence yourself, and use the factory in a repository with good tests.</p>
 <h1 id="part-2">Part 2. Practical setup</h1>
 <p>Do the shared setup once per computer. Then follow <a href="#greenfield">Path A</a> for a new project or <a href="#brownfield">Path B</a> for an existing one. If several people work on the project, read <a href="#team">Set it up for a team</a> too.</p>
-<p><strong>Observed</strong> marks a result that was seen on macOS on 2026-12-25 with the versions in this guide. Other expected results come from the source code.</p>
+<p><strong>Observed</strong> marks a result that was seen on macOS with the versions in this guide, on 2026-12-28 for the skills and on 2026-12-25 for the factory. Other expected results come from the source code.</p>
 <h2 id="shared">Shared setup</h2>
 <h3 id="install-skills">1. Install the skills</h3>
 <p>You need a host. These commands are for Claude Code:</p>
-<pre><code class="language-sh">claude plugin marketplace add hugues-vnsgn/hstack#v0.9.0
+<pre><code class="language-sh">claude plugin marketplace add hugues-vnsgn/hstack#v0.10.0
 claude plugin install hstack@hstack
 </code></pre>
 <p>Restart Claude Code and open a new session.</p>
 <p><strong>Sign of success.</strong> <code>claude plugin list</code> shows this. Observed.</p>
 <pre><code class="language-text">❯ hstack@hstack
-  Version: 0.9.0
+  Version: 0.10.0
   Scope: user
   Status: ✔ enabled
 </code></pre>
 <p>Then type <code>/hstack:hugues-help which skill reviews a branch?</code> in a session. It should answer and not start any work.</p>
-<p>Keep the <code>#v0.9.0</code>. Without it the host follows <code>main</code>, which holds changes that no release has checked.</p>
+<p>Keep the <code>#v0.10.0</code>. Without it the host follows <code>main</code>, which holds changes that no release has checked.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -391,13 +391,18 @@ claude plugin install hstack@hstack
 <tbody>
 <tr>
 <td>Codex</td>
-<td><code>codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.9.0</code>, then <code>codex plugin add hstack@hstack</code></td>
+<td><code>codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.10.0</code>, then <code>codex plugin add hstack@hstack</code></td>
 <td><code>$hstack:hugues-mode</code></td>
 </tr>
 <tr>
 <td>Google Antigravity</td>
-<td><code>agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.9.0/plugin</code></td>
+<td><code>agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.10.0/plugin</code></td>
 <td><code>/hugues-mode</code></td>
+</tr>
+<tr>
+<td>omp (Oh My Pi)</td>
+<td><code>git clone --depth 1 --branch v0.10.0 https://github.com/hugues-vnsgn/hstack.git "/absolute/path/to/clone"</code>, then <code>omp plugin marketplace add "/absolute/path/to/clone" &amp;&amp; omp plugin install hstack@hstack</code></td>
+<td><code>/skill:hugues-mode</code></td>
 </tr>
 <tr>
 <td>Cursor</td>
@@ -849,7 +854,7 @@ sandbox_allow = []
 <tr>
 <td>The skills version</td>
 <td>Each person's host</td>
-<td>Agree on one tag, such as <code>v0.9.0</code>, and update together</td>
+<td>Agree on one tag, such as <code>v0.10.0</code>, and update together</td>
 </tr>
 <tr>
 <td>Models per role</td>
@@ -1663,17 +1668,17 @@ trusted_authors = [&quot;&lt;your GitHub login&gt;&quot;, &quot;&lt;teammate's l
 <h3 id="update-skills">Update the skills</h3>
 <p>In Claude Code:</p>
 <pre><code class="language-sh">claude plugin marketplace remove hstack
-claude plugin marketplace add hugues-vnsgn/hstack#v0.9.0
+claude plugin marketplace add hugues-vnsgn/hstack#v0.10.0
 claude plugin install hstack@hstack
 </code></pre>
 <p>The first command also uninstalls the plugin, so run all three. Restart Claude Code and open a new session.</p>
 <p>In Codex:</p>
 <pre><code class="language-sh">codex plugin marketplace remove hstack
-codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.9.0
+codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.10.0
 codex plugin add hstack@hstack
 </code></pre>
-<p>In Google Antigravity, run the install command again. It replaces the installed copy. Cursor follows Claude Code after you reload its window.</p>
-<p>Before you update from 0.8.0, finish the runs that you started on it. The wording of several playbook steps changed, and <code>check_records.py --playbook</code> compares whole steps.</p>
+<p>In Google Antigravity, run the install command again. It replaces the installed copy. Cursor follows Claude Code after you reload its window. An update of an installed copy in omp has not been tried.</p>
+<p>Before you update, finish the runs that you started on the old version. The wording of a playbook step can change, and <code>check_records.py --playbook</code> compares whole steps.</p>
 <h3 id="update-factory">Update the factory</h3>
 <ol>
 <li>Let active runs finish or stop.</li>
@@ -1792,20 +1797,25 @@ hstack resume &lt;run_id&gt;
 <thead>
 <tr>
 <th>Host</th>
-<th>Seen with 0.9.0</th>
+<th>Seen with 0.10.0</th>
 <th>Not seen</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Claude Code</td>
-<td>Install, update, and a new session that ran a skill. Before the release, the same files completed two Feature runs</td>
-<td>A run of an installed 0.9.0 up to a push or a pull request</td>
+<td>Install, update, and a new session that ran a skill. Before the release, two sessions completed a Feature run, one of them in an Orca pane</td>
+<td>A run of an installed 0.10.0 up to a push or a pull request</td>
 </tr>
 <tr>
 <td>Google Antigravity</td>
-<td>Install and update. Its Gemini models reviewed changes for Claude Code</td>
-<td>A session that runs a playbook</td>
+<td>Install, update, and a new session that ran a skill. Before the release, a session completed a Feature run</td>
+<td>A playbook run with an installed 0.10.0</td>
+</tr>
+<tr>
+<td>omp</td>
+<td>Install. Before the release, a session on a DeepSeek model completed a Feature run</td>
+<td>A session that uses an installed copy, and an update</td>
 </tr>
 <tr>
 <td>Codex</td>
@@ -1814,7 +1824,7 @@ hstack resume &lt;run_id&gt;
 </tr>
 <tr>
 <td>Cursor</td>
-<td>Nothing. It last worked with 0.5.8</td>
+<td>Nothing with 0.10.0. It last worked with 0.5.8</td>
 <td>Everything</td>
 </tr>
 </tbody>
@@ -1852,7 +1862,7 @@ hstack resume &lt;run_id&gt;
 </tr>
 <tr>
 <td>The steps of a playbook</td>
-<td><a href="https://github.com/hugues-vnsgn/hstack/tree/v0.9.0/plugin/skills/hugues-mode/playbooks">The playbooks folder</a></td>
+<td><a href="https://github.com/hugues-vnsgn/hstack/tree/v0.10.0/plugin/skills/hugues-mode/playbooks">The playbooks folder</a></td>
 </tr>
 <tr>
 <td>To report a problem</td>

@@ -317,6 +317,7 @@ Observed 2026-12-27: no message of hStack's start hook reached a session, even i
 - Observed 2026-12-27: `omp --plugin-dir <worktree>/plugin` loaded a branch, with its skills and with the agents `hugues-agent` and `hugues-comment-sicko`. None had an `hstack:` prefix. The model's skill list named only `setup-hstack` from hStack.
 - Observed 2026-12-27: `/skill:hugues-mode <text>` expanded in `-p` too, and `skill://hugues-mode` led to the plugin's file. On omp 18.13.1 (2026-10-27), a project's own skill of the same name hid hStack's under `skill://`.
 - Observed 2026-12-27, in empty home folders: `omp plugin marketplace add` took a clone of tag `v0.9.0`, and `omp plugin install hstack@hstack` then installed 0.9.0 into omp's cache. `hugues-vnsgn/hstack` worked too, but it follows `main`. A `#v0.9.0` ending and a `/tree/v0.9.0` URL failed. The raw URL of `marketplace.json` was added, but its plugin did not install.
+- Observed 2026-12-28, in an empty home folder: the same two commands with a clone of tag `v0.10.0` installed 0.10.0 with 67 skills, equal to the tag.
 - Observed 2026-12-27: without the marketplace, `omp plugin install hstack@hstack` went on to the npm package `hstack`, which is not this project. It failed on the tag and installed nothing.
 - Unobserved: an update of an installed copy, and which copy wins when `--plugin-dir` names a second one. On omp 18.13.1, `omp plugin install --force` copied a local marketplace again. omp's documentation puts `--plugin-dir` first.
 
