@@ -28,6 +28,12 @@ newest version.
   `worker.py` was refused when it opened hStack's own `worker.md`. It may now read and
   search files anywhere, as a `read` job already could. This applies to every host that
   starts Claude through `worker.py`.
+- **SQLite table rebuilds keep their child rows (#374).** An agent that followed the old
+  steps could turn foreign keys off inside the transaction, where SQLite ignores it.
+  Dropping the old table then deleted the rows that point to it through
+  `ON DELETE CASCADE`, and SQLite's own check reported no error. The new steps turn
+  foreign keys off first. They also keep every index, view and trigger. If an agent
+  rebuilt a SQLite table with an earlier version, compare its child tables with a backup.
 - **Full support means a live run.** From this release on, every skills release runs live
   in Claude Code, Antigravity, Orca and omp before it is published.
 
@@ -97,8 +103,8 @@ Cursor window.
 
 All runs are from 2026-12-27 on macOS, with Claude Code 2.1.358, Orca 1.4.324, `agy`
 1.6.4 and omp 19.8.14. The plugin files were those of this release, loaded from a folder
-and not installed. After the runs, only the help text of `worker.py` changed. The task
-was the one from 0.9.0, a new delete command in a small notes app that talks to a
+and not installed. After the runs, only the help text of `worker.py` and the SQLite page
+changed, and none of the runs used that page. The task was the one from 0.9.0, a new delete command in a small notes app that talks to a
 server. It deletes data, so the rule for risky changes applies.
 After each run, the finished command was tried by hand against the server, also with the
 server down, and it worked. `check_records.py --playbook` passed for each.
@@ -109,6 +115,11 @@ server down, and it worked. `check_records.py --playbook` passed for each.
 | Claude Code in an Orca pane, `auto` mode | The same task | 10 steps done and 3 skipped with a reason. The start hook gave the session the whole page for panes. Opus 5.6 built it, and Gemini 4 Hydrogen reviewed it in a split. $2.28. |
 | omp in an Orca pane, one-shot, DeepSeek V4.1 Flash | The same task | 7 steps done and 2 skipped with a reason. The session wrote the code itself instead of giving it to a worker. Opus 5.6 failed the first version for a real defect, a note that the server did not hold could not be deleted. The session fixed it, and a fresh Opus 5.6 passed it. Both review jobs ended `denied`, because each tried something that it was not allowed to do, but both gave a full answer. $0.11 on the gateway, without the Claude reviews. |
 | Antigravity in an Orca pane, `auto` mode, Gemini 4 Neon | The same task | 7 steps done and 1 skipped with a reason. A Gemini 4 Neon subagent built it, and Opus 5.6 reviewed it through `worker.py` in a split that closed itself. Nothing was refused to the reviewer. |
+
+The SQLite steps ran on 2026-12-28 in scratch databases with SQLite 3.54.1. The old
+reading lost both child rows of two, with 0 errors from the check. The new steps kept
+both, with every index, view and trigger, and did not reuse deleted ids. No agent has
+followed the new page in a live session.
 
 The source checks pass with 3,779 tests on macOS.
 
@@ -141,6 +152,9 @@ These runs used the text of one change at a time, not the release. All are from
 - **Same vendor twice:** setup compares omp models by name. It counts OpenAI's `gpt` and
   `o` models as two vendors, so it gives no warning when one reviews the other.
 - **Codex and Cursor:** no run with the new text.
+- **SQLite rebuilds:** the new steps do not cover temporary views and triggers, or views
+  and triggers that name a column you drop. SQLite recreates those without an error, and
+  they fail when used. Test every view and trigger after such a rebuild.
 - `check_records.py` cannot tell whether evidence is true.
 - The other gaps in the [0.9.0 notes](https://github.com/hugues-vnsgn/hstack/blob/v0.9.0/docs/RELEASE-0.9.0.md#known-gaps)
   carry over, except one: Antigravity has now led a playbook run.
