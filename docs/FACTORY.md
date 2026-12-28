@@ -484,7 +484,7 @@ If a run is in `INTAKE`, `BASELINE_CHECKING`, `EXECUTING`, `DIFF_GATE`, `TIER1_C
 
 - **Limits.** The repo lock covers a whole repo, so a stopped run also shows as busy while another run works in the same repo. A beat means the worker's process is running, not that it is getting anywhere, so a hung worker stays `live` until its timeout. The board never upgrades an older ledger. It tells you to run `hstack status` once.
 - **Observed.** On 2026-12-22 on macOS, with Claude Code 2.1.354, a chat and `--watch` both showed a live `claude` builder, and `--watch` showed its newest tool call. The board also showed the tool calls of a live `agy` builder. After a SIGKILL of the engine, both showed the attempt as `stale` once its last beat was 30 seconds old. `hstack resume` was refused while the engine ran. After the kill it started a second attempt, and the board showed the repo as busy through Tier 1.
-- **Observed.** On 2026-12-28 on macOS, an omp 19.8.14 session called `board` on an empty board, and the answer matched `hstack status --json`. The server was already in `~/.omp/agent/mcp.json`.
+- **Observed.** On 2026-12-28 on macOS, an omp 19.8.15 session called `board` on an empty board, and the answer matched `hstack status --json`. The server was already in `~/.omp/agent/mcp.json`.
 - **Unobserved.** `hstack mcp` in Codex or Antigravity, and `run_detail` and `events_since` in omp.
 
 ## Isolation and safety properties
