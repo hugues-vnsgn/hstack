@@ -12,6 +12,7 @@ from benny_store import Refused, Unfinished
 GH_TIMEOUT_S = 30
 LISTED = 100
 CLOCK_SLACK_S = 300  # How far this machine's clock may be from GitHub's.
+LONGEST_TICKS = 20
 EVIDENCE_CHARS = 8_000  # GitHub takes 65,536 characters, and a report has up to 50,000.
 ISSUE_URL = re.compile(r"https://[^\s<>|&]+/issues/\d+")
 
@@ -99,7 +100,11 @@ def close(url: str) -> None:
 
 
 def block(text: str) -> str:
-    """Text in a code fence that it cannot end, so that @name and #12 in it notify nobody."""
+    """Text in a code fence that it cannot end, so that @name and #12 in it notify nobody.
+
+    A fence as long as a stranger's longest run of backticks could make the ticket too long for GitHub.
+    """
+    text = re.sub("`{%d,}" % LONGEST_TICKS, "`" * LONGEST_TICKS, text)
     ticks = "`" * max(3, 1 + max(map(len, re.findall(r"`+", text)), default=0))
     return f"{ticks}text\n{text}\n{ticks}"
 

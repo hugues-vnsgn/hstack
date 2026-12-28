@@ -43,6 +43,8 @@ Otherwise pick the model and effort of the role `judgment and prose` by [Model d
 | `gemini-4-*` | `--host antigravity --model <model> --effort <effort>` |
 | `<provider>/<id>` | `--host omp --model <provider>/<id> --effort <effort>` |
 
+`benny.py` refuses any other pair for a report in Slack.
+
 If the role ends at `inherit-parent`, use the host, model and effort of your own session. If you cannot name all three, ask the user for them.
 
 ## Check
@@ -98,13 +100,13 @@ Never look for the Slack token, print it, ask for it or run `slack.token_command
 4. Run `post` only after the user saw this exact reply and ticket decision, and said yes to it in this chat. A yes to an earlier verdict, to another report or to benny in general does not count. If you triage again, ask again.
 
    ```sh
-   python3 "<benny>" post --permalink "<link>"
+   python3 "<benny>" post --permalink "<link>" --verdict "<id>"
    ```
 
-   It starts no model and takes no model flags. In Antigravity, run it with `BypassSandbox: true`.
+   The triage printed this command with the id in it. Pass the id of the reply that the user said yes to. `post` refuses when a newer triage replaced that verdict. It starts no model and takes no model flags. In Antigravity, run it with `BypassSandbox: true`.
 5. Tell the user what it printed. The exit code says what happened:
    - **0:** the reply is in the thread. If `slack_reply` is off, nothing was posted, and the output shows what it would do.
-   - **1:** not finished. If the message says to run `post` again, wait that long and run it once more. The same yes covers it, because it sends the same reply and never a second one. If it says to run triage again, go back to step 2.
+   - **1:** not finished. If the message says to run `post` again, wait that long and run it once more. The same yes covers it, because it sends the same reply and never a second one. If the second run cannot file the ticket either, or a message says to run triage again, go back to step 2.
    - **2:** refused. The message names what to fix.
 
 If the user wants other words, they reply in Slack themselves. Never edit the machine file to turn a switch on. The user does that.
@@ -113,7 +115,9 @@ If the user wants other words, they reply in Slack themselves. Never edit the ma
 python3 "<benny>" status
 ```
 
-It lists every report from Slack with its state, its ticket and the last reason. A state that ends in `_intended` means that a run stopped during a write. Running `post` again finishes it.
+It lists every report from Slack with its state, its ticket, the id of its verdict and the last reason. In Antigravity, run it with `BypassSandbox: true`.
+
+A state that ends in `_intended`, or `ticketed`, means that a run stopped after the user's yes. Run `post` again with the id that `status` shows. For a report that is still `judged`, never take the id from `status`, because the user may not have seen that verdict. Triage it again and ask.
 
 ## Let the user watch in Orca
 
@@ -122,8 +126,10 @@ It lists every report from Slack with its state, its ticket and the last reason.
 
    ```sh
    cd "<project>"
-   { python3 "<benny>" triage --report "<file>" <flags>; echo "benny.py exit $?"; } 2>&1 | tee "<output file>"
+   { python3 "<benny>" triage <report> <flags>; echo "benny.py exit $?"; } 2>&1 | tee "<output file>"
    ```
+
+   `<report>` is `--report "<file>"`, or `--permalink "<link>"` for a report in Slack.
 
 3. Run `orca terminal split --terminal <your handle> --json --command "sh '<script>'"`. Record `result.split.handle`.
 4. Wait in one blocking command until the output file holds a line that starts with `benny.py exit`. Then read the file.

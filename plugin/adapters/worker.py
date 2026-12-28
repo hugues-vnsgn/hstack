@@ -205,8 +205,7 @@ def agy_brief_problem(prompt: str) -> str:
     size = len(prompt.encode("utf-8"))
     if size <= AGY_BRIEF_LIMIT:
         return ""
-    return (f"brief is {size} bytes, over the {AGY_BRIEF_LIMIT}-byte limit for the agy -p argument "
-            "on this OS, and agy reads no plain-text brief from stdin")
+    return f"brief is {size} bytes, over the {AGY_BRIEF_LIMIT}-byte limit of an antigravity job on this OS"
 
 
 def claude_on_agy(model: str) -> str:
@@ -216,10 +215,16 @@ def claude_on_agy(model: str) -> str:
 
 
 def agy_command(job: Job, prompt: str, schema_text: str) -> tuple:
-    cmd = [shutil.which("agy") or "agy", "-p", prompt, "--model", agy_model(job),
+    # Every user of the machine can read an argument, and an isolated job quotes strangers. agy takes no plain text on
+    # stdin, only this event.
+    isolated = job.get("isolated")
+    given, stdin_text = ((["--input-format", "stream-json"],
+                          json.dumps({"event": "user", "message": {"content": prompt}}) + "\n")
+                         if isolated else (["-p", prompt], None))
+    cmd = [shutil.which("agy") or "agy", *given, "--model", agy_model(job),
            "--output-format", "stream-json", "--json-schema", job["schema_path"],
            "--print-timeout", f"{job['timeout_s']}s", *AGY_ACCESS[job["access"]]]
-    if job.get("isolated"):
+    if isolated:
         folder = Path(job["out_dir"]) / f"{job['id']}.agent"
         # A name that the project cannot know, or its own agent of that name could replace this one.
         name = f"hstack-reader-{secrets.token_hex(4)}"
@@ -230,7 +235,7 @@ def agy_command(job: Job, prompt: str, schema_text: str) -> tuple:
                 "--add-dir", str(folder), "--agent", name]
     elif job["allow"]:
         cmd += ["--settings", json.dumps({"permissions": {"allow": job["allow"]}})]
-    return cmd, None
+    return cmd, stdin_text
 
 
 def agy_strayed(job: Job, stdout: str) -> list:
@@ -1330,7 +1335,8 @@ def help_text() -> str:
         "harness": f"{', '.join(HARNESS)}.",
         "brief": (
             f"Path of the prompt file. Over {AGY_BRIEF_LIMIT:,} bytes, the limit on this OS, an antigravity job ends "
-            "failed before agy starts. claude and omp read the brief on stdin."),
+            "failed before agy starts. agy gets the brief as an argument, which other users of the machine can see. "
+            "claude, omp and an isolated antigravity job get it on stdin."),
         "cwd": "Folder the CLI runs in.",
         "model": (
             "Model id for the harness. An antigravity job takes gemini-4-neon or gemini-4-neon-high, and a level in the "

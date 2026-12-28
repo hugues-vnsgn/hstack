@@ -1,4 +1,7 @@
-"""The part of gh that benny uses, on a JSON file. It has no network and no login."""
+"""The part of gh that benny uses, on a JSON file. It has no network and no login.
+
+`visibility` holds each repository that exists. The URL of an issue says which one it is in.
+"""
 
 import json
 import os
@@ -8,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-URL = "https://github.com/acme/shop/issues/"
+BODY_CHARS = 65_536
 
 
 def main(root: Path, args: list[str]) -> int:
@@ -23,20 +26,27 @@ def main(root: Path, args: list[str]) -> int:
     faults = state["faults"].get(command) or []
     fault = faults.pop(0) if faults else state["always"].get(command, "")
     issues: list[dict[str, Any]] = state["issues"]
-    out = ""
+    repo = options.get("--repo") or (args[2] if command == "repo view" else "")
+    pages = f"https://github.com/{repo}/issues/"
+    here = [i for i in issues if i["url"].startswith(pages)]
+    out = error = ""
+    if repo and repo not in state["visibility"]:
+        fault, error = "fail", f"Could not resolve to a Repository with the name '{repo}'."
+    elif command == "issue create" and len(stdin) > BODY_CHARS:
+        fault, error = "fail", f"Body is too long (maximum is {BODY_CHARS} characters)"
     if not fault or fault.endswith("-after"):
         if command == "repo view":
-            out = json.dumps({"visibility": state["visibility"]})
+            out = json.dumps({"visibility": state["visibility"][repo]})
         elif command == "issue list":
-            wanted = [i for i in issues if options["--state"] == "all" or i["state"] == "OPEN"]
+            wanted = [i for i in here if options["--state"] == "all" or i["state"] == "OPEN"]
             shown = wanted[::-1][: int(options["--limit"])]
             out = json.dumps([{key: i[key] for key in options["--json"].split(",")} for i in shown])
         elif command == "issue create":
-            number = len(issues) + 1
+            url = f"{pages}{len(here) + 1}"
             now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-            issue = {"number": number, "url": f"{URL}{number}", "title": options["--title"]}
+            issue = {"number": len(here) + 1, "url": url, "title": options["--title"]}
             issues.append({**issue, "body": stdin, "state": "OPEN", "createdAt": now})
-            out = f"{URL}{number}"
+            out = url
         else:
             [issue] = [i for i in issues if i["url"] == args[2]]
             if command == "issue close":
@@ -48,6 +58,7 @@ def main(root: Path, args: list[str]) -> int:
     if fault == "slow-after":
         time.sleep(1)
     print("" if fault else out)
+    print(error, file=sys.stderr)
     return 1 if fault else 0
 
 

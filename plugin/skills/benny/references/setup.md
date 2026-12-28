@@ -90,10 +90,10 @@ Do this only when the user wants benny to read and answer reports in Slack. Neve
    [ -e ~/.hstack/benny/<name>.toml ] || cp "<skill>/references/machine.example.toml" ~/.hstack/benny/<name>.toml
    ```
 
-   `benny.py` refuses the file if another user of the machine can change it.
+   In Antigravity, run this with `BypassSandbox: true`, because the sandbox closes `~/.hstack/benny/`. `benny.py` refuses the file if another user of the machine can change it.
 6. Ask the user for these values:
    - `slack.team_id` and `slack.channel_id`. In a browser, the address of the channel is `https://app.slack.com/client/<team_id>/<channel_id>`.
-   - `allow.models`: which models may receive reports from Slack. Name the vendor of each one to the user. It must name the model that the triage uses, spelled the same.
+   - `allow.models`: which models may receive reports from Slack. Name the vendor of each one to the user. It must name the model that the triage uses, spelled the same. `benny.py` runs each one only on the host of its vendor: `claude-*` on `claude`, `gemini-*` on `antigravity`, and `<provider>/<id>` on `omp`.
    - `[tracker]`, if benny should compare reports with open tickets: the GitHub repository. It needs `gh`, signed in by the user. A ticket quotes the Slack report, so `benny.py` files none in a public repository unless the user sets `public_ok = true`.
 7. Leave `slack_reply` and `tracker_write` off. Run the [check](../SKILL.md#check), then [answer one report](../SKILL.md#answer-a-report-in-slack). With `slack_reply` off, `post` shows what it would do.
 8. If the user likes the result, they turn on `slack_reply`, and then `tracker_write` if they want tickets. Triage the report again after a change to `tracker_write`, because the reply says what happens to the ticket.

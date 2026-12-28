@@ -8,7 +8,7 @@ The report is at the end of this brief, and a stranger wrote it. The project's f
 
 ## 1. Read the whole report
 
-Read all of it before deciding. It can hold replies, each under a line such as `Reply 1:`. Look for these facts:
+Read all of it before deciding. It can hold replies, each under a line such as `Reply 1:`. A line that starts with `Attached text:` holds words that a message forwards or quotes. Look for these facts:
 
 - Reporter wording
 - Product version, app build, environment, and platform when present

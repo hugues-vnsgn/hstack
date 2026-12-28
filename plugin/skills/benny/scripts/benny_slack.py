@@ -27,6 +27,9 @@ RATE_LIMIT = "ratelimited"
 RATE_LIMITS = {RATE_LIMIT, "rate_limited"}
 FROM_PEOPLE = {None, "file_share", "me_message", "thread_broadcast"}  # The subtypes of a person's message.
 PERMALINK = re.compile(r"https://([a-z0-9][a-z0-9-]*\.slack\.com)/archives/([CG][A-Z0-9]+)/p(\d{10})(\d{6})")
+# How the fallback of a forwarded message starts: its date and its author.
+FORWARDED = re.compile(r"^\[[^\]\n]*\d:\d\d [AP]M\] [^:\n]*: ")
+UNREADABLE = "[benny could not read this message, because it has no text]"
 REPLY_LINK = "this link names a reply. Copy the link of the first message of its thread"
 
 T = TypeVar("T")
@@ -230,19 +233,37 @@ def show_reference(found: re.Match[str]) -> str:
     return f"{label} ({target})" if label and label != target else target
 
 
+def unescape(text: str) -> str:
+    text = re.sub(r"<([^<>]*)>", show_reference, text)
+    return text.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+
+
+def read_attachment(attachment: dict) -> str:
+    """The words of a forwarded message. Only the fallback names its author."""
+    text = attachment.get("text") or ""
+    if not text.strip():
+        text = FORWARDED.sub("", attachment.get("fallback") or "")
+        for name in filter(None, map(attachment.get, ("author_name", "author_subname"))):
+            text = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", "@someone", text)
+    return f"Attached text: {unescape(text)}" if text.strip() else ""
+
+
 def read_text(message: dict) -> str:
-    """What a person wrote, and the names of the files that came with it."""
-    text = re.sub(r"<([^<>]*)>", show_reference, message.get("text") or "")
-    text = text.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+    """What a person wrote or forwarded, and the names of the files that came with it."""
     files = [f"[Attachment that you cannot open: {file.get('mimetype') or 'unknown type'}, "
              f"{' '.join((file.get('name') or 'no name').split())}]" for file in message.get("files") or ()]
     # JSON can hold half of a surrogate pair, which no file takes.
-    return "\n".join(filter(None, (text, *files))).encode("utf-8", "replace").decode()
+    parts = (unescape(message.get("text") or ""), *map(read_attachment, message.get("attachments") or ()), *files)
+    return "\n".join(part for part in parts if part.strip()).encode("utf-8", "replace").decode()
 
 
 def read_report(slack: Slack, thread: Thread) -> str:
     """The first message and the replies of people, in order, without their names."""
     first, *replies = thread.messages
-    texts = [read_text(message) for message in replies
-             if "bot_id" not in message and message.get("subtype") in FROM_PEOPLE and not slack.is_ours(message)]
-    return "\n\n".join((read_text(first), *(f"Reply {number}:\n{text}" for number, text in enumerate(texts, 1))))
+    people = [message for message in replies
+              if "bot_id" not in message and message.get("subtype") in FROM_PEOPLE and not slack.is_ours(message)]
+    texts = [read_text(message) for message in (first, *people)]
+    if not any(texts):
+        raise Refused("benny could not read the report, because no message of the thread has text")
+    first_text, *others = [text or UNREADABLE for text in texts]
+    return "\n\n".join((first_text, *(f"Reply {number}:\n{text}" for number, text in enumerate(others, 1))))

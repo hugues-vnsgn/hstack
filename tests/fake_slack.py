@@ -9,6 +9,7 @@ from urllib.parse import parse_qs
 
 TOKEN = "xoxb-made-up-token-for-tests"
 BOT = {"user": "UBENNY", "bot_id": "BBENNY"}
+CHANNEL = "C1"
 PARENT = "1700000000.000100"
 
 
@@ -121,16 +122,23 @@ class FakeSlack:
         match method:
             case "auth.test":
                 return self.identity
+            case "conversations.replies" | "chat.postMessage" if fields["channel"] != CHANNEL:
+                return {"ok": False, "error": "channel_not_found"}
             case "conversations.replies":
                 known = [m for m in self.messages if m["ts"] == fields["ts"]]
                 if not known:
                     return {"ok": False, "error": "thread_not_found"}
                 thread = self.messages if fields["ts"] == PARENT else known
+                if len(self.messages) == 1:  # Slack names the thread only once it has a reply.
+                    thread = [{k: v for k, v in thread[0].items() if k != "thread_ts"}]
                 start = int(fields.get("cursor") or 0)
                 end = start + self.page
                 more = {"next_cursor": str(end)} if end < len(thread) else {"next_cursor": ""}
-                return {"messages": thread[start:end], "response_metadata": more}
+                shown = thread[:1] * bool(start) + thread[start:end]
+                return {"messages": shown, "response_metadata": more}
             case "chat.postMessage":
+                if fields["thread_ts"] not in [m["ts"] for m in self.messages]:
+                    return {"ok": False, "error": "thread_not_found"}
                 message = self.say(fields["text"], blocks=fields["blocks"], **BOT)
                 return {"channel": fields["channel"], "ts": message["ts"], "message": message}
         return {"ok": False, "error": "unknown_method"}

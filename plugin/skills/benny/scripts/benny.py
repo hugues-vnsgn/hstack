@@ -23,6 +23,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import subprocess
@@ -43,12 +44,16 @@ sys.path.insert(0, str(WORKER.parent))
 from worker import AGY_BRIEF_LIMIT, EFFORTS, HARNESS, check_job  # noqa: E402
 
 import benny_slack  # noqa: E402
-from benny_post import ADDED_LATER, Allowed, Posting, finished_reply, public, read_unanswered  # noqa: E402
+from benny_post import (ADDED_LATER, Allowed, Posting, check_never_filed, finished_reply, public,  # noqa: E402
+                        read_unanswered)
 from benny_store import NoVerdict, Refused, Report, State, Unfinished, open_store, read_reports  # noqa: E402
 import benny_tracker  # noqa: E402
 from benny_tracker import Ticket  # noqa: E402
 
 CLIS = {"claude": "claude", "antigravity": "agy", "omp": "omp"}
+# Which models belong to a host. The repository's config names the host, so without this rule a pull request could send
+# a report from Slack to another vendor than the one that the user allowed.
+HOST_MODELS = {"claude": r"claude-[^/]+", "antigravity": r"gemini-[^/]+", "omp": r"[^/]+/.+"}
 FILES_BYTES = 45_000
 TITLE_BYTES = 200  # Room for the sentence above the file list.
 COMMITS = 50
@@ -722,6 +727,16 @@ def read_place(options: argparse.Namespace, project: str) -> tuple[benny_slack.P
     return place, machine
 
 
+def not_for_slack(config: Config, machine: Machine) -> str:
+    """Why this model on this host may not receive a report from Slack, or nothing."""
+    if config.model not in machine.models:
+        return f"allow.models does not name {config.model}, so it may not receive reports from Slack"
+    if not re.fullmatch(HOST_MODELS[config.host], config.model):
+        return (f"{config.model} does not belong to the host {config.host}, so it may not receive reports from Slack "
+                "there")
+    return ""
+
+
 def closed_before(old: Report) -> str:
     """The tickets that earlier tries for this report created and closed. The row itself holds only the newest one."""
     known = json.loads(old.verdict)["earlier"]
@@ -732,13 +747,15 @@ def closed_before(old: Report) -> str:
 def triage_thread(options: argparse.Namespace, repo: Path, config: Config, revision: str, run: Path) -> int:
     """Judge a report in Slack and save the verdict for `post`. It writes nothing to Slack or the tracker."""
     place, machine = read_place(options, config.project)
-    if config.model not in machine.models:
-        raise Refused(f"allow.models in the machine file does not name {config.model}, so it may not receive a report "
-                      "from Slack")
+    fault = not_for_slack(config, machine)
+    if fault:
+        raise Refused(fault)
     files = machine.tracker_write
     with open_store(state_folder(options) / config.project) as store:
         old = store.get(machine.team_id, place.channel, place.ts)
-        if old and old.state not in (State.JUDGED, State.UNDONE):
+        if old and old.state == State.TICKET_INTENDED:
+            check_never_filed(store, old)
+        elif old and old.state not in (State.JUDGED, State.UNDONE):
             raise Refused(f"this report is already {old.state}. Run post, which ends it or shows how it ended")
         slack = benny_slack.connect(read_token(machine.token_command), machine.team_id, place.host)
         report = check_report(benny_slack.read_report(slack, read_unanswered(slack, place)))
@@ -763,7 +780,13 @@ def triage_thread(options: argparse.Namespace, repo: Path, config: Config, revis
     if len(tickets) < len(listed) or len(listed) == benny_tracker.LISTED:
         print(f"\nCompared only with the {len(tickets)} newest open tickets. An older one may be about the same "
               "problem.")
-    print("\nThis verdict is saved. To post exactly this reply, run post with the same link.")
+    command = [sys.executable, str(Path(__file__).resolve()), "post", "--repo", str(repo)]
+    if options.config:
+        command += ["--config", os.path.abspath(options.config)]
+    if options.state:
+        command += ["--state", str(state_folder(options))]
+    command += ["--permalink", place.permalink, "--verdict", run.name]
+    print(f"\nThis verdict is saved as {run.name}. To post exactly this reply:\n\n{shlex.join(command)}")
     return 0
 
 
@@ -775,6 +798,11 @@ def post(options: argparse.Namespace) -> int:
         report = store.get(machine.team_id, place.channel, place.ts)
         if not report:
             raise Refused("there is no verdict for this link. Run triage first")
+        if place.permalink != report.permalink:
+            raise Refused(f"the saved report is from another workspace than the link: {report.permalink}")
+        if options.verdict != report.verdict_id:
+            raise Refused(f"--verdict is {options.verdict}, and this report now has another verdict. If status shows "
+                          "it as judged, run triage again and show the user the new reply")
         if report.state in (State.REPLIED, State.UNDONE):
             return show_end(report)
         slack = benny_slack.connect(read_token(machine.token_command), machine.team_id, place.host)
@@ -789,7 +817,8 @@ def show_plan(posting: Posting) -> int:
     report = posting.report
     if report.state != State.JUDGED:
         raise Refused(f"allow.slack_reply is off in the machine file, so this report stays {report.state}")
-    posting.check_verdict()
+    posting.check_age()
+    posting.check_repo()
     posting.check_thread()
     verdict = json.loads(report.verdict)
     print("allow.slack_reply is off in the machine file, so nothing was posted or filed.\n\nReply it would post:\n")
@@ -814,7 +843,8 @@ def status(options: argparse.Namespace) -> int:
     folder = state_folder(options) / project
     reports = read_reports(folder)
     for report in reports:
-        print(f"{report.state}  {report.permalink}  ticket: {report.ticket_url or 'none'}"
+        print(f"{report.state}  {report.permalink}  ticket: {report.ticket_url or 'none'}  "
+              f"verdict: {report.verdict_id}"
               + (f"  reason: {plain(report.reason)}" if report.reason else ""))
     if not reports:
         print(f"No report from Slack yet in {folder}")
@@ -833,8 +863,9 @@ def check(options: argparse.Namespace) -> int:
         machine = read_machine(file)
         print(f"ok  machine file {file}: slack_reply {'on' if machine.slack_reply else 'off'}, "
               f"tracker_write {'on' if machine.tracker_write else 'off'}, tickets in {machine.repo or 'no tracker'}")
-        if config.model not in machine.models:
-            print(f"Note: allow.models does not name {config.model}, so it may not receive reports from Slack")
+        fault = not_for_slack(config, machine)
+        if fault:
+            print(f"Note: {fault}")
     if options.live:
         return check_live(replace(config, routes=()), run)
     print(f"Not checked: {config.model} {config.effort} itself. Add --live to try it on six reports.")
@@ -905,6 +936,8 @@ def main() -> int:
     posting = commands.add_parser("post", parents=[shared], help="post the saved verdict, or go on after a crash",
                                   epilog="Exit codes: 0 replied, or slack_reply is off, 1 not finished, 2 refused.")
     posting.add_argument("--permalink", metavar="URL", required=True, help=link)
+    posting.add_argument("--verdict", metavar="ID", required=True,
+                         help="the id that triage printed with the reply that the user said yes to")
     commands.add_parser("status", parents=[shared], help="list the project's reports from Slack")
     options = parser.parse_args()
     os.umask(0o077)  # A report can hold private data.

@@ -48,6 +48,23 @@ class Write:
     send: Callable[[], dict]
 
 
+def settle(store: Store, report: Report) -> tuple[Report, float]:
+    """The seconds in which the last write may still land. After a clock that went back, they start again."""
+    now = time.time()
+    if report.intent_at > now:
+        report = store.move(report, report.state, intent_at=int(now))
+    return report, 0 if report.certain else report.intent_at + SETTLE_S - now
+
+
+def check_never_filed(store: Store, report: Report) -> None:
+    """Raise unless the ticket that an earlier post began is not there and can no longer arrive."""
+    report, left = settle(store, report)
+    if benny_tracker.find(json.loads(report.verdict)["repo"], report.key, report.intent_at):
+        raise Refused("the ticket of this report was filed. Run post, which ends the report")
+    if left > 0:
+        raise TooEarly(f"The ticket may still arrive from the run before. Run triage again in {left:.0f} seconds")
+
+
 def finished_reply(report: Report) -> tuple[str, str]:
     """The reply with the ticket in it, and the one link in it."""
     verdict = json.loads(report.verdict)
@@ -80,13 +97,16 @@ class Posting:
         return self.report
 
     def start(self) -> None:
-        self.check_verdict()
+        self.check_age()
         self.file() if json.loads(self.report.verdict)["repo"] else self.answer()
 
-    def check_verdict(self) -> None:
-        """Only here, because a report with a write behind it must end, however old it is."""
+    def check_age(self) -> None:
+        """Only before the first write, because a report with a write behind it must end, however old it is."""
         if time.time() - self.report.judged_at > MAX_AGE_S:
             raise Refused("the verdict is older than 24 hours. Run triage again")
+
+    def check_repo(self) -> None:
+        """public_ok speaks only of the repository that the machine file names now."""
         if json.loads(self.report.verdict)["repo"] not in ("", self.allowed.repo):
             raise Refused("the machine file no longer allows the ticket that this verdict shows. Run triage again")
 
@@ -98,7 +118,7 @@ class Posting:
             return {"ticket_url": url, "reason": verdict["earlier"]} if url else None
 
         def check() -> None:
-            self.check_tracker()
+            self.check_repo()
             if not (self.allowed.public_ok or benny_tracker.is_private(verdict["repo"])):
                 raise Refused(public(verdict["repo"]))
             self.check_thread()
@@ -141,12 +161,12 @@ class Posting:
 
     def write(self, write: Write) -> None:
         if self.report.state == write.intended:
+            self.report, left = settle(self.store, self.report)
             found = write.look()
             if found is not None:
                 self.report = self.store.move(self.report, write.done, certain=1, **found)
                 return
-            left = self.report.intent_at + SETTLE_S - time.time()
-            if not self.report.certain and left > 0:
+            if left > 0:
                 raise TooEarly(f"{write.name} may still arrive from the run before. Run post again in "
                                f"{left:.0f} seconds")
 

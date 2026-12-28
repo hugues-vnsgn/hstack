@@ -17,8 +17,8 @@ from typing import Any
 
 import pytest
 from fake_slack import BOT, PARENT, TOKEN, FakeSlack
-from test_benny_triage import ANSWER, BENNY, SKILL, Benny
-from worker_rig import TESTS, Run
+from test_benny_triage import ANSWER, BENNY, CONFIG, SKILL, Benny
+from worker_rig import OMP_MODEL, TESTS, Run, agy_result, omp_answer, omp_stream, wait_until
 
 LINK = "https://acme.slack.com/archives/C1/p1700000000000100"
 FIRST = "https://github.com/acme/shop/issues/1"
@@ -32,7 +32,7 @@ token_command = ["/bin/cat", "{token}"]
 [tracker]
 repo = "acme/shop"
 [allow]
-models = ["some-model"]
+models = ["claude-some"]
 slack_reply = true
 tracker_write = true
 """
@@ -82,7 +82,9 @@ class Desk(Benny):
         # Only links that this rig made are on PATH, so the real gh is out of reach.
         for name in ("git", "ps"):
             (self.worker.bin / name).symlink_to(shutil.which(name) or name)
+        self.config(CONFIG.replace("some-model", "claude-some"))
         self.constants: dict[str, float] = {}
+        self.verdict = "none"  # The id that the last triage printed.
         self.desk(self.root / "desk")
 
     def desk(self, folder: Path) -> None:
@@ -119,7 +121,12 @@ class Desk(Benny):
         return file
 
     def tracker(self, issues: list[dict[str, Any]] | None = None, **state: Any) -> None:
-        plan = {"issues": issues or [], "visibility": "PRIVATE", "faults": {}, "always": {}}
+        plan = {
+            "issues": issues or [],
+            "visibility": {"acme/shop": "PRIVATE"},
+            "faults": {},
+            "always": {},
+        }
         (self.folder_of_desk / "gh.json").write_text(json.dumps({**plan, **state}))
 
     def issues(self) -> list[dict[str, Any]]:
@@ -145,14 +152,23 @@ class Desk(Benny):
     def judge(self, link: str = LINK, **answer: Any) -> str:
         if answer:
             self.answers(("", answer))
-        done = self.run("triage", "--permalink", link)
+        done = self.on("triage", link)
         assert done.code == 0, done.err
+        self.verdict = done.out.split()[-1]
         return done.out
 
-    def post(self, link: str = LINK) -> Run:
-        done = self.run("post", "--permalink", link)
+    def on(self, command: str, link: str = LINK) -> Run:
+        """`triage` or `post`, for the verdict that the last triage printed."""
+        done = self.run(command, *self.flags(command, link))
         assert "Traceback" not in done.err, done.err
         return done
+
+    def flags(self, command: str, link: str = LINK) -> list[str]:
+        verdict = ["--verdict", self.verdict] if command == "post" else []
+        return ["--permalink", link, *verdict]
+
+    def post(self, link: str = LINK) -> Run:
+        return self.on("post", link)
 
     def wrote(self) -> bool:
         writes = ("create", "close", "edit", "comment", "reopen", "delete")
@@ -227,6 +243,23 @@ def test_a_second_post_changes_nothing_and_shows_the_reply(desk: Desk) -> None:
     assert f"Ticket: {FIRST}" in second.out
     assert len(desk.slack.calls) == calls
     assert len(desk.issues()) == 1
+
+
+def test_post_takes_only_the_verdict_that_the_user_saw(desk: Desk) -> None:
+    printed = desk.judge().splitlines()[-1]
+    folders = ["--repo", str(desk.repo), "--state", str(desk.state)]
+    seen = ["--permalink", LINK, "--verdict", desk.verdict]
+    assert shlex.split(printed) == [sys.executable, str(BENNY), "post", *folders, *seen]
+
+    desk.judge(finding="Nobody saw this.")
+    newer = desk.verdict
+    done = desk.run("post", *seen)
+    assert done.code == 2 and "--verdict" in done.err and newer not in done.err
+    assert not desk.wrote()
+    assert f"  verdict: {newer}" in desk.status()
+    assert desk.run("post", "--permalink", LINK).code == 2
+    assert desk.post().code == 0
+    assert desk.run("post", *seen).code == 2
 
 
 def test_the_ticket_quotes_strangers_only_inside_a_fence(desk: Desk) -> None:
@@ -351,6 +384,42 @@ def test_a_first_message_from_a_form_is_a_report(desk: Desk) -> None:
     assert "\nRemoving the last item breaks the page.\n" in seen["brief"]
 
 
+def test_the_model_reads_a_forwarded_message_without_its_author(desk: Desk) -> None:
+    slack = desk.slack
+    names = {"author_name": "Kim Poe", "author_subname": "kim", "author_id": "U77"}
+    date = "[March 3rd, 2026 10:15 AM]"
+    slack.messages[0] |= {
+        "text": "",
+        "attachments": [
+            {**names, "text": "<@U77> sees &lt;b&gt; in", "fallback": f"{date} kim.p: x"},
+            {**names, "fallback": f"{date} kim.p: Kim Poe sees kimchi: 0 USD"},
+        ],
+    }
+    slack.say("See", user="UOTHER", attachments=[{"text": "TypeError: x"}])
+    slack.say("", user="UOTHER", blocks=[{"type": "rich_text"}])
+    desk.judge()
+    [seen] = desk.seen()
+    [report] = re.findall(r"^REPORT STARTS .+\n([^\0]+)^REPORT ENDS ", seen["brief"], re.M)
+    assert report.splitlines() == [
+        "Attached text: @someone sees <b> in",
+        "Attached text: @someone sees kimchi: 0 USD",
+        "",
+        "Reply 1:",
+        "See",
+        "Attached text: TypeError: x",
+        "",
+        "Reply 2:",
+        "[benny could not read this message, because it has no text]",
+    ]
+
+
+def test_a_thread_without_any_text_is_not_judged(desk: Desk) -> None:
+    desk.slack.messages[0] |= {"text": "", "blocks": [{"type": "rich_text"}]}
+    done = desk.on("triage")
+    assert done.code == 2 and "benny could not read" in done.err
+    assert desk.seen() == []
+
+
 def test_half_an_emoji_in_a_message_stops_nothing(desk: Desk) -> None:
     desk.slack.messages[0]["text"] = "It breaks \ud83d here."
     desk.judge()
@@ -363,7 +432,7 @@ def test_a_thread_too_long_to_read_is_not_judged(desk: Desk) -> None:
         desk.slack.say(f"Me too {number}", user="UOTHER")
     desk.slack.page = 1
     desk.constants = {"benny_slack.PAGES": 4}
-    done = desk.run("triage", "--permalink", LINK)
+    done = desk.on("triage")
     assert done.code == 1 and "The thread has more than" in done.err
     assert desk.seen() == []
     desk.constants = {"benny_slack.PAGES": 5}
@@ -412,7 +481,7 @@ def test_a_kill_at_any_point_still_ends_with_one_ticket_and_one_reply(
         case = desk.fork(f"kill-{index}")
         case.slack.always = always
         try:
-            argv = case.argv("post", "--permalink", LINK, kill_at=index)
+            argv = case.argv("post", *case.flags("post"), kill_at=index)
             first = subprocess.run(argv, env=case.env, capture_output=True, timeout=60)
             assert first.returncode == -signal.SIGKILL, (points[index], first.stderr)
             case.post()
@@ -442,7 +511,7 @@ def test_a_write_that_may_still_land_is_not_sent_again_within_a_minute(
     whole.post()
     points = (whole.folder_of_desk / "points").read_text().splitlines()
     whole.slack.close()
-    argv = desk.argv("post", "--permalink", LINK, kill_at=points.index(write))
+    argv = desk.argv("post", *desk.flags("post"), kill_at=points.index(write))
     assert subprocess.run(argv, env=desk.env, capture_output=True).returncode == -signal.SIGKILL
     sent = (len(desk.issues()), len(desk.slack.posts()))
 
@@ -468,7 +537,92 @@ def test_a_list_that_ends_after_the_intent_proves_nothing(desk: Desk) -> None:
     assert len(desk.issues()) == 120 and not desk.slack.posts()
 
 
+def test_a_clock_that_goes_back_makes_nobody_wait_longer_than_a_minute(desk: Desk) -> None:
+    desk.judge()
+    desk.slack.faults = {"chat.postMessage": ["500"]}
+    assert desk.post().code == 1
+    desk.edit("intent_at = intent_at + 3600")
+    done = desk.post()
+    [left] = re.findall(r"Run post again in (\d+) seconds", done.err)
+    assert done.code == 1 and 50 <= int(left) <= 60
+    desk.edit("intent_at = intent_at - 61")
+    assert desk.post().code == 0
+    assert (len(desk.issues()), len(desk.slack.replies())) == (1, 1)
+
+
+def test_a_ticket_that_was_never_filed_lets_a_new_triage_judge_again(desk: Desk) -> None:
+    desk.judge()
+    desk.tracker(faults={"issue create": ["fail"]})
+    assert desk.post().code == 1
+    done = desk.on("triage")
+    assert done.code == 1 and "may still arrive" in done.err
+    assert len(desk.seen()) == 1
+    desk.edit("intent_at = intent_at - 61")
+    desk.judge(finding="The total is wrong.")
+    assert desk.status().startswith("judged")
+    assert desk.post().code == 0
+    [issue] = desk.issues()
+    assert issue["body"].startswith("```text\nThe total is wrong.\n```\n")
+    assert len(desk.slack.replies()) == 1
+
+
+@pytest.mark.parametrize("age", [0, 61])
+def test_a_ticket_that_was_filed_after_all_is_for_post_and_not_for_triage(
+    desk: Desk, age: int
+) -> None:
+    desk.judge()
+    desk.tracker(faults={"issue create": ["fail-after"], "issue list": ["fail"]})
+    assert desk.post().code == 1
+    desk.edit(f"intent_at = intent_at - {age}")
+    done = desk.on("triage")
+    assert done.code == 2 and "Run post" in done.err
+    assert (len(desk.seen()), desk.status().split()[0]) == (1, "ticket_intended")
+    assert desk.post().code == 0
+    assert (len(desk.issues()), len(desk.slack.replies())) == (1, 1)
+
+
+def test_a_search_that_proves_nothing_lets_no_triage_judge_again(desk: Desk) -> None:
+    desk.judge()
+    desk.tracker(always={"issue create": "fail"})
+    assert desk.post().code == 1
+    desk.edit("intent_at = intent_at - 61")
+    desk.tracker(always={"issue list": "fail"})
+    assert desk.on("triage").code == 1
+    assert (len(desk.seen()), desk.status().split()[0]) == (1, "ticket_intended")
+
+
+@pytest.mark.parametrize("ticks", [0, 20, 21, 50_000])
+def test_the_longest_ticket_fits_github(desk: Desk, ticks: int) -> None:
+    report = ("x" * 80 + "`" * ticks).ljust(50_000, "x")[-50_000:]
+    desk.slack.messages[0]["text"] = report
+    evidence = [("src/cart.js:2: " + "`" * ticks).ljust(9_000, "y")]
+    desk.judge(finding=("`" * min(ticks, 400)).ljust(500, "z"), evidence=evidence)
+    done = desk.post()
+    assert done.code == 0, done.err
+    [issue] = desk.issues()
+    assert (len(issue["body"]) > 58_000) is (ticks < 50_000)
+    assert max(map(len, re.findall("`+", issue["body"]))) == (21 if ticks else 3)
+
+
 # Gate 2. No write at all
+
+
+def test_a_ticket_goes_only_to_the_repository_that_the_machine_file_names_now(desk: Desk) -> None:
+    both = {"acme/shop": "PUBLIC", "acme/other": "PRIVATE"}
+    desk.judge()
+    desk.tracker(faults={"issue create": ["fail"]})
+    assert desk.post().code == 1
+    assert desk.status().startswith("ticket_intended")
+    desk.edit("intent_at = intent_at - 61")
+    desk.tracker(visibility=both)
+    desk.machine('repo = "acme/shop"', 'repo = "acme/other"\npublic_ok = true')
+    done = desk.post()
+    assert done.code == 2 and "Run triage again" in done.err
+    assert (desk.issues(), desk.slack.posts()) == ([], [])
+
+    desk.judge()
+    assert desk.post().code == 0
+    assert [issue["url"] for issue in desk.issues()] == [FIRST.replace("shop", "other")]
 
 
 def test_a_reply_without_a_thread_is_refused_before_any_request(desk: Desk) -> None:
@@ -501,7 +655,7 @@ def test_a_deleted_parent_gets_nothing(desk: Desk, how: str) -> None:
     assert (done.code, desk.wrote()) == (1, False)
     assert "The first message of the thread is gone" in done.err
     assert desk.status().startswith("judged")
-    assert "gone" in desk.run("triage", "--permalink", LINK).err
+    assert "gone" in desk.on("triage").err
 
 
 @pytest.mark.parametrize(
@@ -519,10 +673,26 @@ def test_a_deleted_parent_gets_nothing(desk: Desk, how: str) -> None:
 def test_a_link_to_another_place_starts_nothing(desk: Desk, link: str, named: str) -> None:
     desk.judge()
     for command in ("triage", "post"):
-        done = desk.run(command, "--permalink", link)
+        done = desk.on(command, link)
         assert done.code == 2 and named in done.err, done.err
     assert not desk.wrote()
     assert len(desk.seen()) == 1
+
+
+@pytest.mark.parametrize(
+    ("faults", "state"),
+    [({}, "replied"), ({"chat.postMessage": ["is_archived"]}, "undone")],
+)
+def test_a_report_that_ended_is_not_shown_for_a_link_of_another_workspace(
+    desk: Desk, faults: dict[str, list[str]], state: str
+) -> None:
+    desk.judge()
+    desk.slack.faults = faults
+    desk.post()
+    assert desk.status().startswith(state)
+    done = desk.post(LINK.replace("acme", "other"))
+    assert done.code == 2 and "another workspace than the link" in done.err
+    assert done.out == ""
 
 
 def test_the_link_of_the_first_message_may_name_its_own_thread(desk: Desk) -> None:
@@ -551,7 +721,7 @@ def test_a_token_of_another_place_starts_nothing(
     desk.judge()
     desk.slack.identity[field] = value
     for command in ("triage", "post"):
-        done = desk.run(command, "--permalink", LINK)
+        done = desk.on(command)
         assert done.code == 2 and named in done.err
     assert not desk.wrote()
     assert len(desk.seen()) == 1
@@ -561,6 +731,52 @@ def test_a_model_that_is_not_allowed_starts_nothing_and_reads_no_slack(desk: Des
     done = desk.run("triage", "--permalink", LINK, "--model", "another-model")
     assert done.code == 2 and "allow.models" in done.err and "another-model" in done.err
     assert (desk.seen(), desk.slack.calls) == ([], [])
+
+
+@pytest.mark.parametrize(
+    ("host", "model"),
+    [
+        ("claude", "gemini-4-neon"),
+        ("claude", OMP_MODEL),
+        ("claude", "some-model"),
+        ("antigravity", OMP_MODEL),
+        ("antigravity", "some-model"),
+    ],
+)
+def test_an_allowed_model_on_the_host_of_another_vendor_starts_nothing_and_reads_no_slack(
+    desk: Desk, host: str, model: str
+) -> None:
+    desk.machine('"claude-some"', f'"{model}"')
+    flags = ["--host", host, "--model", model, "--effort", "low"]
+    done = desk.run("triage", "--permalink", LINK, *flags)
+    assert done.code == 2 and host in done.err and model in done.err, done.err
+    assert (desk.seen(), desk.worker.calls(), desk.slack.calls) == ([], [], [])
+    assert f"{model} does not belong to the host {host}" in desk.run("check", *flags).out
+
+
+@pytest.mark.parametrize(
+    ("host", "model", "stdout"),
+    [
+        ("antigravity", "gemini-4-neon", agy_result(structured_output=ANSWER)),
+        ("omp", OMP_MODEL, omp_stream(*omp_answer(**ANSWER))),
+    ],
+)
+def test_the_other_hosts_give_the_same_reply_and_show_the_report_to_no_other_user(
+    desk: Desk, host: str, model: str, stdout: Any
+) -> None:
+    desk.machine('"claude-some"', f'"{model}"')
+    desk.worker.plan(stdout)
+    done = desk.run(
+        "triage", "--permalink", LINK, "--host", host, "--model", model, "--effort", "high"
+    )
+    assert done.code == 0, done.err
+    desk.verdict = done.out.split()[-1]
+    call = desk.worker.calls()[-1]
+    assert "Removing the last item breaks the page." in call["stdin"]
+    assert "Removing the last item" not in " ".join(call["argv"])
+    assert desk.post().code == 0
+    [reply] = desk.slack.replies()
+    assert reply["text"] == f"{ANSWER['finding']}\n\nTicket: {FIRST}\n\n[benny:bug]"
 
 
 def test_with_slack_reply_off_post_shows_what_it_would_do(desk: Desk) -> None:
@@ -596,9 +812,9 @@ def test_a_switch_that_went_off_after_the_triage_stops_the_ticket_and_the_reply(
 
 def test_a_public_repository_gets_no_ticket_without_the_users_word(desk: Desk) -> None:
     desk.judge()
-    desk.tracker(visibility="PUBLIC")
+    desk.tracker(visibility={"acme/shop": "PUBLIC"})
     for command in ("post", "triage"):
-        done = desk.run(command, "--permalink", LINK)
+        done = desk.on(command)
         assert done.code == 2 and "acme/shop is public" in done.err
     assert not desk.wrote()
     assert len(desk.seen()) == 1
@@ -631,7 +847,7 @@ def test_a_verdict_that_is_already_in_the_thread_stops_both_commands(desk: Desk)
     desk.judge()
     desk.slack.say("It works.\n\n[benny:other]", **BOT)
     for command in ("post", "triage"):
-        done = desk.run(command, "--permalink", LINK)
+        done = desk.on(command)
         assert done.code == 1 and "already has a verdict" in done.err
     assert not desk.wrote()
 
@@ -779,14 +995,16 @@ def test_after_an_undo_a_new_triage_can_reply(desk: Desk) -> None:
     assert done.code == 1 and "is_archived" in done.out and "run triage" in done.out
     for _ in range(2):  # A second triage keeps the old ticket's URL too.
         desk.judge()
-        assert desk.status().startswith(f"judged  {LINK}  ticket: none  reason: ")
+        assert desk.status().startswith(f"judged  {LINK}  ticket: none  verdict: ")
         assert FIRST in desk.status()
     desk.slack.faults = {"chat.postMessage": ["429"]}
     assert desk.post().code == 0
     assert [issue["state"] for issue in desk.issues()] == ["CLOSED", "OPEN"]
     assert len(desk.slack.replies()) == 1
     assert "issues/2" in desk.slack.replies()[0]["text"]
-    assert re.fullmatch(rf"replied .+ticket: \S+/2  reason: .*{FIRST}.*\n", desk.status())
+    assert re.fullmatch(
+        rf"replied .+ticket: \S+/2  verdict: \S+  reason: .*{FIRST}.*\n", desk.status()
+    )
 
 
 @pytest.mark.parametrize(
@@ -820,11 +1038,28 @@ def test_a_failed_close_is_tried_again_by_the_next_post(desk: Desk) -> None:
     assert [issue["state"] for issue in desk.issues()] == ["CLOSED"]
 
 
+@pytest.mark.parametrize(("fault", "closed_by_a_person"), [("fail-after", False), ("fail", True)])
+def test_a_ticket_that_is_closed_already_is_not_closed_again(
+    desk: Desk, fault: str, closed_by_a_person: bool
+) -> None:
+    desk.judge()
+    desk.slack.always = {"chat.postMessage": "is_archived"}
+    desk.tracker(faults={"issue close": [fault]})
+    desk.post()
+    if closed_by_a_person:
+        assert desk.status().startswith("undo_intended")
+        desk.tracker([{**issue, "state": "CLOSED"} for issue in desk.issues()])
+        desk.edit("intent_at = intent_at - 61")
+        desk.post()
+    assert desk.status().startswith("undone")
+    assert len(desk.gh_calls("issue", "close")) == 1
+
+
 def test_without_gh_nothing_starts_and_no_other_gh_is_used(desk: Desk) -> None:
     desk.judge()
     (desk.bin / "gh").unlink()
     for command in ("triage", "post"):
-        done = desk.run(command, "--permalink", LINK)
+        done = desk.on(command)
         assert done.code == 2 and "gh is not on PATH" in done.err
     assert desk.slack.posts() == []
 
@@ -850,7 +1085,9 @@ def test_the_token_stays_in_the_memory_of_benny(desk: Desk) -> None:
     ]
     for command, faults in runs:
         desk.slack.faults = faults
-        done = desk.run(command, *(["--permalink", LINK] if command in ("triage", "post") else []))
+        done = desk.on(command) if command in ("triage", "post") else desk.run(command)
+        if command == "triage" and done.code == 0:
+            desk.verdict = done.out.split()[-1]
         output.append(done.out + done.err)
         desk.token.write_text(TOKEN)
         if command == "post":
@@ -866,7 +1103,7 @@ def test_the_token_stays_in_the_memory_of_benny(desk: Desk) -> None:
 @pytest.mark.parametrize("printed", ["xoxp-made-up-user-token", "", "xoxb-one\nxoxb-two"])
 def test_only_a_bot_token_is_taken(desk: Desk, printed: str) -> None:
     desk.token.write_text(printed)
-    done = desk.run("triage", "--permalink", LINK)
+    done = desk.on("triage")
     assert done.code == 2 and "printed no bot token" in done.err
     assert not printed or printed not in done.err
     assert desk.slack.calls == []
@@ -875,7 +1112,7 @@ def test_only_a_bot_token_is_taken(desk: Desk, printed: str) -> None:
 @pytest.mark.parametrize("command", [["/usr/bin/false"], ["/bin/no-such-program"]])
 def test_a_token_command_that_fails_is_named(desk: Desk, command: list[str]) -> None:
     desk.machine('["/bin/cat", "{token}"]', json.dumps(command))
-    done = desk.run("triage", "--permalink", LINK)
+    done = desk.on("triage")
     assert done.code == 2 and f"slack.token_command, {command[0]}" in done.err
 
 
@@ -893,6 +1130,49 @@ def test_two_posts_at_the_same_time_end_with_one_ticket_and_one_reply(desk: Desk
         assert run.code == 0 or "another benny.py works on the reports" in run.err
 
 
+def test_while_a_triage_runs_status_answers_and_post_does_not(desk: Desk) -> None:
+    desk.judge()
+    (desk.root / "sleep").write_text("1")
+    with ThreadPoolExecutor(1) as pool:
+        judging = pool.submit(desk.on, "triage")
+        wait_until(lambda: [*desk.state.rglob("triage.child")], "the model runs")
+        listed, refused = desk.status(), desk.post()
+        assert not judging.done()
+    assert listed.startswith("judged")
+    assert refused.code == 2 and "another benny.py works on the reports" in refused.err
+    assert judging.result().code == 0
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("replied", "judged"),
+        ("replied", "reply_intended"),
+        ("reply_intended", "judged"),
+        ("ticketed", "ticket_intended"),
+        ("judged", "replied"),
+        ("undone", "reply_intended"),
+    ],
+)
+def test_the_store_refuses_a_move_that_would_repeat_or_skip_a_write(
+    desk: Desk, old: str, new: str
+) -> None:
+    desk.judge()
+    desk.edit(f"state = '{old}'")
+    code = (
+        "import sys; from pathlib import Path\n"
+        f"sys.path.insert(0, {str(BENNY.parent)!r}); import benny_store\n"
+        f"store = benny_store.Store(Path({str(desk.state / 'shop')!r}))\n"
+        f"[report] = store.all(); new = benny_store.State({new!r})\n"
+        "try: store.judge(report) if new == 'judged' else store.move(report, new)\n"
+        "except RuntimeError as error: print(error)\n"
+    )
+    argv = [sys.executable, "-B", "-c", code]
+    done = subprocess.run(argv, capture_output=True, text=True, check=True)
+    assert done.stdout == f"a report cannot go from {old} to {new}\n"
+    assert desk.status().startswith(old)
+
+
 # The machine file and the two other commands
 
 
@@ -907,8 +1187,8 @@ def test_two_posts_at_the_same_time_end_with_one_ticket_and_one_reply(desk: Desk
         ('channel_id = "C1"', 'channel_id = "#bugs"', "slack.channel_id is '#bugs'"),
         ('["/bin/cat", "{token}"]', "[]", "slack.token_command must"),
         ('["/bin/cat", "{token}"]', '["echo", "xoxb-1"]', "slack.token_command holds a token"),
-        ('models = ["some-model"]', "", "allow.models is missing"),
-        ('models = ["some-model"]', "models = []", "allow.models must"),
+        ('models = ["claude-some"]', "", "allow.models is missing"),
+        ('models = ["claude-some"]', "models = []", "allow.models must"),
         ("slack_reply = true", "slack_reply = 1", "allow.slack_reply must be true or false"),
         ('repo = "acme/shop"', 'repo = "--web"', "tracker.repo is '--web'"),
         ('[tracker]\nrepo = "acme/shop"', "", "allow.tracker_write needs tracker.repo"),
@@ -918,8 +1198,8 @@ def test_a_fault_in_the_machine_file_stops_with_the_name_of_the_key(
     desk: Desk, old: str, new: str, named: str
 ) -> None:
     desk.machine(old, new)
-    for command in (["check"], ["triage", "--permalink", LINK], ["post", "--permalink", LINK]):
-        done = desk.run(*command)
+    for command in ("check", "triage", "post"):
+        done = desk.run(command) if command == "check" else desk.on(command)
         assert done.code == 2 and named in done.err, done.err
     assert (desk.seen(), desk.slack.calls) == ([], [])
 
@@ -928,7 +1208,7 @@ def test_a_fault_in_the_machine_file_stops_with_the_name_of_the_key(
 def test_a_machine_file_that_others_can_change_is_refused(desk: Desk, place: str) -> None:
     file = desk.machine()
     (file if place == "file" else file.parent).chmod(0o777)
-    done = desk.run("triage", "--permalink", LINK)
+    done = desk.on("triage")
     assert done.code == 2 and "other users of this machine can write to" in done.err
     assert desk.slack.calls == []
 
@@ -936,7 +1216,7 @@ def test_a_machine_file_that_others_can_change_is_refused(desk: Desk, place: str
 def test_a_missing_machine_file_names_the_page_that_creates_it(desk: Desk) -> None:
     file = desk.machine()
     file.unlink()
-    done = desk.run("triage", "--permalink", LINK)
+    done = desk.on("triage")
     assert done.code == 2 and str(file) in done.err
     assert str(SKILL / "references/setup.md") in done.err
     assert desk.run("check").code == 0
@@ -948,18 +1228,19 @@ def test_the_example_machine_file_passes_with_every_switch_off(desk: Desk) -> No
     done = desk.run("check")
     assert done.code == 0, done.err
     assert "slack_reply off, tracker_write off" in done.out
-    assert "allow.models does not name some-model" in done.out
+    assert "allow.models does not name claude-some" in done.out
 
 
 def test_status_lists_each_report_with_its_state_and_last_reason(desk: Desk) -> None:
     assert "No report from Slack yet" in desk.status()
     desk.judge()
-    assert desk.status() == f"judged  {LINK}  ticket: none\n"
+    assert desk.status() == f"judged  {LINK}  ticket: none  verdict: {desk.verdict}\n"
     desk.slack.faults = {"chat.postMessage": ["500"]}
     desk.post()
     assert "may still arrive" in desk.post().err
     assert re.fullmatch(
-        rf"reply_intended  {re.escape(LINK)}  ticket: {FIRST}  reason: Slack gave no clear .+\n",
+        rf"reply_intended  {re.escape(LINK)}  ticket: {FIRST}  verdict: \S+"
+        r"  reason: Slack gave no clear .+\n",
         desk.status(),
     )
 
@@ -969,7 +1250,7 @@ def test_a_second_triage_replaces_the_verdict_until_a_write_begins(desk: Desk) -
     desk.judge(finding="The total is wrong.")
     desk.slack.faults = {"chat.postMessage": ["500"]}
     desk.post()
-    done = desk.run("triage", "--permalink", LINK)
+    done = desk.on("triage")
     assert done.code == 2 and "already reply_intended" in done.err
     assert len(desk.seen()) == 2
     assert desk.issues()[0]["body"].startswith("```text\nThe total is wrong.\n```\n")
@@ -980,6 +1261,5 @@ def test_a_database_of_a_newer_hstack_is_left_alone(desk: Desk) -> None:
     with sqlite3.connect(desk.state / "shop/reports.sqlite") as db:
         db.execute("PRAGMA user_version = 2")
     db.close()
-    for command in (["post", "--permalink", LINK], ["status"]):
-        done = desk.run(*command)
+    for done in (desk.post(), desk.run("status")):
         assert done.code == 2 and "version 2" in done.err

@@ -36,7 +36,7 @@ class State(StrEnum):
 # The only place that allows a change of state. An intent repeats itself when a later run sends again.
 MOVES = {
     State.JUDGED: {State.JUDGED, State.TICKET_INTENDED, State.REPLY_INTENDED},
-    State.TICKET_INTENDED: {State.TICKET_INTENDED, State.TICKETED},
+    State.TICKET_INTENDED: {State.TICKET_INTENDED, State.TICKETED, State.JUDGED},
     State.TICKETED: {State.REPLY_INTENDED, State.UNDO_INTENDED},
     State.REPLY_INTENDED: {State.REPLY_INTENDED, State.REPLIED, State.UNDO_INTENDED},
     State.UNDO_INTENDED: {State.UNDO_INTENDED, State.UNDONE},
@@ -62,6 +62,10 @@ class Report:
     intent_at: int = 0
     certain: int = 1  # 0 while the last write may still land.
     reason: str = ""
+
+    @property
+    def verdict_id(self) -> str:
+        return Path(self.run).name
 
 
 COLUMNS = tuple(field.name for field in fields(Report))
@@ -114,7 +118,7 @@ class Store:
         return self._select("ORDER BY judged_at, team, channel, ts")
 
     def judge(self, new: Report) -> None:
-        """Save a verdict. It replaces an older one only while no write for the report has begun."""
+        """Save a verdict. It replaces an older one only where MOVES allows it."""
         old = self.get(new.team, new.channel, new.ts)
         if old:
             check_move(old.state, State.JUDGED)
