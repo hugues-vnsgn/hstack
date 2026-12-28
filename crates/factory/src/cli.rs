@@ -9,13 +9,13 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-use crate::config::ConfigError;
-use crate::engine::EngineError;
+use crate::config::{ConfigError, resolve_home};
+use crate::engine::{EngineError, Workers, run_work_item};
 use crate::forge::ingest::IngestError;
 use crate::os::stop::{self, Stopped};
-use crate::store::StoreError;
+use crate::store::{Ledger, StoreError};
 use crate::text::redact::redact_secrets;
-use crate::types::{CommitId, Reason, RunId, Slug};
+use crate::types::{CommitId, Reason, RunId, RunState, Slug};
 
 mod status;
 
@@ -197,7 +197,15 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
     // `status` without runs prints the home as the user named it. All else needs
     // `config::resolve_home` of it.
     match args.command {
-        Command::Run { spec: _ } => todo!("engine::run_work_item"),
+        Command::Run { spec } => {
+            let home = resolve_home(&home);
+            let run = run_work_item(&home, &spec, Workers::default())?;
+            status::show(&Ledger::new(home), &run.run_id)?;
+            Ok(match run.state {
+                RunState::Verified => ExitCode::SUCCESS,
+                _ => ExitCode::FAILURE,
+            })
+        }
         Command::Status {
             run_id,
             json,
@@ -232,7 +240,7 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
             todo!("forge::ingest::ingest_github_issue")
         }
         Command::Mcp => {
-            let ledger = crate::store::Ledger::read_only(crate::config::resolve_home(&home));
+            let ledger = Ledger::read_only(resolve_home(&home));
             let stdin = std::io::stdin();
             crate::mcp::serve_owned(
                 &ledger,
