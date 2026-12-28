@@ -57,6 +57,41 @@ fn run_with(
     supervise(|| Current::start(command), command, watch, pulse)
 }
 
+/// A program that runs, but whose end the system does not tell.
+struct NoEnd;
+
+impl Child for NoEnd {
+    fn pid(&self) -> u32 {
+        0
+    }
+
+    fn take_stdin(&mut self) -> Option<Box<dyn Write + Send>> {
+        None
+    }
+
+    fn take_stdout(&mut self) -> Option<Box<dyn Read + Send>> {
+        None
+    }
+
+    fn take_stderr(&mut self) -> Option<Box<dyn Read + Send>> {
+        None
+    }
+
+    fn wait(&mut self, _: Duration) -> io::Result<Option<i32>> {
+        Err(io::ErrorKind::Other.into())
+    }
+
+    fn stop_all(&mut self) {}
+}
+
+#[test]
+fn a_program_whose_end_is_unknown_is_not_one_that_never_started() {
+    let env = env();
+    let command = shell(&env, "", &[]);
+    let lost = supervise(|| Ok(Box::new(NoEnd)), &command, None, &PULSE);
+    assert!(matches!(lost, Err(ProcessError::Lost(_))));
+}
+
 #[test]
 fn a_program_gives_its_code_and_both_outputs() {
     let env = env();

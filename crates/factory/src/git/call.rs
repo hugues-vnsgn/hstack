@@ -159,7 +159,7 @@ impl<'a> Call<'a> {
         command.stdin = self.stdin;
         let exit = run(&command).map_err(|error| match error {
             ProcessError::Stopped(stopped) => stopped.into(),
-            ProcessError::Start(source) => GitError::NotStarted {
+            ProcessError::Start(source) | ProcessError::Lost(source) => GitError::NotStarted {
                 args: self.shown(args),
                 source,
             },

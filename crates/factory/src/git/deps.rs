@@ -258,7 +258,7 @@ fn install(
         .as_deref()
         .map(|path| ChildRecord { path, name: &name });
     let done = run(&start).map_err(|error| match error {
-        ProcessError::Start(error) => GitError::File(error),
+        ProcessError::Start(error) | ProcessError::Lost(error) => GitError::File(error),
         ProcessError::Stopped(stopped) => GitError::Stopped(stopped),
     })?;
     let state = match done.end {

@@ -627,6 +627,10 @@ fn run_gh(
             let error = scrub(&error.to_string(), token);
             return refused(format!("cannot start {what}: {error}"));
         }
+        Err(error @ ProcessError::Lost(_)) => {
+            let error = scrub(&error.to_string(), token);
+            return Err(failed(mode, format!("{what}: {error}")));
+        }
     };
     match exit.end {
         Ended::Exited(code) => Ok(Answer {
