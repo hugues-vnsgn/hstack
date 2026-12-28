@@ -2,15 +2,8 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
-      line:
-        description: 'Release line. skills tags v<version> from plugin/; factory tags factory-v<version>.'
-        required: true
-        type: choice
-        options:
-          - skills
-          - factory
       version:
-        description: 'Version to release, such as 0.6.0, or 0.1.0-beta.2 for factory. The manifests or pyproject.toml, and the release notes, must already be on main. scripts/release_check.py lists what each line checks.'
+        description: 'Version to release, such as 0.11.0. Its version fields and docs/RELEASE-<version>.md must be in the branch. Only a run on main publishes. On another branch it checks and builds.'
         required: true
         type: string
 permissions:
@@ -18,38 +11,87 @@ permissions:
 concurrency:
   group: release
   cancel-in-progress: false
+env:
+  VERSION: ${{ inputs.version }}
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      title: ${{ steps.check.outputs.title }}
+      notes: ${{ steps.check.outputs.notes }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the version fields, release notes and tag
+        id: check
+        run: python3 scripts/release_check.py --tags-from-git -- "$VERSION" >> "$GITHUB_OUTPUT"
+
+  program:
+    needs: check
+    runs-on: macos-26 # arm64
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
+      - name: Build the program
+        run: cargo build --release --locked --package hstack-factory --bin hstack
+      - name: Check its version, the oldest macOS it runs on and its libraries
+        run: |
+          program=target/release/hstack
+          version=$("$program" --version)
+          if [ "$version" != "hstack $VERSION" ]; then echo "::error::The program says '$version'."; exit 1; fi
+          commands=$(otool -l "$program")
+          if ! grep -q 'minos 11\.0$' <<<"$commands"; then echo '::error::The program is not built for macOS 11.'; exit 1; fi
+          libraries=$(otool -L "$program" | tail -n +2 | awk '{ print $1 }')
+          if [ -z "$libraries" ] || grep -Ev '^(/usr/lib|/System)/' <<<"$libraries"; then
+            echo '::error::The program needs a library that macOS does not bring.'; exit 1
+          fi
+      - name: Run every scenario against the program
+        env:
+          HSTACK_BIN: ${{ github.workspace }}/target/release/hstack
+        run: cargo test --locked --package factory-scenarios --test scenarios
+      - name: Pack the program
+        run: |
+          archive="hstack-$VERSION-aarch64-apple-darwin.tar.gz"
+          mkdir dist
+          tar -czf "dist/$archive" --no-mac-metadata LICENSE -C target/release hstack
+          cd dist
+          shasum -a 256 "$archive" > SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: program
+          path: dist/
+          if-no-files-found: error
+
   release:
+    needs: [check, program]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
-    env:
-      LINE: ${{ inputs.line }}
-      VERSION: ${{ inputs.version }}
-      GH_TOKEN: ${{ github.token }}
     steps:
+      # The commit that the program was built from, even if main has moved on.
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
-          ref: main
-          fetch-depth: 0
-      - name: Check the version, manifests, release notes and tag
-        id: check
-        run: python3 scripts/release_check.py --tags-from-git -- "$LINE" "$VERSION" >> "$GITHUB_OUTPUT"
-      - name: Tag main and publish the release
+          name: program
+          path: dist
+      - name: Tag the commit and publish the release
         env:
-          TAG: ${{ steps.check.outputs.tag }}
-          TITLE: ${{ steps.check.outputs.title }}
-          NOTES: ${{ steps.check.outputs.notes }}
-          LATEST: ${{ steps.check.outputs.latest }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          TITLE: ${{ needs.check.outputs.title }}
+          NOTES: ${{ needs.check.outputs.notes }}
         run: |
           set -eu
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git tag -a "$TAG" -m "$TITLE" HEAD
           git push origin "refs/tags/$TAG"
-          set -- --verify-tag --title "$TITLE" --notes-file "$NOTES"
-          if [ "$LATEST" = false ]; then set -- "$@" --latest=false; fi
-          gh release create "$TAG" "$@"
+          gh release create "$TAG" --verify-tag --latest --title "$TITLE" --notes-file "$NOTES" dist/*
           echo "Released $TAG at $(git rev-parse HEAD)"
