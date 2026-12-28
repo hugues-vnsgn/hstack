@@ -194,7 +194,13 @@ fn has_failed_testcase(report: &Path) -> bool {
     let Ok(file) = std::fs::File::open(report) else {
         return true;
     };
+    let mut bytes = Vec::with_capacity(metadata.len() as usize);
     let Ok(_) = file.take(MAX_REPORT_BYTES + 1).read_to_end(&mut bytes) else {
+        return true;
+    };
+    if bytes.len() as u64 > MAX_REPORT_BYTES {
+        return true;
+    }
     let Ok(text) = std::str::from_utf8(&bytes) else {
         return true;
     };
@@ -202,24 +208,103 @@ fn has_failed_testcase(report: &Path) -> bool {
     if !utf8_declaration(text) {
         return true;
     }
-    let options = ParsingOptions {
-        allow_dtd: true,
-        ..ParsingOptions::default()
-    };
-    let Ok(document) = Document::parse_with_options(text, options) else {
-        return true;
-    };
-    document.descendants().any(|node| {
-        node.is_element()
-            && node.tag_name().namespace().is_none()
-            && node.tag_name().name() == "testcase"
-            && node.children().any(|child| {
-                child.node_type() == NodeType::Element
-                    && child.tag_name().namespace().is_none()
-                    && matches!(child.tag_name().name(), "failure" | "error")
-            })
-    })
+    let mut reader = NsReader::from_str(text);
+    let mut in_testcase: Vec<bool> = Vec::new();
+    let mut seen_root = false;
+    let mut seen_declaration = false;
+    loop {
+        let (namespace, event) = match reader.read_resolved_event() {
+            Ok(pair) => pair,
+            Err(_) => return true,
+        };
+        match event {
+            Event::DocType(_) => return true,
+            Event::Start(start) => {
+                let unknown = matches!(namespace, ResolveResult::Unknown(_));
+                let unbound = matches!(namespace, ResolveResult::Unbound);
+                if unknown || !valid_attributes(reader.resolver(), &start) {
+                    return true;
+                }
+                if in_testcase.is_empty() {
+                    if seen_root {
+                        return true;
+                    }
+                    seen_root = true;
+                }
+                let local = start.local_name().into_inner();
+                if unbound
+                    && matches!(local, "failure" | "error")
+                    && in_testcase.last() == Some(&true)
+                {
+                    return true;
+                }
+                in_testcase.push(unbound && local == "testcase");
+            }
+            Event::Empty(start) => {
+                let unknown = matches!(namespace, ResolveResult::Unknown(_));
+                let unbound = matches!(namespace, ResolveResult::Unbound);
+                if unknown || !valid_attributes(reader.resolver(), &start) {
+                    return true;
+                }
+                if in_testcase.is_empty() {
+                    if seen_root {
+                        return true;
+                    }
+                    seen_root = true;
+                }
+                let local = start.local_name().into_inner();
+                if unbound
+                    && matches!(local, "failure" | "error")
+                    && in_testcase.last() == Some(&true)
+                {
+                    return true;
+                }
+            }
+            Event::End(_) => {
+                if matches!(namespace, ResolveResult::Unknown(_)) || in_testcase.pop().is_none() {
+                    return true;
+                }
+            }
+            Event::Text(text) => {
+                if in_testcase.is_empty()
+                    && !text
+                        .as_ref()
+                        .bytes()
+                        .all(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n'))
+                {
+                    return true;
+                }
+            }
+            Event::CData(_) => {
+                if in_testcase.is_empty() {
+                    return true;
+                }
+            }
+            Event::GeneralRef(reference) => {
+                if in_testcase.is_empty() {
+                    return true;
+                }
+                match reference.resolve_char_ref() {
+                    Ok(Some(_)) => {}
+                    Ok(None) => {
                         if !matches!(reference.as_ref(), "amp" | "lt" | "gt" | "quot" | "apos") {
+                            return true;
+                        }
+                    }
+                    Err(_) => return true,
+                }
+            }
+            Event::Decl(_) => {
+                if seen_declaration || seen_root || !in_testcase.is_empty() {
+                    return true;
+                }
+                seen_declaration = true;
+            }
+            Event::Eof => break,
+            Event::Comment(_) | Event::PI(_) => {}
+        }
+    }
+    !in_testcase.is_empty() || !seen_root
 }
 
 struct GradleFailure {

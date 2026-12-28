@@ -265,5 +265,46 @@ pub fn run_diff_gate_rules(
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::*;
+    use crate::types::EnvTemplates;
+
+    #[test]
+    fn a_rename_reads_the_old_package_json() {
+        let old = RepoPath::new(b"package.json".to_vec());
+        let new = RepoPath::new(b"moved.json".to_vec());
+        let entry = DiffEntry {
+            status: "R100".to_owned(),
+            path: old.clone(),
+            new_path: Some(new),
+        };
+        let verification = VerificationConfig {
+            tier1_commands: Vec::new(),
+            protected_paths: Vec::new(),
+            protected_existing_paths: Vec::new(),
+            protected_package_json_keys: vec!["bin".to_owned()],
+            sandbox_allow: Vec::new(),
+            format_commands: Vec::new(),
+        };
+        let setup = SetupConfig {
+            deps_cache_dir: PathBuf::from("deps"),
+            lockfiles: Vec::new(),
+            install_commands: Vec::new(),
+            cache_dirs: Vec::new(),
+            env: EnvTemplates::default(),
+        };
+        let reader = |side: Side, path: &RepoPath| -> Option<Vec<u8>> {
+            (side == Side::Base && path == &old).then(|| br#"{"bin":"tool"}"#.to_vec())
+        };
         let result =
             run_diff_gate_rules(&[entry], "base", "head", &verification, &setup, &[], reader);
+        assert_eq!(result.violations.len(), 1, "{:?}", result.violations);
+        let violation = &result.violations[0];
+        assert_eq!(violation.path, "package.json");
+        assert_eq!(violation.rule, "protected_package_json_key");
+        assert_eq!(violation.detail, "package.json key 'bin' changed");
+    }
+}

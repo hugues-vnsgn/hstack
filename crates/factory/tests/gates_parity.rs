@@ -519,7 +519,6 @@ fn tier1_summary() {
         "no real program has no exit code without timing out",
     )];
     let (report, _lock) =
-        support::run_area_with_skips("tier1_summary", &[], &[], &skips, &dispatch, &is_wait);
         support::run_area_with_skips("tier1_summary", &[], &[], &skips, &dispatch, &|_, _| None);
     eprintln!("{}", report.summary("tier1_summary"));
     report.assert_clean("tier1_summary");
