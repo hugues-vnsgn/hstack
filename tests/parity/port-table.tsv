@@ -23,27 +23,27 @@ test_base_check_runs.py	test_a_run_killed_in_the_second_base_check_resumes_with_
 test_base_check_runs.py	test_a_recorded_red_base_never_starts_a_fix_round	base check	scenario		red_base_found_in_a_later_round
 test_base_check_runs.py	test_events_of_an_older_hstack_count_as_a_full_check	base check	rust:engine::resume	events of an older version	
 test_base_check_runs.py	test_briefs_and_the_pr_draft_do_not_tell_of_the_base_check	base check	scenario		fix_round_after_red_tier1
-test_board.py	test_the_board_shows_a_live_run_with_its_latest_attempt	board	rust:board		
-test_board.py	test_the_board_and_the_detail_mark_a_same_vendor_run	board	rust:board		
-test_board.py	test_a_running_attempt_goes_stale_when_its_beat_ages_or_its_pid_dies	board	rust:board		
-test_board.py	test_a_run_has_no_next_command_while_its_repo_is_busy	board	rust:board		
-test_board.py	test_a_final_run_keeps_its_advice_while_its_repo_is_busy	board	rust:board		
-test_board.py	test_an_attempt_with_no_beat_yet_ages_from_its_start	board	rust:board		
-test_board.py	test_the_latest_attempt_wins_and_a_finished_one_has_no_liveness	board	rust:board		
-test_board.py	test_the_board_holds_only_the_runs_that_can_still_move	board	rust:board		
-test_board.py	test_run_detail_holds_what_status_prints	board	rust:board		
-test_board.py	test_the_last_activity_names_a_path_inside_the_clone	board	rust:board		
-test_board.py	test_no_secret_leaves_through_any_view	board	rust:board		
-test_board.py	test_events_can_be_followed_from_the_board_page_by_page	board	rust:board		
-test_board.py	test_a_pid_is_alive_until_its_process_ends	board	rust:board		
+test_board.py	test_the_board_shows_a_live_run_with_its_latest_attempt	board	rust:board		board::tests::the_board_shows_a_live_run_with_its_latest_attempt
+test_board.py	test_the_board_and_the_detail_mark_a_same_vendor_run	board	rust:board		board::tests::the_board_and_the_detail_mark_a_same_vendor_run
+test_board.py	test_a_running_attempt_goes_stale_when_its_beat_ages_or_its_pid_dies	board	rust:board		board::tests::a_running_attempt_goes_stale_when_its_beat_ages_or_its_pid_dies
+test_board.py	test_a_run_has_no_next_command_while_its_repo_is_busy	board	rust:board		board::tests::a_run_has_no_next_command_while_its_repo_is_busy
+test_board.py	test_a_final_run_keeps_its_advice_while_its_repo_is_busy	board	rust:board		board::tests::a_final_run_keeps_its_advice_while_its_repo_is_busy
+test_board.py	test_an_attempt_with_no_beat_yet_ages_from_its_start	board	rust:board		board::tests::an_attempt_with_no_beat_yet_ages_from_its_start
+test_board.py	test_the_latest_attempt_wins_and_a_finished_one_has_no_liveness	board	rust:board		board::tests::the_latest_attempt_wins_and_a_finished_one_has_no_liveness
+test_board.py	test_the_board_holds_only_the_runs_that_can_still_move	board	rust:board		board::tests::the_board_holds_only_the_runs_that_can_still_move
+test_board.py	test_run_detail_holds_what_status_prints	board	rust:board		board::tests::run_detail_holds_what_status_prints
+test_board.py	test_the_last_activity_names_a_path_inside_the_clone	board	rust:board		board::tests::the_last_activity_names_a_path_inside_the_clone
+test_board.py	test_no_secret_leaves_through_any_view	board	rust:board		board::tests::no_secret_leaves_through_any_view
+test_board.py	test_events_can_be_followed_from_the_board_page_by_page	board	rust:board		board::tests::events_can_be_followed_from_the_board_page_by_page
+test_board.py	test_a_pid_is_alive_until_its_process_ends	board	rust:board		board::tests::a_pid_is_alive_until_its_process_ends
 test_cli.py	test_run_status_publish_and_merge_through_the_cli	cli	scenario		verified_published_merged
 test_cli.py	test_status_reads_hstack_home_from_the_environment	cli	scenario		home_folders
 test_cli.py	test_the_command_that_upgrades_the_ledger_says_so_once_on_stderr	cli	scenario	needs a ledger of an older schema	old_ledger_version_3
 test_cli.py	test_a_blocked_run_exits_one_and_names_the_blocker	cli	scenario		builder_fails
-test_cli.py	test_status_shows_a_same_vendor_pass_as_advice	cli	rust:cli	the text for one stored run, with no worker needed	
-test_cli.py	test_status_names_the_true_next_step_for_each_stopped_state	cli	rust:cli	the text for one stored run, with no worker needed	
-test_cli.py	test_a_setup_failure_on_base_points_at_the_setup_command	cli	rust:cli	the text for one stored run, with no worker needed	
-test_cli.py	test_the_next_line_quotes_a_spec_path_with_spaces	cli	rust:cli	the text for one stored run, with no worker needed	
+test_cli.py	test_status_shows_a_same_vendor_pass_as_advice	cli	rust:cli	the text for one stored run, with no worker needed	cli::status::tests::status_shows_a_same_vendor_pass_as_advice
+test_cli.py	test_status_names_the_true_next_step_for_each_stopped_state	cli	rust:cli	the text for one stored run, with no worker needed	cli::status::tests::status_names_the_true_next_step_for_each_stopped_state
+test_cli.py	test_a_setup_failure_on_base_points_at_the_setup_command	cli	rust:cli	the text for one stored run, with no worker needed	cli::status::tests::a_setup_failure_on_base_points_at_the_setup_command
+test_cli.py	test_the_next_line_quotes_a_spec_path_with_spaces	cli	rust:cli	the text for one stored run, with no worker needed	cli::status::tests::the_next_line_quotes_a_spec_path_with_spaces
 test_cli.py	test_status_json_prints_the_board_or_one_run	cli	scenario		status_of_a_dead_run
 test_cli.py	test_status_never_tells_the_owner_to_resume_while_the_engine_works	cli	scenario		two_programs_want_one_repo
 test_cli.py	test_close_ends_a_run_that_can_still_move_and_takes_it_off_the_board	cli	scenario		each_state_closed_and_resumed
@@ -51,9 +51,9 @@ test_cli.py	test_close_sends_a_run_with_a_pending_action_to_resume	cli	scenario	
 test_cli.py	test_close_sends_a_run_with_an_open_pr_to_github	cli	scenario		merge_call_fails
 test_cli.py	test_close_refuses_a_run_that_already_ended	cli	scenario		each_state_closed_and_resumed
 test_cli.py	test_a_closed_run_can_no_longer_be_published	cli	scenario		resume_refused
-test_cli.py	test_status_text_drops_control_characters_and_secrets	cli	rust:cli		
-test_cli.py	test_watch_redraws_the_live_column_until_ctrl_c	cli	rust:cli	Ctrl-C on a real program is a scenario on macOS and Linux only	
-test_cli.py	test_ctrl_c_ends_a_real_watch_with_no_traceback	cli	rust:cli	Ctrl-C on a real program is a scenario on macOS and Linux only	
+test_cli.py	test_status_text_drops_control_characters_and_secrets	cli	rust:cli		cli::status::tests::status_text_drops_control_characters_and_secrets
+test_cli.py	test_watch_redraws_the_live_column_until_ctrl_c	cli	rust:cli	Ctrl-C on a real program is a scenario on macOS and Linux only	cli::status::tests::watch_redraws_the_live_column_until_ctrl_c
+test_cli.py	test_ctrl_c_ends_a_real_watch_with_no_traceback	cli	rust:cli	Ctrl-C on a real program is a scenario on macOS and Linux only	status_watch::ctrl_c_ends_a_real_watch_with_no_traceback
 test_cli.py	test_version_prints_the_package_version	cli	rust:cli	the wording may differ, see differences.md	
 test_cli.py	test_runtime_errors_exit_one_with_a_message	cli	rust:cli	exit codes count, the wording of usage errors does not	
 test_cli.py	test_invalid_arguments_exit_two	cli	rust:cli	exit codes count, the wording of usage errors does not	
@@ -576,18 +576,18 @@ test_login.py	test_a_review_with_an_ended_login_is_asked_again_after_the_renewal
 test_login.py	test_a_review_that_cannot_get_a_login_pauses_and_resume_needs_no_new_builder	login renewal	scenario	The scenario shows a renewal that fails. One that hangs needs a short time limit, so it is a unit test in drivers::claude.	login_lost
 test_login.py	test_a_worker_gets_one_renewal_per_start_of_the_run	login renewal	rust:engine::run		
 test_login.py	test_a_login_that_ends_twice_in_a_run_is_renewed_twice	login renewal	rust:engine::run		
-test_mcp.py	test_a_legacy_client_starts_with_initialize	mcp	rust:mcp		
-test_mcp.py	test_a_modern_client_starts_with_discover	mcp	rust:mcp		
-test_mcp.py	test_the_three_tools_say_that_they_only_read	mcp	rust:mcp		
-test_mcp.py	test_every_tool_answers_and_leaves_the_ledger_alone	mcp	rust:mcp		
+test_mcp.py	test_a_legacy_client_starts_with_initialize	mcp	rust:mcp		mcp::tests::a_legacy_client_starts_with_initialize
+test_mcp.py	test_a_modern_client_starts_with_discover	mcp	rust:mcp		mcp::tests::a_modern_client_starts_with_discover
+test_mcp.py	test_the_three_tools_say_that_they_only_read	mcp	rust:mcp		mcp::tests::the_three_tools_say_that_they_only_read
+test_mcp.py	test_every_tool_answers_and_leaves_the_ledger_alone	mcp	rust:mcp		mcp::tests::every_tool_answers_and_leaves_the_ledger_alone
 test_mcp.py	test_the_board_sees_an_engine_in_another_process	mcp	scenario	needs a second program that works	status_of_a_working_run, status_of_a_dead_run
 test_mcp.py	test_a_live_attempt_goes_stale_when_its_worker_dies	mcp	scenario	needs a second program that works	status_of_a_dead_run
 test_mcp.py	test_a_live_attempt_goes_stale_when_its_beat_ages	mcp	scenario	needs a second program that works	status_of_a_dead_run
-test_mcp.py	test_a_bad_message_gets_its_error_and_the_server_goes_on	mcp	rust:mcp		
-test_mcp.py	test_an_unknown_protocol_version_names_the_supported_ones	mcp	rust:mcp		
-test_mcp.py	test_notifications_get_no_reply	mcp	rust:mcp		
-test_mcp.py	test_a_ledger_error_is_a_tool_error_with_no_secret	mcp	rust:mcp		
-test_mcp.py	test_a_missing_home_is_an_empty_board_and_stays_missing	mcp	rust:mcp		
+test_mcp.py	test_a_bad_message_gets_its_error_and_the_server_goes_on	mcp	rust:mcp		mcp::tests::a_bad_message_gets_its_error_and_the_server_goes_on
+test_mcp.py	test_an_unknown_protocol_version_names_the_supported_ones	mcp	rust:mcp		mcp::tests::an_unknown_protocol_version_names_the_supported_ones
+test_mcp.py	test_notifications_get_no_reply	mcp	rust:mcp		mcp::tests::notifications_get_no_reply
+test_mcp.py	test_a_ledger_error_is_a_tool_error_with_no_secret	mcp	rust:mcp		mcp::tests::a_ledger_error_is_a_tool_error_with_no_secret
+test_mcp.py	test_a_missing_home_is_an_empty_board_and_stays_missing	mcp	rust:mcp		mcp::tests::a_missing_home_is_an_empty_board_and_stays_missing
 test_merge_checks.py	test_a_cancelled_check_stops_the_merge_until_it_ran_again	PR checks	scenario		merge_checks
 test_merge_checks.py	test_the_merge_waits_for_every_check	PR checks	scenario		merge_checks
 test_merge_checks.py	test_skipped_and_neutral_checks_pass	PR checks	scenario		merge_checks
