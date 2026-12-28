@@ -1,0 +1,129 @@
+{"id": "the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head", "ok": "sh step.sh build"}
+{"id": "the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head-2", "ok": "sh step.sh lint"}
+{"id": "the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head-3", "ok": "sh step.sh test"}
+{"id": "the-base-runs-the-commands-up-to-the-last-one-that-failed-on-the-head-4", "ok": "sh step.sh docs"}
+{"id": "a-command-counts-as-failed-only-if-its-flake-rerun-fails", "ok": "pytest -q tests"}
+{"id": "commands-are-shell-quoted-and-hide-their-secrets", "ok": "sh step.sh build 'two words' '$HOME'"}
+{"id": "commands-are-shell-quoted-and-hide-their-secrets-2", "ok": "sh step.sh lint '--token=[REDACTED]'"}
+{"id": "the-base-check-stops-after-the-last-command-that-failed-on-the-head", "ok": "sh step.sh format"}
+{"id": "the-base-check-stops-after-the-last-command-that-failed-on-the-head-2", "ok": "sh step.sh tests"}
+{"id": "a-test-that-needs-an-earlier-build-gets-it-on-the-base-too", "ok": "sh -c 'echo built > out.txt'"}
+{"id": "a-test-that-needs-an-earlier-build-gets-it-on-the-base-too-2", "ok": "sh -c 'test -f out.txt && ! grep -q bad-tests src/app.txt'"}
+{"id": "of-two-commands-with-the-same-recorded-form-the-later-one-counts", "ok": "sh step.sh lint '--token=[REDACTED]'"}
+{"id": "of-two-commands-with-the-same-recorded-form-the-later-one-counts-2", "ok": "sh step.sh lint '--token=[REDACTED]'"}
+{"id": "a-timeout-counts-as-failed-and-a-passed-flake-rerun-does-not", "ok": "pytest"}
+{"id": "a-timeout-counts-as-failed-and-a-passed-flake-rerun-does-not-2", "ok": "lint 'a b'"}
+{"id": "a-timeout-counts-as-failed-and-a-passed-flake-rerun-does-not-3", "ok": "slow"}
+{"id": "a-quoted-password-in-a-command-reaches-no-record-brief-or-draft", "ok": "sh -c 'export PASSWORD='\"'\"'[REDACTED]'\"'\"'; sh step.sh lint' lint --password [REDACTED]"}
+{"id": "a-command-that-the-config-gained-checks-the-whole-base-of-a-listed-spec", "ok": "sh step.sh late"}
+{"id": "run-status-publish-and-merge-through-the-cli", "ok": "sh check.sh"}
+{"id": "a-failing-formatter-leaves-the-change-to-tier1", "ok": "layout"}
+{"id": "a-failing-formatter-leaves-the-change-to-tier1-2", "ok": "layout --check"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest", "ok": "npm test -- 'a b' 'it'\"'\"'s' ''"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-2", "ok": "run token secret --token null"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-3", "ok": "run --token [REDACTED] 'x y'"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-4", "ok": "run --password [REDACTED] x"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-5", "ok": "run --api-key [REDACTED] x"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-6", "ok": "set API_TOKEN= [REDACTED] x"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-7", "ok": "h Authorization: Bearer [REDACTED]"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-8", "ok": "set token : [REDACTED] x"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-9", "ok": "run --password [REDACTED] [REDACTED] x"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-10", "ok": "ask 'a password:' [REDACTED] [REDACTED]"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-11", "ok": "env PASSWORD [REDACTED] x"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-12", "ok": "env [REDACTED] [REDACTED] x"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-13", "ok": "[REDACTED]"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-14", "ok": "echo '\ufffd' 'x y'"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-15", "ok": "run [REDACTED] x"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-16", "ok": "'grep '\"'\"'TOKEN='\"'\"' a file'"}
+{"id": "redact-command-hides-whole-secrets-and-keeps-the-rest-17", "ok": "sh -c 'PASSWORD=\"[REDACTED]\"; run'"}
+{"id": "cache-dirs-and-env-reach-the-base-and-head-tier1", "ok": "sh -c 'test \"$(cat \"$TOOL_HOME/marker\")\" = cached && echo x >\"$TOOL_HOME/used\" && sh check.sh'"}
+{"id": "run-tier1-happy-path", "ok": "sh -c 'echo typecheck'"}
+{"id": "run-tier1-happy-path-2", "ok": "sh -c 'echo ok > out.txt'"}
+{"id": "run-tier1-flake-rerun-recovers", "ok": "npm test"}
+{"id": "run-tier1-flake-rerun-recovers-2", "ok": "sh -c 'echo next'"}
+{"id": "run-tier1-flaky-test-does-not-hide-a-coverage-failure", "ok": "python3 -m pytest -q --cov=app --cov-fail-under=80 tests"}
+{"id": "run-tier1-fails-when-rerun-fails", "ok": "sh -c 'echo unused import; exit 1'"}
+{"id": "run-tier1-reports-every-red-command", "ok": "sh -c 'echo '\"'\"'Diff in src/lib.rs:3'\"'\"'; exit 1'"}
+{"id": "run-tier1-reports-every-red-command-2", "ok": "sh -c 'echo '\"'\"'error: unused variable'\"'\"' >&2; exit 101'"}
+{"id": "run-tier1-reports-every-red-command-3", "ok": "sh -c 'echo typecheck ok'"}
+{"id": "run-tier1-reports-every-red-command-4", "ok": "sh -c 'echo '\"'\"'test tests::adds ... FAILED'\"'\"'; exit 101'"}
+{"id": "run-tier1-long-stderr-does-not-hide-the-failing-test-on-stdout", "ok": "cargo test"}
+{"id": "run-tier1-report-is-bounded-whatever-the-commands-print", "ok": "sh -c 'cat failed.txt; cat failed.txt >&2; exit 1'"}
+{"id": "run-tier1-redacts-secrets-before-cutting-the-tail", "ok": "sh -c 's=$(printf '\"'\"'Zq9%.0s'\"'\"' $(seq 200)); printf '\"'\"'token=[REDACTED]'\"'\"' \"$s\"; printf '\"'\"'x%.0s'\"'\"' $(seq 1900); exit 1'"}
+{"id": "run-tier1-redacts-secrets-before-cutting-the-tail-2", "ok": "sh -c 's=$(printf '\"'\"'Zq9%.0s'\"'\"' $(seq 200)); printf '\"'\"'token=[REDACTED]'\"'\"' \"$s\" >&2; printf '\"'\"'x%.0s'\"'\"' $(seq 1900) >&2; exit 1'"}
+{"id": "run-tier1-redacts-secrets-before-cutting-the-tail-3", "ok": "sh -c 's=$(printf '\"'\"'Zq9%.0s'\"'\"' $(seq 200)); printf '\"'\"'token=[REDACTED]'\"'\"' \"$s\" | tee /dev/stderr; printf '\"'\"'x%.0s'\"'\"' $(seq 1900) | tee /dev/stderr; exit 1'"}
+{"id": "run-tier1-redacts-secrets-before-cutting-the-tail-4", "ok": "sh -c 's=$(printf '\"'\"'Zq9%.0s'\"'\"' $(seq 200)); printf '\"'\"'{\"api_key\": \"[REDACTED]\", \"n\": 1}'\"'\"' \"$s\"; exit 1'"}
+{"id": "run-tier1-redacts-secrets-before-cutting-the-tail-5", "ok": "sh -c 's=$(printf '\"'\"'Zq9%.0s'\"'\"' $(seq 200)); printf '\"'\"'password=[REDACTED]'\"'\"' \"$s\"; exit 1'"}
+{"id": "run-tier1-redacts-secrets-in-the-command-line", "ok": "sh -c 'exit 1' '--token=[REDACTED]'"}
+{"id": "run-tier1-never-reruns-non-test-commands", "ok": "npm run typecheck"}
+{"id": "run-tier1-never-reruns-non-test-commands-2", "ok": "npm run lint"}
+{"id": "run-tier1-never-reruns-non-test-commands-3", "ok": "tsc --noEmit"}
+{"id": "run-tier1-never-reruns-non-test-commands-4", "ok": "ruff check"}
+{"id": "run-tier1-never-reruns-non-test-commands-5", "ok": "mypy --strict"}
+{"id": "run-tier1-never-reruns-non-test-commands-6", "ok": "tsx scripts/build.ts"}
+{"id": "run-tier1-never-reruns-non-test-commands-7", "ok": "node scripts/check.mjs"}
+{"id": "run-tier1-never-reruns-non-test-commands-8", "ok": "sh -c 'echo '\"'\"'error TS2322 at file:///srv/rig/tier1/tests/flaky.test.ts:1:1'\"'\"'; echo '\"'\"'  test at tests/flaky.test.ts:1:1'\"'\"'; exit 2'"}
+{"id": "run-tier1-reruns-recognized-test-commands", "ok": "npm run test"}
+{"id": "run-tier1-reruns-recognized-test-commands-2", "ok": "npm run test:unit"}
+{"id": "run-tier1-reruns-recognized-test-commands-3", "ok": "tsx --test tests/"}
+{"id": "run-tier1-reruns-recognized-test-commands-4", "ok": "node --test"}
+{"id": "run-tier1-reruns-recognized-test-commands-5", "ok": "pytest -q"}
+{"id": "run-tier1-reruns-recognized-test-commands-6", "ok": "python3 -m pytest"}
+{"id": "run-tier1-kills-a-lingering-child-when-its-command-exits-0", "ok": "sh -c 'sleep 30 >/dev/null 2>&1 & echo $! > bg.pid'"}
+{"id": "run-tier1-allowed-failure-first-still-runs-later-commands", "ok": "sh -c 'echo lint failed >&2; exit 1'"}
+{"id": "run-tier1-allowed-failure-first-still-runs-later-commands-2", "ok": "sh -c 'echo later ok > later.txt'"}
+{"id": "run-tier1-allowed-command-passing-records-no-allowed-failure", "ok": "sh -c 'echo flake passed'"}
+{"id": "run-tier1-allowed-failure-still-fails-when-later-unlisted-command-fails", "ok": "sh -c 'echo allowed boom; exit 1'"}
+{"id": "run-tier1-allowed-failure-still-fails-when-later-unlisted-command-fails-2", "ok": "sh -c 'echo unlisted boom; exit 2'"}
+{"id": "run-tier1-allowed-failure-skips-flake-rerun-and-runs-next-command", "ok": "sh -c 'echo after > ran.txt'"}
+{"id": "run-tier1-allowed-failure-redacts-secrets-in-command-and-tail", "ok": "sh -c 'printf '\"'\"'%s %s'\"'\"' '\"'\"'[REDACTED]'\"'\"' '\"'\"'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz'\"'\"' >&2; exit 1' '--token=[REDACTED]'"}
+{"id": "run-tier1-uses-the-given-tmp-dir-and-env-templates", "ok": "sh -c 'cat \"$GRADLE_USER_HOME/marker\"; echo new > \"$GRADLE_USER_HOME/out\"'"}
+{"id": "run-tier1-reruns-the-gradle-command-when-a-test-class-failed", "ok": "./gradlew --offline :core:testDebugUnitTest :app:assembleDebug"}
+{"id": "run-tier1-reruns-the-gradle-command-when-a-test-class-failed-2", "ok": "./gradlew test"}
+{"id": "run-tier1-reruns-the-gradle-command-when-a-test-class-failed-3", "ok": "./gradlew --fail-fast :core:testDebugUnitTest"}
+{"id": "run-tier1-reruns-the-gradle-command-when-a-test-class-failed-4", "ok": "./gradlew :core:testDebugUnitTest --tests com.example.cargo.ShipmentRepositoryTest"}
+{"id": "run-tier1-reruns-gradle-when-every-failed-task-is-a-test-task", "ok": "./gradlew --continue :core:testDebugUnitTest :feature:labels:test"}
+{"id": "run-tier1-refuses-unsafe-gradle-reruns", "ok": "./gradlew --continue :core:testDebugUnitTest :app:compileDebugKotlin"}
+{"id": "run-tier1-refuses-unsafe-gradle-reruns-2", "ok": "./gradlew :core:testDebugUnitTest"}
+{"id": "one-fix-round-sees-every-red-command-and-can-repair-them-all", "ok": "sh lint.sh"}
+{"id": "unknown-allowed-failing-base-command-fails-closed-before-workers", "ok": "sh nonexistent.sh"}
+{"id": "unknown-allowed-failing-base-command-fails-closed-before-workers-2", "ok": "sh check.sh '--token=[REDACTED]' --password [REDACTED]"}
+{"id": "edge-quoting", "ok": ""}
+{"id": "edge-quoting-2", "ok": "''"}
+{"id": "edge-quoting-3", "ok": "'a b'"}
+{"id": "edge-quoting-4", "ok": "'it'\"'\"'s'"}
+{"id": "edge-quoting-5", "ok": "a 'b c' 'd'\"'\"'e'"}
+{"id": "edge-quoting-6", "ok": "'\"'"}
+{"id": "edge-quoting-7", "ok": "'\\'"}
+{"id": "edge-quoting-8", "ok": "'a\nb'"}
+{"id": "edge-quoting-9", "ok": "'$HOME'"}
+{"id": "edge-quoting-10", "ok": "'~'"}
+{"id": "edge-quoting-11", "ok": "'\u00e9'"}
+{"id": "edge-quoting-12", "ok": "a=b"}
+{"id": "edge-quoting-13", "ok": "'--x=a b'"}
+{"id": "edge-quoting-14", "ok": "'*'"}
+{"id": "edge-quoting-15", "ok": "'a;b'"}
+{"id": "edge-quoting-16", "ok": "@%+=:,./-_"}
+{"id": "edge-quoting-17", "ok": "'\ufffd'"}
+{"id": "edge-quoting-18", "ok": "'a\ufffdb'"}
+{"id": "edge-flag-and-value", "ok": "curl --token [REDACTED]"}
+{"id": "edge-flag-and-value-2", "ok": "curl --token [REDACTED]"}
+{"id": "edge-flag-and-value-3", "ok": "curl '--token=[REDACTED] def'"}
+{"id": "edge-flag-and-value-4", "ok": "curl --token ''"}
+{"id": "edge-flag-and-value-5", "ok": "curl --token"}
+{"id": "edge-flag-and-value-6", "ok": "x --password [REDACTED]"}
+{"id": "edge-flag-and-value-7", "ok": "x --api-key [REDACTED]"}
+{"id": "edge-flag-and-value-8", "ok": "env 'GH_TOKEN=[REDACTED] def' x"}
+{"id": "edge-flag-and-value-9", "ok": "env GH_TOKEN= [REDACTED]"}
+{"id": "edge-flag-and-value-10", "ok": "sh -c 'echo token=[REDACTED]; run'"}
+{"id": "edge-flag-and-value-11", "ok": "x [REDACTED]"}
+{"id": "edge-flag-and-value-12", "ok": "x --token [REDACTED]"}
+{"id": "edge-flag-and-value-13", "ok": "x 'https://a:b c@h'"}
+{"id": "edge-flag-and-value-14", "ok": "x Bearer [REDACTED]"}
+{"id": "edge-flag-and-value-15", "ok": "x -H 'Authorization: Bearer [REDACTED]'"}
+{"id": "edge-flag-and-value-16", "ok": "x token = [REDACTED]"}
+{"id": "edge-flag-and-value-17", "ok": "x --token [REDACTED] [REDACTED]"}
+{"id": "edge-odd-characters", "ok": "[REDACTED]"}
+{"id": "edge-odd-characters-2", "ok": "[REDACTED]"}
+{"id": "edge-odd-characters-3", "ok": "'x\ufffd'"}
+{"id": "edge-odd-characters-4", "ok": "[REDACTED]"}

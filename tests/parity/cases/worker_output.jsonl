@@ -1,0 +1,10 @@
+{"id": "a-byte-in-an-old-encoding-keeps-the-rest-of-a-workers-output", "call": "worker_output", "with": {"stdout": {"$bytes": "Y2Fm6SBvawo="}, "stderr": {"$bytes": "/wo="}}}
+{"id": "plain", "call": "worker_output", "with": {"stdout": "a\n", "stderr": "b\n"}}
+{"id": "nothing", "call": "worker_output", "with": {"stdout": "", "stderr": ""}}
+{"id": "nul", "call": "worker_output", "with": {"stdout": "a\u0000b", "stderr": ""}}
+{"id": "cut-character", "call": "worker_output", "with": {"stdout": {"$bytes": "YfCfjg=="}, "stderr": ""}}
+{"id": "bad-runs", "call": "worker_output", "with": {"stdout": {"$bytes": "4iihIPAojCggwK8g7aC9IPSQgIAg/v8g4oI="}, "stderr": ""}}
+{"id": "crlf-stays", "call": "worker_output", "with": {"stdout": "a\r\nb\rc\n", "stderr": ""}}
+{"id": "bom", "call": "worker_output", "with": {"stdout": "\ufeffa", "stderr": ""}}
+{"id": "wide", "call": "worker_output", "with": {"stdout": "\u6587\ud83c\udf89", "stderr": ""}}
+{"id": "long", "call": "worker_output", "with": {"stdout": {"$repeat": ["line\n", 60000]}, "stderr": ""}}
