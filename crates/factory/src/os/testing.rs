@@ -10,13 +10,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 pub(crate) use rustix::process::Signal;
-
-/// A folder that a check can write to only if its repo allows it.
-pub(crate) const SHARED_TMP: &str = "/private/tmp";
 use rustix::process::{Pid, kill_process, kill_process_group, test_kill_process_group};
 use serde_json::Value;
 
 use crate::os::unix::group_id;
+
+/// A folder that a check can write to only if its repo allows it.
+pub(crate) const SHARED_TMP: &str = "/private/tmp";
 
 /// A call of Python with the `factory` package of 0.3.1, which is the reference of this crate.
 ///
