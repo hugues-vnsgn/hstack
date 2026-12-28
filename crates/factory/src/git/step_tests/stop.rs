@@ -181,7 +181,7 @@ fn a_stop_signal_leaves_nothing_behind() {
 }
 
 #[test]
-fn a_step_that_fails_leaves_nothing_in_the_temporary_folder() {
+fn a_step_leaves_nothing_in_the_temporary_folder() {
     let Prepared { world, base, saved } = prepare();
     let mirror = Mirror::at(&world.home, &world.repo);
     let path = world.clone_path();
@@ -189,7 +189,11 @@ fn a_step_that_fails_leaves_nothing_in_the_temporary_folder() {
     let scratch = world.scratch();
     // The first one keeps the folder of the run, so that a name left in it shows.
     let kept = scratch.temp_folder("kept-").unwrap();
-    let of_run = kept.path().parent().unwrap();
+    let is_clean = || names_in(kept.path().parent().unwrap()).len() == 1;
+    let checkout = world.root.join("formatted");
+    let allowed = paths(&["src/app.ts"]);
+    let save = || clone.save_edits(&base, "half", &scratch);
+    let tidy = || mirror.commit_formatted(&checkout, &base, &allowed, "style", &scratch);
     for command in [
         "read-tree",
         "write-tree",
@@ -198,19 +202,20 @@ fn a_step_that_fails_leaves_nothing_in_the_temporary_folder() {
         "update-index",
     ] {
         world.fake_git(&format!("case \" $* \" in *' {command} '*) exit 3;; esac"));
-        clone.save_edits(&base, "half", &scratch).unwrap_err();
-        let allowed = paths(&["src/app.ts"]);
-        let checkout = world.root.join("formatted");
-        let tidy = mirror.commit_formatted(&checkout, &base, &allowed, "style", &scratch);
-        tidy.unwrap_err();
-        assert_eq!(names_in(of_run).len(), 1, "{command}");
+        save().unwrap_err();
+        tidy().unwrap_err();
+        assert!(is_clean(), "{command}");
     }
     world.fake_git("case \" $* \" in *' read-tree --reset '*) exit 3;; esac");
     clone.restore_edits(&base, &saved, &scratch).unwrap_err();
-    assert_eq!(names_in(of_run).len(), 1);
+    assert!(is_clean());
     world.fake_git("");
     clone.restore_edits(&base, &saved, &scratch).unwrap();
-    assert_eq!(names_in(of_run).len(), 1);
+    assert!(is_clean());
+    save().unwrap().unwrap();
+    assert!(is_clean());
+    tidy().unwrap().commit.unwrap();
+    assert!(is_clean());
 }
 
 #[test]

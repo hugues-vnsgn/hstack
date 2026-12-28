@@ -581,6 +581,48 @@ fn every_kind_of_file_gives_the_commits_of_0_3_1() {
     );
 }
 
+/// Not every disk takes such a name, macOS refuses it. So this puts it into a commit without a file.
+#[test]
+fn a_name_that_is_no_text_reads_as_in_0_3_1() {
+    let mut pair = Pair::new();
+    let (mirror, before) = pair
+        .step(FETCH, |world, _| world.try_fetch("main"))
+        .unwrap();
+    pair.step("globals().update(before=base)", |_, _| Ok(()))
+        .unwrap();
+    pair.both(|world| {
+        let add = "alias.odd=!printf '100644 blob %s\\tsrc/\\377\\303\\251.txt\\n' \
+                   $(git hash-object -w VERSION) | git update-index --index-info";
+        git(&world.upstream(), &["-c", add, "odd"]);
+        git(&world.upstream(), &["commit", "-q", "-m", "an odd name"]);
+        world.publish_upstream();
+    });
+    let (_, base) = pair
+        .step(FETCH, |world, _| world.try_fetch("main"))
+        .unwrap();
+    let changed = "changed_files(mirror, before, base, **tc)";
+    let ours = |_: &World, _: &Scratch| mirror.changed_files(&before, &base);
+    let changed = pair.step(changed, ours).unwrap();
+    assert_eq!(changed[0].path.as_bytes(), b"src/\xff\xc3\xa9.txt");
+    let diff = "diff_commits(mirror, before, base, **tc)";
+    pair.step(diff, |_, _| mirror.diff(&before, &base)).unwrap();
+
+    let path = pair.ours.clone_path();
+    let clone = clone_of(&mirror, &path);
+    let create = "create_worker_clone(mirror, base, clone, BRANCH, **tc) and None";
+    if pair.step(create, |_, _| clone.create(&base)).is_err() {
+        assert!(!path.exists());
+        return;
+    }
+    pair.both(|world| {
+        fs::remove_dir_all(world.clone_path().join("src")).unwrap();
+    });
+    let save = "globals().update(saved=save_worker_edits(clone, mirror, base, 'x', **tc)) or saved";
+    let ours = |_: &World, scratch: &Scratch| clone.save_edits(&base, "x", scratch);
+    let saved = pair.step(save, ours).unwrap().unwrap();
+    pair.same_commit("saved", &saved);
+}
+
 #[test]
 fn a_formatter_gives_the_commit_of_0_3_1() {
     let mut pair = Pair::new();
