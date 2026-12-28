@@ -12,6 +12,10 @@ mod call;
 mod clone;
 mod deps;
 mod mirror;
+#[cfg(test)]
+mod testing;
+#[cfg(test)]
+mod tests;
 
 use std::fs;
 use std::path::{Path, PathBuf};
