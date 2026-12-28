@@ -559,13 +559,14 @@ with run_scratch(home, 'run-1'), recorded_folder(home, 'hstack-holdout-') as hid
     /// Kills a process that works on a run. Gives the folders that it left, and its group.
     fn kill_at_work(home: &Home, mut worker: Child) -> (Vec<PathBuf>, EndsGroup) {
         let child = number_in(&home.at("child"));
+        let command = home.at("runs/run-1/command.child");
+        assert!(soon(|| command.exists()), "the command is not on record");
         worker.kill().unwrap();
         worker.wait().unwrap();
         let folders: Vec<PathBuf> = serde_json::from_value(home.on_record()).unwrap();
         assert_eq!(folders.len(), 2);
         assert!(folders.iter().all(|folder| folder.is_dir()));
-        let command = fs::read(home.at("runs/run-1/command.child")).unwrap();
-        let command: Value = serde_json::from_slice(&command).unwrap();
+        let command: Value = serde_json::from_slice(&fs::read(command).unwrap()).unwrap();
         let group = EndsGroup(command["pid"].as_u64().unwrap().try_into().unwrap());
         assert_ne!(child, group.0);
         assert!(group_runs(group.0));

@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::os::unix::process::ExitStatusExt;
 use std::process::Command as StdCommand;
 
@@ -13,6 +13,9 @@ use crate::os::testing::{
 use crate::types::Ended::{Exited, TimedOut};
 
 const LONG: Duration = Duration::from_secs(60);
+/// A time limit that a script reaches only after it has said and started everything, also on a busy
+/// computer.
+const SHORT: Duration = Duration::from_secs(4);
 
 fn env() -> Env {
     Env::from([("PATH".to_owned(), "/usr/bin:/bin".into())])
@@ -169,14 +172,14 @@ fn nothing_of_a_program_outlives_its_time_limit() {
         let (child, record) = (folder.at("child"), folder.at("record"));
         let script = format!("echo said; {WITH_CHILD}; wait");
         let mut command = shell(&env, &script, &[&child]).until(until);
-        command.timeout = Duration::from_secs(1);
+        command.timeout = SHORT;
         let command = command.record(ChildRecord {
             path: &record,
             name: "sh",
         });
         let done = run(&command).unwrap();
         assert_eq!((done.end, &done.stdout[..]), (TimedOut, &b"said\n"[..]));
-        assert!(done.duration >= Duration::from_secs(1));
+        assert!(done.duration >= SHORT);
         assert!(done.duration < Duration::from_secs(20));
         assert!(dies(number_in(&child)));
         assert!(!record.exists());
@@ -189,7 +192,7 @@ fn open_output_of_a_background_child_counts_only_with_output_ends() {
     let (env, folder) = (env(), Folder::new());
     let child = folder.at("child");
     let mut command = shell(&env, WITH_CHILD, &[&child]).until(Until::OutputEnds);
-    command.timeout = Duration::from_secs(1);
+    command.timeout = SHORT;
     assert_eq!(run(&command).unwrap().end, TimedOut);
     assert!(dies(number_in(&child)));
     assert_eq!(run(&command.until(Until::Exit)).unwrap().end, Exited(0));
@@ -212,7 +215,7 @@ fn a_child_in_a_session_of_its_own_goes_on() {
 
     fs::remove_file(&child).unwrap();
     let mut command = shell(&env, &script, &[&child]).until(Until::OutputEnds);
-    command.timeout = Duration::from_secs(1);
+    command.timeout = SHORT;
     let done = run(&command).unwrap();
     let escaped = number_in(&child);
     let _ends = EndsGroup(escaped);
@@ -367,13 +370,15 @@ fn the_first_beat_comes_at_the_start() {
 }
 
 thread_local! {
-    static STOPS_AT: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// The signal comes once this file has a whole line.
+    static STOPS_WITH: RefCell<PathBuf> = RefCell::default();
 }
 
 const STOPS: Pulse = Pulse {
     heartbeat: HEARTBEAT,
     stop: || {
-        let is_time = STOPS_AT.get().is_some_and(|at| at <= Instant::now());
+        let is_time =
+            STOPS_WITH.with_borrow(|file| fs::read(file).is_ok_and(|text| text.ends_with(b"\n")));
         is_time.then_some(StopSignal::Hangup)
     },
 };
@@ -389,7 +394,7 @@ fn a_stop_ends_the_program_and_its_children() {
             path: &record,
             name: "sh",
         });
-        STOPS_AT.set(Some(Instant::now() + Duration::from_secs(1)));
+        STOPS_WITH.set(child.clone());
         let stopped = run_with(&command, None, &STOPS).unwrap_err();
         assert_eq!(
             Stopped::cause_of(&stopped),
@@ -397,11 +402,13 @@ fn a_stop_ends_the_program_and_its_children() {
         );
         assert!(dies(number_in(&child)));
         assert!(!record.exists());
-        fs::remove_file(&child).unwrap();
 
         // Nothing starts after a stop.
+        fs::write(&child, "\n").unwrap();
         assert!(run_with(&command, None, &STOPS).is_err());
-        assert!(!child.exists());
+        thread::sleep(Duration::from_millis(100));
+        assert_eq!(fs::read(&child).unwrap(), b"\n");
+        fs::remove_file(&child).unwrap();
     }
 }
 
@@ -494,8 +501,9 @@ struct Killed {
 
 impl Killed {
     fn after(mut hstack: std::process::Child, folder: Folder) -> Self {
-        let child = folder.at("child");
-        assert!(soon(|| child.exists()), "the script did not start");
+        for name in ["child", "record"] {
+            assert!(soon(|| folder.at(name).exists()), "there is no {name}");
+        }
         hstack.kill().unwrap();
         let ended = hstack.wait().unwrap();
         assert_eq!(ended.signal(), Some(9));
