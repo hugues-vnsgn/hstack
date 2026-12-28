@@ -365,6 +365,19 @@ mod tests {
             &["publish", "r1"],
             &["publish", "r1", "--sha", "0123"],
             &["publish", "../r1", "--sha", SHA],
+            &["resume"],
+            &["resume", "../r1"],
+            &["resume", "r1", "r2"],
+            &["override-verifier", "r1", "--sha", SHA],
+            &["override-verifier", "r1", "--reason", "read it"],
+            &["override-verifier", "r1", "--sha", "0123", "--reason", "ok"],
+            &["override-verifier", "r1", "--sha", SHA, "--reason", " "],
+            &["override-verifier", "r1", "--sha", SHA, "--reason", "a\nb"],
+            &["merge", "r1"],
+            &["merge", "r1", "--sha", "0123"],
+            &["merge", "../r1", "--sha", SHA],
+            &["auto-merge", "r1"],
+            &["init-repo", "example"],
             &["doctor", "--repo", "Example"],
             &["close", "r1", "--reason", " "],
             &["close", "r1", "--reason", "a\nb"],
@@ -375,7 +388,40 @@ mod tests {
         ] {
             assert_eq!(parse(line).err(), Some(2), "{line:?}");
         }
-        assert_eq!(parse(&["--help"]).err(), Some(0));
-        assert_eq!(parse(&["--version"]).err(), Some(0));
+    }
+
+    #[test]
+    fn the_help_names_the_commands_of_0_3_1_and_the_version_is_that_of_the_program() {
+        let said = |word| {
+            let shown = Args::try_parse_from(["hstack", word]).unwrap_err();
+            assert_eq!(shown.exit_code(), 0);
+            shown.to_string()
+        };
+        let help = said("--help");
+        let (_, commands) = help.split_once("Commands:\n").unwrap();
+        let named: Vec<_> = commands
+            .lines()
+            .map_while(|line| line.split_whitespace().next())
+            .collect();
+        assert_eq!(
+            named,
+            [
+                "run",
+                "status",
+                "publish",
+                "doctor",
+                "resume",
+                "override-verifier",
+                "merge",
+                "close",
+                "ingest",
+                "mcp",
+                "check-holdout",
+                // clap adds this one.
+                "help",
+            ]
+        );
+        let version = format!("hstack {}\n", env!("CARGO_PKG_VERSION"));
+        assert_eq!(said("--version"), version);
     }
 }
