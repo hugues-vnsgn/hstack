@@ -6,7 +6,7 @@ hStack's skills started as a copy of [pstack](https://github.com/cursor/plugins/
 
 ## Check for updates
 
-Do this when the owner says "check pstack", and before each skills release.
+Do this when the owner says "check pstack", and before each release.
 
 1. Get pstack, and list what is new since the commit above:
 

@@ -30,7 +30,7 @@ The hook changes no file and adds no step to a run.
 
 ## Install
 
-Install a release from GitHub. Replace `<version>` with its number, such as `0.10.0`. On 2026-12-28, `agy` on macOS installed 0.10.0 from its tag URL.
+Install a release from GitHub. Replace `<version>` with its number, such as `0.11.0`. On 2026-12-28, `agy` on macOS installed 0.10.0 from its tag URL.
 
 ```sh
 agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v<version>/plugin
@@ -61,7 +61,7 @@ On 2026-12-10, `agy` 1.5.27 on Windows validated this folder. It also loaded a r
 
 ## More
 
-- The [repository README](https://github.com/hugues-vnsgn/hstack#readme) covers every host, setup and the mobile adapter.
+- The [repository README](https://github.com/hugues-vnsgn/hstack#readme) covers every host, setup and the mobile adapter. It also says how to [install the factory](https://github.com/hugues-vnsgn/hstack#install-the-factory), the `hstack` program that the Factory run playbook needs.
 - The [host evidence](https://github.com/hugues-vnsgn/hstack/blob/main/docs/HOST-EVIDENCE.md) lists what hStack has observed in Antigravity and on each other host, and what it has not.
 
 hStack is released under the MIT license.

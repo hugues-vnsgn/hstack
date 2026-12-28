@@ -1,29 +1,64 @@
-# hStack AI Software Factory (`0.3.1`)
+# hStack AI Software Factory (`0.11.0`)
 
-The hStack AI Software Factory (`factory/`) is a stdlib-only Python Control Plane that turns a Markdown work item spec into a verified, human-approved pull request and squash merge. The hStack skills ship from `plugin/` in the same repository, on their own release line. [Get hStack](../README.md#get-hstack) installs both.
+The hStack AI Software Factory is a Rust program, `hstack`, that turns a Markdown work item spec into a verified, human-approved pull request and squash merge. Its source is in `crates/factory/`. The hStack skills ship from `plugin/` in the same repository and in the same release. [Get hStack](../README.md#get-hstack) installs both.
+
+Up to 0.3.1 the factory was a Python program. The Rust program has the same commands and flags, and reads the same home folder, repo configs and ledger. [Allowed differences](../tests/parity/differences.md) lists the 25 places where it does something else.
+
+**Which program was observed.** This guide marks what somebody saw happen with **Observed**. Unless such a note names 0.11.0, it is about the Python program, 0.3.1 or older. With 0.11.0:
+
+- **Observed.** On 2026-12-28 on macOS with claude 2.1.358, `agy` 1.6.4 and `gh` 2.106.0, two runs in a private test repository were published and merged. `claude` built one and `agy` reviewed it. The other one had the roles the other way round and a hidden test set. In the first run, a `claude` login had run out, and hStack renewed it. `hstack merge` refused a commit without a check, one with a pending check and one with a red check. The program was a build from before the release.
+- **Observed.** On 2026-12-29, with the program that the release workflow built in a trial run at GitHub, and the same workers. `kill -9` stopped hStack once while `claude` was building and once while `agy` was reviewing. Each worker lived on until `hstack resume` stopped it and started a new attempt, and both runs reached `VERIFIED`. Two runs stopped in `BLOCKED_BASELINE` because the tests of the base were really red. A run with `allowed_failing_base_commands` repaired the base and was merged. An earlier run of the same item ended in `ABORTED` when `hstack resume` found its pull request closed.
+- **Unobserved.** A fix round with real workers, a real usage limit, a repo with Gradle, Cargo or PostgreSQL, and `hstack override-verifier`. Tests with stand-ins for the workers and for `gh` cover most of this.
 
 ## Requirements
 
-- Python 3.13 or newer and `uv`.
-- macOS with `/usr/bin/sandbox-exec` for Tier-1 execution and every worker CLI. Linux runs only static checks and unit tests. There `hstack doctor` skips the `sandbox_exec` check and shows it as passed, but no worker can start. On macOS the check fails when `sandbox-exec` is absent.
+- A Mac with Apple silicon for the ready program. It is built for macOS 11 or newer. Live runs were on macOS 27 only. The 104 whole-run tests also pass on macOS 15 and 26 at GitHub, with stand-ins for the workers. On an Intel Mac you can try to [build it from source](#build-from-source), which is unobserved.
+- `/usr/bin/sandbox-exec`, which macOS brings. Tier 1 and every worker CLI run in it. On Linux the program builds and its tests pass, but no worker can start, and `hstack doctor` fails the check of the sandbox. There is no program for Windows.
 - Authenticated `agy` CLI, `claude` CLI, or both. Each one can run the builder and the Tier-3 verifier.
-- Authenticated `gh` CLI, version 2.50.0 or later, for the target GitHub forge account. `hstack merge` refuses with an older one.
+- Authenticated `gh` CLI, version 2.50.0 or later, for the target GitHub forge account. `hstack merge` refuses with an older one. `hstack doctor` does not check the version.
 
 ## Install
 
-Install from a local checkout into an isolated virtual environment outside the repository:
+Download the program as [Install the factory](../README.md#install-the-factory) says. It is one file and needs no Python and no `uv`.
+
+### Update from 0.3.1
+
+The Python program and the new one have the same name, and `uv` puts its copy in `~/.local/bin` too. So remove the old one first. If you remove it later, `uv` deletes the new program.
+
+1. Let active runs finish or stop. `hstack status --watch` shows them. A run that waits in `VERIFIED` or `PR_OPENED` can stay.
+2. Close every `hstack status --watch`, and every chat that uses `hstack mcp`.
+3. Remove the Python program:
+
+   ```bash
+   uv tool uninstall hstack-factory
+   ```
+
+4. [Install the new program](../README.md#install-the-factory).
+5. Run `hstack --version`, `hstack doctor` and `hstack status`. The last one must list the same runs as before.
+
+Everything in `~/.hstack` stays as it is. The ledger keeps version 4, and the repo configs, specs and holdout sets need no change. If your ledger comes from 0.2.0 or older, `hstack status` upgrades it, as [Way back after an upgrade](#isolation-and-safety-properties) says.
+
+**To go back to 0.3.1,** do steps 1 and 2 again. Then remove the new program and install the old one. It reads what the new one wrote.
 
 ```bash
-export UV_PROJECT_ENVIRONMENT="${XDG_CACHE_HOME:-$HOME/.cache}/hstack-factory-venv"
-uv sync --locked --no-dev
-uv run --locked --no-dev hstack --help
+rm ~/.local/bin/hstack
+uv tool install "git+https://github.com/hugues-vnsgn/hstack@factory-v0.3.1"
 ```
 
-Or install the `hstack` command globally as a `uv` tool from a local checkout:
+- **Do not try a program on a copy of a home with a live run.** The copy names the same processes. In a test, `hstack close` in a copy stopped the worker of the original.
+- **Observed.** On 2026-12-28 on macOS, in a scratch folder: removing 0.3.1, unpacking the new program, and going back to 0.3.1 from a source folder. On copies of real ledgers, the new program and 0.3.1 gave the same answers to 920 commands on 60 runs.
+
+### Build from source
+
+You need Rust 1.100 or newer and a C compiler, such as the one in Xcode's command line tools. Build in a checkout of the release:
 
 ```bash
-uv tool install .
+git clone --depth 1 --branch v0.11.0 https://github.com/hugues-vnsgn/hstack.git
+cd hstack
+cargo build --release --locked --package hstack-factory
 ```
+
+The program is `target/release/hstack`. Copy it to a folder on your `PATH`. Do not use `cargo install --git`. It skips the settings in `.cargo/config.toml`, so the program could use an untested version of PCRE2, the library that finds secrets in a text.
 
 ## Configure a repository
 
@@ -218,8 +253,8 @@ allowed_failing_base_commands: [npm run typecheck]
 Fix the type errors that make `npm run typecheck` fail on `main`.
 ```
 
-- Write each entry as a shell-style command string. The Control Plane splits it with POSIX quoting (`shlex.split`), and the result must equal one `verification.tier1_commands` argv list in `<repo_id>.toml` exactly. `npm run typecheck` matches `["npm", "run", "typecheck"]`.
-- If an entry matches no configured Tier 1 command, `hstack run` and `hstack resume` fail closed. They raise `EngineError` with the entry's name before any worker starts.
+- Write each entry as a shell-style command string. The Control Plane splits it with POSIX quoting, and the result must equal one `verification.tier1_commands` argv list in `<repo_id>.toml` exactly. `npm run typecheck` matches `["npm", "run", "typecheck"]`.
+- If an entry matches no configured Tier 1 command, `hstack run` and `hstack resume` fail closed. They stop with an error that has the entry's name, before any worker starts.
 - On `base_sha`, a listed command may pass or fail. A listed failure gets no flake rerun and does not stop the baseline, so every later command still runs. Every unlisted command must still pass.
 - When a listed command fails on `base_sha`, the `baseline_tier1` gate event records it under `allowed_failures` with its redacted output tail. The builder brief and the verifier brief name the command and show that tail under `## Red base checks`. The PR draft `## Verification` section names the red base commands and states that every Tier 1 command passed on the head.
 - With nothing listed, the briefs and the PR draft carry no base section, and the run records a `baseline_tier1` gate event only when a red head made it check the base.
@@ -457,7 +492,7 @@ Each process that works on a run makes its temporary folders below one `hst-*` f
 `kill -9` ends a process before it can do that. So the run writes the path of each folder to `runs/<run_id>/temporary-folders.json` before it makes the folder. The next `hstack resume`, `publish`, `override-verifier`, `merge` or `close` that accepts the run removes exactly the folders named there, even if `$TMPDIR` has changed since. It never searches by name, so it does not touch the folder of another run. If a folder cannot be removed within 10 seconds, the command prints a warning, keeps the path in the file and goes on. Before that, it stops the worker, install or test that ran at the kill with its whole process group, even if the first process of the group has ended. In that last case it can recognize the group only by a process that started before the kill or up to 12 seconds after the last sign of life of the run. If every process left in the group is younger, for example a server that a build script started a minute after the kill, the command leaves the group alone and prints a warning with its number. `hstack check-holdout` has no run, so it keeps its file in `runs/.check-holdout-<repo_id>/`, and the next `hstack check-holdout` of that repo cleans up after a killed one.
 
 - **Limit.** A process that left its process group with `setsid` is not stopped. After `kill -9`, the `claude` of a login renewal and an `agy usage` check can live until they end by themselves, because no file names them. A folder that a killed engine left before this change is in no file, so remove it by hand.
-- **Unobserved.** A cleanup after a kill in a live run with real workers and a real build. Tests kill the engine during `[setup]`, Tier 1, the hidden tests, the review, `gh pr create` and `gh pr view`, with stubs for the workers, the sandbox and `gh`.
+- **Unobserved.** A cleanup after a kill during `[setup]`, Tier 1, the hidden tests or a call of `gh` in a live run. A kill during a real build and a real review was [observed with 0.11.0](#hstack-ai-software-factory-0110). Tests kill the engine during `[setup]`, Tier 1, the hidden tests, the review, `gh pr create` and `gh pr view`, with stubs for the workers, the sandbox and `gh`.
 
 ## Factory Board
 
@@ -489,30 +524,30 @@ If a run is in `INTAKE`, `BASELINE_CHECKING`, `EXECUTING`, `DIFF_GATE`, `TIER1_C
 
 ## Isolation and safety properties
 
-- **Control Plane SQLite ledger.** `~/.hstack/ledger.db` uses three `STRICT` tables (`runs`, `attempts`, `events`), `WAL` mode, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `user_version = 4` (`SCHEMA_VERSION = 4`), `0o600` atomic file creation via `mkstemp` plus `os.link`, and `UNIQUE INDEX idx_one_verdict_per_sha`. Existing version 1, 2 and 3 ledgers migrate atomically to version 4 on open, after validating the old schema and checking foreign keys. Version 4 adds `runs.allow_same_vendor_verifier`, which is 0 for every migrated run. The migration is one-way, and an older `hstack` refuses a version 4 ledger.
+- **Control Plane SQLite ledger.** `~/.hstack/ledger.db` uses three `STRICT` tables (`runs`, `attempts`, `events`), `WAL` mode, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `user_version = 4` (`SCHEMA_VERSION = 4`), atomic file creation with mode `0o600`, and `UNIQUE INDEX idx_one_verdict_per_sha`. Existing version 1, 2 and 3 ledgers migrate atomically to version 4 on open, after validating the old schema and checking foreign keys. Version 4 adds `runs.allow_same_vendor_verifier`, which is 0 for every migrated run. The migration is one-way, and an older `hstack` refuses a version 4 ledger.
 - **Way back after an upgrade.** Before the migration changes anything, it copies the old ledger to `ledger.db.v<old version>-backup` in the same folder, with mode `0o600`. If the copy fails, the upgrade does not start. The command that upgraded prints both versions and the path of the copy once on stderr. An existing copy is never overwritten. If it holds a different state, the new copy gets the next free name, such as `ledger.db.v3-backup-2`. To go back to the older `hstack`:
   1. Stop every `hstack` process, including `hstack mcp` and `hstack status --watch`.
   2. Move `ledger.db` out of the folder, together with `ledger.db-wal` and `ledger.db-shm` if they exist.
   3. Copy the backup to `ledger.db`. It does not hold anything recorded after the upgrade.
   4. Take the settings that the older `hstack` does not know out of `~/.hstack/repos/*.toml`. It refuses a config with an unknown key.
   5. If the older `hstack` is `0.2.0`, move each `reference.patch`, `reference-2.patch` and so on out of the sets in `~/.hstack/holdouts/`. It refuses a set that holds one.
-- **Per-repo locking.** Mutating commands hold `~/.hstack/locks/<repo_id>.lock` (`0o600`, `fcntl.flock(LOCK_EX | LOCK_NB)`, `O_NOFOLLOW | O_CLOEXEC`) and fail fast with `RepoLockedError` on contention.
-- **Cross-vendor separation.** `DriversConfig`, SQLite `CHECK` constraints, and insert/update triggers enforce `builder_vendor != verifier_vendor`, except on a run whose repo sets `allow_same_vendor_verifier = true`, and matching per-role driver/vendor pairs (`claude` runs `anthropic`; `agy` runs `anthropic` or `google`).
-- **Builder isolation.** `AgyBuilderDriver` invokes `agy -p ... --mode accept-edits --settings '{"permissions":{"deny":["command(*)"]}}' --disable-slash-commands --output-format stream-json` so shell commands are hard-denied and returned as tool errors rather than aborting the turn. `ClaudeBuilderDriver` restricts tools to `Read,Edit,Write,Glob,Grep` with `--setting-sources project --strict-mcp-config --mcp-config '{"mcpServers":{}}'`. Builders never commit or push. The sandbox of every worker refuses three things: a write to a `.git` folder or file anywhere, a move of the clone, and a copy of a whole folder in one system call, for which macOS does not check what is inside. hStack runs Git in the clone afterwards, outside the sandbox, and a filter or hook that a worker brought there would run with it. A rename that changes only the case of a name still passes, and does no harm. A resume or a retry deletes the clone and makes a new one, so hStack uses nothing that an earlier worker left in its `.git`. Observed on 2026-12-25 on macOS, with claude 2.1.357 and `agy` 1.6.4: with these rules, live builders edited and created files as usual and live verifiers gave a verdict. Each builder's own tools also refused a write to `.git/config`, before the sandbox had to.
-- **Verifier isolation.** `AgyVerifierDriver` runs in `--mode plan` inside a fresh empty temporary directory (`cwd`) with `--output-format stream-json --json-schema <verdict.schema.json>`. It fails closed if any `init` event omits `plan`, injects extra slash commands, or reports denials. `ClaudeVerifierDriver` runs with `--tools Read,Glob,Grep --restricted --strict-mcp-config --disable-slash-commands --json-schema <schema>` in a checkout of the head commit with no `.git`. `--restricted` keeps the checkout's own `CLAUDE.md` and settings out of the review. Its sandbox profile grants no write to the checkout. No structured verdict, a schema mismatch, a denied call that ended the turn, a timeout, a `PASS` with a blocking finding or a `PASS` with an [unchecked rule](#a-rule-the-verifier-could-not-check) about secrets, permissions, money or personal data gives no verdict. For both drivers, the Control Plane compares the review folder before and after, and a change gives no verdict.
+- **Per-repo locking.** Mutating commands hold `~/.hstack/locks/<repo_id>.lock` (`0o600`, a `flock` that never waits, `O_NOFOLLOW | O_CLOEXEC`) and stop at once if another command holds it.
+- **Cross-vendor separation.** The repo config, SQLite `CHECK` constraints, and insert/update triggers enforce `builder_vendor != verifier_vendor`, except on a run whose repo sets `allow_same_vendor_verifier = true`, and matching per-role driver/vendor pairs (`claude` runs `anthropic`; `agy` runs `anthropic` or `google`).
+- **Builder isolation.** The `agy` builder is started as `agy -p ... --mode accept-edits --settings '{"permissions":{"deny":["command(*)"]}}' --disable-slash-commands --output-format stream-json` so shell commands are hard-denied and returned as tool errors rather than aborting the turn. The `claude` builder has only the tools `Read,Edit,Write,Glob,Grep` and runs with `--setting-sources project --strict-mcp-config --mcp-config '{"mcpServers":{}}'`. Builders never commit or push. The sandbox of every worker refuses three things: a write to a `.git` folder or file anywhere, a move of the clone, and a copy of a whole folder in one system call, for which macOS does not check what is inside. hStack runs Git in the clone afterwards, outside the sandbox, and a filter or hook that a worker brought there would run with it. A rename that changes only the case of a name still passes, and does no harm. A resume or a retry deletes the clone and makes a new one, so hStack uses nothing that an earlier worker left in its `.git`. Observed on 2026-12-25 on macOS, with claude 2.1.357 and `agy` 1.6.4: with these rules, live builders edited and created files as usual and live verifiers gave a verdict. Each builder's own tools also refused a write to `.git/config`, before the sandbox had to.
+- **Verifier isolation.** The `agy` verifier runs in `--mode plan` inside a fresh empty temporary directory (`cwd`) with `--output-format stream-json --json-schema <verdict.schema.json>`. It fails closed if any `init` event omits `plan`, injects extra slash commands, or reports denials. The `claude` verifier runs with `--tools Read,Glob,Grep --restricted --strict-mcp-config --disable-slash-commands --json-schema <schema>` in a checkout of the head commit with no `.git`. `--restricted` keeps the checkout's own `CLAUDE.md` and settings out of the review. Its sandbox profile grants no write to the checkout. No structured verdict, a schema mismatch, a denied call that ended the turn, a timeout, a `PASS` with a blocking finding or a `PASS` with an [unchecked rule](#a-rule-the-verifier-could-not-check) about secrets, permissions, money or personal data gives no verdict. For both drivers, the Control Plane compares the review folder before and after, and a change gives no verdict.
 - **Tier-1 sandboxing.** Tier-1 checks run in a depth-1 checkout under macOS `sandbox-exec` with default-deny filesystem and network rules except explicitly configured `sandbox_allow` entries. When a Tier 1, holdout or setup command exits, for any reason, the Control Plane kills its whole process group, so a plain background child cannot outlive the command. A child that leaves the group with `setsid`, as a daemon does, can.
 - **Forge token isolation.** Git and `gh` subprocesses receive `GH_TOKEN` per subprocess from `gh auth token --user <forge_account>` with `GH_CONFIG_DIR` and `XDG_CONFIG_HOME` stripped. `hstack run` accepts only an `origin` of `https://github.com/<owner>/<repo>` or `git@github.com:<owner>/<repo>`, and fetches the base branch from `https://github.com/<owner>/<repo>.git` with that token, so a private repo needs no SSH key or other git credentials. A run with any other origin, or whose token cannot be read, stops before the fetch. The credential helper answers only for `https://github.com`, so a redirect or a non-GitHub remote never receives the token, and git runs with `HOME=/dev/null`, so it never reads `~/.netrc`. Secrets are redacted before truncation in logs, errors, and events.
 
 ## Worker isolation
 
-Every worker CLI the Control Plane starts (the `agy` and `claude` builders, the `agy` and `claude` verifiers and the `agy usage` quota check each attempt makes) runs as `sandbox-exec -f <attempt_dir>/worker.sb -- <argv>`. There is no opt-out. `factory/sandbox.py` renders the profile per attempt from the workspace (`cwd`), the attempt `tmp/` and the worker `HOME`, plus the resolved CLI binary. `hstack doctor` runs its own `agy usage` check unsandboxed; it starts no worker and passes no brief. The [login renewal](#renew-the-claude-login) also runs unsandboxed, without a brief or tools, in an empty folder that no worker can write.
+Every worker CLI the Control Plane starts (the `agy` and `claude` builders, the `agy` and `claude` verifiers and the `agy usage` quota check each attempt makes) runs as `sandbox-exec -f <attempt_dir>/worker.sb -- <argv>`. There is no opt-out. `crates/factory/src/os/macos.rs` renders the profile per attempt from the workspace (`cwd`), the attempt `tmp/` and the worker `HOME`, plus the resolved CLI binary. `hstack doctor` runs its own `agy usage` check unsandboxed; it starts no worker and passes no brief. The [login renewal](#renew-the-claude-login) also runs unsandboxed, without a brief or tools, in an empty folder that no worker can write.
 
 - The profile is default-deny. It allows read and write of the workspace and `<attempt_dir>/tmp/`, read of system and Homebrew paths and the CLI's own binary, exec of that binary only, outbound TCP 443 and DNS. A `claude` profile also allows reads, and no writes, of the folders in [`read_only_dirs`](#let-workers-read-the-source-of-dependencies). Ancestor directories get metadata reads only.
-- `agy` runs with `HOME=<attempt_dir>/home`, which the Control Plane creates at `0700`, folders included, and seeds with only a `0600` copy of `~/.gemini/antigravity-cli/antigravity-oauth-token` at that same path under it, plus `AGY_CLI_DISABLE_AUTO_UPDATE=true`. Its real `~/.gemini` holds earlier transcripts, so it never enters the sandbox. When the copy changes, still parses as a JSON object and the owner's token has not moved on, the Control Plane writes it back atomically at `0600`. Either way it then removes the whole attempt home, copy included, without following any symlink the worker planted. If `kill -9` ended the Control Plane first, `hstack resume` and `hstack close` remove that home and write nothing back. A missing token is a `DriverError` before any spawn. Loopback bind and inbound are allowed for its in-process server. Outbound loopback is denied, because it would reach the owner's unsandboxed Antigravity IDE language server.
+- `agy` runs with `HOME=<attempt_dir>/home`, which the Control Plane creates at `0700`, folders included, and seeds with only a `0600` copy of `~/.gemini/antigravity-cli/antigravity-oauth-token` at that same path under it, plus `AGY_CLI_DISABLE_AUTO_UPDATE=true`. Its real `~/.gemini` holds earlier transcripts, so it never enters the sandbox. When the copy changes, still parses as a JSON object and the owner's token has not moved on, the Control Plane writes it back atomically at `0600`. Either way it then removes the whole attempt home, copy included, without following any symlink the worker planted. If `kill -9` ended the Control Plane first, `hstack resume` and `hstack close` remove that home and write nothing back. Without a token the attempt fails before any worker starts. Loopback bind and inbound are allowed for its in-process server. Outbound loopback is denied, because it would reach the owner's unsandboxed Antigravity IDE language server.
 - `claude` keeps the owner `HOME` and gets `CLAUDE_CODE_TMPDIR=<attempt_dir>/tmp`. From that home it may read `~/Library/Keychains`, `~/.claude.json` and `~/.CFUserTextEncoding`, read and write the two lock files `~/.claude/.oauth_refresh.lock` and `~/.claude/.storage-write.lock`, and stat `~/.claude` itself. It also reads the system keychain paths and runs `/usr/bin/security`. No other path under `~/.claude` is allowed, so `~/.claude/projects` stays denied, as do `~/.gemini` and `/tmp/claude-<uid>`.
 - The `agy` verifier can read its `verdict.schema.json` and `brief.md` and nothing else in its attempt directory.
 
-Observed on 2026-12-20 (macOS, agy 1.6.1, claude 2.1.348) with the rendered profiles, through the real driver entry points: an `agy` builder edited its workspace and an `agy` verifier returned a verdict, each with `agy usage` sandboxed in its fresh attempt home; a `claude` builder edited its workspace; each worker was told to read a holdout file outside its workspace, the marker reached no output, and the kernel logged the denials. One `agy` run refreshed its token inside the sandbox and the driver wrote it back; later runs used it. Inside the sandbox `claude` cannot save `~/.claude.json` or take its version lock under `~/.local/state/claude/locks`; neither changed a result. `tests/test_sandbox_live.py` proves the rendered `agy` profile against a stub CLI and checks that both rendered profiles compile under the real `sandbox-exec`.
+Observed on 2026-12-20 (macOS, agy 1.6.1, claude 2.1.348) with the rendered profiles, through the real driver entry points: an `agy` builder edited its workspace and an `agy` verifier returned a verdict, each with `agy usage` sandboxed in its fresh attempt home; a `claude` builder edited its workspace; each worker was told to read a holdout file outside its workspace, the marker reached no output, and the kernel logged the denials. One `agy` run refreshed its token inside the sandbox and the driver wrote it back; later runs used it. Inside the sandbox `claude` cannot save `~/.claude.json` or take its version lock under `~/.local/state/claude/locks`; neither changed a result. The tests in `crates/factory/src/os/macos/live_tests.rs` try attacks on the profiles with a stub CLI under the real `sandbox-exec`.
 
 In the full Gradle run on 2026-12-21, the sandbox denied the `claude` builder reads under `~/.claude`, `~/.config` and `~/.docker`, reads of `~/.gitconfig`, and writes under `~/.claude`. It also denied the builder's credential saves at startup. These were `/usr/bin/security` writes to the login keychain and writes of temp files for `~/.claude/.credentials.json`. The profile grants no write to either store. The builder still finished its edit, and the run reached `VERIFIED`.
 
@@ -535,22 +570,29 @@ Workers never get `CLAUDE_CONFIG_DIR`. In a shell that sets it, a plain `claude`
 
 ## Releasing
 
-One repository publishes two release lines. Maintainers trigger `.github/workflows/release.yml` manually on `main` with two inputs. `line` is `skills` or `factory`, and `version` is the version to release. `scripts/release_check.py` checks the chosen line before the workflow tags anything.
+The skills and the factory have one version and one release, `v<version>`. A maintainer starts `.github/workflows/release.yml` by hand on `main`, with the version as its only input. It has three jobs:
 
-- **`line: skills`** releases `plugin/` under tag prefix `v`. It checks that the six version fields in the five plugin and marketplace manifests equal `version`, that `docs/RELEASE-<version>.md` exists and is non-empty, and that tag `v<version>` does not exist on `origin`. It pushes the annotated tag `v<version>` and publishes the release with `--latest=false`, so the factory release keeps GitHub's latest label.
-- **`line: factory`** releases `factory/` under tag prefix `factory-v`. It checks that `pyproject.toml` matches `version`, accepting the PEP 440 equivalent for `alpha`, `beta`, and `rc` prereleases such as `0.1.0-beta.2`. It also checks that `docs/RELEASE-factory-<version>.md` exists and is non-empty, and that tag `factory-v<version>` does not exist on `origin`. It pushes the annotated tag `factory-v<version>` and publishes the release.
+1. `check` runs `scripts/release_check.py`. The version fields of `Cargo.toml` and of the plugin and marketplace manifests must equal the version, `docs/RELEASE-<version>.md` must not be empty, and `origin` must not have the tag yet.
+2. `program` builds `hstack` on a Mac with Apple silicon. It checks what `hstack --version` prints, that macOS 11 is the oldest system it is built for, and that it needs no library from outside macOS. Then it runs all 104 scenarios against that program, and packs it with its license, the licenses of the libraries inside it, and a checksum.
+3. `release` pushes the annotated tag and publishes the release with both files, as GitHub's latest. If it fails after it pushed the tag, choose **Re-run failed jobs** on GitHub. A new run stops in `check`, because the tag exists.
 
-Observed on 2026-12-28: the `skills` line released `v0.10.0`. Observed on 2026-12-25: the `factory` line released `factory-v0.3.1`.
+On any other branch, only `check` and `program` run, so you can try a release and publish nothing.
+
+Observed on 2026-12-28: the workflow before this one released `v0.10.0`, for the skills alone. The Python program had its last release, `factory-v0.3.1`, on 2026-12-25.
 
 ## Known limits
 
-- Tier-1 and worker sandboxing require macOS `sandbox-exec`. Off macOS every worker spawn fails closed with `could not start`. Linux is tested for Control Plane logic, SQLite, git, and `gh` integration, not sandboxing.
+- Tier-1 and worker sandboxing require macOS `sandbox-exec`. On Linux no worker starts. Linux is tested for Control Plane logic, SQLite, git, and `gh` integration, not sandboxing.
 - `hstack resume` was observed live on an open PR on 2026-12-20, where it checked the PR against GitHub and left the run in `PR_OPENED`, and `hstack merge` then merged it. On 2026-12-22 it was observed on a run whose engine was killed during `EXECUTING`, where it started a new builder attempt. On 2026-12-25 it was observed on a run in `BLOCKED_BUILDER_QUOTA`, where a stand-in had reported the usage limit, and the run [reached `VERIFIED`](#unfinished-edits-of-a-stopped-builder). Its other paths are covered by tests but unobserved live. A PR merged or closed outside the factory moves the run from `PR_OPENED` to `MERGED` or `ABORTED`. A PR whose head moved blocks the run in `BLOCKED_PR_DRIFTED`. Resume also reconciles a push, PR create or merge that a crash cut off, and resumes a quota-blocked, verifier-unavailable or crashed run. `hstack override-verifier`, the owner's command, is unobserved live.
-- Live `hstack merge` on a pull request with no check runs and no commit statuses is unobserved. A pull request whose only checks were commit statuses was observed on 2026-12-21, as the Gradle section describes.
+- `hstack merge` refused a pull request with no check runs and no commit statuses. Observed on 2026-12-28 with 0.11.0. A pull request whose only checks were commit statuses was observed on 2026-12-21, as the Gradle section describes.
 - Live `hstack merge` on a pull request with a cancelled, skipped or neutral check is unobserved. Tests cover these with a stub for `gh`. On 2026-12-25, `gh` 2.106.0 reported a cancelled check as `cancel` and a neutral one as `skipping` on public pull requests of other projects.
 - Beyond `jev-ios-bridge`, runs have reached `VERIFIED` on a private web repo with a red base and on a private Kotlin Multiplatform and Android repo.
+- `hstack merge` does not look at the base branch of the pull request again. If somebody changes the base on GitHub, the commit lands in a branch that it was never checked against. Compare the base on GitHub with the `base` line of `hstack status <run_id>` before you merge.
+- `hstack merge` does not know merge queues. On a repository with one, `gh pr merge` may only put the pull request into the queue, and the run would still say `MERGED`. This is read from the help of `gh` and has not been run. Merge such a pull request on GitHub, then run `hstack resume <run_id>`.
+- If the answer to `gh pr create` gets lost, hStack looks for a pull request with the same branch name and the same commit. It does not check that the request comes from your repository and not from a fork. After a `hstack resume` that finished a publish, open the `pr` link and check where the request comes from.
+- A run looks up the number of its pull request in the repository that `origin` names at that moment. If you change `origin`, `hstack merge` can merge a request with the same number and the same commit in the other repository. With another commit, the run ends in `BLOCKED_PR_DRIFTED` for good. Finish the open pull requests before you change `origin`.
 - `auto_merge` (L5) is held until 20 clean L4 merges, per ADR-0001.
 - No `anti_ouroboros` toggle ships, per ADR-0007, and a repo config that sets the key is refused.
-- The hStack skills ship from `plugin/` on the skills release line. Guides that a run hands to a builder or verifier are deferred, and no builder or verifier brief copies skill text.
+- Guides that a run hands to a builder or verifier are deferred, and no builder or verifier brief copies skill text.
 - Additional drivers are held by owner ruling until a run needs one.
 - Plain `hstack status` and `hstack status <run_id>` do not show liveness. An attempt shown as `running` there can belong to a worker that already exited. The [Factory Board](#factory-board) shows which.

@@ -692,6 +692,44 @@ impl World {
         }
     }
 
+    /// A held worker writes its marker before hStack may have committed the attempt's first beat.
+    /// Wait until the running attempt has its pid and heartbeat in the ledger.
+    pub fn wait_for_beat(&self, held: &Held, started: &mut Started) -> Result<()> {
+        let deadline = Instant::now() + PATIENCE;
+        let query = "SELECT COUNT(*) AS found FROM attempts \
+            WHERE status = 'running' AND pid IS NOT NULL AND heartbeat_at IS NOT NULL";
+        loop {
+            let rows = self.query(&self.ledger(), query)?;
+            if rows[0]["found"].as_u64().unwrap_or(0) > 0 {
+                return Ok(());
+            }
+            if let Some(status) = started.child.try_wait()? {
+                bail!(
+                    "hstack {:?} ended with {status} before the beat of worker {}",
+                    started.args,
+                    held.pid
+                );
+            }
+            ensure!(
+                Instant::now() < deadline,
+                "no beat of worker {} in {:?}",
+                held.pid,
+                started.args
+            );
+            sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// Start a command, wait for the worker's first beat, and kill it when a step waits in it.
+    pub fn kill_in_step_after_beat(&mut self, args: &[&str]) -> Result<Held> {
+        let mut started = self.start(args)?;
+        let held = self.wait_held(&mut started)?;
+        self.wait_for_beat(&held, &mut started)?;
+        started.kill()?;
+        self.finish(started)?;
+        Ok(held)
+    }
+
     /// Start a command, and kill it when a step waits in it. Give the process of that step.
     pub fn kill_in_step(&mut self, args: &[&str]) -> Result<Held> {
         let mut started = self.start(args)?;
