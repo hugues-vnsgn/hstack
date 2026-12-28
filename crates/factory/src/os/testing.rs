@@ -2,7 +2,47 @@
 
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::OnceLock;
+
+use serde_json::Value;
+
+/// A call of Python with the `factory` package of 0.3.1, which is the reference of this crate.
+///
+/// `script` finds the further arguments in `sys.argv[1:]`.
+pub(crate) fn python(script: &str) -> Command {
+    static PROGRAM: OnceLock<PathBuf> = OnceLock::new();
+    let program = PROGRAM.get_or_init(|| {
+        let own = std::env::current_exe().expect("a test has a program");
+        // An environment of its own, because `check-all.sh` keeps the tools for Python in another.
+        let environment = own.ancestors().nth(3).expect("cargo has a target folder");
+        let done = Command::new("uv")
+            .args(["run", "--locked", "--no-dev", "python", "-c"])
+            .arg("import factory, sys; print(sys.executable)")
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .env("UV_PROJECT_ENVIRONMENT", environment.join("python-0.3.1"))
+            .output()
+            .expect("uv starts");
+        let complaint = String::from_utf8_lossy(&done.stderr);
+        assert!(done.status.success(), "{complaint}");
+        String::from_utf8_lossy(&done.stdout).trim().into()
+    });
+    let mut command = Command::new(program);
+    command.args(["-B", "-c", script]);
+    command
+}
+
+/// What a script for [`python`] prints as JSON when it gets `given` as JSON.
+pub(crate) fn ask_python(script: &str, given: &Value) -> Value {
+    let done = python(script)
+        .arg(given.to_string())
+        .output()
+        .expect("Python starts");
+    let complaint = String::from_utf8_lossy(&done.stderr);
+    assert!(done.status.success(), "{complaint}");
+    serde_json::from_slice(&done.stdout).expect("the script prints JSON")
+}
 
 /// Makes a link with the name `link` that leads to `target`, which need not exist.
 pub(crate) fn make_link(target: &Path, link: &Path) {
