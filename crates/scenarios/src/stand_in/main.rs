@@ -32,7 +32,7 @@ fn act(program: &str, args: &[String]) -> Result<u8> {
         "agy" => worker::agy(args),
         "gh" => forge::gh(&rig_root(program)?, args),
         "git" => forge::git(&rig_root(program)?, args),
-        "widget" => repo_tool::widget(&rig_root(program)?, args),
+        "widget" => repo_tool::widget(&rig_root(program)?, program, args),
         "npm" => repo_tool::npm(args),
         other => bail!("no part to play as {other}"),
     }

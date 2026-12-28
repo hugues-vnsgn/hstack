@@ -4,7 +4,7 @@
       "args": ["status","--json"],
       "exit": 0,
       "stderr": "",
-      "stdout": {"events_cursor":26,"generated_at":"<time>","runs":[]}
+      "stdout": {"events_cursor":30,"generated_at":"<time>","runs":[]}
     },
     "each": [
       {
@@ -345,6 +345,72 @@
         "token": "forge"
       },
       {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["pr","view","42","--repo=acme/widgets","--json=number,url,state,headRefOid"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["pr","checks","42","--repo=acme/widgets","--json=name,bucket"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["pr","merge","42","--repo=acme/widgets","--squash","--match-head-commit=<commit-2>"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["pr","view","42","--repo=acme/widgets","--json=number,url,state,headRefOid"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["pr","view","42","--repo=acme/widgets","--json=number,url,state,headRefOid"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": ["pr","view","42","--repo=acme/widgets","--json=number,url,state,headRefOid"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["pr","checks","42","--repo=acme/widgets","--json=name,bucket"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
         "args": ["pr","merge","42","--repo=acme/widgets","--squash","--match-head-commit=<commit-2>"],
         "config_folders": [false,false],
         "program": "gh",
@@ -547,8 +613,16 @@
           "to_state": "PR_OPENED"
         },
         {
-          "detail": {"action":"pr_checks","error":"gh pr checks: 1 of 2 checks did not pass: 'test' (fail)"},
+          "detail": {"action":"pr_checks","error":"gh pr checks: 1 of 2 checks did not pass: 'test' (cancel)"},
           "event_id": 15,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_failed",
+          "to_state": null
+        },
+        {
+          "detail": {"action":"pr_checks","error":"gh pr checks: 1 of 2 checks did not pass: 'test' (fail)"},
+          "event_id": 16,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_failed",
@@ -559,7 +633,7 @@
             "action": "pr_checks",
             "error": "gh pr checks: 1 of 1 checks did not pass: 'test' (pending)"
           },
-          "event_id": 16,
+          "event_id": 17,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_failed",
@@ -570,7 +644,7 @@
             "action": "pr_checks",
             "error": "gh pr checks: 3 of 3 checks did not pass: 'test' (cancel), 'lint' (fail), 'build' (pending)"
           },
-          "event_id": 17,
+          "event_id": 18,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_failed",
@@ -578,7 +652,7 @@
         },
         {
           "detail": {"action":"pr_checks","error":"gh pr checks returned an empty list of checks"},
-          "event_id": 18,
+          "event_id": 19,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_failed",
@@ -589,14 +663,6 @@
             "action": "pr_checks",
             "error": "gh pr checks returned unknown bucket 'unheard-of' for check 'test'"
           },
-          "event_id": 19,
-          "from_state": null,
-          "head_sha": "<commit-2>",
-          "kind": "safe_output_failed",
-          "to_state": null
-        },
-        {
-          "detail": {"action":"pr_checks","error":"gh pr checks returned no text bucket for check 'test'"},
           "event_id": 20,
           "from_state": null,
           "head_sha": "<commit-2>",
@@ -604,7 +670,7 @@
           "to_state": null
         },
         {
-          "detail": {"action":"pr_checks","error":"gh pr checks returned non-array JSON"},
+          "detail": {"action":"pr_checks","error":"gh pr checks returned no text bucket for check 'test'"},
           "event_id": 21,
           "from_state": null,
           "head_sha": "<commit-2>",
@@ -612,7 +678,7 @@
           "to_state": null
         },
         {
-          "detail": {"action":"pr_checks","error":"gh pr checks failed with exit 1: no checks reported"},
+          "detail": {"action":"pr_checks","error":"gh pr checks returned non-array JSON"},
           "event_id": 22,
           "from_state": null,
           "head_sha": "<commit-2>",
@@ -620,7 +686,7 @@
           "to_state": null
         },
         {
-          "detail": {"action":"pr_checks","error":"gh pr checks returned malformed JSON: ci"},
+          "detail": {"action":"pr_checks","error":"gh pr checks failed with exit 1: no checks reported"},
           "event_id": 23,
           "from_state": null,
           "head_sha": "<commit-2>",
@@ -628,8 +694,45 @@
           "to_state": null
         },
         {
-          "detail": {"action":"pr_merge","pr_number":42,"pr_url":"https://github.com/acme/widgets/pull/42"},
+          "detail": {"action":"pr_checks","error":"gh pr checks returned malformed JSON: ci"},
           "event_id": 24,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_failed",
+          "to_state": null
+        },
+        {
+          "detail": {"action":"pr_merge","pr_number":42,"pr_url":"https://github.com/acme/widgets/pull/42"},
+          "event_id": 25,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_intent",
+          "to_state": null
+        },
+        {
+          "detail": {"action":"pr_merge","error":"gh pr merge failed with exit 1: HTTP 502"},
+          "event_id": 26,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_failed",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "action": "pr_merge",
+            "pr_number": 42,
+            "pr_state": "OPEN",
+            "reason": "PR is still open after interrupted merge"
+          },
+          "event_id": 27,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "safe_output_failed",
+          "to_state": null
+        },
+        {
+          "detail": {"action":"pr_merge","pr_number":42,"pr_url":"https://github.com/acme/widgets/pull/42"},
+          "event_id": 28,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -642,7 +745,7 @@
             "pr_number": 42,
             "pr_url": "https://github.com/acme/widgets/pull/42"
           },
-          "event_id": 25,
+          "event_id": 29,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -650,7 +753,7 @@
         },
         {
           "detail": {},
-          "event_id": 26,
+          "event_id": 30,
           "from_state": "PR_OPENED",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -920,6 +1023,18 @@
     {
       "args": ["merge","<run-1>","--sha","<commit-2>"],
       "exit": 1,
+      "stderr": "hstack: run <run-1> has no passing Tier-3 verdict or human override for <commit-2>",
+      "stdout": ""
+    },
+    {
+      "args": ["merge","<run-1>","--sha","<commit-2>"],
+      "exit": 1,
+      "stderr": "hstack: gh pr checks: 1 of 2 checks did not pass: 'test' (cancel)",
+      "stdout": ""
+    },
+    {
+      "args": ["merge","<run-1>","--sha","<commit-2>"],
+      "exit": 1,
       "stderr": "hstack: gh pr checks: 1 of 2 checks did not pass: 'test' (fail)",
       "stdout": ""
     },
@@ -971,6 +1086,33 @@
       "stderr": "hstack: gh pr checks returned malformed JSON: ci",
       "stdout": ""
     },
+    {
+      "args": ["merge","<run-1>","--sha","<commit-2>"],
+      "exit": 1,
+      "stderr": "hstack: gh pr merge failed with exit 1: HTTP 502",
+      "stdout": ""
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       PR_OPENED",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "pr          https://github.com/acme/widgets/pull/42",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "next        hstack merge <run-1> --sha <commit-2>"
+      ]
+    },
+    {"args":["merge","<run-1>","--sha","<commit-2>"],"exit":"signal 9","stderr":"","stdout":""},
     {
       "args": ["merge","<run-1>","--sha","<commit-2>"],
       "exit": 0,

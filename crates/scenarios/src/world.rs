@@ -280,6 +280,14 @@ impl World {
         Ok(path.to_string_lossy().into_owned())
     }
 
+    /// Write a script that the system can start.
+    pub fn write_program(&self, path: &str, text: &str) -> Result<String> {
+        let path = self.write_file(path, text)?;
+        #[cfg(unix)]
+        fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755))?;
+        Ok(path)
+    }
+
     /// Say what each `claude` attempt does, such as `{"builder-1": {"exit": 1}}`.
     pub fn claude(&self, attempts: Value) -> Result<()> {
         self.set_claude(&json!({"attempts": attempts}))
@@ -353,10 +361,24 @@ impl World {
     }
 
     pub fn start(&self, args: &[&str]) -> Result<Started> {
-        self.start_with(args, &[])
+        self.start_command(self.command(args, &[])?)
+    }
+
+    /// Start a program that ignores a hangup. `nohup` becomes the program and keeps its number.
+    #[cfg(unix)]
+    pub fn start_under_nohup(&self, args: &[&str]) -> Result<Started> {
+        let hstack = self.program.hstack.to_string_lossy();
+        let args: Vec<&str> = std::iter::once(&*hstack)
+            .chain(args.iter().copied())
+            .collect();
+        self.start_command(self.command_of("/usr/bin/nohup".as_ref(), &args, &[])?)
     }
 
     fn command(&self, args: &[&str], env: &[(&str, &OsStr)]) -> Result<Command> {
+        self.command_of(&self.program.hstack, args, env)
+    }
+
+    fn command_of(&self, program: &Path, args: &[&str], env: &[(&str, &OsStr)]) -> Result<Command> {
         let root = &self.root;
         let path = std::env::join_paths([
             self.toolchain(),
@@ -365,7 +387,7 @@ impl World {
             "/usr/sbin".into(),
             "/sbin".into(),
         ])?;
-        let mut command = Command::new(&self.program.hstack);
+        let mut command = Command::new(program);
         command
             .args(args)
             .current_dir(root)
@@ -390,9 +412,8 @@ impl World {
         Ok(command)
     }
 
-    fn start_with(&self, args: &[&str], env: &[(&str, &OsStr)]) -> Result<Started> {
-        let mut child = self
-            .command(args, env)?
+    fn start_command(&self, mut command: Command) -> Result<Started> {
+        let mut child = command
             .spawn()
             .with_context(|| format!("cannot start {}", self.program.hstack.display()))?;
         fs::write(
@@ -403,7 +424,10 @@ impl World {
         )?;
         let stdout = drain(child.stdout.take());
         let stderr = drain(child.stderr.take());
-        let args = args.iter().map(ToString::to_string).collect();
+        let args = command
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
         Ok(Started {
             args,
             child,
@@ -426,7 +450,7 @@ impl World {
 
     /// Run a command with more environment variables.
     pub fn hstack_with(&mut self, args: &[&str], env: &[(&str, &OsStr)]) -> Result<Done> {
-        let started = self.start_with(args, env)?;
+        let started = self.start_command(self.command(args, env)?)?;
         self.finish(started)
     }
 
@@ -538,6 +562,53 @@ impl World {
         Ok(after)
     }
 
+    /// Bring the ledger to what a kill between two writes leaves, which no scenario can time.
+    pub fn change_ledger(&self, sql: &str) -> Result<()> {
+        ledger::make(&self.ledger(), sql)
+    }
+
+    /// Go back to the moment before hStack wrote down that the run left `state`.
+    pub fn rewind(&self, run: &Run, state: &str) -> Result<()> {
+        let id = &run.id;
+        self.change_ledger(&format!(
+            "UPDATE runs SET state = '{state}', block_reason = NULL WHERE run_id = '{id}';
+             DELETE FROM events WHERE run_id = '{id}' AND event_id =
+                 (SELECT MAX(event_id) FROM events WHERE run_id = '{id}');"
+        ))
+    }
+
+    /// Copy the rows of a run, which costs less than another run. `change` sets columns of `runs`.
+    pub fn copy_run(&self, run: &Run, change: &str) -> Result<Run> {
+        let id = format!("copy-{:02}", self.runs()?.len());
+        let mut sql = String::new();
+        for table in ["runs", "attempts", "events"] {
+            let change = if table == "runs" {
+                format!(", created_at = strftime('%Y-%m-%dT%H:%M:%f000+00:00', 'now'){change}")
+            } else {
+                String::new()
+            };
+            sql += &format!(
+                "CREATE TEMP TABLE copied AS SELECT * FROM {table} WHERE run_id = '{}';
+                 UPDATE copied SET run_id = '{id}'{change};
+                 INSERT INTO {table} SELECT * FROM copied;
+                 DROP TABLE copied;\n",
+                run.id
+            );
+        }
+        self.change_ledger(&sql)?;
+        self.run(&id)
+    }
+
+    /// Give a second repo id the same repository, so that two runs can work at the same time.
+    pub fn add_repo(&self, id: &str) -> Result<()> {
+        let mut config = self.config.clone();
+        config["repo_id"] = json!(id);
+        put(
+            &self.home().join(format!("repos/{id}.toml")),
+            &toml(&config),
+        )
+    }
+
     /// Make the ledger from the SQL text of another version.
     pub fn make_ledger(&self, sql: &str) -> Result<()> {
         ledger::make(&self.ledger(), sql)
@@ -632,6 +703,11 @@ impl World {
 }
 
 impl Held {
+    /// The folder of the step that waits: the temporary folder of a command or a worker.
+    pub fn folder(&self) -> &Path {
+        self.marker.parent().unwrap_or(&self.marker)
+    }
+
     /// Let a waiting worker go on.
     pub fn release(&self) -> Result<()> {
         Ok(fs::remove_file(&self.marker)?)

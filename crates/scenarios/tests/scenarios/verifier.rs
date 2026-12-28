@@ -108,7 +108,7 @@ fn agy_gives_no_verdict(world: &mut World) -> Result<()> {
         run = world.then(1, "resume", &run, "BLOCKED_VERIFIER_UNAVAILABLE")?;
     }
     let (head, base) = (run.head().to_owned(), run.base.clone());
-    let reason = "I read the framework: it logs no path";
+    let reason = "I read the framework with ghp_Heron0123456789abcdefABCDEF012345: it logs no path";
     world.expect(
         1,
         &[
@@ -196,8 +196,9 @@ fn same_vendor_review(world: &mut World) -> Result<()> {
 fn agy_builds_and_reviews(world: &mut World) -> Result<()> {
     world.use_agy_only();
     // The stand-in renews its login in the cage, and hStack brings the new one back.
-    world.agy(json!({"builder-1": {"refresh_login": true}}))?;
-    world.run_to("VERIFIED")?;
+    world.agy(json!({"builder-1": {"refresh_login": true}, "verifier-1": {"exit": 1}}))?;
+    let run = world.run_to("BLOCKED_VERIFIER_UNAVAILABLE")?;
+    world.then(0, "resume", &run, "VERIFIED")?;
     let login = world
         .user_home()
         .join(".gemini/antigravity-cli/antigravity-oauth-token");
@@ -207,6 +208,12 @@ fn agy_builds_and_reviews(world: &mut World) -> Result<()> {
     let denied = json!({"edits": {}, "result": {"denied_actions": [{"action": "command"}]}});
     world.agy(json!({"builder-1": denied, "builder-2": {"result": {"status": "ERROR"}}}))?;
     world.run_to("FAILED_WORKER")?;
+
+    // The same CLI with the vendors the other way round.
+    world.agy(json!({}))?;
+    world.config["drivers"]["builder_model"] = json!("gemini-4-neon");
+    world.config["drivers"]["verifier_model"] = json!("claude-opus-5-6");
+    world.run_to("VERIFIED")?;
     Ok(())
 }
 

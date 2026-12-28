@@ -38,9 +38,32 @@ fn ingest(world: &mut World) -> Result<()> {
     show(world, 7, &issue(7))?;
     let done = world.expect(0, &["ingest", "gh", "widgets", "7"])?;
     let spec = done.stdout.trim().to_owned();
-    // The same issue again changes nothing.
+    // The same issue again changes nothing, and neither does a new date.
+    let written = fs::metadata(&spec)?.modified()?;
     world.expect(0, &["ingest", "gh", "widgets", "7"])?;
+    let mut touched = issue(7);
+    touched["updated_at"] = json!("2026-12-20T12:00:00Z");
+    show(world, 7, &touched)?;
+    let ssh = "git@github.com:acme/widgets.git";
+    world.git(&world.owner(), &["remote", "set-url", "origin", ssh])?;
+    let home = world.home().to_string_lossy().into_owned();
+    let elsewhere = [("HSTACK_HOME", "/no/such/home".as_ref())];
+    for args in [
+        ["--home", &home, "ingest", "gh", "widgets", "7"],
+        ["ingest", "--home", &home, "gh", "widgets", "7"],
+        ["ingest", "gh", "widgets", "7", "--home", &home],
+    ] {
+        let done = world.hstack_with(&args, &elsewhere)?;
+        ensure!(done.exit == 0, "{args:?} ended with {}", done.exit);
+    }
+    world.expect(0, &["ingest", "gh", "widgets", "7", "--refresh"])?;
+    ensure!(
+        fs::metadata(&spec)?.modified()? == written,
+        "the same issue was written again"
+    );
 
+    show(world, 71, &issue(71))?;
+    show(world, 8, &issue(8))?;
     let mut changed = issue(7);
     changed["body"] = json!("## Why\n\nThe greeting is still too short.\n");
     show(world, 7, &changed)?;
@@ -54,7 +77,18 @@ fn ingest(world: &mut World) -> Result<()> {
     let mut retitled = changed;
     retitled["title"] = json!("Greet everybody");
     show(world, 7, &retitled)?;
+    world.expect(1, &["ingest", "gh", "widgets", "7"])?;
     world.expect(1, &["ingest", "gh", "widgets", "7", "--refresh"])?;
+    // Another repo id has its own specs, and there the spec of issue 71 does not belong to issue 7.
+    world.add_repo("gadgets")?;
+    for number in ["71", "7"] {
+        world.expect(0, &["ingest", "gh", "gadgets", number])?;
+    }
+    // A spec without a title belongs to its issue.
+    let short = world.write_file("home/.hstack/specs/widgets/gh-8.md", "stale")?;
+    world.expect(1, &["ingest", "gh", "widgets", "8", "--refresh"])?;
+    fs::remove_file(short)?;
+    world.expect(0, &["ingest", "gh", "widgets", "8"])?;
 
     let odd_titles = [
         " Caf\u{e9} \"\u{fc}ber\" \\ tab\there ",
@@ -92,6 +126,11 @@ fn ingest_refused(world: &mut World) -> Result<()> {
     world.refused("no such issue", &ingest)?;
     let cases = [
         ("an untrusted author", "user", json!({"login": "mallory"})),
+        (
+            "an author who looks like a trusted one",
+            "user",
+            json!({"login": "\u{43e}cto"}),
+        ),
         (
             "an author with a strange name",
             "user",
@@ -156,9 +195,34 @@ fn ingest_refused(world: &mut World) -> Result<()> {
     world.config["intake"] = json!({"trusted_authors": ["mallory"]});
     world.write_config()?;
     world.refused("an owner who is not trusted", &ingest)?;
+    world.config["intake"] = json!({"trusted_authors": []});
+    world.write_config()?;
+    world.refused("nobody is trusted", &ingest)?;
     world.config["intake"] = json!({"trusted_authors": ["mallory", "OCTO"]});
     world.write_config()?;
     world.expect(0, &ingest)?;
+
+    world.refused("a repo without a config", &["ingest", "gh", "missing", "7"])?;
+    // A token without a known form is masked because hStack knows it, also where a text is cut.
+    let token = "opaque-Value-9f3c2a7d5b1e8064";
+    world.forge(|forge| forge["token"] = json!(token))?;
+    let around = format!("{}{token}{}", "x".repeat(1000), "y".repeat(480));
+    for (label, answer) in [
+        (
+            "a long error with the token",
+            json!({"exit": 1, "stderr": around}),
+        ),
+        (
+            "an answer with the token that is no JSON",
+            json!({"stdout": format!("not JSON {token}")}),
+        ),
+    ] {
+        world.plan(json!({"gh api repos/acme/widgets/issues/7": answer}))?;
+        world.refused(label, &ingest)?;
+    }
+    let other = "https://gitlab.com/acme/widgets.git";
+    world.git(&world.owner(), &["remote", "set-url", "origin", other])?;
+    world.refused("an origin that is not on GitHub", &ingest)?;
     Ok(())
 }
 

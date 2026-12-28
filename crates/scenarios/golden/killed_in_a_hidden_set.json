@@ -211,7 +211,17 @@
   },
   "left": {
     "cache": [".promote.lock","<cache>","_npm-cache"],
-    "home": ["deps-cache","holdouts","ledger.db","locks","mirrors","repos","runs","work"],
+    "home": [
+      "deps-cache",
+      "holdouts",
+      "hstack-holdout-0123abcd",
+      "ledger.db",
+      "locks",
+      "mirrors",
+      "repos",
+      "runs",
+      "work"
+    ],
     "runs": ["<run-1>","<run-2>"],
     "tmp": []
   },
