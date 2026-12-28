@@ -234,12 +234,21 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
         Command::Ingest {
             source:
                 Source::Gh {
-                    repo_id: _,
-                    issue_number: _,
-                    refresh: _,
+                    repo_id,
+                    issue_number,
+                    refresh,
                 },
         } => {
-            todo!("forge::ingest::ingest_github_issue")
+            let resolved = crate::config::resolve_home(&home);
+            let path = crate::forge::ingest::ingest_github_issue(
+                &resolved,
+                &repo_id,
+                issue_number,
+                refresh,
+            )?;
+            use std::io::Write as _;
+            writeln!(std::io::stdout().lock(), "{}", path.display())?;
+            Ok(ExitCode::SUCCESS)
         }
         Command::Mcp => {
             let ledger = Ledger::read_only(resolve_home(&home));

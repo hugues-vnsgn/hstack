@@ -11,6 +11,7 @@ use crate::drivers::{agy, claude};
 use crate::os::process::Exit;
 use crate::pystr;
 use crate::text::json;
+pub(super) use crate::text::json::repr;
 use crate::text::redact::{decode_output, redact_lines, redact_secrets};
 use crate::types::{
     BuilderResult, DriverName, Ended, Severity, UncheckedRule, Verdict, VerifierFinding,
@@ -112,14 +113,6 @@ pub(super) fn text_if_true(value: &Value) -> String {
         json::python_text(value)
     } else {
         String::new()
-    }
-}
-
-/// The value as Python's `repr()` shows it.
-pub(super) fn repr(value: &Value) -> String {
-    match value {
-        Value::String(text) => pystr::repr(text),
-        _ => json::python_text(value),
     }
 }
 

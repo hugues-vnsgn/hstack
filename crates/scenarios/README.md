@@ -7,7 +7,7 @@ Python factory made these answers, so a program that gives the same ones can tak
 ```sh
 crates/scenarios/against-python.sh              # the Python factory of this checkout
 crates/scenarios/against-python.sh publish      # only scenarios with this text in their name
-HSTACK_BIN=target/debug/hstack cargo test -p factory-scenarios --test scenarios
+HSTACK_BIN="$PWD/target/debug/hstack" cargo test -p factory-scenarios --test scenarios
 cargo run -p factory-scenarios --bin scenario-coverage
 ```
 

@@ -2,36 +2,35 @@ use std::env;
 use std::path::Path;
 use std::time::Duration;
 
+use serde_json::Value;
+
+use crate::draft;
 use crate::forge::ForgeError;
-use crate::git::{ForgeRemote, Mirror};
+use crate::git::{ForgeRemote, Git, GitError, Mirror};
+use crate::os::fs::{Readers, create_file};
 use crate::os::process::{
     Command, Env, ProcessError, SystemTools, Until, find_program, run, search_path,
 };
 use crate::os::user;
-use crate::pystr::{repr, strip};
-use crate::scratch::Scratch;
+use crate::pystr::{self, repr, strip};
+use crate::scratch::{Scratch, TempFolder};
+use crate::text::json;
 use crate::text::private_paths::PathHider;
-use crate::text::redact::redact_secrets;
+use crate::text::redact::{MASK, redact_secrets};
 use crate::types::{
-    CommitId, Ended, ForgeToken, GitHubIssue, GithubLogin, GithubRepo, PrDraft, PrInfo,
-    PullRequest, RepoConfig, RunRecord,
+    CommitId, Ended, ForgeToken, GitHubIssue, GithubLogin, GithubRepo, PrDraft, PrInfo, PrState,
+    PullRequest, RepoConfig, RunRecord, RunState,
 };
 
 /// How long a call of `gh` may take.
-const LIMIT: Duration = Duration::from_mins(2);
+const LIMIT: Duration = Duration::from_secs(120);
 
 /// The variables of hStack that `gh` gets too, when it looks for the login of the user. A token in
 /// hStack's own environment is not among them, because it may be of another account.
-const OWN_LOGIN: [&str; 8] = [
-    "HOME",
-    "USER",
-    "LOGNAME",
-    "TMPDIR",
-    "LANG",
-    "LC_ALL",
-    "XDG_CONFIG_HOME",
-    "GH_CONFIG_DIR",
-];
+const OWN_LOGIN: [&str; 6] = ["HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL"];
+
+/// Where `gh` looks for the login of the user, and nowhere for a token of hStack.
+const AUTH_CONFIG: [&str; 2] = ["XDG_CONFIG_HOME", "GH_CONFIG_DIR"];
 
 /// How many characters an error shows of what `gh` said.
 const TAIL: usize = 500;
@@ -71,9 +70,16 @@ pub fn read_token(account: &str, toolchain: &Path) -> Result<ForgeToken, ForgeEr
         return refused(format!("forge_account {account} is not a GitHub login"));
     }
     let command = format!("`gh auth token --user {account}`");
-    let said = run_gh(LIMIT, &["auth", "token", "--user", account], toolchain)?;
+    let said = run_gh(
+        LIMIT,
+        &["auth", "token", "--user", account],
+        Some(toolchain),
+        None,
+        None,
+        false,
+    )?;
     if said.code != 0 {
-        let (code, said) = (said.code, tail(&said.stderr));
+        let (code, said) = (said.code, tail(&said.stderr, None));
         return refused(format!("{command} failed with exit {code}: {said}"));
     }
     let token = said.stdout.strip_suffix(b"\n").unwrap_or(&said.stdout);
@@ -88,8 +94,20 @@ pub fn read_token(account: &str, toolchain: &Path) -> Result<ForgeToken, ForgeEr
 ///
 /// If the run is not VERIFIED, or `commit` is not its last one.
 pub fn check_publishable(run: &RunRecord, commit: &CommitId) -> Result<(), ForgeError> {
-    let _ = (run, commit);
-    todo!()
+    if run.state != RunState::Verified {
+        return refused(format!(
+            "run {} is {}, not VERIFIED; refusing to publish",
+            run.run_id, run.state
+        ));
+    }
+    if run.head_sha.as_ref() != Some(commit) {
+        return refused(format!(
+            "--sha {commit} does not match run {} head_sha {}",
+            run.run_id,
+            shown_sha(run.head_sha.as_ref())
+        ));
+    }
+    Ok(())
 }
 
 /// Checks everything about a pull request that needs no login, and gives the repository for it.
@@ -106,8 +124,35 @@ pub fn verify_publish_preconditions(
     draft: &PrDraft,
     hider: &PathHider,
 ) -> Result<GithubRepo, ForgeError> {
-    let _ = (run, repo, mirror, commit, draft, hider);
-    todo!()
+    check_publishable(run, commit)?;
+    check_repo(run, repo)?;
+    if let Some(problem) = draft::private_draft_text(&run.run_id, draft, hider) {
+        return refused(problem);
+    }
+    let toolchain = &repo.toolchain_path;
+    let wrapped =
+        |error: GitError| git_wrapped(error, format!("refusing to publish run {}", run.run_id));
+    Git::new(toolchain)
+        .check_branch(&run.base_branch)
+        .map_err(wrapped)?;
+    let mirror_sha = mirror.branch(&run.branch_name).map_err(wrapped)?;
+    let origin_url = mirror.origin_url().map_err(wrapped)?;
+    let messages = mirror
+        .commit_messages(&run.base_sha, commit)
+        .map_err(wrapped)?;
+    if mirror_sha != *commit {
+        return refused(format!(
+            "mirror refs/heads/{} is {mirror_sha}, not {commit}; refusing to publish a drifted branch",
+            run.branch_name
+        ));
+    }
+    if hider.hide(&messages) != messages {
+        return refused(format!(
+            "run {} commit message holds a private path; refusing to publish. Run `hstack close {}`, fix the spec and start a new run",
+            run.run_id, run.run_id
+        ));
+    }
+    parse_github_repo(&origin_url)
 }
 
 /// Checks everything about a merge that needs no login, and gives the repository for it.
@@ -121,8 +166,31 @@ pub fn verify_merge_preconditions(
     mirror: &Mirror,
     commit: &CommitId,
 ) -> Result<GithubRepo, ForgeError> {
-    let _ = (run, repo, mirror, commit);
-    todo!()
+    if run.state != RunState::PrOpened {
+        return refused(format!(
+            "run {} is {}, not PR_OPENED; refusing to merge",
+            run.run_id, run.state
+        ));
+    }
+    let (Some(number), Some(_)) = (run.pr_number, run.pr_url.as_ref()) else {
+        return refused(format!(
+            "run {} has no pull request recorded; refusing to merge",
+            run.run_id
+        ));
+    };
+    require_pr_number(number)?;
+    if run.head_sha.as_ref() != Some(commit) {
+        return refused(format!(
+            "--sha {commit} does not match run {} head_sha {}",
+            run.run_id,
+            shown_sha(run.head_sha.as_ref())
+        ));
+    }
+    check_repo(run, repo)?;
+    let origin_url = mirror
+        .origin_url()
+        .map_err(|error| git_wrapped(error, format!("refusing to merge run {}", run.run_id)))?;
+    parse_github_repo(&origin_url)
 }
 
 /// One repository on GitHub, with the login of its forge account.
@@ -148,16 +216,62 @@ impl<'a> Forge<'a> {
         scratch: &'a Scratch,
     ) -> Result<Self, ForgeError> {
         let token = read_token(&config.forge_account, &config.toolchain_path)?;
+        Ok(Self::with_token(config, repo, scratch, token))
+    }
+
+    /// A login for a token that the caller already read.
+    pub fn with_token(
+        config: &'a RepoConfig,
+        repo: GithubRepo,
+        scratch: &'a Scratch,
+        token: ForgeToken,
+    ) -> Self {
         let remote = ForgeRemote {
             url: repo.https_url(),
             token,
         };
-        Ok(Self {
+        Self {
             repo,
             remote,
             config,
             scratch,
-        })
+        }
+    }
+
+    /// Runs `gh` in a temporary folder, or in `folder`, and refuses a call that failed.
+    ///
+    /// A failed write is [`ForgeError::Unknown`]; a failed read is [`ForgeError::Refused`].
+    fn gh(
+        &self,
+        args: &[&str],
+        write: bool,
+        folder: Option<TempFolder<'_>>,
+    ) -> Result<Answer, ForgeError> {
+        let folder = match folder {
+            Some(folder) => folder,
+            None => self.scratch.temp_folder("hstack-gh-")?,
+        };
+        let token = self.remote.token.expose();
+        let said = run_gh(
+            LIMIT,
+            args,
+            Some(&self.config.toolchain_path),
+            Some(token),
+            Some(folder.path()),
+            write,
+        );
+        drop(folder);
+        let said = said?;
+        if said.code != 0 {
+            let message = format!(
+                "{} failed with exit {}: {}",
+                gh_what(args),
+                said.code,
+                tail(stderr_or_stdout(&said), Some(token))
+            );
+            return Err(failed(write, message));
+        }
+        Ok(said)
     }
 
     pub fn repo(&self) -> &GithubRepo {
@@ -180,8 +294,21 @@ impl<'a> Forge<'a> {
         mirror: &Mirror,
         commit: &CommitId,
     ) -> Result<(), ForgeError> {
-        let _ = (run, mirror, commit);
-        todo!()
+        check_publishable(run, commit)?;
+        check_repo(run, self.config)?;
+        require_branch(&self.config.toolchain_path, &run.branch_name)?;
+        let token = self.remote.token.expose();
+        mirror
+            .push(commit, &run.branch_name, &self.remote)
+            .map_err(|error| match error {
+                GitError::Stopped(stopped) => ForgeError::Stopped(stopped),
+                other => ForgeError::Unknown(format!(
+                    "push of {} failed: {}",
+                    run.branch_name,
+                    scrub(&other.to_string(), Some(token))
+                )),
+            })?;
+        Ok(())
     }
 
     /// Opens the pull request of a VERIFIED run whose branch is on GitHub.
@@ -197,8 +324,35 @@ impl<'a> Forge<'a> {
         draft: &PrDraft,
         hider: &PathHider,
     ) -> Result<PullRequest, ForgeError> {
-        let _ = (run, commit, draft, hider, self.config, self.scratch);
-        todo!()
+        check_publishable(run, commit)?;
+        check_repo(run, self.config)?;
+        require_branch(&self.config.toolchain_path, &run.base_branch)?;
+        require_branch(&self.config.toolchain_path, &run.branch_name)?;
+        if let Some(problem) = draft::private_draft_text(&run.run_id, draft, hider) {
+            return refused(problem);
+        }
+        let token = self.remote.token.expose();
+        let repo = self.repo.to_string();
+        let folder = self.scratch.temp_folder("hstack-pr-")?;
+        let body_file = folder.path().join("body.md");
+        create_file(&body_file, draft.body().as_bytes(), Readers::Owner)?;
+        let repo_arg = format!("--repo={repo}");
+        let base_arg = format!("--base={}", run.base_branch);
+        let head_arg = format!("--head={}", run.branch_name);
+        let title_arg = format!("--title={}", draft.title());
+        let body_arg = format!("--body-file={}", body_file.display());
+        let args = [
+            "pr", "create", &repo_arg, &base_arg, &head_arg, &title_arg, &body_arg,
+        ];
+        let said = self.gh(&args, true, Some(folder))?;
+        let stdout = String::from_utf8_lossy(&said.stdout);
+        let (number, url) = pr_url(&stdout, &repo, token)?;
+        Ok(PullRequest {
+            number,
+            url,
+            head_sha: commit.clone(),
+            branch_name: run.branch_name.clone(),
+        })
     }
 
     /// The pull request of a branch, open or not. `None` if there is none.
@@ -207,16 +361,62 @@ impl<'a> Forge<'a> {
     ///
     /// If `gh` fails, and if there is more than one.
     pub fn find_pr_for_branch(&self, branch: &str) -> Result<Option<PrInfo>, ForgeError> {
-        let _ = branch;
-        todo!()
+        require_branch(&self.config.toolchain_path, branch)?;
+        let token = self.remote.token.expose();
+        let repo = self.repo.to_string();
+        let repo_arg = format!("--repo={repo}");
+        let head_arg = format!("--head={branch}");
+        let args = [
+            "pr",
+            "list",
+            &repo_arg,
+            &head_arg,
+            "--state=all",
+            "--json=number,url,state,headRefOid",
+        ];
+        let said = self.gh(&args, false, None)?;
+        let raw = parse_gh_json(&said.stdout, "gh pr list", token)?;
+        let Value::Array(items) = raw else {
+            return refused("gh pr list returned non-array JSON".to_owned());
+        };
+        if items.is_empty() {
+            return Ok(None);
+        }
+        if items.len() > 1 {
+            return refused(format!(
+                "gh pr list returned {} pull requests for branch {branch}; refusing to guess",
+                items.len()
+            ));
+        }
+        parse_pr_info(&items[0], &repo, "gh pr list", token).map(Some)
     }
 
     /// # Errors
     ///
     /// If `gh` fails or answers with something else.
     pub fn inspect_pr(&self, number: u64) -> Result<PrInfo, ForgeError> {
-        let _ = number;
-        todo!()
+        require_pr_number(number)?;
+        let token = self.remote.token.expose();
+        let repo = self.repo.to_string();
+        let number_text = number.to_string();
+        let repo_arg = format!("--repo={repo}");
+        let args = [
+            "pr",
+            "view",
+            &number_text,
+            &repo_arg,
+            "--json=number,url,state,headRefOid",
+        ];
+        let said = self.gh(&args, false, None)?;
+        let raw = parse_gh_json(&said.stdout, "gh pr view", token)?;
+        let info = parse_pr_info(&raw, &repo, "gh pr view", token)?;
+        if info.number != number {
+            return refused(format!(
+                "gh pr view returned PR #{}, expected #{number}",
+                info.number
+            ));
+        }
+        Ok(info)
     }
 
     /// Whether the checks of a pull request let it be merged.
@@ -225,8 +425,46 @@ impl<'a> Forge<'a> {
     ///
     /// If there is none, or if one failed, was canceled or still runs. The message names each of them.
     pub fn check_pr_checks(&self, number: u64) -> Result<(), ForgeError> {
-        let _ = number;
-        todo!()
+        require_pr_number(number)?;
+        let token = self.remote.token.expose();
+        let repo = self.repo.to_string();
+        let number_text = number.to_string();
+        let repo_arg = format!("--repo={repo}");
+        let args = [
+            "pr",
+            "checks",
+            &number_text,
+            &repo_arg,
+            "--json=name,bucket",
+        ];
+        let said = self.gh(&args, false, None)?;
+        let raw = parse_gh_json(&said.stdout, "gh pr checks", token)?;
+        let checks = parse_pr_checks(&raw, token)?;
+        let mut refusing: Vec<(usize, &PrCheck)> = checks
+            .iter()
+            .filter_map(|check| check.bucket.refusal_rank().map(|rank| (rank, check)))
+            .collect();
+        refusing.sort_by(|left, right| {
+            left.0
+                .cmp(&right.0)
+                .then_with(|| left.1.name.cmp(&right.1.name))
+        });
+        if !refusing.is_empty() {
+            let names = refusing
+                .iter()
+                .map(|(_, check)| {
+                    format!("{} ({})", quoted(&check.name, token), check.bucket.as_str())
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            let names: String = names.chars().take(TAIL).collect();
+            return refused(format!(
+                "gh pr checks: {} of {} checks did not pass: {names}",
+                refusing.len(),
+                checks.len()
+            ));
+        }
+        Ok(())
     }
 
     /// Squash-merges a pull request, only if its last commit is still `head_sha`.
@@ -237,8 +475,21 @@ impl<'a> Forge<'a> {
     ///
     /// A `gh` that failed is [`ForgeError::Unknown`].
     pub fn execute_pr_merge(&self, pr: PullRequest) -> Result<PullRequest, ForgeError> {
-        let _ = pr;
-        todo!()
+        require_pr_number(pr.number)?;
+        let repo = self.repo.to_string();
+        let number_text = pr.number.to_string();
+        let repo_arg = format!("--repo={repo}");
+        let commit_arg = format!("--match-head-commit={}", pr.head_sha);
+        let args = [
+            "pr",
+            "merge",
+            &number_text,
+            &repo_arg,
+            "--squash",
+            &commit_arg,
+        ];
+        self.gh(&args, true, None)?;
+        Ok(pr)
     }
 
     /// Reads an issue. Checks its form, but not who wrote it.
@@ -247,8 +498,15 @@ impl<'a> Forge<'a> {
     ///
     /// If `gh` fails or answers with something else.
     pub fn fetch_issue(&self, number: u64) -> Result<GitHubIssue, ForgeError> {
-        let _ = number;
-        todo!()
+        require_issue_number(number)?;
+        let token = self.remote.token.expose();
+        let repo = self.repo.to_string();
+        let endpoint = format!("repos/{repo}/issues/{number}");
+        let args = ["api", &endpoint];
+        let said = self.gh(&args, false, None)?;
+        let what = format!("gh api {endpoint}");
+        let raw = parse_gh_json(&said.stdout, &what, token)?;
+        parse_github_issue(&raw, number, &what, token)
     }
 }
 
@@ -256,49 +514,149 @@ fn refused<T>(text: String) -> Result<T, ForgeError> {
     Err(ForgeError::Refused(text))
 }
 
+fn gh_what(args: &[&str]) -> String {
+    format!(
+        "gh {}",
+        args.iter().take(2).copied().collect::<Vec<_>>().join(" ")
+    )
+}
+
+fn failed(write: bool, message: String) -> ForgeError {
+    if write {
+        ForgeError::Unknown(message)
+    } else {
+        ForgeError::Refused(message)
+    }
+}
+
+fn shown_sha(sha: Option<&CommitId>) -> String {
+    sha.map_or_else(|| "None".to_owned(), ToString::to_string)
+}
+
+fn check_repo(run: &RunRecord, repo: &RepoConfig) -> Result<(), ForgeError> {
+    if run.repo_id != repo.repo_id {
+        return refused(format!(
+            "run {} belongs to repo {}, not {}",
+            run.run_id, run.repo_id, repo.repo_id
+        ));
+    }
+    Ok(())
+}
+
+fn git_wrapped(error: GitError, prefix: String) -> ForgeError {
+    match error {
+        GitError::Stopped(stopped) => ForgeError::Stopped(stopped),
+        other => ForgeError::Refused(format!("{prefix}: {other}")),
+    }
+}
+
+fn require_branch(toolchain: &Path, branch: &str) -> Result<(), ForgeError> {
+    match Git::new(toolchain).check_branch(branch) {
+        Ok(()) => Ok(()),
+        Err(GitError::Stopped(stopped)) => Err(ForgeError::Stopped(stopped)),
+        Err(error) => Err(ForgeError::Refused(error.to_string())),
+    }
+}
+
+fn require_pr_number(number: u64) -> Result<(), ForgeError> {
+    if number < 1 {
+        refused(format!("invalid PR number {number}"))
+    } else {
+        Ok(())
+    }
+}
+
+fn require_issue_number(number: u64) -> Result<(), ForgeError> {
+    if number < 1 {
+        refused(format!("invalid issue number {number}"))
+    } else {
+        Ok(())
+    }
+}
+
 /// What `gh` said, and its exit code.
+#[derive(Debug)]
 struct Answer {
     code: i32,
     stdout: Vec<u8>,
     stderr: Vec<u8>,
 }
 
+fn stderr_or_stdout(said: &Answer) -> &[u8] {
+    if said.stderr.is_empty() {
+        &said.stdout
+    } else {
+        &said.stderr
+    }
+}
+
 /// Runs `gh` with the login of the user, whatever its exit code.
-fn run_gh(limit: Duration, args: &[&str], toolchain: &Path) -> Result<Answer, ForgeError> {
-    let env = own_login(toolchain)?;
+fn run_gh(
+    limit: Duration,
+    args: &[&str],
+    toolchain: Option<&Path>,
+    token: Option<&str>,
+    cwd: Option<&Path>,
+    write: bool,
+) -> Result<Answer, ForgeError> {
+    let env = gh_env(toolchain, token)?;
     let Some(gh) = find_program("gh", &env) else {
         let path = env["PATH"].to_string_lossy();
         return refused(format!("gh not found on PATH {path}"));
     };
-    let what = format!("gh {}", args[..2].join(" "));
-    let command = Command::new(gh, &env, limit)
+    let what = gh_what(args);
+    let mut command = Command::new(gh, &env, limit)
         .args(args)
         .until(Until::OutputEnds);
-    let exit = run(&command).or_else(|error| match error {
-        ProcessError::Stopped(stopped) => Err(stopped.into()),
-        ProcessError::Start(error) => {
-            let error = redact_secrets(&error.to_string());
-            refused(format!("cannot start {what}: {error}"))
+    if let Some(folder) = cwd {
+        command = command.cwd(folder);
+    }
+    let exit = match run(&command) {
+        Ok(exit) => exit,
+        Err(ProcessError::Stopped(stopped)) => return Err(ForgeError::Stopped(stopped)),
+        Err(ProcessError::Start(error)) => {
+            let error = scrub(&error.to_string(), token);
+            return refused(format!("cannot start {what}: {error}"));
         }
-    })?;
+    };
     match exit.end {
         Ended::Exited(code) => Ok(Answer {
             code,
             stdout: exit.stdout,
             stderr: exit.stderr,
         }),
-        Ended::TimedOut => refused(format!("{what} timed out after {}s", limit.as_secs())),
+        Ended::TimedOut => Err(failed(
+            write,
+            format!("{what} timed out after {}s", limit.as_secs()),
+        )),
     }
 }
 
-/// All variables that `gh` gets to find the login of the user.
-fn own_login(toolchain: &Path) -> Result<Env, ForgeError> {
+/// All variables that `gh` gets. `token` is `None` only when `gh` looks for the login of the user.
+fn gh_env(toolchain: Option<&Path>, token: Option<&str>) -> Result<Env, ForgeError> {
+    if let Some(folder) = toolchain
+        && folder.to_string_lossy().contains(':')
+    {
+        return refused(format!(
+            "toolchain_path {} must not contain ':'",
+            folder.to_string_lossy()
+        ));
+    }
     let home =
         user::home().or_else(|error| refused(format!("cannot find the home folder: {error}")))?;
     let own_tools = home.join(".local").join("bin");
-    let path = search_path(&[toolchain, &own_tools], SystemTools::WithPackages)
+    let mut first: Vec<&Path> = Vec::new();
+    if let Some(folder) = toolchain {
+        first.push(folder);
+    }
+    first.push(&own_tools);
+    let path = search_path(&first, SystemTools::WithPackages)
         .or_else(|error| refused(format!("toolchain_path {error}")))?;
-    let mut env: Env = OWN_LOGIN
+    let mut keys: Vec<&str> = OWN_LOGIN.to_vec();
+    if token.is_none() {
+        keys.extend(AUTH_CONFIG);
+    }
+    let mut env: Env = keys
         .into_iter()
         .filter_map(|name| Some((name.to_owned(), env::var_os(name)?)))
         .collect();
@@ -306,27 +664,329 @@ fn own_login(toolchain: &Path) -> Result<Env, ForgeError> {
     for name in ["GH_PROMPT_DISABLED", "GH_NO_UPDATE_NOTIFIER", "NO_COLOR"] {
         env.insert(name.to_owned(), "1".into());
     }
+    if let Some(token) = token {
+        env.insert("GH_TOKEN".to_owned(), token.into());
+    }
     Ok(env)
+}
+
+fn scrub(text: &str, token: Option<&str>) -> String {
+    let text = match token {
+        Some(token) => text.replace(token, MASK),
+        None => text.to_owned(),
+    };
+    redact_secrets(&text)
+}
+
+fn quoted(text: &str, token: &str) -> String {
+    repr(&scrub(text, Some(token)))
+}
+
+fn last_chars(text: &str, count: usize) -> &str {
+    let total = text.chars().count();
+    if total <= count {
+        return text;
+    }
+    let at = text
+        .char_indices()
+        .nth(total - count)
+        .map_or(text.len(), |(at, _)| at);
+    &text[at..]
 }
 
 /// The end of what `gh` said, without secrets. They go first, because half of one that a cut
 /// leaves looks like none.
-fn tail(output: &[u8]) -> String {
-    let hidden = redact_secrets(&String::from_utf8_lossy(output));
+fn tail(output: &[u8], token: Option<&str>) -> String {
+    let decoded = String::from_utf8_lossy(output);
+    let hidden = scrub(&decoded, token);
     let hidden = strip(&hidden);
-    let start = hidden.char_indices().rev().nth(TAIL - 1);
-    hidden[start.map_or(0, |(at, _)| at)..].to_owned()
+    last_chars(hidden, TAIL).to_owned()
+}
+
+fn parse_gh_json(stdout: &[u8], what: &str, token: &str) -> Result<Value, ForgeError> {
+    let text = String::from_utf8_lossy(stdout);
+    match json::parse(text.as_bytes()) {
+        Ok(value) => Ok(value),
+        Err(_) => {
+            let hidden = scrub(&text, Some(token));
+            let shown = strip(&hidden);
+            let shown = last_chars(shown, TAIL);
+            refused(format!("{what} returned malformed JSON: {shown}"))
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CheckBucket {
+    Pass,
+    Skipping,
+    Cancel,
+    Fail,
+    Pending,
+}
+
+impl CheckBucket {
+    const ALL: [Self; 5] = [
+        Self::Pass,
+        Self::Skipping,
+        Self::Cancel,
+        Self::Fail,
+        Self::Pending,
+    ];
+
+    /// The buckets that refuse a merge, in the order in which the message names them.
+    const REFUSING: [Self; 3] = [Self::Cancel, Self::Fail, Self::Pending];
+
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pass => "pass",
+            Self::Skipping => "skipping",
+            Self::Cancel => "cancel",
+            Self::Fail => "fail",
+            Self::Pending => "pending",
+        }
+    }
+
+    fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|bucket| bucket.as_str() == text)
+    }
+
+    fn refusal_rank(self) -> Option<usize> {
+        Self::REFUSING.iter().position(|bucket| *bucket == self)
+    }
+}
+
+struct PrCheck {
+    name: String,
+    bucket: CheckBucket,
+}
+
+fn parse_pr_checks(raw: &Value, token: &str) -> Result<Vec<PrCheck>, ForgeError> {
+    let Value::Array(items) = raw else {
+        return refused("gh pr checks returned non-array JSON".to_owned());
+    };
+    if items.is_empty() {
+        return refused("gh pr checks returned an empty list of checks".to_owned());
+    }
+    let mut checks = Vec::with_capacity(items.len());
+    for entry in items {
+        let Value::Object(entry) = entry else {
+            return refused("gh pr checks returned a non-object check".to_owned());
+        };
+        let Some(Value::String(name)) = entry.get("name") else {
+            return refused("gh pr checks returned a check without a text name".to_owned());
+        };
+        let Some(Value::String(bucket_text)) = entry.get("bucket") else {
+            let name: String = quoted(name, token).chars().take(TAIL).collect();
+            return refused(format!(
+                "gh pr checks returned no text bucket for check {name}"
+            ));
+        };
+        let Some(bucket) = CheckBucket::parse(bucket_text) else {
+            let bucket_shown: String = quoted(bucket_text, token).chars().take(TAIL).collect();
+            let name_shown: String = quoted(name, token).chars().take(TAIL).collect();
+            return refused(format!(
+                "gh pr checks returned unknown bucket {bucket_shown} for check {name_shown}"
+            ));
+        };
+        checks.push(PrCheck {
+            name: name.clone(),
+            bucket,
+        });
+    }
+    Ok(checks)
+}
+
+fn parse_pr_url(text: &str) -> Option<(&str, &str)> {
+    let rest = text.strip_prefix("https://github.com/")?;
+    let (repo, number) = rest.split_once("/pull/")?;
+    let mut parts = repo.split('/');
+    let first = parts.next()?;
+    let second = parts.next()?;
+    let is_repo = parts.next().is_none()
+        && !first.is_empty()
+        && !second.is_empty()
+        && !first.chars().any(pystr::is_space)
+        && !second.chars().any(pystr::is_space);
+    let is_number = !number.is_empty()
+        && !number.starts_with('0')
+        && number.bytes().all(|byte| byte.is_ascii_digit());
+    (is_repo && is_number).then_some((repo, number))
+}
+
+fn pr_url(stdout: &str, owner_repo: &str, token: &str) -> Result<(u64, String), ForgeError> {
+    for line in pystr::lines(stdout).into_iter().rev() {
+        let trimmed = strip(line);
+        if let Some((repo, number)) = parse_pr_url(trimmed)
+            && repo.to_lowercase() == owner_repo.to_lowercase()
+            && let Ok(number) = number.parse::<u64>()
+        {
+            return Ok((number, trimmed.to_owned()));
+        }
+    }
+    let printed = scrub(stdout, Some(token));
+    let printed = last_chars(&printed, TAIL);
+    Err(ForgeError::Unknown(format!(
+        "gh pr create printed no {owner_repo} pull request URL: {printed}"
+    )))
+}
+
+fn scrubbed_repr(value: Option<&Value>, token: &str) -> String {
+    let null = Value::Null;
+    let value = value.unwrap_or(&null);
+    scrub(&json::repr(value), Some(token))
+}
+
+fn parse_pr_info(
+    raw: &Value,
+    owner_repo: &str,
+    what: &str,
+    token: &str,
+) -> Result<PrInfo, ForgeError> {
+    let Value::Object(raw) = raw else {
+        return refused(format!("{what} returned non-object PR payload"));
+    };
+    let number = match raw.get("number") {
+        Some(Value::Number(number)) => number.as_u64().filter(|number| *number >= 1),
+        _ => None,
+    };
+    let Some(number) = number else {
+        return refused(format!(
+            "{what} returned invalid PR number {}",
+            scrubbed_repr(raw.get("number"), token)
+        ));
+    };
+    let Some(Value::String(url)) = raw.get("url") else {
+        return refused(format!("{what} returned invalid PR URL"));
+    };
+    let matches = parse_pr_url(url).is_some_and(|(repo, found)| {
+        repo.to_lowercase() == owner_repo.to_lowercase() && found == number.to_string()
+    });
+    if !matches {
+        return refused(format!(
+            "{what} returned PR URL {} not matching {owner_repo}#{number}",
+            repr(&scrub(url, Some(token)))
+        ));
+    }
+    let state = match raw.get("state") {
+        Some(Value::String(state)) => match state.as_str() {
+            "OPEN" => Some(PrState::Open),
+            "MERGED" => Some(PrState::Merged),
+            "CLOSED" => Some(PrState::Closed),
+            _ => None,
+        },
+        _ => None,
+    };
+    let Some(state) = state else {
+        return refused(format!(
+            "{what} returned invalid PR state {}",
+            scrubbed_repr(raw.get("state"), token)
+        ));
+    };
+    let head_ref_oid = match raw.get("headRefOid") {
+        Some(Value::String(oid)) => oid.parse::<CommitId>().ok(),
+        _ => None,
+    };
+    let Some(head_ref_oid) = head_ref_oid else {
+        return refused(format!(
+            "{what} returned invalid headRefOid {}",
+            scrubbed_repr(raw.get("headRefOid"), token)
+        ));
+    };
+    Ok(PrInfo {
+        number,
+        url: url.clone(),
+        state,
+        head_ref_oid,
+    })
+}
+
+fn parse_github_issue(
+    raw: &Value,
+    expected_number: u64,
+    what: &str,
+    token: &str,
+) -> Result<GitHubIssue, ForgeError> {
+    let Value::Object(raw) = raw else {
+        return refused(format!("{what} returned non-object issue payload"));
+    };
+    let number = match raw.get("number") {
+        Some(Value::Number(number)) => number.as_u64().filter(|number| *number >= 1),
+        _ => None,
+    };
+    let Some(number) = number else {
+        return refused(format!(
+            "{what} returned invalid issue number {}",
+            scrubbed_repr(raw.get("number"), token)
+        ));
+    };
+    if number != expected_number {
+        return refused(format!(
+            "{what} returned issue #{number}, expected #{expected_number}"
+        ));
+    }
+    let Some(Value::String(title)) = raw.get("title") else {
+        return refused(format!("{what} returned invalid issue title"));
+    };
+    let body = match raw.get("body") {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(body)) => body.clone(),
+        Some(_) => return refused(format!("{what} returned invalid issue body")),
+    };
+    let user = match raw.get("user") {
+        None | Some(Value::Null) => {
+            return refused(format!("{what} returned missing issue author"));
+        }
+        Some(Value::Object(user)) => user,
+        Some(_) => return refused(format!("{what} returned invalid issue author")),
+    };
+    let Some(Value::String(login)) = user.get("login") else {
+        return refused(format!("{what} returned invalid issue author"));
+    };
+    let state = match raw.get("state") {
+        Some(Value::String(state)) if !state.is_empty() => state.clone(),
+        _ => {
+            return refused(format!(
+                "{what} returned invalid issue state {}",
+                scrubbed_repr(raw.get("state"), token)
+            ));
+        }
+    };
+    let html_url = match raw.get("html_url") {
+        Some(Value::String(url)) if !url.is_empty() => url.clone(),
+        _ => return refused(format!("{what} returned invalid issue html_url")),
+    };
+    let updated_at = match raw.get("updated_at") {
+        Some(Value::String(at)) if !at.is_empty() && !at.contains('\0') => at.clone(),
+        _ => return refused(format!("{what} returned invalid issue updated_at")),
+    };
+    Ok(GitHubIssue {
+        number,
+        title: title.clone(),
+        body,
+        author_login: login.clone(),
+        state,
+        html_url,
+        updated_at,
+        is_pull_request: raw.contains_key("pull_request"),
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
     use std::fs;
+    use std::path::PathBuf;
 
     use tempfile::{TempDir, tempdir};
 
     use super::*;
     use crate::os::testing::{another_hstack, write_program};
+    use crate::types::{
+        AttemptRole, BudgetsConfig, DriverName, DriversConfig, EffortLevel, EnvTemplates,
+        HstackHome, SetupConfig, Slug, Timestamp, TrustedAuthors, Vendor, VerificationConfig,
+        WorkerConfig,
+    };
 
     fn gh(script: &str) -> TempDir {
         let toolchain = tempdir().unwrap();
@@ -376,12 +1036,22 @@ mod tests {
     #[test]
     fn a_gh_that_does_not_answer_is_stopped() {
         let toolchain = gh("sleep 60");
+        let limit = Duration::from_secs(1);
         let asked = ["auth", "token", "--user", "octo"];
-        let refused = run_gh(Duration::from_secs(1), &asked, toolchain.path()).err();
-        assert_eq!(
-            refused.unwrap().to_string(),
-            "gh auth token timed out after 1s"
-        );
+        let read = run_gh(limit, &asked, Some(toolchain.path()), None, None, false).unwrap_err();
+        assert!(matches!(read, ForgeError::Refused(_)), "{read}");
+        assert_eq!(read.to_string(), "gh auth token timed out after 1s");
+        let write = run_gh(
+            limit,
+            &["pr", "merge", "42"],
+            Some(toolchain.path()),
+            Some(TOKEN),
+            None,
+            true,
+        )
+        .unwrap_err();
+        assert!(matches!(write, ForgeError::Unknown(_)), "{write}");
+        assert_eq!(write.to_string(), "gh pr merge timed out after 1s");
     }
 
     #[test]
@@ -398,8 +1068,784 @@ mod tests {
     fn a_long_complaint_is_cut_after_its_secrets_are_hidden() {
         let secret = format!("gho_{}", "a1".repeat(18));
         let said = format!("{secret}{}", " x".repeat(TAIL / 2 - 10));
-        let shown = tail(said.as_bytes());
+        let shown = tail(said.as_bytes(), None);
         assert!(!shown.contains("a1"), "{shown}");
-        assert_eq!(tail("é".repeat(600).as_bytes()).chars().count(), TAIL);
+        assert_eq!(tail("é".repeat(600).as_bytes(), None).chars().count(), TAIL);
+    }
+
+    const BRANCH: &str = "hstack/run-1";
+    const TOKEN: &str = "opaque_secret_token_9876543210";
+    const BODY: &str = "## Why\n\nThe greeting is too short.\n";
+
+    struct Site {
+        _folder: TempDir,
+        root: PathBuf,
+        home: HstackHome,
+        config: RepoConfig,
+        run: RunRecord,
+        mirror: Mirror,
+        base: CommitId,
+        head: CommitId,
+        origin: PathBuf,
+        toolchain: PathBuf,
+        hider: PathHider,
+        marker: PathBuf,
+    }
+
+    fn git_program() -> PathBuf {
+        let path = search_path(&[], SystemTools::Base).unwrap();
+        let env = Env::from([("PATH".to_owned(), path)]);
+        find_program("git", &env).expect("the system has git")
+    }
+
+    fn git_at(folder: &Path, args: &[&str]) -> String {
+        let path = search_path(&[], SystemTools::Base).unwrap();
+        let done = std::process::Command::new(git_program())
+            .args(args)
+            .current_dir(folder)
+            .env_clear()
+            .env("PATH", path)
+            .env("HOME", folder)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .envs([
+                ("GIT_AUTHOR_NAME", "Owner"),
+                ("GIT_AUTHOR_EMAIL", "owner@example.invalid"),
+                ("GIT_COMMITTER_NAME", "Owner"),
+                ("GIT_COMMITTER_EMAIL", "owner@example.invalid"),
+                ("GIT_AUTHOR_DATE", "1766900000 +0000"),
+                ("GIT_COMMITTER_DATE", "1766900000 +0000"),
+            ])
+            .output()
+            .expect("git starts");
+        let complaint = String::from_utf8_lossy(&done.stderr);
+        assert!(done.status.success(), "git {args:?}: {complaint}");
+        String::from_utf8_lossy(&done.stdout).trim().to_owned()
+    }
+
+    fn write_file(folder: &Path, name: &str, text: &str) {
+        let path = folder.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+
+    fn commit(folder: &Path, message: &str) -> CommitId {
+        git_at(folder, &["add", "-A"]);
+        git_at(folder, &["commit", "-q", "--no-verify", "-m", message]);
+        git_at(folder, &["rev-parse", "HEAD"]).parse().unwrap()
+    }
+
+    fn repo_config(root: &Path, owner: &Path, toolchain: &Path) -> RepoConfig {
+        let worker = |role, driver, model| {
+            WorkerConfig::new(role, driver, model, EffortLevel::High).unwrap()
+        };
+        RepoConfig {
+            repo_id: "widgets".parse().unwrap(),
+            repo_path: owner.to_owned(),
+            default_base_branch: "main".to_owned(),
+            forge_account: "octo".to_owned(),
+            toolchain_path: toolchain.to_owned(),
+            drivers: DriversConfig::new(
+                worker(AttemptRole::Builder, DriverName::Claude, "claude-opus-5-5"),
+                worker(AttemptRole::Verifier, DriverName::Agy, "gemini-4-neon"),
+                false,
+                Vec::new(),
+            )
+            .unwrap(),
+            budgets: BudgetsConfig::new(2, 30, 5.0, 600).unwrap(),
+            setup: SetupConfig {
+                deps_cache_dir: root.join("deps"),
+                lockfiles: Vec::new(),
+                install_commands: Vec::new(),
+                cache_dirs: Vec::new(),
+                env: EnvTemplates::default(),
+            },
+            verification: VerificationConfig {
+                tier1_commands: Vec::new(),
+                protected_paths: Vec::new(),
+                protected_existing_paths: Vec::new(),
+                protected_package_json_keys: Vec::new(),
+                sandbox_allow: Vec::new(),
+                format_commands: Vec::new(),
+            },
+            trusted_authors: TrustedAuthors::Listed(vec!["octo".parse().unwrap()]),
+        }
+    }
+
+    impl Site {
+        fn new() -> Self {
+            let folder = tempdir().unwrap();
+            let root = crate::os::fs::resolve(folder.path());
+            let toolchain = root.join("toolchain");
+            fs::create_dir_all(&toolchain).unwrap();
+            let home = HstackHome::new(root.join("home"));
+            let repo_id: Slug = "widgets".parse().unwrap();
+            let mirror_path = home.mirror(&repo_id);
+            fs::create_dir_all(mirror_path.parent().unwrap()).unwrap();
+            git_at(
+                &root,
+                &[
+                    "init",
+                    "-q",
+                    "--bare",
+                    "-b",
+                    "main",
+                    mirror_path.to_str().unwrap(),
+                ],
+            );
+            let owner = root.join("owner");
+            fs::create_dir_all(&owner).unwrap();
+            git_at(&owner, &["init", "-q", "-b", "main"]);
+            write_file(&owner, "src/app.txt", "hello\n");
+            let base = commit(&owner, "base");
+            write_file(&owner, "src/app.txt", "hello world\n");
+            let head = commit(&owner, "greet the world");
+            git_at(
+                &mirror_path,
+                &[
+                    "config",
+                    "remote.origin.url",
+                    "https://github.com/acme/widgets.git",
+                ],
+            );
+            git_at(
+                &owner,
+                &[
+                    "push",
+                    "-q",
+                    mirror_path.to_str().unwrap(),
+                    &format!("{}:refs/heads/main", base.as_str()),
+                ],
+            );
+            git_at(
+                &owner,
+                &[
+                    "push",
+                    "-q",
+                    mirror_path.to_str().unwrap(),
+                    &format!("{}:refs/heads/{BRANCH}", head.as_str()),
+                ],
+            );
+            let origin = root.join("origin.git");
+            git_at(
+                &root,
+                &[
+                    "init",
+                    "-q",
+                    "--bare",
+                    "-b",
+                    "main",
+                    origin.to_str().unwrap(),
+                ],
+            );
+            let config = repo_config(&root, &owner, &toolchain);
+            let mirror = Mirror::at(&home, &config);
+            let stamp: Timestamp = "2026-12-18T10:00:00.000000+00:00".parse().unwrap();
+            let run = RunRecord {
+                run_id: "run00001".parse().unwrap(),
+                work_item_id: "wi-1".parse().unwrap(),
+                repo_id: "widgets".parse().unwrap(),
+                spec_path: "/specs/wi-1.md".to_owned(),
+                spec_sha256: "0".repeat(64),
+                base_branch: "main".to_owned(),
+                base_sha: base.clone(),
+                branch_name: BRANCH.to_owned(),
+                clone_path: "/clone".to_owned(),
+                head_sha: Some(head.clone()),
+                builder_vendor: Vendor::Anthropic,
+                verifier_vendor: Vendor::Google,
+                state: RunState::Verified,
+                block_reason: None,
+                pending_action: None,
+                fix_rounds_used: 0,
+                override_sha: None,
+                pr_number: None,
+                pr_url: None,
+                created_at: stamp.clone(),
+                updated_at: stamp,
+                allow_same_vendor_verifier: false,
+            };
+            let hider = PathHider::for_folders(
+                Path::new("/home/owner"),
+                home.root(),
+                Some(Path::new("/tmp/hstack-forge-test")),
+            );
+            let marker = root.join("gh-called");
+            Self {
+                _folder: folder,
+                root,
+                home,
+                config,
+                run,
+                mirror,
+                base,
+                head,
+                origin,
+                toolchain,
+                hider,
+                marker,
+            }
+        }
+
+        fn write_gh(&self, script: &str) {
+            write_program(
+                &self.toolchain.join("gh"),
+                &format!("#!/bin/sh\n{script}\n"),
+            );
+        }
+
+        fn marker_gh(&self) {
+            self.write_gh(&format!(
+                "echo called > '{}'\necho https://github.com/acme/widgets/pull/42",
+                self.marker.display()
+            ));
+        }
+
+        fn forge<'a>(&'a self, scratch: &'a Scratch, token: &str) -> Forge<'a> {
+            Forge {
+                repo: GithubRepo::new("acme", "widgets").unwrap(),
+                remote: ForgeRemote {
+                    url: self.origin.to_string_lossy().into_owned(),
+                    token: ForgeToken::new(token.to_owned()).unwrap(),
+                },
+                config: &self.config,
+                scratch,
+            }
+        }
+
+        fn draft(&self, title: &str, body: &str) -> PrDraft {
+            PrDraft::new(title.to_owned(), body.to_owned()).unwrap()
+        }
+    }
+
+    #[test]
+    fn publish_refuses_before_touching_the_forge() {
+        let site = Site::new();
+        site.marker_gh();
+        let draft = site.draft("Greet the whole world", BODY);
+        let check = |run: &RunRecord, config: &RepoConfig, expected: &str| {
+            let error = verify_publish_preconditions(
+                run,
+                config,
+                &site.mirror,
+                &site.head,
+                &draft,
+                &site.hider,
+            )
+            .unwrap_err();
+            assert!(error.to_string().contains(expected), "{error}");
+            assert!(matches!(error, ForgeError::Refused(_)), "{error}");
+        };
+        let mut run = site.run.clone();
+        run.state = RunState::PrOpened;
+        check(&run, &site.config, "not VERIFIED");
+        let mut run = site.run.clone();
+        run.head_sha = None;
+        check(&run, &site.config, "does not match");
+        let mut run = site.run.clone();
+        run.state = RunState::FailedWorker;
+        check(&run, &site.config, "not VERIFIED");
+        let mut config = site.config.clone();
+        config.repo_id = "other".parse().unwrap();
+        check(&site.run, &config, "belongs to repo widgets, not other");
+        for (title, body, expected) in [
+            (" ", "body", "needs a non-empty title and body"),
+            ("title", "\n", "needs a non-empty title and body"),
+            (
+                "one\ntwo",
+                "body",
+                "title must be one line with no NUL byte",
+            ),
+            ("title\0", "body", "title must be one line with no NUL byte"),
+            ("title", "bo\0dy", "body must not contain a NUL byte"),
+        ] {
+            let error = PrDraft::new(title.to_owned(), body.to_owned()).unwrap_err();
+            assert_eq!(error.to_string(), expected);
+        }
+        assert!(!site.marker.exists());
+    }
+
+    #[test]
+    fn publish_checks_the_base_branch_like_the_head_branch() {
+        let site = Site::new();
+        site.marker_gh();
+        for base in ["-main", "main..x", "main.lock", "ma in", "main~1"] {
+            let mut run = site.run.clone();
+            run.base_branch = base.to_owned();
+            let error = verify_publish_preconditions(
+                &run,
+                &site.config,
+                &site.mirror,
+                &site.head,
+                &site.draft("Title", "Body"),
+                &site.hider,
+            )
+            .unwrap_err();
+            assert!(error.to_string().contains("invalid branch name"), "{error}");
+            let scratch = Scratch::unrecorded();
+            let forge = site.forge(&scratch, TOKEN);
+            let error = forge
+                .open_verified_pr(&run, &site.head, &site.draft("Title", "Body"), &site.hider)
+                .unwrap_err();
+            assert!(matches!(error, ForgeError::Refused(_)), "{error}");
+            assert!(error.to_string().contains("invalid branch name"), "{error}");
+        }
+        let mut run = site.run.clone();
+        run.branch_name = "main..evil".to_owned();
+        let error = verify_publish_preconditions(
+            &run,
+            &site.config,
+            &site.mirror,
+            &site.head,
+            &site.draft("Title", "Body"),
+            &site.hider,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("invalid branch name"), "{error}");
+        let scratch = Scratch::unrecorded();
+        let error = site
+            .forge(&scratch, TOKEN)
+            .push_verified_branch(&run, &site.mirror, &site.head)
+            .unwrap_err();
+        assert!(matches!(error, ForgeError::Refused(_)), "{error}");
+        assert!(error.to_string().contains("invalid branch name"), "{error}");
+        assert!(!site.marker.exists());
+    }
+
+    #[test]
+    fn publish_refuses_a_drifted_mirror_branch() {
+        let site = Site::new();
+        site.marker_gh();
+        let mirror_path = site.home.mirror(&"widgets".parse().unwrap());
+        let reference = format!("refs/heads/{BRANCH}");
+        git_at(
+            &mirror_path,
+            &["update-ref", &reference, site.base.as_str()],
+        );
+        let draft = site.draft("Greet", BODY);
+        let error = verify_publish_preconditions(
+            &site.run,
+            &site.config,
+            &site.mirror,
+            &site.head,
+            &draft,
+            &site.hider,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("drifted"), "{error}");
+        git_at(&mirror_path, &["update-ref", "-d", &reference]);
+        let error = verify_publish_preconditions(
+            &site.run,
+            &site.config,
+            &site.mirror,
+            &site.head,
+            &draft,
+            &site.hider,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("has no branch"), "{error}");
+        assert!(!site.marker.exists());
+    }
+
+    #[test]
+    fn publish_refuses_a_non_github_origin() {
+        let site = Site::new();
+        site.marker_gh();
+        let mirror_path = site.home.mirror(&"widgets".parse().unwrap());
+        git_at(
+            &mirror_path,
+            &[
+                "config",
+                "remote.origin.url",
+                "https://gitlab.com/acme/widgets.git",
+            ],
+        );
+        let error = verify_publish_preconditions(
+            &site.run,
+            &site.config,
+            &site.mirror,
+            &site.head,
+            &site.draft("Greet", BODY),
+            &site.hider,
+        )
+        .unwrap_err();
+        assert!(
+            error.to_string().contains("is not https://github.com"),
+            "{error}"
+        );
+        assert!(!site.marker.exists());
+    }
+
+    #[test]
+    fn publish_refuses_private_paths_in_the_draft_and_commits() {
+        let site = Site::new();
+        site.marker_gh();
+        let scratch = Scratch::unrecorded();
+        for (title, body, expected) in [
+            (
+                "Move /home/owner/secret.md",
+                BODY,
+                "PR draft title holds a private path",
+            ),
+            (
+                "Greet",
+                "## Why\n\nSee /home/owner/secret.md.\n",
+                "PR draft body line 3 holds a private path",
+            ),
+        ] {
+            let draft = site.draft(title, body);
+            let error = verify_publish_preconditions(
+                &site.run,
+                &site.config,
+                &site.mirror,
+                &site.head,
+                &draft,
+                &site.hider,
+            )
+            .unwrap_err();
+            assert!(error.to_string().contains(expected), "{error}");
+            let error = site
+                .forge(&scratch, TOKEN)
+                .open_verified_pr(&site.run, &site.head, &draft, &site.hider)
+                .unwrap_err();
+            assert!(error.to_string().contains(expected), "{error}");
+            assert!(matches!(error, ForgeError::Refused(_)), "{error}");
+        }
+        assert!(!site.marker.exists());
+        write_file(&site.config.repo_path, "src/app.txt", "private\n");
+        let dirty = commit(&site.config.repo_path, "see /home/owner/secret.md");
+        let mirror_path = site.home.mirror(&"widgets".parse().unwrap());
+        git_at(
+            &site.config.repo_path,
+            &[
+                "push",
+                "-q",
+                mirror_path.to_str().unwrap(),
+                &format!("{}:refs/heads/{BRANCH}", dirty.as_str()),
+            ],
+        );
+        let mut run = site.run.clone();
+        run.head_sha = Some(dirty.clone());
+        let error = verify_publish_preconditions(
+            &run,
+            &site.config,
+            &site.mirror,
+            &dirty,
+            &site.draft("Greet", BODY),
+            &site.hider,
+        )
+        .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("commit message holds a private path"),
+            "{error}"
+        );
+        assert!(!site.marker.exists());
+    }
+
+    #[test]
+    fn publish_pr_failure_never_leaks_the_token() {
+        let site = Site::new();
+        site.write_gh("echo \"HTTP 422 for token $GH_TOKEN\" >&2\nexit 1");
+        let scratch = Scratch::unrecorded();
+        let error = site
+            .forge(&scratch, TOKEN)
+            .open_verified_pr(
+                &site.run,
+                &site.head,
+                &site.draft("Greet the whole world", BODY),
+                &site.hider,
+            )
+            .unwrap_err();
+        assert!(matches!(error, ForgeError::Unknown(_)), "{error}");
+        let message = error.to_string();
+        assert!(message.contains("gh pr create failed"), "{message}");
+        assert!(!message.contains(TOKEN), "{message}");
+        assert!(message.contains("[REDACTED]"), "{message}");
+    }
+
+    #[test]
+    fn an_unstartable_gh_is_a_scrubbed_safe_output_error() {
+        let site = Site::new();
+        let token = "opaque-broken-gh-token-9876543210";
+        let folder = site.root.join(token);
+        fs::create_dir_all(&folder).unwrap();
+        write_program(&folder.join("gh"), "#!/no/such/interpreter\n");
+        let mut config = site.config.clone();
+        config.toolchain_path = folder;
+        let scratch = Scratch::unrecorded();
+        let forge = Forge {
+            repo: GithubRepo::new("acme", "widgets").unwrap(),
+            remote: ForgeRemote {
+                url: "https://github.com/acme/widgets.git".to_owned(),
+                token: ForgeToken::new(token.to_owned()).unwrap(),
+            },
+            config: &config,
+            scratch: &scratch,
+        };
+        let error = forge
+            .open_verified_pr(
+                &site.run,
+                &site.head,
+                &site.draft("Greet the whole world", BODY),
+                &site.hider,
+            )
+            .unwrap_err();
+        assert!(matches!(error, ForgeError::Refused(_)), "{error}");
+        let message = error.to_string();
+        assert!(message.contains("cannot start gh pr create"), "{message}");
+        assert!(!message.contains(token), "{message}");
+        assert!(message.contains("[REDACTED]"), "{message}");
+    }
+
+    #[test]
+    fn a_toolchain_path_with_a_colon_is_refused_before_gh_runs() {
+        let site = Site::new();
+        site.marker_gh();
+        let toolchain = Path::new("/a:/b");
+        let error = read_token("octo", toolchain).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "toolchain_path /a:/b must not contain ':'"
+        );
+        let mut config = site.config.clone();
+        config.toolchain_path = toolchain.to_owned();
+        let error = verify_publish_preconditions(
+            &site.run,
+            &config,
+            &site.mirror,
+            &site.head,
+            &site.draft("Greet", BODY),
+            &site.hider,
+        )
+        .unwrap_err();
+        assert!(
+            error.to_string().contains("must not contain ':'"),
+            "{error}"
+        );
+        let scratch = Scratch::unrecorded();
+        let forge = Forge {
+            repo: GithubRepo::new("acme", "widgets").unwrap(),
+            remote: ForgeRemote {
+                url: site.origin.to_string_lossy().into_owned(),
+                token: ForgeToken::new(TOKEN.to_owned()).unwrap(),
+            },
+            config: &config,
+            scratch: &scratch,
+        };
+        let error = forge
+            .open_verified_pr(
+                &site.run,
+                &site.head,
+                &site.draft("Greet", BODY),
+                &site.hider,
+            )
+            .unwrap_err();
+        assert!(
+            error.to_string().contains("must not contain ':'"),
+            "{error}"
+        );
+        assert!(!site.marker.exists());
+        // A push checks the branch through Git, whose PATH refuses the colon too.
+        let error = forge
+            .push_verified_branch(&site.run, &site.mirror, &site.head)
+            .unwrap_err();
+        assert!(
+            error.to_string().contains("must not contain ':'"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn split_publish_primitives_push_and_open_pr() {
+        let site = Site::new();
+        let body_copy = site.root.join("body-copy");
+        site.write_gh(&format!(
+            "for arg in \"$@\"; do\n  case \"$arg\" in\n    --body-file=*) cp \"${{arg#--body-file=}}\" '{}' ;;\n  esac\ndone\necho https://github.com/acme/widgets/pull/42",
+            body_copy.display()
+        ));
+        let draft = site.draft("Greet the whole world", BODY);
+        let repo = verify_publish_preconditions(
+            &site.run,
+            &site.config,
+            &site.mirror,
+            &site.head,
+            &draft,
+            &site.hider,
+        )
+        .unwrap();
+        assert_eq!(repo.to_string(), "acme/widgets");
+        let scratch = Scratch::unrecorded();
+        let forge = site.forge(&scratch, TOKEN);
+        forge
+            .push_verified_branch(&site.run, &site.mirror, &site.head)
+            .unwrap();
+        assert_eq!(
+            git_at(
+                &site.origin,
+                &["rev-parse", &format!("refs/heads/{BRANCH}")]
+            ),
+            site.head.as_str()
+        );
+        let opened = forge
+            .open_verified_pr(&site.run, &site.head, &draft, &site.hider)
+            .unwrap();
+        assert_eq!(opened.number, 42);
+        assert_eq!(opened.url, "https://github.com/acme/widgets/pull/42");
+        assert_eq!(opened.head_sha, site.head);
+        assert_eq!(opened.branch_name, BRANCH);
+        assert_eq!(fs::read_to_string(&body_copy).unwrap(), BODY);
+        assert_eq!(crate::os::testing::mode_of(&body_copy), 0o600);
+        // The temporary folder of the body is gone.
+        assert!(!Path::new(&site.toolchain).join("body.md").exists());
+    }
+
+    #[test]
+    fn standalone_publish_primitives_enforce_state_and_repo_before_io() {
+        let site = Site::new();
+        site.marker_gh();
+        let scratch = Scratch::unrecorded();
+        for (run, config, expected) in [
+            (
+                {
+                    let mut run = site.run.clone();
+                    run.state = RunState::FailedWorker;
+                    run
+                },
+                site.config.clone(),
+                "not VERIFIED",
+            ),
+            (
+                site.run.clone(),
+                {
+                    let mut config = site.config.clone();
+                    config.repo_id = "other".parse().unwrap();
+                    config
+                },
+                "belongs to repo",
+            ),
+        ] {
+            let push_forge = Forge {
+                repo: GithubRepo::new("acme", "widgets").unwrap(),
+                remote: ForgeRemote {
+                    url: site.origin.to_string_lossy().into_owned(),
+                    token: ForgeToken::new(TOKEN.to_owned()).unwrap(),
+                },
+                config: &config,
+                scratch: &scratch,
+            };
+            let error = push_forge
+                .push_verified_branch(&run, &site.mirror, &site.head)
+                .unwrap_err();
+            assert!(matches!(error, ForgeError::Refused(_)), "{error}");
+            assert!(error.to_string().contains(expected), "{error}");
+            let error = push_forge
+                .open_verified_pr(&run, &site.head, &site.draft("Greet", BODY), &site.hider)
+                .unwrap_err();
+            assert!(matches!(error, ForgeError::Refused(_)), "{error}");
+            assert!(error.to_string().contains(expected), "{error}");
+        }
+        assert!(!site.marker.exists());
+        let asked = git_at(
+            &site.origin,
+            &[
+                "for-each-ref",
+                "--format=%(objectname)",
+                &format!("refs/heads/{BRANCH}"),
+            ],
+        );
+        assert_eq!(asked, "");
+    }
+
+    #[test]
+    fn ambiguous_write_outcomes_raise_safe_output_unknown_error() {
+        let site = Site::new();
+        let draft = site.draft("Greet", BODY);
+        let scratch = Scratch::unrecorded();
+        let forge = site.forge(&scratch, TOKEN);
+        site.write_gh("echo \"HTTP 502 $GH_TOKEN\" >&2\nexit 1");
+        let error = forge
+            .open_verified_pr(&site.run, &site.head, &draft, &site.hider)
+            .unwrap_err();
+        assert!(matches!(error, ForgeError::Unknown(_)), "{error}");
+        assert!(error.to_string().contains("gh pr create failed"), "{error}");
+        assert!(!error.to_string().contains(TOKEN), "{error}");
+        site.write_gh("echo 'not a pr url'");
+        let error = forge
+            .open_verified_pr(&site.run, &site.head, &draft, &site.hider)
+            .unwrap_err();
+        assert!(matches!(error, ForgeError::Unknown(_)), "{error}");
+        assert!(
+            error
+                .to_string()
+                .contains("no acme/widgets pull request URL"),
+            "{error}"
+        );
+        let pr = PullRequest {
+            number: 42,
+            url: "https://github.com/acme/widgets/pull/42".to_owned(),
+            head_sha: site.head.clone(),
+            branch_name: BRANCH.to_owned(),
+        };
+        site.write_gh("echo bad >&2\nexit 1");
+        let error = forge.execute_pr_merge(pr.clone()).unwrap_err();
+        assert!(matches!(error, ForgeError::Unknown(_)), "{error}");
+        assert!(error.to_string().contains("gh pr merge failed"), "{error}");
+        // A read that fails is refused, not unknown.
+        site.write_gh("echo bad >&2\nexit 1");
+        let error = forge.find_pr_for_branch(BRANCH).unwrap_err();
+        assert!(matches!(error, ForgeError::Refused(_)), "{error}");
+    }
+
+    #[test]
+    fn a_token_call_gets_the_token_and_no_config_of_hstack() {
+        let toolchain = tempdir().unwrap();
+        let out = toolchain.path().join("env");
+        let asked = another_hstack(module_path!(), "writes_token_env")
+            .env("HSTACK_TEST_FILE", toolchain.path())
+            .env("HSTACK_TEST_OUT", &out)
+            .envs([("GH_TOKEN", "other"), ("GITHUB_TOKEN", "other")])
+            .envs([("GH_CONFIG_DIR", "/gh"), ("XDG_CONFIG_HOME", "/xdg")])
+            .status()
+            .unwrap();
+        assert!(asked.success());
+        let given = fs::read_to_string(out).unwrap();
+        let given: BTreeMap<&str, &str> = given
+            .lines()
+            .filter_map(|line| line.split_once('='))
+            .collect();
+        for name in ["GH_PROMPT_DISABLED", "GH_NO_UPDATE_NOTIFIER", "NO_COLOR"] {
+            assert_eq!(given.get(name), Some(&"1"), "{name}");
+        }
+        assert_eq!(given.get("GH_TOKEN"), Some(&"gho_abc"));
+        for name in ["GH_CONFIG_DIR", "XDG_CONFIG_HOME", "GITHUB_TOKEN"] {
+            assert_eq!(given.get(name), None, "{name}");
+        }
+        let path = given["PATH"];
+        assert!(path.starts_with(toolchain.path().to_str().unwrap()));
+        assert!(
+            !path
+                .split(':')
+                .collect::<Vec<_>>()
+                .windows(2)
+                .any(|pair| pair[0] == pair[1])
+        );
+    }
+
+    #[test]
+    #[ignore = "another test starts it as a process of its own"]
+    fn writes_token_env() {
+        if let Some(toolchain) = env::var_os("HSTACK_TEST_FILE")
+            && let Some(out) = env::var_os("HSTACK_TEST_OUT")
+        {
+            let env = gh_env(Some(Path::new(&toolchain)), Some("gho_abc")).unwrap();
+            let text: String = env
+                .iter()
+                .map(|(name, value)| format!("{name}={}\n", value.to_string_lossy()))
+                .collect();
+            fs::write(out, text).unwrap();
+        }
     }
 }
