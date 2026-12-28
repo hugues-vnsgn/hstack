@@ -54,11 +54,11 @@ test_cli.py	test_a_closed_run_can_no_longer_be_published	cli	scenario		resume_re
 test_cli.py	test_status_text_drops_control_characters_and_secrets	cli	rust:cli		cli::status::tests::status_text_drops_control_characters_and_secrets
 test_cli.py	test_watch_redraws_the_live_column_until_ctrl_c	cli	rust:cli	Ctrl-C on a real program is a scenario on macOS and Linux only	cli::status::tests::watch_redraws_the_live_column
 test_cli.py	test_ctrl_c_ends_a_real_watch_with_no_traceback	cli	rust:cli	Ctrl-C on a real program is a scenario on macOS and Linux only	status_watch::ctrl_c_ends_a_real_watch_with_no_traceback
-test_cli.py	test_version_prints_the_package_version	cli	rust:cli	the wording may differ, see differences.md	
+test_cli.py	test_version_prints_the_package_version	cli	rust:cli	the wording may differ, see differences.md	command_line::version_prints_the_package_version
 test_cli.py	test_runtime_errors_exit_one_with_a_message	cli	rust:cli	exit codes count, the wording of usage errors does not	run_command::a_run_that_cannot_start_says_why_in_one_line_without_secrets
-test_cli.py	test_invalid_arguments_exit_two	cli	rust:cli	exit codes count, the wording of usage errors does not	
-test_cli.py	test_help_exits_zero	cli	rust:cli	exit codes count, the wording of usage errors does not	
-test_cli.py	test_python_dash_m_factory_lists_exact_eleven_commands	cli	rust:cli	the list of eleven commands stays; `python -m factory` does not	
+test_cli.py	test_invalid_arguments_exit_two	cli	rust:cli	exit codes count, the wording of usage errors does not	command_line::invalid_arguments_exit_two
+test_cli.py	test_help_exits_zero	cli	rust:cli	exit codes count, the wording of usage errors does not	command_line::help_exits_zero
+test_cli.py	test_python_dash_m_factory_lists_exact_eleven_commands	cli	rust:cli	the list of eleven commands stays; `python -m factory` does not	command_line::lists_the_exact_eleven_commands
 test_cli.py	test_home_works_before_and_after_the_command_and_expands_the_user	cli	rust:cli		run_command::a_run_takes_its_home_before_and_after_the_command_and_knows_the_folder_of_the_user
 test_cli.py	test_errors_are_redacted_on_stderr	cli	rust:cli		run_command::a_run_that_cannot_start_says_why_in_one_line_without_secrets
 test_cli.py	test_unexpected_os_and_value_errors_exit_one_redacted	cli	rust:cli		run_command::a_run_that_cannot_start_says_why_in_one_line_without_secrets
@@ -219,7 +219,7 @@ test_drivers.py	test_agy_unlaunchable_cwd_fails_closed	workers	rust:drivers::agy
 test_drivers.py	test_agy_brief_at_the_cap_still_runs	workers	rust:drivers::agy		drivers::tests::against_python::a_brief_that_agy_cannot_take_starts_nothing
 test_drivers.py	test_agy_exhausted_quota_blocks_before_running	workers	rust:drivers::agy	the reading of the quota answer is in agy_quota	drivers::tests::against_python::the_quota_decides_whether_agy_starts
 test_drivers.py	test_agy_unreadable_quota_proceeds	workers	rust:drivers::agy	the reading of the quota answer is in agy_quota	drivers::tests::against_python::the_quota_decides_whether_agy_starts
-test_drivers.py	test_agy_skip_quota_check_never_calls_usage	workers	rust:drivers::agy	the reading of the quota answer is in agy_quota	
+test_drivers.py	test_agy_skip_quota_check_never_calls_usage	workers	rust:drivers::agy	the reading of the quota answer is in agy_quota	drivers::tests::against_python::the_quota_decides_whether_agy_starts
 test_drivers.py	test_agy_bad_output_fails_closed	workers	parity:agy_stream		drivers_parity::agy_answers_are_read_as_python_reads_them
 test_drivers.py	test_agy_output_nested_too_deeply_is_a_failed_attempt	workers	parity:agy_stream		drivers_parity::agy_answers_are_read_as_python_reads_them
 test_drivers.py	test_agy_failure_reason_shows_where_an_odd_character_was	workers	parity:agy_stream		drivers::tests::answers::a_reason_shows_where_an_odd_character_was
@@ -275,7 +275,7 @@ test_drivers.py	test_agy_builder_denials_on_success_return_done	workers	parity:a
 test_drivers.py	test_agy_builder_preflight_quota_blocks	workers	rust:drivers::agy		drivers::tests::against_python::the_quota_decides_whether_agy_starts
 test_drivers.py	test_agy_builder_oversize_and_nul_brief_fail_not_block	workers	rust:drivers::agy		drivers::tests::against_python::a_brief_that_agy_cannot_take_starts_nothing
 test_drivers.py	test_agy_builder_error_classification	workers	parity:agy_stream		drivers_parity::agy_answers_are_read_as_python_reads_them
-test_drivers.py	test_agy_builder_timeout_redaction_and_orphan_cleanup	workers	rust:os::process	the masked output is in agy_stream	
+test_drivers.py	test_agy_builder_timeout_redaction_and_orphan_cleanup	workers	rust:os::process	the masked output is in agy_stream	drivers::tests::against_python::what_a_tool_says_is_kept_without_secrets, drivers::tests::login::the_copy_of_the_login_goes_away_however_the_attempt_ends
 test_drivers.py	test_agy_builder_rejects_wrong_vendor_and_model	workers	rust:drivers::agy		drivers::tests::against_python::a_request_that_nobody_can_meet_is_refused_before_anything_starts
 test_drivers.py	test_agy_verifier_supports_anthropic_vendor_and_quota_group	workers	rust:drivers::agy		drivers::tests::against_python::agy_gets_the_same_and_leaves_the_same
 test_drivers.py	test_every_driver_runs_its_cli_under_the_attempt_worker_profile	worker cage	rust:drivers		drivers::tests::against_python::every_start_of_a_tool_is_in_its_cage
@@ -287,7 +287,7 @@ test_drivers.py	test_agy_token_write_back_refuses_unsafe_or_stale_copies	agy log
 test_drivers.py	test_a_planted_symlink_never_lets_write_back_or_cleanup_touch_its_target	agy login	rust:drivers::agy		drivers::tests::login::a_planted_link_is_not_followed_when_the_home_is_read_or_deleted
 test_drivers.py	test_an_unwritable_owner_token_folder_still_saves_the_result	agy login	rust:drivers::agy		drivers::tests::login::a_new_login_that_cannot_be_saved_does_not_cost_the_result
 test_drivers.py	test_agy_without_an_owner_token_fails_before_spawn	agy login	rust:drivers::agy		drivers::tests::login::agy_does_not_start_without_a_login
-test_drivers.py	test_every_worker_fails_closed_without_sandbox_exec	worker cage	rust:os::cage		
+test_drivers.py	test_every_worker_fails_closed_without_sandbox_exec	worker cage	rust:os::cage		drivers::tests::against_python::a_worker_that_cannot_start_is_a_failed_attempt
 test_drivers.py	test_beats_follow_the_tool_calls_of_a_worker	heartbeat	rust:drivers		drivers::tests::requests::a_worker_beats_with_its_last_tool_and_the_quota_check_does_not_beat
 test_drivers.py	test_the_verifier_beats_but_its_quota_check_does_not	heartbeat	rust:drivers		drivers::tests::requests::a_worker_beats_with_its_last_tool_and_the_quota_check_does_not_beat
 test_drivers.py	test_an_activity_line_names_only_the_newest_tool_and_its_path	heartbeat	parity:activity		drivers_parity::the_last_tool_of_a_worker_is_the_one_that_python_finds
@@ -417,7 +417,7 @@ test_format.py	test_a_failing_formatter_leaves_the_change_to_tier1	format step	s
 test_format.py	test_a_tidy_change_keeps_the_head_that_the_builder_made	format step	rust:engine::run		engine::run::tests::change::a_tidy_change_keeps_the_commit_of_the_builder
 test_format.py	test_no_formatter_runs_on_a_change_that_the_diff_gate_refuses	format step	rust:engine::run		engine::run::tests::change::no_formatter_runs_on_a_change_that_the_diff_gate_refuses
 test_format.py	test_a_repo_without_a_formatter_records_no_format_step	format step	rust:engine::run		engine::run::tests::change::a_repo_without_a_formatter_has_no_format_step
-test_format.py	test_the_formatter_runs_in_the_real_sandbox_without_any_network	format step	rust:os::cage	macOS only, with the real sandbox-exec	
+test_format.py	test_the_formatter_runs_in_the_real_sandbox_without_any_network	format step	rust:os::cage	macOS only, with the real sandbox-exec	os::macos::live_tests::the_formatter_runs_in_the_real_sandbox_without_any_network
 test_format.py	test_a_kill_during_the_format_step_formats_again_without_a_new_builder_turn	format step	scenario		killed_in_the_formatter
 test_format.py	test_a_stop_after_the_formatted_commit_can_still_take_a_later_fix_round	format step	scenario		killed_in_the_formatter
 test_format.py	test_a_repository_that_the_formatter_planted_in_a_submodule_does_not_run	format step	rust:git		git::step_tests::planted::a_repository_in_a_submodule_does_not_run
@@ -597,9 +597,9 @@ test_merge_checks.py	test_an_entry_that_is_no_known_check_stops_the_merge	PR che
 test_merge_checks.py	test_a_long_list_starts_with_the_cancelled_checks_and_stays_short	PR checks	parity:gh_checks		forge_parity::pr_checks
 test_merge_checks.py	test_a_check_name_cannot_write_to_the_terminal_or_show_the_token	PR checks	parity:gh_checks		forge_parity::pr_checks
 test_merge_checks.py	test_the_merge_step_itself_refuses_a_cancelled_check	PR checks	rust:engine::merge		
-test_plugin_drift.py	test_restored_plugin_names_only_real_commands_states_and_keys	plugin pages	rust:cli	the check of the plugin pages must stay, and read the names from the Rust types	
-test_plugin_drift.py	test_fake_command_flag_state_and_key_are_each_reported	plugin pages	rust:cli	proves that the check above can fail	
-test_plugin_drift.py	test_a_misspelt_table_key_and_broken_toml_are_reported	plugin pages	rust:cli	proves that the check above can fail	
+test_plugin_drift.py	test_restored_plugin_names_only_real_commands_states_and_keys	plugin pages	rust:cli	the check of the plugin pages must stay, and read the names from the Rust types	plugin_pages::restored_plugin_names_only_real_commands_states_and_keys
+test_plugin_drift.py	test_fake_command_flag_state_and_key_are_each_reported	plugin pages	rust:cli	proves that the check above can fail	plugin_pages::fake_command_flag_state_and_key_are_each_reported
+test_plugin_drift.py	test_a_misspelt_table_key_and_broken_toml_are_reported	plugin pages	rust:cli	proves that the check above can fail	plugin_pages::a_misspelt_table_key_and_broken_toml_are_reported
 test_plugin_drift.py	test_every_config_key_set_is_wired_as_a_table_or_named_as_not_one	plugin pages	dropped	checks that the map of TOML tables inside this test file names every `*_KEYS` variable of the Python module `factory.config`. It guards that map, and both the map and the variables go away. The Rust check of the plugin pages reads its keys from the config reader itself	
 test_pr_checks.py	test_merge_refuses_a_cancelled_check_until_it_has_passed	PR checks	scenario		merge_checks
 test_pr_checks.py	test_merge_pr_refuses_a_cancelled_check_too	PR checks	scenario		merge_checks

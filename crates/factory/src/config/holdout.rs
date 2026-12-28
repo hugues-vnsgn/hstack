@@ -15,7 +15,7 @@ use crate::types::{HoldoutSet, HstackHome, Slug};
 
 const HOLDOUT_MANIFEST: &str = "holdout.toml";
 const HOLDOUT_FILES: &str = "files";
-const HOLDOUT_KEYS: &[&str] = &["files", "commands"];
+pub const HOLDOUT_KEYS: &[&str] = &["files", "commands"];
 
 enum Failure {
     Problem(String),
