@@ -2,7 +2,7 @@
 
 hStack ships two parts from this repository, in one release.
 
-- **The skills.** `plugin/` holds 67 skills and two agents for Claude Code, Codex, Cursor, Google Antigravity and omp. The `hugues-mode` skill matches each coding task to a playbook, such as Bug fix or Feature, and ends the task in evidence you can check.
+- **The skills.** `plugin/` holds 68 skills and two agents for Claude Code, Codex, Cursor, Google Antigravity and omp. The `hugues-mode` skill matches each coding task to a playbook, such as Bug fix or Feature, and ends the task in evidence you can check.
 - **The factory.** `crates/factory/` is a Rust program, the `hstack` command. It turns a Markdown work item spec into a verified, human-approved pull request and squash merge.
 
 Since 0.11.0, both parts have the same version and the tag `v<version>`. Up to 0.3.1, the factory was a Python program with tags of its own, `factory-v<version>`. Its source is at the tag `factory-v0.3.1`.
