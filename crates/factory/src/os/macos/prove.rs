@@ -252,7 +252,7 @@ impl Prober {
             };
             let (attack, harmless) = ([tool, target.as_os_str()], [tool, bait.as_os_str()]);
             probes.push(self.refused(name, &attack, &harmless, proof));
-            if !probes[0].passed {
+            if probes.iter().take(2).any(|bait| !bait.passed) {
                 break;
             }
         }
@@ -354,5 +354,34 @@ impl Prober {
         let argv = ["/bin/sh", "-c", script, "sh", &port].map(OsStr::new);
         let done = self.run(&self.cage, &argv, "");
         probe("loopback_bind_connect", done.worked(), done.describe())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cage_that_shows_a_folder_is_not_tried_on_the_users_own() {
+        let mut prober = Prober::new(&[], Path::new("/opt/homebrew/bin")).unwrap();
+        let rules = format!(
+            "{ALLOW_ALL}(deny file-read-data (require-all (vnode-type REGULAR-FILE) (subpath \"{}\")))\n",
+            prober.bait.path().display()
+        );
+        prober.cage = ReadyCage(Box::new(
+            Profile::write(&rules, &prober.checkout.join("weak")).unwrap(),
+        ));
+        // Should the cage be tried on more, it meets an empty folder and no real home.
+        prober.home = prober.checkout.clone();
+        let seen: Vec<_> = prober
+            .reads()
+            .into_iter()
+            .map(|probe| (probe.name, probe.passed))
+            .collect();
+        let expected = [
+            ("read_bait".to_owned(), true),
+            ("list_bait".to_owned(), false),
+        ];
+        assert_eq!(seen, expected);
     }
 }

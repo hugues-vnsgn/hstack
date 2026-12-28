@@ -3,8 +3,10 @@
     python3 tests/parity/check_port_table.py [--final]
 
 The last column names the Rust tests and the scenarios that hold the behavior of the row, with a
-comma between two. Each must exist. `--final` also asks that each row is done, which must hold
-before the Python source goes.
+comma between two. Each must exist. `--final` also asks that each row is done.
+
+This check runs none of them. Before the Python source goes, `--final` must hold, and all Rust
+tests and all scenarios must pass, the latter with the Rust program in `HSTACK_BIN`.
 """
 
 import argparse
