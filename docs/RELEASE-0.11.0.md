@@ -190,6 +190,10 @@ On 2026-12-28 on macOS, with a build from before the release:
   needed a fix round. Both were published and merged.
 - **Refusals.** In the same repository, `hstack merge` refused a commit without a check, one
   with a pending check, one with a red check, and a wrong commit.
+- **After a kill.** On 2026-12-29, with a program that the release workflow had built in a
+  trial run. `kill -9` stopped hStack once while Opus 5.6 was building and once while
+  Gemini 4 Neon was reviewing. Each worker lived on until `hstack resume` stopped it and
+  started a new attempt. Both runs reached `VERIFIED`.
 - **Compared with 0.3.1.** 920 commands on copies of 60 real runs gave the same output, exit
   code, ledger events and pull request text. They ran without a network and with a stand-in
   for `gh`. Both programs also read 217 recorded answers of `claude` and `agy` alike.
@@ -208,10 +212,10 @@ against that same file before it publishes it.
 - **No workers on Linux or Windows yet.** There is no ready program for them or for an Intel
   Mac. A build from source on an Intel Mac is unobserved.
 - **macOS 11 to 26:** the program is built for them, but no live run has used one. All live
-  runs were on macOS 27.
-- **Not seen live with the new program:** `hstack resume` after a kill with real workers, a
-  fix round, a real usage limit, `hstack override-verifier`, and a repo with Gradle, Cargo or
-  PostgreSQL. Tests with stand-ins cover most of this.
+  runs were on macOS 27. The 104 scenarios also pass on macOS 15 and 26 at GitHub.
+- **Not seen live with the new program:** a fix round, a real usage limit,
+  `hstack override-verifier`, and a repo with Gradle, Cargo or PostgreSQL. Tests with
+  stand-ins cover most of this.
 
 Python 0.3.1 has the next four weak places too. They are not fixed yet:
 
