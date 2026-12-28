@@ -196,7 +196,7 @@ pub(super) fn show_text(
     if let Some(override_sha) = &run.override_sha {
         rows.push(("override", override_sha.to_string()));
     }
-    if let Some(reason) = &run.block_reason {
+    if let Some(reason) = run.block_reason.as_ref().filter(|text| !text.is_empty()) {
         rows.push(("blocker", reason.clone()));
     }
     if let Some(fault) = formatter_fault(ledger, run_id)? {
@@ -211,7 +211,7 @@ pub(super) fn show_text(
             format!("{name} is not proven, because it has no reference patch"),
         ));
     }
-    if let Some(pr_url) = &run.pr_url {
+    if let Some(pr_url) = run.pr_url.as_ref().filter(|url| !url.is_empty()) {
         rows.push(("pr", pr_url.clone()));
     }
     let mut text = String::new();
@@ -528,6 +528,19 @@ mod tests {
         let text = show_detail(&fixture, "stop-bad");
         assert!(text.contains("blocker     bad path [2Ja next        hstack merge x [REDACTED]\n"));
         assert!(next_line(&text).contains("this run is final"));
+    }
+
+    #[test]
+    fn an_empty_blocker_or_address_has_no_line() {
+        let fixture = home();
+        let mut record = run("run0001", RunState::PrOpened);
+        record.block_reason = Some(String::new());
+        record.pr_url = Some(String::new());
+        fixture.ledger.create_run(&record).unwrap();
+        let text = show_detail(&fixture, "run0001");
+        for label in ["blocker", "pr "] {
+            assert!(!text.lines().any(|line| line.starts_with(label)), "{text}");
+        }
     }
 
     #[test]

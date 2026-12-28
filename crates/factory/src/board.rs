@@ -248,35 +248,45 @@ fn attempt_view(
     }
 }
 
-fn final_step(state: RunState) -> Option<&'static str> {
-    let step = match state {
-        RunState::BlockedBaseline => {
+/// What the owner can do about a run that nothing continues.
+fn final_step(ledger: &Ledger, run: &RunRecord) -> Option<String> {
+    let base = &run.base_branch;
+    let spec = pystr::shell_quote(&run.spec_path);
+    let attempts = ledger
+        .home()
+        .runs()
+        .join(run.run_id.as_str())
+        .join("attempts");
+    let attempts = format!("{}/", attempts.display());
+    let step = match run.state {
+        RunState::BlockedBaseline => format!(
             "Read the blocker. Fix the failing [setup] command or holdout set, or make Tier 1 \
              green on {base} (see \"Fix a red base\" in docs/FACTORY.md), then hstack run {spec}"
-        }
-        RunState::BlockedDiffGate => {
+        ),
+        RunState::BlockedDiffGate => format!(
             "Read the blocker for each broken rule and path, and the builder attempts in \
              {attempts}. Narrow the work item, or for a protected-path rule list an intended \
              path in allowed_protected_paths, then hstack run {spec}"
-        }
-        RunState::BlockedCircuitBreaker => {
+        ),
+        RunState::BlockedCircuitBreaker => format!(
             "Read the blocker and the attempts in {attempts}. Split or clarify the work item, \
              check the holdout set if it stayed red, or raise [budgets] in the repo config if \
              the builder ran out of budget or time, then hstack run {spec}"
-        }
+        ),
         RunState::BlockedPrDrifted => {
             "The PR head no longer matches head_sha, so hstack merge refuses it. Read the \
              blocker and check the PR on GitHub. For more changes, write a new work item and \
              hstack run it"
+                .to_owned()
         }
-        RunState::FailedWorker => {
+        RunState::FailedWorker => format!(
             "Read the blocker and the last builder attempt in {attempts}. Fix the cause, then \
              hstack run {spec}"
-        }
-        RunState::Aborted => {
+        ),
+        RunState::Aborted => format!(
             "It ended without a merge, and the blocker names the cause. To try again, hstack run \
              {spec}"
-        }
+        ),
         _ => return None,
     };
     Some(step)
@@ -308,17 +318,7 @@ fn next_hint(ledger: &Ledger, run: &RunRecord) -> Option<String> {
             run.run_id, run.run_id
         ));
     }
-    let step = final_step(run.state)?;
-    let attempts = ledger
-        .home()
-        .runs()
-        .join(run.run_id.as_str())
-        .join("attempts");
-    let text = step
-        .replace("{base}", &run.base_branch)
-        .replace("{spec}", &pystr::shell_quote(&run.spec_path))
-        .replace("{attempts}", &format!("{}/", attempts.display()));
-    Some(format!("this run is final. {text}"))
+    Some(format!("this run is final. {}", final_step(ledger, run)?))
 }
 
 fn next_step(ledger: &Ledger, run: &RunRecord, busy: bool) -> Option<String> {
@@ -799,6 +799,18 @@ mod tests {
                 .as_deref()
                 .unwrap()
                 .starts_with("this run is final. Read the blocker")
+        );
+    }
+
+    #[test]
+    fn a_path_that_looks_like_a_placeholder_stays_as_it_is() {
+        let fixture = home();
+        let mut record = run("run0001", RunState::FailedWorker);
+        record.spec_path = "/specs/{attempts}.md".to_owned();
+        let next = next_hint(&fixture.ledger, &record).unwrap();
+        assert!(
+            next.ends_with(", then hstack run '/specs/{attempts}.md'"),
+            "{next}"
         );
     }
 
