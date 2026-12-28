@@ -70,7 +70,7 @@ Keep the `&&`. If the marketplace is missing, `omp plugin install hstack@hstack`
 
 Then type `/skill:hugues-mode` and the task. Workers run through the `claude` CLI and `agy`, so install and log in to at least one of them. Without either, workers run on your omp session's model, and hStack holds the final review until a Claude or Gemini model can do it.
 
-From any host except an Orca bot chat, a role can also run another vendor's model through omp, such as DeepSeek, but only if you name that model in `.hstack/models.md`, and your provider bills you per token. Observed on 2026-12-27 from Claude Code and omp. Codex and Antigravity are unobserved.
+From any host except an Orca bot chat, a role can also run another vendor's model through omp, such as DeepSeek, but only if you name that model in `.hstack/models.md`, and your provider bills you per token. Observed on 2026-12-27 from Claude Code and omp, and on 2026-12-28 from Antigravity in Orca. Codex is unobserved.
 
 ### Install the factory
 
