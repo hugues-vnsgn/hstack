@@ -6,6 +6,9 @@ use tempfile::{TempDir, tempdir};
 use super::*;
 use crate::os::testing::{ask_python, make_link};
 
+#[path = "../../../tests/support/mod.rs"]
+mod support;
+
 const LOCKS: [&str; 2] = [".oauth_refresh.lock", ".storage-write.lock"];
 
 /// The rules that the driver for `claude` asks for, in `home`.
