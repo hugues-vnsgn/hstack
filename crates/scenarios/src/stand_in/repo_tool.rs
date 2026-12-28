@@ -202,7 +202,9 @@ fn probe(path: &str) -> Result<u8> {
     }
     say(
         "run ps",
+        // Without arguments, `ps` can find nothing in a session without a terminal, and then fails.
         Command::new("/bin/ps")
+            .args(["-p", "1"])
             .output()
             .is_ok_and(|ps| ps.status.success()),
     );
