@@ -16,6 +16,8 @@ mod activity;
 mod agy;
 mod attempt;
 mod claude;
+#[cfg(test)]
+mod tests;
 
 use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
