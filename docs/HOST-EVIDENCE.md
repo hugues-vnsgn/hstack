@@ -124,7 +124,9 @@ What it does depends on the account. On the account checked on 2026-12-06, `agy`
 - `-p ""` exited 1 with `empty prompt` and ran no turn.
 - A brief that starts with `---`, passed as the `-p` value, was read as the prompt and ended `SUCCESS` with the requested answer.
 
-The help text names stdin only for `--input-format stream-json`, which needs `--output-format stream-json`. So the runner keeps the brief in argv and ends a job `failed` before `agy` starts when the brief is over 128,000 bytes, or over 24,000 bytes on Windows. Linux caps one argument at 128 KiB, and Windows caps a whole command line at 32,767 characters. Neither cap was observed with `agy`. A brief that starts with `-` runs, because `agy` read one as text.
+The help text names stdin only for `--input-format stream-json`, which needs `--output-format stream-json`. So the runner keeps the brief in argv, except for an `isolated` job, and ends a job `failed` before `agy` starts when the brief is over 128,000 bytes, or over 24,000 bytes on Windows. Linux caps one argument at 128 KiB, and Windows caps a whole command line at 32,767 characters. Neither cap was observed with `agy`. A brief that starts with `-` runs, because `agy` read one as text.
+
+An `isolated` job gets its brief on stdin, as one line `{"event": "user", "message": {"content": <brief>}}`. Observed on 2026-12-28 with `agy` 1.6.4, the isolation flags and `--json-schema`: the answer followed the schema, and no `agy` process showed the brief in `ps`. Plain text on stdin never reached the model.
 
 On 2026-12-22, on macOS with `agy` 1.6.1 and `gemini-4-neon-high`, eight interrogate seats reviewed one small repository with a planted bug, at `edit` access through the runner. Two seats with no `allow` rule and three with rules for `git diff`, `git log`, `git show`, `git status` and `python3` all ended `denied` at their first command, which chained git commands with `&&`. Three seats with the same rules, whose brief also named the commands and forbade chaining, ended `done` and reported the bug.
 
