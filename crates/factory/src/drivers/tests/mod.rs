@@ -33,7 +33,7 @@ const NEW_LOGIN: &str = r#"{"access_token": "new", "expires_at": 1}"#;
 const SECRET: &str = concat!("ghp", "_abcdefghijklmnopqrstuvwxyz0123456789");
 
 /// Whether a tool can start here. Without a cage nothing does.
-pub(crate) fn has_cage() -> bool {
+fn has_cage() -> bool {
     if !cage::IS_SUPPORTED {
         eprintln!("NOT RUN: this system has no cage for a worker yet");
     }
@@ -279,7 +279,7 @@ fn pass() -> Value {
 }
 
 /// The last event of a `claude` that did its work, with other fields.
-pub(crate) fn claude_result(more: Value) -> String {
+fn claude_result(more: Value) -> String {
     let mut event = json!({
         "type": "result", "subtype": "success", "is_error": false, "result": "done",
         "total_cost_usd": 0.42, "num_turns": 7, "session_id": "sess-1", "permission_denials": [],
@@ -292,7 +292,7 @@ pub(crate) fn claude_result(more: Value) -> String {
 }
 
 /// The events of an `agy` in plan mode that did its work.
-pub(crate) fn agy_result(answer: &Value) -> String {
+fn agy_result(answer: &Value) -> String {
     let init = json!({"expanded_commands": [{"name": "plan", "type": "system"}]});
     let result = json!({"status": "SUCCESS", "structured_output": answer, "denied_actions": [],
         "num_turns": 3});
