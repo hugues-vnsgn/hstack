@@ -3,22 +3,19 @@
 //! Git, the cages and the ledger are the real ones.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-use crate::config::{load_work_item_spec, resolve_repo_config};
-use crate::engine::locked::LockedRun;
+use crate::config::resolve_repo_config;
 use crate::engine::run::tests::workers::{Builder, Verifier, workers};
-use crate::engine::run::{OwnDrivers, Work, check_allowed_base_failures, history};
-use crate::engine::{EngineError, run_work_item};
+use crate::engine::{EngineError, resume_run, run_work_item};
+use crate::git::Mirror;
 use crate::git::testing::{commit_all, git, shell, write};
-use crate::git::{Mirror, WorkerClone};
 use crate::os::fs::resolve;
 use crate::os::testing::write_program;
-use crate::store::{Ledger, Transition};
-use crate::text::private_paths::PathHider;
+use crate::store::Ledger;
 use crate::types::{
     AttemptRecord, CommitId, DriverName, EventRecord, GateName, HstackHome, RunId, RunRecord,
     RunState,
@@ -296,81 +293,13 @@ sandbox_allow = []
         self.try_run(&Item::default(), builder, verifier).unwrap()
     }
 
-    /// Goes on with a run as `hstack resume` does with one that nothing speaks against.
     pub(super) fn resume(
         &self,
         run_id: &RunId,
         builder: &Builder<'_>,
         verifier: &Verifier<'_>,
     ) -> Result<RunRecord, EngineError> {
-        let locked = LockedRun::open(&self.home, run_id)?;
-        locked.refuse_pending_action()?;
-        locked.clear_earlier_process()?;
-        let (ledger, mut run) = (&locked.ledger, locked.run.clone());
-        let repo = resolve_repo_config(&run.repo_id, &self.home)?;
-        let spec = load_work_item_spec(Path::new(&run.spec_path), Some(&run.base_branch))?;
-        assert_eq!(spec.spec_sha256, run.spec_sha256);
-        check_allowed_base_failures(&spec, &repo)?;
-        let events = ledger.events(run_id)?;
-        let base_failures = match run.state {
-            RunState::Intake | RunState::BaselineChecking => Vec::new(),
-            _ => history::baseline_failures(&events, &run, &spec)?,
-        };
-        let holdouts = match run.state {
-            RunState::Intake => crate::engine::holdout::pin_sets(&self.home, &spec)?,
-            _ => history::holdout_pins(&events, &run, &spec)?,
-        };
-        let own = OwnDrivers::new(&repo)?;
-        let (builder, verifier) = own.or(workers(builder, verifier), &repo)?;
-        let mirror = Mirror::ensure(&self.home, &repo)?;
-        let go_on = match run.state {
-            RunState::BlockedBuilderQuota => Some(RunState::Executing),
-            RunState::BlockedVerifierUnavailable => Some(RunState::Tier3Reviewing),
-            _ => None,
-        };
-        if let Some(to) = go_on {
-            let step = Transition {
-                from: Some(run.state),
-                ..Transition::to(to)
-            };
-            run = ledger.transition(run_id, step)?;
-        }
-        let mut deps = None;
-        if !matches!(run.state, RunState::Intake | RunState::BaselineChecking) {
-            let clone = WorkerClone {
-                mirror: &mirror,
-                path: Path::new(&run.clone_path),
-                branch: &run.branch_name,
-            };
-            clone.reset(run.clean_sha())?;
-            mirror.set_branch(&run.branch_name, run.head_sha.as_ref())?;
-            let limit = repo.budgets.max_worker_timeout();
-            deps = mirror.deps_cache(&run.base_sha, &repo.setup, limit, &locked.scratch)?;
-        }
-        let head = run.head_sha.as_ref();
-        let work = Work {
-            ledger,
-            spec: &spec,
-            repo: &repo,
-            mirror: &mirror,
-            scratch: &locked.scratch,
-            hider: &PathHider::new(&self.home),
-            builder,
-            verifier,
-            holdouts,
-            deps,
-            feedback: history::last_failure_feedback(&events, &run)
-                .filter(|_| run.state == RunState::Executing && run.fix_rounds_used > 0),
-            tier1_summary: head
-                .filter(|_| run.state == RunState::Tier3Reviewing)
-                .map(|head| history::last_tier1_summary(&events, head))
-                .unwrap_or_default(),
-            base_failures,
-            record: run,
-            resuming: true,
-            login_renewed: false,
-        };
-        work.run_to_end()
+        resume_run(&self.home, run_id, workers(builder, verifier))
     }
 
     pub(super) fn ledger(&self) -> Ledger {

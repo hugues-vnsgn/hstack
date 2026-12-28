@@ -4,18 +4,22 @@
 //! a blocked state, exits 1. A wrong command line exits 2, and a signal gives the exit code that a
 //! shell expects.
 
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
 use crate::config::{ConfigError, resolve_home};
-use crate::engine::{EngineError, Workers, run_work_item};
+use crate::engine::{
+    EngineError, Workers, merge_verified_run, override_verifier, publish_verified_run, resume_run,
+    run_work_item,
+};
 use crate::forge::ingest::IngestError;
 use crate::os::stop::{self, StopSignal, Stopped};
 use crate::store::{Ledger, StoreError};
 use crate::text::redact::redact_secrets;
-use crate::types::{CommitId, Reason, RunId, RunState, Slug};
+use crate::types::{CommitId, HstackHome, PullRequest, Reason, RunId, RunRecord, RunState, Slug};
 
 mod status;
 
@@ -202,11 +206,7 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
         Command::Run { spec } => {
             let home = resolve_home(&home);
             let run = run_work_item(&home, &spec, Workers::default())?;
-            status::show(&Ledger::new(home), &run.run_id)?;
-            Ok(match run.state {
-                RunState::Verified => ExitCode::SUCCESS,
-                _ => ExitCode::FAILURE,
-            })
+            show(home, &run, &[RunState::Verified])
         }
         Command::Status {
             run_id,
@@ -216,17 +216,33 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
             status::run(&home, run_id.as_ref(), json, watch)?;
             Ok(ExitCode::SUCCESS)
         }
-        Command::Publish { run_id: _, sha: _ } => todo!("engine::publish_verified_run"),
-        Command::Doctor { repo: _ } => todo!("engine::run_doctor"),
-        Command::Resume { run_id: _ } => todo!("engine::resume_run"),
-        Command::OverrideVerifier {
-            run_id: _,
-            sha: _,
-            reason: _,
-        } => {
-            todo!("engine::override_verifier")
+        Command::Publish { run_id, sha } => {
+            let pr = publish_verified_run(&resolve_home(&home), &run_id, &sha)?;
+            show_pr("opened", &pr)
         }
-        Command::Merge { run_id: _, sha: _ } => todo!("engine::merge_verified_run"),
+        Command::Doctor { repo: _ } => todo!("engine::run_doctor"),
+        Command::Resume { run_id } => {
+            let home = resolve_home(&home);
+            let run = resume_run(&home, &run_id, Workers::default())?;
+            show(
+                home,
+                &run,
+                &[RunState::Verified, RunState::PrOpened, RunState::Merged],
+            )
+        }
+        Command::OverrideVerifier {
+            run_id,
+            sha,
+            reason,
+        } => {
+            let home = resolve_home(&home);
+            let run = override_verifier(&home, &run_id, &sha, &reason)?;
+            show(home, &run, &[RunState::Verified])
+        }
+        Command::Merge { run_id, sha } => {
+            let pr = merge_verified_run(&resolve_home(&home), &run_id, &sha)?;
+            show_pr("merged", &pr)
+        }
         Command::Close {
             run_id: _,
             reason: _,
@@ -246,7 +262,6 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
                 issue_number,
                 refresh,
             )?;
-            use std::io::Write as _;
             writeln!(std::io::stdout().lock(), "{}", path.display())?;
             Ok(ExitCode::SUCCESS)
         }
@@ -269,6 +284,30 @@ fn run(args: Args) -> Result<ExitCode, CliError> {
             todo!("engine::check_holdout")
         }
     }
+}
+
+/// Prints a run. The command worked if the run ended in one of these states.
+fn show(home: HstackHome, run: &RunRecord, good: &[RunState]) -> Result<ExitCode, CliError> {
+    status::show(&Ledger::new(home), &run.run_id)?;
+    Ok(if good.contains(&run.state) {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
+}
+
+fn show_pr(done: &str, pr: &PullRequest) -> Result<ExitCode, CliError> {
+    let PullRequest {
+        number,
+        url,
+        head_sha,
+        ..
+    } = pr;
+    writeln!(
+        std::io::stdout().lock(),
+        "{done} PR #{number} {url} at {head_sha}"
+    )?;
+    Ok(ExitCode::SUCCESS)
 }
 
 #[cfg(test)]

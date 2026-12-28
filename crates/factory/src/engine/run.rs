@@ -390,7 +390,7 @@ impl Work<'_> {
 }
 
 /// The detail of an event, which `json!` made.
-fn fields(object: Value) -> Detail {
+pub(super) fn fields(object: Value) -> Detail {
     match object {
         Value::Object(fields) => fields,
         other => unreachable!("the detail of an event is an object and not {other}"),

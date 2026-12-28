@@ -3,7 +3,7 @@
 //! 0.3.1 and older versions wrote some of them. So a field that is missing or has another form
 //! counts as not there.
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::engine::briefs::review_feedback;
 use crate::engine::{EngineError, refused};
@@ -71,7 +71,6 @@ fn texts(event: &EventRecord, field: &str) -> Option<Vec<String>> {
 /// # Errors
 ///
 /// If the run did not write down exactly these sets.
-#[cfg_attr(not(test), expect(dead_code, reason = "`resume_run` has no body yet"))]
 pub(in crate::engine) fn holdout_pins(
     events: &[EventRecord],
     run: &RunRecord,
@@ -115,7 +114,6 @@ pub(in crate::engine) fn holdout_pins(
 /// # Errors
 ///
 /// If the spec allows some and no such check passed.
-#[cfg_attr(not(test), expect(dead_code, reason = "`resume_run` has no body yet"))]
 pub(in crate::engine) fn baseline_failures(
     events: &[EventRecord],
     run: &RunRecord,
@@ -185,7 +183,6 @@ pub(in crate::engine) fn base_already_passed(
 }
 
 /// What the last check of a head that passed said, for the verifier.
-#[cfg_attr(not(test), expect(dead_code, reason = "`resume_run` has no body yet"))]
 pub(in crate::engine) fn last_tier1_summary(events: &[EventRecord], head: &CommitId) -> String {
     let passed = results(events, GateName::HeadTier1, Some(head))
         .rev()
@@ -216,7 +213,6 @@ pub(in crate::engine) fn fix_round_cause(
 }
 
 /// Why the last check of a head failed, for the builder that goes on with the fix round.
-#[cfg_attr(not(test), expect(dead_code, reason = "`resume_run` has no body yet"))]
 pub(in crate::engine) fn last_failure_feedback(
     events: &[EventRecord],
     run: &RunRecord,
@@ -294,6 +290,30 @@ pub(in crate::engine) fn saved_edits(events: &[EventRecord], run: &RunRecord) ->
 pub(in crate::engine) fn last_review_notes(events: &[EventRecord], head: &CommitId) -> ReviewNotes {
     let last = results(events, GateName::Tier3, Some(head)).next_back();
     last.map(review_notes).unwrap_or_default()
+}
+
+/// The rules that no review of a head could check, from the last review that named some.
+pub(in crate::engine) fn last_unchecked(
+    events: &[EventRecord],
+    head: &CommitId,
+) -> Vec<UncheckedRule> {
+    let reviews = results(events, GateName::Tier3, Some(head)).rev();
+    let mut named = reviews.map(|event| review_notes(event).unchecked);
+    named.find(|rules| !rules.is_empty()).unwrap_or_default()
+}
+
+/// Whether the last result of each pinned hidden test set on a head is that it passed.
+pub(in crate::engine) fn sets_passed(
+    events: &[EventRecord],
+    head: &CommitId,
+    pins: &[HoldoutPin],
+) -> bool {
+    pins.iter().all(|HoldoutPin { name, sha256 }| {
+        let mut of_set = results(events, GateName::Holdout, Some(head)).rev();
+        let last = of_set.find(|event| event.detail.get("set") == Some(&json!(name)));
+        let green = json!({"gate": "holdout", "set": name, "sha256": sha256, "passed": true});
+        last.is_some_and(|event| Some(&event.detail) == green.as_object())
+    })
 }
 
 fn review_notes(event: &EventRecord) -> ReviewNotes {

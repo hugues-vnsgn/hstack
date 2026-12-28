@@ -6,13 +6,12 @@ use crate::os::process::Leftover;
 use crate::scratch::Scratch;
 use crate::store::{Ledger, RepoLock};
 use crate::types::{
-    AttemptOutcome, AttemptStatus, EndStatus, HstackHome, RunId, RunRecord, Timestamp,
+    AttemptOutcome, AttemptStatus, CommitId, EndStatus, HstackHome, RunId, RunRecord, Timestamp,
 };
 
 /// A run that no other hStack can touch now. Every command on a run that exists starts with it.
 ///
 /// Dropping it deletes the temporary folders of this process, and only then frees the repo.
-#[cfg_attr(not(test), expect(dead_code, reason = "`resume_run` has no body yet"))]
 #[derive(Debug)]
 pub(super) struct LockedRun {
     pub(super) ledger: Ledger,
@@ -24,7 +23,6 @@ pub(super) struct LockedRun {
     lock: RepoLock,
 }
 
-#[cfg_attr(not(test), expect(dead_code, reason = "`resume_run` has no body yet"))]
 impl LockedRun {
     /// # Errors
     ///
@@ -51,6 +49,24 @@ impl LockedRun {
             None => Ok(()),
             Some(action) => refused(format!(
                 "run {run_id} has pending action {action}; run `hstack resume {run_id}`"
+            )),
+        }
+    }
+
+    /// # Errors
+    ///
+    /// If the owner names another commit than the one that the run has now.
+    pub(super) fn refuse_other_commit(&self, named: &CommitId) -> Result<(), EngineError> {
+        let RunRecord {
+            run_id, head_sha, ..
+        } = &self.run;
+        match head_sha {
+            Some(head) if head == named => Ok(()),
+            Some(head) => refused(format!(
+                "--sha {named} does not match run {run_id} head_sha {head}"
+            )),
+            None => refused(format!(
+                "--sha {named} does not match run {run_id} head_sha None"
             )),
         }
     }
