@@ -169,7 +169,8 @@ struct Pair {
     scratch: Scratch,
     names: [Names; 2],
     child: Child,
-    ask: ChildStdin,
+    /// `None` once the test is over.
+    ask: Option<ChildStdin>,
     answers: BufReader<ChildStdout>,
 }
 
@@ -189,12 +190,17 @@ impl Pair {
         Self {
             scratch: ours.scratch(),
             names: [Names::new(&ours), Names::new(&theirs)],
-            ask: child.stdin.take().unwrap(),
+            ask: child.stdin.take(),
             answers: BufReader::new(child.stdout.take().unwrap()),
             child,
             ours,
             theirs,
         }
+    }
+
+    fn ask(&mut self, python: &str) {
+        let ask = self.ask.as_mut().unwrap();
+        writeln!(ask, "{}", json!(python)).unwrap();
     }
 
     /// Changes something in both worlds.
@@ -214,7 +220,7 @@ impl Pair {
             Ok(value) => json!({"ok": value.shown()}),
             Err(error) => json!({"error": error.to_string()}),
         };
-        writeln!(self.ask, "{}", json!(python)).unwrap();
+        self.ask(python);
         let mut answer = String::new();
         self.answers.read_line(&mut answer).unwrap();
         let answer: Value = serde_json::from_str(&answer).unwrap();
@@ -238,7 +244,7 @@ impl Pair {
 
     /// Checks that both made the same commit, but for its time.
     fn same_commit(&mut self, python: &str, commit: &CommitId) {
-        writeln!(self.ask, "{}", json!(python)).unwrap();
+        self.ask(python);
         let mut answer = String::new();
         self.answers.read_line(&mut answer).unwrap();
         let answer: Value = serde_json::from_str(&answer).unwrap();
@@ -262,7 +268,8 @@ impl Pair {
 
 impl Drop for Pair {
     fn drop(&mut self) {
-        let _ = self.child.kill();
+        // Python deletes the folder of its run when its input ends. A signal would leave it.
+        self.ask = None;
         let _ = self.child.wait();
     }
 }
