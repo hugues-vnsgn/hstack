@@ -5,7 +5,7 @@ The hStack AI Software Factory (`factory/`) is a stdlib-only Python Control Plan
 ## Requirements
 
 - Python 3.13 or newer and `uv`.
-- macOS with `/usr/bin/sandbox-exec` for Tier-1 execution and every worker CLI. Linux runs static checks and unit tests, and `hstack doctor` fails the `sandbox_exec` check when `sandbox-exec` is absent.
+- macOS with `/usr/bin/sandbox-exec` for Tier-1 execution and every worker CLI. Linux runs only static checks and unit tests. There `hstack doctor` skips the `sandbox_exec` check and shows it as passed, but no worker can start. On macOS the check fails when `sandbox-exec` is absent.
 - Authenticated `agy` CLI, `claude` CLI, or both. Each one can run the builder and the Tier-3 verifier.
 - Authenticated `gh` CLI, version 2.50.0 or later, for the target GitHub forge account. `hstack merge` refuses with an older one.
 
@@ -471,6 +471,8 @@ The board shows every run that can still move, and whether anything is working o
 claude mcp add --scope user hstack -- hstack mcp
 ```
 
+In omp, type `/mcp add hstack --scope user -- hstack mcp` in a session. That line comes from omp's documentation and has not been run here.
+
 | `--watch` column | JSON field | Meaning |
 |---|---|---|
 | `REVIEW` | `review` | `cross-vendor`, or `same-vendor` when the builder and the verifier share a vendor. A same-vendor `PASS` is advice only. |
@@ -482,7 +484,8 @@ If a run is in `INTAKE`, `BASELINE_CHECKING`, `EXECUTING`, `DIFF_GATE`, `TIER1_C
 
 - **Limits.** The repo lock covers a whole repo, so a stopped run also shows as busy while another run works in the same repo. A beat means the worker's process is running, not that it is getting anywhere, so a hung worker stays `live` until its timeout. The board never upgrades an older ledger. It tells you to run `hstack status` once.
 - **Observed.** On 2026-12-22 on macOS, with Claude Code 2.1.354, a chat and `--watch` both showed a live `claude` builder, and `--watch` showed its newest tool call. The board also showed the tool calls of a live `agy` builder. After a SIGKILL of the engine, both showed the attempt as `stale` once its last beat was 30 seconds old. `hstack resume` was refused while the engine ran. After the kill it started a second attempt, and the board showed the repo as busy through Tier 1.
-- **Unobserved.** `hstack mcp` in Codex or Antigravity.
+- **Observed.** On 2026-12-28 on macOS, an omp 19.8.15 session called `board` on an empty board, and the answer matched `hstack status --json`. The server was already in `~/.omp/agent/mcp.json`.
+- **Unobserved.** `hstack mcp` in Codex or Antigravity, and `run_detail` and `events_since` in omp.
 
 ## Isolation and safety properties
 
