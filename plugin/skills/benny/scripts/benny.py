@@ -843,8 +843,9 @@ def status(options: argparse.Namespace) -> int:
     folder = state_folder(options) / project
     reports = read_reports(folder)
     for report in reports:
-        print(f"{report.state}  {report.permalink}  ticket: {report.ticket_url or 'none'}  "
-              f"verdict: {report.verdict_id}"
+        # Before the first write, only the triage gives the id, so nobody posts a reply that the user did not see.
+        print(f"{report.state}  {report.permalink}  ticket: {report.ticket_url or 'none'}"
+              + (f"  verdict: {report.verdict_id}" if report.state != State.JUDGED else "")
               + (f"  reason: {plain(report.reason)}" if report.reason else ""))
     if not reports:
         print(f"No report from Slack yet in {folder}")

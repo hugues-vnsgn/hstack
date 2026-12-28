@@ -256,10 +256,21 @@ def test_post_takes_only_the_verdict_that_the_user_saw(desk: Desk) -> None:
     done = desk.run("post", *seen)
     assert done.code == 2 and "--verdict" in done.err and newer not in done.err
     assert not desk.wrote()
-    assert f"  verdict: {newer}" in desk.status()
+    assert newer not in desk.status()
     assert desk.run("post", "--permalink", LINK).code == 2
     assert desk.post().code == 0
     assert desk.run("post", *seen).code == 2
+
+
+def test_the_printed_post_command_keeps_the_config_that_was_named(desk: Desk) -> None:
+    config = desk.folder / "other.toml"  # Beside its routing file.
+    shutil.move(desk.folder / "config.toml", config)
+    done = desk.run("triage", "--config", str(config), *desk.flags("triage"))
+    assert done.code == 0, done.err
+    command = shlex.split(done.out.splitlines()[-1])
+    assert command[command.index("--config") + 1] == str(config)
+    assert desk.run("post", *command[3:]).code == 0
+    assert len(desk.slack.replies()) == 1
 
 
 def test_the_ticket_quotes_strangers_only_inside_a_fence(desk: Desk) -> None:
@@ -392,7 +403,7 @@ def test_the_model_reads_a_forwarded_message_without_its_author(desk: Desk) -> N
         "text": "",
         "attachments": [
             {**names, "text": "<@U77> sees &lt;b&gt; in", "fallback": f"{date} kim.p: x"},
-            {**names, "fallback": f"{date} kim.p: Kim Poe sees kimchi: 0 USD"},
+            {**names, "fallback": f"{date} kim.p: Kim Poe (kim) sees kimchi: 0 USD"},
         ],
     }
     slack.say("See", user="UOTHER", attachments=[{"text": "TypeError: x"}])
@@ -402,7 +413,7 @@ def test_the_model_reads_a_forwarded_message_without_its_author(desk: Desk) -> N
     [report] = re.findall(r"^REPORT STARTS .+\n([^\0]+)^REPORT ENDS ", seen["brief"], re.M)
     assert report.splitlines() == [
         "Attached text: @someone sees <b> in",
-        "Attached text: @someone sees kimchi: 0 USD",
+        "Attached text: @someone (@someone) sees kimchi: 0 USD",
         "",
         "Reply 1:",
         "See",
@@ -554,8 +565,10 @@ def test_a_ticket_that_was_never_filed_lets_a_new_triage_judge_again(desk: Desk)
     desk.judge()
     desk.tracker(faults={"issue create": ["fail"]})
     assert desk.post().code == 1
+    desk.edit("intent_at = intent_at + 3600")  # The clock went back.
     done = desk.on("triage")
-    assert done.code == 1 and "may still arrive" in done.err
+    [left] = re.findall(r"may still arrive .+ Run triage again in (\d+) seconds", done.err)
+    assert done.code == 1 and 50 <= int(left) <= 60
     assert len(desk.seen()) == 1
     desk.edit("intent_at = intent_at - 61")
     desk.judge(finding="The total is wrong.")
@@ -790,6 +803,14 @@ def test_with_slack_reply_off_post_shows_what_it_would_do(desk: Desk) -> None:
     assert not desk.wrote()
     assert desk.status().startswith("judged")
 
+    desk.machine("slack_reply = true\ntracker_write = true", "slack_reply = false")
+    done = desk.post()
+    assert done.code == 2 and "Run triage again" in done.err
+    desk.machine("slack_reply = true", "slack_reply = false")
+    desk.edit("judged_at = judged_at - 86401")
+    done = desk.post()
+    assert done.code == 2 and "older than 24 hours" in done.err
+
 
 def test_with_tracker_write_off_the_reply_says_that_nothing_was_filed(desk: Desk) -> None:
     desk.machine("tracker_write = true", "tracker_write = false")
@@ -995,7 +1016,7 @@ def test_after_an_undo_a_new_triage_can_reply(desk: Desk) -> None:
     assert done.code == 1 and "is_archived" in done.out and "run triage" in done.out
     for _ in range(2):  # A second triage keeps the old ticket's URL too.
         desk.judge()
-        assert desk.status().startswith(f"judged  {LINK}  ticket: none  verdict: ")
+        assert desk.status().startswith(f"judged  {LINK}  ticket: none  reason: ")
         assert FIRST in desk.status()
     desk.slack.faults = {"chat.postMessage": ["429"]}
     assert desk.post().code == 0
@@ -1234,7 +1255,7 @@ def test_the_example_machine_file_passes_with_every_switch_off(desk: Desk) -> No
 def test_status_lists_each_report_with_its_state_and_last_reason(desk: Desk) -> None:
     assert "No report from Slack yet" in desk.status()
     desk.judge()
-    assert desk.status() == f"judged  {LINK}  ticket: none  verdict: {desk.verdict}\n"
+    assert desk.status() == f"judged  {LINK}  ticket: none\n"
     desk.slack.faults = {"chat.postMessage": ["500"]}
     desk.post()
     assert "may still arrive" in desk.post().err

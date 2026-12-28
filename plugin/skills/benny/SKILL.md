@@ -40,7 +40,7 @@ Otherwise pick the model and effort of the role `judgment and prose` by [Model d
 | Model | Flags |
 |---|---|
 | `claude-*` | `--host claude --model <model> --effort <effort>` |
-| `gemini-4-*` | `--host antigravity --model <model> --effort <effort>` |
+| `gemini-*` | `--host antigravity --model <model> --effort <effort>` |
 | `<provider>/<id>` | `--host omp --model <provider>/<id> --effort <effort>` |
 
 `benny.py` refuses any other pair for a report in Slack.
@@ -115,9 +115,9 @@ If the user wants other words, they reply in Slack themselves. Never edit the ma
 python3 "<benny>" status
 ```
 
-It lists every report from Slack with its state, its ticket, the id of its verdict and the last reason. In Antigravity, run it with `BypassSandbox: true`.
+It lists every report from Slack with its state, its ticket, the last reason, and the id of its verdict once a write began. In Antigravity, run it with `BypassSandbox: true`.
 
-A state that ends in `_intended`, or `ticketed`, means that a run stopped after the user's yes. Run `post` again with the id that `status` shows. For a report that is still `judged`, never take the id from `status`, because the user may not have seen that verdict. Triage it again and ask.
+A state that ends in `_intended`, or `ticketed`, means that a run stopped after the user's yes. Run `post` again with the id that `status` shows. For a report that is still `judged`, `status` shows no id, because the user may not have seen that verdict. Triage it again and ask.
 
 ## Let the user watch in Orca
 
