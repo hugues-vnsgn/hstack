@@ -111,50 +111,73 @@ def test_an_isolated_agy_job_joins_no_server_and_leaves_its_folder_for_nothing(
         "--mode": "plan",
         "--no-server": None,
         "--sandbox": None,
+        "--add-dir": str(rig.out_dir / "job-1.agent"),
+        "--agent": "hstack-reader",
     }
+    agent = rig.out_dir / "job-1.agent/.agents/agents/hstack-reader.md"
+    assert "\ntools: [read_file, finish]\n" in agent.read_text(encoding="utf-8")
 
 
-def test_an_isolated_agy_job_that_searched_the_web_fails_and_names_the_tool(rig: WorkerRig) -> None:
-    def tool(name: str) -> dict[str, Any]:
-        return {"step_type": "tool", "state": "DONE", "tool_name": name}
+READ = {"step_type": "tool", "state": "DONE", "tool_name": "read_file"}
 
-    searched = agy_stream(tool("read_file"), tool("search_web"))
-    status = rig.run(rig.job("antigravity", isolated=True), searched)
+
+@pytest.mark.parametrize(
+    ("step", "named"),
+    [
+        ({"step_type": "tool", "tool_name": "search_web"}, "search_web"),
+        ({"step_type": "tool", "tool_name": "list_resources"}, "list_resources"),
+        ({"step_type": "subagent", "tool_name": "invoke_subagent"}, "invoke_subagent"),
+        ({"step_type": "unknown"}, "unknown"),
+    ],
+)
+def test_an_isolated_agy_job_that_did_more_than_read_fails_and_names_the_step(
+    rig: WorkerRig, step: dict[str, Any], named: str
+) -> None:
+    status = rig.run(rig.job("antigravity", isolated=True), agy_stream(READ, step))
     assert status["state"] == "failed"
+    assert status["reason"].startswith(f"an isolated job used {named}; ")
+    assert rig.run(rig.job("antigravity"), agy_stream(READ, step))["state"] == "done"
+
+
+def test_an_isolated_agy_job_that_only_read_and_answered_is_done(rig: WorkerRig) -> None:
+    quiet = [{"step_type": k} for k in ("user_input", "system_message", "agent_response", "finish")]
+    assert (
+        rig.run(rig.job("antigravity", isolated=True), agy_stream(READ, *quiet))["state"] == "done"
+    )
+
+
+def test_a_timeout_still_names_what_an_isolated_job_did(rig: WorkerRig) -> None:
+    stream = agy_stream({"step_type": "tool", "tool_name": "search_web"})
+    rig.plan(stream, sleep=20)
+    path = rig.write_job(rig.job("antigravity", isolated=True, timeout_s=1))
+    assert rig.cli(path, constants={"GRACE_S": 0}).code == 0
+    status = rig.status()
+    assert status["state"] == "timeout"
     assert status["reason"].startswith("an isolated job used search_web; ")
-    read = agy_stream(tool("read_file"), tool("grep_search"), tool("list_dir"))
-    assert rig.run(rig.job("antigravity", isolated=True), read)["state"] == "done"
-    assert rig.run(rig.job("antigravity"), searched)["state"] == "done"
 
 
-def test_an_isolated_omp_job_starts_outside_the_project_with_the_home_folders_closed(
+def test_an_isolated_omp_job_starts_in_an_empty_folder_with_everything_beside_cwd_closed(
     rig: WorkerRig,
 ) -> None:
+    (rig.root / "homes/link").symlink_to(rig.workspace)
+    # An out_dir inside the project must not make omp start in the project.
+    rig.out_dir = rig.workspace
     rig.run(rig.job("omp", isolated=True), omp_stream(*omp_answer()))
     [call] = rig.calls()
     flags = options(call["argv"])
     settings = json.loads(Path(flags.pop("--config") or "").read_text(encoding="utf-8"))
-    assert call["cwd"] == str(rig.out_dir)
+    assert call["cwd"] == str(rig.workspace / "job-1.start")
+    assert not list(Path(call["cwd"]).iterdir())
     assert flags["--cwd"] == str(rig.workspace)
     assert "--untrusted-project" in flags
     assert (flags["--model"], flags["--tools"]) == (OMP_MODEL, "read,grep,glob")
     assert flags["--approval-mode"] == "always-ask"
     assert settings["fetch"] == {"enabled": False}
     assert settings["retry"] == {"modelFallback": False}
-    closed = settings["tools"]["restrictedFolders"]
-    assert closed == [str(rig.root / "homes"), "/Volumes", "/etc", "/private/etc"]
-
-
-def test_an_isolated_omp_job_in_the_home_folder_says_where_to_put_the_project(
-    rig: WorkerRig,
-) -> None:
-    project = rig.root / "homes/me/project"
-    project.mkdir()
-    status = rig.run(rig.job("omp", isolated=True, cwd=str(project)))
-    assert (status["state"], rig.calls()) == ("failed", [])
-    assert "check the project out in a temporary folder" in status["reason"]
-    answered = rig.run(rig.job("omp", cwd=str(project)), omp_stream(*omp_answer()))
-    assert answered["state"] == "done"
+    closed = {Path(path) for path in settings["tools"]["restrictedFolders"]}
+    for outside in (rig.root / "homes", rig.brief, Path("/etc"), Path("/usr")):
+        assert outside in closed
+    assert not {rig.workspace, *rig.workspace.parents} & {path.resolve() for path in closed}
 
 
 @pytest.mark.parametrize(

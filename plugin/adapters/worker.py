@@ -130,9 +130,22 @@ AGY_ISOLATED = {
     "allowNonWorkspaceAccess": False,
     "permissions": {"deny": ["command(*)", "mcp(*)", "read_url(*)", "execute_url(*)", "download_url(*)"]},
 }
-# No agy setting turns its web search off, so an isolated job that used any other tool fails after the run.
-AGY_READ_TOOLS = {"read_file", "view_file", "list_dir", "list_directory", "grep_search", "find_by_name", "find_file",
-                  "search_files", "codebase_search"}
+# No setting turns off agy's web search and subagents. An agent's own tool list does, but keeps the MCP resource tools.
+AGY_READER = """\
+---
+name: hstack-reader
+description: Reads the files of one project and answers.
+tools: [read_file, finish]
+model: inherit
+mainAgent: true
+subagent: false
+---
+
+Do the task in the message. You can only read files of the project.
+"""
+# Every other step of an isolated job fails it after the run.
+AGY_QUIET_STEPS = {("tool", "read_file"), ("user_input", None), ("system_message", None), ("agent_response", None),
+                   ("finish", None)}
 
 AGY_ACCESS = {
     "read": ["--mode", "plan"],
@@ -206,20 +219,25 @@ def agy_command(job: Job, prompt: str, schema_text: str) -> tuple:
            "--output-format", "stream-json", "--json-schema", job["schema_path"],
            "--print-timeout", f"{job['timeout_s']}s", *AGY_ACCESS[job["access"]]]
     if job.get("isolated"):
-        cmd += ["--no-server", "--sandbox", "--settings", json.dumps(AGY_ISOLATED)]
+        folder = Path(job["out_dir"]) / f"{job['id']}.agent"
+        agent = folder / ".agents" / "agents" / "hstack-reader.md"
+        agent.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(agent, AGY_READER)
+        cmd += ["--no-server", "--sandbox", "--settings", json.dumps(AGY_ISOLATED),
+                "--add-dir", str(folder), "--agent", "hstack-reader"]
     elif job["allow"]:
         cmd += ["--settings", json.dumps({"permissions": {"allow": job["allow"]}})]
     return cmd, None
 
 
 def agy_strayed(job: Job, stdout: str) -> list:
-    """The tools beyond reading files that an isolated job used."""
+    """The steps of an isolated job that did more than read files and answer."""
     try:
         steps = [event.get("step_update") for event in json_objects(stdout)]
     except ValueError:
         return []
-    names = [str(step.get("tool_name")) for step in steps if isinstance(step, dict) and step.get("step_type") == "tool"]
-    return sorted(set(names) - AGY_READ_TOOLS)
+    kinds = {(step.get("step_type"), step.get("tool_name")) for step in steps if isinstance(step, dict)}
+    return sorted(str(tool or kind) for kind, tool in kinds - AGY_QUIET_STEPS)
 
 
 def omp_access(access: str) -> list:
@@ -227,21 +245,25 @@ def omp_access(access: str) -> list:
     return ["--no-tools", "--tools", ",".join(tools), *flags]
 
 
-def omp_closed_folders() -> list:
-    """The folders an isolated omp job may not read. omp cannot open one folder inside a closed one."""
-    home = Path.home().resolve()
-    homes = home if home.parent == Path(home.anchor) else home.parent
-    return [str(homes), "/Volumes", "/etc", "/private/etc"]
+def omp_closed_paths(cwd: Path) -> list:
+    """Everything beside the way from the root to cwd. omp closes named paths, and has no setting for an open one."""
+    way = [cwd, *cwd.parents]
+    return sorted(str(entry) for folder in cwd.parents for entry in folder.iterdir()
+                  if entry not in way and entry.resolve() not in way)
 
 
 def omp_start(job: Job) -> str:
-    """Outside the project, because omp reads files such as .env in the folder it starts in."""
-    return job["out_dir"] if job.get("isolated") else job["cwd"]
+    """An empty folder, because omp reads files such as .env in the folder it starts in."""
+    if not job.get("isolated"):
+        return job["cwd"]
+    empty = Path(job["out_dir"]) / f"{job['id']}.start"
+    empty.mkdir(exist_ok=True)
+    return str(empty)
 
 
 def omp_settings(job: Job) -> dict:
     if job.get("isolated"):
-        return {**OMP_SETTINGS, "fetch": {"enabled": False}, "tools": {"restrictedFolders": omp_closed_folders()}}
+        return {**OMP_SETTINGS, "fetch": {"enabled": False}, "tools": {"restrictedFolders": omp_closed_paths(Path(job["cwd"]).resolve())}}
     if not job["allow"] or job["access"] == "owner-approved":
         return OMP_SETTINGS
     # The first match wins, so the last rule keeps a project's own .omp/config.yml from allowing more.
@@ -277,10 +299,6 @@ def omp_refusal(job: Job, prompt: str) -> dict:
         return {"state": "blocked", "reason": blocked}
     if "/" not in job["model"]:
         return {"state": "failed", "reason": f"omp needs an exact <provider>/<model-id>, and guesses at {job['model']}"}
-    closed = [folder for folder in omp_closed_folders() if job.get("isolated") and is_under(Path(folder), job["cwd"])]
-    if closed:
-        return {"state": "failed", "reason": f"an isolated omp job reads nothing under {closed[0]}, so its cwd cannot be "
-                                             f"{job['cwd']}: check the project out in a temporary folder"}
     return {}
 
 
@@ -1186,9 +1204,9 @@ def execute(job: Job, cmd: list, flags: list, stdin_text: Optional[str], out_dir
         result["reason"] = f"edit access changed files outside cwd: {', '.join(outside)}; {result['reason']}"
         result["state"] = "timeout" if timed_out else "failed"
     strayed = HARNESS[job["harness"]].strayed(job, stdout) if job.get("isolated") else []
-    if strayed and not timed_out:
+    if strayed:
         result["reason"] = f"an isolated job used {', '.join(strayed)}; {result['reason']}"
-        result["state"] = "failed"
+        result["state"] = "timeout" if timed_out else "failed"
     return result
 
 
@@ -1349,11 +1367,12 @@ def help_text() -> str:
             "hStack has tried that with a project's extension only."),
         "isolated": (
             "Optional, default false. true is for a brief that quotes text from strangers. The CLI starts without your "
-            "environment variables, except names such as HOME and PATH, and without a shell or MCP servers. It needs "
-            "read access, and takes no allow, plugin_dir or trim_claude false. claude reads files under cwd only, and "
-            "agy also its own plugins. omp reads nothing in the home folders, so it needs a cwd outside them, but it can "
-            "read other folders such as /tmp. agy can still search the web. An agy job that did so, or tried a command, "
-            "ends failed after the run. Each CLI keeps its own login."),
+            "environment variables, except names such as HOME and PATH, and gets tools to read files under cwd only. "
+            "agy also reads its own plugins. It needs read access, and takes no allow, plugin_dir or trim_claude false. "
+            "claude and omp load no MCP server. agy still starts yours and can list and read their resources. An agy "
+            "job that did anything but read files and answer ends failed after the run, and the reason names the step. "
+            "omp closes what lies beside cwd when the job starts, but not what appears there later. Each CLI keeps its "
+            "own login."),
     }
     access = {
         "read": access_flags("read"),
@@ -1370,8 +1389,8 @@ def help_text() -> str:
         "failed": (
             "The CLI did not start, exited non-zero even after a done answer, reported an error or gave no usable "
             f"answer. Or an {edits} job answered done with a files_changed path that is missing under cwd or outside "
-            "it, or an omp job with edit access wrote outside cwd, or an isolated agy job used a tool that does more "
-            "than read. Or a signal stopped the run. Any other error, such "
+            "it, or an omp job with edit access wrote outside cwd, or an isolated agy job did more than read files "
+            "and answer. Or a signal stopped the run. Any other error, such "
             "as a bad job field, also ends here, with the exception's type and message in reason."),
         "timeout": (
             f"The CLI had not exited at the deadline, timeout_s plus {GRACE_S} seconds, so the runner stopped it and "
@@ -1404,6 +1423,8 @@ def help_text() -> str:
             "is the result event."),
         "<id>.stderr.txt": "The CLI's raw stderr.",
         "<id>.omp.yml": "The settings of an omp job, with its allow rules.",
+        "<id>.start": "The empty folder an isolated omp job starts in.",
+        "<id>.agent": "The folder with the agent of an isolated antigravity job.",
     }
     run_exits = {
         "0": "The status file is written, whatever its state.",
