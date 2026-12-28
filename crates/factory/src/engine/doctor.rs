@@ -6,6 +6,7 @@ use crate::drivers::{AgyQuota, agy_model_id, check_agy_quota, worker_env};
 use crate::engine::EngineError;
 use crate::forge::ForgeError;
 use crate::os::process::{Command, Env, ProcessError, find_program, run};
+use crate::os::stop::{self, Stopped};
 use crate::pystr::{lines, repr, strip};
 use crate::scratch::Scratch;
 use crate::store::Ledger;
@@ -29,12 +30,21 @@ pub fn run_doctor(home: &HstackHome, repo_id: Option<&Slug>) -> Result<DoctorRep
     let workers = Workers::of(&configs, &mut checks);
     check_workers(&workers, &configs, &mut checks)?;
     check_accounts(&configs, &mut checks)?;
-    checks.push(crate::os::cage::check());
+    checks.push(unless_stopped(crate::os::cage::check)?);
     checks.push(check_ledger(home));
     for check in &mut checks {
         check.detail = redact_secrets(&check.detail);
     }
     Ok(DoctorReport { checks })
+}
+
+/// Does a check that takes a stop for a fault of what it looks at.
+fn unless_stopped(check: impl FnOnce() -> DoctorCheck) -> Result<DoctorCheck, Stopped> {
+    let done = check();
+    match stop::signal() {
+        Some(signal) => Err(Stopped(signal)),
+        None => Ok(done),
+    }
 }
 
 /// The tools that the configs name, and the models that `agy` has to have quota for.
@@ -275,7 +285,7 @@ mod tests {
 
     use super::*;
     use crate::os::fs::resolve;
-    use crate::os::testing::{make_link, write_program};
+    use crate::os::testing::{another_hstack, make_link, soon, write_program};
 
     const TOKEN: &str = "opaque_doctor_token_0123";
 
@@ -565,7 +575,7 @@ mod tests {
     }
 
     #[test]
-    fn run_doctor_fails_when_sandbox_does_not_enforce_deny_or_ledger_is_symlink() {
+    fn run_doctor_shows_the_cage_check_and_refuses_a_ledger_that_is_a_link() {
         let site = Site::new();
         let report = run_doctor(&site.home, Some(&widgets())).unwrap();
         let cage = crate::os::cage::check();
@@ -612,6 +622,28 @@ mod tests {
             invalid.detail
         );
         assert!(by_name(&report, "agy_quota:gemini-4-neon-high").passed);
+    }
+
+    #[test]
+    #[ignore = "another test starts it as a process of its own"]
+    fn is_stopped_in_a_check() {
+        stop::listen().unwrap();
+        let check = || {
+            let own = std::process::id().to_string();
+            let sent = std::process::Command::new("kill").arg(own).status();
+            assert!(sent.unwrap().success() && soon(|| stop::signal().is_some()));
+            DoctorCheck::fail("sandbox", "stopped by a signal")
+        };
+        let stopped = unless_stopped(check);
+        assert_eq!(stopped, Err(Stopped(stop::StopSignal::Terminate)));
+    }
+
+    #[test]
+    fn a_stop_in_the_cage_check_is_no_fault_of_the_cage() {
+        let mut hstack = another_hstack(module_path!(), "is_stopped_in_a_check");
+        assert!(hstack.status().unwrap().success());
+        let fine = DoctorCheck::pass("sandbox", "ok");
+        assert_eq!(unless_stopped(|| fine.clone()), Ok(fine));
     }
 
     #[test]

@@ -6,7 +6,8 @@ use crate::os::process::Leftover;
 use crate::scratch::Scratch;
 use crate::store::{Ledger, RepoLock};
 use crate::types::{
-    AttemptOutcome, AttemptStatus, CommitId, EndStatus, HstackHome, RunId, RunRecord, Timestamp,
+    AttemptOutcome, AttemptStatus, CommitId, DriverName, EndStatus, HstackHome, RunId, RunRecord,
+    Timestamp,
 };
 
 /// A run that no other hStack can touch now. Every command on a run that exists starts with it.
@@ -74,19 +75,27 @@ impl LockedRun {
     /// Stops what a killed hStack left running for this run, notes its attempts as failed and
     /// deletes its temporary folders.
     ///
-    /// Call it after every check that can refuse the command, because it changes the ledger.
+    /// Call it after every other check that can refuse the command, because it changes the ledger.
     ///
     /// # Errors
     ///
-    /// If the ledger cannot be written.
+    /// If something of it may still run, and if the ledger cannot be written.
     pub(super) fn clear_earlier_process(&self) -> Result<(), EngineError> {
+        self.clear_with(stop_leftover_worker)
+    }
+
+    fn clear_with(
+        &self,
+        stop_worker: impl Fn(&Path, DriverName) -> Leftover,
+    ) -> Result<(), EngineError> {
         let run_id = &self.run.run_id;
         for attempt in self.ledger.attempts(run_id)? {
             if attempt.status() != AttemptStatus::Running {
                 continue;
             }
-            let leftover = stop_leftover_worker(Path::new(&attempt.artifact_dir), attempt.driver);
-            warn_of(leftover, run_id, attempt.driver.as_str());
+            let leftover = stop_worker(Path::new(&attempt.artifact_dir), attempt.driver);
+            // Before the attempt ends, because nobody looks for the worker of one that has ended.
+            refuse_beside(leftover, attempt.driver.as_str())?;
             self.ledger.finish_attempt(
                 run_id,
                 attempt.attempt_id,
@@ -100,15 +109,21 @@ impl LockedRun {
                 },
             )?;
         }
-        warn_of(self.scratch.clear_earlier(), run_id, "command");
-        Ok(())
+        refuse_beside(self.scratch.clear_earlier(), "command")
     }
 }
 
-/// The run goes on, as in 0.3.1, but the owner has to know.
-fn warn_of(leftover: Leftover, run_id: &RunId, what: &str) {
-    if let Leftover::StillRuns(error) = leftover {
-        log::warn!("the {what} that a killed hStack left for run {run_id} may still run: {error}");
+/// Two programs must not work in one folder, so nothing goes on beside a leftover.
+///
+/// # Errors
+///
+/// If it may still run. Its record stays, so the next command tries to stop it again.
+pub(super) fn refuse_beside(leftover: Leftover, what: &str) -> Result<(), EngineError> {
+    match leftover {
+        Leftover::StillRuns(error) => refused(format!(
+            "the {what} that a killed hStack left may still run: {error}; try again, or stop it first"
+        )),
+        Leftover::NoRecord | Leftover::Ended | Leftover::Stopped => Ok(()),
     }
 }
 
@@ -126,8 +141,7 @@ mod tests {
     use crate::scratch::Prefix;
     use crate::store::NewAttempt;
     use crate::types::{
-        AttemptRole, DriverName, EffortLevel, PendingAction, RunState, Vendor, Verdict,
-        WorkerConfig,
+        AttemptRole, EffortLevel, PendingAction, RunState, Vendor, Verdict, WorkerConfig,
     };
 
     fn ledger_with_run(state: RunState) -> (TempDir, HstackHome, RunId) {
@@ -300,6 +314,14 @@ mod tests {
         assert!(path.exists());
 
         let locked = LockedRun::open(&home, &run_id).unwrap();
+        let before = ledger.attempts(&run_id).unwrap();
+        let fails = |_: &Path, _| Leftover::StillRuns(std::io::Error::other("no luck"));
+        let error = locked.clear_with(fails).unwrap_err().to_string();
+        let said = "the agy that a killed hStack left may still run: no luck; ";
+        assert!(error.starts_with(said), "{error}");
+        assert_eq!(ledger.attempts(&run_id).unwrap(), before);
+        assert!(path.exists());
+
         locked.clear_earlier_process().unwrap();
         let attempts = ledger.attempts(&run_id).unwrap();
         let ends: Vec<_> = attempts

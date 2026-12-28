@@ -98,13 +98,20 @@ impl Scratch {
     /// Stops the command that a killed hStack left running, and deletes the folders that it
     /// recorded. Call it before the first folder is made.
     ///
-    /// Of a folder that stays it logs a warning, and it stays in the record.
+    /// Of a folder that stays it logs a warning, and it stays in the record. All of them stay while
+    /// the command may still run, because it can work there.
     pub fn clear_earlier(&self) -> Leftover {
+        self.clear_with(|command| stop_leftover(command, NameCheck::Ignore))
+    }
+
+    fn clear_with(&self, stop: impl Fn(&Path) -> Leftover) -> Leftover {
         let Some(command) = self.command_record() else {
             return Leftover::NoRecord;
         };
-        let leftover = stop_leftover(&command, NameCheck::Ignore);
-        self.discard(&self.recorded());
+        let leftover = stop(&command);
+        if !matches!(leftover, Leftover::StillRuns(_)) {
+            self.discard(&self.recorded());
+        }
         leftover
     }
 
@@ -459,6 +466,22 @@ mod tests {
         std::mem::forget(folder);
         std::mem::forget(scratch);
         path
+    }
+
+    #[test]
+    fn the_folders_stay_while_the_command_may_still_run() {
+        let home = Home::new();
+        let left = left_by_a_killed_run(&home);
+        let on_record = home.on_record();
+        let fails = |_: &Path| Leftover::StillRuns(io::Error::other("no luck"));
+        assert!(matches!(
+            home.scratch().clear_with(fails),
+            Leftover::StillRuns(_)
+        ));
+        assert!(left.exists());
+        assert_eq!(home.on_record(), on_record);
+        home.scratch().clear_earlier();
+        assert!(!left.exists() && !home.record().exists());
     }
 
     #[test]

@@ -10,7 +10,7 @@ use tempfile::{TempDir, tempdir};
 use super::*;
 use crate::gates::CheckRoom;
 use crate::os::fs::copy_folder;
-use crate::os::process::Exit;
+use crate::os::process::run;
 use crate::os::testing::{make_link, write_program};
 use crate::scratch::Scratch;
 use crate::types::{
@@ -131,6 +131,20 @@ fn the_check_that_doctor_shows_passes() {
             "/usr/bin/sandbox-exec enforces default-deny profile"
         )
     );
+}
+
+#[test]
+fn doctor_finds_a_cage_that_lets_everything_through_and_one_that_starts_nothing() {
+    let open = check_cage(|command, _| run(command));
+    let said = "sandbox-exec did not block reading ~/.ssh sentinel";
+    assert_eq!(open, Err(said.to_owned()));
+    let closed = check_cage(|command, _| {
+        let mut command = Command::new("/usr/bin/false", command.env, command.timeout);
+        command.cwd = None;
+        run(&command)
+    });
+    let said = "sandbox-exec failed /usr/bin/true (exit=1)";
+    assert_eq!(closed, Err(said.to_owned()));
 }
 
 #[test]
