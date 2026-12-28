@@ -6,6 +6,7 @@ use serde_json::json;
 use crate::engine::run::tests::rig::{APP, GOOD, Item, Repo, Rig, SECRET, argv};
 use crate::engine::run::tests::workers::{Builder, Verifier, edit};
 use crate::git::testing::git;
+use crate::os::testing::SHARED_TMP;
 use crate::types::{GateName, RunState};
 
 /// A formatter that takes the spaces at the end of a line away, and notes that it ran in a file of
@@ -174,7 +175,7 @@ fn delete(folder: &std::path::Path, name: &[u8]) {
 #[test]
 fn a_formatter_gets_none_of_what_the_checks_may_do() {
     let Some(rig) = Rig::new() else { return };
-    let leave = ": > /private/tmp/hstack-rig-$$ && rm /private/tmp/hstack-rig-$$";
+    let leave = format!(": > {SHARED_TMP}/hstack-rig-$$ && rm {SHARED_TMP}/hstack-rig-$$");
     rig.configure(&Repo {
         tier1: vec![argv(&["sh", "-c", &format!("{leave} && sh check.sh")])],
         sandbox_allow: &["private_tmp_write"],
