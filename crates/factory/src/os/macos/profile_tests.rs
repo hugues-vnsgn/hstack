@@ -239,6 +239,23 @@ fn a_worker_profile_equals_that_of_python() {
 }
 
 #[test]
+fn no_rule_of_a_worker_holds_for_every_path() {
+    let layout = Layout::new();
+    let login = Login::UserHome {
+        read: Vec::new(),
+        locks: Vec::new(),
+    };
+    let rules = worker_profile(&layout.worker(Some(login))).unwrap();
+    for rule in rules.lines().filter(|rule| rule.starts_with("(allow file")) {
+        assert!(
+            rule.contains("(literal \"") || rule.contains("(subpath \""),
+            "{rule}"
+        );
+    }
+    assert!(matches!(literals([]), Err(CageError::NoPath)));
+}
+
+#[test]
 fn a_worker_cage_is_refused_as_in_python() {
     let layout = Layout::new();
     let mut cases = Vec::new();

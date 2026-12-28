@@ -219,6 +219,13 @@ fn group_member(line: &str, leader: u32) -> Option<GroupMember> {
     })
 }
 
+/// Whether a line of `ps -o pgid=,stat=` is about a process of the group that is not dead.
+fn is_alive_in(line: &str, group: Pid) -> bool {
+    let mut words = line.split_whitespace();
+    words.next().and_then(|word| word.parse().ok()) == Some(group.as_raw_nonzero().get())
+        && !words.next().is_some_and(|state| state.starts_with('Z'))
+}
+
 /// Reads a field of the entry in the user database, of a user or of the one who runs hStack.
 #[expect(unsafe_code, reason = "no safe crate here reads the user database")]
 fn user_entry(
@@ -317,6 +324,16 @@ impl System for Unix {
         match kill_group(leader, KILL_LIMIT, || ()) {
             // It has ended by itself in the meantime.
             Err(error) if error.raw_os_error() == Some(libc::ESRCH) => Ok(()),
+            // On Linux a dead process stays in the list until its parent takes its exit code. In
+            // a container that can be never.
+            Err(error) if error.kind() == io::ErrorKind::TimedOut => {
+                let listed = ask_system("ps", &["-A", "-o", "pgid=,stat="])?;
+                if listed.lines().any(|line| is_alive_in(line, leader)) {
+                    Err(error)
+                } else {
+                    Ok(())
+                }
+            }
             stopped => stopped,
         }
     }

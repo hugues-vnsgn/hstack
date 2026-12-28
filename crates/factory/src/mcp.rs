@@ -163,49 +163,29 @@ fn response_bytes(reply: Value) -> Vec<u8> {
 /// ledger refuses a call, for example for a run that does not exist, the answer is a tool result
 /// with `isError`, so that the chat can read why. That includes a run id of the wrong form.
 ///
-/// The output is written on a thread of its own, so that a client that does not read cannot hold
-/// the input loop. On end of input it waits briefly for the writer to drain, then returns even if
-/// the client is still not reading.
+/// Each reply is out before the next request is read. So a client that reads late loses none.
 ///
 /// # Errors
 ///
-/// If the input is gone.
-pub(crate) fn serve_owned(
+/// If the input or the output is gone. A client that has closed the output has had enough, which is
+/// no error.
+pub(crate) fn serve(
     ledger: &Ledger,
     version: &str,
     mut input: impl BufRead,
-    mut output: impl Write + Send + 'static,
+    mut output: impl Write,
 ) -> io::Result<()> {
-    let (sender, receiver) = std::sync::mpsc::channel::<Vec<u8>>();
-    let (done_sender, done_receiver) = std::sync::mpsc::channel::<()>();
-    std::thread::spawn(move || {
-        for written in receiver {
-            if output
-                .write_all(&written)
-                .and_then(|()| output.flush())
-                .is_err()
-            {
-                break;
+    let mut line = Vec::new();
+    while input.read_until(b'\n', &mut line)? > 0 {
+        if let Some(reply) = reply(ledger, version, &line) {
+            let written = output.write_all(&response_bytes(reply));
+            match written.and_then(|()| output.flush()) {
+                Err(error) if error.kind() == io::ErrorKind::BrokenPipe => break,
+                written => written?,
             }
         }
-        let _ = done_sender.send(());
-    });
-    let mut line = Vec::new();
-    loop {
         line.clear();
-        let read = input.read_until(b'\n', &mut line)?;
-        if read == 0 {
-            break;
-        }
-        let Some(reply) = reply(ledger, version, &line) else {
-            continue;
-        };
-        if sender.send(response_bytes(reply)).is_err() {
-            break;
-        }
     }
-    drop(sender);
-    let _ = done_receiver.recv_timeout(std::time::Duration::from_millis(500));
     Ok(())
 }
 
@@ -460,17 +440,9 @@ mod tests {
             input.extend_from_slice(line);
             input.push(b'\n');
         }
-        let output = tempfile::NamedTempFile::new().unwrap();
-        let path = output.path().to_owned();
-        serve_owned(
-            ledger,
-            "test-version",
-            Cursor::new(input),
-            output.reopen().unwrap(),
-        )
-        .unwrap();
-        std::fs::read(path)
-            .unwrap()
+        let mut output = Vec::new();
+        serve(ledger, "test-version", Cursor::new(input), &mut output).unwrap();
+        output
             .split(|byte| *byte == b'\n')
             .filter(|line| !line.is_empty())
             .map(|line| serde_json::from_slice(line).unwrap())

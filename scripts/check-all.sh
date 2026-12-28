@@ -21,7 +21,7 @@ export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 run python3 scripts/check_os_rule.py
 run cargo fmt --all --check
 run cargo clippy --locked --workspace --all-targets -- -D warnings
-run cargo test --locked --workspace
+run cargo test --locked --workspace --no-fail-fast
 if [ -n "$failed" ]; then
   echo "FAILED:$failed" >&2
   exit 1

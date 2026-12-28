@@ -674,18 +674,18 @@ mod comparison_tests {
                 record.block_reason = Some("stopped".to_owned());
             }
             ledger.create_run(&record).unwrap();
-            ledger
-                .record_event(
-                    &id.parse().unwrap(),
-                    EventKind::Transition,
-                    None,
-                    detail(json!({
-                        "holdouts": {"h1": {}, "h2": {}},
-                        "holdouts_with_reference": ["h1"],
-                    })),
-                )
-                .unwrap();
         }
+        ledger
+            .create_run(&run("hidden-sets", RunState::Intake))
+            .unwrap();
+        let mut checking = crate::store::Transition::to(RunState::BaselineChecking);
+        checking.detail = detail(json!({
+            "holdouts": {"h1": {}, "h2": {}},
+            "holdouts_with_reference": ["h1"],
+        }));
+        ledger
+            .transition(&"hidden-sets".parse().unwrap(), checking)
+            .unwrap();
         // Branches of next without a commit, with a pending action, and final runs.
         for (id, state, head) in [
             ("v-no-head", RunState::Verified, false),
@@ -776,17 +776,6 @@ mod comparison_tests {
                 EventKind::GateResult,
                 None,
                 detail(json!({"secret": TOKEN})),
-            )
-            .unwrap();
-        ledger
-            .record_event(
-                &"detail-events".parse().unwrap(),
-                EventKind::Transition,
-                None,
-                detail(json!({
-                    "holdouts": {"h1": {}, "h2": {}},
-                    "holdouts_with_reference": ["h1"],
-                })),
             )
             .unwrap();
 
@@ -1167,17 +1156,15 @@ mod comparison_tests {
             &["mcp"],
             Some(input),
         );
-        let output_file = tempfile::NamedTempFile::new().unwrap();
-        let output_path = output_file.path().to_owned();
+        let mut output = Vec::new();
         let ledger = Ledger::read_only(resolve_home(home));
-        crate::mcp::serve_owned(
+        crate::mcp::serve(
             &ledger,
             env!("CARGO_PKG_VERSION"),
             std::io::Cursor::new(input.to_vec()),
-            output_file.reopen().unwrap(),
+            &mut output,
         )
         .unwrap();
-        let output = std::fs::read(output_path).unwrap();
         assert_eq!(
             py.0,
             Some(0),
@@ -1234,9 +1221,19 @@ mod comparison_tests {
             &crate::board::board(&fixture.ledger, &Timestamp::now(), crate::board::pid_alive)
                 .unwrap(),
         );
+        // Both programs read the clock on their own, so an age can differ by a second.
+        let ageless = |table: &str| {
+            let is_age = |word: &str| {
+                let digits = word.strip_suffix('s').unwrap_or_default();
+                !digits.is_empty() && digits.bytes().all(|digit| digit.is_ascii_digit())
+            };
+            let words = table.split(' ');
+            let words = words.map(|word| if is_age(word) { "<AGE>" } else { word });
+            normalize(&words.collect::<Vec<_>>().join(" "))
+        };
         assert_eq!(
-            normalize(&frame),
-            normalize(&format!("{table}\n")),
+            ageless(&frame),
+            ageless(&format!("{table}\n")),
             "watch table differs\npy:\n{frame}\nrs:\n{table}"
         );
     }

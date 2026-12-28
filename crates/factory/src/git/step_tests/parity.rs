@@ -235,8 +235,8 @@ impl Pair {
             assert_eq!(one, other, "{python}");
         }
         assert_eq!(
-            our_names.plain_value(&shown),
-            their_names.plain_value(&answer),
+            in_any_order(our_names.plain_value(&shown)),
+            in_any_order(their_names.plain_value(&answer)),
             "{python}"
         );
         result
@@ -820,4 +820,16 @@ fn a_refusal_reads_as_that_of_0_3_1() {
     pair.both(|world| drop(git(&world.owner(), &["remote", "remove", "origin"])));
     pair.step(FETCH, |world, _| world.try_fetch("main"))
         .unwrap_err();
+}
+
+/// Both sides of a fetch print their complaint, and either can be first.
+fn in_any_order(mut answer: Value) -> Value {
+    if let Some(Value::String(error)) = answer.get_mut("error")
+        && let Some((command, said)) = error.split_once(": fatal: ")
+    {
+        let mut said: Vec<&str> = said.split("\nfatal: ").collect();
+        said.sort_unstable();
+        *error = format!("{command}: fatal: {}", said.join("\nfatal: "));
+    }
+    answer
 }

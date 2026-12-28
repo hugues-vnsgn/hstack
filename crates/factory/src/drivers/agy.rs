@@ -299,21 +299,22 @@ impl LoginCopy {
                 "agy login token is empty at {owner}"
             )));
         }
-        let copy = Self {
-            home: resolve(attempt.folder).join(HOME),
+        let home = resolve(attempt.folder).join(HOME);
+        // A killed hStack can have left one.
+        let is_free = remove_home(&home);
+        // Until the copy is there, nothing may be given back. A login in the old home is not one
+        // that this start has renewed.
+        if let Err(error) = fill_home(&home, &login, &copied) {
+            if is_free {
+                remove_home(&home);
+            }
+            return Err(error.into());
+        }
+        Ok(Self {
+            home,
             owner,
             copied,
-        };
-        // A killed hStack can have left one.
-        remove_home(&copy.home);
-        let mut folder = copy.home.clone();
-        create_private_folder(&folder)?;
-        for name in &LOGIN[..LOGIN.len() - 1] {
-            folder.push(name);
-            create_private_folder(&folder)?;
-        }
-        write_atomic(&copy.home.join(&login), &copy.copied)?;
-        Ok(copy)
+        })
     }
 
     /// Gives a renewed login to the user, unless the user's own has changed since the copy.
@@ -333,6 +334,16 @@ impl LoginCopy {
     }
 }
 
+fn fill_home(home: &Path, login: &Path, copied: &[u8]) -> Result<(), FsError> {
+    let mut folder = home.to_owned();
+    create_private_folder(&folder)?;
+    for name in &LOGIN[..LOGIN.len() - 1] {
+        folder.push(name);
+        create_private_folder(&folder)?;
+    }
+    write_atomic(&home.join(login), copied)
+}
+
 impl Drop for LoginCopy {
     fn drop(&mut self) {
         self.give_back();
@@ -340,11 +351,14 @@ impl Drop for LoginCopy {
     }
 }
 
-pub(super) fn remove_home(home: &Path) {
-    if !remove_folder(home) {
+/// Says whether it is gone.
+pub(super) fn remove_home(home: &Path) -> bool {
+    let is_gone = remove_folder(home);
+    if !is_gone {
         let home = home.display();
         log::warn!("cannot remove the copy of the agy login in {home}");
     }
+    is_gone
 }
 
 /// What `agy usage` says about the models of one vendor.

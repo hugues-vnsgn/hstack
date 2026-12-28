@@ -97,7 +97,7 @@ fn quotable(path: &Path) -> Result<&str, CageError> {
 }
 
 /// One filter for each path, such as `(literal "/a") (literal "/b")`, without a second one for the
-/// same path.
+/// same path. A rule without a filter would hold for every path, so an empty list is an error.
 fn filters<'a>(kind: &str, paths: impl IntoIterator<Item = &'a Path>) -> Result<String, CageError> {
     let mut found: Vec<String> = Vec::new();
     for path in paths {
@@ -105,6 +105,9 @@ fn filters<'a>(kind: &str, paths: impl IntoIterator<Item = &'a Path>) -> Result<
         if !found.contains(&filter) {
             found.push(filter);
         }
+    }
+    if found.is_empty() {
+        return Err(CageError::NoPath);
     }
     Ok(found.join(" "))
 }
@@ -273,7 +276,14 @@ fn worker_profile(cage: &WorkerCage) -> Result<String, CageError> {
                     filters("subpath", keychains)?
                 ),
                 r#"(allow file-read-metadata (literal "/Library/Application Support"))"#.to_owned(),
-                format!("(allow file-read* file-write* {})", literals(&lock_files)?),
+            ]);
+            if !lock_files.is_empty() {
+                lines.push(format!(
+                    "(allow file-read* file-write* {})",
+                    literals(&lock_files)?
+                ));
+            }
+            lines.extend([
                 format!(
                     "(allow file-write* (subpath \"/private/var/db/mds/messages/{}\"))",
                     getuid().as_raw()
