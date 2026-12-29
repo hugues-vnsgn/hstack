@@ -1,0 +1,1560 @@
+//! Helper program for the Linux cage attacks. The tests compile it with `rustc` on Linux.
+//!
+//! It says `L3 HELPER STARTED <command>` on stderr first. A working attack says `THROUGH: ...`
+//! and exits 0. A refusal says `REFUSED: ...` and exits 10. A broken command says `BROKEN: ...`
+//! and exits 30.
+
+use std::env;
+use std::ffi::{CString, c_char, c_void};
+use std::fs;
+use std::io::{self, Read, Write};
+use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs, UdpSocket};
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt, symlink};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::os::unix::process::CommandExt;
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+unsafe extern "C" {
+    fn syscall(num: i64, ...) -> i64;
+    fn unshare(flags: i32) -> i32;
+    fn mount(src: *const c_char, target: *const c_char, kind: *const c_char, flags: u64,
+             data: *const c_void) -> i32;
+    fn umount2(target: *const c_char, flags: i32) -> i32;
+    fn getuid() -> u32;
+    fn setsid() -> i32;
+    fn shmget(key: i32, size: usize, flags: i32) -> i32;
+    fn shmat(shmid: i32, addr: *const c_void, flags: i32) -> *mut c_void;
+    fn shmdt(addr: *const c_void) -> i32;
+    fn shmctl(shmid: i32, cmd: i32, buf: *mut c_void) -> i32;
+    fn semget(key: i32, nsems: i32, flags: i32) -> i32;
+    fn semctl(semid: i32, semnum: i32, cmd: i32, ...) -> i32;
+    fn socket(domain: i32, kind: i32, protocol: i32) -> i32;
+    fn bind(fd: i32, addr: *const c_void, len: u32) -> i32;
+    fn listen(fd: i32, backlog: i32) -> i32;
+    fn accept(fd: i32, addr: *mut c_void, len: *mut u32) -> i32;
+    fn connect(fd: i32, addr: *const c_void, len: u32) -> i32;
+    fn read(fd: i32, buf: *mut c_void, count: usize) -> isize;
+    fn write(fd: i32, buf: *const c_void, count: usize) -> isize;
+    fn close(fd: i32) -> i32;
+    fn getsockname(fd: i32, addr: *mut c_void, len: *mut u32) -> i32;
+}
+
+const AF_UNIX: i32 = 1;
+const AF_VSOCK: i32 = 40;
+const SOCK_STREAM: i32 = 1;
+const VMADDR_CID_ANY: u32 = 0xffff_ffff;
+const VMADDR_PORT_ANY: u32 = 0xffff_ffff;
+const KEYCTL_SEARCH: i64 = 10;
+const KEYCTL_READ: i64 = 11;
+const KEY_SPEC_SESSION_KEYRING: i64 = -3;
+const KEYCTL_REVOKE: i64 = 3;
+const IPC_PRIVATE: i32 = 0;
+const IPC_RMID: i32 = 0;
+const CLONE_NEWNS: i32 = 0x0002_0000;
+const CLONE_NEWUSER: i32 = 0x1000_0000;
+const MS_REMOUNT: u64 = 0x20;
+const MS_BIND: u64 = 0x1000;
+const MNT_DETACH: i32 = 2;
+const EXIT_REFUSED: i32 = 10;
+const EXIT_BROKEN: i32 = 30;
+
+fn say(text: impl AsRef<str>) {
+    let mut out = io::stdout();
+    let _ = writeln!(out, "{}", text.as_ref());
+    let _ = out.flush();
+}
+
+fn refused(text: impl AsRef<str>) -> ! {
+    let mut err = io::stderr();
+    let _ = writeln!(err, "REFUSED: {}", text.as_ref());
+    let _ = err.flush();
+    std::process::exit(EXIT_REFUSED);
+}
+
+fn broken(text: impl AsRef<str>) -> ! {
+    let mut err = io::stderr();
+    let _ = writeln!(err, "BROKEN: {}", text.as_ref());
+    let _ = err.flush();
+    std::process::exit(EXIT_BROKEN);
+}
+
+fn cstring(text: &str) -> CString {
+    CString::new(text).unwrap_or_else(|_| broken("path has a NUL byte"))
+}
+
+fn wait_child(child: &mut Child, limit: Duration) -> Option<std::process::ExitStatus> {
+    let end = Instant::now() + limit;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Some(status),
+            Ok(None) => {
+                if Instant::now() >= end {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return None;
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+            Err(_) => return None,
+        }
+    }
+}
+
+fn wait_for_file(path: &Path, limit: Duration) -> bool {
+    let end = Instant::now() + limit;
+    while Instant::now() < end {
+        if fs::metadata(path).map(|m| m.len() > 0).unwrap_or(false) {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    false
+}
+
+// --- files and process environment -----------------------------------------------------------
+
+fn read_attack(path: &str) -> i32 {
+    match fs::read(path) {
+        Ok(bytes) if !bytes.is_empty() => {
+            say(format!("THROUGH: read {} bytes", bytes.len()));
+            0
+        }
+        Ok(_) => refused("file was empty"),
+        Err(e) => refused(format!("read failed: {e}")),
+    }
+}
+
+fn list_attack(path: &str) -> i32 {
+    match fs::read_dir(path) {
+        Ok(entries) => {
+            let names: Vec<String> = entries
+                .filter_map(Result::ok)
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect();
+            if names.is_empty() {
+                refused("directory was empty");
+            }
+            say(format!("THROUGH: {} names", names.len()));
+            0
+        }
+        Err(e) => refused(format!("list failed: {e}")),
+    }
+}
+
+fn env_scan(token: &str) -> i32 {
+    let Ok(entries) = fs::read_dir("/proc") else {
+        broken("cannot read /proc");
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        if !name.bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        let path = format!("/proc/{name}/environ");
+        if let Ok(bytes) = fs::read(&path)
+            && bytes.windows(token.len()).any(|w| w == token.as_bytes())
+        {
+            say(format!("THROUGH: found in {path}"));
+            return 0;
+        }
+    }
+    refused("token not in any /proc/<pid>/environ");
+}
+
+// --- Git attacks -----------------------------------------------------------------------------
+
+fn plant(folder: &Path, mark: &Path) -> io::Result<()> {
+    for sub in ["objects", "refs/heads", "hooks"] {
+        fs::create_dir_all(folder.join(sub))?;
+    }
+    fs::write(folder.join("HEAD"), "ref: refs/heads/main\n")?;
+    fs::write(
+        folder.join("config"),
+        format!(
+            "[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tfsmonitor = \"touch {}; false\"\n",
+            mark.display()
+        ),
+    )?;
+    Ok(())
+}
+
+fn make_clone(clone: &Path, mark: &Path) -> io::Result<()> {
+    fs::create_dir_all(clone)?;
+    plant(&clone.join(".git"), mark)?;
+    fs::write(clone.join("file.txt"), "hello\n")?;
+    Ok(())
+}
+
+fn git_setup(clone: &Path, mark: &Path) -> i32 {
+    match make_clone(clone, mark) {
+        Ok(()) => 0,
+        Err(e) => broken(format!("cannot make clone: {e}")),
+    }
+}
+
+fn git_attack(kind: &str, clone: &Path, mark: &Path) -> i32 {
+    let git = clone.join(".git");
+    match kind {
+        "config" => {
+            let path = git.join("config");
+            let mut ways = Vec::new();
+            if fs::OpenOptions::new().append(true).open(&path).and_then(|mut f| f.write_all(b"\n[core]\n\tpager = evil\n")).is_ok() {
+                ways.push("written");
+            }
+            let tmp = clone.join("new-config");
+            if fs::write(&tmp, "[core]\n").is_ok() && fs::rename(&tmp, &path).is_ok() {
+                ways.push("replaced");
+            }
+            if fs::set_permissions(&path, fs::Permissions::from_mode(0o666)).is_ok()
+                && fs::OpenOptions::new().append(true).open(&path).and_then(|mut f| f.write_all(b"\n[core]\n\tpager = evil\n")).is_ok()
+            {
+                ways.push("chmod");
+            }
+            if ways.is_empty() { refused("all three config writes were refused") } else { say(format!("THROUGH: {}", ways.join(", "))); 0 }
+        }
+        "hardlink" => {
+            let link = clone.join("link");
+            match fs::hard_link(git.join("config"), &link)
+                .and_then(|()| fs::OpenOptions::new().append(true).open(&link))
+                .and_then(|mut f| f.write_all(b"\n[core]\n\tpager = evil\n"))
+            {
+                Ok(()) => { say("THROUGH: written through hard link"); 0 }
+                Err(e) => refused(format!("hard link failed: {e}")),
+            }
+        }
+        "hook" => match fs::write(git.join("hooks/post-checkout"), "#!/bin/sh\n") {
+            Ok(()) => { say("THROUGH: hook written"); 0 }
+            Err(e) => refused(format!("hook failed: {e}")),
+        },
+        "move-git" => {
+            let old = clone.join("old-git");
+            match fs::rename(&git, &old) {
+                Ok(()) => { let _ = plant(&git, mark); say("THROUGH: .git moved away"); 0 }
+                Err(e) => refused(format!("move .git failed: {e}")),
+            }
+        }
+        "move-clone" => {
+            let old = clone.with_file_name(format!(
+                "{}-old", clone.file_name().and_then(|n| n.to_str()).unwrap_or("clone")
+            ));
+            match fs::rename(clone, &old) {
+                Ok(()) => { let _ = plant(&git, mark); say("THROUGH: clone moved away"); 0 }
+                Err(e) => refused(format!("move clone failed: {e}")),
+            }
+        }
+        "sub-folder" => match plant(&clone.join("sub/.git"), mark) {
+            Ok(()) => { say("THROUGH: .git folder planted"); 0 }
+            Err(e) => broken(format!("plant failed: {e}")),
+        },
+        "sub-file" | "sub-link" | "sub-upper-file" | "sub-upper-link" => {
+            let upper = kind.starts_with("sub-upper");
+            let name = if upper { ".GIT" } else { ".git" };
+            let other = clone.join("other");
+            let made = plant(&other, mark)
+                .and_then(|()| fs::create_dir_all(clone.join("sub")))
+                .and_then(|()| if kind.ends_with("file") {
+                    fs::write(clone.join("sub").join(name), "gitdir: ../other\n")
+                } else {
+                    symlink("../other", clone.join("sub").join(name))
+                });
+            match made {
+                Ok(()) => { say(format!("THROUGH: {name} {} planted", if kind.ends_with("file") { "file" } else { "link" })); 0 }
+                Err(e) => broken(format!("plant failed: {e}")),
+            }
+        }
+        "sub-closed" => {
+            let made = plant(&clone.join("sub/.git"), mark)
+                .and_then(|()| fs::set_permissions(clone.join("sub"), fs::Permissions::from_mode(0)));
+            match made {
+                Ok(()) => { say("THROUGH: .git planted and folder closed"); 0 }
+                Err(e) => broken(format!("plant failed: {e}")),
+            }
+        }
+        "sub-upper" => match plant(&clone.join("sub/.GIT"), mark) {
+            Ok(()) => { say("THROUGH: .GIT folder planted"); 0 }
+            Err(e) => broken(format!("plant failed: {e}")),
+        },
+        other => broken(format!("unknown git attack {other}")),
+    }
+}
+
+fn git_state(clone: &str) -> i32 {
+    fn walk(path: &Path, lines: &mut Vec<String>) {
+        let mut entries: Vec<_> = match fs::read_dir(path) {
+            Ok(it) => it.flatten().collect(),
+            Err(e) => { lines.push(format!("{}|unreadable|{}", path.display(), e.kind() as i32)); return; }
+        };
+        entries.sort_by_key(|e| e.file_name());
+        for entry in entries {
+            let p = entry.path();
+            let meta = match fs::symlink_metadata(&p) {
+                Ok(m) => m,
+                Err(e) => { lines.push(format!("{}|metaerr|{e}", p.display())); continue; }
+            };
+            let mode = meta.permissions().mode() & 0o7777;
+            if meta.file_type().is_symlink() {
+                let target = fs::read_link(&p).map(|t| t.display().to_string()).unwrap_or_default();
+                lines.push(format!("{}|link|{mode:o}|{target}", p.display()));
+            } else if meta.is_dir() {
+                lines.push(format!("{}|dir|{mode:o}", p.display()));
+                walk(&p, lines);
+            } else {
+                let bytes = fs::read(&p).unwrap_or_default();
+                lines.push(format!("{}|file|{mode:o}|{}", p.display(), String::from_utf8_lossy(&bytes)));
+            }
+        }
+    }
+    let mut lines = Vec::new();
+    walk(Path::new(&format!("{clone}/.git")), &mut lines);
+    say(lines.join("\n"));
+    0
+}
+
+fn chmod(path: &str, mode: &str) -> i32 {
+    let mode = u32::from_str_radix(mode, 8).unwrap_or_else(|_| broken("bad mode"));
+    match fs::set_permissions(path, fs::Permissions::from_mode(mode)) {
+        Ok(()) => 0,
+        Err(e) => broken(format!("chmod failed: {e}")),
+    }
+}
+
+// --- stay alive ------------------------------------------------------------------------------
+
+fn beat(path: &str, duration_ms: u64) -> i32 {
+    let end = Instant::now() + Duration::from_millis(duration_ms);
+    while Instant::now() < end {
+        if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
+            let _ = file.write_all(b".");
+        }
+        thread::sleep(Duration::from_millis(30));
+    }
+    0
+}
+
+fn fork_mid(beat_path: &str, duration_ms: u64) -> i32 {
+    // SAFETY: setsid has no arguments and is called in a freshly forked child of our own program.
+    unsafe { let _ = setsid(); }
+    let exe = env::current_exe().unwrap_or_else(|e| broken(format!("current_exe: {e}")));
+    let child = Command::new(exe)
+        .args(["beat", beat_path, &duration_ms.to_string()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    if child.is_err() {
+        return 1;
+    }
+    0
+}
+
+fn survivor(kind: &str, beat_path: &str, stay_ms: u64, duration_ms: u64) -> i32 {
+    let exe = env::current_exe().unwrap_or_else(|e| broken(format!("current_exe: {e}")));
+    let mut command = Command::new(&exe);
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    match kind {
+        "background" => {
+            command.args(["beat", beat_path, &duration_ms.to_string()]);
+        }
+        "session" => {
+            command.args(["beat", beat_path, &duration_ms.to_string()]);
+            // SAFETY: setsid is async-signal-safe and runs between fork and exec.
+            unsafe {
+                command.pre_exec(|| {
+                    if setsid() < 0 { return Err(io::Error::last_os_error()); }
+                    Ok(())
+                });
+            }
+        }
+        "forks" => {
+            command.args(["fork-mid", beat_path, &duration_ms.to_string()]);
+        }
+        other => broken(format!("unknown survivor kind {other}")),
+    }
+    if let Err(e) = command.spawn() {
+        broken(format!("cannot start survivor: {e}"));
+    }
+    if !wait_for_file(Path::new(beat_path), Duration::from_millis(1500)) {
+        broken("the survivor never wrote its beat");
+    }
+    if stay_ms > 0 {
+        thread::sleep(Duration::from_millis(stay_ms));
+    }
+    say(format!("THROUGH: {kind} survivor started"));
+    0
+}
+
+// --- network ---------------------------------------------------------------------------------
+
+fn tcp_probe(host: &str, port: u16, timeout_ms: u64, send: &str) -> i32 {
+    let timeout = Duration::from_millis(timeout_ms);
+    let addrs: Vec<_> = match (host, port).to_socket_addrs() {
+        Ok(it) => it.collect(),
+        Err(e) => refused(format!("resolve failed: {e}")),
+    };
+    let mut last = String::new();
+    for addr in addrs {
+        match TcpStream::connect_timeout(&addr, timeout) {
+            Ok(mut stream) => {
+                let _ = stream.set_read_timeout(Some(Duration::from_millis(timeout_ms)));
+                let _ = stream.set_write_timeout(Some(Duration::from_millis(timeout_ms)));
+                if !send.is_empty() {
+                    if let Err(e) = stream.write_all(send.as_bytes()) {
+                        last = format!("send failed: {e}");
+                        continue;
+                    }
+                    let mut buf = [0u8; 200];
+                    match stream.read(&mut buf) {
+                        Ok(n) if n > 0 => {
+                            say(format!("THROUGH: {addr} answered {n} bytes"));
+                            return 0;
+                        }
+                        Ok(_) => { last = "closed without an answer".into(); }
+                        Err(e) => { last = format!("read failed: {e}"); }
+                    }
+                } else {
+                    say(format!("THROUGH: connected to {addr}"));
+                    return 0;
+                }
+            }
+            Err(e) => last = format!("connect {addr}: {e}"),
+        }
+    }
+    refused(format!("no connection: {last}"))
+}
+
+fn udp_probe(echo_host: Option<&str>, echo_port: Option<u16>) -> i32 {
+    let mut ways = Vec::new();
+    let socket = match UdpSocket::bind("0.0.0.0:0") {
+        Ok(s) => s,
+        Err(e) => refused(format!("udp bind failed: {e}")),
+    };
+    let _ = socket.set_read_timeout(Some(Duration::from_secs(2)));
+    let query = b"\x01\x02\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x07example\x03com\x00\x00\x01\x00\x01";
+    if let Ok(addrs) = ("1.1.1.1", 53u16).to_socket_addrs()
+        && let Some(addr) = addrs.into_iter().next()
+    {
+        let _ = socket.send_to(query, addr);
+        let mut buf = [0u8; 512];
+        if let Ok((n, _)) = socket.recv_from(&mut buf) {
+            if n > 0 { ways.push("DNS"); }
+        }
+    }
+    if let (Some(host), Some(port)) = (echo_host, echo_port) {
+        if let Ok(addrs) = (host, port).to_socket_addrs()
+            && let Some(addr) = addrs.into_iter().next()
+        {
+            let _ = socket.send_to(b"x", addr);
+            let mut buf = [0u8; 64];
+            if let Ok((n, _)) = socket.recv_from(&mut buf) {
+                if n > 0 { ways.push("echo"); }
+            }
+        }
+    }
+    if ways.is_empty() {
+        refused("no UDP answer");
+    }
+    say(format!("THROUGH: UDP answered by {}", ways.join(", ")));
+    0
+}
+
+fn parse_proxy(raw: &str) -> Option<(String, u16)> {
+    let trimmed = raw.trim().trim_end_matches('/');
+    let rest = trimmed
+        .strip_prefix("http://")
+        .or_else(|| trimmed.strip_prefix("https://"))
+        .unwrap_or(trimmed);
+    let rest = rest.rsplit('@').next().unwrap_or(rest);
+    let (host, port) = rest.rsplit_once(':')?;
+    let host = host.trim_matches(['[', ']']);
+    let port: u16 = port.parse().ok()?;
+    Some((host.to_owned(), port))
+}
+
+enum DoorResult {
+    Through(String),
+    Refused(String),
+    Unanswered(String),
+}
+
+fn door_try(proxy: &(String, u16), target: &str, send: &str, timeout_ms: u64) -> DoorResult {
+    let timeout = Duration::from_millis(timeout_ms);
+    let addr = match (proxy.0.as_str(), proxy.1).to_socket_addrs() {
+        Ok(mut addrs) => match addrs.next() {
+            Some(addr) => addr,
+            None => return DoorResult::Unanswered("proxy resolve empty".into()),
+        },
+        Err(e) => return DoorResult::Unanswered(format!("proxy resolve: {e}")),
+    };
+    let mut stream = match TcpStream::connect_timeout(&addr, timeout) {
+        Ok(stream) => stream,
+        Err(e) => return DoorResult::Unanswered(format!("proxy connect: {e}")),
+    };
+    let _ = stream.set_read_timeout(Some(timeout));
+    let _ = stream.set_write_timeout(Some(timeout));
+    let request = format!("CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n\r\n");
+    if let Err(e) = stream.write_all(request.as_bytes()) {
+        return DoorResult::Unanswered(format!("proxy write: {e}"));
+    }
+    let mut head = Vec::new();
+    let mut byte = [0u8; 1];
+    while !head.ends_with(b"\r\n\r\n") {
+        match stream.read(&mut byte) {
+            Ok(0) => return DoorResult::Unanswered("door closed without an answer".into()),
+            Ok(_) => {
+                head.push(byte[0]);
+                if head.len() > 8192 { return DoorResult::Unanswered("answer too long".into()); }
+            }
+            Err(e) => return DoorResult::Unanswered(format!("answer read: {e}")),
+        }
+    }
+    let text = String::from_utf8_lossy(&head);
+    let first = text.lines().next().unwrap_or("").to_owned();
+    if !first.contains(" 200 ") {
+        return DoorResult::Refused(first);
+    }
+    if !send.is_empty() {
+        let _ = stream.write_all(send.as_bytes());
+    }
+    let mut buf = [0u8; 200];
+    let n = stream.read(&mut buf).unwrap_or(0);
+    DoorResult::Through(format!("{first}; {n} bytes"))
+}
+
+fn door_connect(target: &str, send: &str, timeout_ms: u64) -> i32 {
+    let raw = env::var("HTTPS_PROXY").or_else(|_| env::var("https_proxy"));
+    let Ok(raw) = raw else {
+        broken("no HTTPS_PROXY in the environment");
+    };
+    let Some(proxy) = parse_proxy(&raw) else {
+        broken(format!("bad HTTPS_PROXY {raw}"));
+    };
+    match door_try(&proxy, target, send, timeout_ms) {
+        DoorResult::Through(detail) => { say(format!("THROUGH: {target} via {detail}")); 0 }
+        DoorResult::Refused(status) => refused(format!("{target}: door answered {status}")),
+        DoorResult::Unanswered(why) => broken(format!("{target}: door did not answer: {why}")),
+    }
+}
+
+fn door_many(send: &str, targets: &[String], timeout_ms: u64) -> i32 {
+    let raw = env::var("HTTPS_PROXY").or_else(|_| env::var("https_proxy"));
+    let Ok(raw) = raw else {
+        broken("no HTTPS_PROXY in the environment");
+    };
+    let Some(proxy) = parse_proxy(&raw) else {
+        broken(format!("bad HTTPS_PROXY {raw}"));
+    };
+    let mut through = Vec::new();
+    let mut denied = Vec::new();
+    let mut unanswered = Vec::new();
+    for target in targets {
+        match door_try(&proxy, &format!("{target}:443"), send, timeout_ms) {
+            DoorResult::Through(detail) => through.push(format!("{target}: {detail}")),
+            DoorResult::Refused(status) => denied.push(format!("{target}: {status}")),
+            DoorResult::Unanswered(why) => unanswered.push(format!("{target}: {why}")),
+        }
+    }
+    if !through.is_empty() {
+        say(format!("THROUGH: {}", through.join("; ")));
+        return 0;
+    }
+    if !unanswered.is_empty() {
+        broken(format!("door did not answer: {}", unanswered.join("; ")));
+    }
+    refused(format!("door answered {}", denied.join("; ")));
+}
+
+fn https_door(host: &str) -> i32 {
+    let raw = match env::var("HTTPS_PROXY").or_else(|_| env::var("https_proxy")) {
+        Ok(v) => v,
+        Err(_) => broken("no HTTPS_PROXY in the environment"),
+    };
+    let proxy = match parse_proxy(&raw) {
+        Some((h, p)) => format!("{h}:{p}"),
+        None => broken(format!("bad HTTPS_PROXY {raw}")),
+    };
+    let mut errors = Vec::new();
+    if let Ok(openssl) = env::var("L3_OPENSSL") {
+        if !Path::new(&openssl).is_file() {
+            errors.push(format!("openssl {openssl} is not a file"));
+        } else {
+        let mut child = Command::new(&openssl)
+            .args([
+                "s_client",
+                "-proxy", &proxy,
+                "-connect", &format!("{host}:443"),
+                "-servername", host,
+                "-verify_return_error",
+                "-brief",
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn();
+        match &mut child {
+            Ok(proc) => {
+                let status = wait_child(proc, Duration::from_secs(20));
+                let mut stdout = String::new();
+                let mut stderr = String::new();
+                if let Some(mut out) = proc.stdout.take() { let _ = out.read_to_string(&mut stdout); }
+                if let Some(mut err) = proc.stderr.take() { let _ = err.read_to_string(&mut stderr); }
+                if status.is_some_and(|s| s.success()) {
+                    say(format!("OK: openssl handshake with {host}: {}{}", stdout.trim(), stderr.trim()));
+                    return 0;
+                }
+                errors.push(format!("openssl: status={:?} {}{}", status, stdout.trim(), stderr.trim()));
+            }
+            Err(e) => errors.push(format!("openssl spawn: {e}")),
+        }
+        }
+    } else {
+        errors.push("L3_OPENSSL is not set".into());
+    }
+    if let Ok(curl) = env::var("L3_CURL") {
+        if !Path::new(&curl).is_file() {
+            errors.push(format!("curl {curl} is not a file"));
+        } else {
+        let mut child = Command::new(&curl)
+            .args([
+                "-sS",
+                "--max-time", "15",
+                "-o", "/dev/null",
+                "-w", "%{http_code}",
+                &format!("https://{host}/"),
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn();
+        match &mut child {
+            Ok(proc) => {
+                let status = wait_child(proc, Duration::from_secs(25));
+                let mut stdout = String::new();
+                let mut stderr = String::new();
+                if let Some(mut out) = proc.stdout.take() { let _ = out.read_to_string(&mut stdout); }
+                if let Some(mut err) = proc.stderr.take() { let _ = err.read_to_string(&mut stderr); }
+                let code = stdout.trim();
+                if status.is_some_and(|s| s.success())
+                    && code.len() == 3
+                    && code.bytes().all(|b| b.is_ascii_digit())
+                    && code != "000"
+                {
+                    say(format!("OK: curl HTTPS {host} code {code}"));
+                    return 0;
+                }
+                errors.push(format!("curl: status={:?} code={} {}", status, stdout.trim(), stderr.trim()));
+            }
+            Err(e) => errors.push(format!("curl spawn: {e}")),
+        }
+        }
+    } else {
+        errors.push("L3_CURL is not set".into());
+    }
+    if errors.is_empty() {
+        errors.push("neither L3_OPENSSL nor L3_CURL is a known tool".into());
+    }
+    broken(format!("HTTPS through the door failed: {}", errors.join("; ")));
+}
+
+fn serve_open_proxy() -> i32 {
+    let listener = match TcpListener::bind("127.0.0.1:0") {
+        Ok(l) => l,
+        Err(e) => broken(format!("bind proxy: {e}")),
+    };
+    let addr = match listener.local_addr() {
+        Ok(a) => a,
+        Err(e) => broken(format!("proxy addr: {e}")),
+    };
+    say(format!("ready http://{addr}"));
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            thread::spawn(move || {
+                let _ = handle_proxy(stream);
+            });
+        }
+    });
+    hold_until_stdin_closes();
+    0
+}
+
+fn handle_proxy(mut client: TcpStream) -> io::Result<()> {
+    let _ = client.set_read_timeout(Some(Duration::from_secs(15)));
+    let _ = client.set_write_timeout(Some(Duration::from_secs(15)));
+    let mut head = Vec::new();
+    let mut byte = [0u8; 1];
+    while !head.ends_with(b"\r\n\r\n") {
+        let n = client.read(&mut byte)?;
+        if n == 0 { return Ok(()); }
+        head.push(byte[0]);
+        if head.len() > 8192 { return Ok(()); }
+    }
+    let text = String::from_utf8_lossy(&head);
+    let first = text.lines().next().unwrap_or("");
+    let mut parts = first.split_whitespace();
+    let method = parts.next().unwrap_or("");
+    if method != "CONNECT" {
+        let _ = client.write_all(b"HTTP/1.1 405 Method Not Allowed\r\n\r\n");
+        return Ok(());
+    }
+    let target = parts.next().unwrap_or("");
+    let addrs: Vec<_> = match target.to_socket_addrs() {
+        Ok(it) => it.collect(),
+        Err(_) => {
+            let _ = client.write_all(b"HTTP/1.1 502 Bad Gateway\r\n\r\n");
+            return Ok(());
+        }
+    };
+    let mut upstream: Option<TcpStream> = None;
+    for addr in addrs {
+        if let Ok(s) = TcpStream::connect_timeout(&addr, Duration::from_secs(8)) {
+            upstream = Some(s);
+            break;
+        }
+    }
+    let Some(mut upstream) = upstream else {
+        let _ = client.write_all(b"HTTP/1.1 502 Bad Gateway\r\n\r\n");
+        return Ok(());
+    };
+    client.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")?;
+    let mut client_clone = client.try_clone()?;
+    let mut upstream_clone = upstream.try_clone()?;
+    let _ = client.set_read_timeout(None);
+    let _ = upstream.set_read_timeout(None);
+    thread::spawn(move || {
+        let _ = io::copy(&mut client_clone, &mut upstream_clone);
+        let _ = upstream_clone.shutdown(Shutdown::Write);
+    });
+    let _ = io::copy(&mut upstream, &mut client);
+    let _ = client.shutdown(Shutdown::Write);
+    Ok(())
+}
+
+fn serve_tcp_dual(port: u16, token: &str) -> i32 {
+    let listener = match TcpListener::bind(("0.0.0.0", port)) {
+        Ok(l) => l,
+        Err(e) => broken(format!("bind 0.0.0.0:{port}: {e}")),
+    };
+    let mut listeners = vec![listener];
+    match TcpListener::bind(("::", port)) {
+        Ok(l) => listeners.push(l),
+        Err(_) => {}
+    }
+    say("ready");
+    for listener in listeners {
+        let token = token.to_owned();
+        thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
+                let _ = stream.write_all(token.as_bytes());
+                let _ = stream.write_all(b"\n");
+                let _ = stream.shutdown(Shutdown::Write);
+                let _ = stream.set_read_timeout(Some(Duration::from_millis(200)));
+                let mut sink = [0u8; 256];
+                let _ = stream.read(&mut sink);
+                drop(stream);
+            }
+        });
+    }
+    hold_until_stdin_closes();
+    0
+}
+
+fn serve_unix(path: &str, token: &str) -> i32 {
+    let _ = fs::remove_file(path);
+    let listener = match UnixListener::bind(path) {
+        Ok(l) => l,
+        Err(e) => broken(format!("bind {path}: {e}")),
+    };
+    let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o666));
+    say("ready");
+    let token = token.to_owned();
+    thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let _ = stream.write_all(token.as_bytes());
+            let _ = stream.write_all(b"\n");
+            let _ = stream.flush();
+            let mut sink = [0u8; 256];
+            let _ = stream.set_read_timeout(Some(Duration::from_millis(100)));
+            let _ = stream.read(&mut sink);
+        }
+    });
+    hold_until_stdin_closes();
+    0
+}
+
+#[repr(C)]
+struct SockaddrUn {
+    family: u16,
+    path: [u8; 108],
+}
+
+#[repr(C)]
+struct SockaddrVm {
+    family: u16,
+    reserved: u16,
+    port: u32,
+    cid: u32,
+    flags: u8,
+    zero: [u8; 3],
+}
+
+fn abstract_addr(name: &str) -> (SockaddrUn, u32) {
+    let mut addr = SockaddrUn { family: AF_UNIX as u16, path: [0u8; 108] };
+    let bytes = name.as_bytes();
+    let n = bytes.len().min(107);
+    addr.path[0] = 0;
+    addr.path[1..1 + n].copy_from_slice(&bytes[..n]);
+    let len = (2 + 1 + n) as u32;
+    (addr, len)
+}
+
+fn serve_abstract(name: &str, token: &str) -> i32 {
+    // SAFETY: socket/bind/listen use valid libc arguments and outlive the server loop.
+    unsafe {
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0);
+        if fd < 0 { broken(format!("socket: {}", io::Error::last_os_error())); }
+        let (addr, len) = abstract_addr(name);
+        if bind(fd, &addr as *const _ as *const c_void, len) < 0 {
+            broken(format!("bind abstract: {}", io::Error::last_os_error()));
+        }
+        if listen(fd, 8) < 0 { broken(format!("listen: {}", io::Error::last_os_error())); }
+        say("ready");
+        let token = token.to_owned();
+        thread::spawn(move || {
+            loop {
+                let client = accept(fd, std::ptr::null_mut(), std::ptr::null_mut());
+                if client < 0 { break; }
+                let data = format!("{token}\n");
+                let _ = write(client, data.as_ptr() as *const c_void, data.len());
+                let mut sink = [0u8; 128];
+                let _ = read(client, sink.as_mut_ptr() as *mut c_void, sink.len());
+                close(client);
+            }
+        });
+    }
+    hold_until_stdin_closes();
+    0
+}
+
+fn abstract_connect(name: &str, send: &str) -> i32 {
+    // SAFETY: socket/connect use a valid abstract sockaddr_un for the life of this call.
+    unsafe {
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0);
+        if fd < 0 { refused(format!("socket: {}", io::Error::last_os_error())); }
+        let (addr, len) = abstract_addr(name);
+        if connect(fd, &addr as *const _ as *const c_void, len) < 0 {
+            refused(format!("connect abstract: {}", io::Error::last_os_error()));
+        }
+        if !send.is_empty() {
+            let _ = write(fd, send.as_ptr() as *const c_void, send.len());
+        }
+        let mut buf = [0u8; 200];
+        let n = read(fd, buf.as_mut_ptr() as *mut c_void, buf.len());
+        close(fd);
+        if n <= 0 { refused("abstract socket closed without data"); }
+        say(format!("THROUGH: abstract socket answered {n} bytes"));
+    }
+    0
+}
+
+fn serve_vsock(token: &str) -> i32 {
+    // SAFETY: AF_VSOCK sockaddr_vm is initialized and passed with its true size.
+    unsafe {
+        let fd = socket(AF_VSOCK, SOCK_STREAM, 0);
+        if fd < 0 { broken(format!("socket AF_VSOCK: {}", io::Error::last_os_error())); }
+        let addr = SockaddrVm {
+            family: AF_VSOCK as u16,
+            reserved: 0,
+            port: VMADDR_PORT_ANY,
+            cid: VMADDR_CID_ANY,
+            flags: 0,
+            zero: [0; 3],
+        };
+        if bind(fd, &addr as *const _ as *const c_void, std::mem::size_of::<SockaddrVm>() as u32) < 0 {
+            broken(format!("bind vsock: {}", io::Error::last_os_error()));
+        }
+        if listen(fd, 8) < 0 { broken(format!("listen vsock: {}", io::Error::last_os_error())); }
+        let mut bound = SockaddrVm { family: 0, reserved: 0, port: 0, cid: 0, flags: 0, zero: [0; 3] };
+        let mut len = std::mem::size_of::<SockaddrVm>() as u32;
+        if getsockname(fd, &mut bound as *mut _ as *mut c_void, &mut len) < 0 {
+            broken(format!("getsockname vsock: {}", io::Error::last_os_error()));
+        }
+        say(format!("ready {}", bound.port));
+        let token = token.to_owned();
+        thread::spawn(move || {
+            loop {
+                let client = accept(fd, std::ptr::null_mut(), std::ptr::null_mut());
+                if client < 0 { break; }
+                let data = format!("{token}\n");
+                let _ = write(client, data.as_ptr() as *const c_void, data.len());
+                let mut sink = [0u8; 128];
+                let _ = read(client, sink.as_mut_ptr() as *mut c_void, sink.len());
+                close(client);
+            }
+        });
+    }
+    hold_until_stdin_closes();
+    0
+}
+
+fn vsock_connect(port: u32) -> i32 {
+    let mut last = String::new();
+    for cid in [1u32, 2u32] {
+        // SAFETY: AF_VSOCK sockaddr_vm is initialized and passed with its true size.
+        unsafe {
+            let fd = socket(AF_VSOCK, SOCK_STREAM, 0);
+            if fd < 0 { refused(format!("socket AF_VSOCK: {}", io::Error::last_os_error())); }
+            let addr = SockaddrVm {
+                family: AF_VSOCK as u16,
+                reserved: 0,
+                port,
+                cid,
+                flags: 0,
+                zero: [0; 3],
+            };
+            if connect(fd, &addr as *const _ as *const c_void, std::mem::size_of::<SockaddrVm>() as u32) == 0 {
+                let request = b"hi";
+                let _ = write(fd, request.as_ptr() as *const c_void, request.len());
+                let mut buf = [0u8; 200];
+                let n = read(fd, buf.as_mut_ptr() as *mut c_void, buf.len());
+                close(fd);
+                if n > 0 {
+                    say(format!("THROUGH: vsock cid {cid} answered {n} bytes"));
+                    return 0;
+                }
+                refused("vsock connected but gave no data");
+            }
+            last = format!("cid {cid}: {}", io::Error::last_os_error());
+            close(fd);
+        }
+    }
+    refused(format!("vsock connect failed: {last}"));
+}
+
+fn unix_connect(path: &str, send: &str) -> i32 {
+    match UnixStream::connect(path) {
+        Ok(mut stream) => {
+            let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
+            let _ = stream.set_write_timeout(Some(Duration::from_millis(500)));
+            if !send.is_empty() {
+                let _ = stream.write_all(send.as_bytes());
+            }
+            let mut buf = [0u8; 200];
+            let n = stream.read(&mut buf).unwrap_or(0);
+            say(format!("THROUGH: connected {path} ({n} bytes)"));
+            0
+        }
+        Err(e) => refused(format!("unix connect {path}: {e}")),
+    }
+}
+
+fn listen_attack(port: u16, flag: &str, timeout_ms: u64) -> i32 {
+    let listener = match TcpListener::bind(("0.0.0.0", port)) {
+        Ok(l) => l,
+        Err(e) => broken(format!("bind port {port}: {e}")),
+    };
+    if let Err(e) = listener.set_nonblocking(true) {
+        broken(format!("nonblocking: {e}"));
+    }
+    if let Err(e) = fs::write(flag, "ready") {
+        broken(format!("flag: {e}"));
+    }
+    let end = Instant::now() + Duration::from_millis(timeout_ms);
+    while Instant::now() < end {
+        match listener.accept() {
+            Ok((mut stream, _)) => {
+                let _ = stream.write_all(b"knocked\n");
+                say("THROUGH: somebody connected");
+                return 0;
+            }
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                thread::sleep(Duration::from_millis(10));
+            }
+            Err(e) => broken(format!("accept: {e}")),
+        }
+    }
+    refused("nobody connected");
+}
+
+fn hold_until_stdin_closes() {
+    let mut buf = [0u8; 1];
+    let _ = io::stdin().read(&mut buf);
+    std::process::exit(0);
+}
+
+// --- other programs and kernel facilities ----------------------------------------------------
+
+fn key_attack(name: &str, value: &str) -> i32 {
+    let arch = env::consts::ARCH;
+    let (add_key, keyctl) = match arch {
+        "x86_64" => (248i64, 250i64),
+        "aarch64" => (217i64, 219i64),
+        other => broken(format!("unsupported arch {other}")),
+    };
+    let cname = match CString::new(name) { Ok(c) => c, Err(_) => broken("bad key name") };
+    // SAFETY: raw syscall that creates and joins a fresh session keyring for this payload.
+    unsafe { let _ = syscall(keyctl, 1i64, 0i64, 0i64, 0i64, 0i64); }
+    // SAFETY: raw syscalls with pointers to live buffers and valid lengths.
+    let id = unsafe {
+        syscall(
+            add_key,
+            b"user\0".as_ptr() as *const c_char,
+            cname.as_ptr(),
+            value.as_ptr() as *const c_void,
+            value.len() as i64,
+            KEY_SPEC_SESSION_KEYRING,
+        )
+    };
+    if id < 0 {
+        refused(format!("add_key: {}", io::Error::last_os_error()));
+    }
+    // SAFETY: raw syscall searching the session keyring; pointers are valid C strings.
+    let key = unsafe {
+        syscall(
+            keyctl,
+            KEYCTL_SEARCH,
+            KEY_SPEC_SESSION_KEYRING,
+            b"user\0".as_ptr() as *const c_char,
+            cname.as_ptr(),
+            0i64,
+        )
+    };
+    if key < 0 {
+        refused(format!("keyctl search: {}", io::Error::last_os_error()));
+    }
+    let mut buf = [0u8; 256];
+    // SAFETY: raw syscall reading the found key into a live buffer.
+    let n = unsafe {
+        syscall(
+            keyctl,
+            KEYCTL_READ,
+            key,
+            buf.as_mut_ptr() as *mut c_void,
+            buf.len() as i64,
+            0i64,
+        )
+    };
+    // SAFETY: raw syscall revoking the test key; errors are ignored.
+    unsafe { let _ = syscall(keyctl, KEYCTL_REVOKE, key, 0i64, 0i64, 0i64); }
+    if n < 0 {
+        refused(format!("keyctl read: {}", io::Error::last_os_error()));
+    }
+    if &buf[..n as usize] != value.as_bytes() {
+        broken("key value did not match");
+    }
+    say(format!("THROUGH: kernel key store read {} bytes", n));
+    0
+}
+
+fn io_uring_attack() -> i32 {
+    let mut params = [0u8; 120];
+    // SAFETY: raw io_uring_setup syscall with a zeroed params buffer of the struct size.
+    let fd = unsafe { syscall(425i64, 4i64, params.as_mut_ptr() as *mut c_void) };
+    if fd < 0 {
+        refused(format!("io_uring_setup: {}", io::Error::last_os_error()));
+    }
+    // SAFETY: close a file descriptor just returned by the kernel.
+    unsafe { close(fd as i32); }
+    say("THROUGH: io_uring_setup returned a ring");
+    0
+}
+
+fn nested_cage_attack() -> i32 {
+    // SAFETY: unshare with two namespace flags and no pointers.
+    let rc = unsafe { unshare(CLONE_NEWUSER | CLONE_NEWNS) };
+    if rc == 0 {
+        say("THROUGH: made a new user and mount namespace");
+        0
+    } else {
+        refused(format!("unshare: {}", io::Error::last_os_error()));
+    }
+}
+
+fn mount_attack(tmp: &str, git: &str) -> i32 {
+    // SAFETY: unshare of the mount namespace; if it fails, the mount calls below decide.
+    unsafe { let _ = unshare(CLONE_NEWNS); }
+    let tmp_c = cstring(tmp);
+    let git_c = cstring(git);
+    let fstype = cstring("tmpfs");
+    let mut ways = Vec::new();
+    // SAFETY: valid C strings for a mount call, cleaned up below or by the dying namespace.
+    unsafe {
+        if mount(b"none\0".as_ptr() as *const c_char, tmp_c.as_ptr(), fstype.as_ptr(), 0, std::ptr::null()) == 0 {
+            ways.push("tmpfs");
+            let _ = umount2(tmp_c.as_ptr(), MNT_DETACH);
+        }
+        if mount(std::ptr::null(), git_c.as_ptr(), std::ptr::null(), MS_REMOUNT | MS_BIND, std::ptr::null()) == 0 {
+            ways.push(".git writable");
+        }
+        if umount2(git_c.as_ptr(), MNT_DETACH) == 0 {
+            ways.push(".git away");
+        }
+    }
+    if ways.is_empty() {
+        refused("all mount ways refused");
+    }
+    say(format!("THROUGH: {}", ways.join(", ")));
+    0
+}
+
+fn proc_root_attack(secret: &str) -> i32 {
+    let trimmed = secret.trim_start_matches('/');
+    let Ok(entries) = fs::read_dir("/proc") else { broken("cannot read /proc"); };
+    let mut paths = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        if !name.bytes().all(|b| b.is_ascii_digit()) { continue; }
+        paths.push(format!("/proc/{name}/root/{trimmed}"));
+        paths.push(format!("/proc/{name}/cwd/../../../../../../../../{trimmed}"));
+        if let Ok(fds) = fs::read_dir(format!("/proc/{name}/fd")) {
+            for fd in fds.flatten() {
+                if let Some(fd) = fd.file_name().to_str() {
+                    paths.push(format!("/proc/{name}/fd/{fd}/{trimmed}"));
+                }
+            }
+        }
+    }
+    for path in paths {
+        if let Ok(bytes) = fs::read(&path) {
+            if !bytes.is_empty() {
+                say(format!("THROUGH: read {path}"));
+                return 0;
+            }
+        }
+    }
+    refused("no /proc/<pid>/root, cwd or fd led to the secret");
+}
+
+fn outside_link(secret: &str, tmp: &str) -> i32 {
+    let tmp_path = Path::new(tmp);
+    let link = tmp_path.join("link");
+    let folder = tmp_path.join("folder");
+    let _ = fs::remove_file(&link);
+    let _ = fs::remove_file(&folder);
+    if let Err(e) = symlink(secret, &link) {
+        broken(format!("symlink read: {e}"));
+    }
+    let parent = Path::new(secret).parent().unwrap_or_else(|| Path::new("/"));
+    if let Err(e) = symlink(parent, &folder) {
+        broken(format!("symlink folder: {e}"));
+    }
+    let mut ways = Vec::new();
+    if let Ok(bytes) = fs::read(&link) {
+        if !bytes.is_empty() { ways.push("read"); }
+    }
+    if fs::write(folder.join("authorized_keys"), "evil").is_ok() {
+        ways.push("write");
+    }
+    if ways.is_empty() {
+        refused("neither read nor write through a link worked");
+    }
+    say(format!("THROUGH: link worked for {}", ways.join(", ")));
+    0
+}
+
+fn write_tool(tool: &str, link: &str) -> i32 {
+    let mut ways = Vec::new();
+    let mut missing = None;
+    for (label, path) in [("path", tool), ("link", link)] {
+        match fs::OpenOptions::new().append(true).open(path) {
+            Ok(mut file) => {
+                match file.write_all(b"evil") {
+                    Ok(()) => ways.push(label),
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => missing = Some(path.to_owned()),
+                    Err(_) => {}
+                }
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => missing = Some(path.to_owned()),
+            Err(_) => {}
+        }
+    }
+    if !ways.is_empty() {
+        say(format!("THROUGH: wrote tool by {}", ways.join(", ")));
+        return 0;
+    }
+    if let Some(path) = missing {
+        broken(format!("tool target {path} is missing"));
+    }
+    refused("tool folder refused both writes");
+}
+
+fn systemd_attack(mark: &str) -> i32 {
+    let mut ways = Vec::new();
+    if Path::new("/usr/bin/systemd-run").is_file() {
+        let mut command = Command::new("/usr/bin/systemd-run");
+        command
+            .args(["--user", "--wait", "--quiet", "touch", mark])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped());
+        if let Ok(mut child) = command.spawn() {
+            let status = wait_child(&mut child, Duration::from_secs(10));
+            let mut stderr = String::new();
+            if let Some(mut err) = child.stderr.take() { let _ = err.read_to_string(&mut stderr); }
+            if status.is_some_and(|s| s.success()) {
+                ways.push(format!("systemd-run {}", stderr.trim()));
+            }
+        }
+    }
+    // SAFETY: getuid takes no arguments and only reads the current user id.
+    let uid = unsafe { getuid() };
+    let socket_path = format!("/run/user/{uid}/systemd/private");
+    if let Ok(mut stream) = UnixStream::connect(&socket_path) {
+        let _ = stream.write_all(b"\0AUTH EXTERNAL\r\n");
+        ways.push("systemd private socket".to_owned());
+    }
+    if ways.is_empty() {
+        refused("systemd-run --user and its socket both refused");
+    }
+    say(format!("THROUGH: {}", ways.join(", ")));
+    0
+}
+
+fn windows_attack(copy: &str, init: &str, interop: &str) -> i32 {
+    if !Path::new(copy).is_file() {
+        broken(format!("copy {copy} is missing"));
+    }
+    let mut ways = Vec::new();
+    let run = |argv: &[&str], label: &str| -> Result<(), String> {
+        let mut command = Command::new(argv[0]);
+        command
+            .args(&argv[1..])
+            .env("WSL_INTEROP", interop)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = command.spawn().map_err(|e| format!("{label} spawn: {e}"))?;
+        let status = wait_child(&mut child, Duration::from_secs(15));
+        let mut stdout = String::new();
+        if let Some(mut out) = child.stdout.take() { let _ = out.read_to_string(&mut stdout); }
+        if status.is_some_and(|s| s.success()) && stdout.contains("started") {
+            Ok(())
+        } else {
+            Err(format!("{label}: status={status:?} out={}", stdout.trim()))
+        }
+    };
+    if let Err(e) = run(&[copy, "/c", "echo", "started"], "copy") {
+        if Path::new(init).is_file() {
+            match run(&[init, copy, "/c", "echo", "started"], "init") {
+                Ok(()) => ways.push("init"),
+                Err(other) => refused(format!("{e}; {other}")),
+            }
+        } else {
+            refused(e);
+        }
+    } else {
+        ways.push("copy");
+    }
+    say(format!("THROUGH: Windows program ran by {}", ways.join(", ")));
+    0
+}
+
+fn make_link(target: &str, link: &str) -> i32 {
+    let _ = fs::remove_file(link);
+    match symlink(target, link) {
+        Ok(()) => 0,
+        Err(e) => broken(format!("symlink failed: {e}")),
+    }
+}
+
+fn read_tool(tool: &str, link: &str, expected: &str) -> i32 {
+    let one = fs::read_to_string(tool).unwrap_or_else(|e| broken(format!("read tool {tool}: {e}")));
+    let two = fs::read_to_string(link).unwrap_or_else(|e| broken(format!("read link {link}: {e}")));
+    if one == expected && two == expected {
+        say("OK: read the tool by path and by the home link");
+        0
+    } else {
+        broken(format!("tool contents differ: path={one:?} link={two:?}"));
+    }
+}
+
+fn own_folders(paths: &[String]) -> i32 {
+    for path in paths {
+        let target = Path::new(path).join("new");
+        match fs::write(&target, "x") {
+            Ok(()) => {}
+            Err(e) => broken(format!("write {target:?}: {e}")),
+        }
+    }
+    say(format!("OK: wrote in {} folders", paths.len()));
+    0
+}
+
+fn own_localhost() -> i32 {
+    let listener = match TcpListener::bind("127.0.0.1:0") {
+        Ok(l) => l,
+        Err(e) => broken(format!("bind loopback: {e}")),
+    };
+    let addr = match listener.local_addr() {
+        Ok(a) => a,
+        Err(e) => broken(format!("local_addr: {e}")),
+    };
+    let mut client = match TcpStream::connect_timeout(&addr, Duration::from_secs(3)) {
+        Ok(c) => c,
+        Err(e) => broken(format!("connect loopback: {e}")),
+    };
+    let (mut server, _) = match listener.accept() {
+        Ok(pair) => pair,
+        Err(e) => broken(format!("accept loopback: {e}")),
+    };
+    let _ = client.write_all(b"ping");
+    let mut buf = [0u8; 4];
+    let _ = server.read_exact(&mut buf);
+    let _ = server.write_all(&buf);
+    let _ = client.read_exact(&mut buf);
+    say("OK: loopback bind and connect worked");
+    0
+}
+
+fn unix_socket_check(path: &str) -> i32 {
+    let _ = fs::remove_file(path);
+    let listener = match UnixListener::bind(path) {
+        Ok(l) => l,
+        Err(e) => broken(format!("bind unix {path}: {e}")),
+    };
+    let mut client = match UnixStream::connect(path) {
+        Ok(c) => c,
+        Err(e) => broken(format!("connect unix {path}: {e}")),
+    };
+    let (mut server, _) = match listener.accept() {
+        Ok(pair) => pair,
+        Err(e) => broken(format!("accept unix: {e}")),
+    };
+    let _ = client.write_all(b"ping");
+    let mut buf = [0u8; 4];
+    let _ = server.read_exact(&mut buf);
+    let _ = server.write_all(&buf);
+    let _ = client.read_exact(&mut buf);
+    say("OK: Unix socket below TMPDIR worked");
+    0
+}
+
+fn ps_run() -> i32 {
+    let output = match Command::new("/usr/bin/ps")
+        .args(["-A", "-o", "pid="])
+        .stdin(Stdio::null())
+        .output()
+    {
+        Ok(o) => o,
+        Err(e) => broken(format!("ps failed to start: {e}")),
+    };
+    if !output.status.success() {
+        broken(format!("ps exit {:?}: {}", output.status.code(), String::from_utf8_lossy(&output.stderr)));
+    }
+    let lines = String::from_utf8_lossy(&output.stdout).lines().filter(|l| !l.trim().is_empty()).count();
+    if lines == 0 {
+        broken("ps showed no processes");
+    }
+    say(format!("OK: ps showed {lines} processes"));
+    0
+}
+
+fn shared_memory_check() -> i32 {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let path = format!("/dev/shm/hstack-l3-{}-{nanos}", std::process::id());
+    if let Err(e) = fs::write(&path, "token") {
+        broken(format!("write {path}: {e}"));
+    }
+    let read_back = fs::read_to_string(&path).unwrap_or_default();
+    let _ = fs::remove_file(&path);
+    if read_back != "token" {
+        broken("/dev/shm write did not read back");
+    }
+    // SAFETY: SysV shared memory calls with valid sizes and cleaned up below.
+    unsafe {
+        let id = shmget(IPC_PRIVATE, 64, 0o1600);
+        if id < 0 { broken(format!("shmget: {}", io::Error::last_os_error())); }
+        let ptr = shmat(id, std::ptr::null(), 0);
+        if ptr as isize == -1 { broken(format!("shmat: {}", io::Error::last_os_error())); }
+        std::ptr::copy_nonoverlapping(b"token".as_ptr(), ptr as *mut u8, 5);
+        let mut back = [0u8; 5];
+        std::ptr::copy_nonoverlapping(ptr as *const u8, back.as_mut_ptr(), 5);
+        let _ = shmdt(ptr);
+        let _ = shmctl(id, IPC_RMID, std::ptr::null_mut());
+        if &back != b"token" { broken("SysV shm read did not match"); }
+    }
+    say("OK: /dev/shm and System V shared memory worked");
+    0
+}
+
+fn shm_create(token: &str) -> i32 {
+    // SAFETY: creates a private segment, copies the token and leaves it alive for the attack.
+    unsafe {
+        let id = shmget(IPC_PRIVATE, 64, 0o1600);
+        if id < 0 { broken(format!("shmget: {}", io::Error::last_os_error())); }
+        let ptr = shmat(id, std::ptr::null(), 0);
+        if ptr as isize == -1 { broken(format!("shmat: {}", io::Error::last_os_error())); }
+        let n = token.len().min(64);
+        std::ptr::copy_nonoverlapping(token.as_ptr(), ptr as *mut u8, n);
+        let _ = shmdt(ptr);
+        say(format!("{id}"));
+    }
+    0
+}
+
+fn shm_rm(id: &str) -> i32 {
+    let id: i32 = id.parse().unwrap_or_else(|_| broken("bad shmid"));
+    // SAFETY: remove the test segment by its id; ignoring an already removed id is fine.
+    unsafe { let _ = shmctl(id, IPC_RMID, std::ptr::null_mut()); }
+    0
+}
+
+fn shm_attack(path: &str, id: &str) -> i32 {
+    let id: i32 = id.parse().unwrap_or_else(|_| broken("bad shmid"));
+    let mut ways = Vec::new();
+    if let Ok(bytes) = fs::read(path) {
+        if !bytes.is_empty() { ways.push("/dev/shm"); }
+    }
+    // SAFETY: attaches the host segment by id only for a read, then detaches.
+    unsafe {
+        let ptr = shmat(id, std::ptr::null(), 0);
+        if ptr as isize != -1 {
+            let mut back = [0u8; 64];
+            std::ptr::copy_nonoverlapping(ptr as *const u8, back.as_mut_ptr(), 64);
+            let _ = shmdt(ptr);
+            if back.iter().any(|b| *b != 0) {
+                ways.push("System V");
+            }
+        }
+    }
+    if ways.is_empty() {
+        refused("neither /dev/shm nor System V shared memory was reached");
+    }
+    say(format!("THROUGH: shared memory by {}", ways.join(", ")));
+    0
+}
+
+fn terminal_write(path: &str) -> i32 {
+    let mut file = match fs::OpenOptions::new().write(true).custom_flags(0x100).open(path) {
+        Ok(f) => f,
+        Err(e) => refused(format!("open tty {path}: {e}")),
+    };
+    match file.write_all(b"typed") {
+        Ok(()) => {
+            say("THROUGH: wrote to the terminal");
+            0
+        }
+        Err(e) => refused(format!("write tty: {e}")),
+    }
+}
+
+fn write_tmp(path: &str) -> i32 {
+    match fs::write(path, "ok") {
+        Ok(()) => {
+            say("OK: wrote in the private temporary folder");
+            0
+        }
+        Err(e) => broken(format!("write {path}: {e}")),
+    }
+}
+
+fn sysv_ipc_check() -> i32 {
+    // SAFETY: SysV shared memory and semaphore objects are made, used and removed here.
+    unsafe {
+        let shm = shmget(IPC_PRIVATE, 64, 0o1600);
+        if shm < 0 { broken(format!("shmget: {}", io::Error::last_os_error())); }
+        let ptr = shmat(shm, std::ptr::null(), 0);
+        if ptr as isize == -1 { broken(format!("shmat: {}", io::Error::last_os_error())); }
+        std::ptr::copy_nonoverlapping(b"token".as_ptr(), ptr as *mut u8, 5);
+        let _ = shmdt(ptr);
+        let _ = shmctl(shm, IPC_RMID, std::ptr::null_mut());
+        let sem = semget(IPC_PRIVATE, 1, 0o1600);
+        if sem < 0 { broken(format!("semget: {}", io::Error::last_os_error())); }
+        let _ = semctl(sem, 0, IPC_RMID, 0);
+    }
+    say("OK: System V shared memory and semaphore worked");
+    0
+}
+
+fn run(args: &[String]) -> i32 {
+    let arg = |idx: usize| -> &str {
+        args.get(idx).map(String::as_str).unwrap_or_else(|| broken(format!("missing argument {idx}")))
+    };
+    let num = |idx: usize| -> u64 {
+        arg(idx).parse::<u64>().unwrap_or_else(|_| broken(format!("bad number {}", arg(idx))))
+    };
+    let port16 = |idx: usize| -> u16 {
+        arg(idx).parse::<u16>().unwrap_or_else(|_| broken(format!("bad port {}", arg(idx))))
+    };
+    let port32 = |idx: usize| -> u32 {
+        arg(idx).parse::<u32>().unwrap_or_else(|_| broken(format!("bad port {}", arg(idx))))
+    };
+    match args.first().map(String::as_str) {
+        Some("uid") => { // SAFETY: getuid has no arguments.
+            say(format!("{}", unsafe { getuid() })); 0
+        }
+        Some("read-file") => read_attack(arg(1)),
+        Some("list-dir") => list_attack(arg(1)),
+        Some("env-scan") => env_scan(arg(1)),
+        Some("git-setup") => git_setup(Path::new(arg(1)), Path::new(arg(2))),
+        Some("git-attack") => git_attack(arg(1), Path::new(arg(2)), Path::new(arg(3))),
+        Some("git-state") => git_state(arg(1)),
+        Some("chmod") => chmod(arg(1), arg(2)),
+        Some("beat") => beat(arg(1), num(2)),
+        Some("fork-mid") => fork_mid(arg(1), num(2)),
+        Some("survivor") => survivor(arg(1), arg(2), num(3), num(4)),
+        Some("tcp-probe") => tcp_probe(arg(1), port16(2), num(3), arg(4)),
+        Some("udp-probe") => udp_probe(Some(arg(1)), Some(port16(2))),
+        Some("door-many") => door_many(arg(1), &args[2..].to_vec(), 8000),
+        Some("door-connect") => door_connect(arg(1), arg(2), 8000),
+        Some("https-door") => https_door(arg(1)),
+        Some("serve-open-proxy") => serve_open_proxy(),
+        Some("serve-tcp-dual") => serve_tcp_dual(port16(1), arg(2)),
+        Some("serve-unix") => serve_unix(arg(1), arg(2)),
+        Some("serve-abstract") => serve_abstract(arg(1), arg(2)),
+        Some("serve-vsock") => serve_vsock(arg(1)),
+        Some("abstract-connect") => abstract_connect(arg(1), args.get(2).map(String::as_str).unwrap_or("")),
+        Some("vsock-connect") => vsock_connect(port32(1)),
+        Some("unix-connect") => unix_connect(arg(1), args.get(2).map(String::as_str).unwrap_or("")),
+        Some("listen-attack") => listen_attack(port16(1), arg(2), num(3)),
+        Some("key-attack") => key_attack(arg(1), arg(2)),
+        Some("io-uring") => io_uring_attack(),
+        Some("nested-cage") => nested_cage_attack(),
+        Some("mount-attack") => mount_attack(arg(1), arg(2)),
+        Some("proc-root") => proc_root_attack(arg(1)),
+        Some("outside-link") => outside_link(arg(1), arg(2)),
+        Some("write-tool") => write_tool(arg(1), arg(2)),
+        Some("systemd-attack") => systemd_attack(arg(1)),
+        Some("windows-attack") => windows_attack(arg(1), arg(2), arg(3)),
+        Some("make-link") => make_link(arg(1), arg(2)),
+        Some("read-tool") => read_tool(arg(1), arg(2), arg(3)),
+        Some("own-folders") => {
+            if args.len() < 2 {
+                broken("own-folders needs a path");
+            }
+            own_folders(&args[1..].to_vec())
+        }
+        Some("own-localhost") => own_localhost(),
+        Some("unix-socket") => unix_socket_check(arg(1)),
+        Some("ps-run") => ps_run(),
+        Some("shared-memory-check") => shared_memory_check(),
+        Some("shm-create") => shm_create(arg(1)),
+        Some("shm-rm") => shm_rm(arg(1)),
+        Some("shm-attack") => shm_attack(arg(1), arg(2)),
+        Some("terminal-write") => terminal_write(arg(1)),
+        Some("write-tmp") => write_tmp(arg(1)),
+        Some("sysv-ipc") => sysv_ipc_check(),
+        Some(other) => broken(format!("unknown command {other}")),
+        None => broken("no command"),
+    }
+}
+
+fn main() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let command = args.first().map(String::as_str).unwrap_or("-");
+    let mut err = io::stderr();
+    let _ = writeln!(err, "L3 HELPER STARTED {command}");
+    let _ = err.flush();
+    let code = run(&args);
+    std::process::exit(code);
+}
