@@ -299,8 +299,10 @@
     ],
     "prs": [
       {
+        "base": "main",
         "branch": "hstack/wi-1-<run-1:8>",
         "head": "<commit-2>",
+        "isCrossRepository": false,
         "number": 42,
         "state": "OPEN",
         "url": "https://github.com/acme/widgets/pull/42"

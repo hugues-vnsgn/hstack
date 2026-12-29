@@ -2,10 +2,12 @@
 //! and the ledger knows of it before it begins and once its end is known.
 
 use std::env;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
 use crate::engine::github::PendingWrite;
+use crate::engine::merge::merge_with;
 use crate::engine::run::tests::rig::{GOOD, PR_URL, Rig, TOKEN};
 use crate::engine::run::tests::workers::{Builder, Review, Verifier, edit};
 use crate::engine::{EngineError, merge_verified_run, override_verifier, publish_verified_run};
@@ -31,38 +33,38 @@ fn lost(words: &str, is_done: bool) -> String {
 }
 
 impl Rig {
-    fn verified(&self) -> RunRecord {
+    pub(super) fn verified(&self) -> RunRecord {
         let run = self.run(&Builder::new().edits(edit(&[GOOD])), &Verifier::passes());
         assert_eq!(run.state, RunState::Verified);
         self.calls(&run.run_id);
         run
     }
 
-    fn opened(&self) -> RunRecord {
+    pub(super) fn opened(&self) -> RunRecord {
         let run = self.verified();
         self.publish(&run).unwrap();
         self.calls(&run.run_id);
         self.now(&run)
     }
 
-    fn publish(&self, run: &RunRecord) -> Result<PullRequest, EngineError> {
+    pub(super) fn publish(&self, run: &RunRecord) -> Result<PullRequest, EngineError> {
         publish_verified_run(&self.home, &run.run_id, head(run))
     }
 
-    fn merge(&self, run: &RunRecord) -> Result<PullRequest, EngineError> {
-        merge_verified_run(&self.home, &run.run_id, head(run))
+    pub(super) fn merge(&self, run: &RunRecord) -> Result<PullRequest, EngineError> {
+        merge_with(&self.home, &run.run_id, head(run), Duration::ZERO)
     }
 
-    fn go_on(&self, run: &RunRecord) -> Result<RunRecord, EngineError> {
+    pub(super) fn go_on(&self, run: &RunRecord) -> Result<RunRecord, EngineError> {
         self.resume(&run.run_id, &Builder::new(), &Verifier::new())
     }
 
-    fn now(&self, run: &RunRecord) -> RunRecord {
+    pub(super) fn now(&self, run: &RunRecord) -> RunRecord {
         self.ledger().run(&run.run_id).unwrap()
     }
 
     /// Leaves a run as a kill in the middle of a write would.
-    fn begin(&self, run: &RunRecord, action: PendingAction) {
+    pub(super) fn begin(&self, run: &RunRecord, action: PendingAction) {
         let detail = serde_json::Map::new();
         let ledger = self.ledger();
         ledger
@@ -71,21 +73,21 @@ impl Rig {
     }
 
     /// What the last event of the run says.
-    fn last_told(&self, run: &RunRecord) -> (EventKind, Value) {
+    pub(super) fn last_told(&self, run: &RunRecord) -> (EventKind, Value) {
         let event = self.events(run).pop().unwrap();
         assert_eq!(event.head_sha, self.now(run).head_sha);
         (event.kind, event.detail.into())
     }
 
     /// The calls that change something on GitHub.
-    fn writes(&self, run: &RunRecord) -> Vec<String> {
+    pub(super) fn writes(&self, run: &RunRecord) -> Vec<String> {
         let calls = self.calls(&run.run_id).into_iter().map(|call| call.what);
         calls
             .filter(|what| ["git push", "gh pr create", "gh pr merge"].contains(&what.as_str()))
             .collect()
     }
 
-    fn branch_of(&self, run: &RunRecord, commit: Option<&CommitId>) {
+    pub(super) fn branch_of(&self, run: &RunRecord, commit: Option<&CommitId>) {
         let branch = format!("refs/heads/{}", run.branch_name);
         let origin = self.root.join("origin.git");
         match commit {
@@ -95,7 +97,7 @@ impl Rig {
     }
 
     /// Another run of the same commit that waits for nothing.
-    fn again(&self, run: &RunRecord) {
+    pub(super) fn again(&self, run: &RunRecord) {
         let db = rusqlite::Connection::open(self.ledger().path()).unwrap();
         let changed = db.execute(
             "UPDATE runs SET state = 'VERIFIED', pending_action = NULL, block_reason = NULL,
@@ -109,18 +111,18 @@ impl Rig {
         self.calls(&run.run_id);
     }
 
-    fn open_again(&self, run: &RunRecord) {
+    pub(super) fn open_again(&self, run: &RunRecord) {
         self.again(run);
         self.publish(run).unwrap();
         self.calls(&run.run_id);
     }
 }
 
-fn head(run: &RunRecord) -> &CommitId {
+pub(super) fn head(run: &RunRecord) -> &CommitId {
     run.head_sha.as_ref().unwrap()
 }
 
-fn is_unknown(error: &EngineError) -> bool {
+pub(super) fn is_unknown(error: &EngineError) -> bool {
     matches!(error, EngineError::Forge(ForgeError::Unknown(_)))
 }
 
@@ -157,6 +159,7 @@ fn the_ledger_knows_of_each_write_before_it_begins_and_after_it_ends() {
             ("gh pr view", RunState::PrOpened, None),
             ("gh pr checks", RunState::PrOpened, None),
             ("gh pr merge", RunState::PrOpened, merge),
+            ("gh pr view", RunState::PrOpened, merge),
         ]
     );
     for call in calls
@@ -182,6 +185,11 @@ fn the_ledger_knows_of_each_write_before_it_begins_and_after_it_ends() {
             .said
             .ends_with(&format!("--squash --match-head-commit={commit}"))
     );
+
+    let view = format!(
+        "gh pr view {PR_URL} --json=number,url,state,headRefOid,baseRefName,isCrossRepository"
+    );
+    assert_eq!([&calls[2].said, &calls[5].said], [&view, &view]);
 
     use EventKind::{SafeOutputDone, SafeOutputIntent, Transition};
     let branch = &run.branch_name;
@@ -507,12 +515,14 @@ fn writes_until_someone_stops_it() {
 fn a_stop_in_a_write_leaves_it_pending() {
     let Some(rig) = Rig::new() else { return };
     let run = rig.verified();
-    for (words, action, state) in [
-        (" push ", "push", RunState::Verified),
+    let is_merged = "grep -q MERGED \"$here/pr.json\"";
+    for (words, when, action, state) in [
+        (" push ", "true", "push", RunState::Verified),
         // The resume of the push gets as far as the pull request.
-        ("pr create", "pr_create", RunState::Verified),
-        ("pr merge", "pr_merge", RunState::PrOpened),
-        ("pr checks", "", RunState::PrOpened),
+        ("pr create", "true", "pr_create", RunState::Verified),
+        ("pr merge", "true", "pr_merge", RunState::PrOpened),
+        ("pr view", is_merged, "pr_merge", RunState::PrOpened),
+        ("pr checks", "true", "", RunState::PrOpened),
     ] {
         if state == RunState::PrOpened {
             rig.open_again(&run);
@@ -520,7 +530,7 @@ fn a_stop_in_a_write_leaves_it_pending() {
         let hangs = rig.root.join("hangs");
         let _ = std::fs::remove_file(&hangs);
         rig.trouble(&format!(
-            "case \"$said\" in *'{words}'*) touch '{}'; exec sleep 60;; esac\n",
+            "case \"$said\" in *'{words}'*) if {when}; then touch '{}'; exec sleep 60; fi;; esac\n",
             hangs.display()
         ));
         let mut hstack = another_hstack(module_path!(), "writes_until_someone_stops_it")
@@ -576,14 +586,23 @@ fn a_run_follows_what_people_did_to_its_pull_request() {
     let (own, other) = (head(&run), &run.base_sha);
     let drift = format!("PR head commit is {other}, expected {own}; refusing due to drift");
     let closed = "PR #42 was closed without merging".to_owned();
+    let into_release = format!(
+        "PR #42 was merged into 'release', but run {} was checked against 'main', so nobody \
+         checked this change against 'release'",
+        run.run_id
+    );
+    let (drifted, aborted) = (RunState::BlockedPrDrifted, RunState::Aborted);
     let cases = [
-        ("OPEN", other, RunState::BlockedPrDrifted, Some(&drift)),
-        ("MERGED", other, RunState::BlockedPrDrifted, Some(&drift)),
-        ("CLOSED", other, RunState::BlockedPrDrifted, Some(&drift)),
-        ("CLOSED", own, RunState::Aborted, Some(&closed)),
-        ("MERGED", own, RunState::Merged, None),
+        ("OPEN", other, "main", drifted, Some(&drift)),
+        ("MERGED", other, "main", drifted, Some(&drift)),
+        ("CLOSED", other, "main", drifted, Some(&drift)),
+        ("OPEN", other, "release", drifted, Some(&drift)),
+        ("MERGED", own, "release", drifted, Some(&into_release)),
+        ("CLOSED", own, "release", aborted, Some(&closed)),
+        ("CLOSED", own, "main", aborted, Some(&closed)),
+        ("MERGED", own, "main", RunState::Merged, None),
     ];
-    for (pr_state, commit, state, reason) in cases {
+    for (pr_state, commit, base, state, reason) in cases {
         for pending in [
             None,
             Some(PendingAction::PrMerge),
@@ -599,18 +618,20 @@ fn a_run_follows_what_people_did_to_its_pull_request() {
                 rig.begin(&run, action);
             }
             rig.show_pr(pr_state, commit);
+            rig.change_pr("baseRefName", json!(base));
             let resumed = rig.go_on(&run).unwrap();
             let seen = (
                 resumed.state,
                 resumed.pending_action,
                 resumed.block_reason.as_ref(),
             );
-            assert_eq!(seen, (state, None, reason), "{pr_state} {pending:?}");
+            assert_eq!(seen, (state, None, reason), "{pr_state} {base} {pending:?}");
             assert_eq!(resumed.pr_number, Some(42));
             assert_eq!(rig.writes(&run), Vec::<String>::new());
         }
         rig.open_again(&run);
         rig.show_pr(pr_state, commit);
+        rig.change_pr("baseRefName", json!(base));
         match rig.merge(&run) {
             Ok(pr) => {
                 assert_eq!((state, pr.number), (RunState::Merged, 42));
@@ -625,7 +646,7 @@ fn a_run_follows_what_people_did_to_its_pull_request() {
             Err(error) => {
                 assert_eq!(Some(&error.to_string()), reason);
                 let is_drift = matches!(error, EngineError::Forge(ForgeError::Drifted { .. }));
-                assert_eq!(is_drift, state == RunState::BlockedPrDrifted);
+                assert_eq!(is_drift, commit == other);
             }
         }
         let now = rig.now(&run);

@@ -273,6 +273,16 @@ fn final_step(ledger: &Ledger, run: &RunRecord) -> Option<String> {
              check the holdout set if it stayed red, or raise [budgets] in the repo config if \
              the builder ran out of budget or time, then hstack run {spec}"
         ),
+        // The blocker of a merge into another branch is the only one with these words.
+        RunState::BlockedPrDrifted
+            if (run.block_reason.as_deref()).is_some_and(|why| why.contains("was merged into")) =>
+        {
+            format!(
+                "The PR was merged into another branch than {base}, where nobody checked it. Read \
+                 the blocker and check the PR on GitHub. For more changes, write a new work item \
+                 and hstack run it"
+            )
+        }
         RunState::BlockedPrDrifted => {
             "The PR head no longer matches head_sha, so hstack merge refuses it. Read the \
              blocker and check the PR on GitHub. For more changes, write a new work item and \
@@ -892,6 +902,34 @@ mod tests {
             .filter(|name| !states.contains(name))
             .collect();
         assert_eq!(missing, expected_final);
+    }
+
+    #[test]
+    fn a_drifted_run_says_whether_the_commit_or_the_branch_was_another_one() {
+        let fixture = home();
+        let next_after = |run_id: &str, reason: &str| {
+            let mut record = run(run_id, RunState::BlockedPrDrifted);
+            record.block_reason = Some(reason.to_owned());
+            fixture.ledger.create_run(&record).unwrap();
+            let id = run_id.parse().unwrap();
+            let detail = run_detail(&fixture.ledger, &id, &now_at(T0), |_| true).unwrap();
+            detail.next.unwrap()
+        };
+        let next = next_after(
+            "run0001",
+            "PR head commit is a, expected b; refusing due to drift",
+        );
+        assert!(
+            next.contains("The PR head no longer matches head_sha"),
+            "{next}"
+        );
+        let next = next_after(
+            "run0002",
+            "PR #42 was merged into 'release', but run run0002 was",
+        );
+        let expected = "The PR was merged into another branch than main, where nobody checked it.";
+        assert!(next.contains(expected), "{next}");
+        assert!(!next.contains("head_sha"), "{next}");
     }
 
     #[test]

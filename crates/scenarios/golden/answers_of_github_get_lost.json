@@ -155,7 +155,8 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-1:8>",
           "--state=all",
-          "--json=number,url,state,headRefOid"
+          "--limit=1000",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],
         "program": "gh",
@@ -207,7 +208,8 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-1:8>",
           "--state=all",
-          "--json=number,url,state,headRefOid"
+          "--limit=1000",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],
         "program": "gh",
@@ -220,7 +222,12 @@
         "token": "none"
       },
       {
-        "args": ["pr","view","42","--repo=acme/widgets","--json=number,url,state,headRefOid"],
+        "args": [
+          "pr",
+          "view",
+          "https://github.com/acme/widgets/pull/42",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
+        ],
         "config_folders": [false,false],
         "program": "gh",
         "token": "forge"
@@ -244,7 +251,12 @@
         "token": "none"
       },
       {
-        "args": ["pr","view","42","--repo=acme/widgets","--json=number,url,state,headRefOid"],
+        "args": [
+          "pr",
+          "view",
+          "https://github.com/acme/widgets/pull/42",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
+        ],
         "config_folders": [false,false],
         "program": "gh",
         "token": "forge"
@@ -252,8 +264,10 @@
     ],
     "prs": [
       {
+        "base": "main",
         "branch": "hstack/wi-1-<run-1:8>",
         "head": "<commit-2>",
+        "isCrossRepository": false,
         "number": 42,
         "state": "MERGED",
         "url": "https://github.com/acme/widgets/pull/42"
