@@ -530,39 +530,56 @@ fn lint_may_fail(playbook: Playbook) -> Item {
     }
 }
 
-/// It is red without the bug, or could be.
+/// It is red without the bug.
 #[test]
-fn a_command_that_may_fail_on_the_base_shows_no_bug() {
+fn a_command_that_is_red_on_the_base_shows_no_bug() {
     let Some(rig) = rig() else { return };
     rig.push_upstream(LINT);
+    rig.push_upstream(BAD_LINT);
     rig.configure(&with_lint());
     let bad: File = ("tests/lint.test.sh", "true # bad-lint\n");
-    for is_red_on_the_base in [false, true] {
-        let lint = if is_red_on_the_base { BAD_LINT.1 } else { "\n" };
-        rig.push_upstream((BAD_LINT.0, lint));
-        let builder = builds(&[
-            edit(&[bad]),
-            edit(&[(bad.0, WANTS_WORLD.1)]),
-            edit(&[GOOD, (BAD_LINT.0, "fine\n")]),
-        ]);
-        let run = rig
-            .try_run(
-                &lint_may_fail(Playbook::BugFix),
-                &builder,
-                &Verifier::passes(),
-            )
-            .unwrap();
-        assert_eq!(run.state, Verified, "{:?}", run.block_reason);
-        let passed: Vec<bool> = rig.first_steps(&run).into_iter().map(|(_, p)| p).collect();
-        assert_eq!(passed, [false, true], "{is_red_on_the_base}");
-        // The base was checked before the first builder and never again.
-        assert_eq!(rig.results(&run, GateName::BaselineTier1).len(), 1);
-        let brief = &builder.briefs()[0];
-        assert!(
-            brief.contains("cannot show the bug: `sh lint.sh`"),
-            "{brief}"
-        );
-    }
+    let builder = builds(&[
+        edit(&[bad]),
+        edit(&[(bad.0, WANTS_WORLD.1)]),
+        edit(&[GOOD, (BAD_LINT.0, "fine\n")]),
+    ]);
+    let item = lint_may_fail(Playbook::BugFix);
+    let run = rig.try_run(&item, &builder, &Verifier::passes()).unwrap();
+    assert_eq!(run.state, Verified, "{:?}", run.block_reason);
+    let passed: Vec<bool> = rig.first_steps(&run).into_iter().map(|(_, p)| p).collect();
+    assert_eq!(passed, [false, true]);
+    // The base was checked before the first builder and never again.
+    assert_eq!(rig.results(&run, GateName::BaselineTier1).len(), 1);
+    let brief = &builder.briefs()[0];
+    assert!(
+        brief.contains("cannot show the bug: `sh lint.sh`"),
+        "{brief}"
+    );
+}
+
+/// The spec only allows it to be red. If it passed on the base, a failure is because of the test.
+#[test]
+fn a_listed_command_that_is_green_on_the_base_shows_the_bug() {
+    let Some(rig) = rig() else { return };
+    // Red as soon as a test wants the world and the app does not greet it.
+    let wants = "! test -f tests/world.test.sh || grep -q 'hello world' src/app.txt\n";
+    rig.push_upstream((LINT.0, wants));
+    rig.configure(&Repo {
+        tier1: vec![argv(&["sh", "lint.sh"])],
+        ..Repo::default()
+    });
+    let builder = builds(&[edit(&[WANTS_WORLD]), edit(&[GOOD])]);
+    let item = lint_may_fail(Playbook::BugFix);
+    let run = rig.try_run(&item, &builder, &Verifier::passes()).unwrap();
+    assert_eq!((run.state, run.fix_rounds_used), (Verified, 0));
+    let shown = rig.details(&run, GateName::FirstStep).remove(0);
+    let summary = shown["summary"].as_str().unwrap();
+    assert!(
+        summary.starts_with("Red with the new tests and green on the base: `sh lint.sh`."),
+        "{summary}"
+    );
+    let brief = &builder.briefs()[0];
+    assert!(!brief.contains("cannot show the bug"), "{brief}");
 }
 
 /// The tests cannot repair what is red on the base, and they may not break more.

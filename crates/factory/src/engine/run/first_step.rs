@@ -84,7 +84,7 @@ impl Work<'_> {
                 {
                     return Ok(blocked);
                 }
-                let tests = self.run_tests(playbook, &events, &head)?;
+                let tests = self.run_tests(&events, &head)?;
                 if playbook != Playbook::BugFix
                     && !tests.passed
                     && let Some(blocked) = self.check_base_for(&tests.failed_commands)?
@@ -117,27 +117,19 @@ impl Work<'_> {
     }
 
     /// How Tier 1 ran on the tests. What is on record counts, so a kill cannot buy another try.
-    fn run_tests(
-        &self,
-        playbook: Playbook,
-        events: &[EventRecord],
-        head: &CommitId,
-    ) -> Result<HeadCheck, EngineError> {
+    fn run_tests(&self, events: &[EventRecord], head: &CommitId) -> Result<HeadCheck, EngineError> {
         if let Some(known) = history::last_head_check(events, head) {
             return Ok(known);
         }
-        let listed = &self.spec.allowed_failing_base_commands;
+        // Such a command is red without the new tests, so it says nothing about them. One that the
+        // spec lists and that is green on the base does.
         let is_red_on_base = |command: &&Argv| {
             let name = redact_command(command);
             let mut red = self.base_failures.iter();
             red.any(|failure| failure.command == name)
         };
-        let may_fail: Vec<Argv> = match playbook {
-            // Such a command can be red without the bug, so it never shows it.
-            Playbook::BugFix => listed.clone(),
-            // New tests cannot repair what is red on the base, and may not break what is green.
-            _ => listed.iter().filter(is_red_on_base).cloned().collect(),
-        };
+        let listed = self.spec.allowed_failing_base_commands.iter();
+        let may_fail: Vec<Argv> = listed.filter(is_red_on_base).cloned().collect();
         self.run_tier1_on_head(head, &may_fail)
     }
 

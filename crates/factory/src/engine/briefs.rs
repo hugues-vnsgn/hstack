@@ -12,7 +12,7 @@ use crate::git::DiffEntry;
 use crate::pystr;
 use crate::rules::Rules;
 use crate::text::markdown::{fenced, inline_code, one_line, printable_line, visible};
-use crate::text::redact::{redact_command, redact_secrets};
+use crate::text::redact::redact_secrets;
 use crate::types::{
     AllowedBaseFailure, CommitId, Design, DriverName, RepoPath, ReviewKind, SetupConfig,
     UncheckedRule, VerificationConfig, VerifierFinding, WorkItemSpec,
@@ -201,15 +201,14 @@ impl BuilderBrief<'_> {
             pystr::strip(&spec.body).to_owned(),
             self.task.text(),
         ];
-        let listed = &spec.allowed_failing_base_commands;
-        if matches!(self.task, Task::ShowBug { .. }) && !listed.is_empty() {
-            let named: Vec<String> = listed
+        if matches!(self.task, Task::ShowBug { .. }) && !self.base_failures.is_empty() {
+            let named: Vec<String> = self
+                .base_failures
                 .iter()
-                .map(|command| inline_code(&redact_command(command)))
+                .map(|failure| inline_code(&one_line(&failure.command)))
                 .collect();
             parts.push(format!(
-                "The spec allows these commands to fail without your test, so they cannot show the \
-                 bug: {}",
+                "These commands fail without your test, so they cannot show the bug: {}",
                 named.join(", ")
             ));
         }
