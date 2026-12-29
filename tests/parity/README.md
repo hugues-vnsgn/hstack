@@ -35,7 +35,7 @@ A new case needs a line in both files, with an `id` of its own.
 
 - `{"id", "ok": value}` is a result.
 - `{"id", "error": {"class", "message", "library"?}}` is a refusal. The message must be equal. `library` is the end of a message that a Python library wrote, such as the TOML reader. The tests compare only the text before it.
-- A `gh` key beside them lists the calls of `gh`: the arguments, the token in its environment, and the text of a body file.
+- A `gh` key beside them lists the calls of `gh`: the arguments, the token in its environment, and the text of a body file. The calls that read a pull request are other ones since [differences 26 to 29](differences.md). `forge_parity.rs` turns the recorded arguments into the new ones, and adds the two new fields to what `gh` answers.
 - `$BASE`, `$HEAD` and `$SCRATCH` stand for commit ids and a folder that differ in each run.
 
 ## Written forms of a text

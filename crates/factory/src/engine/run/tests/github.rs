@@ -11,7 +11,8 @@ use crate::git::testing::{git, system_program};
 use crate::store::Ledger;
 use crate::types::{CommitId, EventRecord, HstackHome, RunId, RunRecord};
 
-/// `pr.json` is the only pull request that there can be, as `gh` shows it.
+/// `pr.json` is the pull request of the repository, as `gh` shows it. `forks.json` holds what forks
+/// asked for with a branch of the same name.
 const GH: &str = r#"
 case "$1 $2" in
   'auth token') test "$*" = 'auth token --user octo' && echo "$token"; exit;;
@@ -22,9 +23,12 @@ for word; do case "$word" in --head=*) branch=${word#--head=};; --match-head-com
 case "$1 $2" in
   'pr create')
     head=$("$git" --git-dir="$origin" rev-parse --verify -q "refs/heads/$branch") || { echo "no branch" >&2; exit 1; }
-    printf '{"number": 42, "url": "%s", "state": "OPEN", "headRefOid": "%s"}' "$url" "$head" > "$here/pr.json"
+    printf '{"number": 42, "url": "%s", "state": "OPEN", "headRefOid": "%s", "baseRefName": "main", "isCrossRepository": false}' "$url" "$head" > "$here/pr.json"
     echo "$url";;
-  'pr list') if [ -e "$here/pr.json" ]; then echo "[$(cat "$here/pr.json")]"; else echo '[]'; fi;;
+  'pr list')
+    all=$(cat "$here/forks.json")
+    if [ -e "$here/pr.json" ]; then all="$all${all:+, }$(cat "$here/pr.json")"; fi
+    echo "[$all]";;
   'pr view') cat "$here/pr.json";;
   'pr checks') cat "$here/checks.json";;
   'pr merge')
@@ -60,6 +64,18 @@ pub(super) struct Call {
     pub(super) last_event: EventRecord,
 }
 
+/// A pull request as `gh` shows it.
+pub(super) fn pr(state: &str, head: &CommitId) -> Value {
+    json!({
+        "number": 42,
+        "url": PR_URL,
+        "state": state,
+        "headRefOid": head,
+        "baseRefName": "main",
+        "isCrossRepository": false,
+    })
+}
+
 impl Rig {
     fn github(&self) -> PathBuf {
         self.root.join("github")
@@ -70,6 +86,7 @@ impl Rig {
         fs::create_dir_all(here.join("calls")).unwrap();
         fs::write(here.join("note"), NOTE).unwrap();
         self.trouble("");
+        self.forks(&[]);
         self.checks(json!([{"name": "ci", "bucket": "pass"}]));
         let known = format!(
             "here='{}'\nledger='{}'\norigin='{}'\ngit='{}'\ntoken='{TOKEN}'\nurl='{PR_URL}'\n",
@@ -94,8 +111,21 @@ impl Rig {
 
     /// Makes the pull request what people made of it on GitHub.
     pub(super) fn show_pr(&self, state: &str, head: &CommitId) {
-        let pr = json!({"number": 42, "url": PR_URL, "state": state, "headRefOid": head});
-        fs::write(self.github().join("pr.json"), pr.to_string()).unwrap();
+        fs::write(self.github().join("pr.json"), pr(state, head).to_string()).unwrap();
+    }
+
+    /// Changes one thing that GitHub says about the pull request.
+    pub(super) fn change_pr(&self, key: &str, value: Value) {
+        let path = self.github().join("pr.json");
+        let mut pr: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        pr[key] = value;
+        fs::write(path, pr.to_string()).unwrap();
+    }
+
+    /// The pull requests that forks opened from a branch with the name of the run's.
+    pub(super) fn forks(&self, forks: &[Value]) {
+        let forks: Vec<_> = forks.iter().map(Value::to_string).collect();
+        fs::write(self.github().join("forks.json"), forks.join(", ")).unwrap();
     }
 
     /// The state of the pull request on GitHub, if there is one.

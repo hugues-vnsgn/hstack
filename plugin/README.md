@@ -30,7 +30,7 @@ The hook changes no file and adds no step to a run.
 
 ## Install
 
-Install a release from GitHub. Replace `<version>` with its number, such as `0.11.0`. On 2026-12-28, `agy` on macOS installed 0.10.0 from its tag URL.
+Install a release from GitHub. Replace `<version>` with its number, such as `0.11.1`. On 2026-12-28, `agy` on macOS installed 0.10.0 from its tag URL.
 
 ```sh
 agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v<version>/plugin

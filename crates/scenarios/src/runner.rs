@@ -163,12 +163,14 @@ fn play(one: &Scenario, settings: &Settings) -> Result<()> {
     if !settings.keep && folder.exists() {
         fs::remove_dir_all(&folder)?;
     }
-    let got = match played {
+    let mut got = match played {
         Ok(got) => got?,
         Err(_) => bail!("the scenario panicked"),
     };
     let path = settings.golden.join(format!("{}.json", one.name));
     if settings.bless {
+        // The order of the keys depends on the features that the build gives `serde_json`.
+        got.sort_all_objects();
         return Ok(fs::write(path, render(&got, 0) + "\n")?);
     }
     let text = fs::read(&path).with_context(|| format!("no golden answer {}", path.display()))?;

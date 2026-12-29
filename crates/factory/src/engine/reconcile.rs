@@ -7,11 +7,13 @@
 use serde_json::json;
 
 use crate::config::resolve_repo_config;
-use crate::engine::github::{PendingWrite, PrNews, Publication, end_with_pr, link, merged};
+use crate::engine::github::{
+    PendingWrite, PrNews, Publication, end_with_pr, link, merged, recorded_pr,
+};
 use crate::engine::locked::LockedRun;
 use crate::engine::{EngineError, refused};
 use crate::forge::{Forge, parse_github_repo, verify_publish_preconditions};
-use crate::git::{GitError, Mirror};
+use crate::git::{Git, GitError, Mirror};
 use crate::store::Ledger;
 use crate::text::private_paths::PathHider;
 use crate::text::redact::{MASK, redact_secrets};
@@ -26,7 +28,12 @@ pub(super) fn reconcile_pending_write(
     let head = head_of(run)?;
     let repo = resolve_repo_config(&run.repo_id, ledger.home())?;
     let mirror = Mirror::at(ledger.home(), &repo);
-    let forge = login(locked, &repo, &mirror)?;
+    let origin = match action {
+        // The run was checked against the repository that the mirror comes from.
+        PendingAction::Push | PendingAction::PrCreate => mirror.origin_url(),
+        PendingAction::PrMerge => origin_now(&repo),
+    };
+    let forge = login(locked, &repo, origin)?;
     let pending = PendingWrite::left_open(ledger, run, head, action);
     let publication = Publication {
         ledger,
@@ -36,13 +43,13 @@ pub(super) fn reconcile_pending_write(
         forge: &forge,
         hider: &PathHider::new(ledger.home()),
     };
-    match (action, run.state, run.pr_number) {
+    match (action, run.state, recorded_pr(run)) {
         (PendingAction::Push, RunState::Verified, _) => after_a_push(&publication, &repo, pending),
         (PendingAction::PrCreate, RunState::Verified, _) => {
             after_a_pr_create(&publication, pending)
         }
-        (PendingAction::PrMerge, RunState::PrOpened, Some(number)) => {
-            after_a_merge(pending, &forge.inspect_pr(number)?, head)
+        (PendingAction::PrMerge, RunState::PrOpened, Some((number, url))) => {
+            after_a_merge(pending, &forge.inspect_pr(number, url)?, run, head)
         }
         (_, state, _) => refused(format!(
             "run {} has pending_action='{action}' in invalid state {state}",
@@ -55,12 +62,13 @@ pub(super) fn reconcile_pending_write(
 pub(super) fn reconcile_open_pr(locked: &LockedRun) -> Result<RunRecord, EngineError> {
     let (ledger, run) = (&locked.ledger, &locked.run);
     let head = head_of(run)?;
-    let Some(number) = run.pr_number else {
-        return refused(format!("run {} is PR_OPENED with no pr_number", run.run_id));
+    let Some((number, url)) = recorded_pr(run) else {
+        let missing = run.pr_number.map_or("pr_number", |_| "pr_url");
+        return refused(format!("run {} is PR_OPENED with no {missing}", run.run_id));
     };
     let repo = resolve_repo_config(&run.repo_id, ledger.home())?;
-    let forge = login(locked, &repo, &Mirror::at(ledger.home(), &repo))?;
-    follow_pr(ledger, run, &forge.inspect_pr(number)?, head)
+    let forge = login(locked, &repo, origin_now(&repo))?;
+    follow_pr(ledger, run, &forge.inspect_pr(number, url)?, head)
 }
 
 fn after_a_push(
@@ -124,15 +132,21 @@ fn after_a_pr_create(
 fn after_a_merge(
     merge: PendingWrite<'_>,
     info: &PrInfo,
+    run: &RunRecord,
     head: &CommitId,
 ) -> Result<RunRecord, EngineError> {
-    match PrNews::of(info, head) {
+    match PrNews::of(info, run, head) {
         PrNews::Merged => merge.done_with_pr(
             RunState::Merged,
             link(info.number, &info.url),
             reconciled(info),
         ),
-        PrNews::Ended(end) => merge.overtaken(end),
+        PrNews::Ended(end) => merge.overtaken(&end),
+        // It is open, so the merge did not happen and is pending no more.
+        PrNews::Held(why) => {
+            merge.failed(json!({"error": why}))?;
+            refused(why)
+        }
         PrNews::Open => merge.failed(json!({
             "pr_number": info.number,
             "pr_state": info.state,
@@ -158,8 +172,9 @@ fn follow_pr(
     info: &PrInfo,
     head: &CommitId,
 ) -> Result<RunRecord, EngineError> {
-    match PrNews::of(info, head) {
+    match PrNews::of(info, run, head) {
         PrNews::Open => Ok(run.clone()),
+        PrNews::Held(why) => refused(why),
         PrNews::Merged => merged(ledger, run, info, reconciled(info)),
         PrNews::Ended(end) => end_with_pr(ledger, run, &end),
     }
@@ -197,13 +212,18 @@ fn remote_commit(publication: &Publication<'_>) -> Result<Option<CommitId>, Engi
     })
 }
 
-/// Logs in to the repository that the mirror comes from.
+/// The address that `origin` of the owner's checkout has now.
+fn origin_now(repo: &RepoConfig) -> Result<String, GitError> {
+    Git::new(&repo.toolchain_path).origin_url(&repo.repo_path)
+}
+
+/// Logs in to the repository at the address `origin`.
 fn login<'a>(
     locked: &'a LockedRun,
     repo: &'a RepoConfig,
-    mirror: &Mirror,
+    origin: Result<String, GitError>,
 ) -> Result<Forge<'a>, EngineError> {
-    let origin = mirror.origin_url().map_err(|error| {
+    let origin = origin.map_err(|error| {
         let run_id = &locked.run.run_id;
         unless_stopped(error, |said| {
             format!("cannot read origin for run {run_id}: {said}")

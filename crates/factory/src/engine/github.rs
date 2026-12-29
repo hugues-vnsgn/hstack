@@ -9,6 +9,7 @@ use crate::engine::EngineError;
 use crate::engine::run::fields;
 use crate::forge::{Forge, ForgeError};
 use crate::git::Mirror;
+use crate::pystr::repr;
 use crate::store::{Ledger, NextState, PrLink, SafeOutputEnd, SafeOutputOutcome, Transition};
 use crate::text::private_paths::PathHider;
 use crate::text::redact::redact_secrets;
@@ -156,12 +157,17 @@ impl<'a> PendingWrite<'a> {
     }
 
     /// Notes that GitHub does not have it and that the run cannot be merged any more.
-    pub(super) fn overtaken(self, end: PrEnd) -> Result<RunRecord, EngineError> {
+    pub(super) fn overtaken(self, end: &PrEnd) -> Result<RunRecord, EngineError> {
         let next = NextState {
             to: end.to,
             block_reason: Some(end.why.to_string()),
         };
-        self.end(SafeOutputOutcome::Failed, end.detail, None, Some(next))
+        self.end(
+            SafeOutputOutcome::Failed,
+            end.detail.clone(),
+            None,
+            Some(next),
+        )
     }
 
     fn end(
@@ -208,10 +214,19 @@ pub(super) fn of_branch(pr: &PullRequest) -> Value {
     json!({"pr_number": pr.number, "pr_url": pr.url, "branch_name": pr.branch_name})
 }
 
-/// What became of the pull request of a run.
+/// The number and the address of the pull request that the ledger has for a run.
+pub(super) fn recorded_pr(run: &RunRecord) -> Option<(u64, &str)> {
+    run.pr_number.zip(run.pr_url.as_deref())
+}
+
+/// What became of the pull request of a run. Whoever read it from GitHub asks [`PrNews::of`].
 pub(super) enum PrNews {
-    /// It is open and has the commit of the run.
+    /// It is open and has the commit and the base branch of the run.
     Open,
+    /// It is open and nobody checked what a merge would do. The run waits, because the owner can
+    /// put that right on GitHub. The text is the whole message.
+    Held(String),
+    /// It was merged as the run was checked.
     Merged,
     Ended(PrEnd),
 }
@@ -225,8 +240,8 @@ pub(super) struct PrEnd {
 }
 
 impl PrNews {
-    pub(super) fn of(info: &PrInfo, head: &CommitId) -> Self {
-        let (number, state) = (info.number, info.state);
+    pub(super) fn of(info: &PrInfo, run: &RunRecord, head: &CommitId) -> Self {
+        let (number, state, run_id) = (info.number, info.state, &run.run_id);
         // This comes first, because nobody checked what was merged with another commit.
         if info.head_ref_oid != *head {
             let (expected, actual) = (head.clone(), info.head_ref_oid.clone());
@@ -236,8 +251,33 @@ impl PrNews {
                 why: ForgeError::Drifted { expected, actual },
             });
         }
+        let is_same_base = info.base_ref_name == run.base_branch;
+        let expected = repr(&run.base_branch);
+        let actual = repr(&redact_secrets(&info.base_ref_name));
         match state {
+            PrState::Open if info.is_from_fork => Self::Held(format!(
+                "PR #{number} comes from a fork, so run {run_id} did not open it. hStack will not \
+                 merge it. Close it on GitHub, run `hstack resume {run_id}` to end this run, and \
+                 start a new one"
+            )),
+            PrState::Open if !is_same_base => Self::Held(format!(
+                "PR #{number} would be merged into {actual}, but run {run_id} was checked against \
+                 {expected}. On GitHub, set its base branch back to {expected}, or close it and \
+                 run `hstack resume {run_id}`"
+            )),
             PrState::Open => Self::Open,
+            PrState::Merged if !is_same_base => Self::Ended(PrEnd {
+                to: RunState::BlockedPrDrifted,
+                detail: json!({
+                    "expected_base": run.base_branch,
+                    "actual_base": info.base_ref_name,
+                    "pr_state": state,
+                }),
+                why: ForgeError::Refused(format!(
+                    "PR #{number} was merged into {actual}, but run {run_id} was checked against \
+                     {expected}, so nobody checked this change against {actual}"
+                )),
+            }),
             PrState::Merged => Self::Merged,
             PrState::Closed => Self::Ended(PrEnd {
                 to: RunState::Aborted,

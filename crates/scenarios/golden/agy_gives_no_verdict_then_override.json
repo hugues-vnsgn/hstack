@@ -354,7 +354,12 @@
         "token": "none"
       },
       {
-        "args": ["pr","view","42","--repo=acme/widgets","--json=number,url,state,headRefOid"],
+        "args": [
+          "pr",
+          "view",
+          "https://github.com/acme/widgets/pull/42",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
+        ],
         "config_folders": [false,false],
         "program": "gh",
         "token": "forge"
@@ -370,12 +375,25 @@
         "config_folders": [false,false],
         "program": "gh",
         "token": "forge"
+      },
+      {
+        "args": [
+          "pr",
+          "view",
+          "https://github.com/acme/widgets/pull/42",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
+        ],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
       }
     ],
     "prs": [
       {
+        "base": "main",
         "branch": "hstack/wi-1-<run-1:8>",
         "head": "<commit-2>",
+        "isCrossRepository": false,
         "number": 42,
         "state": "MERGED",
         "url": "https://github.com/acme/widgets/pull/42"

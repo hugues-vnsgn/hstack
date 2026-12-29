@@ -6,7 +6,8 @@ use serde::{Serialize, Serializer};
 
 use crate::pystr;
 use crate::types::{
-    Argv, CommitId, Concern, EndStatus, PrState, RepoPath, Severity, TypesError, Verdict,
+    Argv, CommitId, Concern, EndStatus, GithubRepo, PrState, RepoPath, Severity, TypesError,
+    Verdict,
 };
 
 /// How a program ended.
@@ -303,8 +304,14 @@ pub struct PullRequest {
 pub struct PrInfo {
     pub number: u64,
     pub url: String,
+    /// The repository in `url`. After a rename it has the new name.
+    pub repo: GithubRepo,
     pub state: PrState,
     pub head_ref_oid: CommitId,
+    /// The branch that it goes into.
+    pub base_ref_name: String,
+    /// Its branch is in a fork and not in `repo`.
+    pub is_from_fork: bool,
 }
 
 /// An issue as GitHub gives it. Nothing here is checked yet.

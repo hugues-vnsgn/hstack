@@ -40,6 +40,11 @@ impl Forge {
         Ok(())
     }
 
+    fn reload(&mut self) -> Result<()> {
+        self.state = serde_json::from_slice(&fs::read(self.folder.join("state.json"))?)?;
+        Ok(())
+    }
+
     fn step(&self, call: &str) -> Result<Value> {
         let plan: Value = serde_json::from_slice(&fs::read(self.folder.join("plan.json"))?)?;
         Ok(plan[call].clone())
@@ -133,7 +138,7 @@ fn subcommand(args: &[String]) -> usize {
 }
 
 pub fn git(root: &Path, args: &[String]) -> Result<u8> {
-    let forge = Forge::open(root)?;
+    let mut forge = Forge::open(root)?;
     let mut command = Command::new(forge.text("git")?);
     let given = args.get(subcommand(args)..).unwrap_or_default();
     let verb = given.first().map_or("", String::as_str);
@@ -148,6 +153,7 @@ pub fn git(root: &Path, args: &[String]) -> Result<u8> {
     forge.note_faults(&mut entry, args)?;
     forge.log(&entry)?;
     hold_if_armed(&forge.root, &name.replace(' ', "-"), &forge.folder)?;
+    forge.reload()?;
     if step["kill"] == "before" {
         forge.kill_control_plane()?;
         return Ok(1);
@@ -204,6 +210,12 @@ fn option<'a>(args: &'a [String], name: &str) -> &'a str {
         .unwrap_or_default()
 }
 
+fn pr_number_from_url(url: &str) -> Option<u64> {
+    let after = url.strip_prefix(GITHUB)?;
+    let (_, number) = after.rsplit_once("/pull/")?;
+    number.parse::<u64>().ok().filter(|number| *number >= 1)
+}
+
 pub fn gh(root: &Path, args: &[String]) -> Result<u8> {
     let mut forge = Forge::open(root)?;
     let name = args
@@ -231,6 +243,7 @@ pub fn gh(root: &Path, args: &[String]) -> Result<u8> {
         &format!("gh-{}", name.replace(' ', "-")),
         &forge.folder,
     )?;
+    forge.reload()?;
     if step["kill"] == "before" {
         forge.kill_control_plane()?;
         return Ok(1);
@@ -238,7 +251,7 @@ pub fn gh(root: &Path, args: &[String]) -> Result<u8> {
     if let Some(code) = fail(&step)? {
         return Ok(code);
     }
-    let code = match forge.act(&name, args)? {
+    let code = match forge.act(&name, args, step["queue"] == true)? {
         Ok(answer) => {
             print!("{answer}");
             0
@@ -264,7 +277,7 @@ impl Forge {
         self.state["prs"].as_array().cloned().unwrap_or_default()
     }
 
-    fn shown(&self, pr: &Value) -> Result<Value> {
+    fn shown(&self, pr: &Value, fields: &[&str]) -> Result<Value> {
         let branch = pr["branch"].as_str().unwrap_or_default();
         let live = if pr["state"] == "OPEN" {
             self.head(branch)?
@@ -272,18 +285,42 @@ impl Forge {
             None
         };
         let head = live.map_or_else(|| pr["head"].clone(), Value::from);
-        Ok(
-            json!({"number": pr["number"], "url": pr["url"], "state": pr["state"],
-            "headRefOid": head}),
-        )
+        let all = [
+            ("number", pr["number"].clone()),
+            ("url", pr["url"].clone()),
+            ("state", pr["state"].clone()),
+            ("headRefOid", head),
+            ("baseRefName", pr["base"].clone()),
+            ("isCrossRepository", pr["isCrossRepository"].clone()),
+        ];
+        let chosen = if fields.is_empty() {
+            all.iter().collect::<Vec<_>>()
+        } else {
+            all.iter()
+                .filter(|(name, _)| fields.contains(name))
+                .collect::<Vec<_>>()
+        };
+        let mut out = serde_json::Map::new();
+        for (name, value) in chosen {
+            out.insert((*name).to_owned(), value.clone());
+        }
+        Ok(Value::Object(out))
     }
 
-    fn act(&mut self, name: &str, args: &[String]) -> Result<Result<String, String>> {
+    fn act(&mut self, name: &str, args: &[String], queue: bool) -> Result<Result<String, String>> {
         let mut prs = self.prs();
-        let number = args.get(2).and_then(|number| number.parse::<u64>().ok());
+        let viewed = args.get(2).map(String::as_str).unwrap_or_default();
+        let number = viewed
+            .parse::<u64>()
+            .ok()
+            .or_else(|| pr_number_from_url(viewed));
         let numbered = prs
             .iter()
             .position(|pr| number.is_some() && pr["number"].as_u64() == number);
+        let fields = option(args, "json")
+            .split(',')
+            .filter(|field| !field.is_empty())
+            .collect::<Vec<_>>();
         Ok(match (name, numbered) {
             ("auth token", _) => Ok(format!("{}\n", self.text("token")?)),
             ("pr create", _) => {
@@ -294,27 +331,34 @@ impl Forge {
                 let number = FIRST_PR + prs.len();
                 let url = format!("{GITHUB}{}/pull/{number}", option(args, "repo"));
                 prs.push(json!({"number": number, "url": url, "state": "OPEN",
-                    "branch": branch, "head": head}));
+                    "branch": branch, "base": option(args, "base"),
+                    "isCrossRepository": false, "head": head}));
                 self.state["prs"] = json!(prs);
                 Ok(format!("{url}\n"))
             }
             ("pr list", _) => {
                 let branch = option(args, "head");
+                // Like `gh`: the newest first, and 30 of them if the call names no limit.
+                let limit = option(args, "limit").parse().unwrap_or(30);
                 let shown: Vec<Value> = prs
                     .iter()
+                    .rev()
                     .filter(|pr| pr["branch"] == branch)
-                    .map(|pr| self.shown(pr))
+                    .take(limit)
+                    .map(|pr| self.shown(pr, &fields))
                     .collect::<Result<_>>()?;
                 Ok(json!(shown).to_string())
             }
-            ("pr view", Some(at)) => Ok(self.shown(&prs[at])?.to_string()),
+            ("pr view", Some(at)) => Ok(self.shown(&prs[at], &fields)?.to_string()),
             ("pr checks", Some(_)) => Ok(self.state["checks"].to_string()),
             ("pr merge", Some(at)) => {
-                let shown = self.shown(&prs[at])?;
+                let shown = self.shown(&prs[at], &["state", "headRefOid"])?;
                 if shown["state"] != "OPEN" {
                     Err("pull request is not open".to_owned())
                 } else if shown["headRefOid"] != option(args, "match-head-commit") {
                     Err("head branch was modified".to_owned())
+                } else if queue {
+                    Ok(String::new())
                 } else {
                     prs[at]["state"] = json!("MERGED");
                     prs[at]["head"] = shown["headRefOid"].clone();
