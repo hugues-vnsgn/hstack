@@ -35,6 +35,11 @@ const AUTH_CONFIG: [&str; 2] = ["XDG_CONFIG_HOME", "GH_CONFIG_DIR"];
 /// How many characters an error shows of what `gh` said.
 const TAIL: usize = 500;
 
+/// What hStack asks about a pull request.
+const PR_FIELDS: &str = "--json=number,url,state,headRefOid,baseRefName,isCrossRepository";
+/// Without it `gh` lists the 30 newest, and those of forks could hide the one of the run.
+const PR_LIMIT: &str = "--limit=1000";
+
 /// Finds the repository on GitHub that an `origin` names, with `https` or with `git@`.
 ///
 /// # Errors
@@ -155,7 +160,8 @@ pub fn verify_publish_preconditions(
     parse_github_repo(&origin_url)
 }
 
-/// Checks everything about a merge that needs no login, and gives the repository for it.
+/// Checks everything about a merge that needs no login, and gives the repository that `origin` of
+/// the owner's checkout names now.
 ///
 /// # Errors
 ///
@@ -163,7 +169,6 @@ pub fn verify_publish_preconditions(
 pub fn verify_merge_preconditions(
     run: &RunRecord,
     repo: &RepoConfig,
-    mirror: &Mirror,
     commit: &CommitId,
 ) -> Result<GithubRepo, ForgeError> {
     if run.state != RunState::PrOpened {
@@ -187,8 +192,8 @@ pub fn verify_merge_preconditions(
         ));
     }
     check_repo(run, repo)?;
-    let origin_url = mirror
-        .origin_url()
+    let origin_url = Git::new(&repo.toolchain_path)
+        .origin_url(&repo.repo_path)
         .map_err(|error| git_wrapped(error, format!("refusing to merge run {}", run.run_id)))?;
     parse_github_repo(&origin_url)
 }
@@ -359,6 +364,8 @@ impl<'a> Forge<'a> {
 
     /// The pull request of a branch, open or not. `None` if there is none.
     ///
+    /// Anyone can open one from a fork with a branch of the same name, so those do not count.
+    ///
     /// # Errors
     ///
     /// If `gh` fails, and if there is more than one.
@@ -374,41 +381,55 @@ impl<'a> Forge<'a> {
             &repo_arg,
             &head_arg,
             "--state=all",
-            "--json=number,url,state,headRefOid",
+            PR_LIMIT,
+            PR_FIELDS,
         ];
         let said = self.gh(&args, Mode::Read, None)?;
         let raw = parse_gh_json(&said.stdout, "gh pr list", token)?;
         let Value::Array(items) = raw else {
             return refused("gh pr list returned non-array JSON".to_owned());
         };
-        if items.is_empty() {
-            return Ok(None);
-        }
-        if items.len() > 1 {
+        let parse = |item| parse_pr_info(item, &repo, "gh pr list", token);
+        let mut own = items.iter().map(parse).collect::<Result<Vec<_>, _>>()?;
+        own.retain(|info| !info.is_from_fork);
+        if own.len() > 1 {
             return refused(format!(
                 "gh pr list returned {} pull requests for branch {branch}; refusing to guess",
-                items.len()
+                own.len()
             ));
         }
-        parse_pr_info(&items[0], &repo, "gh pr list", token).map(Some)
+        match own.pop() {
+            Some(info) if !info.repo.is_same_as(&self.repo) => refused(other_url(
+                "gh pr list",
+                &info.url,
+                &repo,
+                info.number,
+                token,
+            )),
+            found => Ok(found),
+        }
     }
 
+    /// What GitHub says about the pull request at `url`, which the ledger has for a run.
+    ///
+    /// GitHub leads the address of a renamed repository to the new one.
+    ///
     /// # Errors
     ///
-    /// If `gh` fails or answers with something else.
-    pub fn inspect_pr(&self, number: u64) -> Result<PrInfo, ForgeError> {
+    /// If `gh` fails or answers with something else, and if the pull request is in another
+    /// repository than this one.
+    pub fn inspect_pr(&self, number: u64, url: &str) -> Result<PrInfo, ForgeError> {
         require_number(number, "PR")?;
         let token = self.remote.token.expose();
         let repo = self.repo.to_string();
-        let number_text = number.to_string();
-        let repo_arg = format!("--repo={repo}");
-        let args = [
-            "pr",
-            "view",
-            &number_text,
-            &repo_arg,
-            "--json=number,url,state,headRefOid",
-        ];
+        // `gh` would take anything else as a branch or an option.
+        if parse_pr_url(url).is_none_or(|(_, recorded)| recorded != number.to_string()) {
+            return refused(format!(
+                "the recorded URL {} is not the address of PR #{number} on GitHub",
+                quoted(url, token)
+            ));
+        }
+        let args = ["pr", "view", url, PR_FIELDS];
         let said = self.gh(&args, Mode::Read, None)?;
         let raw = parse_gh_json(&said.stdout, "gh pr view", token)?;
         let info = parse_pr_info(&raw, &repo, "gh pr view", token)?;
@@ -416,6 +437,13 @@ impl<'a> Forge<'a> {
             return refused(format!(
                 "gh pr view returned PR #{}, expected #{number}",
                 info.number
+            ));
+        }
+        if !info.repo.is_same_as(&self.repo) {
+            let there = &info.repo;
+            return refused(format!(
+                "PR #{number} is in {there}, but `origin` names {repo}. Set `origin` to {there} and \
+                 try again"
             ));
         }
         Ok(info)
@@ -469,14 +497,14 @@ impl<'a> Forge<'a> {
         Ok(())
     }
 
-    /// Squash-merges a pull request, only if its last commit is still `head_sha`.
+    /// Asks GitHub to squash-merge a pull request, only if its last commit is still `head_sha`.
     ///
-    /// Gives `pr` back, which is merged now.
+    /// It can be open after that, because a merge queue takes it first.
     ///
     /// # Errors
     ///
     /// A `gh` that failed is [`ForgeError::Unknown`].
-    pub fn execute_pr_merge(&self, pr: PullRequest) -> Result<PullRequest, ForgeError> {
+    pub fn execute_pr_merge(&self, pr: &PullRequest) -> Result<(), ForgeError> {
         require_number(pr.number, "PR")?;
         let repo = self.repo.to_string();
         let number_text = pr.number.to_string();
@@ -491,7 +519,7 @@ impl<'a> Forge<'a> {
             &commit_arg,
         ];
         self.gh(&args, Mode::Write, None)?;
-        Ok(pr)
+        Ok(())
     }
 
     /// Reads an issue. Checks its form, but not who wrote it.
@@ -842,6 +870,12 @@ fn scrubbed_repr(value: Option<&Value>, token: &str) -> String {
     scrub(&json::repr(value), Some(token))
 }
 
+fn other_url(what: &str, url: &str, owner_repo: &str, number: u64, token: &str) -> String {
+    let url = quoted(url, token);
+    format!("{what} returned PR URL {url} not matching {owner_repo}#{number}")
+}
+
+/// Reads a pull request of any repository. `owner_repo` is only for the message about a bad URL.
 fn parse_pr_info(
     raw: &Value,
     owner_repo: &str,
@@ -864,15 +898,13 @@ fn parse_pr_info(
     let Some(Value::String(url)) = raw.get("url") else {
         return refused(format!("{what} returned invalid PR URL"));
     };
-    let matches = parse_pr_url(url).is_some_and(|(repo, found)| {
-        repo.to_lowercase() == owner_repo.to_lowercase() && found == number.to_string()
+    let repo = parse_pr_url(url).and_then(|(repo, found)| {
+        let (owner, name) = repo.split_once('/')?;
+        GithubRepo::new(owner, name).filter(|_| found == number.to_string())
     });
-    if !matches {
-        return refused(format!(
-            "{what} returned PR URL {} not matching {owner_repo}#{number}",
-            repr(&scrub(url, Some(token)))
-        ));
-    }
+    let Some(repo) = repo else {
+        return refused(other_url(what, url, owner_repo, number, token));
+    };
     let state = match raw.get("state") {
         Some(Value::String(state)) => match state.as_str() {
             "OPEN" => Some(PrState::Open),
@@ -898,11 +930,32 @@ fn parse_pr_info(
             scrubbed_repr(raw.get("headRefOid"), token)
         ));
     };
+    let base_ref_name = match raw.get("baseRefName") {
+        Some(Value::String(name)) if !name.is_empty() => name.clone(),
+        other => {
+            return refused(format!(
+                "{what} returned invalid baseRefName {}",
+                scrubbed_repr(other, token)
+            ));
+        }
+    };
+    let is_from_fork = match raw.get("isCrossRepository") {
+        Some(Value::Bool(is_from_fork)) => *is_from_fork,
+        other => {
+            return refused(format!(
+                "{what} returned invalid isCrossRepository {}",
+                scrubbed_repr(other, token)
+            ));
+        }
+    };
     Ok(PrInfo {
         number,
         url: url.clone(),
+        repo,
         state,
         head_ref_oid,
+        base_ref_name,
+        is_from_fork,
     })
 }
 
@@ -1346,8 +1399,7 @@ mod tests {
         let site = Site::new();
         let mut run = merge_ready_run(&site);
         run.state = RunState::Verified;
-        let error =
-            verify_merge_preconditions(&run, &site.config, &site.mirror, &site.head).unwrap_err();
+        let error = verify_merge_preconditions(&run, &site.config, &site.head).unwrap_err();
         assert!(matches!(error, ForgeError::Refused(_)), "{error}");
         assert!(error.to_string().contains("not PR_OPENED"), "{error}");
     }
@@ -1356,8 +1408,7 @@ mod tests {
     fn merge_refuses_a_commit_that_is_not_the_head() {
         let site = Site::new();
         let run = merge_ready_run(&site);
-        let error =
-            verify_merge_preconditions(&run, &site.config, &site.mirror, &site.base).unwrap_err();
+        let error = verify_merge_preconditions(&run, &site.config, &site.base).unwrap_err();
         assert!(matches!(error, ForgeError::Refused(_)), "{error}");
         assert!(error.to_string().contains("does not match"), "{error}");
     }
@@ -1368,8 +1419,7 @@ mod tests {
         let run = merge_ready_run(&site);
         let mut config = site.config.clone();
         config.repo_id = "other".parse().unwrap();
-        let error =
-            verify_merge_preconditions(&run, &config, &site.mirror, &site.head).unwrap_err();
+        let error = verify_merge_preconditions(&run, &config, &site.head).unwrap_err();
         assert!(matches!(error, ForgeError::Refused(_)), "{error}");
         assert!(
             error
@@ -1706,7 +1756,7 @@ mod tests {
         };
         let error = site
             .forge(&scratch, TOKEN)
-            .execute_pr_merge(pr)
+            .execute_pr_merge(&pr)
             .unwrap_err();
         assert!(matches!(error, ForgeError::Stopped(_)), "{error}");
     }
@@ -1983,13 +2033,37 @@ mod tests {
             branch_name: BRANCH.to_owned(),
         };
         site.write_gh("echo bad >&2\nexit 1");
-        let error = forge.execute_pr_merge(pr.clone()).unwrap_err();
+        let error = forge.execute_pr_merge(&pr).unwrap_err();
         assert!(matches!(error, ForgeError::Unknown(_)), "{error}");
         assert!(error.to_string().contains("gh pr merge failed"), "{error}");
         // A read that fails is refused, not unknown.
         site.write_gh("echo bad >&2\nexit 1");
         let error = forge.find_pr_for_branch(BRANCH).unwrap_err();
         assert!(matches!(error, ForgeError::Refused(_)), "{error}");
+    }
+
+    /// `gh` would take it as an option or a branch.
+    #[test]
+    fn a_recorded_url_that_is_no_pull_request_of_github_never_reaches_gh() {
+        let site = Site::new();
+        site.marker_gh();
+        let scratch = Scratch::unrecorded();
+        let forge = site.forge(&scratch, TOKEN);
+        for url in [
+            "--web",
+            "main",
+            "",
+            "https://example.com/acme/widgets/pull/42",
+            "https://github.com/acme/widgets/pull/43",
+        ] {
+            let error = forge.inspect_pr(42, url).unwrap_err();
+            assert!(matches!(error, ForgeError::Refused(_)), "{error}");
+            assert_eq!(
+                error.to_string(),
+                format!("the recorded URL '{url}' is not the address of PR #42 on GitHub")
+            );
+        }
+        assert!(!site.marker.exists());
     }
 
     #[test]

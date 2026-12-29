@@ -292,7 +292,8 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-1:8>",
           "--state=all",
-          "--json=number,url,state,headRefOid"
+          "--limit=1000",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],
         "program": "gh",
@@ -424,7 +425,8 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-2:8>",
           "--state=all",
-          "--json=number,url,state,headRefOid"
+          "--limit=1000",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],
         "program": "gh",
@@ -433,15 +435,19 @@
     ],
     "prs": [
       {
+        "base": "main",
         "branch": "hstack/wi-1-<run-1:8>",
         "head": "<commit-2>",
+        "isCrossRepository": false,
         "number": 42,
         "state": "OPEN",
         "url": "https://github.com/acme/widgets/pull/42"
       },
       {
+        "base": "main",
         "branch": "hstack/wi-1-<run-2:8>",
         "head": "<commit-3>",
+        "isCrossRepository": false,
         "number": 43,
         "state": "OPEN",
         "url": "https://github.com/acme/widgets/pull/43"

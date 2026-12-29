@@ -680,7 +680,8 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-1:8>",
           "--state=all",
-          "--json=number,url,state,headRefOid"
+          "--limit=1000",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],
         "program": "gh",
@@ -699,7 +700,8 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-1:8>",
           "--state=all",
-          "--json=number,url,state,headRefOid"
+          "--limit=1000",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],
         "program": "gh",
@@ -718,7 +720,8 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-1:8>",
           "--state=all",
-          "--json=number,url,state,headRefOid"
+          "--limit=1000",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],
         "program": "gh",
@@ -737,37 +740,8 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-1:8>",
           "--state=all",
-          "--json=number,url,state,headRefOid"
-        ],
-        "config_folders": [false,false],
-        "program": "gh",
-        "token": "forge"
-      },
-      {
-        "args": ["auth","token","--user","octo"],
-        "config_folders": [true,true],
-        "program": "gh",
-        "token": "none"
-      },
-      {
-        "args": [
-          "ls-remote",
-          "--heads",
-          "--",
-          "https://github.com/acme/widgets.git",
-          "refs/heads/hstack/wi-1-<run-1:8>"
-        ],
-        "program": "git",
-        "token": "forge"
-      },
-      {
-        "args": [
-          "pr",
-          "list",
-          "--repo=acme/widgets",
-          "--head=hstack/wi-1-<run-1:8>",
-          "--state=all",
-          "--json=number,url,state,headRefOid"
+          "--limit=1000",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],
         "program": "gh",
@@ -797,7 +771,8 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-1:8>",
           "--state=all",
-          "--json=number,url,state,headRefOid"
+          "--limit=1000",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],
         "program": "gh",
@@ -827,7 +802,8 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-1:8>",
           "--state=all",
-          "--json=number,url,state,headRefOid"
+          "--limit=1000",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],
         "program": "gh",
@@ -857,7 +833,39 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-1:8>",
           "--state=all",
-          "--json=number,url,state,headRefOid"
+          "--limit=1000",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
+        ],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "ls-remote",
+          "--heads",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "refs/heads/hstack/wi-1-<run-1:8>"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": [
+          "pr",
+          "list",
+          "--repo=acme/widgets",
+          "--head=hstack/wi-1-<run-1:8>",
+          "--state=all",
+          "--limit=1000",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],
         "program": "gh",
@@ -876,7 +884,8 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-1:8>",
           "--state=all",
-          "--json=number,url,state,headRefOid"
+          "--limit=1000",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],
         "program": "gh",
@@ -895,7 +904,8 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-1:8>",
           "--state=all",
-          "--json=number,url,state,headRefOid"
+          "--limit=1000",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],
         "program": "gh",
@@ -914,7 +924,8 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-1:8>",
           "--state=all",
-          "--json=number,url,state,headRefOid"
+          "--limit=1000",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],
         "program": "gh",
@@ -923,8 +934,10 @@
     ],
     "prs": [
       {
+        "base": "main",
         "branch": "hstack/wi-1-<run-1:8>",
         "head": "<commit-2>",
+        "isCrossRepository": false,
         "number": 42,
         "state": "OPEN",
         "url": "https://github.com/acme/widgets/pull/42"

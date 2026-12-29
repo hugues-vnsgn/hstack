@@ -12,6 +12,7 @@ mod github;
 mod hidden_sets;
 mod history;
 mod login;
+mod merging;
 mod publishing;
 mod resume;
 mod review;
