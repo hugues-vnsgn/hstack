@@ -27,6 +27,10 @@ pub const ALL: &[Scenario] = &[
         play: bug_fix_test_changes_source,
     },
     Scenario {
+        name: "bug_fix_test_step_changes_source_each_time",
+        play: bug_fix_test_changes_source_each_time,
+    },
+    Scenario {
         name: "bug_fix_build_edits_locked_test",
         play: bug_fix_build_edits_locked_test,
     },
@@ -172,6 +176,26 @@ fn bug_fix_test_changes_source(world: &mut World) -> Result<()> {
     ensure!(
         second.contains("src/app.txt"),
         "the test step feedback does not name src/app.txt:\n{second}"
+    );
+    Ok(())
+}
+
+fn bug_fix_test_changes_source_each_time(world: &mut World) -> Result<()> {
+    install_test_repo(world, None)?;
+    world.config["budgets"]["max_fix_rounds"] = json!(1);
+    world.claude(json!({
+        "test-1": app_edit("hello world\n"),
+        "test-2": app_edit("hello world\n"),
+    }))?;
+    let run = world
+        .run_spec_to(&playbook_spec("bug-fix"), "BLOCKED_CIRCUIT_BREAKER")
+        .context("a test step that changes source files each time did not end")?;
+    ensure_attempts(world, &run, "test", 2)?;
+    let status = status_json(world, &run)?;
+    let reason = block_reason(&status);
+    ensure!(
+        reason.contains("test") && reason.contains("1 of 1 fix rounds"),
+        "the blocker does not name the step and the rounds: {reason}"
     );
     Ok(())
 }
