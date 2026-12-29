@@ -8,7 +8,7 @@ use crate::types::{
 };
 
 /// Claude builds and reviews, and `claude` in the toolchain renews its login or fails to.
-fn rig_with_renewal(renews: bool) -> Option<Rig> {
+pub(super) fn rig_with_renewal(renews: bool) -> Option<Rig> {
     let rig = Rig::new()?;
     rig.configure(&Repo::of_one_vendor());
     let end = if renews {

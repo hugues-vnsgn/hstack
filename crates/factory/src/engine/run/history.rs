@@ -5,14 +5,15 @@
 
 use serde_json::{Value, json};
 
+use crate::drivers::read_design;
 use crate::engine::briefs::review_feedback;
 use crate::engine::{EngineError, refused};
 use crate::pystr::repr;
 use crate::text::json::python_text;
 use crate::text::markdown::fenced;
 use crate::types::{
-    AllowedBaseFailure, CommitId, EventRecord, GateName, HoldoutPin, Progress, RunRecord, RunState,
-    Slug, Step, UncheckedRule, Verdict, VerifierFinding, WorkItemSpec,
+    AllowedBaseFailure, CommitId, Design, EventRecord, GateName, HoldoutPin, Progress, RunRecord,
+    RunState, Slug, Step, UncheckedRule, Verdict, VerifierFinding, WorkItemSpec,
 };
 
 /// How Tier 1 ran on a head.
@@ -176,6 +177,36 @@ pub(in crate::engine) fn last_step_check(
     })
 }
 
+/// The design from which the builder of a feature works.
+///
+/// # Errors
+///
+/// If the run has none on record.
+pub(in crate::engine) fn accepted_design(
+    events: &[EventRecord],
+    run: &RunRecord,
+) -> Result<Design, EngineError> {
+    let mut designs = results(events, GateName::Design, Some(&run.base_sha)).rev();
+    let accepted = designs.find(|event| event.passed() == Some(true));
+    let design = accepted.and_then(|event| read_design(event.detail.get("design")?).ok());
+    match design {
+        Some(design) => Ok(design),
+        None => {
+            let run_id = &run.run_id;
+            refused(format!(
+                "run {run_id} has no readable design in its events; run `hstack close {run_id}` \
+                 and start a new run"
+            ))
+        }
+    }
+}
+
+/// Whether the last check of the base passed. `None` if there was none.
+pub(in crate::engine) fn last_base_check(events: &[EventRecord], base: &CommitId) -> Option<bool> {
+    let last = results(events, GateName::BaselineTier1, Some(base)).next_back()?;
+    Some(last.passed() == Some(true))
+}
+
 /// Whether one check of the base that passed ran all `needed` commands. `configured` are all of
 /// the repo.
 pub(in crate::engine) fn base_already_passed(
@@ -229,6 +260,15 @@ pub(in crate::engine) fn fix_round_cause(
         )),
         None => refused(format!("run {} has no recorded fix round", run.run_id)),
     }
+}
+
+/// Why the last design was not accepted. `None` before the first one.
+pub(in crate::engine) fn last_design_feedback(
+    events: &[EventRecord],
+    run: &RunRecord,
+) -> Option<String> {
+    let last = results(events, GateName::Design, Some(&run.base_sha)).next_back()?;
+    text(last, "summary")
 }
 
 /// Why the last check of a head failed, for the builder that goes on with the fix round.

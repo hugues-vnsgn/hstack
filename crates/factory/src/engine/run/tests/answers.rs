@@ -15,6 +15,7 @@ use crate::drivers::{
 };
 use crate::engine::Workers;
 use crate::engine::run::tests::rig::{APP, BAD, File, GOOD, HALF, Item, Repo, Rig};
+use crate::engine::run::tests::workers::a_design;
 use crate::engine::run_work_item;
 use crate::git::testing::write;
 use crate::os::testing::make_link;
@@ -132,10 +133,15 @@ fn run(rig: &Rig, built_by: DriverName, builds: &[Said], reviews: &[Said]) -> Ru
     };
     let builder = make_builder_driver(built_by, Vendor::Anthropic, tools.clone()).unwrap();
     let verifier = make_verifier_driver(DriverName::Agy, Vendor::Google, tools).unwrap();
+    let design = json!({"structured_output": a_design()});
+    let design = judged(match built_by {
+        DriverName::Claude => claude_says(design),
+        DriverName::Agy => agy_says(design),
+    });
     let workers = Workers {
         builder: Some(&Tool {
             driver: builder,
-            plan: RefCell::new(builds.to_vec().into()),
+            plan: RefCell::new([&[design], builds].concat().into()),
         }),
         verifier: Some(&Tool {
             driver: verifier,

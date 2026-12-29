@@ -347,38 +347,6 @@
           "to_state": "BASELINE_CHECKING"
         },
         {
-          "detail": {},
-          "event_id": 2,
-          "from_state": "BASELINE_CHECKING",
-          "head_sha": null,
-          "kind": "transition",
-          "to_state": "EXECUTING"
-        },
-        {
-          "detail": {"denials":[],"status":"done"},
-          "event_id": 3,
-          "from_state": "EXECUTING",
-          "head_sha": "<commit-3>",
-          "kind": "transition",
-          "to_state": "DIFF_GATE"
-        },
-        {
-          "detail": {"changed_files":["tests/new.test.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-          "event_id": 4,
-          "from_state": null,
-          "head_sha": "<commit-3>",
-          "kind": "gate_result",
-          "to_state": null
-        },
-        {
-          "detail": {},
-          "event_id": 5,
-          "from_state": "DIFF_GATE",
-          "head_sha": "<commit-3>",
-          "kind": "transition",
-          "to_state": "TIER1_CHECKING"
-        },
-        {
           "detail": {
             "commands": ["sh tests/run_test.sh","widget check"],
             "gate": "baseline_tier1",
@@ -389,11 +357,43 @@
               "- `widget check`: exit 0 in <seconds>"
             ]
           },
-          "event_id": 6,
+          "event_id": 2,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
           "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 3,
+          "from_state": "BASELINE_CHECKING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 4,
+          "from_state": "EXECUTING",
+          "head_sha": "<commit-3>",
+          "kind": "transition",
+          "to_state": "DIFF_GATE"
+        },
+        {
+          "detail": {"changed_files":["tests/new.test.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+          "event_id": 5,
+          "from_state": null,
+          "head_sha": "<commit-3>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 6,
+          "from_state": "DIFF_GATE",
+          "head_sha": "<commit-3>",
+          "kind": "transition",
+          "to_state": "TIER1_CHECKING"
         },
         {
           "detail": {

@@ -1,14 +1,14 @@
 use std::path::Path;
 use std::time::Instant;
 
-use crate::drivers::OnBeat;
+use crate::drivers::{OnBeat, takes_brief};
 use crate::engine::EngineError;
 use crate::engine::run::Work;
 use crate::rules;
 use crate::store::NewAttempt;
 use crate::types::{
-    AttemptOutcome, AttemptRole, BuilderResult, CommitId, EndStatus, RulesStamp, Timestamp,
-    Verdict, VerifierResult, WorkerBeat,
+    AttemptOutcome, AttemptRole, BuilderResult, CommitId, Detail, DriverName, EndStatus,
+    RulesStamp, Timestamp, Verdict, VerifierResult, WorkerBeat,
 };
 
 /// What the ledger will say about an attempt once it has ended.
@@ -24,6 +24,42 @@ struct Reported {
     verdict: Option<Verdict>,
     cost_usd: Option<f64>,
     duration_s: f64,
+}
+
+/// A brief in the form that its tool takes.
+pub(super) struct Fitted {
+    pub(super) brief: String,
+    pub(super) has_rules: bool,
+    /// What the event about the worker says if the rules made the brief too large. A brief that is
+    /// too large anyway fails, and its size without the rules is the one to get under.
+    pub(super) about_rules: Detail,
+}
+
+impl Fitted {
+    pub(super) fn new(
+        driver: DriverName,
+        with_rules: String,
+        without: impl FnOnce() -> String,
+    ) -> Self {
+        let mut about_rules = Detail::new();
+        if takes_brief(driver, &with_rules) {
+            return Self {
+                brief: with_rules,
+                has_rules: true,
+                about_rules,
+            };
+        }
+        let brief = without();
+        if takes_brief(driver, &brief) {
+            let note = "left out, the brief is too large";
+            about_rules.insert("rules".to_owned(), note.into());
+        }
+        Self {
+            brief,
+            has_rules: false,
+            about_rules,
+        }
+    }
 }
 
 impl Ending {

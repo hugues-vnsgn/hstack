@@ -91,6 +91,9 @@ pub struct Transition {
     pub pr: Option<PrLink>,
     /// The build that follows the first step of the playbook, once that step is accepted.
     pub progress: Option<Progress>,
+    /// What a gate said that led to this step. Its event comes right before that of the step, in the
+    /// same write.
+    pub gate: Option<GateResult>,
     /// Why the run stops there. It replaces the old reason, also if it is `None`.
     pub block_reason: Option<String>,
     /// What the event says beside the reason.
@@ -108,10 +111,18 @@ impl Transition {
             override_sha: None,
             pr: None,
             progress: None,
+            gate: None,
             block_reason: None,
             detail: Detail::new(),
         }
     }
+}
+
+/// A `gate_result` event and the commit that it is about.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GateResult {
+    pub head_sha: Option<CommitId>,
+    pub detail: Detail,
 }
 
 /// The pull request of a run.
@@ -283,7 +294,15 @@ impl Ledger {
                 to: step.to,
                 block_reason: step.block_reason,
             };
-            Ok(vec![move_run(run, next, step.detail, now)])
+            let gate = step.gate.map(|gate| NewEvent {
+                kind: EventKind::GateResult,
+                head_sha: gate.head_sha,
+                from: None,
+                to: None,
+                detail: gate.detail,
+            });
+            let moved = move_run(run, next, step.detail, now);
+            Ok(gate.into_iter().chain([moved]).collect())
         })
     }
 
@@ -883,20 +902,11 @@ fn check_move(
             place_in_playbook(to, progress)
         )));
     }
-    let is_allowed = match (from, to, &run.progress) {
-        // The first step failed. A run that builds has no such way back.
-        (RunState::Executing, RunState::Executing, Some(Progress::First(Playbook::Feature)))
-        | (
-            RunState::DiffGate,
-            RunState::Executing,
-            Some(Progress::First(Playbook::BugFix | Playbook::Refactoring)),
-        ) => rounds == Some(run.fix_rounds_used + 1),
-        // It failed, and no fix round is left.
-        (
-            RunState::DiffGate,
-            RunState::BlockedCircuitBreaker,
-            Some(Progress::First(Playbook::BugFix | Playbook::Refactoring)),
-        ) => true,
+    let is_allowed = match run.progress {
+        Some(Progress::First(playbook)) => {
+            let is_next_round = rounds == Some(run.fix_rounds_used + 1);
+            can_move_in_first_step(playbook, from, to, is_next_round)
+        }
         _ => from.can_move_to(to),
     };
     if is_allowed {
@@ -904,6 +914,35 @@ fn check_move(
     } else {
         let run_id = run.run_id.clone();
         Err(StoreError::IllegalTransition { run_id, from, to })
+    }
+}
+
+/// The moves of a run that stays in its first step. That step can only fail, so it leads to its own
+/// next round or to an end. [`check_move`] knows the way to the build.
+fn can_move_in_first_step(
+    playbook: Playbook,
+    from: RunState,
+    to: RunState,
+    is_next_round: bool,
+) -> bool {
+    use RunState::{
+        BaselineChecking, BlockedBuilderQuota, BlockedCircuitBreaker, DiffGate, Executing, Merged,
+        PrOpened, Tier1Checking, Tier3Reviewing, Verified,
+    };
+    let makes_a_commit = match playbook {
+        Playbook::Feature => false,
+        Playbook::BugFix | Playbook::Refactoring => true,
+    };
+    match (from, to) {
+        (BaselineChecking | BlockedBuilderQuota, Executing) => true,
+        (Executing, Executing) => !makes_a_commit && is_next_round,
+        (DiffGate | Tier1Checking, Executing) => makes_a_commit && is_next_round,
+        (_, Executing) => false,
+        (_, Tier3Reviewing | Verified | PrOpened | Merged) => false,
+        (_, DiffGate | Tier1Checking) => makes_a_commit && from.can_move_to(to),
+        // The commit does more than add tests, and no fix round is left.
+        (DiffGate, BlockedCircuitBreaker) => makes_a_commit,
+        _ => from.can_move_to(to),
     }
 }
 

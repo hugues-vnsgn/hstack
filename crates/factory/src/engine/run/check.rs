@@ -1,3 +1,6 @@
+use std::fs;
+use std::path::PathBuf;
+
 use serde_json::json;
 
 use crate::engine::EngineError;
@@ -5,11 +8,19 @@ use crate::engine::holdout::{self, HoldoutRoom};
 use crate::engine::run::history::{self, HeadCheck};
 use crate::engine::run::{Work, fields};
 use crate::git::copy_cache_dirs;
+use crate::os::fs::FsError;
 use crate::scratch::TempFolder;
-use crate::store::Transition;
+use crate::store::{GateResult, Transition};
 use crate::types::{
-    Argv, CommitId, GateName, HoldoutOutcome, HoldoutPin, HoldoutSet, Progress, RunRecord, RunState,
+    Argv, CommitId, DriverName, GateName, HoldoutOutcome, HoldoutPin, HoldoutSet, Progress,
+    RunRecord, RunState,
 };
+
+/// The folder of a worker that only reads. It is gone when this is dropped.
+pub(super) struct ReadingRoom<'a> {
+    pub(super) cwd: PathBuf,
+    _folder: TempFolder<'a>,
+}
 
 impl Work<'_> {
     /// Runs Tier 1 and the hidden test sets on the head.
@@ -86,13 +97,15 @@ impl Work<'_> {
         failure: &str,
         advice: &str,
     ) -> Result<RunRecord, EngineError> {
-        self.fix_round_from(None, feedback, failure, advice)
+        self.fix_round_from(None, None, feedback, failure, advice)
     }
 
-    /// As [`Work::fix_round`], but the builder goes on from `start` and not from the head.
+    /// As [`Work::fix_round`], but the builder goes on from `start` and not from the head, and
+    /// `gate` is on record with the move.
     pub(super) fn fix_round_from(
         &mut self,
         start: Option<&CommitId>,
+        gate: Option<GateResult>,
         feedback: String,
         failure: &str,
         advice: &str,
@@ -103,13 +116,18 @@ impl Work<'_> {
         );
         if used >= limit {
             let reason = format!("{failure} after {used} of {limit} fix rounds{advice}");
-            return self.block(RunState::BlockedCircuitBreaker, reason);
+            return self.advance(Transition {
+                gate,
+                block_reason: Some(reason),
+                ..Transition::to(RunState::BlockedCircuitBreaker)
+            });
         }
         self.feedback = Some(feedback);
         let round = used + 1;
         self.advance(Transition {
             head_sha: start.cloned(),
             fix_rounds_used: Some(round),
+            gate,
             detail: fields(json!({"fix_round": round, "failure": failure})),
             ..Transition::to(RunState::Executing)
         })
@@ -129,6 +147,30 @@ impl Work<'_> {
             commit,
             scratch: self.scratch,
         }
+    }
+
+    /// Where a worker starts that may change nothing. `claude` finds the files of the commit there,
+    /// without a history to look things up in. `agy` opens no file, so it finds nothing.
+    pub(super) fn reading_room(
+        &self,
+        driver: DriverName,
+        commit: &CommitId,
+    ) -> Result<ReadingRoom<'_>, EngineError> {
+        let folder = self.scratch.temp_folder("hstack-read-")?;
+        let cwd = match driver {
+            DriverName::Agy => folder.path().to_owned(),
+            DriverName::Claude => {
+                let checkout = folder.path().join("checkout");
+                self.mirror.checkout(commit, &checkout, None)?;
+                let git = checkout.join(".git");
+                fs::remove_dir_all(&git).map_err(|source| FsError::new(git, source))?;
+                checkout
+            }
+        };
+        Ok(ReadingRoom {
+            cwd,
+            _folder: folder,
+        })
     }
 
     /// A temporary folder with a fresh checkout of a commit and the cached folders of the tools,

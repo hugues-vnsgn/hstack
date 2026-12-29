@@ -331,8 +331,25 @@
           "to_state": "BASELINE_CHECKING"
         },
         {
-          "detail": {},
+          "detail": {
+            "commands": ["sh tests/run_test.sh","widget check"],
+            "gate": "baseline_tier1",
+            "passed": true,
+            "summary": [
+              "Tier 1 PASS",
+              "- `sh tests/run_test.sh`: exit 0 in <seconds>",
+              "- `widget check`: exit 0 in <seconds>"
+            ]
+          },
           "event_id": 2,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 3,
           "from_state": "BASELINE_CHECKING",
           "head_sha": null,
           "kind": "transition",
@@ -340,7 +357,7 @@
         },
         {
           "detail": {"denials":[],"status":"done"},
-          "event_id": 3,
+          "event_id": 4,
           "from_state": "EXECUTING",
           "head_sha": "<commit-3>",
           "kind": "transition",
@@ -348,7 +365,7 @@
         },
         {
           "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-          "event_id": 4,
+          "event_id": 5,
           "from_state": null,
           "head_sha": "<commit-3>",
           "kind": "gate_result",
@@ -364,7 +381,7 @@
               "- src/app.txt was edited"
             ]
           },
-          "event_id": 5,
+          "event_id": 6,
           "from_state": null,
           "head_sha": "<commit-3>",
           "kind": "gate_result",
@@ -372,7 +389,7 @@
         },
         {
           "detail": {"failure":"Step test changed more than new test files","fix_round":1},
-          "event_id": 6,
+          "event_id": 7,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-4>",
           "kind": "transition",
@@ -380,7 +397,7 @@
         },
         {
           "detail": {"denials":[],"status":"done"},
-          "event_id": 7,
+          "event_id": 8,
           "from_state": "EXECUTING",
           "head_sha": "<commit-5>",
           "kind": "transition",
@@ -388,7 +405,7 @@
         },
         {
           "detail": {"changed_files":["tests/new.test.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-          "event_id": 8,
+          "event_id": 9,
           "from_state": null,
           "head_sha": "<commit-5>",
           "kind": "gate_result",
@@ -396,28 +413,11 @@
         },
         {
           "detail": {},
-          "event_id": 9,
+          "event_id": 10,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-5>",
           "kind": "transition",
           "to_state": "TIER1_CHECKING"
-        },
-        {
-          "detail": {
-            "commands": ["sh tests/run_test.sh","widget check"],
-            "gate": "baseline_tier1",
-            "passed": true,
-            "summary": [
-              "Tier 1 PASS",
-              "- `sh tests/run_test.sh`: exit 0 in <seconds>",
-              "- `widget check`: exit 0 in <seconds>"
-            ]
-          },
-          "event_id": 10,
-          "from_state": null,
-          "head_sha": "<commit-2>",
-          "kind": "gate_result",
-          "to_state": null
         },
         {
           "detail": {

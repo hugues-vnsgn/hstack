@@ -18,7 +18,8 @@ use serde_json::Value;
 const UNREACHED: &[(&str, &str, &str)] = &[];
 
 /// The moves that only a run in its first step makes, so `RunState::next` does not name them.
-const OF_A_FIRST_STEP: [(RunState, RunState); 2] = [
+const OF_A_FIRST_STEP: [(RunState, RunState); 3] = [
+    (RunState::Executing, RunState::Executing),
     (RunState::DiffGate, RunState::Executing),
     (RunState::DiffGate, RunState::BlockedCircuitBreaker),
 ];

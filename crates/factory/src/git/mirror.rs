@@ -374,6 +374,22 @@ impl Mirror {
         Ok(paths_in(&listed.stdout).collect())
     }
 
+    /// The symbolic links among the files of a commit.
+    ///
+    /// # Errors
+    ///
+    /// If the mirror does not have the commit.
+    pub fn links(&self, commit: &CommitId) -> Result<HashSet<RepoPath>, GitError> {
+        const LINK: &[u8] = b"120000 ";
+        let list = args!["ls-tree", "-r", "-z", commit.as_str()];
+        let listed = self.call().checked(list)?;
+        // An entry is `<mode> <type> <hash>`, a tab and the path.
+        let entries = listed.stdout.split(|byte| *byte == 0);
+        let links = entries.filter(|entry| entry.starts_with(LINK));
+        let paths = links.filter_map(|entry| entry.splitn(2, |byte| *byte == b'\t').nth(1));
+        Ok(paths.map(RepoPath::new).collect())
+    }
+
     /// What a file holds in a commit. `None` if Git gives no such file, for whatever reason, and for
     /// a name that is no UTF-8, because not every system can hand such a name to Git.
     ///

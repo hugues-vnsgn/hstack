@@ -421,8 +421,9 @@ fn pending_merge_overtaken(world: &mut World) -> Result<()> {
 
 fn merge_checks(world: &mut World) -> Result<()> {
     let run = opened(world)?;
-    let verdict =
-        |verdict: &str| format!("UPDATE attempts SET verdict = '{verdict}' WHERE attempt_id = 2");
+    let verdict = |verdict: &str| {
+        format!("UPDATE attempts SET verdict = '{verdict}' WHERE role = 'verifier'")
+    };
     world.change_ledger(&verdict("FAIL"))?;
     world.then(1, "merge", &run, "PR_OPENED")?;
     world.change_ledger(&verdict("PASS"))?;

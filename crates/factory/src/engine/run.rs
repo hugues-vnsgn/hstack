@@ -9,6 +9,7 @@ mod baseline;
 mod build;
 mod change;
 mod check;
+mod design;
 mod first_step;
 pub(super) mod history;
 mod review;
@@ -125,11 +126,7 @@ fn new_run(
         created_at: now.clone(),
         updated_at: now,
         allow_same_vendor_verifier: repo.drivers.allows_same_vendor_verifier(),
-        progress: Some(match spec.playbook {
-            // hStack has no step `design` yet.
-            Playbook::Feature => Progress::BuildFeature,
-            playbook @ (Playbook::BugFix | Playbook::Refactoring) => Progress::First(playbook),
-        }),
+        progress: Some(Progress::First(spec.playbook)),
         run_id,
     })
 }
@@ -287,6 +284,7 @@ impl Work<'_> {
             let step = match self.record.state {
                 RunState::Intake => Self::begin,
                 RunState::BaselineChecking => Self::check_baseline,
+                RunState::Executing if self.step() == Step::Design => Self::design,
                 RunState::Executing => Self::build,
                 RunState::DiffGate => Self::gate_change,
                 RunState::Tier1Checking => Self::check_head,

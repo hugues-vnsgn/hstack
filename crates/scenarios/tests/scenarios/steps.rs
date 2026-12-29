@@ -5,7 +5,7 @@ use factory_scenarios::{Run, Scenario, Spec, World};
 use serde_json::{Value, json};
 
 use crate::steps_support::{
-    app_edit, attempt_names, block_reason, brief, design_with_file, ensure_attempts, head_files,
+    app_edit, block_reason, brief, design_with_file, ensure_attempts, head_files,
     install_test_repo, playbook_spec, status_json, test_edit,
 };
 
@@ -143,7 +143,8 @@ fn bug_fix_test_rounds_run_out(world: &mut World) -> Result<()> {
     world.config["budgets"]["max_fix_rounds"] = json!(1);
     world.claude(json!({
         "test-1": test_edit("hello\n"),
-        "test-2": test_edit("hello\n"),
+        // The same bytes again would be no commit, and end the run for that.
+        "test-2": test_edit("hell\n"),
     }))?;
     let run = world
         .run_spec_to(&playbook_spec("bug-fix"), "BLOCKED_CIRCUIT_BREAKER")
@@ -152,8 +153,8 @@ fn bug_fix_test_rounds_run_out(world: &mut World) -> Result<()> {
     let status = status_json(world, &run)?;
     let reason = block_reason(&status).to_ascii_lowercase();
     ensure!(
-        reason.contains("test"),
-        "the blocker does not name the test step: {reason}"
+        reason.contains("step test") && reason.contains("after 1 of 1 fix rounds"),
+        "the blocker does not name the step and the limit: {reason}"
     );
     ensure!(
         tests.iter().all(|name| name.starts_with("test-")),
@@ -261,8 +262,8 @@ fn bug_fix_red_base(world: &mut World) -> Result<()> {
         "the red base used {} fix rounds, expected 0",
         status["fix_rounds_used"]
     );
-    // The base is checked after the builder, as for a feature.
-    ensure_attempts(world, &run, "test", 1)?;
+    // The base is checked before a builder costs something.
+    ensure_attempts(world, &run, "test", 0)?;
     Ok(())
 }
 
@@ -483,7 +484,7 @@ fn feature_design_rounds_out(world: &mut World) -> Result<()> {
 
 fn feature_design_write_ignored(world: &mut World) -> Result<()> {
     world.claude(json!({
-        "design-1": {"edits": {"src/design_wrote.txt": "surprise\n"}},
+        "design-1": {"probes": {"the checkout": {"write": "src/design_wrote.txt"}}},
     }))?;
     let run = world
         .run_spec_to(&playbook_spec("feature"), "VERIFIED")
@@ -494,9 +495,12 @@ fn feature_design_write_ignored(world: &mut World) -> Result<()> {
         build_brief.contains("## Design"),
         "the feature run did not keep a design after the design attempt wrote:\n{build_brief}"
     );
+    let designs = ensure_attempts(world, &run, "design", 1)?;
+    let probes = world.attempt(&run, &designs[0]).join("tmp/probes.json");
+    let probes: Value = serde_json::from_str(&std::fs::read_to_string(probes)?)?;
     ensure!(
-        !attempt_names(world, &run, "design")?.is_empty(),
-        "the feature run started no design attempt"
+        probes == json!({"the checkout": "denied"}),
+        "the cage let the worker of a design write: {probes}"
     );
     let files = head_files(world, &run)?;
     ensure!(

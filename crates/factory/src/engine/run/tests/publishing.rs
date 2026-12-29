@@ -138,7 +138,7 @@ fn a_run_that_0_11_1_verified_or_opened_moves_over_and_is_published_and_merged()
         let moved = rig.now(&run);
         assert_eq!((moved.state, &moved.progress), (state, &None));
         let attempts = ledger.attempts(&run.run_id).unwrap();
-        assert_eq!(attempts.len(), 2);
+        assert_eq!(attempts.len(), 3);
         assert!(attempts.iter().all(|attempt| attempt.rules.is_none()));
         moved
     };

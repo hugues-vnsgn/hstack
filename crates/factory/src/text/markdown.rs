@@ -28,6 +28,12 @@ pub fn one_line(text: &str) -> String {
     pystr::words(&clean(text)).collect::<Vec<_>>().join(" ")
 }
 
+/// The [`one_line`] text with a space for each control character. For the reason of a tool, which can
+/// hold the name of a file.
+pub fn printable_line(text: &str) -> String {
+    one_line(&text.replace(char::is_control, " "))
+}
+
 /// The text without secrets, with an escape such as `\n` for each character that does not print.
 pub fn visible(text: &str) -> String {
     let mut shown = String::new();

@@ -584,7 +584,87 @@ fn a_first_step_that_failed_goes_back_to_its_builder_for_one_more_fix_round() {
     // From here each fix round starts, with a playbook and without one.
     for at in places.iter().map(Some).chain([None]) {
         let taken = steps_taken_at(RunState::Tier1Checking, at, &[once_more()]);
-        assert_eq!(taken, [once_more()]);
+        let is_design = at == Some(&Progress::First(Playbook::Feature));
+        assert_eq!(taken.is_empty(), is_design, "{at:?}");
+    }
+}
+
+/// No other way leads past the first step, whatever the caller says about the rounds.
+#[test]
+fn a_run_in_its_first_step_goes_forward_only_to_where_that_step_ends() {
+    use RunState::{
+        BaselineChecking, BlockedBuilderQuota, BlockedCircuitBreaker, DiffGate, Executing, Intake,
+        Merged, PrOpened, Tier1Checking, Tier3Reviewing, Verified,
+    };
+    let on_the_way = [
+        Intake,
+        BaselineChecking,
+        Executing,
+        DiffGate,
+        Tier1Checking,
+        Tier3Reviewing,
+        Verified,
+        PrOpened,
+        Merged,
+    ];
+    let (any, once_more) = (&[None, Some(1), Some(2), Some(3)][..], &[Some(2)][..]);
+    // Where a run can be in the step, where it goes from there, and with how many rounds used.
+    let design = [
+        (Intake, BaselineChecking, any),
+        (BaselineChecking, Executing, any),
+        (Executing, Executing, once_more),
+        (BlockedBuilderQuota, Executing, any),
+    ];
+    let test = [
+        (Intake, BaselineChecking, any),
+        (BaselineChecking, Executing, any),
+        (Executing, DiffGate, any),
+        (DiffGate, Executing, once_more),
+        (DiffGate, Tier1Checking, any),
+        (Tier1Checking, Executing, once_more),
+        (BlockedBuilderQuota, Executing, any),
+    ];
+    for (playbook, forward) in [
+        (Playbook::Feature, &design[..]),
+        (Playbook::BugFix, &test),
+        (Playbook::Refactoring, &test),
+    ] {
+        let first = Progress::First(playbook);
+        let mut taken = Vec::new();
+        for from in RunState::ALL {
+            let to = |to: &RunState| {
+                any.iter().map({
+                    let to = *to;
+                    move |&fix_rounds_used| Transition {
+                        fix_rounds_used,
+                        ..Transition::to(to)
+                    }
+                })
+            };
+            let steps: Vec<Transition> = RunState::ALL.iter().flat_map(to).collect();
+            for step in steps_taken_at(*from, Some(&first), &steps) {
+                if on_the_way.contains(&step.to) {
+                    taken.push((*from, step.to, step.fix_rounds_used));
+                } else {
+                    // The ends stay open, and so does the breaker for a test with no round left.
+                    let is_new = playbook != Playbook::Feature
+                        && (*from, step.to) == (DiffGate, BlockedCircuitBreaker);
+                    assert!(from.can_move_to(step.to) || is_new, "{from} -> {}", step.to);
+                }
+            }
+            for end in from.next().iter().filter(|to| !on_the_way.contains(to)) {
+                let steps = [Transition::to(*end)];
+                let taken = steps_taken_at(*from, Some(&first), &steps);
+                assert_eq!(taken, steps, "{playbook}: {from}");
+            }
+        }
+        taken.sort();
+        let mut expected: Vec<_> = forward
+            .iter()
+            .flat_map(|&(from, to, rounds)| rounds.iter().map(move |&used| (from, to, used)))
+            .collect();
+        expected.sort();
+        assert_eq!(taken, expected, "{playbook}");
     }
 }
 
