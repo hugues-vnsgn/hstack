@@ -144,7 +144,10 @@ def test_an_isolated_agy_job_that_did_more_than_read_fails_and_names_the_step(
 
 
 def test_an_isolated_agy_job_that_only_read_and_answered_is_done(rig: WorkerRig) -> None:
-    quiet = [{"step_type": k} for k in ("user_input", "system_message", "agent_response", "finish")]
+    quiet: list[dict[str, Any]] = [
+        {"step_type": k} for k in ("user_input", "system_message", "agent_response", "finish")
+    ]
+    quiet.append({"step_type": "finish", "tool_name": "finish"})  # As agy 1.5.31 wrote it.
     assert (
         rig.run(rig.job("antigravity", isolated=True), agy_stream(READ, *quiet))["state"] == "done"
     )
@@ -164,6 +167,8 @@ def test_an_isolated_omp_job_starts_in_an_empty_folder_with_everything_beside_cw
     rig: WorkerRig,
 ) -> None:
     (rig.root / "homes/link").symlink_to(rig.workspace)
+    (rig.workspace / "notes.txt").write_text("x", encoding="utf-8")
+    (rig.root / "homes/inside").symlink_to(rig.workspace / "notes.txt")
     # An out_dir inside the project must not make omp start in the project.
     rig.out_dir = rig.workspace
     rig.run(rig.job("omp", isolated=True), omp_stream(*omp_answer()))
@@ -181,7 +186,8 @@ def test_an_isolated_omp_job_starts_in_an_empty_folder_with_everything_beside_cw
     closed = {Path(path) for path in settings["tools"]["restrictedFolders"]}
     for outside in (rig.root / "homes", rig.brief, Path("/etc"), Path("/usr")):
         assert outside in closed
-    assert not {rig.workspace, *rig.workspace.parents} & {path.resolve() for path in closed}
+    targets = {path.resolve() for path in closed}
+    assert not {rig.workspace, rig.workspace / "notes.txt", *rig.workspace.parents} & targets
 
 
 @pytest.mark.parametrize(
