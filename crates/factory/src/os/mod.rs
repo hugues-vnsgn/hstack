@@ -24,6 +24,10 @@ pub mod user;
 
 mod system;
 
+/// It has no code for one system, so its tests run on the Mac too.
+#[cfg(all(test, target_os = "macos"))]
+#[path = "linux/door.rs"]
+mod door;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]
