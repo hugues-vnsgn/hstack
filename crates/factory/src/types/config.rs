@@ -299,6 +299,8 @@ pub struct RepoConfig {
     pub forge_account: String,
     /// The folder that comes first on every `PATH`.
     pub toolchain_path: PathBuf,
+    /// Resolved folders named by the optional top-level `tool_dirs` list.
+    pub tool_dirs: Vec<PathBuf>,
     pub drivers: DriversConfig,
     pub budgets: BudgetsConfig,
     pub setup: SetupConfig,
@@ -571,6 +573,7 @@ mod tests {
             default_base_branch: "main".to_owned(),
             forge_account: "Octo".to_owned(),
             toolchain_path: "/tools".into(),
+            tool_dirs: Vec::new(),
             drivers: drivers(CLAUDE, AGY, false, &[]).unwrap(),
             budgets: BudgetsConfig::new(2, 30, 5.0, 600).unwrap(),
             setup: SetupConfig {

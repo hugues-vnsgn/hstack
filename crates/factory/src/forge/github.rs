@@ -1213,6 +1213,7 @@ mod tests {
             default_base_branch: "main".to_owned(),
             forge_account: "octo".to_owned(),
             toolchain_path: toolchain.to_owned(),
+            tool_dirs: Vec::new(),
             drivers: DriversConfig::new(
                 worker(AttemptRole::Builder, DriverName::Claude, "claude-opus-5-5"),
                 worker(AttemptRole::Verifier, DriverName::Agy, "gemini-4-neon"),

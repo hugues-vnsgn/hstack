@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use tempfile::TempDir;
 
 use crate::config::holdout::{load_holdout_set_at, relative_name};
-use crate::config::repo::read_only_dir_with_home;
+use crate::config::repo::checked_folder_with_home;
 use crate::config::{
     hstack_home, load_repo_config, parse_work_item_spec, resolve_home, resolve_repo_config,
 };
@@ -235,7 +235,7 @@ fn a_private_place_in_another_case_is_refused() {
         return;
     }
     let folder = owner.join(".SSH");
-    let error = read_only_dir_with_home(
+    let error = checked_folder_with_home(
         &toml::Value::String(folder.to_string_lossy().into_owned()),
         "read_only_dirs[0]",
         &root.join("repo"),
@@ -259,7 +259,7 @@ fn a_read_only_dir_may_not_reach_a_private_place_that_is_a_symlink() {
         keys.parent().expect("parent").to_path_buf(),
         keys.join("sub"),
     ] {
-        let error = read_only_dir_with_home(
+        let error = checked_folder_with_home(
             &toml::Value::String(folder.to_string_lossy().into_owned()),
             "read_only_dirs[0]",
             &root.join("repo"),
@@ -355,6 +355,128 @@ fn load_config(
     let path = root.join("widgets.toml");
     write(&path, &repo_config_text(root, top, verification));
     load_repo_config(&path, &HstackHome::new(root.join("home"))).map_err(|error| error.to_string())
+}
+
+fn quoted(path: &Path) -> String {
+    serde_json::to_string(&path.to_string_lossy()).expect("quoted")
+}
+
+#[test]
+fn tool_dirs_is_optional_and_keeps_resolved_folders() {
+    let (_folder, root) = canonical_tempdir();
+    let before = load_config(&root, "", "").expect("a config without tool_dirs");
+    assert!(before.tool_dirs.is_empty());
+    let real = root.join("tools").join("real");
+    fs::create_dir_all(&real).expect("a tool folder");
+    let link = root.join("tools").join("link");
+    make_link(&real, &link);
+    let config = load_config(&root, &format!("tool_dirs = [{}]", quoted(&link)), "")
+        .expect("tool_dirs is read");
+    assert_eq!(config.tool_dirs, [crate::os::fs::resolve(&real)]);
+    let empty = load_config(&root, "tool_dirs = []", "").expect("an empty tool_dirs");
+    assert!(empty.tool_dirs.is_empty());
+}
+
+#[test]
+fn tool_dirs_refuses_bad_entries_duplicates_and_nesting() {
+    let (_folder, root) = canonical_tempdir();
+    let tools = root.join("tools");
+    let first = tools.join("first");
+    let second = tools.join("second");
+    let inside = first.join("inside");
+    let missing = tools.join("missing");
+    for folder in [&first, &second, &inside] {
+        fs::create_dir_all(folder).expect("a tool folder");
+    }
+    let link = tools.join("first-link");
+    make_link(&first, &link);
+    let list = |paths: &[&Path]| {
+        let shown: Vec<String> = paths.iter().map(|path| quoted(path)).collect();
+        format!("tool_dirs = [{}]", shown.join(", "))
+    };
+    let relative = Path::new("relative");
+    let accepted = load_config(&root, &list(&[&first, &second]), "")
+        .expect("two separate folders are accepted");
+    assert_eq!(
+        accepted.tool_dirs,
+        [
+            crate::os::fs::resolve(&first),
+            crate::os::fs::resolve(&second)
+        ]
+    );
+    for (top, expected) in [
+        ("tool_dirs = \"x\"".to_owned(), "tool_dirs must be a list"),
+        (list(&[relative]), "tool_dirs[0] must be an absolute path"),
+        (
+            list(&[&missing]),
+            "tool_dirs[0] must be an existing folder, not a glob",
+        ),
+        (
+            list(&[&first, &first]),
+            "tool_dirs[1] must not repeat another folder of the list",
+        ),
+        (
+            list(&[&first, &link]),
+            "tool_dirs[1] must not repeat another folder of the list",
+        ),
+        (
+            list(&[&first, &inside]),
+            "tool_dirs[1] must not lie inside or hold another folder of the list",
+        ),
+        (
+            list(&[&inside, &first]),
+            "tool_dirs[1] must not lie inside or hold another folder of the list",
+        ),
+    ] {
+        let error = load_config(&root, &top, "").expect_err(expected);
+        assert!(error.contains(expected), "{error:?} lacks {expected:?}");
+    }
+}
+
+#[test]
+fn tool_dirs_refuse_new_private_places_and_their_links() {
+    let (_folder, root) = canonical_tempdir();
+    let owner = root.join("owner");
+    for relative in [
+        ".cargo/bin",
+        ".cargo/registry/src",
+        ".local/share/mise",
+        ".nvm/versions",
+        ".rustup/toolchains",
+    ] {
+        fs::create_dir_all(owner.join(relative)).expect("a tool folder");
+    }
+    fs::create_dir_all(owner.join(".docker")).expect("a private folder");
+    let repo = root.join("repo");
+    let hstack_home = root.join("data").join("hstack");
+    let check = |folder: &Path, where_: &str| {
+        checked_folder_with_home(
+            &toml::Value::String(folder.to_string_lossy().into_owned()),
+            where_,
+            &repo,
+            &hstack_home,
+            &owner,
+        )
+    };
+    for allowed in [
+        ".cargo/bin",
+        ".cargo/registry/src",
+        ".local/share/mise",
+        ".nvm/versions",
+        ".rustup/toolchains",
+    ] {
+        let folder = owner.join(allowed);
+        assert_eq!(check(&folder, "tool_dirs[0]"), Ok(folder.clone()));
+    }
+    for refused in [".cargo", ".local", ".local/share"] {
+        let error = check(&owner.join(refused), "tool_dirs[0]")
+            .expect_err("a parent of a missing private place is refused");
+        assert!(error.contains("must not hold or lie in"), "{error}");
+    }
+    let link = root.join("innocent");
+    make_link(&owner.join(".docker"), &link);
+    let error = check(&link, "tool_dirs[0]").expect_err("a link to a private place is refused");
+    assert!(error.contains("must not hold or lie in"), "{error}");
 }
 
 #[test]

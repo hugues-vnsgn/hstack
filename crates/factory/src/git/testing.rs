@@ -212,6 +212,7 @@ fn repo_config(root: &Path, home: &HstackHome) -> RepoConfig {
         default_base_branch: "main".to_owned(),
         forge_account: "someone".to_owned(),
         toolchain_path: root.join("toolchain"),
+        tool_dirs: Vec::new(),
         drivers: DriversConfig::new(
             worker(AttemptRole::Builder, DriverName::Claude, "claude-opus-5-5"),
             worker(AttemptRole::Verifier, DriverName::Agy, "gemini-4-neon"),

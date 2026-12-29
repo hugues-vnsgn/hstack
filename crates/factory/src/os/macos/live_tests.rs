@@ -745,6 +745,7 @@ fn formatter_repo(root: &Path) -> RepoConfig {
         default_base_branch: "main".to_owned(),
         forge_account: "octo".to_owned(),
         toolchain_path: PathBuf::from("/usr/bin"),
+        tool_dirs: Vec::new(),
         drivers: DriversConfig::new(builder, verifier, false, vec![]).unwrap(),
         budgets: BudgetsConfig::new(2, 30, 5.0, 30).unwrap(),
         setup: SetupConfig {

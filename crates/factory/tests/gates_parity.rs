@@ -189,6 +189,7 @@ fn mirror_repo(toolchain: &Path) -> RepoConfig {
         default_base_branch: "main".to_owned(),
         forge_account: "octo".to_owned(),
         toolchain_path: toolchain.to_owned(),
+        tool_dirs: Vec::new(),
         drivers,
         budgets: BudgetsConfig::new(2, 30, 5.0, 600).expect("budgets"),
         setup: SetupConfig {

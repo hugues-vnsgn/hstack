@@ -25,7 +25,7 @@ pub const TOP_KEYS: &[&str] = &[
     "setup",
     "verification",
 ];
-pub const OPTIONAL_TOP_KEYS: &[&str] = &["intake", "skills"];
+pub const OPTIONAL_TOP_KEYS: &[&str] = &["tool_dirs", "intake", "skills"];
 pub const INTAKE_KEYS: &[&str] = &["trusted_authors"];
 pub const DRIVERS_KEYS: &[&str] = &[
     "builder_driver",
@@ -37,7 +37,20 @@ pub const DRIVERS_KEYS: &[&str] = &[
 ];
 pub const DRIVERS_OPTIONAL_KEYS: &[&str] = &["allow_same_vendor_verifier", "read_only_dirs"];
 const PRIVATE_IN_HOME: &[&str] = &[
-    ".hstack*", ".claude*", ".ssh", ".gnupg", ".aws", ".config", "Library",
+    ".hstack*",
+    ".claude*",
+    ".ssh",
+    ".gnupg",
+    ".aws",
+    ".config",
+    "Library",
+    ".gemini",
+    ".docker",
+    ".kube",
+    ".password-store",
+    ".local/share/keyrings",
+    ".cargo/credentials.toml",
+    ".cargo/credentials",
 ];
 pub const BUDGETS_KEYS: &[&str] = &[
     "max_fix_rounds",
@@ -114,6 +127,7 @@ fn validate_repo_config(data: &toml::Table, hstack_home: &Path) -> Result<RepoCo
     let default_base_branch =
         as_token(required(data, "default_base_branch"), "default_base_branch")?;
     let toolchain_path = absolute_path(required(data, "toolchain_path"), "toolchain_path")?;
+    let tool_dirs = parse_tool_dirs(data, &repo_path, hstack_home)?;
     let drivers = parse_drivers(data, &repo_path, hstack_home)?;
     let budgets = parse_budgets(data)?;
     let setup = parse_setup(data)?;
@@ -126,6 +140,7 @@ fn validate_repo_config(data: &toml::Table, hstack_home: &Path) -> Result<RepoCo
         default_base_branch,
         forge_account,
         toolchain_path,
+        tool_dirs,
         drivers,
         budgets,
         setup,
@@ -191,7 +206,7 @@ fn parse_drivers(
     let mut read_only_dirs: Vec<PathBuf> = Vec::new();
     if let Some(value) = table.get("read_only_dirs") {
         let paths = as_list(value, "read_only_dirs", |item, at| {
-            read_only_dir(item, at, repo_path, hstack_home)
+            checked_dir(item, at, repo_path, hstack_home)
         })?;
         for path in paths {
             if !read_only_dirs.contains(&path) {
@@ -223,17 +238,48 @@ fn parse_drivers(
     .map_err(wrap)
 }
 
-fn read_only_dir(
+fn parse_tool_dirs(
+    data: &toml::Table,
+    repo_path: &Path,
+    hstack_home: &Path,
+) -> Result<Vec<PathBuf>, String> {
+    let Some(value) = data.get("tool_dirs") else {
+        return Ok(Vec::new());
+    };
+    let paths = as_list(value, "tool_dirs", |item, at| {
+        checked_dir(item, at, repo_path, hstack_home)
+    })?;
+    let mut tool_dirs: Vec<PathBuf> = Vec::with_capacity(paths.len());
+    for (index, path) in paths.into_iter().enumerate() {
+        for earlier in &tool_dirs {
+            let shown = repr(&path.to_string_lossy());
+            if is_same_file(earlier, &path) || *earlier == path {
+                return Err(format!(
+                    "tool_dirs[{index}] must not repeat another folder of the list, got {shown}"
+                ));
+            }
+            if holds(earlier, &path) || holds(&path, earlier) {
+                return Err(format!(
+                    "tool_dirs[{index}] must not lie inside or hold another folder of the list, got {shown}"
+                ));
+            }
+        }
+        tool_dirs.push(path);
+    }
+    Ok(tool_dirs)
+}
+
+fn checked_dir(
     value: &toml::Value,
     where_: &str,
     repo_path: &Path,
     hstack_home: &Path,
 ) -> Result<PathBuf, String> {
     let home = crate::os::user::home().map_err(|err| err.to_string())?;
-    read_only_dir_with_home(value, where_, repo_path, hstack_home, &home)
+    checked_folder_with_home(value, where_, repo_path, hstack_home, &home)
 }
 
-pub(super) fn read_only_dir_with_home(
+pub(super) fn checked_folder_with_home(
     value: &toml::Value,
     where_: &str,
     repo_path: &Path,
@@ -271,9 +317,7 @@ pub(super) fn read_only_dir_with_home(
 }
 
 fn holds(outer: &Path, inner: &Path) -> bool {
-    if !outer.exists() {
-        return false;
-    }
+    // A private place may not exist yet, but an existing parent of `inner` can still be it.
     let mut current = Some(inner);
     while let Some(path) = current {
         if path.exists() && is_same_file(path, outer) {
@@ -300,10 +344,7 @@ fn private_places(home: &Path) -> Vec<PathBuf> {
                 }
             }
         } else {
-            let candidate = home.join(pattern);
-            if std::fs::symlink_metadata(&candidate).is_ok() {
-                places.push(candidate);
-            }
+            places.push(home.join(pattern));
         }
     }
     places
