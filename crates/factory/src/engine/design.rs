@@ -309,7 +309,8 @@ mod tests {
             file("tests/b.rs", "add"),
         ]);
         // An old test may prove the spec, although the builder may not change it.
-        let tests = json!([test("tests/a.rs"), test("tests/b.rs"), test("tests/c.rs")]);
+        let old = [test("tests/a.rs"), test("config/a.yml")];
+        let tests = json!([old[0], old[1], test("tests/b.rs"), test("tests/c.rs")]);
         assert_eq!(faults(files, tests), [""; 0]);
     }
 
