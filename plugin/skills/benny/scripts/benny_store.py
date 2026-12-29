@@ -154,8 +154,8 @@ def check_move(old: State, new: State) -> None:
 
 
 @contextmanager
-def open_store(folder: Path) -> Iterator[Store]:
-    """The project's reports, for one run at a time. The system drops the lock when the process dies."""
+def alone(folder: Path) -> Iterator[None]:
+    """One run at a time for the project. The system drops the lock when the process dies."""
     try:
         folder.mkdir(parents=True, exist_ok=True)
         lock = sqlite3.connect(folder / "lock.sqlite", isolation_level=None, timeout=0)
@@ -164,10 +164,20 @@ def open_store(folder: Path) -> Iterator[Store]:
     with closing(lock):
         try:
             lock.execute("BEGIN EXCLUSIVE")
-            store = Store(folder)
         except sqlite3.Error as error:
             if error.sqlite_errorcode == sqlite3.SQLITE_BUSY:
                 raise Refused(f"another benny.py works on the reports in {folder}. Wait until it ends") from None
+            raise Refused(f"cannot use the folder {folder}: {error}") from None
+        yield
+
+
+@contextmanager
+def open_store(folder: Path) -> Iterator[Store]:
+    """The project's reports from Slack, for one run at a time."""
+    with alone(folder):
+        try:
+            store = Store(folder)
+        except sqlite3.Error as error:
             raise Refused(f"cannot use the reports in {folder}: {error}") from None
         with closing(store):
             yield store

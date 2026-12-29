@@ -61,6 +61,7 @@ ANSWER: dict[str, Any] = {
     "ticket_title": "Cart: the total fails when the cart is empty",
     "same_ticket": 0,
     "same_ticket_sure": False,
+    "possible_fix": "",
 }
 CONFIG = """
 schema_version = 1
@@ -454,8 +455,9 @@ def test_the_brief_names_the_routes_the_files_and_the_last_50_commits(benny: Ben
     [seen] = benny.seen()
     assert "- name: billing\n" in seen["brief"]
     assert "\nsrc/cart.js\n" in seen["brief"]
-    assert re.findall(r"^Change (\d+)\.$", seen["brief"], re.M) == [
-        str(number) for number in range(59, 9, -1)
+    ids = benny.git("log", "-50", "--format=%h").split()
+    assert re.findall(r"^(\w+) Change (\d+)\.$", seen["brief"], re.M) == [
+        (commit, str(number)) for commit, number in zip(ids, range(59, 9, -1), strict=True)
     ]
 
 

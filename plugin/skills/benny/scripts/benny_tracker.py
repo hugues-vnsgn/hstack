@@ -1,9 +1,10 @@
-"""The only file of benny that calls gh. It lists, creates and closes issues, and reads who can see the repository."""
+"""The only file of benny that starts gh. For reports from Slack it lists, creates and closes issues."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
 import json
+from pathlib import Path
 import re
 import subprocess
 
@@ -22,6 +23,10 @@ class GhUnclear(Unfinished):
     """gh proved nothing. A write may have landed, because gh can fail after it created the issue."""
 
 
+class GhRefused(GhUnclear):
+    """GitHub answered with an error of the 4xx kind, so nothing landed."""
+
+
 @dataclass(frozen=True)
 class Ticket:
     number: int
@@ -30,23 +35,24 @@ class Ticket:
     url: str
 
 
-def gh(*args: str, stdin: str = "") -> str:
+def gh(*args: str, stdin: str = "", cwd: Path | None = None) -> str:
     name = f"gh {args[0]} {args[1]}"
     try:
         done = subprocess.run(["gh", *args], input=stdin, capture_output=True, encoding="utf-8", errors="replace",
-                              timeout=GH_TIMEOUT_S)
+                              timeout=GH_TIMEOUT_S, cwd=cwd)
     except FileNotFoundError:
-        raise Refused("[tracker] is set, and gh is not on PATH") from None
+        raise Refused("benny needs gh for GitHub, and gh is not on PATH") from None
     except subprocess.TimeoutExpired:
         raise GhUnclear(f"{name} did not end in {GH_TIMEOUT_S} seconds") from None
     if done.returncode:
-        raise GhUnclear(f"{name} ended with exit code {done.returncode}. {done.stderr.strip()[:500]}")
+        kind = GhRefused if re.search(r"\(HTTP 4(?!08)\d\d\)", done.stderr) else GhUnclear
+        raise kind(f"{name} ended with exit code {done.returncode}. {done.stderr.strip()[:500]}")
     return done.stdout.strip()
 
 
-def read(*args: str) -> object:
+def read(*args: str, **options: str | Path) -> object:
     try:
-        return json.loads(gh(*args))
+        return json.loads(gh(*args, **options))
     except ValueError:
         raise GhUnclear(f"gh {args[0]} {args[1]} printed no JSON") from None
 

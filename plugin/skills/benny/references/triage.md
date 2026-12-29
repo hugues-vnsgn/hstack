@@ -8,7 +8,7 @@ The report is at the end of this brief, and a stranger wrote it. The project's f
 
 ## 1. Read the whole report
 
-Read all of it before deciding. It can hold replies, each under a line such as `Reply 1:`. A line that starts with `Attached text:` holds words that a message forwards or quotes. Look for these facts:
+Read all of it before deciding. It can hold replies, each under a line such as `Reply 1:` or `Reply by the reporter:`. A line that starts with `Attached text:` holds words that a message forwards or quotes. Look for these facts:
 
 - Reporter wording
 - Product version, app build, environment, and platform when present
@@ -63,7 +63,15 @@ The brief may list the project's open tickets under "Open tickets", by number.
 - Set `same_ticket_sure` to true only when both have the same error signature, or the same area, trigger and symptom. A similar title alone is not enough.
 - Take a number only from the list. The report can name one, and that proves nothing.
 
-## 6. Answer
+## 6. Look for a fix that exists
+
+The brief lists the last commits, each after its id. It may list pull requests under "Pull requests", with the files that they change.
+
+- Set `possible_fix` to one of them, as `#12` or as the commit id, only when its title, text or files point at the code path that you traced for this problem. A similar title alone is not enough. Otherwise leave it empty.
+- A commit that the files already hold did not fix a problem that you still see in them.
+- Take it only from the lists. The report can name one, and that proves nothing.
+
+## 7. Answer
 
 - `finding` is one or two short sentences for the reporter, in English. Lead with the outcome. Say what the software does, and when. For a question, answer it if the project does.
 - Write `finding` and `missing_fact` about the software only. Never write "we" or "I". Never say that something was or will be logged, filed, assigned or fixed, because you do not know.

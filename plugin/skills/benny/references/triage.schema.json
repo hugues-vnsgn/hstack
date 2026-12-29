@@ -2,7 +2,7 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["status", "summary", "category", "clearly_broken", "finding", "missing_fact", "route", "evidence",
-               "ticket_title", "same_ticket", "same_ticket_sure"],
+               "ticket_title", "same_ticket", "same_ticket_sure", "possible_fix"],
   "properties": {
     "status": {
       "type": "string",
@@ -49,6 +49,10 @@
     "same_ticket_sure": {
       "type": "boolean",
       "description": "true only for the same error signature, or the same area, trigger and symptom"
+    },
+    "possible_fix": {
+      "type": "string",
+      "description": "A listed pull request, such as #12, or a listed commit id that may fix this problem, or empty"
     }
   }
 }

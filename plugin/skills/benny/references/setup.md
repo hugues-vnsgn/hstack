@@ -1,6 +1,6 @@
 # Set up benny for a project
 
-Setup adds one or two files to the project, in `.hstack/benny/`. For reports in Slack, the user also creates a machine file and a Slack app. Never put a secret value in any of these files.
+Setup adds one or two files to the project, in `.hstack/benny/`. GitHub issues need nothing more than `gh`, signed in by the user. For reports in Slack, the user also creates a machine file and a Slack app. Never put a secret value in any of these files.
 
 | What | Where | Who changes it |
 |---|---|---|
@@ -27,10 +27,10 @@ In a new file, ask for or confirm these values:
 
 - `project.name`: a short name, which becomes a folder name.
 - `project.ref`: the revision to read, such as `origin/main`.
-- `triage.host`, `triage.model` and `triage.effort`: only when this project needs its own. Without them, each session uses the model of the role `judgment and prose`, and that model decides the host.
+- `triage.host`, `triage.model` and `triage.effort`: only when this project needs its own. Without them, each session uses the model of the role `judgment and prose`, and that model decides the host. If only one vendor may read the reports, set all three.
 - `triage.timeout_minutes`, at most 180, and `triage.max_cost_usd`: the limits of one run.
 
-Tell the user that the chosen model's vendor receives each report, the source files that the model opens, and the open tickets when a tracker is set.
+Tell the user that the chosen model's vendor receives each report and the source files that the model opens. For a GitHub issue it also receives the other open issues and the newest pull requests. For a report from Slack it receives the open tickets when a tracker is set.
 
 ## 3. Prepare the routing map
 
@@ -43,7 +43,7 @@ Skip this step unless some reports belong to another team. Without a routing map
 
 ## 4. Check it
 
-Run the [check](../SKILL.md#check). It refuses an unknown key, a wrong value, a missing key, or a model that `worker.py` refuses for that host. The message names the key. Fix that key with the user, and run it again until it exits 0. Then offer `--live`.
+Run the [check](../SKILL.md#check). It refuses an unknown key, a wrong value, a missing key, or a model that `worker.py` refuses for that host. The message names the key. Fix that key with the user, and run it again until it exits 0. If the user wants answers in GitHub issues, also run `gh auth status`. If it fails, ask the user to run `gh auth login` in their own terminal. Then offer `--live`.
 
 Both files are safe to commit, because they hold no secret. Do not commit them unless the user asks.
 
