@@ -282,6 +282,8 @@ DROPPED = [
     ("See tracker.example.ai/issues/42 for tracking.", "a link"),
     ("See //evil.example/phish for details.", "a link"),
     ("See tracker.example.net:8080/issues/1.", "a link"),
+    ("See tracker.example.de/issues/42 for status.", "a link"),
+    ("See example.eu:8080/fix for the fix.", "a link"),
     ("See www.example.invalid.", "a link"),
     ("The total fails, <@U123> knows it.", "a mention"),
     ("The total fails, <!subteam^S1>.", "a mention"),
@@ -323,6 +325,7 @@ KEPT = [
     "The client throws java.net.SocketTimeoutException when the cart request hangs.",
     "System.Net.Http fails to parse the empty response header.",
     "The page loses its socket.io connection after a minute.",
+    "The sum in cart.js/total differs from user.id/total.",
     "The API returns <!DOCTYPE html> instead of JSON on 500 errors.",
     "The template leaves <!-- placeholder --> in the rendered HTML.",
     # The next ones pass on purpose. A bare name is no link while the reply is posted with link
@@ -748,6 +751,12 @@ def test_the_copy_holds_what_the_project_keeps_out_of_its_archives(
     assert seen["files"]["docs/cart.md"] == "The total of an empty cart is 0.\n"
     assert seen["files"]["stamp"] == "$Format:%H$\n"
     assert benny.git("status", "--porcelain") == before
+
+
+def test_a_terminal_without_a_character_still_shows_the_verdict(benny: Benny) -> None:
+    benny.answers(("", {"finding": "The cart \u2192 total fails."}))
+    done = benny.run("triage", "--report", str(benny.report), PYTHONIOENCODING="ascii")
+    assert done.code == 0 and "The cart \\u2192 total fails." in done.out
 
 
 def test_an_answer_with_half_an_emoji_still_gives_a_verdict(benny: Benny) -> None:

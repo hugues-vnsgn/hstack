@@ -127,7 +127,10 @@ MENTION = re.compile(r"<[@#](?-i:[A-Z][A-Z0-9]+)|<!(?:channel|here|everyone|subt
 # What Slack would make a link. A bare name such as linear.app passes, because it looks like socket.io or a file name.
 # So post a reply only with link parsing off.
 LINK = re.compile(r"\w://|\bwww\.|\bmailto:|(?<![\w:/])//[\w-]+(?:\.[\w-]+)+/|\w\.(?:com|org)\b|\w(?<!asp)\.net(?::\d+)?/|"
-                  r"\w\.(?:io|dev|app|co|ly|me|ai|uk|cloud|gg|info|xyz|site|page|link)(?::\d+)?/", re.I)
+                  r"\w\.(?:dev|app|cloud|info|xyz|site|page|link)(?::\d+)?/|"
+                  # A country's ending, unless it is more likely a file or a field, as in cart.js/total.
+                  r"\w\.(?!(?:cs|db|fs|go|gz|hs|id|js|kt|md|ml|mm|pl|ps|py|rb|rs|sh|so|ts|ui|vb)/)[a-z]{2}(?::\d+)?/",
+                  re.I)
 
 # Clear claims by a person or about a record. No list finds them all, so ticket_line() states the truth itself.
 _RECORD = r"(?:tickets?|issues?|bugs?|reports?)"
@@ -638,6 +641,7 @@ def main() -> int:
     judging.add_argument("--report", required=True, metavar="FILE", help="the report as a text file, or - for stdin")
     options = parser.parse_args()
     os.umask(0o077)  # A report can hold private data.
+    sys.stdout.reconfigure(errors="backslashreplace")  # Else a character that the terminal lacks loses the verdict.
     for name in STOP_SIGNALS:
         signal.signal(name, stop)
     try:
