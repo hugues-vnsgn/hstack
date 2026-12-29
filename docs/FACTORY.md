@@ -660,15 +660,14 @@ Workers never get `CLAUDE_CONFIG_DIR`. In a shell that sets it, a plain `claude`
 
 ## Releasing
 
-The skills and the factory have one version and one release, `v<version>`. A maintainer starts `.github/workflows/release.yml` by hand on `main`, with the version as its only input. It has three jobs:
+The skills and the factory have one version and one release, `v<version>`. A maintainer makes it on a Mac with Apple silicon, with `gh` logged in and Rust 1.100.0 installed through `rustup`. No workflow at GitHub can release.
 
-1. `check` runs `scripts/release_check.py`. The version fields of `Cargo.toml` and of the plugin and marketplace manifests must equal the version, `docs/RELEASE-<version>.md` must not be empty, and `origin` must not have the tag yet.
-2. `program` builds `hstack` on a Mac with Apple silicon. It checks what `hstack --version` prints, that macOS 11 is the oldest system it is built for, and that it needs no library from outside macOS. Then it runs every scenario against that program, and packs it with its license, the licenses of the libraries inside it, and a checksum.
-3. `release` pushes the annotated tag and publishes the release with both files, as GitHub's latest. If it fails after it pushed the tag, choose **Re-run failed jobs** on GitHub. A new run stops in `check`, because the tag exists.
+1. `python3 scripts/release.py draft <version>` makes a fresh clone of `main` from GitHub. There it runs `scripts/release_check.py`: the version fields of `Cargo.toml` and of the plugin and marketplace manifests must equal the version, `docs/RELEASE-<version>.md` must not be empty, and `origin` must not have the tag yet. It builds `hstack`, packs it with its license, the licenses of the libraries inside it, and a checksum, and unpacks it again. The unpacked program must print the version, run on macOS 11, need no library from outside macOS, and hold no path of the maintainer's home folder. Every scenario runs against it. Then the same packed file goes into a draft release. A draft is visible to the maintainers only, and has no tag.
+2. `python3 scripts/release.py publish <version>` downloads the draft, compares its files with their checksums, and makes it public as GitHub's latest. GitHub then creates the tag on the commit that the program was built from.
 
-On any other branch, only `check` and `program` run, so you can try a release and publish nothing.
+If `draft` stops, nothing is on GitHub. To replace a draft, delete it on GitHub first. The program comes from the maintainer's Mac, so nobody else can prove how it was built. A build at GitHub with attestations is planned for the time when others install hStack.
 
-Observed on 2026-12-28: the workflow before this one released `v0.10.0`, for the skills alone. The Python program had its last release, `factory-v0.3.1`, on 2026-12-25.
+Up to 0.11.1, a workflow at GitHub built and published the release. GitHub often had no free Mac for it. On 2026-12-28, the workflow before that one released `v0.10.0`, for the skills alone. The Python program had its last release, `factory-v0.3.1`, on 2026-12-25.
 
 ## Known limits
 
