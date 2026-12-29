@@ -11,6 +11,7 @@ from benny_store import Refused, Unfinished
 
 GH_TIMEOUT_S = 30
 LISTED = 100
+DEEPEST = 1_000  # Ten requests, only when the newest hundred cannot tell.
 CLOCK_SLACK_S = 300  # How far this machine's clock may be from GitHub's.
 LONGEST_TICKS = 20
 EVIDENCE_CHARS = 8_000  # GitHub takes 65,536 characters, and a report has up to 50,000.
@@ -50,8 +51,8 @@ def read(*args: str) -> object:
         raise GhUnclear(f"gh {args[0]} {args[1]} printed no JSON") from None
 
 
-def newest(repo: str, state: str, fields: str) -> list[dict]:
-    return read("issue", "list", "--repo", repo, "--state", state, "--limit", str(LISTED), "--json", fields)
+def newest(repo: str, state: str, fields: str, limit: int = LISTED) -> list[dict]:
+    return read("issue", "list", "--repo", repo, "--state", state, "--limit", str(limit), "--json", fields)
 
 
 def open_tickets(repo: str) -> list[Ticket]:
@@ -69,14 +70,15 @@ def hidden(key: str) -> str:
 def find(repo: str, key: str, since: int) -> str:
     """The URL of the ticket that holds key, or nothing when none was created after since."""
     # Without --search, because GitHub's search index lags behind the issues.
-    issues = newest(repo, "all", "url,body,createdAt")
-    found = [issue["url"] for issue in issues if hidden(key) in issue["body"]]
-    if found:
-        return found[-1]
-    if len(issues) >= LISTED and created_at(issues[-1]) > since - CLOCK_SLACK_S:
-        raise Unfinished(f"{repo} has {LISTED} newer issues, so benny cannot tell whether it filed the ticket. "
-                         f"Look for {hidden(key)} in the text of its issues")
-    return ""
+    for limit in (LISTED, DEEPEST):
+        issues = newest(repo, "all", "url,body,createdAt", limit)
+        found = [issue["url"] for issue in issues if hidden(key) in issue["body"]]
+        if found:
+            return found[-1]
+        if len(issues) < limit or created_at(issues[-1]) <= since - CLOCK_SLACK_S:
+            return ""
+    raise Unfinished(f"{repo} has {DEEPEST} newer issues, so benny cannot tell whether it filed the ticket. "
+                     f"Look for {hidden(key)} in the text of its issues")
 
 
 def created_at(issue: dict) -> float:

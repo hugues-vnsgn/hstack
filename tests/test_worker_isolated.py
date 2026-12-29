@@ -148,6 +148,13 @@ def test_an_isolated_agy_job_that_did_more_than_read_fails_and_names_the_step(
     assert rig.run(rig.job("antigravity"), agy_stream(READ, step))["state"] == "done"
 
 
+def test_an_isolated_agy_job_takes_a_brief_that_no_argument_could_hold(rig: WorkerRig) -> None:
+    rig.brief.write_text("x" * 200_000, encoding="utf-8")
+    assert rig.run(rig.job("antigravity", isolated=True), agy_result())["state"] == "done"
+    [call] = rig.calls()
+    assert json.loads(call["stdin"])["message"]["content"] == "x" * 200_000
+
+
 def test_an_isolated_agy_job_that_only_read_and_answered_is_done(rig: WorkerRig) -> None:
     quiet = [{"step_type": k} for k in ("user_input", "system_message", "agent_response", "finish")]
     assert (

@@ -536,16 +536,32 @@ def test_a_write_that_may_still_land_is_not_sent_again_within_a_minute(
     assert (len(desk.issues()), len(desk.slack.replies())) == (1, 1)
 
 
-def test_a_list_that_ends_after_the_intent_proves_nothing(desk: Desk) -> None:
+@pytest.mark.parametrize(("newer", "code"), [(120, 0), (1_000, 1)])
+def test_only_a_thousand_newer_issues_hide_whether_the_ticket_was_filed(
+    desk: Desk, newer: int, code: int
+) -> None:
     desk.judge()
     desk.tracker(always={"issue create": "fail"})
     assert desk.post().code == 1
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    desk.tracker([ticket(n, createdAt=now) for n in range(1, 121)])
+    desk.tracker([ticket(n, createdAt=now) for n in range(1, newer + 1)])
     desk.edit("intent_at = intent_at - 61")
     done = desk.post()
-    assert done.code == 1 and "100 newer issues" in done.err
-    assert len(desk.issues()) == 120 and not desk.slack.posts()
+    assert done.code == code
+    assert ("1000 newer issues" in done.err) == bool(code)
+    assert len(desk.issues()) - newer == len(desk.slack.replies()) == 1 - code
+
+
+def test_a_filed_ticket_below_a_hundred_newer_issues_is_found(desk: Desk) -> None:
+    desk.judge()
+    desk.tracker(faults={"issue create": ["fail-after"]}, always={"issue list": "fail"})
+    assert desk.post().code == 1
+    [filed] = desk.issues()
+    desk.tracker([filed, *(ticket(n, createdAt=filed["createdAt"]) for n in range(2, 151))])
+    desk.edit("intent_at = intent_at - 61")
+    assert desk.post().code == 0
+    assert len(desk.issues()) == 150
+    assert filed["url"] in json.dumps(desk.slack.replies())
 
 
 def test_a_clock_that_goes_back_makes_nobody_wait_longer_than_a_minute(desk: Desk) -> None:
@@ -871,6 +887,21 @@ def test_a_verdict_that_is_already_in_the_thread_stops_both_commands(desk: Desk)
         done = desk.on(command)
         assert done.code == 1 and "already has a verdict" in done.err
     assert not desk.wrote()
+
+
+def test_a_ticket_is_closed_when_another_run_answers_the_thread_first(desk: Desk) -> None:
+    desk.judge()
+    desk.tracker(faults={"issue create": ["slow-after"]})
+    desk.slack.faults = {"conversations.replies": ["", "500", "500", "500", "500"]}
+    assert desk.post().code == 1
+    assert desk.status().startswith("ticketed")
+    desk.slack.faults = {}
+    desk.slack.say("Known.\n\n[benny:bug]", **BOT)
+    done = desk.post()
+    assert done.code == 1 and "already has a verdict" in done.out
+    assert desk.status().startswith("undone")
+    assert [issue["state"] for issue in desk.issues()] == ["CLOSED"]
+    assert not desk.slack.posts()
 
 
 def test_a_person_who_quotes_a_marker_stops_nothing(desk: Desk) -> None:

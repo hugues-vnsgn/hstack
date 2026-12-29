@@ -26,6 +26,10 @@ class Gone(Unfinished):
     """The first message of the thread was deleted."""
 
 
+class Answered(Unfinished):
+    """The thread holds a verdict that this report did not send, such as one from a second state folder."""
+
+
 class TooEarly(Unfinished):
     """The last write may still land, so the row keeps the reason of that write."""
 
@@ -141,8 +145,9 @@ class Posting:
                 "The reply", State.REPLY_INTENDED, State.REPLIED, look, self.check_thread,
                 lambda: {"reply_ts": self.slack.reply(self.report.channel, self.report.ts, text, link),
                          "reason": earlier}))
-        except (Gone, ReplyRefused) as error:
-            if self.report.state == State.JUDGED:
+        except (Gone, ReplyRefused, Answered) as error:
+            # A verdict that arrives while the own reply is still unclear can be that reply. The next run looks.
+            if self.report.state == State.JUDGED or isinstance(error, Answered) and not self.report.certain:
                 raise
             self.report = self.store.move(self.report, State.UNDO_INTENDED, certain=1, reason=str(error))
 
@@ -207,7 +212,7 @@ def read_unanswered(slack: Slack, place: Place) -> Thread:
     if thread.gone:
         raise Gone("The first message of the thread is gone")
     if slack.verdict_in(thread):
-        raise Unfinished("The thread already has a verdict of benny")
+        raise Answered("The thread already has a verdict of benny")
     return thread
 
 

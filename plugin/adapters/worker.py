@@ -314,7 +314,7 @@ def agy_refusal(job: Job, prompt: str) -> dict:
     blocked = claude_on_agy(job["model"])
     if blocked:
         return {"state": "blocked", "reason": blocked}
-    too_long = agy_brief_problem(prompt)
+    too_long = "" if job.get("isolated") else agy_brief_problem(prompt)  # Only an argument has the limit.
     return {"state": "failed", "reason": too_long} if too_long else {}
 
 
@@ -1334,9 +1334,9 @@ def help_text() -> str:
         "id": "Names the files of this run in out_dir, so it is one file name.",
         "harness": f"{', '.join(HARNESS)}.",
         "brief": (
-            f"Path of the prompt file. Over {AGY_BRIEF_LIMIT:,} bytes, the limit on this OS, an antigravity job ends "
-            "failed before agy starts. agy gets the brief as an argument, which other users of the machine can see. "
-            "claude, omp and an isolated antigravity job get it on stdin."),
+            "Path of the prompt file. claude, omp and an isolated antigravity job get it on stdin. Any other "
+            "antigravity job gets it as an argument, which other users of the machine can see, and ends failed before "
+            f"agy starts if it is over {AGY_BRIEF_LIMIT:,} bytes, the limit on this OS."),
         "cwd": "Folder the CLI runs in.",
         "model": (
             "Model id for the harness. An antigravity job takes gemini-4-neon or gemini-4-neon-high, and a level in the "

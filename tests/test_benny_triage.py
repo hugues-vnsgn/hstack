@@ -535,7 +535,7 @@ def test_the_limits_of_the_config_reach_the_job(benny: Benny) -> None:
     assert (job["timeout_s"], job["max_cost_usd"]) == (120, 0.25)
 
 
-def test_a_full_brief_fits_antigravity_with_the_whole_report(benny: Benny) -> None:
+def test_a_long_brief_reaches_antigravity_with_the_whole_report(benny: Benny) -> None:
     for number in range(400):
         (benny.repo / "src" / f"{'x' * 150}{number}").touch()
     benny.git("add", "src")
@@ -548,17 +548,9 @@ def test_a_full_brief_fits_antigravity_with_the_whole_report(benny: Benny) -> No
     benny.triage(*flags)
     [run] = (benny.state / "shop/runs").iterdir()
     brief = (run / "brief.md").read_text("utf-8")
-    assert 127_000 < len(brief.encode()) <= 128_000
+    assert len(brief.encode()) > 128_000  # More than one argument can hold.
     assert report in brief
     assert re.search(r"^The project has \d+ more files than this list\.", brief, re.M)
-
-
-def test_a_brief_that_cannot_fit_starts_nothing(benny: Benny) -> None:
-    (benny.folder / "routing.toml").write_text(ROUTES.replace("src/billing/", "x" * 130_000))
-    flags = ["--host", "antigravity", "--model", "gemini-4-hydrogen", "--effort", "high"]
-    message = benny.refusal("triage", "--report", str(benny.report), *flags)
-    assert "128000-byte limit" in message
-    assert benny.worker.calls() == []
 
 
 # Runs without a verdict
