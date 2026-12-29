@@ -1,7 +1,7 @@
 //! `kill -9` in each long step, then `resume` or `close`.
 
 use anyhow::{Result, ensure};
-use factory_scenarios::{Run, Scenario, Spec, World, alive};
+use factory_scenarios::{Run, Scenario, Spec, World, alive, claude_login};
 use serde_json::{Value, json};
 
 const HANGUP: i32 = 1;
@@ -302,7 +302,9 @@ fn after_the_verdict(world: &mut World) -> Result<()> {
 }
 
 /// Kill a run while a worker works. The plan holds only the first attempt.
-fn killed_in_worker(world: &mut World, state: &str) -> Result<()> {
+///
+/// `has_copy` says whether that attempt holds a copy of a login. The next command deletes it.
+fn killed_in_worker(world: &mut World, state: &str, attempt: &str, has_copy: bool) -> Result<()> {
     world.write_config()?;
     let spec = world.write_spec(&Spec::default())?;
     for (verb, after) in [("resume", "VERIFIED"), ("close", "ABORTED")] {
@@ -313,9 +315,12 @@ fn killed_in_worker(world: &mut World, state: &str) -> Result<()> {
             "killed in {} and not in {state}",
             run.state
         );
+        let copy = world.attempt(&run, attempt).join("home");
+        ensure!(copy.exists() == has_copy, "{} is wrong", copy.display());
         world.expect(0, &["status", &run.id])?;
         world.then(0, verb, &run, after)?;
         held.check_stopped()?;
+        ensure!(!copy.exists(), "{verb} left {}", copy.display());
     }
     Ok(())
 }
@@ -323,20 +328,21 @@ fn killed_in_worker(world: &mut World, state: &str) -> Result<()> {
 fn in_the_build(world: &mut World) -> Result<()> {
     let edits = json!({"src/app.txt": "hell", "src/app.txt.tmp": "partial"});
     world.claude(json!({"builder-1": {"edits": edits, "hold": true}}))?;
-    killed_in_worker(world, "EXECUTING")
+    killed_in_worker(world, "EXECUTING", "builder-1", claude_login::IN_A_FILE)
 }
 
 fn in_the_review_of_claude(world: &mut World) -> Result<()> {
     world.use_claude_only();
     world.claude(json!({"verifier-1": {"hold": true}}))?;
-    killed_in_worker(world, "TIER3_REVIEWING")
+    let has_copy = claude_login::IN_A_FILE;
+    killed_in_worker(world, "TIER3_REVIEWING", "verifier-1", has_copy)
 }
 
 fn in_the_review_of_agy(world: &mut World) -> Result<()> {
     // The copy of the login goes away, and what the killed worker wrote into it is not used.
     // This worker goes on writing its login until it is stopped.
     world.agy(json!({"verifier-1": {"hold": true, "keeps_login": true}}))?;
-    killed_in_worker(world, "TIER3_REVIEWING")
+    killed_in_worker(world, "TIER3_REVIEWING", "verifier-1", true)
 }
 
 fn in_check_holdout(world: &mut World) -> Result<()> {
