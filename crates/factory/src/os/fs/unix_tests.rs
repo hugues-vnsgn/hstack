@@ -611,6 +611,20 @@ fn a_changed_folder_names_what_changed_at_its_top() {
     assert_eq!(after.changed_in(&before), changed);
 }
 
+/// Only Linux needs a pause after a look. The quickest of many looks is free of what else runs here.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_look_at_a_folder_makes_no_pause_on_macos() {
+    let folder = tempdir().unwrap();
+    let look = |_| {
+        let started = Instant::now();
+        FolderState::of(folder.path()).unwrap();
+        started.elapsed()
+    };
+    let quickest = (0..50).map(look).min().unwrap();
+    assert!(quickest < Duration::from_millis(5), "{quickest:?}");
+}
+
 #[test]
 fn a_folder_that_cannot_be_read_has_no_state() {
     let folder = tempdir().unwrap();

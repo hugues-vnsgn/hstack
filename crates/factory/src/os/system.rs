@@ -23,6 +23,8 @@ pub(super) trait System {
     const PATH_SEPARATOR: char;
     /// Where every user may make temporary files, the best one first.
     const SHARED_TEMPORARY: &'static [&'static str];
+    /// How far apart two changes of a file must be to get different [`System::change_marks`].
+    const CHANGE_STEP: Duration = Duration::ZERO;
 
     /// The system's own folders with programs.
     fn tool_folders(tools: SystemTools) -> &'static [&'static str];
