@@ -53,15 +53,9 @@ impl Work<'_> {
         let locked = self.locked_tests()?;
         let design = match &run.progress {
             Some(Progress::BuildFeature) => {
-                let began = events
-                    .iter()
-                    .any(|event| event.gate() == Some(GateName::Design))
-                    || self
-                        .ledger
-                        .attempts(&run.run_id)?
-                        .iter()
-                        .any(|attempt| attempt.step == Some(Step::Design));
-                if began {
+                let attempts = self.ledger.attempts(&run.run_id)?;
+                let mut steps = attempts.iter().map(|attempt| attempt.step);
+                if steps.any(|step| step == Some(Step::Design)) {
                     Some(history::accepted_design(&events, run)?)
                 } else {
                     None

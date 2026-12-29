@@ -1,16 +1,17 @@
-# hStack AI Software Factory (`0.11.1`)
+# hStack AI Software Factory (`0.12.0`)
 
 The hStack AI Software Factory is a Rust program, `hstack`, that turns a Markdown work item spec into a verified, human-approved pull request and squash merge. Its source is in `crates/factory/`. The hStack skills ship from `plugin/` in the same repository and in the same release. [Get hStack](../README.md#get-hstack) installs both.
 
 Up to 0.3.1 the factory was a Python program. The Rust program has the same commands and flags, and reads the same home folder, repo configs and ledger. [Allowed differences](../tests/parity/differences.md) lists the 35 places where it does something else.
 
-**Which program was observed.** This guide marks what somebody saw happen with **Observed**. Unless such a note names 0.11.0 or 0.11.1, it is about the Python program, 0.3.1 or older. With the Rust program:
+**Which program was observed.** This guide marks what somebody saw happen with **Observed**. Unless such a note names 0.11.0 or newer, it is about the Python program, 0.3.1 or older. With the Rust program:
 
 - **Observed.** On 2026-12-28 on macOS with claude 2.1.358, `agy` 1.6.4 and `gh` 2.106.0, two runs in a private test repository were published and merged. `claude` built one and `agy` reviewed it. The other one had the roles the other way round and a hidden test set. In the first run, a `claude` login had run out, and hStack renewed it. `hstack merge` refused a commit without a check, one with a pending check and one with a red check. The program was a build from before the release.
 - **Observed.** On 2026-12-29, with the program that the release workflow built in a trial run at GitHub, and the same workers. `kill -9` stopped hStack once while `claude` was building and once while `agy` was reviewing. Each worker lived on until `hstack resume` stopped it and started a new attempt, and both runs reached `VERIFIED`. Two runs stopped in `BLOCKED_BASELINE` because the tests of the base were really red. A run with `allowed_failing_base_commands` repaired the base and was merged. An earlier run of the same item ended in `ABORTED` when `hstack resume` found its pull request closed.
 - **Observed.** On 2026-12-29, with the released program, downloaded with `gh`. It published and merged a run that the trial program had started. It also took a new item from the spec to the merge, with `agy` as builder and `claude` as verifier. Three factory homes with 64 runs were moved from 0.3.1, and `hstack status` showed the same before and after.
 - **Observed.** On 2026-12-29 with 0.11.0, a change to a private Rust server with PostgreSQL went from its spec to the merge in 48 minutes, with a hidden test set and no fix round. `claude` built and reviewed it.
 - **Observed.** On 2026-12-29 with a build of 0.11.1 on the real GitHub: `hstack merge` refused a pull request whose base branch somebody had changed, and one in a renamed repository until `origin` had the new name. `hstack resume` worked once the base branch was set back, and the merge worked once `origin` was right.
+- **Observed.** On 2026-12-29 with a build of 0.12.0 on the real GitHub: a feature with a design, a bug fix and a refactoring went from the spec to the merge in a private test repository. `agy` built the first and the third and `claude` reviewed them, and the bug fix had the roles the other way round. A real ledger with ten finished runs moved from version 4 to 5, and every stored value stayed the same.
 - **Unobserved.** A fix round with real workers, a real usage limit, a repo with Gradle, a real merge queue, a pull request of a real fork, and `hstack override-verifier`. Tests with stand-ins for the workers and for `gh` cover most of this.
 
 ## Requirements
@@ -56,7 +57,7 @@ uv tool install "git+https://github.com/hugues-vnsgn/hstack@factory-v0.3.1"
 You need Rust 1.100 or newer and a C compiler, such as the one in Xcode's command line tools. Build in a checkout of the release:
 
 ```bash
-git clone --depth 1 --branch v0.11.1 https://github.com/hugues-vnsgn/hstack.git
+git clone --depth 1 --branch v0.12.0 https://github.com/hugues-vnsgn/hstack.git
 cd hstack
 cargo build --release --locked --package hstack-factory
 ```
@@ -578,7 +579,7 @@ Each process that works on a run makes its temporary folders below one `hst-*` f
 `kill -9` ends a process before it can do that. So the run writes the path of each folder to `runs/<run_id>/temporary-folders.json` before it makes the folder. The next `hstack resume`, `publish`, `override-verifier`, `merge` or `close` that accepts the run removes exactly the folders named there, even if `$TMPDIR` has changed since. It never searches by name, so it does not touch the folder of another run. If a folder cannot be removed within 10 seconds, the command prints a warning, keeps the path in the file and goes on. Before that, it stops the worker, install or test that ran at the kill with its whole process group, even if the first process of the group has ended. In that last case it can recognize the group only by a process that started before the kill or up to 12 seconds after the last sign of life of the run. If every process left in the group is younger, for example a server that a build script started a minute after the kill, the command leaves the group alone and prints a warning with its number. `hstack check-holdout` has no run, so it keeps its file in `runs/.check-holdout-<repo_id>/`, and the next `hstack check-holdout` of that repo cleans up after a killed one.
 
 - **Limit.** A process that left its process group with `setsid` is not stopped. After `kill -9`, the `claude` of a login renewal and an `agy usage` check can live until they end by themselves, because no file names them. A folder that a killed engine left before this change is in no file, so remove it by hand.
-- **Unobserved.** A cleanup after a kill during `[setup]`, Tier 1, the hidden tests or a call of `gh` in a live run. A kill during a real build and a real review was [observed with 0.11.0](#hstack-ai-software-factory-0111). Tests kill the engine during `[setup]`, Tier 1, the hidden tests, the review, `gh pr create` and `gh pr view`, with stubs for the workers, the sandbox and `gh`.
+- **Unobserved.** A cleanup after a kill during `[setup]`, Tier 1, the hidden tests or a call of `gh` in a live run. A kill during a real build and a real review was [observed with 0.11.0](#hstack-ai-software-factory-0120). Tests kill the engine during `[setup]`, Tier 1, the hidden tests, the review, `gh pr create` and `gh pr view`, with stubs for the workers, the sandbox and `gh`.
 
 ## Factory Board
 

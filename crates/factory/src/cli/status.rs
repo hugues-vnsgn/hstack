@@ -12,7 +12,7 @@ use crate::pystr;
 use crate::store::Ledger;
 use crate::text::json::dump_pretty;
 use crate::text::redact::redact_secrets;
-use crate::types::{RunId, RunState, Timestamp, Verdict};
+use crate::types::{RunId, RunState, Step, Timestamp, Verdict};
 use serde_json::Value;
 
 use super::CliError;
@@ -241,17 +241,18 @@ pub(super) fn show_text(
         if same_vendor && attempt.verdict == Some(Verdict::Pass) {
             verdict.push_str(" (same-vendor, advice only)");
         }
-        let head = attempt
-            .head_sha
-            .as_ref()
-            .map(|sha| sha.as_str())
-            .unwrap_or("None");
+        let head = match (&attempt.head_sha, attempt.view.step) {
+            (Some(sha), _) => format!(" at {sha}"),
+            // A design makes no commit.
+            (None, Some(Step::Design)) => String::new(),
+            (None, _) => " at None".to_owned(),
+        };
         let role = match attempt.view.step {
             Some(step) if show_progress => format!("{} ({step})", attempt.view.role),
             _ => attempt.view.role.to_string(),
         };
         let line = format!(
-            "  {:>2} {:<8} {} {} {}{} at {}",
+            "  {:>2} {:<8} {} {} {}{}{}",
             attempt.view.attempt_id,
             role,
             attempt.view.model,
@@ -607,6 +608,32 @@ mod tests {
         let text = show_detail(&fixture, "run0001");
         assert_eq!(text.matches("again").count(), 8);
         assert!(text.contains("  - and 4 more\nnext "), "{text}");
+    }
+
+    #[test]
+    fn a_design_attempt_names_no_commit() {
+        let fixture = home();
+        let ledger = &fixture.ledger;
+        for (id, progress, end) in [
+            (
+                "design",
+                Progress::First(Playbook::Feature),
+                "builder (design) claude-opus-5-5 high running",
+            ),
+            (
+                "build",
+                Progress::BuildFeature,
+                "builder (build) claude-opus-5-5 high running at None",
+            ),
+        ] {
+            let mut record = run(id, RunState::Executing);
+            record.progress = Some(progress);
+            ledger.create_run(&record).unwrap();
+            let stamp = RulesStamp::of_this_hstack(&"a".repeat(64));
+            fixture::start_with_rules(ledger, id, AttemptRole::Builder, false, &stamp);
+            let text = show_detail(&fixture, id);
+            assert!(text.lines().any(|line| line.ends_with(end)), "{text}");
+        }
     }
 
     #[test]

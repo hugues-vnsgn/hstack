@@ -246,6 +246,10 @@ mod tests {
                 4,
                 "1596470af5fe901d3be1ca931acb483ca14262ed1050c0ce3373665e41563dee",
             ),
+            (
+                5,
+                "fe3b4b7064c7d730871c611163a183f0832a19a4c2fc8e9dde4e4d5f75bea36f",
+            ),
         ] {
             let text = statements(version).unwrap().join("\n");
             let found: String = Sha256::digest(text)

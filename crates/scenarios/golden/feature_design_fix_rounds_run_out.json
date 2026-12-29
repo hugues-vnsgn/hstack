@@ -466,8 +466,8 @@
         "fix rounds  1",
         "blocker     Step design gave no usable design after 1 of 1 fix rounds",
         "attempts",
-        "   1 builder (design) claude-opus-5-6 high done at None",
-        "   2 builder (design) claude-opus-5-6 high done at None",
+        "   1 builder (design) claude-opus-5-6 high done",
+        "   2 builder (design) claude-opus-5-6 high done",
         "  rules: hStack <version> (<checksum>)",
         "next        this run is final. Read the blocker and the attempts in <h...#8aa78abb2b0af4e2"
       ]
