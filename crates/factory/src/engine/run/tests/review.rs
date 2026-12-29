@@ -132,6 +132,104 @@ fn a_fix_round_after_a_fail_shows_the_findings_and_the_unchecked_rules() {
     );
 }
 
+#[test]
+fn a_fail_by_a_rule_names_it_to_the_builder_also_after_a_kill() {
+    let Some(rig) = Rig::new() else { return };
+    rig.push_upstream(("src/lib.rs", "\n"));
+    let review = Review::of(VerifierEnd::Judged(Verdict::Fail))
+        .finds_break_of(Severity::Blocking, "boundary-discipline")
+        .finds_break_of(Severity::NonBlocking, "rust: errors")
+        // hStack did not send these three.
+        .finds_break_of(Severity::Blocking, "sql: sets")
+        .finds_break_of(Severity::Blocking, "fix-root-causes")
+        .finds_break_of(Severity::Blocking, "");
+    let builder = Builder::new().edits(edit(&[HALF])).edits(edit(&[GOOD]));
+    let verifier = Verifier::new().says(review).says(Review::pass());
+    let run = rig.run(&builder, &verifier);
+    assert_eq!((run.state, run.fix_rounds_used), (RunState::Verified, 1));
+    let sent = &verifier.briefs()[0];
+    for named in ["\n### rust\n", "`rust: errors`", "`boundary-discipline`"] {
+        assert!(sent.contains(named), "{named}");
+    }
+
+    let detail = rig.details(&run, GateName::Tier3).remove(0);
+    assert_eq!(detail.get("rules"), None);
+    let findings = detail["findings"].as_array().unwrap();
+    let rules: Vec<_> = findings.iter().map(|finding| finding.get("rule")).collect();
+    let (boundary, errors) = (json!("boundary-discipline"), json!("rust: errors"));
+    assert_eq!(rules, [Some(&boundary), Some(&errors), None, None, None]);
+
+    let said = "`src/app.txt:1` greets only half the world";
+    let feedback = format!(
+        "  - `boundary-discipline`. [blocking] {said}\n  - `rust: errors`. [non-blocking] {said}\n  \
+         - [blocking] {said}\n  - [blocking] {said}\n  - [blocking] {said}\n"
+    );
+    let brief = &builder.briefs()[1];
+    assert!(brief.contains(&feedback), "{brief}");
+
+    let events = rig.events(&run);
+    let mut gates = events.iter().map(|event| event.gate());
+    let judged = gates.position(|gate| gate == Some(GateName::Tier3));
+    rig.rewind(&run, judged.unwrap() + 1, 2);
+    let builder = good();
+    let resumed = rig.resume(&run.run_id, &builder, &Verifier::passes());
+    assert_eq!(resumed.unwrap().state, RunState::Verified);
+    let brief = &builder.briefs()[0];
+    assert!(brief.contains(&feedback), "{brief}");
+}
+
+/// `agy` takes a brief of 128,000 bytes at most.
+#[test]
+fn a_brief_that_only_the_rules_make_too_large_goes_without_them() {
+    const LIMIT: usize = 128_000;
+    let Some(rig) = Rig::new() else { return };
+    // How large the brief gets, whether it has the rules, and what the event says about them.
+    let review = |padding: usize| {
+        let builder = Builder::new().acts(|request| {
+            let text = format!("hello world\n{}\n", "x".repeat(padding));
+            fs::write(request.cwd.join(APP), text).unwrap();
+            Ok(edit(&[]).make(request))
+        });
+        let named = Review::pass().finds_break_of(Severity::NonBlocking, "boundary-discipline");
+        let verifier = Verifier::new().says(named);
+        let run = rig.run(&builder, &verifier);
+        let brief = verifier.briefs().remove(0);
+        let detail = rig.details(&run, GateName::Tier3).remove(0);
+        let has_rules = brief.contains("## hStack rules");
+        // A verifier that got no rules cannot name one.
+        let rule = detail["findings"][0].get("rule");
+        assert_eq!(rule.is_some(), has_rules);
+        (brief.len(), has_rules, detail.get("rules").cloned())
+    };
+    let left_out = Some(json!("left out, the brief is too large"));
+    let (small, _, _) = review(1);
+    let most = 1 + LIMIT - small;
+    assert_eq!(review(most), (LIMIT, true, None));
+    let (plain, has_rules, note) = review(most + 1);
+    assert_eq!((has_rules, note), (false, left_out.clone()));
+
+    // Without the rules it is too large from here on, so they are not to blame.
+    let most = most + 1 + LIMIT - plain;
+    assert_eq!(review(most), (LIMIT, false, left_out));
+    assert_eq!(review(most + 1), (LIMIT + 1, false, None));
+
+    // `claude` reads its brief from a pipe.
+    rig.configure(&Repo {
+        builder: (DriverName::Agy, "gemini-4-neon"),
+        verifier: (DriverName::Claude, "claude-opus-5-6"),
+        ..Repo::default()
+    });
+    let builder = Builder::of(DriverName::Agy, Vendor::Google).acts(|request| {
+        fs::write(request.cwd.join(APP), "x".repeat(LIMIT)).unwrap();
+        Ok(edit(&[]).make(request))
+    });
+    let verifier = Verifier::of(DriverName::Claude, Vendor::Anthropic).says(Review::pass());
+    let run = rig.run(&builder, &verifier);
+    assert!(verifier.briefs()[0].contains("## hStack rules"));
+    let detail = rig.details(&run, GateName::Tier3).remove(0);
+    assert_eq!(detail.get("rules"), None);
+}
+
 /// A kill after the verdict is in the ledger and before the run moves on.
 #[test]
 fn a_stored_verdict_is_used_with_its_whole_review() {
@@ -360,6 +458,7 @@ fn what_a_review_says_is_kept_without_secrets() {
         path: format!("src/{SECRET}.txt"),
         message: format!("saw {SECRET}"),
         line: Some(1),
+        rule: None,
     });
     review.unchecked.push(UncheckedRule {
         rule: format!("Hide {SECRET}."),

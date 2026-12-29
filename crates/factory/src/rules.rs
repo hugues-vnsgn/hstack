@@ -204,7 +204,8 @@ impl Rules {
         self.names().any(|known| known == name)
     }
 
-    fn names(&self) -> impl Iterator<Item = String> {
+    /// The name of each of these rules, as [`Rules::has`] knows it.
+    pub fn names(&self) -> impl Iterator<Item = String> {
         let principles = self.principles.iter().map(|skill| skill.name.to_owned());
         principles.chain(
             self.languages

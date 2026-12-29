@@ -16,6 +16,10 @@ pub const ALL: &[Scenario] = &[
         play: failed_reviews_run_out,
     },
     Scenario {
+        name: "review_names_a_broken_rule",
+        play: review_names_a_broken_rule,
+    },
+    Scenario {
         name: "agy_gives_no_verdict_then_override",
         play: agy_gives_no_verdict,
     },
@@ -74,6 +78,31 @@ fn failed_reviews_run_out(world: &mut World) -> Result<()> {
     world.claude(json!({"builder-1": {"edits": {"src/app.txt": "hello half world\n"}}}))?;
     world.agy(json!({"verifier-1": failed("too short"), "verifier-2": failed("no dot")}))?;
     world.run_to("BLOCKED_CIRCUIT_BREAKER")?;
+    Ok(())
+}
+
+/// The builder of the next round and the owner read the name of the rule, also if hStack was killed
+/// right after the verdict. A name that hStack did not send is gone.
+fn review_names_a_broken_rule(world: &mut World) -> Result<()> {
+    let finding = |rule: &str| {
+        json!({"severity": "blocking", "path": "src/app.txt", "line": 1,
+        "message": "greets only half the world", "rule": rule})
+    };
+    let findings = [finding("boundary-discipline"), finding("be-nice")];
+    let failed = json!({"verdict": {"verdict": "FAIL", "findings": findings}});
+    let half = json!({"edits": {"src/app.txt": "hello half world\n"}});
+    let third = json!({"edits": {"src/app.txt": "hello third of the world\n"}});
+    world.config["budgets"]["max_fix_rounds"] = json!(1);
+    world.claude(json!({"builder-1": half, "builder-2": third}))?;
+    world.agy(json!({"verifier-1": failed, "verifier-2": failed}))?;
+    let run = world.run_to("BLOCKED_CIRCUIT_BREAKER")?;
+    world.expect(0, &["status", &run.id])?;
+
+    world.rewind(&run, "TIER3_REVIEWING")?;
+    world.config["budgets"]["max_fix_rounds"] = json!(2);
+    world.write_config()?;
+    world.then(0, "resume", &run, "VERIFIED")?;
+    world.expect(0, &["status", &run.id])?;
     Ok(())
 }
 

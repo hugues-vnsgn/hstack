@@ -338,6 +338,7 @@ fn finding(item: &Value) -> Option<VerifierFinding> {
         path: item.get("path")?.as_str()?.to_owned(),
         message: item.get("message")?.as_str()?.to_owned(),
         line,
+        rule: item.get("rule").and_then(Value::as_str).map(str::to_owned),
     })
 }
 

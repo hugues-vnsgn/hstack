@@ -379,6 +379,9 @@ fn an_odd_finding_reaches_the_fix_round_without_its_secret() {
             "severity": "blocking", "path": APP, "line": 1, "message": format!("nul <NUL>byte, {ODD}")
         })];
         findings.extend(ODD_SECRETS.map(|(said, _, _)| {
+            json!({"severity": "blocking", "path": APP, "message": "no", "rule": said})
+        }));
+        findings.extend(ODD_SECRETS.map(|(said, _, _)| {
             json!({"severity": "blocking", "path": said, "line": 1, "message": format!("see {said}")})
         }));
         let fail = verdict("FAIL", json!(findings));

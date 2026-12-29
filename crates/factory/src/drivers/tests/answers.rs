@@ -305,3 +305,46 @@ fn a_reason_ends_with_the_last_words_of_a_tool() {
     assert_eq!(shown[2], "a b c d e f g\u{fffd}h");
     assert_eq!(shown[3], format!("b{long}"));
 }
+
+#[test]
+fn a_finding_may_name_a_rule() {
+    let answer = |rule: Option<Value>| {
+        let mut finding = json!({"severity": "blocking", "path": "a.rs", "message": "wrong"});
+        if let Some(rule) = rule {
+            finding["rule"] = rule;
+        }
+        let verdict = json!({"verdict": "FAIL", "findings": [finding], "unchecked": []});
+        [
+            (
+                "claude verifier",
+                claude_result(json!({"structured_output": verdict})),
+            ),
+            ("agy verifier", agy_result(&verdict)),
+        ]
+        .map(|(asked, said)| answer(&(asked, 0, said.into(), Vec::new())))
+    };
+    // Which names hStack knows is not the business of a driver.
+    for rule in ["boundary-discipline", "rust: errors", "no-such-rule", ""] {
+        for said in answer(Some(json!(rule))) {
+            assert_eq!(said["verdict"], "FAIL");
+            assert_eq!(said["findings"][0]["rule"], rule);
+        }
+    }
+    for none in [None, Some(Value::Null)] {
+        for said in answer(none) {
+            assert_eq!(
+                said["findings"],
+                json!([{"severity": "blocking", "path": "a.rs", "message": "wrong",
+                    "line": null}])
+            );
+        }
+    }
+    for wrong in [json!(7), json!(true), json!(["rust: errors"]), json!({})] {
+        for said in answer(Some(wrong)) {
+            assert_eq!(said["status"], "failed");
+            assert_eq!(said["verdict"], Value::Null);
+            let problem = "malformed verdict: finding 0 rule must be a string";
+            assert_eq!(reason(&said), problem);
+        }
+    }
+}

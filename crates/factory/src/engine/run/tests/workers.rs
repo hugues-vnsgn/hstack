@@ -259,7 +259,15 @@ impl Review {
             path: "src/app.txt".to_owned(),
             message: "greets only half the world".to_owned(),
             line: Some(1),
+            rule: None,
         });
+        self
+    }
+
+    /// As [`Review::finds`], but the finding names a rule.
+    pub(super) fn finds_break_of(mut self, severity: Severity, rule: &str) -> Self {
+        self = self.finds(severity);
+        self.findings.last_mut().unwrap().rule = Some(rule.to_owned());
         self
     }
 
