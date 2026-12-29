@@ -726,6 +726,35 @@ def test_a_stop_during_the_start_of_worker_py_stops_it(benny: Benny) -> None:
 # Bad input
 
 
+@pytest.mark.parametrize("linked", [False, True])
+def test_the_copy_holds_what_the_project_keeps_out_of_its_archives(
+    benny: Benny, linked: bool
+) -> None:
+    (benny.repo / ".gitattributes").write_text("docs export-ignore\nstamp export-subst\n")
+    (benny.repo / "docs").mkdir()
+    (benny.repo / "docs/cart.md").write_text("The total of an empty cart is 0.\n")
+    (benny.repo / "stamp").write_text("$Format:%H$\n")
+    benny.commit("Keep the docs out of the package")
+    if linked:
+        tree = benny.root / "linked"
+        benny.git("worktree", "add", "-q", "--detach", str(tree))
+        benny.repo = tree
+    before = benny.git("status", "--porcelain")
+    benny.triage()
+    [seen] = benny.seen()
+    assert seen["files"]["docs/cart.md"] == "The total of an empty cart is 0.\n"
+    assert seen["files"]["stamp"] == "$Format:%H$\n"
+    assert benny.git("status", "--porcelain") == before
+
+
+def test_an_answer_with_half_an_emoji_still_gives_a_verdict(benny: Benny) -> None:
+    half = "\ud83d"
+    evidence = [f"src/cart.js:1: {half}"]
+    out, verdict = benny.triage(summary=f"The cart {half} fails.", evidence=evidence)
+    assert "[benny:bug]" in out
+    assert verdict["answer"]["summary"] == "The cart ? fails."
+
+
 def test_a_project_copy_that_git_cuts_short_starts_nothing(benny: Benny) -> None:
     # With this size, git's first block ends with the file, so the cut archive looks complete.
     (benny.repo / "a.txt").write_text("a" * 8_704)
