@@ -677,23 +677,26 @@ holdouts: [shout]
 <p>The example above names the default <code>feature</code> playbook. Without a <code>playbook</code> key, a spec is a feature. For a bug fix, add <code>playbook: bug-fix</code>: a builder first adds a test that shows the bug, and no later builder may change it. For a refactoring, add <code>playbook: refactoring</code>: a builder first adds a test of today's behavior, and the tests must pass before and after the change.</p>
 <p>A short bug-fix spec:</p>
 <pre><code class="language-markdown">---
-id: wi-001-fix-empty
+id: wi-002-trim-name
 repo: hello-factory
-title: Return the greeting for an empty name
+title: Greet a name that has spaces around it
 playbook: bug-fix
 ---
 
-`greet(&quot;&quot;)` returns `Hello, !` instead of stopping. A new test shows the current failure and passes after the fix.
+`greet(&quot;Ada &quot;)` returns `Hello, Ada !`. It must return `Hello, Ada!`.
+Spaces before and after the name are left out. Spaces inside the name stay.
 </code></pre>
+<p>The bug must be real. If the new test passes on today's code, the test step is refused and the run ends without a fix.</p>
 <p>A short refactoring spec:</p>
 <pre><code class="language-markdown">---
-id: wi-002-move-greeting
+id: wi-003-main-function
 repo: hello-factory
-title: Build the greeting in one function
+title: Move the command line part into a function
 playbook: refactoring
 ---
 
-The behavior stays the same, and the existing tests pass before and after the move.
+The code under `if __name__ == &quot;__main__&quot;:` in `greet.py` moves into a function `main`.
+`python3 greet.py Ada` still prints `Hello, Ada!`.
 </code></pre>
 <p>A feature can also start with a design. Add <code>design: true</code> only to a <code>feature</code> spec: a worker first plans the files, data and tests that the change needs, hStack checks the plan against your repo, and the builder gets the plan. The verifier does not see the design. Without the key, a feature builds at once. Any value but <code>true</code> or <code>false</code>, or <code>design: true</code> with another playbook, is refused. In a test on 2026-12-29 on one small Rust project against 0.11.1, a feature with <code>design: true</code> cost 1.46 times and took 1.55 times as long, and saved no fix round. Ask for it when you want to read the plan of a large or risky change and can pay for one more worker.</p>
 <p>For <code>bug-fix</code> and <code>refactoring</code>, a test file must match <code>test_paths</code> under <code>[verification]</code>, and a command in <code>tier1_commands</code> must run it. Check both before the run.</p>
@@ -760,7 +763,7 @@ next        hstack publish &lt;run_id&gt; --sha &lt;head_sha&gt;
 <pre><code class="language-text">findings
   - `boundary-discipline`. [blocking] `src/app.txt:1` &lt;finding&gt;
 </code></pre>
-<p>The same rule appears in the pull request and in the next builder's brief. A run from before 0.12.0 shows no playbook, step, rules or findings lines.</p>
+<p>The same rule appears in the pull request and in the next builder's brief. A run from before 0.12.0 shows no playbook, step or rules lines.</p>
 <p>When a step remains and nothing is running, <code>next</code> names it. If the state starts with <code>BLOCKED_</code> or <code>FAILED_</code>, read the <code>blocker</code> line first, then <a href="#blocked">When a run stops</a>.</p>
 <h3 id="a8">Step 8. Look, publish, merge</h3>
 <p>Look at the change and run it before you publish. <code>VERIFIED</code> means that your tests, the hidden tests and the verifier passed. It does not mean that anybody used the change. The factory's private clone is at <code>~/.hstack/work/&lt;run_id&gt;</code>. Read it, but do not edit it. <code>&lt;base_sha&gt;</code> is on the <code>base</code> line of <code>hstack status &lt;run_id&gt;</code>. Compare against it, because fix rounds add more than one commit.</p>
@@ -1161,7 +1164,7 @@ trusted_authors = [&quot;&lt;your GitHub login&gt;&quot;, &quot;&lt;teammate's l
 <td>Clean the code before review</td>
 </tr>
 <tr>
-<td><code>/benny &lt;report or Slack link&gt;</code></td>
+<td><code>/hstack:benny &lt;report or Slack link&gt;</code></td>
 <td>Classifies a bug report from the project's source, shows the reply and ticket decision, and can reproduce a reported bug. See <a href="#benny">Benny</a></td>
 </tr>
 <tr>
@@ -1262,7 +1265,7 @@ trusted_authors = [&quot;&lt;your GitHub login&gt;&quot;, &quot;&lt;teammate's l
 </table></div>
 <p>Every <code>hstack</code> command accepts <code>--home &lt;dir&gt;</code>, which is useful for a trial that must not touch your real ledger.</p>
 <h2 id="benny">Benny: triage a report</h2>
-<p><code>/benny</code> handles a bug report from a user or a teammate. It classifies the report from the project's source, shows the reply it would post, the ticket decision and the evidence, and can reproduce a reported bug by hand. It works in Claude Code, Google Antigravity and omp, and needs Python 3.11 or newer.</p>
+<p><code>/hstack:benny</code> in Claude Code, <code>/benny</code> in Google Antigravity and <code>/skill:benny</code> in omp handles a bug report from a user or a teammate. It classifies the report from the project's source, shows the reply it would post, the ticket decision and the evidence, and can reproduce a reported bug by hand. It needs Python 3.11 or newer.</p>
 <p>Every triage is a dry run: it posts nothing, files no ticket and leaves the project's files alone. For a report in Slack, after you say yes to the exact reply it can post that reply in the thread and file a GitHub issue. Its config is <code>.hstack/benny/config.toml</code>; a Slack setup also has a machine file at <code>~/.hstack/benny/&lt;project.name&gt;.toml</code>. Under <code>[allow]</code> there, <code>slack_reply = false</code> and <code>tracker_write = false</code> both start off, and only you turn them on.</p>
 <p><code>triage --permalink</code> and <code>post</code> have been tested against stand-ins for Slack and <code>gh</code>. No real Slack workspace has been tried. <code>/benny</code> does not read a GitHub issue by itself: save it with <code>gh issue view &lt;number&gt;</code> or paste its text. Three models matched the expected answer on six sample reports, twice each, before the last fixes; no host has run the newest reproduce pages yet.</p>
 <h2 id="prompts">Prompt templates</h2>
@@ -1798,7 +1801,7 @@ tar -xzf hstack-0.12.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack</code>
 <ol>
 <li>Move <code>ledger.db</code> out of <code>~/.hstack</code>, together with <code>ledger.db-wal</code> and <code>ledger.db-shm</code> if they exist.</li>
 <li>Copy the backup to <code>ledger.db</code>. It does not hold anything recorded after the upgrade.</li>
-<li>Remove settings that the older <code>hstack</code> does not know from <code>~/.hstack/repos/*.toml</code>; it refuses a config with an unknown key. For 0.11.1, remove the new <code>skills</code> and <code>test_paths</code> keys.</li>
+<li>Remove settings that the older <code>hstack</code> does not know from <code>~/.hstack/repos/*.toml</code>; it refuses a config with an unknown key. For 0.11.1, remove the new <code>skills</code> and <code>test_paths</code> keys. Also remove <code>playbook</code> and <code>design</code> from each spec that you still want to run, because the older <code>hstack</code> refuses these keys too.</li>
 <li>If the older <code>hstack</code> is 0.2.0, move each <code>reference.patch</code>, <code>reference-2.patch</code> and so on out of the sets in <code>~/.hstack/holdouts/</code>; it refuses a set that holds one.</li>
 </ol>
 <p>For 0.11.1:</p>

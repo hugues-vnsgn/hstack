@@ -621,7 +621,7 @@ If a run is in `INTAKE`, `BASELINE_CHECKING`, `EXECUTING`, `DIFF_GATE`, `TIER1_C
   1. Stop every `hstack` process, including `hstack mcp` and `hstack status --watch`.
   2. Move `ledger.db` out of the folder, together with `ledger.db-wal` and `ledger.db-shm` if they exist.
   3. Copy the backup to `ledger.db`. It does not hold anything recorded after the upgrade.
-  4. Take the settings that the older `hstack` does not know out of `~/.hstack/repos/*.toml`. It refuses a config with an unknown key.
+  4. Take the settings that the older `hstack` does not know out of `~/.hstack/repos/*.toml`. It refuses a config with an unknown key. Do the same with `playbook` and `design` in each spec that you still want to run.
   5. If the older `hstack` is `0.2.0`, move each `reference.patch`, `reference-2.patch` and so on out of the sets in `~/.hstack/holdouts/`. It refuses a set that holds one.
 - **Per-repo locking.** Mutating commands hold `~/.hstack/locks/<repo_id>.lock` (`0o600`, a `flock` that never waits, `O_NOFOLLOW | O_CLOEXEC`) and stop at once if another command holds it.
 - **Cross-vendor separation.** The repo config, SQLite `CHECK` constraints, and insert/update triggers enforce `builder_vendor != verifier_vendor`, except on a run whose repo sets `allow_same_vendor_verifier = true`, and matching per-role driver/vendor pairs (`claude` runs `anthropic`; `agy` runs `anthropic` or `google`).
