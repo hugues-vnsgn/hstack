@@ -57,8 +57,9 @@ Use what the project's skill says. Otherwise, use these commands. They are the s
 | Android | `adb -s <serial> shell screenrecord --time-limit <seconds> /sdcard/<file>.mp4`, then `adb -s <serial> pull /sdcard/<file>.mp4 <folder>` | It stops at the limit, which is at most 180 seconds. Delete the copy on the device. |
 | macOS | `screencapture -x -V <seconds> <file>.mov` | It records the whole main screen, so ask the user to close private windows. macOS wants the Screen Recording permission for the terminal, which only the user can grant. |
 | CLI or TUI on macOS | `script -q -r <file> <command>` | `script -p <file>` plays it back. |
+| CLI or TUI on Linux | `script -q -c "<command>" <file>` | This is util-linux `script`. The file is the terminal's text, so `cat` shows it. |
 
-hStack has seen only the frame-by-frame way of the web row and the `script` row work. The others are not yet seen.
+hStack has seen only the frame-by-frame way of the web row and the `script` row for macOS work. The others are not yet seen.
 
 The recording must show the discriminating final state, not only setup or a loading screen. Open it after you stop it. Keep passwords, tokens and other people's data out of it.
 
