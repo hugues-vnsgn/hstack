@@ -549,6 +549,60 @@ fn encode_issue(issue: &GitHubIssue) -> Value {
     })
 }
 
+/// Differences 26 to 29 in `differences.md`: hStack asks for two fields more than
+/// 0.3.1, and looks at a pull request by its address. This turns a call that 0.3.1 made into the one
+/// that is right now.
+fn call_of_now(call: &Value) -> Value {
+    let mut call = call.clone();
+    let Some(args) = call.get_mut("args").and_then(Value::as_array_mut) else {
+        return call;
+    };
+    let words: Vec<String> = args
+        .iter()
+        .map(|arg| arg.as_str().unwrap_or_default().to_owned())
+        .collect();
+    let fields = "--json=number,url,state,headRefOid";
+    let fields_now = json!(format!("{fields},baseRefName,isCrossRepository"));
+    match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["pr", "list", repo, head, state, last] if last == fields => {
+            *args = vec![
+                json!("pr"),
+                json!("list"),
+                json!(repo),
+                json!(head),
+                json!(state),
+                fields_now,
+            ];
+        }
+        ["pr", "view", number, repo, last] if last == fields => {
+            let repo = repo.strip_prefix("--repo=").expect("a repository");
+            let url = format!("https://github.com/{repo}/pull/{number}");
+            *args = vec![json!("pr"), json!("view"), json!(url), fields_now];
+        }
+        _ => {}
+    }
+    call
+}
+
+/// What GitHub says about the two new fields, in an answer that was recorded without them.
+fn answer_of_now(answer: &Value) -> Value {
+    let mut answer = answer.clone();
+    let recorded = answer.get("stdout").and_then(Value::as_str);
+    let Some(mut said) = recorded.and_then(|text| serde_json::from_str::<Value>(text).ok()) else {
+        return answer;
+    };
+    let prs = match &mut said {
+        Value::Array(prs) => prs.iter_mut().collect(),
+        one => vec![one],
+    };
+    for pr in prs.into_iter().filter_map(Value::as_object_mut) {
+        pr.insert("baseRefName".to_owned(), json!("main"));
+        pr.insert("isCrossRepository".to_owned(), json!(false));
+    }
+    answer["stdout"] = json!(said.to_string());
+    answer
+}
+
 fn encode_pr(info: &hstack_factory::types::PrInfo) -> Value {
     json!({
         "number": info.number,
@@ -633,10 +687,13 @@ fn run_case(call: &str, args: &Value) -> (Result<Value, CaseError>, Vec<Recorded
         }
         _ => {}
     }
-    let gh_answers = support::arg(args, "gh")
+    let mut gh_answers = support::arg(args, "gh")
         .as_array()
         .cloned()
         .unwrap_or_default();
+    if matches!(call, "find_pr" | "view_pr") {
+        gh_answers = gh_answers.iter().map(answer_of_now).collect();
+    }
     let standin = match StandIn::new(&gh_answers) {
         Ok(standin) => standin,
         Err(error) => return (Err(CaseError::harness(error)), Vec::new()),
@@ -671,7 +728,8 @@ fn run_case(call: &str, args: &Value) -> (Result<Value, CaseError>, Vec<Recorded
                 let config = make_repo("widgets", "main", &[], &toolchain);
                 let scratch = Scratch::unrecorded();
                 let client = Forge::with_token(&config, repo, &scratch, token);
-                client.inspect_pr(number).map_err(CaseError::forge)
+                let url = format!("https://github.com/{owner}/pull/{number}");
+                client.inspect_pr(number, &url).map_err(CaseError::forge)
             })();
             work.map(|info| encode_pr(&info))
         }
@@ -703,7 +761,7 @@ fn run_case(call: &str, args: &Value) -> (Result<Value, CaseError>, Vec<Recorded
         }
         "merge_pr" => {
             let owner = support::arg_str(args, "owner_repo");
-            let work = (|| {
+            (|| {
                 let parsed_repo = require_owner_repo(owner)?;
                 let number = pr_number(args)?;
                 let sha_text = support::arg_str(args, "sha");
@@ -721,9 +779,9 @@ fn run_case(call: &str, args: &Value) -> (Result<Value, CaseError>, Vec<Recorded
                     head_sha: sha,
                     branch_name: "hstack/x".to_owned(),
                 };
-                client.execute_pr_merge(pr).map_err(CaseError::forge)
-            })();
-            work.map(|pr| encode_pull(&pr))
+                client.execute_pr_merge(&pr).map_err(CaseError::forge)?;
+                Ok(encode_pull(&pr))
+            })()
         }
         "pr_checks" => {
             let owner = support::arg_str(args, "owner_repo");
@@ -886,7 +944,7 @@ fn compare(
             .get(index)
             .and_then(|answer| answer.get("gh"))
             .and_then(Value::as_array)
-            .cloned()
+            .map(|calls| calls.iter().map(call_of_now).collect::<Vec<_>>())
             .unwrap_or_default();
         if let Err(problem) = check_calls(&expected, &calls) {
             problems
@@ -932,11 +990,18 @@ fn one_mark_override(area: &str, id: &'static str) -> (&'static str, Value) {
 
 #[test]
 fn forge_token_and_prs() {
-    // Rust refuses NaN in JSON, the fifth difference of `differences.md`.
-    let overrides = [(
-        "edge-view-pr-nan",
-        json!({ "error": "gh pr view returned malformed JSON: {\"number\": NaN}" }),
-    )];
+    let overrides = [
+        // Rust refuses NaN in JSON, the fifth difference of `differences.md`.
+        (
+            "edge-view-pr-nan",
+            json!({ "error": "gh pr view returned malformed JSON: {\"number\": NaN}" }),
+        ),
+        // The twenty-ninth: a pull request in another repository than `origin` gets words of its own.
+        (
+            "edge-view-pr-url-value-2",
+            json!({ "error": "PR #42 is in other/widgets, but `origin` names acme/widgets. Set `origin` back to other/widgets and try again" }),
+        ),
+    ];
     compare("gh_pr", &[], &overrides, &[]);
 }
 

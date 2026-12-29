@@ -1,6 +1,6 @@
 # Allowed differences
 
-The Rust factory may differ from the Python factory 0.3.1 in twenty-five places. Anything else is a fault.
+The Rust factory may differ from the Python factory 0.3.1 in thirty places. Anything else is a fault.
 
 1. **The wording of `--help` and of usage errors.** The commands, the flags and the exit codes stay the same. `hstack help` and `hstack -V` work too.
 2. **The version line.** `hstack --version` names the Rust release.
@@ -27,3 +27,8 @@ The Rust factory may differ from the Python factory 0.3.1 in twenty-five places.
 23. **An empty path on the command line,** such as `--home ""`. Rust refuses it with exit code 2. Python takes the current folder.
 24. **A `claude` or `agy` that answers `doctor` and leaves a program behind that holds its output open.** Rust takes the answer. Python waits 15 seconds and fails the check.
 25. **No folder for temporary files.** If neither `TMPDIR`, `TEMP` or `TMP` nor a folder of the system takes a file, Rust stops. Python tries the current folder last.
+26. **The base branch of a pull request.** Rust asks `gh` for it, and refuses an answer without one. `hstack merge` and `hstack resume` refuse an open pull request that goes into another branch than the run was checked against. One that was merged there ends the run in `BLOCKED_PR_DRIFTED`. Python does not look at the base, merges the first and writes `MERGED` for both.
+27. **A pull request from a fork.** Rust asks `gh` where the branch is, and refuses an answer that does not say it. A resume that looks for the pull request of a branch ignores those of forks, and an open one from a fork is never merged. Python takes it as the one of the run.
+28. **A merge that GitHub accepted and has not done.** Rust reads the pull request again after `gh pr merge`, up to five times. It writes `MERGED` only when GitHub says so, and else `hstack merge` exits with 1. Python writes `MERGED` when `gh pr merge` worked.
+29. **The repository of a pull request.** Rust asks for the pull request by its recorded address and compares the repository in the answer with `origin` in the owner's checkout. If they differ, `hstack merge` and `hstack resume` refuse and the run stays as it is. Python looks up the number in the repository that the mirror comes from. The case `edge-view-pr-url-value-2` shows the message.
+30. **A merge that ends at the first look at the pull request.** Rust notes the failure in the ledger with the action `pr_view`, as it does for the checks with `pr_checks`. Python notes only the second.
