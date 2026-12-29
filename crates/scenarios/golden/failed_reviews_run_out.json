@@ -602,6 +602,17 @@
           "`concerns` is `secrets` for passwords, tokens and keys, `permissions` ...#357bbeb96744cfc3",
           "List only a rule that this diff could break, and no rule that a passing Tier 1 test already decides. An empty `unchecked` list is the normal answer.",
           "",
+          "## hStack rules",
+          "### foundational-thinking",
+          "### model-the-domain",
+          "### boundary-discipline",
+          "### type-system-discipline",
+          "### redesign-from-first-principles",
+          "### laziness-protocol",
+          "### minimize-reader-load",
+          "### make-operations-idempotent",
+          "### test-behavior-not-implementation",
+          "### The name of a broken rule",
           "## Spec: Greet the whole world",
           "",
           "## Problem",
@@ -685,7 +696,7 @@
           "env": "<json>#8137ace43b5c589a",
           "stdin": ""
         },
-        "attempts/verifier-1/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-1/verdict.schema.json": "<json>#e30e66437d473125",
         "attempts/verifier-1/worker.sb": "<cage>",
         "attempts/verifier-2/brief.md": [
           "# Tier-3 review of commit <commit-3>",
@@ -699,6 +710,17 @@
           "`concerns` is `secrets` for passwords, tokens and keys, `permissions` ...#357bbeb96744cfc3",
           "List only a rule that this diff could break, and no rule that a passing Tier 1 test already decides. An empty `unchecked` list is the normal answer.",
           "",
+          "## hStack rules",
+          "### foundational-thinking",
+          "### model-the-domain",
+          "### boundary-discipline",
+          "### type-system-discipline",
+          "### redesign-from-first-principles",
+          "### laziness-protocol",
+          "### minimize-reader-load",
+          "### make-operations-idempotent",
+          "### test-behavior-not-implementation",
+          "### The name of a broken rule",
           "## Spec: Greet the whole world",
           "",
           "## Problem",
@@ -782,7 +804,7 @@
           "env": "<json>#3f3640509d302124",
           "stdin": ""
         },
-        "attempts/verifier-2/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-2/verdict.schema.json": "<json>#e30e66437d473125",
         "attempts/verifier-2/worker.sb": "<cage>"
       },
       "record": [
@@ -831,6 +853,8 @@
         "   2 verifier gemini-4-neon high done FAIL at <commit-2>",
         "   3 builder  claude-opus-5-6 high done at <commit-3>",
         "   4 verifier gemini-4-neon high done FAIL at <commit-3>",
+        "findings",
+        "  - [blocking] `src/app.txt:1` no dot",
         "next        this run is final. Read the blocker and the attempts in <h...#8aa78abb2b0af4e2"
       ]
     }

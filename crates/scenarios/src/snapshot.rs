@@ -147,6 +147,7 @@ fn collect(
             "worker.sb" => json!("<cage>"),
             "verdict.schema.json" if !world.full_text => json!(names.hash(&text)),
             "call.json" => call(world, &path, &text, names)?,
+            "brief.md" => names.lines(&with_headings_of_rules(&text)),
             name if [".json", ".child"].iter().any(|end| name.ends_with(end)) => names.json(&text),
             _ => names.lines(&text),
         };
@@ -156,6 +157,22 @@ fn collect(
         );
     }
     Ok(())
+}
+
+/// A brief in which the hStack rules show only their headings. Their texts are the skills, and the
+/// answers would change with each edit of one.
+fn with_headings_of_rules(brief: &str) -> String {
+    let mut is_rule = false;
+    let mut shown = String::new();
+    for line in brief.split_inclusive('\n') {
+        if line.starts_with("## ") {
+            is_rule = line == "## hStack rules\n";
+        }
+        if !is_rule || line.starts_with("## ") || line.starts_with("### ") {
+            shown.push_str(line);
+        }
+    }
+    shown
 }
 
 /// What a worker was started with. Its brief is in `brief.md` already.
@@ -173,6 +190,9 @@ fn call(world: &World, path: &Path, text: &str, names: &mut Names) -> Result<Val
     for arg in call["args"].as_array_mut().into_iter().flatten() {
         if *arg == brief {
             *arg = json!("<brief.md>");
+        } else if let Some(text) = arg.as_str() {
+            // `brief.md` hides a secret that the worker got.
+            *arg = json!(with_headings_of_rules(text));
         }
     }
     let mut call = names.value(&call);

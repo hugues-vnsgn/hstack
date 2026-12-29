@@ -1004,6 +1004,17 @@
           "`concerns` is `secrets` for passwords, tokens and keys, `permissions` ...#357bbeb96744cfc3",
           "List only a rule that this diff could break, and no rule that a passing Tier 1 test already decides. An empty `unchecked` list is the normal answer.",
           "",
+          "## hStack rules",
+          "### foundational-thinking",
+          "### model-the-domain",
+          "### boundary-discipline",
+          "### type-system-discipline",
+          "### redesign-from-first-principles",
+          "### laziness-protocol",
+          "### minimize-reader-load",
+          "### make-operations-idempotent",
+          "### test-behavior-not-implementation",
+          "### The name of a broken rule",
           "## Spec: Greet the whole world",
           "",
           "## Problem",
@@ -1083,7 +1094,7 @@
             "{\"mcpServers\":{}}",
             "--disable-slash-commands",
             "--json-schema",
-            "{\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"verdic...#ec62cd44c6f0bf6f"
+            "{\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"verdic...#4ca622d0d78a5b31"
           ],
           "cwd": "<tmp>/...",
           "cwd_entries": [".gitignore","README.md","config","package-lock.json","package.json","src","tests"],
@@ -1139,7 +1150,7 @@
             "{\"mcpServers\":{}}",
             "--disable-slash-commands",
             "--json-schema",
-            "{\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"verdic...#ec62cd44c6f0bf6f"
+            "{\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"verdic...#4ca622d0d78a5b31"
           ],
           "cwd": "<tmp>/...",
           "cwd_entries": [".gitignore","README.md","config","package-lock.json","package.json","src","tests"],

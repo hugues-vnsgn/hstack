@@ -1,6 +1,6 @@
 # Allowed differences
 
-The Rust factory may differ from the Python factory 0.3.1 in thirty places. Anything else is a fault.
+The Rust factory may differ from the Python factory 0.3.1 in thirty-one places. Anything else is a fault.
 
 1. **The wording of `--help` and of usage errors.** The commands, the flags and the exit codes stay the same. `hstack help` and `hstack -V` work too.
 2. **The version line.** `hstack --version` names the Rust release.
@@ -32,3 +32,4 @@ The Rust factory may differ from the Python factory 0.3.1 in thirty places. Anyt
 28. **A merge that GitHub accepted and has not done.** Rust reads the pull request again after `gh pr merge`, up to five times. It writes `MERGED` only when GitHub says so, and else `hstack merge` exits with 1. Python writes `MERGED` when `gh pr merge` worked.
 29. **The repository of a pull request.** Rust asks for the pull request by its recorded address and compares the repository in the answer with `origin` in the owner's checkout. If they differ, `hstack merge` and `hstack resume` refuse and the run stays as it is. Python looks up the number in the repository that the mirror comes from. The case `edge-view-pr-url-value-2` shows the message.
 30. **A merge that ends at the first look at the pull request.** Rust notes the failure in the ledger with the action `pr_view`, as it does for the checks with `pr_checks`. Python notes only the second.
+31. **The review by the hStack rules.** The brief of a verifier holds these rules, and a finding may name the one that a change breaks in `rule`. Python takes such an answer for malformed. `hstack status <run_id>` lists what the last review of the head found, and so do the commands that end with the same text, such as `hstack run`. Python does not show it.

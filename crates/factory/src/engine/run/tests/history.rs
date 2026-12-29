@@ -322,10 +322,12 @@ fn the_state_from_the_events_is_that_of_0_3_1() {
 }
 
 /// 0.3.1 takes any word for a severity or a concern, and any whole number for a line. Here a
-/// finding that no hStack can have written is left out.
+/// finding that no hStack can have written is left out. One with an odd rule only loses its name.
 #[test]
 fn a_finding_that_no_hstack_wrote_is_left_out() {
     let finding = |severity: &str, line: Value| json!({"severity": severity, "path": "a.txt", "message": "no", "line": line});
+    let mut odd_rule = finding("blocking", json!(2));
+    odd_rule["rule"] = json!(7);
     let event = EventRecord {
         event_id: 1,
         run_id: RunId::random(),
@@ -338,7 +340,7 @@ fn a_finding_that_no_hstack_wrote_is_left_out() {
             "findings": [
                 finding("dreadful", json!(1)),
                 finding("blocking", json!(u64::MAX)),
-                finding("blocking", json!(2)),
+                odd_rule,
             ],
             "unchecked": [{"rule": "a", "reason": "b", "concerns": "the weather"}],
         })),
@@ -347,5 +349,6 @@ fn a_finding_that_no_hstack_wrote_is_left_out() {
     let notes = history::last_review_notes(&[event], &sha('b'));
     assert_eq!(notes.findings.len(), 1);
     assert_eq!(notes.findings[0].line, Some(2));
+    assert_eq!(notes.findings[0].rule, None);
     assert!(notes.unchecked.is_empty());
 }
