@@ -7,6 +7,7 @@
 //! the end. That a run stopped in a blocked state is an answer and no error.
 
 pub mod briefs;
+pub mod design;
 
 mod close;
 mod doctor;

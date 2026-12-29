@@ -1,6 +1,7 @@
 //! Every scenario. See `run` in the library for how they are chosen and compared.
 
 mod diff_gate;
+mod history;
 mod holdouts;
 mod intake;
 mod killed;
@@ -8,8 +9,12 @@ mod ledgers;
 mod pipeline;
 mod publishing;
 mod refusals;
+mod review;
+mod steps;
+mod steps_support;
 mod stops;
 mod verifier;
+mod view;
 mod views;
 
 use std::path::Path;
@@ -30,6 +35,10 @@ fn main() -> ExitCode {
         ledgers::ALL,
         refusals::ALL,
         intake::ALL,
+        steps::ALL,
+        review::ALL,
+        history::ALL,
+        view::ALL,
     ]
     .concat();
     factory_scenarios::run(&all, env!("CARGO_BIN_EXE_hstack-stand-in"), &golden)

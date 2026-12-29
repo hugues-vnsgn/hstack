@@ -22,6 +22,7 @@
           "next": "this run is final. Read the blocker. Fix the failing [setup] command or holdout set, or make Tier 1 green on main (see \"Fix a red base\" in docs/FACTORY.md), then hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -29,6 +30,8 @@
           "review": "cross-vendor",
           "run_id": "<run-1>",
           "state": "BLOCKED_BASELINE",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -47,6 +50,7 @@
           "next": "this run is final. Read the blocker. Fix the failing [setup] command or holdout set, or make Tier 1 green on main (see \"Fix a red base\" in docs/FACTORY.md), then hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -54,6 +58,8 @@
           "review": "cross-vendor",
           "run_id": "<run-2>",
           "state": "BLOCKED_BASELINE",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       }
@@ -291,6 +297,7 @@
       "stdout": [
         "run         <run-1>",
         "state       BLOCKED_BASELINE",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -308,6 +315,7 @@
       "stdout": [
         "run         <run-2>",
         "state       BLOCKED_BASELINE",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",

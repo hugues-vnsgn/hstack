@@ -216,9 +216,18 @@ pub(super) fn show_text(
     if let Some(pr_url) = run.pr_url.as_ref().filter(|url| !url.is_empty()) {
         rows.push(("pr", pr_url.clone()));
     }
+    let show_progress = run.playbook.is_some() && run.step.is_some();
     let mut text = String::new();
     for (label, value) in rows {
         text.push_str(&format!("{label:<11} {}\n", printable(&value)));
+        if label == "state"
+            && let (Some(playbook), Some(step)) = (run.playbook, run.step)
+        {
+            text.push_str(&format!(
+                "{}\n",
+                printable(&format!("  playbook: {playbook}, step {step}"))
+            ));
+        }
     }
     if !run.attempts.is_empty() {
         text.push_str("attempts\n");
@@ -237,10 +246,14 @@ pub(super) fn show_text(
             .as_ref()
             .map(|sha| sha.as_str())
             .unwrap_or("None");
+        let role = match attempt.view.step {
+            Some(step) if show_progress => format!("{} ({step})", attempt.view.role),
+            _ => attempt.view.role.to_string(),
+        };
         let line = format!(
             "  {:>2} {:<8} {} {} {}{} at {}",
             attempt.view.attempt_id,
-            attempt.view.role,
+            role,
             attempt.view.model,
             attempt.view.effort,
             attempt.view.status,
@@ -248,6 +261,24 @@ pub(super) fn show_text(
             head
         );
         text.push_str(&format!("{}\n", printable(&line)));
+    }
+    if show_progress {
+        let mut stamps: Vec<(&str, &str)> = Vec::new();
+        for attempt in &run.attempts {
+            if let (Some(version), Some(checksum)) = (
+                attempt.view.hstack_version.as_deref(),
+                attempt.view.rules_sha256.as_deref(),
+            ) && !stamps.iter().any(|(seen_version, seen_checksum)| {
+                *seen_version == version && *seen_checksum == checksum
+            }) {
+                stamps.push((version, checksum));
+            }
+        }
+        for (version, checksum) in stamps {
+            let short: String = checksum.chars().take(12).collect();
+            let line = format!("  rules: hStack {version} ({short})");
+            text.push_str(&format!("{}\n", printable(&line)));
+        }
     }
     if let Some(head) = &run.head_sha {
         let findings = last_findings(&ledger.events(run_id)?, head);
@@ -380,9 +411,10 @@ mod tests {
 
     use super::*;
     use crate::board::fixture::{
-        self, SHA_B, SHA_C, T0, TOKEN, at, beat, finish, home, run, set_started_at, start,
+        self, SHA_B, SHA_C, T0, TOKEN, at, beat, finish, finish_with_rules, home, run,
+        set_started_at, start,
     };
-    use crate::types::{AttemptRole, RunState, Verdict};
+    use crate::types::{AttemptRole, Playbook, Progress, RulesStamp, RunState, Step, Verdict};
 
     fn show_detail(fixture: &fixture::Fixture, run_id: &str) -> String {
         show_text(&fixture.ledger, &run_id.parse().unwrap(), &at(T0)).unwrap()
@@ -575,6 +607,129 @@ mod tests {
         let text = show_detail(&fixture, "run0001");
         assert_eq!(text.matches("again").count(), 8);
         assert!(text.contains("  - and 4 more\nnext "), "{text}");
+    }
+
+    #[test]
+    fn status_shows_each_playbook_step_and_rule_pair_in_order() {
+        let fixture = home();
+        let ledger = &fixture.ledger;
+        let stamp = RulesStamp {
+            hstack_version: "0.12.0".to_owned(),
+            rules_sha256: "a".repeat(64),
+        };
+        let cases = [
+            ("feature-design", Playbook::Feature, Step::Design, None),
+            ("bugfix-test", Playbook::BugFix, Step::Test, None),
+            ("refactoring-test", Playbook::Refactoring, Step::Test, None),
+            ("feature-build", Playbook::Feature, Step::Build, None),
+            ("bugfix-build", Playbook::BugFix, Step::Build, Some(SHA_B)),
+            (
+                "refactoring-build",
+                Playbook::Refactoring,
+                Step::Build,
+                Some(SHA_B),
+            ),
+        ];
+        for (id, playbook, step, step_sha) in cases {
+            let mut record = run(id, RunState::Executing);
+            record.progress = Some(
+                Progress::new(playbook, step, step_sha.map(|sha| sha.parse().unwrap())).unwrap(),
+            );
+            ledger.create_run(&record).unwrap();
+            finish_with_rules(ledger, id, AttemptRole::Builder, false, None, &stamp);
+            finish_with_rules(
+                ledger,
+                id,
+                AttemptRole::Verifier,
+                false,
+                Some(Verdict::Pass),
+                &stamp,
+            );
+            let text = show_detail(&fixture, id);
+            let playbook_line = format!("  playbook: {playbook}, step {step}");
+            assert!(
+                text.lines().any(|line| line == playbook_line),
+                "{id}: {text}"
+            );
+            assert!(text.contains(&format!("builder ({step})")), "{id}: {text}");
+            assert!(!text.contains("verifier ("), "{id}: {text}");
+            let rules_line = "  rules: hStack 0.12.0 (aaaaaaaaaaaa)";
+            assert_eq!(
+                text.lines().filter(|line| *line == rules_line).count(),
+                1,
+                "{id}: {text}"
+            );
+        }
+
+        let mut mixed = run("mixed-rules", RunState::Executing);
+        mixed.progress = Some(Progress::BuildFeature);
+        ledger.create_run(&mixed).unwrap();
+        let first = RulesStamp {
+            hstack_version: "0.12.0".to_owned(),
+            rules_sha256: "a".repeat(64),
+        };
+        let second = RulesStamp {
+            hstack_version: "0.12.0".to_owned(),
+            rules_sha256: "b".repeat(64),
+        };
+        let third = RulesStamp {
+            hstack_version: "0.13.0".to_owned(),
+            rules_sha256: "a".repeat(64),
+        };
+        finish_with_rules(
+            ledger,
+            "mixed-rules",
+            AttemptRole::Builder,
+            false,
+            None,
+            &first,
+        );
+        finish_with_rules(
+            ledger,
+            "mixed-rules",
+            AttemptRole::Builder,
+            false,
+            None,
+            &second,
+        );
+        finish_with_rules(
+            ledger,
+            "mixed-rules",
+            AttemptRole::Verifier,
+            false,
+            Some(Verdict::Pass),
+            &third,
+        );
+        let text = show_detail(&fixture, "mixed-rules");
+        let rules: Vec<&str> = text
+            .lines()
+            .filter(|line| line.starts_with("  rules: "))
+            .collect();
+        assert_eq!(
+            rules,
+            [
+                "  rules: hStack 0.12.0 (aaaaaaaaaaaa)",
+                "  rules: hStack 0.12.0 (bbbbbbbbbbbb)",
+                "  rules: hStack 0.13.0 (aaaaaaaaaaaa)",
+            ],
+            "{text}"
+        );
+
+        let old = run("old-run", RunState::Executing);
+        ledger.create_run(&old).unwrap();
+        finish(ledger, "old-run", AttemptRole::Builder, false, None);
+        finish(
+            ledger,
+            "old-run",
+            AttemptRole::Verifier,
+            false,
+            Some(Verdict::Pass),
+        );
+        let text = show_detail(&fixture, "old-run");
+        assert!(!text.contains("playbook"), "{text}");
+        assert!(!text.contains("rules"), "{text}");
+        assert!(!text.contains("builder ("), "{text}");
+        assert!(text.contains("builder  "), "{text}");
     }
 
     #[test]

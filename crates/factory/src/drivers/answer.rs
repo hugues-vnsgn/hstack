@@ -337,12 +337,12 @@ fn unchecked_rule(item: &Value) -> Result<UncheckedRule, String> {
     })
 }
 
-fn has_exactly(fields: &Object, names: &[&str]) -> bool {
+pub(super) fn has_exactly(fields: &Object, names: &[&str]) -> bool {
     fields.len() == names.len() && names.iter().all(|name| fields.contains_key(*name))
 }
 
 /// A word of a closed set. Only a text that is exactly this word counts.
-fn word<T: std::str::FromStr>(value: &Value) -> Option<T> {
+pub(super) fn word<T: std::str::FromStr>(value: &Value) -> Option<T> {
     value.as_str()?.parse().ok()
 }
 

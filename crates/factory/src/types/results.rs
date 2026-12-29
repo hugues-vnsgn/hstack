@@ -7,7 +7,7 @@ use serde::{Serialize, Serializer};
 use crate::pystr;
 use crate::types::{
     Argv, CommitId, Concern, EndStatus, GithubRepo, PrState, RepoPath, Severity, TypesError,
-    Verdict,
+    Verdict, words::words,
 };
 
 /// How a program ended.
@@ -156,6 +156,52 @@ impl Serialize for BuilderResult {
         }
         .serialize(serializer)
     }
+}
+
+words! {
+    /// What a design wants to do with a file.
+    FileChange, "file change" {
+        Add = "add",
+        Edit = "edit",
+        Delete = "delete",
+    }
+}
+
+/// The plan for a feature that a builder makes before it changes anything. As JSON it has exactly
+/// the form that the builder is asked for. Nobody has held it against the project yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Design {
+    pub files: Vec<PlannedFile>,
+    /// The types, tables or messages that change.
+    pub data: String,
+    pub tests: Vec<PlannedTest>,
+    pub risks: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PlannedFile {
+    pub path: String,
+    pub change: FileChange,
+    pub why: String,
+}
+
+/// A new test, or one that is there and covers the spec.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PlannedTest {
+    pub path: String,
+    pub proves: String,
+}
+
+/// What a builder's tool reported in the step `design`. As JSON it is the `result.json` of the
+/// attempt: the fields of [`BuilderResult`] and the design.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DesignResult {
+    /// [`BuilderEnd::Done`] without a design is an answer in no form that hStack can read. The
+    /// `reason` says why, and another try can do better.
+    #[serde(flatten)]
+    pub worker: BuilderResult,
+    /// Only from a worker that is done. It holds no secret.
+    pub design: Option<Design>,
 }
 
 /// How a verifier ended. Only a verifier that is done has a verdict, and then it always has one.

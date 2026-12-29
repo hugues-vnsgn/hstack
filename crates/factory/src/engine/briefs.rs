@@ -6,14 +6,15 @@
 use std::path::PathBuf;
 
 use crate::draft::{finding_line, unchecked_line};
+use crate::drivers::takes_brief;
 use crate::git::DiffEntry;
 use crate::pystr;
 use crate::rules::Rules;
 use crate::text::markdown::{fenced, inline_code, one_line, visible};
 use crate::text::redact::{redact_command, redact_secrets};
 use crate::types::{
-    AllowedBaseFailure, CommitId, RepoPath, ReviewKind, UncheckedRule, VerifierFinding,
-    WorkItemSpec,
+    AllowedBaseFailure, CommitId, DriverName, RepoPath, ReviewKind, SetupConfig, UncheckedRule,
+    VerificationConfig, VerifierFinding, WorkItemSpec,
 };
 
 /// The most unfinished files that a brief names.
@@ -49,6 +50,19 @@ Go through the rules of the spec. Two rules that contradict each other are a blo
 When you cannot decide a rule from what you can read, for example because it depends on the source of a dependency, add the rule to `unchecked`. Never pass it silently. It is not a finding, and the verdict covers only what you could check.
 `concerns` is `secrets` for passwords, tokens and keys, `permissions` for who may see or do what, `money` for prices, payments and balances, and `personal-data` for data about a person. Use `other` only when none of these fits.
 List only a rule that this diff could break, and no rule that a passing Tier 1 test already decides. An empty `unchecked` list is the normal answer."#;
+
+const DESIGN_IN_CHECKOUT: &str = "Your working directory is a read-only checkout of the project at \
+    the base commit. Read what you need with your file-read and search tools, such as callers, \
+    types and existing tests. Do not edit files, and do not run shell or git commands.";
+
+const DESIGN_FROM_NAMES: &str = "You cannot open any file of the project. You have only this text, \
+    with the names of the files at the base below. Do not run commands, edit files or call tools: \
+    a refused call ends your turn without a design. Say in `risks` what you had to guess.";
+
+const HOW_TO_DESIGN: &str = r#"Answer with JSON only: {"files": [{"path": "<file>", "change": "add" or "edit" or "delete", "why": "<text>"}], "data": "<the types, tables or messages that change, or none>", "tests": [{"path": "<file>", "proves": "<text>"}], "risks": "<text or none>"}.
+`files` names each file that the change adds, edits or deletes, and there is at least one. A file to edit or delete is at the base, and one to add is not. A renamed file is one to delete and one to add.
+`tests` names each test that proves the spec, and there is at least one. If the spec needs no new test, name the existing one that covers it. If you do not change it, leave it out of `files`.
+Write each path from the root of the repository, with `/` between the folders. No text may be empty."#;
 
 const HOW_TO_NAME_A_RULE: &str = "\
 A finding that breaks one of these rules names it in `rule`. Use `blocking` only when the break can \
@@ -241,6 +255,140 @@ impl BuilderBrief<'_> {
         }
         paragraphs(&parts)
     }
+}
+
+/// What a worker in the step `design` can see of the project.
+#[derive(Debug, Clone, Copy)]
+pub enum DesignSight<'a> {
+    /// It starts in the files of the base.
+    Checkout { read_only_dirs: &'a [PathBuf] },
+    /// It can open no file, so the brief names those at the base, as many as this tool takes.
+    Names {
+        files: &'a [RepoPath],
+        driver: DriverName,
+    },
+}
+
+/// The brief of the step `design`.
+#[derive(Debug, Clone, Copy)]
+pub struct DesignBrief<'a> {
+    pub spec: &'a WorkItemSpec,
+    pub sight: DesignSight<'a>,
+    pub base_failures: &'a [AllowedBaseFailure],
+    pub verification: &'a VerificationConfig,
+    pub setup: &'a SetupConfig,
+    /// The hStack rules for the step.
+    pub rules: Option<&'a Rules>,
+    /// Why hStack did not accept the last design, as [`super::design::accept`] says it.
+    pub feedback: Option<&'a str>,
+}
+
+impl DesignBrief<'_> {
+    pub fn text(&self) -> String {
+        let spec = self.spec;
+        let mut parts = vec![
+            format!("# Design: {}", spec.title),
+            format!(
+                "Work item `{}` in repo `{}`, based on `{}`.",
+                spec.work_item_id, spec.repo_id, spec.base_branch
+            ),
+            format!(
+                "Plan the change that the spec asks for. This step changes nothing. A later step \
+                 gets your design and makes the change. {}",
+                match self.sight {
+                    DesignSight::Checkout { .. } => DESIGN_IN_CHECKOUT,
+                    DesignSight::Names { .. } => DESIGN_FROM_NAMES,
+                }
+            ),
+            HOW_TO_DESIGN.to_owned(),
+            "## Spec".to_owned(),
+            pystr::strip(&spec.body).to_owned(),
+        ];
+        parts.extend(red_base_checks(self.base_failures, EVERY_COMMAND_PASSES));
+        parts.push("## Rules".to_owned());
+        parts.push(self.closed_paths());
+        parts.extend(self.rules.map(Rules::text));
+        if let DesignSight::Checkout { read_only_dirs } = self.sight {
+            parts.extend(read_only_folders(read_only_dirs));
+        }
+        if let Some(feedback) = self.feedback {
+            parts.extend([
+                "## Next try".to_owned(),
+                "Mend each fault below, keep the rest, and answer with the whole design again."
+                    .to_owned(),
+                pystr::strip(feedback).to_owned(),
+            ]);
+        }
+        match self.sight {
+            DesignSight::Checkout { .. } => paragraphs(&parts),
+            DesignSight::Names { files, driver } => with_names_at_base(&parts, files, driver),
+        }
+    }
+
+    /// What the change may not touch, as the Diff Gate will judge it.
+    fn closed_paths(&self) -> String {
+        let (checks, open) = (self.verification, &self.spec.allowed_protected_paths);
+        let mut rules = vec![
+            "The Diff Gate refuses a change that breaks one of these rules, so hStack accepts no \
+             design with it:"
+                .to_owned(),
+        ];
+        for (patterns, rule) in [
+            (&self.setup.lockfiles, "No change of a lockfile"),
+            (&checks.protected_paths, "No change of a protected path"),
+            (
+                &checks.protected_existing_paths,
+                "New files only, and no edit or deletion of an old one",
+            ),
+            (
+                &checks.protected_package_json_keys,
+                "No change of a guarded key of a `package.json`",
+            ),
+        ] {
+            if !patterns.is_empty() {
+                rules.push(format!("- {rule}: {}.", codes(patterns)));
+            }
+        }
+        if !open.is_empty() {
+            let open = codes(open);
+            rules.push(format!(
+                "- This work item may change these paths although they are protected: {open}. A \
+                 lockfile stays closed."
+            ));
+        }
+        rules.join("\n")
+    }
+}
+
+fn codes(texts: &[String]) -> String {
+    let quoted: Vec<String> = texts.iter().map(|text| inline_code(text)).collect();
+    quoted.join(", ")
+}
+
+/// The brief with the names of the files at the base behind it. If the tool does not take them all,
+/// those nearest to the root come first, because they show best how a project is built.
+fn with_names_at_base(brief: &[String], files: &[RepoPath], driver: DriverName) -> String {
+    let mut names: Vec<String> = files.iter().map(|path| visible(&path.to_text())).collect();
+    let with = |names: &[String], note: &str| {
+        let names = fenced(&names.join("\n"), "text");
+        let section = ["## Files at the base", note, &names].map(str::to_owned);
+        paragraphs(&[brief, &section].concat())
+    };
+    let whole = with(&names, "These are all files at the base.");
+    if takes_brief(driver, &whole) {
+        return whole;
+    }
+    names.sort_by_key(|name| name.matches('/').count());
+    let all = names.len();
+    let first = |count: usize| {
+        let note = format!(
+            "The base has {all} files. These {count} are nearest to its root. The rest did not \
+             fit, so a file that you miss here can still be there."
+        );
+        with(&names[..count], &note)
+    };
+    let counts: Vec<usize> = (1..all).collect();
+    first(counts.partition_point(|&count| takes_brief(driver, &first(count))))
 }
 
 /// The brief of a verifier.
@@ -662,5 +810,123 @@ mod tests {
             "## Refactoring\n\nThis change is a refactoring, so the behavior must stay the same. \
              The tests of the first step passed before the change.\n\n"
         );
+    }
+
+    fn closed() -> (VerificationConfig, SetupConfig) {
+        let verification = VerificationConfig {
+            tier1_commands: vec![],
+            protected_paths: vec!["config/**".to_owned(), ".github/**".to_owned()],
+            test_paths: vec![],
+            protected_existing_paths: vec!["tests/**".to_owned()],
+            protected_package_json_keys: vec![],
+            sandbox_allow: vec![],
+            format_commands: vec![],
+        };
+        let setup = SetupConfig {
+            deps_cache_dir: "deps".into(),
+            lockfiles: vec!["Cargo.lock".to_owned()],
+            install_commands: vec![],
+            cache_dirs: vec![],
+            env: crate::types::EnvTemplates::default(),
+        };
+        (verification, setup)
+    }
+
+    #[test]
+    fn a_design_brief_has_the_spec_the_rules_and_what_stays_closed() {
+        let spec = WorkItemSpec {
+            allowed_protected_paths: vec!["config/open.yml".to_owned()],
+            ..a_spec()
+        };
+        let (verification, setup) = closed();
+        let rules = Rules::for_step(Playbook::Feature, Step::Design, &[Language::Rust]);
+        let folders = ["/deps".into()];
+        let failure = AllowedBaseFailure {
+            command: "make lint".to_owned(),
+            output_tail: "a warning".to_owned(),
+        };
+        let brief = DesignBrief {
+            spec: &spec,
+            sight: DesignSight::Checkout {
+                read_only_dirs: &folders,
+            },
+            base_failures: &[failure],
+            verification: &verification,
+            setup: &setup,
+            rules: Some(&rules),
+            feedback: Some("hStack did not accept the design:\n\n- `data` has no word in it."),
+        };
+        let text = brief.text();
+        assert_eq!(
+            sections(&text),
+            [
+                "## Spec",
+                "## Red base checks",
+                "## Rules",
+                "## hStack rules",
+                "## Read-only folders",
+                "## Next try"
+            ]
+        );
+        assert!(text.starts_with("# Design: Greet\n\nWork item `wi-1` in repo `widgets`"));
+        for part in [
+            "read-only checkout of the project at the base",
+            "Answer with JSON only: {\"files\": [",
+            "\n\nSay hello.\n\n",
+            "- No change of a lockfile: `Cargo.lock`.\n",
+            "- No change of a protected path: `config/**`, `.github/**`.\n",
+            "although they are protected: `config/open.yml`.",
+            &rules.text(),
+        ] {
+            assert!(text.contains(part), "{part}\n---\n{text}");
+        }
+        assert!(!text.contains("package.json"), "no key is guarded here");
+        assert!(text.ends_with("- `data` has no word in it.\n"));
+    }
+
+    #[test]
+    fn a_worker_that_opens_no_file_gets_the_names_that_fit() {
+        let spec = a_spec();
+        let (verification, setup) = closed();
+        let brief = |spec: &WorkItemSpec, files: &[RepoPath]| {
+            DesignBrief {
+                spec,
+                sight: DesignSight::Names {
+                    files,
+                    driver: DriverName::Agy,
+                },
+                base_failures: &[],
+                verification: &verification,
+                setup: &setup,
+                rules: None,
+                feedback: None,
+            }
+            .text()
+        };
+        let few = ["a/deep/é.rs", "z.rs", "new\nline `` token=abc"].map(RepoPath::new);
+        let text = brief(&spec, &few);
+        assert!(text.contains("You cannot open any file"), "{text}");
+        let listed = "## Files at the base\n\nThese are all files at the base.\n\n\
+            ```text\na/deep/é.rs\nz.rs\nnew\\nline `` token=[REDACTED]\n```\n";
+        assert!(text.ends_with(listed), "{text}");
+
+        let mut many: Vec<RepoPath> = (0..20_000)
+            .map(|at| RepoPath::new(format!("a/deep/folder/file-{at}.rs")))
+            .collect();
+        many.push(RepoPath::new("z.rs"));
+        let text = brief(&spec, &many);
+        assert!((127_900..=128_000).contains(&text.len()), "{}", text.len());
+        assert!(text.contains("The base has 20001 files. These "));
+        assert!(text.contains("```text\nz.rs\na/deep/folder/file-0.rs\n"));
+        let listed = text.lines().filter(|line| line.ends_with(".rs")).count();
+        assert!(text.contains(&format!("These {listed} are nearest")));
+        // Such a brief is too long without any name, and the driver says so.
+        let long = WorkItemSpec {
+            body: "-".repeat(128_000),
+            ..a_spec()
+        };
+        let text = brief(&long, &many);
+        assert!(text.ends_with("```text\n\n```\n"));
+        assert!(!takes_brief(DriverName::Agy, &text));
     }
 }

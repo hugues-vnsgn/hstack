@@ -4,6 +4,7 @@
 //! what it leaves on the disk and what becomes of the login.
 
 mod answers;
+mod design;
 mod login;
 mod requests;
 #[allow(dead_code, reason = "it is a program of its own")]
@@ -218,7 +219,7 @@ impl Rig {
     }
 }
 
-/// A result of either role as JSON.
+/// A result of any role as JSON.
 type Answer = Result<Value, DriverError>;
 
 impl Task {
@@ -230,20 +231,24 @@ impl Task {
             user_home: self.home.clone(),
         };
         let timeout = Duration::from_secs(self.timeout_s);
+        let request = BuilderRequest {
+            brief: &self.brief,
+            cwd: &self.cwd,
+            model: &model,
+            effort,
+            max_turns: self.max_turns.try_into().unwrap(),
+            max_budget_usd: self.max_budget_usd,
+            timeout,
+            artifact_dir: &self.attempt,
+            on_beat: Some(on_beat),
+            read_only_dirs: &self.read_only_dirs,
+        };
         let result = if self.role == "builder" {
             let driver = make_builder_driver(self.driver, self.vendor, tools)?;
-            serde_json::to_value(driver.run_builder(&BuilderRequest {
-                brief: &self.brief,
-                cwd: &self.cwd,
-                model: &model,
-                effort,
-                max_turns: self.max_turns.try_into().unwrap(),
-                max_budget_usd: self.max_budget_usd,
-                timeout,
-                artifact_dir: &self.attempt,
-                on_beat: Some(on_beat),
-                read_only_dirs: &self.read_only_dirs,
-            })?)
+            serde_json::to_value(driver.run_builder(&request)?)
+        } else if self.role == "designer" {
+            let driver = make_builder_driver(self.driver, self.vendor, tools)?;
+            serde_json::to_value(driver.run_design(&request)?)
         } else {
             let driver = make_verifier_driver(self.driver, self.vendor, tools)?;
             serde_json::to_value(driver.run_verifier(&VerifierRequest {

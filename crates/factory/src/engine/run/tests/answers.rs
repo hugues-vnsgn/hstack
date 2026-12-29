@@ -19,7 +19,8 @@ use crate::engine::run_work_item;
 use crate::git::testing::write;
 use crate::os::testing::make_link;
 use crate::types::{
-    AttemptRole, BuilderResult, DriverName, RunRecord, RunState, Vendor, VerifierResult,
+    AttemptRole, BuilderResult, DesignResult, DriverName, RunRecord, RunState, Vendor,
+    VerifierResult,
 };
 
 /// What a tool writes at one start, and the file that a builder changes before.
@@ -78,6 +79,12 @@ impl BuilderDriver for Tool<Box<dyn BuilderDriver>> {
     fn run_builder(&self, request: &BuilderRequest<'_>) -> Result<BuilderResult, DriverError> {
         self.start(request.cwd, request.artifact_dir, |driver| {
             driver.run_builder(request)
+        })
+    }
+
+    fn run_design(&self, request: &BuilderRequest<'_>) -> Result<DesignResult, DriverError> {
+        self.start(request.cwd, request.artifact_dir, |driver| {
+            driver.run_design(request)
         })
     }
 }
