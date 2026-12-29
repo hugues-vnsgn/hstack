@@ -189,6 +189,7 @@ fn answer(call: &str, with: &Value) -> Result<Value, String> {
                 path: RepoPath::new(owned(&edit[1])),
                 new_path: None,
             }),
+            rules: None,
         }
         .text(),
         "verifier_brief" => VerifierBrief {
@@ -200,6 +201,7 @@ fn answer(call: &str, with: &Value) -> Result<Value, String> {
             review: parsed(with, "review"),
             reads_checkout: arg(with, "reads_checkout") == true,
             read_only_dirs: &read_only_dirs,
+            rules: None,
         }
         .text(),
         "review_feedback" => review_feedback(

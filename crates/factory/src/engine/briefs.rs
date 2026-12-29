@@ -1,4 +1,5 @@
-//! What hStack tells a worker. The words are part of the behavior, so they are those of 0.3.1.
+//! What hStack tells a worker. The words are part of the behavior, so all but the hStack rules are
+//! those of 0.3.1.
 //!
 //! A brief is a list of paragraphs with an empty line between two of them.
 
@@ -7,6 +8,7 @@ use std::path::PathBuf;
 use crate::draft::{finding_line, unchecked_line};
 use crate::git::DiffEntry;
 use crate::pystr;
+use crate::rules::Rules;
 use crate::text::markdown::{fenced, inline_code, one_line, visible};
 use crate::text::redact::redact_secrets;
 use crate::types::{
@@ -55,6 +57,8 @@ pub struct BuilderBrief<'a> {
     pub read_only_dirs: &'a [PathBuf],
     /// The edits of an earlier attempt that was cut off. They are in the clone.
     pub unfinished: &'a [DiffEntry],
+    /// The hStack rules for the step.
+    pub rules: Option<&'a Rules>,
 }
 
 impl BuilderBrief<'_> {
@@ -82,6 +86,7 @@ impl BuilderBrief<'_> {
             "{RULES_BEFORE_PATHS}\n- Protected paths this work item may change: {allowed}.\n\
              {RULES_AFTER_PATHS}"
         ));
+        parts.extend(self.rules.map(Rules::text));
         parts.extend(read_only_folders(self.read_only_dirs));
         parts.extend(unfinished_edits(self.unfinished));
         if let Some(feedback) = self.feedback.filter(|feedback| !feedback.is_empty()) {
@@ -119,6 +124,8 @@ pub struct VerifierBrief<'a> {
     /// Whether it starts in the files of the commit. If not, it has only this text.
     pub reads_checkout: bool,
     pub read_only_dirs: &'a [PathBuf],
+    /// The hStack rules for the review.
+    pub rules: Option<&'a Rules>,
 }
 
 impl VerifierBrief<'_> {
@@ -139,6 +146,7 @@ impl VerifierBrief<'_> {
             ),
             HOW_TO_JUDGE.to_owned(),
         ];
+        parts.extend(self.rules.map(Rules::text));
         parts.extend(read_only_folders(self.read_only_dirs));
         parts.extend([
             format!("## Spec: {}", spec.title),
@@ -256,6 +264,7 @@ fn red_base_checks(base_failures: &[AllowedBaseFailure]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::types::{Language, Playbook, Step};
 
     /// No parity case can hold such a name, because it is no text.
     #[test]
@@ -275,9 +284,8 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_text_loses_the_space_around_it_but_a_diff_only_its_last_line_ends() {
-        let spec = WorkItemSpec {
+    fn a_spec() -> WorkItemSpec {
+        WorkItemSpec {
             work_item_id: "wi-1".parse().unwrap(),
             repo_id: "widgets".parse().unwrap(),
             title: "Greet".to_owned(),
@@ -289,7 +297,12 @@ mod tests {
             source: None,
             allowed_failing_base_commands: vec![],
             holdouts: vec![],
-        };
+        }
+    }
+
+    #[test]
+    fn a_text_loses_the_space_around_it_but_a_diff_only_its_last_line_ends() {
+        let spec = a_spec();
         let builder = BuilderBrief {
             spec: &spec,
             feedback: Some("\n Tier 1 failed. \n"),
@@ -297,6 +310,7 @@ mod tests {
             refused_tools: &[],
             read_only_dirs: &[],
             unfinished: &[],
+            rules: None,
         };
         let brief = builder.text();
         assert!(brief.contains("## Spec\n\nSay hello.\n\n## Rules"));
@@ -310,9 +324,81 @@ mod tests {
             review: ReviewKind::CrossVendor,
             reads_checkout: false,
             read_only_dirs: &[],
+            rules: None,
         };
         let brief = verifier.text();
         assert!(brief.contains("```text\nTier 1 PASS\n```\n"));
         assert!(brief.ends_with("```diff\n+hello \n+\t\n```\n"));
+    }
+
+    /// The headings of a brief that begin a section.
+    fn sections(brief: &str) -> Vec<&str> {
+        let lines = brief.lines();
+        lines.filter(|line| line.starts_with("## ")).collect()
+    }
+
+    #[test]
+    fn the_hstack_rules_are_a_section_of_their_own_only_if_there_are_any() {
+        let spec = a_spec();
+        let folders = ["/deps".into()];
+        let rules = Rules::for_step(Playbook::BugFix, Step::Build, &[Language::Rust]);
+        let builder = BuilderBrief {
+            spec: &spec,
+            feedback: Some("Tier 1 failed."),
+            base_failures: &[],
+            refused_tools: &[],
+            read_only_dirs: &folders,
+            unfinished: &[],
+            rules: Some(&rules),
+        };
+        let brief = builder.text();
+        assert_eq!(
+            sections(&brief),
+            [
+                "## Spec",
+                "## Rules",
+                "## hStack rules",
+                "## Read-only folders",
+                "## Fix round"
+            ]
+        );
+        assert!(brief.contains(&format!("\n\n{}\n\n## Read-only", rules.text())));
+        let without = BuilderBrief {
+            rules: None,
+            ..builder
+        };
+        let section = format!("{}\n\n", rules.text());
+        assert_eq!(without.text(), brief.replace(&section, ""));
+
+        let rules = Rules::for_review(Playbook::BugFix, &[Language::Rust]);
+        let head = "b".repeat(40).parse().unwrap();
+        let verifier = VerifierBrief {
+            spec: &spec,
+            diff: "+hello",
+            tier1_summary: "Tier 1 PASS",
+            head: &head,
+            base_failures: &[],
+            review: ReviewKind::CrossVendor,
+            reads_checkout: true,
+            read_only_dirs: &folders,
+            rules: Some(&rules),
+        };
+        let brief = verifier.text();
+        assert_eq!(
+            sections(&brief),
+            [
+                "## hStack rules",
+                "## Read-only folders",
+                "## Spec: Greet",
+                "## Tier 1 summary",
+                &format!("## Diff at {head}"),
+            ]
+        );
+        let without = VerifierBrief {
+            rules: None,
+            ..verifier
+        };
+        let section = format!("{}\n\n", rules.text());
+        assert_eq!(without.text(), brief.replace(&section, ""));
     }
 }

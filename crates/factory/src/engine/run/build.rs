@@ -52,6 +52,7 @@ impl Work<'_> {
             refused_tools: &refused,
             read_only_dirs,
             unfinished: &unfinished,
+            rules: None,
         };
         let (role, brief) = (AttemptRole::Builder, brief.text());
         let (result, built) = self.attempt(role, None, &artifact_dir, |on_beat, ending| {
