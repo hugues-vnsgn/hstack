@@ -2,7 +2,11 @@
 
 ## What's new
 
-The factory now works by hStack's own playbooks and rules. Up to 0.11.1, no worker saw any of them.
+The factory now works by hStack's own playbooks and rules, and the skills have a new one, `/benny`.
+
+### The factory
+
+Up to 0.11.1, no worker saw the rules or the playbooks of hStack.
 
 - **Every worker gets the hStack rules that fit its step.** They come from the skills of the same
   release and are part of the program. hStack picks the language rules from your files: Rust,
@@ -21,6 +25,18 @@ The factory now works by hStack's own playbooks and rules. Up to 0.11.1, no work
 
 The [factory guide](https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/docs/FACTORY.md#playbooks)
 describes each step and what to do when one stops.
+
+### The skills
+
+- **`/benny` sorts a bug report.** Paste a report, and it reads your project's source and shows a reply and a
+  ticket decision. It writes nothing. It works in Claude Code, Google Antigravity and omp, and needs
+  Python 3.11 or newer.
+- **`/benny` can also reproduce a reported bug** in the real app and keep the evidence.
+- **Slack is optional.** For the link of a Slack message, `/benny` can post the reply in its thread and file a
+  GitHub issue, after you say yes. The two switches for that start off.
+- **`worker.py` has isolated jobs** for a brief that quotes text from strangers. The model of such a job
+  runs without your secrets.
+- **The Factory run playbook** names the playbook of each work item.
 
 ## Before you update
 
@@ -90,7 +106,10 @@ These are small samples. They show a direction and no exact rate.
 - **A red check of any kind counts as the proof of a bug,** also a red lint. Only the review sees
   whether the test failed for the right reason.
 - **macOS 11 to 26:** the program is built for them, but live runs were on macOS 27 only.
-- **Skills:** the skill files changed in one place, the Factory run playbook, which now names the new keys. The gaps in the
+- **`/benny`:** Slack and GitHub tickets ran only against stand-ins, so keep both switches off until you have tried it in a
+  private test channel. Three models matched the expected answer on six sample reports, twice each, before the last fixes. No host has
+  run the newest pages on how to reproduce a bug. Linux and Windows are not tried.
+- **Skills:** the gaps in the
   [0.11.1 notes](https://github.com/hugues-vnsgn/hstack/blob/v0.11.1/docs/RELEASE-0.11.1.md#known-gaps) carry over.
 
 [Known limits](https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/docs/FACTORY.md#known-limits)
