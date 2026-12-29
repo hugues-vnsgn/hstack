@@ -32,7 +32,7 @@ If you cannot tell, treat it as a fork. If the user says no, or you cannot ask, 
 
 ## Measure the baseline
 
-For an open pull request, use its base branch as the baseline. For a merged fix, use the revision immediately before the fix when that revision builds and represents the old behavior.
+For an open pull request, use its base branch as the baseline, as step 2 of [reproduce.md](reproduce.md#2-check-who-owns-the-fix) fetched it. For a merged fix, use the revision immediately before the fix when that revision builds and represents the old behavior.
 
 Follow steps 3 to 7 of [reproduce.md](reproduce.md#3-check-the-control-adapter) on that revision. The one question to the user names both revisions. Save the evidence in `<evidence>/baseline/`.
 
@@ -40,14 +40,16 @@ If the symptom does not appear twice on the baseline, there is no baseline. Do n
 
 ## Measure the patched build
 
+First run the adapter's cleanup for the baseline, and check that its app no longer runs. An app that still holds the port would answer in place of the patched one, and its data could change the result. Keep the baseline's evidence and worktree.
+
 Create a second worktree at the pull request's `headRefOid` or at the fix commit. Use the same environment and data.
 
 For an open pull request, run `git -C "<project>" fetch <remote> pull/<number>/head`, then `git -C "<project>" worktree add --detach "<worktree>" <headRefOid>`. Never use `gh pr checkout`: it changes the user's checkout and takes the newest commit, not the one that you checked.
 
-1. Run the same UI path.
-2. Repeat it twice.
-3. Confirm that the broken state is gone.
-4. Confirm the expected state appears.
+1. Launch the app from the second worktree, and run the adapter's doctor check. Confirm that the app you drive is the patched revision. If you cannot, the verdict is `inconclusive`.
+2. Drive the same UI path twice, with a reset in between. If the baseline also had correct attempts, two are not enough. Drive the patched build at least twice as often as you drove the baseline.
+3. Confirm that the broken state is gone in every attempt.
+4. Confirm that the expected state appears.
 5. Capture the recording, the screenshot, and the same state check, in `<evidence>/patched/`.
 
 Do not stop at compilation or tests. The after result must come from a running patched app.
@@ -56,9 +58,9 @@ Do not stop at compilation or tests. The after result must come from a running p
 
 | Verdict | When |
 |---|---|
-| `confirmed` | The baseline reproduces twice and the patched build resolves it twice. |
+| `confirmed` | The baseline reproduces twice, and every attempt on the patched build ends in the correct state. If the baseline also had correct attempts, give both counts. |
 | `insufficient` | The baseline reproduces twice, and the patched build still shows the symptom or another wrong state. |
-| `inconclusive` | The baseline is blocked or does not reproduce, the patched app cannot run or may not, or the evidence does not show the discriminating state. State which half could not be measured. |
+| `inconclusive` | The baseline is blocked or does not reproduce, the patched app cannot run or may not, the budget ends before enough attempts, or the evidence does not show the discriminating state. State which half could not be measured. |
 
 Clean up both builds and both worktrees as step 8 of [reproduce.md](reproduce.md#8-write-the-result) says. Write one `result.json`. Its `outcome` and `attempts` describe the baseline, and one more field describes the fix:
 
