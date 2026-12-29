@@ -44,8 +44,8 @@ sys.path.insert(0, str(WORKER.parent))
 from worker import EFFORTS, HARNESS, check_job  # noqa: E402
 
 import benny_slack  # noqa: E402
-from benny_post import (ADDED_LATER, Allowed, Posting, check_never_filed, finished_reply, public,  # noqa: E402
-                        read_unanswered)
+from benny_post import (ADDED_LATER, BY_ANOTHER_RUN, Allowed, Posting, check_never_filed,  # noqa: E402
+                        finished_reply, public, read_unanswered)
 from benny_store import NoVerdict, Refused, Report, State, Unfinished, open_store, read_reports  # noqa: E402
 import benny_tracker  # noqa: E402
 from benny_tracker import Ticket  # noqa: E402
@@ -383,6 +383,8 @@ class Machine:
 def read_machine(path: Path) -> Machine:
     if os.name == "posix" and path.exists():
         for place in (path, path.parent):
+            if place.stat().st_uid != os.geteuid():
+                raise Refused(f"{place} belongs to another user of this machine, who can change it")
             if place.stat().st_mode & 0o022:
                 raise Refused(f"other users of this machine can write to {place}. Run chmod go-w on it")
     raw = read_version_1(path, MACHINE_KEYS)
@@ -719,7 +721,7 @@ def show(answer: Answer, verdict: Verdict) -> None:
 
 def triage(options: argparse.Namespace) -> int:
     repo, config, revision, run = prepare(options)
-    if options.permalink:
+    if options.permalink is not None:
         return triage_thread(options, repo, config, revision, run)
     show(*ask(repo, revision, config, read_report(options.report), run))
     return 0
@@ -840,6 +842,10 @@ def show_end(report: Report) -> int:
               + (f"The ticket {report.ticket_url} was closed. " if report.ticket_url else "")
               + "To try again, run triage and then post.")
         return 1
+    if report.reason == BY_ANOTHER_RUN:
+        print(f"{BY_ANOTHER_RUN}: {report.ticket_url}. It is message {report.reply_ts} in {report.permalink}. This run "
+              "posted nothing.")
+        return 0
     print(f"Replied in {report.permalink}, as message {report.reply_ts}:\n")
     print(indent(finished_reply(report)[0]))
     return 0
