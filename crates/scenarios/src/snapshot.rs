@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use serde_json::{Map, Value, json};
 
 use crate::ledger::rows;
@@ -12,6 +12,9 @@ use crate::names::Names;
 use crate::world::{Done, Run, World};
 
 const SHORT_FILE: usize = 200;
+
+/// The start of a checksum that nobody worked out.
+const NO_CHECKSUM: &str = "000000000000";
 
 /// Each long file of the runs, and the first place that held it.
 type Seen = HashMap<String, String>;
@@ -38,7 +41,13 @@ pub(crate) fn take(world: &mut World) -> Result<Value> {
     all.insert("left".into(), left(world, &mut names)?);
     all.insert("notes".into(), names.value(&json!(world.notes)));
     all.insert("commits".into(), json!(names.commits()));
-    Ok(Value::Object(all))
+    let all = Value::Object(all);
+    // Else a new recording would make them right.
+    ensure!(
+        !all.to_string().contains(NO_CHECKSUM),
+        "an attempt or a status shows zeroes as the checksum of the rules"
+    );
+    Ok(all)
 }
 
 pub(crate) fn step(done: &Done, names: &mut Names) -> Value {

@@ -127,6 +127,8 @@ pub(crate) struct Names {
     commits: Commits,
     patterns: Vec<(Regex, &'static str)>,
     commit: Regex,
+    /// The version and the checksum of the rules, as `status` shows them.
+    stamp: Regex,
     full_text: bool,
 }
 
@@ -150,10 +152,6 @@ impl Names {
                 "$1$2<seconds> ",
             ),
             (Regex::new(r"\bprocess group \d+")?, "process group <pid>"),
-            (
-                Regex::new(r"hStack [0-9A-Za-z.+-]+ \([0-9a-f]{12}\)")?,
-                "hStack <version> (<checksum>)",
-            ),
         ];
         for wording in LIBRARY_WORDING {
             patterns.push((Regex::new(wording)?, "$1<detail>"));
@@ -170,6 +168,7 @@ impl Names {
             commits: Commits::new(world),
             patterns,
             commit: Regex::new(r"\b[0-9a-f]{40}\b")?,
+            stamp: Regex::new(r"hStack [0-9A-Za-z.+-]+ \(([0-9a-f]{12})\)")?,
             full_text: world.full_text,
         })
     }
@@ -188,6 +187,14 @@ impl Names {
         for (pattern, name) in &self.patterns {
             text = pattern.replace_all(&text, *name).into_owned();
         }
+        let text = self.stamp.replace_all(&text, |found: &Captures| {
+            let checksum = if is_checksum(&found[1]) {
+                "<checksum>"
+            } else {
+                &found[1]
+            };
+            format!("hStack <version> ({checksum})")
+        });
         let commits = &mut self.commits;
         let text = self
             .commit
@@ -257,7 +264,9 @@ impl Names {
                         _ if measured && value.is_number() => json!("<number>"),
                         // Both change with each release, and the second with each rule.
                         "hstack_version" if value.is_string() => json!("<version>"),
-                        "rules_sha256" if value.is_string() => json!("<checksum>"),
+                        "rules_sha256" if value.as_str().is_some_and(is_checksum) => {
+                            json!("<checksum>")
+                        }
                         _ => self.value(value),
                     };
                     named.insert(self.text(key), value);
@@ -269,8 +278,33 @@ impl Names {
     }
 }
 
+/// Whether the text can be the checksum of the rules. Zeroes stand for no checksum.
+fn is_checksum(text: &str) -> bool {
+    !text.is_empty()
+        && text.bytes().all(|byte| byte.is_ascii_hexdigit())
+        && text.bytes().any(|byte| byte != b'0')
+}
+
 fn fnv(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
         (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zeroes_are_no_checksum() {
+        assert!(is_checksum(&"0a".repeat(32)));
+        for text in [
+            String::new(),
+            "0".repeat(12),
+            "0".repeat(64),
+            "xyz".to_owned(),
+        ] {
+            assert!(!is_checksum(&text), "{text}");
+        }
+    }
 }

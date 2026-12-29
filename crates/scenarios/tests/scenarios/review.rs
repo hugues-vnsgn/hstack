@@ -87,8 +87,16 @@ fn review_rules(world: &mut World) -> Result<()> {
         "status does not show {shown:?}:\n{status}"
     );
     ensure!(
-        status.contains(known_fail) || status.contains(known_pass),
+        status.contains(known_pass),
         "status lacks the known-rule finding:\n{status}"
+    );
+    ensure!(
+        status.contains(unknown_pass),
+        "status lacks the unknown-rule finding:\n{status}"
+    );
+    ensure!(
+        !status.contains(known_fail) && !status.contains(unknown_fail),
+        "status shows findings of the review before the last one:\n{status}"
     );
     ensure!(
         !status.contains(unknown),
