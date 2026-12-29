@@ -14,7 +14,7 @@ use crate::types::{
 /// The most lines of the spec that a draft shows.
 const WHY_LIMIT: usize = 8;
 
-/// The most findings and unchecked rules that a draft lists.
+/// The most findings and unchecked rules that a draft or `hstack status` lists.
 const LISTED_LIMIT: usize = 8;
 
 /// All that a pull request says about a run, but for Tier 3.
@@ -217,6 +217,11 @@ pub fn finding_line(finding: &VerifierFinding) -> String {
         one_line(&finding.path),
         one_line(&finding.message)
     )
+}
+
+/// The first findings, and how many more there are.
+pub fn finding_lines(findings: &[VerifierFinding]) -> Vec<String> {
+    capped(findings.iter().map(finding_line))
 }
 
 /// A rule that the verifier could not check as an entry of a Markdown list.

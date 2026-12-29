@@ -6,6 +6,8 @@ use std::thread;
 use std::time::Duration;
 
 use crate::board::{Board, board, pid_alive, run_detail};
+use crate::draft::finding_lines;
+use crate::engine::last_findings;
 use crate::pystr;
 use crate::store::Ledger;
 use crate::text::json::dump_pretty;
@@ -247,6 +249,15 @@ pub(super) fn show_text(
         );
         text.push_str(&format!("{}\n", printable(&line)));
     }
+    if let Some(head) = &run.head_sha {
+        let findings = last_findings(&ledger.events(run_id)?, head);
+        if !findings.is_empty() {
+            text.push_str("findings\n");
+        }
+        for line in finding_lines(&findings) {
+            text.push_str(&format!("{}\n", printable(&line)));
+        }
+    }
     if run.state == RunState::Verified && run.head_sha.is_some() {
         let title = run.pr_draft_title.as_deref().unwrap_or("(missing)");
         text.push_str(&format!("{:<11} {}\n", "pr draft", printable(title)));
@@ -365,9 +376,11 @@ fn show_frame(ledger: &Ledger, clear: &str, out: &mut impl Write) -> Result<(), 
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
     use crate::board::fixture::{
-        self, SHA_B, T0, TOKEN, at, beat, finish, home, run, set_started_at, start,
+        self, SHA_B, SHA_C, T0, TOKEN, at, beat, finish, home, run, set_started_at, start,
     };
     use crate::types::{AttemptRole, RunState, Verdict};
 
@@ -528,6 +541,40 @@ mod tests {
         let text = show_detail(&fixture, "stop-bad");
         assert!(text.contains("blocker     bad path [2Ja next        hstack merge x [REDACTED]\n"));
         assert!(next_line(&text).contains("this run is final"));
+    }
+
+    #[test]
+    fn status_shows_what_the_last_review_of_the_head_found() {
+        let fixture = home();
+        let mut record = run("run0001", RunState::BlockedCircuitBreaker);
+        record.head_sha = Some(SHA_B.parse().unwrap());
+        fixture.ledger.create_run(&record).unwrap();
+        let run_id = record.run_id;
+        let review = |sha: &str, findings: Value| {
+            let detail = json!({"gate": "tier3", "verdict": "FAIL", "findings": findings});
+            let (kind, sha) = (crate::types::EventKind::GateResult, sha.parse().unwrap());
+            fixture
+                .ledger
+                .record_event(&run_id, kind, Some(&sha), fixture::detail(detail))
+                .unwrap();
+        };
+        let finding = |message: &str| json!({"severity": "blocking", "path": "a.rs", "line": 3, "message": message});
+        assert!(!show_detail(&fixture, "run0001").contains("findings"));
+
+        let mut by_rule = finding(&format!("drops\n\u{1b}[2Jthe error of {TOKEN}"));
+        by_rule["rule"] = json!("rust: errors");
+        review(SHA_B, json!([finding("an older review")]));
+        review(SHA_B, json!([by_rule, finding("no test")]));
+        review(SHA_C, json!([finding("another commit")]));
+        let text = show_detail(&fixture, "run0001");
+        let shown = "findings\n  - `rust: errors`. [blocking] `a.rs:3` drops [2Jthe error of \
+                     [REDACTED]\n  - [blocking] `a.rs:3` no test\nnext ";
+        assert!(text.contains(shown), "{text}");
+
+        review(SHA_B, vec![finding("again"); 12].into());
+        let text = show_detail(&fixture, "run0001");
+        assert_eq!(text.matches("again").count(), 8);
+        assert!(text.contains("  - and 4 more\nnext "), "{text}");
     }
 
     #[test]
