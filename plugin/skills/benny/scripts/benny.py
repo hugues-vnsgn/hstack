@@ -334,9 +334,14 @@ def find_revision(repo: Path, ref: str) -> str:
 
 
 def check_out(repo: Path, revision: str, folder: Path) -> Source:
-    """Copy the revision into folder, without links, because one can point outside it."""
-    with subprocess.Popen(["git", "-C", str(repo), "archive", "--format=tar", revision],
-                          stdout=subprocess.PIPE) as archive:
+    """Copy the whole revision into folder, without links, because one can point outside it."""
+    git_dir = git(repo, "rev-parse", "--absolute-git-dir").strip()
+    # The project's export-ignore rules would leave files out. git reads them from the work tree, else from the index,
+    # so it gets an empty folder and an index that does not exist.
+    with tempfile.TemporaryDirectory() as empty, subprocess.Popen(
+            ["git", f"--git-dir={git_dir}", "--work-tree=.", "archive", "--worktree-attributes", "--format=tar", revision],
+            cwd=empty, env={**os.environ, "GIT_INDEX_FILE": str(Path(empty) / "index")},
+            stdout=subprocess.PIPE) as archive:
         try:
             with tarfile.open(fileobj=archive.stdout, mode="r|") as tar:
                 # Python before 3.11.4 has no such filter, and git itself writes no path that leaves the folder.
@@ -499,7 +504,7 @@ def judge(source: Source, config: Config, report: str, run: Path) -> tuple[Answe
         "schema_version": 1, "dry_run": True, "project": config.project, "ref": config.ref,
         "revision": source.revision, "host": config.host, "model": config.model, "effort": config.effort,
         **asdict(verdict), "answer": asdict(answer),
-    }, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    }, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", errors="replace")  # A model can cut an emoji in half.
     return answer, verdict, status
 
 
