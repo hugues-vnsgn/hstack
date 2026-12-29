@@ -98,6 +98,8 @@ These are small samples. They show a direction and no exact rate.
   `agy` built two and `claude` built one, and the other vendor reviewed each.
 - **The upgrade of a real ledger** with ten finished runs, from version 4 to 5: every stored value stayed the
   same, and 0.11.1 refused the new ledger with a message.
+- **`/benny`:** three models matched the expected answer on six sample reports, twice each, before the last fixes. After them,
+  Claude Code triaged one sample report from a file, on 2026-12-29.
 - **With stand-ins** for GitHub and the workers: 155 whole-run tests, 35 of them new, with a
   `kill -9` in each new step.
 
@@ -109,9 +111,9 @@ These are small samples. They show a direction and no exact rate.
 - **A red check of any kind counts as the proof of a bug,** also a red lint. Only the review sees
   whether the test failed for the right reason.
 - **macOS 11 to 26:** the program is built for them, but live runs were on macOS 27 only.
-- **`/benny`:** Slack and GitHub tickets ran only against stand-ins, so keep both switches off until you have tried it in a
-  private test channel. Three models matched the expected answer on six sample reports, twice each, before the last fixes. No host has
-  run the newest pages on how to reproduce a bug. Linux and Windows are not tried.
+- **`/benny`:** No real Slack workspace and no real ticket have been tried, so keep both switches off until you have
+  tried it in a private test channel. It does not read a GitHub issue by itself: save the issue as text or paste it.
+  No host has run the newest pages on how to reproduce a bug. Linux and Windows are not tried.
 - **Skills:** the gaps in the
   [0.11.1 notes](https://github.com/hugues-vnsgn/hstack/blob/v0.11.1/docs/RELEASE-0.11.1.md#known-gaps) carry over.
 

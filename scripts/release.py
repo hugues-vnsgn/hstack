@@ -100,7 +100,7 @@ def draft(version: str) -> None:
     (built / "THIRD-PARTY-LICENSES.txt").write_text(f"{licenses}\n", encoding="utf-8")
     dist.mkdir()
     archive = dist / f"hstack-{version}-{TARGET}.tar.gz"
-    names = ["LICENSE", "-C", built, "hstack", "THIRD-PARTY-LICENSES.txt"]
+    names = ["LICENSE", "-C", str(built), "hstack", "THIRD-PARTY-LICENSES.txt"]
     run("tar", "-czf", archive, "--no-mac-metadata", *names, cwd=checkout)
     (dist / CHECKSUMS).write_text(checksums(dist), encoding="utf-8")
 
