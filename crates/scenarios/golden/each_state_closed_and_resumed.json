@@ -15,19 +15,25 @@
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
-              "status": "done"
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": null
             },
             "next": "hstack publish <run-1> --sha <commit-2>",
+            "playbook": "feature",
             "pr_url": null,
             "repo_busy": false,
             "repo_id": "widgets",
             "review": "cross-vendor",
             "run_id": "<run-1>",
             "state": "VERIFIED",
+            "step": "build",
+            "step_sha": null,
             "work_item_id": "wi-1"
           }
         ]
@@ -47,11 +53,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -61,11 +70,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -78,6 +90,7 @@
           "next": "hstack publish <run-1> --sha <commit-2>",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": "Greet the whole world",
           "pr_url": null,
           "repo_busy": false,
@@ -85,6 +98,8 @@
           "review": "cross-vendor",
           "run_id": "<run-1>",
           "state": "VERIFIED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -101,11 +116,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -115,11 +133,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -132,6 +153,7 @@
           "next": "this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -139,6 +161,8 @@
           "review": "cross-vendor",
           "run_id": "<run-2>",
           "state": "ABORTED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -155,11 +179,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -169,11 +196,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -186,6 +216,7 @@
           "next": "this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -193,6 +224,8 @@
           "review": "cross-vendor",
           "run_id": "<run-3>",
           "state": "ABORTED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -209,11 +242,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -223,11 +259,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -240,6 +279,7 @@
           "next": "this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -247,6 +287,8 @@
           "review": "cross-vendor",
           "run_id": "<run-4>",
           "state": "ABORTED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -263,11 +305,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -277,11 +322,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -294,6 +342,7 @@
           "next": "this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -301,6 +350,8 @@
           "review": "cross-vendor",
           "run_id": "<run-5>",
           "state": "ABORTED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -317,11 +368,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -331,11 +385,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -348,6 +405,7 @@
           "next": "this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -355,6 +413,8 @@
           "review": "cross-vendor",
           "run_id": "<run-6>",
           "state": "ABORTED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -371,11 +431,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -385,11 +448,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -402,6 +468,7 @@
           "next": "this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -409,6 +476,8 @@
           "review": "cross-vendor",
           "run_id": "<run-7>",
           "state": "ABORTED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -425,11 +494,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -439,11 +511,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -456,6 +531,7 @@
           "next": "this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -463,6 +539,8 @@
           "review": "cross-vendor",
           "run_id": "<run-8>",
           "state": "ABORTED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -479,11 +557,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -493,11 +574,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -510,6 +594,7 @@
           "next": "this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -517,6 +602,8 @@
           "review": "cross-vendor",
           "run_id": "<run-9>",
           "state": "ABORTED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -533,11 +620,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -547,11 +637,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -564,6 +657,7 @@
           "next": "this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -571,6 +665,8 @@
           "review": "cross-vendor",
           "run_id": "<run-10>",
           "state": "ABORTED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -587,11 +683,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -601,11 +700,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -618,6 +720,7 @@
           "next": null,
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -625,6 +728,8 @@
           "review": "cross-vendor",
           "run_id": "<run-11>",
           "state": "MERGED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -641,11 +746,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -655,11 +763,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -672,6 +783,7 @@
           "next": "this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -679,6 +791,8 @@
           "review": "cross-vendor",
           "run_id": "<run-12>",
           "state": "ABORTED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -695,11 +809,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -709,11 +826,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -726,6 +846,7 @@
           "next": "this run is final. Read the blocker and the last builder attempt in <home>/runs/<run-13>/attempts/. Fix the cause, then hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -733,6 +854,8 @@
           "review": "cross-vendor",
           "run_id": "<run-13>",
           "state": "FAILED_WORKER",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -749,11 +872,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -763,11 +889,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -780,6 +909,7 @@
           "next": "this run is final. Read the blocker. Fix the failing [setup] command o...#203cbd28abd13865",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -787,6 +917,8 @@
           "review": "cross-vendor",
           "run_id": "<run-14>",
           "state": "BLOCKED_BASELINE",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -803,11 +935,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -817,11 +952,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -834,6 +972,7 @@
           "next": "this run is final. Read the blocker for each broken rule and path, and...#2897d5fcac439b31",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -841,6 +980,8 @@
           "review": "cross-vendor",
           "run_id": "<run-15>",
           "state": "BLOCKED_DIFF_GATE",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -857,11 +998,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -871,11 +1015,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -888,6 +1035,7 @@
           "next": "this run is final. Read the blocker and the attempts in <home>/runs/<r...#ef1704dfb4656eff",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -895,6 +1043,8 @@
           "review": "cross-vendor",
           "run_id": "<run-16>",
           "state": "BLOCKED_CIRCUIT_BREAKER",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -911,11 +1061,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -925,11 +1078,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -942,6 +1098,7 @@
           "next": "this run is final. The PR head no longer matches head_sha, so hstack m...#b3711ab67ecf0e34",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -949,6 +1106,8 @@
           "review": "cross-vendor",
           "run_id": "<run-17>",
           "state": "BLOCKED_PR_DRIFTED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       }
@@ -4166,6 +4325,7 @@
       "stdout": [
         "run         <run-1>",
         "state       VERIFIED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -4173,8 +4333,9 @@
         "head_sha    <commit-2>",
         "fix rounds  0",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
         "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "  rules: hStack <version> (<checksum>)",
         "pr draft    Greet the whole world",
         "next        hstack publish <run-1> --sha <commit-2>"
       ]
@@ -4194,19 +4355,25 @@
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
-              "status": "done"
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": null
             },
             "next": "hstack resume <run-10> (owner only: hstack override-verifier <run-10> --sha <commit-2> --reason \"<text>\")",
+            "playbook": "feature",
             "pr_url": null,
             "repo_busy": false,
             "repo_id": "widgets",
             "review": "cross-vendor",
             "run_id": "<run-10>",
             "state": "BLOCKED_VERIFIER_UNAVAILABLE",
+            "step": "build",
+            "step_sha": null,
             "work_item_id": "wi-1"
           },
           {
@@ -4216,19 +4383,25 @@
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
-              "status": "done"
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": null
             },
             "next": "hstack resume <run-9>",
+            "playbook": "feature",
             "pr_url": null,
             "repo_busy": false,
             "repo_id": "widgets",
             "review": "cross-vendor",
             "run_id": "<run-9>",
             "state": "BLOCKED_BUILDER_QUOTA",
+            "step": "build",
+            "step_sha": null,
             "work_item_id": "wi-1"
           },
           {
@@ -4238,19 +4411,25 @@
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
-              "status": "done"
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": null
             },
             "next": "hstack publish <run-8> --sha <commit-2>",
+            "playbook": "feature",
             "pr_url": null,
             "repo_busy": false,
             "repo_id": "widgets",
             "review": "cross-vendor",
             "run_id": "<run-8>",
             "state": "VERIFIED",
+            "step": "build",
+            "step_sha": null,
             "work_item_id": "wi-1"
           },
           {
@@ -4260,19 +4439,25 @@
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
-              "status": "done"
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": null
             },
             "next": "hstack resume <run-7>",
+            "playbook": "feature",
             "pr_url": null,
             "repo_busy": false,
             "repo_id": "widgets",
             "review": "cross-vendor",
             "run_id": "<run-7>",
             "state": "TIER3_REVIEWING",
+            "step": "build",
+            "step_sha": null,
             "work_item_id": "wi-1"
           },
           {
@@ -4282,19 +4467,25 @@
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
-              "status": "done"
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": null
             },
             "next": "hstack resume <run-6>",
+            "playbook": "feature",
             "pr_url": null,
             "repo_busy": false,
             "repo_id": "widgets",
             "review": "cross-vendor",
             "run_id": "<run-6>",
             "state": "TIER1_CHECKING",
+            "step": "build",
+            "step_sha": null,
             "work_item_id": "wi-1"
           },
           {
@@ -4304,19 +4495,25 @@
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
-              "status": "done"
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": null
             },
             "next": "hstack resume <run-5>",
+            "playbook": "feature",
             "pr_url": null,
             "repo_busy": false,
             "repo_id": "widgets",
             "review": "cross-vendor",
             "run_id": "<run-5>",
             "state": "DIFF_GATE",
+            "step": "build",
+            "step_sha": null,
             "work_item_id": "wi-1"
           },
           {
@@ -4326,19 +4523,25 @@
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
-              "status": "done"
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": null
             },
             "next": "hstack resume <run-4>",
+            "playbook": "feature",
             "pr_url": null,
             "repo_busy": false,
             "repo_id": "widgets",
             "review": "cross-vendor",
             "run_id": "<run-4>",
             "state": "EXECUTING",
+            "step": "build",
+            "step_sha": null,
             "work_item_id": "wi-1"
           },
           {
@@ -4348,19 +4551,25 @@
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
-              "status": "done"
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": null
             },
             "next": "hstack resume <run-3>",
+            "playbook": "feature",
             "pr_url": null,
             "repo_busy": false,
             "repo_id": "widgets",
             "review": "cross-vendor",
             "run_id": "<run-3>",
             "state": "BASELINE_CHECKING",
+            "step": "build",
+            "step_sha": null,
             "work_item_id": "wi-1"
           },
           {
@@ -4370,19 +4579,25 @@
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
-              "status": "done"
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": null
             },
             "next": "hstack resume <run-2>",
+            "playbook": "feature",
             "pr_url": null,
             "repo_busy": false,
             "repo_id": "widgets",
             "review": "cross-vendor",
             "run_id": "<run-2>",
             "state": "INTAKE",
+            "step": "build",
+            "step_sha": null,
             "work_item_id": "wi-1"
           },
           {
@@ -4392,19 +4607,25 @@
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
-              "status": "done"
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": null
             },
             "next": "hstack publish <run-1> --sha <commit-2>",
+            "playbook": "feature",
             "pr_url": null,
             "repo_busy": false,
             "repo_id": "widgets",
             "review": "cross-vendor",
             "run_id": "<run-1>",
             "state": "VERIFIED",
+            "step": "build",
+            "step_sha": null,
             "work_item_id": "wi-1"
           }
         ]
@@ -4417,6 +4638,7 @@
       "stdout": [
         "run         <run-2>",
         "state       ABORTED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -4425,8 +4647,9 @@
         "fix rounds  0",
         "blocker     closed by the owner: replaced by wi-2, see [REDACTED]",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
         "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md"
       ]
     },
@@ -4437,6 +4660,7 @@
       "stdout": [
         "run         <run-3>",
         "state       ABORTED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -4445,8 +4669,9 @@
         "fix rounds  0",
         "blocker     closed by the owner: replaced by wi-2, see [REDACTED]",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
         "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md"
       ]
     },
@@ -4457,6 +4682,7 @@
       "stdout": [
         "run         <run-4>",
         "state       ABORTED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -4465,8 +4691,9 @@
         "fix rounds  0",
         "blocker     closed by the owner: replaced by wi-2, see [REDACTED]",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
         "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md"
       ]
     },
@@ -4477,6 +4704,7 @@
       "stdout": [
         "run         <run-5>",
         "state       ABORTED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -4485,8 +4713,9 @@
         "fix rounds  0",
         "blocker     closed by the owner: replaced by wi-2, see [REDACTED]",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
         "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md"
       ]
     },
@@ -4497,6 +4726,7 @@
       "stdout": [
         "run         <run-6>",
         "state       ABORTED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -4505,8 +4735,9 @@
         "fix rounds  0",
         "blocker     closed by the owner: replaced by wi-2, see [REDACTED]",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
         "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md"
       ]
     },
@@ -4517,6 +4748,7 @@
       "stdout": [
         "run         <run-7>",
         "state       ABORTED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -4525,8 +4757,9 @@
         "fix rounds  0",
         "blocker     closed by the owner: replaced by wi-2, see [REDACTED]",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
         "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md"
       ]
     },
@@ -4537,6 +4770,7 @@
       "stdout": [
         "run         <run-8>",
         "state       ABORTED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -4545,8 +4779,9 @@
         "fix rounds  0",
         "blocker     closed by the owner: replaced by wi-2, see [REDACTED]",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
         "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md"
       ]
     },
@@ -4557,6 +4792,7 @@
       "stdout": [
         "run         <run-9>",
         "state       ABORTED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -4565,8 +4801,9 @@
         "fix rounds  0",
         "blocker     closed by the owner: replaced by wi-2, see [REDACTED]",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
         "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md"
       ]
     },
@@ -4582,6 +4819,7 @@
       "stdout": [
         "run         <run-10>",
         "state       ABORTED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -4590,8 +4828,9 @@
         "fix rounds  0",
         "blocker     closed by the owner: replaced by wi-2, see [REDACTED]",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
         "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md"
       ]
     },
@@ -4608,6 +4847,7 @@
       "stdout": [
         "run         <run-11>",
         "state       MERGED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -4615,8 +4855,9 @@
         "head_sha    <commit-2>",
         "fix rounds  0",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
-        "   2 verifier gemini-4-neon high done PASS at <commit-2>"
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "  rules: hStack <version> (<checksum>)"
       ]
     },
     {
@@ -4706,19 +4947,25 @@
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
-              "status": "done"
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": null
             },
             "next": "hstack publish <run-1> --sha <commit-2>",
+            "playbook": "feature",
             "pr_url": null,
             "repo_busy": false,
             "repo_id": "widgets",
             "review": "cross-vendor",
             "run_id": "<run-1>",
             "state": "VERIFIED",
+            "step": "build",
+            "step_sha": null,
             "work_item_id": "wi-1"
           }
         ]
