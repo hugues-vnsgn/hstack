@@ -377,8 +377,8 @@ fn a_renamed_repository_works_once_origin_has_the_new_name() {
     rig.change_pr("url", json!(renamed));
     rig.refuses_to_merge(
         &run,
-        "PR #42 is in acme/gadgets, but `origin` names acme/widgets. Set `origin` back \
-         to acme/gadgets and try again",
+        "PR #42 is in acme/gadgets, but `origin` names acme/widgets. Set `origin` to \
+         acme/gadgets and try again",
     );
     rig.point_origin_at("acme/gadgets");
     let merged = rig.merge(&run).unwrap();

@@ -999,7 +999,7 @@ fn forge_token_and_prs() {
         // The twenty-ninth: a pull request in another repository than `origin` gets words of its own.
         (
             "edge-view-pr-url-value-2",
-            json!({ "error": "PR #42 is in other/widgets, but `origin` names acme/widgets. Set `origin` back to other/widgets and try again" }),
+            json!({ "error": "PR #42 is in other/widgets, but `origin` names acme/widgets. Set `origin` to other/widgets and try again" }),
         ),
     ];
     compare("gh_pr", &[], &overrides, &[]);

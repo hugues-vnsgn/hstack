@@ -1,133 +1,277 @@
 {
-  "steps": [
-    {
-      "args": ["run","<root>/specs/wi-1.md"],
+  "board": {
+    "all": {
+      "args": ["status","--json"],
       "exit": 0,
-      "stdout": [
-        "run         <run-1>",
-        "state       VERIFIED",
-        "review      cross-vendor",
-        "work item   wi-1 in widgets",
-        "base        main @ <commit-1>",
-        "branch      hstack/wi-1-<run-1:8>",
-        "head_sha    <commit-2>",
-        "fix rounds  0",
-        "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
-        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
-        "pr draft    Greet the whole world",
-        "next        hstack publish <run-1> --sha <commit-2>"
-      ],
-      "stderr": ""
+      "stderr": "",
+      "stdout": {"events_cursor":20,"generated_at":"<time>","runs":[]}
     },
-    {
-      "args": ["publish","<run-1>","--sha","<commit-2>"],
-      "exit": 0,
-      "stdout": "opened PR #42 https://github.com/acme/widgets/pull/42 at <commit-2>",
-      "stderr": ""
-    },
-    {
-      "args": ["merge","<run-1>","--sha","<commit-1>"],
-      "exit": 1,
-      "stdout": "",
-      "stderr": "hstack: --sha <commit-1> does not match run <run-1> head_sha <commit-2>"
-    },
-    {
-      "args": ["close","<run-1>","--reason","not needed"],
-      "exit": 1,
-      "stdout": "",
-      "stderr": "hstack: run <run-1> is PR_OPENED; close its PR on GitHub, then run `hstack resume <run-1>`"
-    },
-    {
-      "args": ["merge","<run-1>","--sha","<commit-2>"],
-      "exit": 1,
-      "stdout": "",
-      "stderr": "hstack: gh pr merge failed with exit 1: HTTP 502"
-    },
-    {
-      "args": ["merge","<run-1>","--sha","<commit-2>"],
-      "exit": 1,
-      "stdout": "",
-      "stderr": "hstack: run <run-1> has pending action pr_merge; run `hstack resume <run-1>`"
-    },
-    {
-      "args": ["resume","<run-1>"],
-      "exit": 0,
-      "stdout": [
-        "run         <run-1>",
-        "state       PR_OPENED",
-        "review      cross-vendor",
-        "work item   wi-1 in widgets",
-        "base        main @ <commit-1>",
-        "branch      hstack/wi-1-<run-1:8>",
-        "head_sha    <commit-2>",
-        "fix rounds  0",
-        "pr          https://github.com/acme/widgets/pull/42",
-        "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
-        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
-        "next        hstack merge <run-1> --sha <commit-2>"
-      ],
-      "stderr": ""
-    },
-    {
-      "args": ["merge","<run-1>","--sha","<commit-2>"],
-      "exit": 0,
-      "stdout": "merged PR #42 https://github.com/acme/widgets/pull/42 at <commit-2>",
-      "stderr": ""
-    },
-    {
-      "args": ["resume","<run-1>"],
-      "exit": 0,
-      "stdout": [
-        "run         <run-1>",
-        "state       MERGED",
-        "review      cross-vendor",
-        "work item   wi-1 in widgets",
-        "base        main @ <commit-1>",
-        "branch      hstack/wi-1-<run-1:8>",
-        "head_sha    <commit-2>",
-        "fix rounds  0",
-        "pr          https://github.com/acme/widgets/pull/42",
-        "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
-        "   2 verifier gemini-4-neon high done PASS at <commit-2>"
-      ],
-      "stderr": ""
-    },
-    {
-      "args": ["close","<run-1>","--reason","not needed"],
-      "exit": 1,
-      "stdout": "",
-      "stderr": "hstack: run <run-1> is already final in state MERGED; nothing to close"
-    }
-  ],
-  "runs": [
-    {
-      "record": [
-        {
-          "allow_same_vendor_verifier": 0,
+    "each": [
+      {
+        "args": ["status","<run-1>","--json"],
+        "exit": 0,
+        "stderr": "",
+        "stdout": {
+          "attempts": [
+            {
+              "age_s": null,
+              "attempt_id": 1,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "done",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "done",
+              "verdict": "PASS"
+            }
+          ],
           "base_branch": "main",
           "base_sha": "<commit-1>",
           "block_reason": null,
           "branch_name": "hstack/wi-1-<run-1:8>",
-          "builder_vendor": "anthropic",
-          "clone_path": "<home>/work/<run-1>",
-          "work_item_id": "wi-1",
           "fix_rounds_used": 0,
           "head_sha": "<commit-2>",
+          "next": null,
           "override_sha": null,
           "pending_action": null,
-          "pr_number": 42,
+          "pr_draft_title": null,
           "pr_url": "https://github.com/acme/widgets/pull/42",
+          "repo_busy": false,
           "repo_id": "widgets",
-          "spec_path": "<root>/specs/wi-1.md",
-          "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
+          "review": "cross-vendor",
+          "run_id": "<run-1>",
           "state": "MERGED",
-          "updated_at": "<time>",
-          "verifier_vendor": "google"
+          "work_item_id": "wi-1"
         }
+      }
+    ]
+  },
+  "branches": {
+    "github": ["refs/heads/hstack/wi-1-<run-1:8> <commit-2>","refs/heads/main <commit-1>"],
+    "mirror": ["refs/heads/hstack/wi-1-<run-1:8> <commit-2>"]
+  },
+  "commits": [
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
       ],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "parents": [],
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    },
+    {
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "changes": ["M\tsrc/app.txt"],
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Greet the whole world","","hStack run <run-1>, work item wi-1, round 1."],
+      "parents": ["<commit-1>"],
+      "tree": "1ef4122bd425e46a47cc805e0421333a9dc467bd"
+    }
+  ],
+  "forge": {
+    "calls": [
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "push",
+          "--porcelain",
+          "--no-verify",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "<commit-2>:refs/heads/hstack/wi-1-<run-1:8>"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": [
+          "pr",
+          "create",
+          "--repo=acme/widgets",
+          "--base=main",
+          "--head=hstack/wi-1-<run-1:8>",
+          "--title=Greet the whole world",
+          "--body-file=<tmp>/..."
+        ],
+        "body": [
+          "## Why",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## What changed",
+          "",
+          "hStack run `<run-1>` committed `<commit-2>` on `hstack/wi-1-<run-1:8>` from `<commit-1>` after 0 fix rounds.",
+          "",
+          "## Scope",
+          "",
+          "Work item `wi-1` in `widgets`, against `main`.",
+          "",
+          "## Verification",
+          "",
+          "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-2>`.",
+          "- Tier 3 cross-vendor review (google): PASS at `<commit-2>`, 0 findings."
+        ],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "pr",
+          "view",
+          "https://github.com/acme/widgets/pull/42",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
+        ],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["pr","checks","42","--repo=acme/widgets","--json=name,bucket"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["pr","merge","42","--repo=acme/widgets","--squash","--match-head-commit=<commit-2>"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "pr",
+          "view",
+          "https://github.com/acme/widgets/pull/42",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
+        ],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "pr",
+          "view",
+          "https://github.com/acme/widgets/pull/42",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
+        ],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["pr","checks","42","--repo=acme/widgets","--json=name,bucket"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["pr","merge","42","--repo=acme/widgets","--squash","--match-head-commit=<commit-2>"],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": [
+          "pr",
+          "view",
+          "https://github.com/acme/widgets/pull/42",
+          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
+        ],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      }
+    ],
+    "prs": [
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": false,
+        "number": 42,
+        "state": "MERGED",
+        "url": "https://github.com/acme/widgets/pull/42"
+      }
+    ]
+  },
+  "left": {
+    "cache": [".promote.lock","<cache>","_npm-cache"],
+    "home": ["deps-cache","ledger.db","locks","mirrors","repos","runs","work"],
+    "runs": ["<run-1>"],
+    "tmp": []
+  },
+  "notes": {},
+  "runs": [
+    {
       "attempts": [
         {
           "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
@@ -168,49 +312,49 @@
           "verdict": "PASS"
         }
       ],
+      "clone": {"edits":[],"head":"<commit-2>"},
       "events": [
         {
-          "to_state": "BASELINE_CHECKING",
           "detail": {},
           "event_id": 1,
           "from_state": "INTAKE",
           "head_sha": null,
-          "kind": "transition"
+          "kind": "transition",
+          "to_state": "BASELINE_CHECKING"
         },
         {
-          "to_state": "EXECUTING",
           "detail": {},
           "event_id": 2,
           "from_state": "BASELINE_CHECKING",
           "head_sha": null,
-          "kind": "transition"
+          "kind": "transition",
+          "to_state": "EXECUTING"
         },
         {
-          "to_state": "DIFF_GATE",
           "detail": {"denials":[],"status":"done"},
           "event_id": 3,
           "from_state": "EXECUTING",
           "head_sha": "<commit-2>",
-          "kind": "transition"
+          "kind": "transition",
+          "to_state": "DIFF_GATE"
         },
         {
-          "to_state": null,
           "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
           "event_id": 4,
           "from_state": null,
           "head_sha": "<commit-2>",
-          "kind": "gate_result"
+          "kind": "gate_result",
+          "to_state": null
         },
         {
-          "to_state": "TIER1_CHECKING",
           "detail": {},
           "event_id": 5,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-2>",
-          "kind": "transition"
+          "kind": "transition",
+          "to_state": "TIER1_CHECKING"
         },
         {
-          "to_state": null,
           "detail": {
             "gate": "head_tier1",
             "passed": true,
@@ -223,18 +367,18 @@
           "event_id": 6,
           "from_state": null,
           "head_sha": "<commit-2>",
-          "kind": "gate_result"
+          "kind": "gate_result",
+          "to_state": null
         },
         {
-          "to_state": "TIER3_REVIEWING",
           "detail": {},
           "event_id": 7,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-2>",
-          "kind": "transition"
+          "kind": "transition",
+          "to_state": "TIER3_REVIEWING"
         },
         {
-          "to_state": null,
           "detail": {
             "denials": [],
             "findings": [],
@@ -248,42 +392,42 @@
           "event_id": 8,
           "from_state": null,
           "head_sha": "<commit-2>",
-          "kind": "gate_result"
+          "kind": "gate_result",
+          "to_state": null
         },
         {
-          "to_state": "VERIFIED",
           "detail": {"verdict":"PASS"},
           "event_id": 9,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-2>",
-          "kind": "transition"
+          "kind": "transition",
+          "to_state": "VERIFIED"
         },
         {
-          "to_state": null,
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
           "event_id": 10,
           "from_state": null,
           "head_sha": "<commit-2>",
-          "kind": "safe_output_intent"
+          "kind": "safe_output_intent",
+          "to_state": null
         },
         {
-          "to_state": null,
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
           "event_id": 11,
           "from_state": null,
           "head_sha": "<commit-2>",
-          "kind": "safe_output_done"
+          "kind": "safe_output_done",
+          "to_state": null
         },
         {
-          "to_state": null,
           "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-1:8>"},
           "event_id": 12,
           "from_state": null,
           "head_sha": "<commit-2>",
-          "kind": "safe_output_intent"
+          "kind": "safe_output_intent",
+          "to_state": null
         },
         {
-          "to_state": null,
           "detail": {
             "action": "pr_create",
             "branch_name": "hstack/wi-1-<run-1:8>",
@@ -293,34 +437,34 @@
           "event_id": 13,
           "from_state": null,
           "head_sha": "<commit-2>",
-          "kind": "safe_output_done"
+          "kind": "safe_output_done",
+          "to_state": null
         },
         {
-          "to_state": "PR_OPENED",
           "detail": {},
           "event_id": 14,
           "from_state": "VERIFIED",
           "head_sha": "<commit-2>",
-          "kind": "transition"
+          "kind": "transition",
+          "to_state": "PR_OPENED"
         },
         {
-          "to_state": null,
           "detail": {"action":"pr_merge","pr_number":42,"pr_url":"https://github.com/acme/widgets/pull/42"},
           "event_id": 15,
           "from_state": null,
           "head_sha": "<commit-2>",
-          "kind": "safe_output_intent"
+          "kind": "safe_output_intent",
+          "to_state": null
         },
         {
-          "to_state": null,
           "detail": {"action":"pr_merge","error":"gh pr merge failed with exit 1: HTTP 502"},
           "event_id": 16,
           "from_state": null,
           "head_sha": "<commit-2>",
-          "kind": "safe_output_failed"
+          "kind": "safe_output_failed",
+          "to_state": null
         },
         {
-          "to_state": null,
           "detail": {
             "action": "pr_merge",
             "pr_number": 42,
@@ -330,18 +474,18 @@
           "event_id": 17,
           "from_state": null,
           "head_sha": "<commit-2>",
-          "kind": "safe_output_failed"
+          "kind": "safe_output_failed",
+          "to_state": null
         },
         {
-          "to_state": null,
           "detail": {"action":"pr_merge","pr_number":42,"pr_url":"https://github.com/acme/widgets/pull/42"},
           "event_id": 18,
           "from_state": null,
           "head_sha": "<commit-2>",
-          "kind": "safe_output_intent"
+          "kind": "safe_output_intent",
+          "to_state": null
         },
         {
-          "to_state": null,
           "detail": {
             "action": "pr_merge",
             "branch_name": "hstack/wi-1-<run-1:8>",
@@ -351,15 +495,16 @@
           "event_id": 19,
           "from_state": null,
           "head_sha": "<commit-2>",
-          "kind": "safe_output_done"
+          "kind": "safe_output_done",
+          "to_state": null
         },
         {
-          "to_state": "MERGED",
           "detail": {},
           "event_id": 20,
           "from_state": "PR_OPENED",
           "head_sha": "<commit-2>",
-          "kind": "transition"
+          "kind": "transition",
+          "to_state": "MERGED"
         }
       ],
       "files": {
@@ -569,278 +714,133 @@
           "title": "Greet the whole world"
         }
       },
-      "clone": {"head":"<commit-2>","edits":[]}
-    }
-  ],
-  "board": {
-    "all": {
-      "args": ["status","--json"],
-      "exit": 0,
-      "stdout": {"events_cursor":20,"generated_at":"<time>","runs":[]},
-      "stderr": ""
-    },
-    "each": [
-      {
-        "args": ["status","<run-1>","--json"],
-        "exit": 0,
-        "stdout": {
-          "attempts": [
-            {
-              "age_s": null,
-              "attempt_id": 1,
-              "driver": "claude",
-              "effort": "high",
-              "head_sha": "<commit-2>",
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "claude-opus-5-6",
-              "role": "builder",
-              "status": "done",
-              "verdict": null
-            },
-            {
-              "age_s": null,
-              "attempt_id": 2,
-              "driver": "agy",
-              "effort": "high",
-              "head_sha": "<commit-2>",
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "gemini-4-neon",
-              "role": "verifier",
-              "status": "done",
-              "verdict": "PASS"
-            }
-          ],
+      "record": [
+        {
+          "allow_same_vendor_verifier": 0,
           "base_branch": "main",
           "base_sha": "<commit-1>",
           "block_reason": null,
           "branch_name": "hstack/wi-1-<run-1:8>",
+          "builder_vendor": "anthropic",
+          "clone_path": "<home>/work/<run-1>",
           "fix_rounds_used": 0,
           "head_sha": "<commit-2>",
-          "next": null,
           "override_sha": null,
           "pending_action": null,
-          "pr_draft_title": null,
+          "pr_number": 42,
           "pr_url": "https://github.com/acme/widgets/pull/42",
-          "repo_busy": false,
           "repo_id": "widgets",
-          "review": "cross-vendor",
-          "run_id": "<run-1>",
+          "spec_path": "<root>/specs/wi-1.md",
+          "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
           "state": "MERGED",
+          "updated_at": "<time>",
+          "verifier_vendor": "google",
           "work_item_id": "wi-1"
-        },
-        "stderr": ""
-      }
-    ]
-  },
-  "forge": {
-    "calls": [
-      {
-        "args": ["auth","token","--user","octo"],
-        "config_folders": [true,true],
-        "program": "gh",
-        "token": "none"
-      },
-      {
-        "args": [
-          "fetch",
-          "-q",
-          "--no-tags",
-          "--",
-          "https://github.com/acme/widgets.git",
-          "+refs/heads/main:refs/remotes/origin/main"
-        ],
-        "program": "git",
-        "token": "forge"
-      },
-      {
-        "args": ["auth","token","--user","octo"],
-        "config_folders": [true,true],
-        "program": "gh",
-        "token": "none"
-      },
-      {
-        "args": [
-          "push",
-          "--porcelain",
-          "--no-verify",
-          "--",
-          "https://github.com/acme/widgets.git",
-          "<commit-2>:refs/heads/hstack/wi-1-<run-1:8>"
-        ],
-        "program": "git",
-        "token": "forge"
-      },
-      {
-        "args": [
-          "pr",
-          "create",
-          "--repo=acme/widgets",
-          "--base=main",
-          "--head=hstack/wi-1-<run-1:8>",
-          "--title=Greet the whole world",
-          "--body-file=<tmp>/..."
-        ],
-        "body": [
-          "## Why",
-          "",
-          "The greeting in src/app.txt is too short.",
-          "Users expect the whole world to be greeted.",
-          "",
-          "## What changed",
-          "",
-          "hStack run `<run-1>` committed `<commit-2>` on `hstack/wi-1-<run-1:8>` from `<commit-1>` after 0 fix rounds.",
-          "",
-          "## Scope",
-          "",
-          "Work item `wi-1` in `widgets`, against `main`.",
-          "",
-          "## Verification",
-          "",
-          "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-2>`.",
-          "- Tier 3 cross-vendor review (google): PASS at `<commit-2>`, 0 findings."
-        ],
-        "config_folders": [false,false],
-        "program": "gh",
-        "token": "forge"
-      },
-      {
-        "args": ["auth","token","--user","octo"],
-        "config_folders": [true,true],
-        "program": "gh",
-        "token": "none"
-      },
-      {
-        "args": [
-          "pr",
-          "view",
-          "https://github.com/acme/widgets/pull/42",
-          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
-        ],
-        "config_folders": [false,false],
-        "program": "gh",
-        "token": "forge"
-      },
-      {
-        "args": ["pr","checks","42","--repo=acme/widgets","--json=name,bucket"],
-        "config_folders": [false,false],
-        "program": "gh",
-        "token": "forge"
-      },
-      {
-        "args": ["pr","merge","42","--repo=acme/widgets","--squash","--match-head-commit=<commit-2>"],
-        "config_folders": [false,false],
-        "program": "gh",
-        "token": "forge"
-      },
-      {
-        "args": ["auth","token","--user","octo"],
-        "config_folders": [true,true],
-        "program": "gh",
-        "token": "none"
-      },
-      {
-        "args": [
-          "pr",
-          "view",
-          "https://github.com/acme/widgets/pull/42",
-          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
-        ],
-        "config_folders": [false,false],
-        "program": "gh",
-        "token": "forge"
-      },
-      {
-        "args": ["auth","token","--user","octo"],
-        "config_folders": [true,true],
-        "program": "gh",
-        "token": "none"
-      },
-      {
-        "args": [
-          "pr",
-          "view",
-          "https://github.com/acme/widgets/pull/42",
-          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
-        ],
-        "config_folders": [false,false],
-        "program": "gh",
-        "token": "forge"
-      },
-      {
-        "args": ["pr","checks","42","--repo=acme/widgets","--json=name,bucket"],
-        "config_folders": [false,false],
-        "program": "gh",
-        "token": "forge"
-      },
-      {
-        "args": ["pr","merge","42","--repo=acme/widgets","--squash","--match-head-commit=<commit-2>"],
-        "config_folders": [false,false],
-        "program": "gh",
-        "token": "forge"
-      },
-      {
-        "args": [
-          "pr",
-          "view",
-          "https://github.com/acme/widgets/pull/42",
-          "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
-        ],
-        "config_folders": [false,false],
-        "program": "gh",
-        "token": "forge"
-      }
-    ],
-    "prs": [
-      {
-        "base": "main",
-        "branch": "hstack/wi-1-<run-1:8>",
-        "head": "<commit-2>",
-        "isCrossRepository": false,
-        "number": 42,
-        "state": "MERGED",
-        "url": "https://github.com/acme/widgets/pull/42"
-      }
-    ]
-  },
-  "branches": {
-    "github": ["refs/heads/hstack/wi-1-<run-1:8> <commit-2>","refs/heads/main <commit-1>"],
-    "mirror": ["refs/heads/hstack/wi-1-<run-1:8> <commit-2>"]
-  },
-  "left": {
-    "tmp": [],
-    "home": ["deps-cache","ledger.db","locks","mirrors","repos","runs","work"],
-    "runs": ["<run-1>"],
-    "cache": [".promote.lock","<cache>","_npm-cache"]
-  },
-  "notes": {},
-  "commits": [
+        }
+      ]
+    }
+  ],
+  "steps": [
     {
-      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b",
-      "parents": [],
-      "author": "Owner <owner@example.invalid>",
-      "committer": "Owner <owner@example.invalid>",
-      "message": "base",
-      "changes": [
-        "A\t.gitignore",
-        "A\tREADME.md",
-        "A\tconfig/settings.yml",
-        "A\tpackage-lock.json",
-        "A\tpackage.json",
-        "A\tsrc/app.txt",
-        "A\ttests/existing.test.txt"
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       VERIFIED",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "pr draft    Greet the whole world",
+        "next        hstack publish <run-1> --sha <commit-2>"
       ]
     },
     {
-      "tree": "1ef4122bd425e46a47cc805e0421333a9dc467bd",
-      "parents": ["<commit-1>"],
-      "author": "hStack Control Plane <hstack-control-plane@local>",
-      "committer": "hStack Control Plane <hstack-control-plane@local>",
-      "message": ["Greet the whole world","","hStack run <run-1>, work item wi-1, round 1."],
-      "changes": ["M\tsrc/app.txt"]
+      "args": ["publish","<run-1>","--sha","<commit-2>"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": "opened PR #42 https://github.com/acme/widgets/pull/42 at <commit-2>"
+    },
+    {
+      "args": ["merge","<run-1>","--sha","<commit-1>"],
+      "exit": 1,
+      "stderr": "hstack: --sha <commit-1> does not match run <run-1> head_sha <commit-2>",
+      "stdout": ""
+    },
+    {
+      "args": ["close","<run-1>","--reason","not needed"],
+      "exit": 1,
+      "stderr": "hstack: run <run-1> is PR_OPENED; close its PR on GitHub, then run `hstack resume <run-1>`",
+      "stdout": ""
+    },
+    {
+      "args": ["merge","<run-1>","--sha","<commit-2>"],
+      "exit": 1,
+      "stderr": "hstack: gh pr merge failed with exit 1: HTTP 502",
+      "stdout": ""
+    },
+    {
+      "args": ["merge","<run-1>","--sha","<commit-2>"],
+      "exit": 1,
+      "stderr": "hstack: run <run-1> has pending action pr_merge; run `hstack resume <run-1>`",
+      "stdout": ""
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       PR_OPENED",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "pr          https://github.com/acme/widgets/pull/42",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "next        hstack merge <run-1> --sha <commit-2>"
+      ]
+    },
+    {
+      "args": ["merge","<run-1>","--sha","<commit-2>"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": "merged PR #42 https://github.com/acme/widgets/pull/42 at <commit-2>"
+    },
+    {
+      "args": ["resume","<run-1>"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       MERGED",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "pr          https://github.com/acme/widgets/pull/42",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high done PASS at <commit-2>"
+      ]
+    },
+    {
+      "args": ["close","<run-1>","--reason","not needed"],
+      "exit": 1,
+      "stderr": "hstack: run <run-1> is already final in state MERGED; nothing to close",
+      "stdout": ""
     }
   ]
 }

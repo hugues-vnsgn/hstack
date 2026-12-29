@@ -432,8 +432,8 @@ impl<'a> Forge<'a> {
         if !info.repo.is_same_as(&self.repo) {
             let there = &info.repo;
             return refused(format!(
-                "PR #{number} is in {there}, but `origin` names {repo}. Set `origin` back to {there} \
-                 and try again"
+                "PR #{number} is in {there}, but `origin` names {repo}. Set `origin` to {there} and \
+                 try again"
             ));
         }
         Ok(info)

@@ -1,54 +1,8 @@
 {
-  "steps": [
-    {
-      "args": ["status"],
-      "exit": 1,
-      "stdout": "",
-      "stderr": "hstack: ledger <home>/ledger.db has schema version 9; this hStack reads version 4 only"
-    },
-    {
-      "args": ["status","--json"],
-      "exit": 1,
-      "stdout": "",
-      "stderr": "hstack: ledger <home>/ledger.db has schema version 9; this hStack reads version 4 only"
-    },
-    {
-      "args": ["status"],
-      "exit": 1,
-      "stdout": "",
-      "stderr": "hstack: ledger <home>/ledger.db does not hold the version 3 schema"
-    },
-    {
-      "args": ["status","--json"],
-      "exit": 1,
-      "stdout": "",
-      "stderr": "hstack: ledger <home>/ledger.db has schema version 3, and a read-only view needs version 4; run hstack status once to upgrade it"
-    },
-    {
-      "args": ["status"],
-      "exit": 1,
-      "stdout": "",
-      "stderr": "hstack: ledger <home>/ledger.db: file is not a database"
-    },
-    {
-      "args": ["status"],
-      "exit": 1,
-      "stdout": "",
-      "stderr": "hstack: <home>/ledger.db is a symlink; refusing to follow it"
-    }
-  ],
-  "runs": [],
-  "forge": {"calls":[],"prs":[]},
   "branches": {"github":["refs/heads/main <commit-1>"],"mirror":null},
-  "left": {"tmp":[],"home":["repos"],"runs":[],"cache":[]},
-  "notes": {},
   "commits": [
     {
-      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b",
-      "parents": [],
       "author": "Owner <owner@example.invalid>",
-      "committer": "Owner <owner@example.invalid>",
-      "message": "base",
       "changes": [
         "A\t.gitignore",
         "A\tREADME.md",
@@ -57,7 +11,53 @@
         "A\tpackage.json",
         "A\tsrc/app.txt",
         "A\ttests/existing.test.txt"
-      ]
+      ],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "parents": [],
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    }
+  ],
+  "forge": {"calls":[],"prs":[]},
+  "left": {"cache":[],"home":["repos"],"runs":[],"tmp":[]},
+  "notes": {},
+  "runs": [],
+  "steps": [
+    {
+      "args": ["status"],
+      "exit": 1,
+      "stderr": "hstack: ledger <home>/ledger.db has schema version 9; this hStack reads version 4 only",
+      "stdout": ""
+    },
+    {
+      "args": ["status","--json"],
+      "exit": 1,
+      "stderr": "hstack: ledger <home>/ledger.db has schema version 9; this hStack reads version 4 only",
+      "stdout": ""
+    },
+    {
+      "args": ["status"],
+      "exit": 1,
+      "stderr": "hstack: ledger <home>/ledger.db does not hold the version 3 schema",
+      "stdout": ""
+    },
+    {
+      "args": ["status","--json"],
+      "exit": 1,
+      "stderr": "hstack: ledger <home>/ledger.db has schema version 3, and a read-only view needs version 4; run hstack status once to upgrade it",
+      "stdout": ""
+    },
+    {
+      "args": ["status"],
+      "exit": 1,
+      "stderr": "hstack: ledger <home>/ledger.db: file is not a database",
+      "stdout": ""
+    },
+    {
+      "args": ["status"],
+      "exit": 1,
+      "stderr": "hstack: <home>/ledger.db is a symlink; refusing to follow it",
+      "stdout": ""
     }
   ]
 }
