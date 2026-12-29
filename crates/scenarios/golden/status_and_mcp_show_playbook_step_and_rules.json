@@ -1118,7 +1118,7 @@
           "pr_url": null,
           "repo_id": "widgets",
           "spec_path": "<root>/specs/wi-1.md",
-          "spec_sha256": "7b062544dc68b6f177842acf82ae7a1ec8d35df0f11b3013a11626d8ad49bacc",
+          "spec_sha256": "e7add37915155e097e08eeeef65fbf2fd3217a1c3611d0c857889b76c8f2478e",
           "state": "VERIFIED",
           "step": "build",
           "step_sha": null,
