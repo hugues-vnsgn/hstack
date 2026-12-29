@@ -146,7 +146,7 @@ Do the task in the message. You can only read files of the project.
 """
 # Every other step of an isolated job fails it after the run.
 AGY_QUIET_STEPS = {("tool", "read_file"), ("user_input", None), ("system_message", None), ("agent_response", None),
-                   ("finish", None)}
+                   ("finish", None), ("finish", "finish")}
 
 AGY_ACCESS = {
     "read": ["--mode", "plan"],
@@ -251,8 +251,10 @@ def omp_access(access: str) -> list:
 def omp_closed_paths(cwd: Path) -> list:
     """Everything beside the way from the root to cwd. omp closes named paths, and has no setting for an open one."""
     way = [cwd, *cwd.parents]
-    return sorted(str(entry) for folder in cwd.parents for entry in folder.iterdir()
-                  if entry not in way and entry.resolve() not in way)
+    beside = (entry for folder in cwd.parents for entry in folder.iterdir() if entry not in way)
+    # omp follows a closed link, so a link to the way or into cwd would close a part of the project.
+    return sorted(str(entry) for entry in beside
+                  if (target := entry.resolve()) not in way and not target.is_relative_to(cwd))
 
 
 def omp_start(job: Job) -> str:
