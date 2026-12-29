@@ -17,6 +17,7 @@ use crate::engine::run::build::{Renewal, stop_state, stopped, worker_detail};
 use crate::engine::run::{Work, fields};
 use crate::rules::Rules;
 use crate::store::{GateResult, Transition};
+use crate::text::markdown::visible;
 use crate::types::{
     AttemptRole, BuilderEnd, Design, DesignResult, Detail, DriverName, GateName, Progress,
     RepoPath, RunRecord, RunState, Step,
@@ -114,12 +115,19 @@ impl Work<'_> {
         files: &[RepoPath],
     ) -> Result<Result<Design, String>, EngineError> {
         let failed = RefCell::new(None);
-        let read = |path: &RepoPath| match self.mirror.file(&self.record.base_sha, path) {
-            Ok(text) => text,
-            Err(error) => {
-                failed.replace(Some(error));
-                None
-            }
+        let (base, run_id) = (&self.record.base_sha, &self.record.run_id);
+        let read = |path: &RepoPath| {
+            let error = match self.mirror.file(base, path) {
+                Ok(Some(text)) => return Some(text),
+                // The base has each file that is asked for, so Git cannot read it.
+                Ok(None) => EngineError::Refused(format!(
+                    "Git cannot read {} at {base}. Run `hstack resume {run_id}`.",
+                    visible(&path.to_text())
+                )),
+                Err(error) => error.into(),
+            };
+            failed.replace(Some(error));
+            None
         };
         let judged = accept(
             result,
@@ -133,7 +141,7 @@ impl Work<'_> {
         );
         match failed.into_inner() {
             // The design is not at fault if Git fails or hStack must end.
-            Some(error) => Err(error.into()),
+            Some(error) => Err(error),
             None => Ok(judged),
         }
     }

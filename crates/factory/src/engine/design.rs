@@ -530,6 +530,18 @@ mod tests {
         }
     }
 
+    /// macOS finds the old file by either way to write the accent.
+    #[test]
+    fn a_path_that_writes_an_accent_of_the_base_in_another_way_is_refused() {
+        let (one, two) = ("docs/caf\u{e9}.md", "docs/cafe\u{301}.md");
+        let place = |old: &str, new: &str| AtBase::new(&[RepoPath::new(old)]).place(new);
+        for (old, new) in [(one, two), (two, one)] {
+            assert_eq!(place(old, old).unwrap(), RepoPath::new(old));
+            let fault = place(old, new).unwrap_err();
+            assert!(fault.contains("of the base on a Mac"), "{fault}");
+        }
+    }
+
     /// A worker that writes there would change what the link leads to.
     #[test]
     fn a_path_below_a_file_or_a_link_of_the_base_is_refused() {

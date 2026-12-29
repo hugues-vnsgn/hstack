@@ -267,6 +267,31 @@ fn a_design_is_held_against_the_files_of_the_base() {
     assert!(builder.design_briefs()[1].contains("package.json key 'scripts' changed"));
 }
 
+/// The worker did nothing wrong, so it loses no fix round.
+#[test]
+fn a_fault_of_git_while_a_design_is_checked_is_no_fault_of_the_design() {
+    let Some(rig) = Rig::new() else { return };
+    let builder = Builder::new().acts_in_design(|request| {
+        let mut design = a_design();
+        design["files"][0] = json!({"path": "package.json", "change": "edit", "why": "it must"});
+        fs::remove_dir_all(rig.home.mirror(&rig.last_run().repo_id)).unwrap();
+        Ok(plan(&design).give(request))
+    });
+    let error = rig
+        .try_run(&Item::default(), &builder, &Verifier::new())
+        .unwrap_err();
+    let run = rig.last_run();
+    let (base, run_id) = (&run.base_sha, &run.run_id);
+    assert_eq!(
+        error.to_string(),
+        format!("Git cannot read package.json at {base}. Run `hstack resume {run_id}`.")
+    );
+    assert_eq!((run.state, run.fix_rounds_used), (Executing, 0));
+    assert!(rig.details(&run, GateName::Design).is_empty());
+    let run = rig.resume(run_id, &good(), &Verifier::passes()).unwrap();
+    assert_eq!((run.state, run.fix_rounds_used), (Verified, 0));
+}
+
 #[test]
 fn a_worker_of_a_design_that_stops_ends_the_run_as_a_builder_does() {
     let Some(rig) = Rig::new() else { return };
