@@ -100,6 +100,7 @@ fn findings(with: &Value) -> Vec<VerifierFinding> {
         path: arg_str(finding, "path").to_owned(),
         message: arg_str(finding, "message").to_owned(),
         line: arg(finding, "line").as_i64(),
+        rule: None,
     })
 }
 

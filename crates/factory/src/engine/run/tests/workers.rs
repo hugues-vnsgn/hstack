@@ -259,6 +259,7 @@ impl Review {
             path: "src/app.txt".to_owned(),
             message: "greets only half the world".to_owned(),
             line: Some(1),
+            rule: None,
         });
         self
     }

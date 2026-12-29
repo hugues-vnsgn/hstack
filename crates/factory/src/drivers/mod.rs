@@ -279,6 +279,7 @@ fn verdict_schema() -> Value {
                         "path": {"type": "string"},
                         "line": {"type": ["integer", "null"]},
                         "message": {"type": "string"},
+                        "rule": {"type": ["string", "null"]},
                     },
                 },
             },

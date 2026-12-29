@@ -360,6 +360,7 @@ fn what_a_review_says_is_kept_without_secrets() {
         path: format!("src/{SECRET}.txt"),
         message: format!("saw {SECRET}"),
         line: Some(1),
+        rule: None,
     });
     review.unchecked.push(UncheckedRule {
         rule: format!("Hide {SECRET}."),

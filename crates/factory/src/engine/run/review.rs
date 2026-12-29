@@ -185,6 +185,7 @@ impl Work<'_> {
                 path: redact_secrets(&finding.path),
                 message: redact_secrets(&finding.message),
                 line: finding.line,
+                rule: finding.rule.clone(),
             })
             .collect();
         let unchecked: Vec<UncheckedRule> = result
