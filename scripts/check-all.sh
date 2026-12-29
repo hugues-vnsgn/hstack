@@ -18,12 +18,10 @@ export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 run python3 scripts/check_os_rule.py
 run cargo fmt --all --check
 run cargo clippy --locked --workspace --all-targets -- -D warnings
-# The scenarios judge the program that this build makes. They need the macOS cage.
-if [ "$(uname)" = Darwin ]; then
-  target=$(cargo metadata --locked --no-deps --format-version 1 |
-    python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
-  export HSTACK_BIN="${HSTACK_BIN:-$target/debug/hstack}"
-fi
+# The scenarios judge the program that this build makes. On Linux their cage needs bubblewrap.
+target=$(cargo metadata --locked --no-deps --format-version 1 |
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
+export HSTACK_BIN="${HSTACK_BIN:-$target/debug/hstack}"
 run cargo test --locked --workspace --no-fail-fast
 if [ -n "$failed" ]; then
   echo "FAILED:$failed" >&2

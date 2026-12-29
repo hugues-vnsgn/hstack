@@ -1,0 +1,103 @@
+name: Linux tests
+# scripts/release.py takes the Linux files of a release from the run of this workflow on main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Every source check, with the crate tests, the attacks and the scenarios. The other two
+          # leave out the checks that do not depend on the system.
+          - os: ubuntu-24.04
+            check: ./scripts/check-all.sh
+          - os: ubuntu-26.04
+            check: cargo test --locked --workspace --no-fail-fast
+          - os: ubuntu-24.04-arm
+            check: cargo test --locked --workspace --no-fail-fast
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        if: matrix.os == 'ubuntu-24.04'
+        with:
+          python-version: '3.14'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: matrix.os == 'ubuntu-24.04'
+        with:
+          version: '0.13.9'
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --component clippy,rustfmt
+          rustup default 1.100.0
+      - name: Let the cage start
+        run: ./scripts/linux-cage.sh
+      - name: Run the tests
+        env:
+          CARGO_BUILD_JOBS: '4'
+          HSTACK_ATTACKS_MUST_RUN: '1'
+          HSTACK_BIN: ${{ github.workspace }}/target/debug/hstack
+        run: ${{ matrix.check }}
+
+  wsl2:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      WSL_UTF8: '1'
+    steps:
+      - name: Keep the line ends of the scripts
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Ubuntu 24.04 in WSL2
+        run: |
+          wsl --update --web-download
+          wsl --set-default-version 2
+          wsl --install Ubuntu-24.04 --no-launch --web-download
+          wsl --version
+          wsl --list --verbose
+      - name: Attack the cage
+        run: wsl -d Ubuntu-24.04 -u root -- bash scripts/linux-wsl.sh
+
+  # Only a push to main makes files that a release can take. A run of a pull request has none.
+  pack:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Rust and the C compiler for static programs
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --target ${{ matrix.target }}
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq musl-tools
+      - name: Let the cage start
+        run: ./scripts/linux-cage.sh
+      - name: Build, pack and run every scenario with the packed program
+        run: python3 scripts/release.py pack "$RUNNER_TEMP/dist"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hstack-${{ matrix.target }}-${{ github.sha }}
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+          overwrite: true
