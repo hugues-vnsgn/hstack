@@ -291,8 +291,8 @@ pub(in crate::engine) fn step_feedback(
     let next = if failed == start {
         "The files that it added are in your checkout. You may change them."
     } else {
-        "hStack took that commit back, so the checkout has the files of the base again. Add the \
-         tests again, and nothing else."
+        "hStack took the whole commit back, so the checkout has the files of the base again. Add \
+         the tests, and nothing else."
     };
     format!(
         "The step `{}` failed on `{failed}`.\n\n{}\n\n{next}",

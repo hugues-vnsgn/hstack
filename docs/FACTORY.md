@@ -377,7 +377,7 @@ refactoring  test -> build -> review
 
 **The rules.** Each brief holds the hStack rules of its step and of the languages of the project, under `## hStack rules`. The project's `AGENTS.md` and `CLAUDE.md` win over them, and the spec wins over both. A brief for `agy` that would be too large with the rules goes without them, and the ledger notes it.
 
-**What to do when such a run stops.** The states are those of [every blocked run](#reading-a-blocked-run). The `first_step` events in the ledger hold what hStack said about each commit of the step `test`, and so does the section `## Fix round` in the `brief.md` of the next attempt.
+**What to do when such a run stops.** The states are those of [every blocked run](#reading-a-blocked-run), and `hstack status <run_id>` shows the step. The `first_step` events in the ledger hold what hStack said about each commit of the step `test`, and so does the section `## Fix round` in the `brief.md` of the next attempt.
 
 | The blocker says | What happened | What you do |
 |---|---|---|

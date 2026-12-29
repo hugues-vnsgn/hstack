@@ -339,7 +339,8 @@ fn a_first_step_that_changes_more_than_new_tests_starts_again_from_the_base() {
     }
     let feedback = brief.split_once("## Fix round").unwrap().1;
     assert!(
-        feedback.contains("hStack took that commit back") && !feedback.contains("You may change"),
+        feedback.contains("hStack took the whole commit back")
+            && !feedback.contains("You may change"),
         "{feedback}"
     );
     assert!(!feedback.contains("tests/world.test.sh"), "{feedback}");
