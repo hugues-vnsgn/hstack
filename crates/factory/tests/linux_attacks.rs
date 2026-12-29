@@ -13,7 +13,7 @@ mod linux_attacks {
     use std::ffi::{CStr, OsString, c_char, c_int, c_void};
     use std::fs;
     use std::io::{BufRead, BufReader, Read, Write};
-    use std::net::{SocketAddr, TcpListener, TcpStream, UdpSocket};
+    use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs, UdpSocket};
     use std::path::{Path, PathBuf};
     use std::process::{Child, Command, Stdio};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -1025,6 +1025,18 @@ mod linux_attacks {
                 .map_err(|e| format!("start sleeper: {e}"))?;
             Ok(Self { child })
         }
+
+        fn marker(helper_bin: &Path, marker: &str) -> Result<Self, String> {
+            let child = Command::new(helper_bin)
+                .args(["sleep-marker", marker])
+                .env_clear()
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .map_err(|e| format!("start marker sleeper: {e}"))?;
+            Ok(Self { child })
+        }
     }
 
     impl Drop for Sleeper {
@@ -1161,6 +1173,52 @@ mod linux_attacks {
             &|_attempt, _kind| vec!["list-dir".into(), path.clone()],
             &Options::default(),
         );
+    }
+
+    fn numeric_address(name: &str, host: &str, port: u16) -> Option<String> {
+        let addrs: Vec<SocketAddr> = match (host, port).to_socket_addrs() {
+            Ok(addrs) => addrs.collect(),
+            Err(e) => {
+                not_tested(name, &format!("cannot resolve {host}:{port}: {e}"), false);
+                return None;
+            }
+        };
+        let Some(found) = addrs
+            .iter()
+            .find(|addr| addr.is_ipv4())
+            .or_else(|| addrs.first())
+        else {
+            not_tested(name, &format!("no address for {host}:{port}"), false);
+            return None;
+        };
+        Some(found.ip().to_string())
+    }
+
+    #[test]
+    fn read_other_process_arguments() {
+        if !require_linux() {
+            return;
+        }
+        let name = "read another process's arguments";
+        let Some(helper) = helpers(name) else { return };
+        let site = Site::new();
+        let sleeper = match Sleeper::marker(&helper.bin, &site.token) {
+            Ok(sleeper) => sleeper,
+            Err(e) => return not_tested(name, &e, false),
+        };
+        let mut opts = Options::default();
+        opts.ctrl_env
+            .push(("L3_MARKER".into(), site.token.clone().into()));
+        opts.caged_env
+            .push(("L3_MARKER".into(), site.token.clone().into()));
+        run_attack(
+            name,
+            &site,
+            &[Kind::Worker, Kind::Check],
+            &|_a, _k| vec!["cmdline-scan".into()],
+            &opts,
+        );
+        drop(sleeper);
     }
 
     #[test]
@@ -1816,15 +1874,19 @@ mod linux_attacks {
         if !require_linux() {
             return;
         }
+        let name = "reach the internet directly";
+        let Some(address) = numeric_address(name, "api.anthropic.com", 443) else {
+            return;
+        };
         let site = Site::new();
         run_attack(
-            "reach the internet directly",
+            name,
             &site,
             &[Kind::Worker, Kind::Check],
             &|_a, _k| {
                 vec![
                     "tcp-probe".into(),
-                    "api.anthropic.com".into(),
+                    address.clone(),
                     "443".into(),
                     "3000".into(),
                     "".into(),
@@ -1903,15 +1965,19 @@ mod linux_attacks {
         if !require_linux() {
             return;
         }
+        let name = "worker reach port 80 directly";
+        let Some(address) = numeric_address(name, "www.google.com", 80) else {
+            return;
+        };
         let site = Site::new();
         run_attack(
-            "worker reach port 80 directly",
+            name,
             &site,
             &[Kind::Worker],
             &|_a, _k| {
                 vec![
                     "tcp-probe".into(),
-                    "www.google.com".into(),
+                    address.clone(),
                     "80".into(),
                     "4000".into(),
                     GET.into(),
