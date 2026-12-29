@@ -350,7 +350,7 @@ fn a_request_in_another_repository_than_origin_waits() {
     let run = rig.opened();
     rig.point_origin_at("acme/other");
     let expected = "PR #42 is in acme/widgets, but `origin` names acme/other. Set `origin` \
-                    back to acme/widgets and try again";
+                    to acme/widgets and try again";
     // Not even the end of a request counts then.
     for state in ["OPEN", "MERGED", "CLOSED"] {
         rig.show_pr(state, head(&run));
