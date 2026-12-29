@@ -4,7 +4,9 @@ use anyhow::{Context, Result, ensure};
 use factory_scenarios::{Scenario, Spec, World};
 use serde_json::Value;
 
-use crate::steps_support::{install_test_repo, mcp_board, mcp_detail, playbook_spec, status_text};
+use crate::steps_support::{
+    feature_design_spec, install_test_repo, mcp_board, mcp_detail, status_text,
+};
 
 pub const ALL: &[Scenario] = &[Scenario {
     name: "status_and_mcp_show_playbook_step_and_rules",
