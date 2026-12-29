@@ -16,7 +16,7 @@ use crate::store::Transition;
 use crate::text::markdown::{one_line, visible};
 use crate::types::{
     AttemptRole, BuilderEnd, BuilderResult, CommitId, Design, Detail, EventRecord, GateName,
-    Playbook, Progress, RunRecord, RunState,
+    Playbook, Progress, RunRecord, RunState, Step,
 };
 
 /// What came of one start of a builder.
@@ -233,6 +233,15 @@ impl Work<'_> {
             let gate = self.judge_change(&saved)?;
             if !gate.passed() {
                 return Ok(Err(super::change::violations(&gate)));
+            }
+            if self.step() == Step::Test {
+                let others = self.more_than_tests(&saved)?;
+                if !others.is_empty() {
+                    return Ok(Err(format!(
+                        "the step test may only add new files that match test_paths, but {}",
+                        others.join(", ")
+                    )));
+                }
             }
             self.worker_clone()
                 .restore_edits(clean, &saved, self.scratch)?;

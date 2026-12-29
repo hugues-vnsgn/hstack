@@ -688,6 +688,33 @@ fn a_changed_test_does_not_come_back_with_the_edits_of_a_stopped_builder() {
     );
 }
 
+/// The next builder has no tool that could take them back, so it would lose a round for them.
+#[test]
+fn edits_that_are_no_test_do_not_come_back_in_the_step_test() {
+    let Some(rig) = rig() else { return };
+    let stopped = edit(&[WANTS_WORLD, GOOD]).ends(BuilderEnd::QuotaExhausted);
+    let run = rig.play(Playbook::BugFix, &builds(&[stopped]), &Verifier::new());
+    assert_eq!(run.state, BlockedBuilderQuota);
+    let builder = Builder::new()
+        .acts(|request| {
+            assert_eq!(files_in(request.cwd), files_in(&rig.upstream()));
+            Ok(edit(&[WANTS_WORLD]).make(request))
+        })
+        .edits(edit(&[GOOD]));
+    let run = rig
+        .resume(&run.run_id, &builder, &Verifier::passes())
+        .unwrap();
+    assert_eq!((run.state, run.fix_rounds_used), (Verified, 0));
+    let returned = rig.details(&run, GateName::UnfinishedWork).pop().unwrap();
+    assert_eq!(returned["passed"], false);
+    assert_eq!(
+        returned["summary"],
+        "the saved edits did not come back, so the builder starts clean: the step test may only \
+         add new files that match test_paths, but src/app.txt was edited"
+    );
+    assert!(!builder.briefs()[0].contains("## Unfinished edits"));
+}
+
 /// The rounds of the first step count for the limit only.
 #[test]
 fn a_build_without_a_change_is_measured_against_the_test() {

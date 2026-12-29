@@ -29,24 +29,13 @@ impl Work<'_> {
         head: &CommitId,
     ) -> Result<Option<RunRecord>, EngineError> {
         let base = &self.record.base_sha;
-        let test_paths = &self.repo.verification.test_paths;
-        let links = self.mirror.links(head)?;
-        let is_new_test = |change: &DiffEntry| {
-            change.status == "A"
-                && repo_path_matches(&change.path, test_paths)
-                && !links.contains(&change.path)
-        };
-        let changes = self.mirror.changed_files(base, head)?;
-        let others = changes.iter().filter(|change| !is_new_test(change));
-        let others: Vec<String> = others
-            .map(|change| shown(change, links.contains(&change.path)))
-            .collect();
+        let others = self.more_than_tests(head)?;
         if others.is_empty() {
             return Ok(None);
         }
         let summary = format!(
-            "The step may only add new files that match test_paths. This commit did more:\n{}",
-            others.join("\n")
+            "The step may only add new files that match test_paths. This commit did more:\n- {}",
+            others.join("\n- ")
         );
         // After a kill it is on record already.
         if history::last_step_check(&self.events()?, head).is_none() {
@@ -61,6 +50,21 @@ impl Work<'_> {
             self.go_on_from(&clean)?;
         }
         Ok(Some(next))
+    }
+
+    /// What a commit does beside adding tests, one text for each file.
+    pub(super) fn more_than_tests(&self, commit: &CommitId) -> Result<Vec<String>, EngineError> {
+        let test_paths = &self.repo.verification.test_paths;
+        let links = self.mirror.links(commit)?;
+        let mut others = Vec::new();
+        for change in self.mirror.changed_files(&self.record.base_sha, commit)? {
+            let is_link = links.contains(&change.path);
+            let is_new = change.status == "A" && !is_link;
+            if !is_new || !repo_path_matches(&change.path, test_paths) {
+                others.push(shown(&change, is_link));
+            }
+        }
+        Ok(others)
     }
 
     /// Runs Tier 1 on the tests. The build begins if they show what they must.
@@ -180,7 +184,7 @@ fn judge(playbook: Playbook, tests: &HeadCheck) -> StepCheck {
     }
 }
 
-/// A file as a line of the feedback.
+/// What became of a file, on one line.
 fn shown(change: &DiffEntry, is_link: bool) -> String {
     let what = match change.status.as_str() {
         "A" if is_link => "added as a link",
@@ -188,5 +192,5 @@ fn shown(change: &DiffEntry, is_link: bool) -> String {
         "D" => "deleted",
         _ => "edited",
     };
-    format!("- {} was {what}", visible(&change.path.to_text()))
+    format!("{} was {what}", visible(&change.path.to_text()))
 }
