@@ -1,8 +1,9 @@
 use serde_json::{Value, json};
 
 use crate::draft::{DraftInput, unchecked_text};
-use crate::drivers::{VerifierRequest, takes_brief};
+use crate::drivers::VerifierRequest;
 use crate::engine::briefs::{FirstStep, VerifierBrief, review_feedback};
+use crate::engine::run::attempt::Fitted;
 use crate::engine::run::build::Renewal;
 use crate::engine::run::{Work, fields, history};
 use crate::engine::{EngineError, refused};
@@ -11,15 +12,12 @@ use crate::rules::Rules;
 use crate::store::Transition;
 use crate::text::redact::redact_secrets;
 use crate::types::{
-    AttemptRecord, AttemptRole, CommitId, Concern, DriverName, GateName, Playbook, Progress,
-    ReviewKind, RunRecord, RunState, Severity, UncheckedRule, Verdict, VerifierEnd,
+    AttemptRecord, AttemptRole, CommitId, Concern, Detail, DriverName, GateName, Playbook,
+    Progress, ReviewKind, RunRecord, RunState, Severity, UncheckedRule, Verdict, VerifierEnd,
     VerifierFinding, VerifierResult,
 };
 
 const REVIEW_FAILED: &str = "Tier 3 review is FAIL";
-
-/// What an event says about the rules if only the brief without them was small enough.
-pub(super) const RULES_LEFT_OUT: &str = "left out, the brief is too large";
 
 impl Work<'_> {
     /// Lets the verifier judge the head.
@@ -81,7 +79,7 @@ impl Work<'_> {
     /// Starts a verifier on the head. Its verdict is in the ledger before the attempt ends.
     ///
     /// The fields beside the result go into the event about it.
-    fn ask_verifier(&self, head: &CommitId) -> Result<(VerifierResult, Value), EngineError> {
+    fn ask_verifier(&self, head: &CommitId) -> Result<(VerifierResult, Detail), EngineError> {
         let (drivers, base) = (&self.repo.drivers, &self.record.base_sha);
         let diff = self.mirror.diff(base, head)?;
         let artifact_dir = self.artifact_dir(AttemptRole::Verifier)?;
@@ -110,22 +108,14 @@ impl Work<'_> {
             rules: Some(&rules),
             ..plain
         };
-        let (mut brief, mut sent) = (with_rules.text(), Some(&rules));
-        let mut about_rules = json!({});
-        if !takes_brief(config.driver(), &brief) {
-            (brief, sent) = (plain.text(), None);
-            // A brief that is too large anyway fails, and its size without the rules is the one to
-            // get under.
-            if takes_brief(config.driver(), &brief) {
-                about_rules = json!({"rules": RULES_LEFT_OUT});
-            }
-        }
+        let fitted = Fitted::new(config.driver(), with_rules.text(), || plain.text());
+        let sent = fitted.has_rules.then_some(&rules);
         let role = AttemptRole::Verifier;
         let result = self.attempt(role, Some(head), &artifact_dir, |on_beat, ending| {
             let room = self.reading_room(config.driver(), head)?;
             let before = FolderState::of(&room.cwd)?;
             let result = self.verifier.run_verifier(&VerifierRequest {
-                brief: &brief,
+                brief: &fitted.brief,
                 cwd: &room.cwd,
                 model: config.model(),
                 effort: config.effort(),
@@ -139,12 +129,12 @@ impl Work<'_> {
             let result = refuse_unsound(without_unknown_rules(result, sent), &changed);
             if result.end.verdict().is_some() {
                 let reason = redact_secrets(&result.reason);
-                self.record_review(head, &result, &reason, about_rules.clone())?;
+                self.record_review(head, &result, &reason, fitted.about_rules.clone())?;
             }
             ending.reviewed(&result);
             Ok(result)
         })?;
-        Ok((result, about_rules))
+        Ok((result, fitted.about_rules))
     }
 
     /// Goes on from a verdict that is in the ledger, because hStack was killed right after it.
@@ -209,7 +199,7 @@ impl Work<'_> {
         head: &CommitId,
         result: &VerifierResult,
         reason: &str,
-        more: Value,
+        more: Detail,
     ) -> Result<(), EngineError> {
         let findings: Vec<VerifierFinding> = result
             .findings
@@ -242,7 +232,7 @@ impl Work<'_> {
             "findings": findings,
             "unchecked": unchecked,
         }));
-        detail.extend(fields(more));
+        detail.extend(more);
         self.record_gate(Some(head), self.marked(detail.into()))
     }
 

@@ -929,7 +929,12 @@ fn a_builder_goes_without_the_rules_that_make_its_brief_too_large() {
     });
     let spec = rig.spec(&Item::default());
     let text = fs::read_to_string(&spec).unwrap();
-    for (more, has_rules) in [(1, true), (123_000, false)] {
+    // The last one is too large anyway, so the rules are not why.
+    for (more, has_rules, noted) in [
+        (1, true, false),
+        (123_000, false, true),
+        (130_000, false, false),
+    ] {
         fs::write(&spec, format!("{text}\n{}\n", "x".repeat(more))).unwrap();
         let builder = Builder::of(DriverName::Agy, Vendor::Google).edits(edit(&[GOOD]));
         let verifier = Verifier::of(DriverName::Claude, Vendor::Anthropic).says(Review::pass());
@@ -941,11 +946,11 @@ fn a_builder_goes_without_the_rules_that_make_its_brief_too_large() {
             assert_eq!(brief.contains("## hStack rules"), has_rules);
         }
         let designed = &rig.details(&run, GateName::Design)[0];
-        assert_eq!(designed.get("rules").is_none(), has_rules, "{designed}");
+        assert_eq!(designed.get("rules").is_some(), noted, "{noted}: {more}");
         let events = rig.events(&run);
         let built = events.iter().find(|e| e.to_state == Some(DiffGate));
         let note = built.unwrap().detail.get("rules");
-        assert_eq!(note.is_none(), has_rules, "{note:?}");
+        assert_eq!(note.is_some(), noted, "{note:?}");
     }
 }
 

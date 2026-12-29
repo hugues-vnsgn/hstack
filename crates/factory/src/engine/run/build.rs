@@ -2,11 +2,11 @@ use serde_json::json;
 use unicode_properties::{GeneralCategoryGroup, UnicodeGeneralCategory};
 
 use crate::draft::title;
-use crate::drivers::{BuilderRequest, renew_claude_login, takes_brief};
+use crate::drivers::{BuilderRequest, renew_claude_login};
 use crate::engine::EngineError;
 use crate::engine::briefs::{BuilderBrief, Task};
+use crate::engine::run::attempt::Fitted;
 use crate::engine::run::history;
-use crate::engine::run::review::RULES_LEFT_OUT;
 use crate::engine::run::{Work, fields, unless_stopped, worker_tools};
 use crate::gates::LockedTests;
 use crate::git::DiffEntry;
@@ -70,15 +70,13 @@ impl Work<'_> {
             rules: Some(&rules),
             ..plain
         };
-        let (role, mut brief) = (AttemptRole::Builder, with_rules.text());
-        let has_rules = takes_brief(drivers.builder().driver(), &brief);
-        if !has_rules {
-            brief = plain.text();
-        }
+        let driver = drivers.builder().driver();
+        let fitted = Fitted::new(driver, with_rules.text(), || plain.text());
+        let role = AttemptRole::Builder;
         let (result, built) = self.attempt(role, None, &artifact_dir, |on_beat, ending| {
             let clone = self.worker_clone();
             let result = self.builder.run_builder(&BuilderRequest {
-                brief: &brief,
+                brief: &fitted.brief,
                 cwd: clone.path,
                 model: drivers.builder().model(),
                 effort: drivers.builder().effort(),
@@ -130,7 +128,7 @@ impl Work<'_> {
             }
             Renewal::Counts(note) => note,
         };
-        let detail = worker_detail(&result, has_rules);
+        let detail = worker_detail(&result, fitted.about_rules);
         let step = match built {
             Built::Committed(head) => Transition {
                 head_sha: Some(head),
@@ -322,11 +320,9 @@ pub(super) fn stopped(state: RunState, worker: &BuilderResult, note: &str) -> Tr
 }
 
 /// What the event after a worker says about it.
-pub(super) fn worker_detail(worker: &BuilderResult, has_rules: bool) -> Detail {
+pub(super) fn worker_detail(worker: &BuilderResult, about_rules: Detail) -> Detail {
     let mut detail = fields(json!({"status": worker.end.status(), "denials": worker.denials}));
-    if !has_rules {
-        detail.insert("rules".to_owned(), json!(RULES_LEFT_OUT));
-    }
+    detail.extend(about_rules);
     detail
 }
 

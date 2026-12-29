@@ -8,12 +8,12 @@ use std::cell::RefCell;
 
 use serde_json::json;
 
-use crate::drivers::{BuilderRequest, takes_brief};
+use crate::drivers::BuilderRequest;
 use crate::engine::EngineError;
 use crate::engine::briefs::{DesignBrief, DesignSight};
 use crate::engine::design::{Ground, accept};
+use crate::engine::run::attempt::Fitted;
 use crate::engine::run::build::{Renewal, stop_state, stopped, worker_detail};
-use crate::engine::run::review::RULES_LEFT_OUT;
 use crate::engine::run::{Work, fields};
 use crate::rules::Rules;
 use crate::store::{GateResult, Transition};
@@ -26,22 +26,18 @@ impl Work<'_> {
     /// Asks for a design. The build begins if hStack accepts it.
     pub(super) fn design(&mut self) -> Result<RunRecord, EngineError> {
         let files = self.mirror.files(&self.record.base_sha)?;
-        let (result, has_rules) = self.ask_for_design(&files)?;
+        let (result, about_rules) = self.ask_for_design(&files)?;
         let was_refused = result.worker.end == BuilderEnd::LoginRefused;
         let note = match self.renew_login(was_refused)? {
             Renewal::Renewed => return Ok(self.record.clone()),
             Renewal::Counts(note) => note,
         };
-        let detail = worker_detail(&result.worker, has_rules);
         if let Some(state) = stop_state(result.worker.end) {
+            let detail = worker_detail(&result.worker, about_rules);
             let step = stopped(state, &result.worker, &note);
             return self.advance(Transition { detail, ..step });
         }
-        let mut more = fields(if has_rules {
-            json!({})
-        } else {
-            json!({"rules": RULES_LEFT_OUT})
-        });
+        let mut more = about_rules;
         match self.judge_design(result, &files)? {
             Ok(design) => {
                 more.insert("design".to_owned(), json!(design));
@@ -66,8 +62,8 @@ impl Work<'_> {
         }
     }
 
-    /// Starts the worker. Says also whether its brief had the hStack rules.
-    fn ask_for_design(&self, files: &[RepoPath]) -> Result<(DesignResult, bool), EngineError> {
+    /// Starts the worker. The fields beside the result go into the event about it.
+    fn ask_for_design(&self, files: &[RepoPath]) -> Result<(DesignResult, Detail), EngineError> {
         let (config, budgets) = (self.repo.drivers.builder(), &self.repo.budgets);
         let driver = config.driver();
         let read_only_dirs = self.repo.drivers.read_only_dirs_for(driver);
@@ -89,16 +85,12 @@ impl Work<'_> {
             rules: Some(&rules),
             ..plain
         };
-        let mut brief = with_rules.text();
-        let has_rules = takes_brief(driver, &brief);
-        if !has_rules {
-            brief = plain.text();
-        }
+        let fitted = Fitted::new(driver, with_rules.text(), || plain.text());
         let role = AttemptRole::Builder;
         let result = self.attempt(role, None, &artifact_dir, |on_beat, ending| {
             let room = self.reading_room(driver, &self.record.base_sha)?;
             let result = self.builder.run_design(&BuilderRequest {
-                brief: &brief,
+                brief: &fitted.brief,
                 cwd: &room.cwd,
                 model: config.model(),
                 effort: config.effort(),
@@ -112,7 +104,7 @@ impl Work<'_> {
             ending.built(&result.worker);
             Ok(result)
         })?;
-        Ok((result, has_rules))
+        Ok((result, fitted.about_rules))
     }
 
     /// Holds the answer against the base. Gives the feedback for the next try if it does not fit.
