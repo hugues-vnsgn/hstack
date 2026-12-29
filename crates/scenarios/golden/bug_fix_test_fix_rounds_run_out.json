@@ -4,7 +4,7 @@
       "args": ["status","--json"],
       "exit": 0,
       "stderr": "",
-      "stdout": {"events_cursor":10,"generated_at":"<time>","runs":[]}
+      "stdout": {"events_cursor":15,"generated_at":"<time>","runs":[]}
     },
     "each": [
       {
@@ -35,7 +35,7 @@
               "attempt_id": 2,
               "driver": "claude",
               "effort": "high",
-              "head_sha": null,
+              "head_sha": "<commit-4>",
               "heartbeat_at": "<time>",
               "hstack_version": "<version>",
               "last_activity": null,
@@ -50,10 +50,10 @@
           ],
           "base_branch": "main",
           "base_sha": "<commit-2>",
-          "block_reason": "fix round produced no new commit (Step test does not show the bug)",
+          "block_reason": "Step test does not show the bug after 1 of 1 fix rounds",
           "branch_name": "hstack/wi-1-<run-1:8>",
           "fix_rounds_used": 1,
-          "head_sha": "<commit-3>",
+          "head_sha": "<commit-4>",
           "next": "this run is final. Read the blocker and the attempts in <home>/runs/<r...#0faaaf46349d562d",
           "override_sha": null,
           "pending_action": null,
@@ -72,7 +72,7 @@
       }
     ]
   },
-  "branches": {"github":["refs/heads/main <commit-2>"],"mirror":["refs/heads/hstack/wi-1-<run-1:8> <commit-3>"]},
+  "branches": {"github":["refs/heads/main <commit-2>"],"mirror":["refs/heads/hstack/wi-1-<run-1:8> <commit-4>"]},
   "commits": [
     {
       "author": "Owner <owner@example.invalid>",
@@ -105,6 +105,14 @@
       "message": ["Greet the whole world","","hStack run <run-1>, work item wi-1, round 1."],
       "parents": ["<commit-2>"],
       "tree": "1de2791bf0a06d1f0727fca485ffe81e4445de59"
+    },
+    {
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "changes": ["M\ttests/new.test.txt"],
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Greet the whole world","","hStack run <run-1>, work item wi-1, round 2."],
+      "parents": ["<commit-3>"],
+      "tree": "1c0936df3a45b27c43df1d6fde82837d23ff6e5b"
     }
   ],
   "forge": {
@@ -170,7 +178,7 @@
           "duration_s": "<number>",
           "effort": "high",
           "finished_at": "<time>",
-          "head_sha": null,
+          "head_sha": "<commit-4>",
           "heartbeat_at": "<time>",
           "hstack_version": "<version>",
           "last_activity": null,
@@ -185,7 +193,7 @@
           "verdict": null
         }
       ],
-      "clone": {"edits":[],"head":"<commit-3>"},
+      "clone": {"edits":[],"head":"<commit-4>"},
       "events": [
         {
           "detail": {},
@@ -194,38 +202,6 @@
           "head_sha": null,
           "kind": "transition",
           "to_state": "BASELINE_CHECKING"
-        },
-        {
-          "detail": {},
-          "event_id": 2,
-          "from_state": "BASELINE_CHECKING",
-          "head_sha": null,
-          "kind": "transition",
-          "to_state": "EXECUTING"
-        },
-        {
-          "detail": {"denials":[],"status":"done"},
-          "event_id": 3,
-          "from_state": "EXECUTING",
-          "head_sha": "<commit-3>",
-          "kind": "transition",
-          "to_state": "DIFF_GATE"
-        },
-        {
-          "detail": {"changed_files":["tests/new.test.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-          "event_id": 4,
-          "from_state": null,
-          "head_sha": "<commit-3>",
-          "kind": "gate_result",
-          "to_state": null
-        },
-        {
-          "detail": {},
-          "event_id": 5,
-          "from_state": "DIFF_GATE",
-          "head_sha": "<commit-3>",
-          "kind": "transition",
-          "to_state": "TIER1_CHECKING"
         },
         {
           "detail": {
@@ -238,11 +214,43 @@
               "- `widget check`: exit 0 in <seconds>"
             ]
           },
-          "event_id": 6,
+          "event_id": 2,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
           "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 3,
+          "from_state": "BASELINE_CHECKING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 4,
+          "from_state": "EXECUTING",
+          "head_sha": "<commit-3>",
+          "kind": "transition",
+          "to_state": "DIFF_GATE"
+        },
+        {
+          "detail": {"changed_files":["tests/new.test.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+          "event_id": 5,
+          "from_state": null,
+          "head_sha": "<commit-3>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 6,
+          "from_state": "DIFF_GATE",
+          "head_sha": "<commit-3>",
+          "kind": "transition",
+          "to_state": "TIER1_CHECKING"
         },
         {
           "detail": {
@@ -288,14 +296,69 @@
           "to_state": "EXECUTING"
         },
         {
-          "detail": {
-            "denials": [],
-            "reason": "fix round produced no new commit (Step test does not show the bug)",
-            "status": "done"
-          },
+          "detail": {"denials":[],"status":"done"},
           "event_id": 10,
           "from_state": "EXECUTING",
-          "head_sha": "<commit-3>",
+          "head_sha": "<commit-4>",
+          "kind": "transition",
+          "to_state": "DIFF_GATE"
+        },
+        {
+          "detail": {"changed_files":["tests/new.test.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+          "event_id": 11,
+          "from_state": null,
+          "head_sha": "<commit-4>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 12,
+          "from_state": "DIFF_GATE",
+          "head_sha": "<commit-4>",
+          "kind": "transition",
+          "to_state": "TIER1_CHECKING"
+        },
+        {
+          "detail": {
+            "gate": "head_tier1",
+            "passed": true,
+            "summary": [
+              "Tier 1 PASS",
+              "- `sh tests/run_test.sh`: exit 0 in <seconds>",
+              "- `widget check`: exit 0 in <seconds>"
+            ]
+          },
+          "event_id": 13,
+          "from_state": null,
+          "head_sha": "<commit-4>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "gate": "first_step",
+            "passed": false,
+            "playbook": "bug-fix",
+            "summary": [
+              "Tier 1 passes with the new tests, so they do not show the bug.",
+              "",
+              "Tier 1 PASS",
+              "- `sh tests/run_test.sh`: exit 0 in <seconds>",
+              "- `widget check`: exit 0 in <seconds>"
+            ]
+          },
+          "event_id": 14,
+          "from_state": null,
+          "head_sha": "<commit-4>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"reason":"Step test does not show the bug after 1 of 1 fix rounds"},
+          "event_id": 15,
+          "from_state": "TIER1_CHECKING",
+          "head_sha": "<commit-4>",
           "kind": "transition",
           "to_state": "BLOCKED_CIRCUIT_BREAKER"
         }
@@ -532,12 +595,12 @@
           "allow_same_vendor_verifier": 0,
           "base_branch": "main",
           "base_sha": "<commit-2>",
-          "block_reason": "fix round produced no new commit (Step test does not show the bug)",
+          "block_reason": "Step test does not show the bug after 1 of 1 fix rounds",
           "branch_name": "hstack/wi-1-<run-1:8>",
           "builder_vendor": "anthropic",
           "clone_path": "<home>/work/<run-1>",
           "fix_rounds_used": 1,
-          "head_sha": "<commit-3>",
+          "head_sha": "<commit-4>",
           "override_sha": null,
           "pending_action": null,
           "playbook": "bug-fix",
@@ -569,12 +632,12 @@
         "work item   wi-1 in widgets",
         "base        main @ <commit-2>",
         "branch      hstack/wi-1-<run-1:8>",
-        "head_sha    <commit-3>",
+        "head_sha    <commit-4>",
         "fix rounds  1",
-        "blocker     fix round produced no new commit (Step test does not show the bug)",
+        "blocker     Step test does not show the bug after 1 of 1 fix rounds",
         "attempts",
         "   1 builder (test) claude-opus-5-6 high done at <commit-3>",
-        "   2 builder (test) claude-opus-5-6 high done at None",
+        "   2 builder (test) claude-opus-5-6 high done at <commit-4>",
         "  rules: hStack <version> (<checksum>)",
         "next        this run is final. Read the blocker and the attempts in <h...#8aa78abb2b0af4e2"
       ]
@@ -607,7 +670,7 @@
             "attempt_id": 2,
             "driver": "claude",
             "effort": "high",
-            "head_sha": null,
+            "head_sha": "<commit-4>",
             "heartbeat_at": "<time>",
             "hstack_version": "<version>",
             "last_activity": null,
@@ -622,10 +685,10 @@
         ],
         "base_branch": "main",
         "base_sha": "<commit-2>",
-        "block_reason": "fix round produced no new commit (Step test does not show the bug)",
+        "block_reason": "Step test does not show the bug after 1 of 1 fix rounds",
         "branch_name": "hstack/wi-1-<run-1:8>",
         "fix_rounds_used": 1,
-        "head_sha": "<commit-3>",
+        "head_sha": "<commit-4>",
         "next": "this run is final. Read the blocker and the attempts in <home>/runs/<r...#0faaaf46349d562d",
         "override_sha": null,
         "pending_action": null,

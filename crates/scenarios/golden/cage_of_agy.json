@@ -5,13 +5,13 @@
       "exit": 0,
       "stderr": "",
       "stdout": {
-        "events_cursor": 9,
+        "events_cursor": 11,
         "generated_at": "<time>",
         "runs": [
           {
             "attempt": {
               "age_s": null,
-              "attempt_id": 2,
+              "attempt_id": 3,
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
@@ -51,6 +51,23 @@
               "attempt_id": 1,
               "driver": "agy",
               "effort": "high",
+              "head_sha": null,
+              "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": "design",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "agy",
+              "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
               "hstack_version": "<version>",
@@ -65,7 +82,7 @@
             },
             {
               "age_s": null,
-              "attempt_id": 2,
+              "attempt_id": 3,
               "driver": "agy",
               "effort": "high",
               "head_sha": "<commit-2>",
@@ -166,8 +183,30 @@
     {
       "attempts": [
         {
-          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "artifact_dir": "<home>/runs/<run-1>/attempts/design-1",
           "attempt_id": 1,
+          "cost_usd": null,
+          "driver": "agy",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": null,
+          "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "rules_sha256": "<checksum>",
+          "started_at": "<time>",
+          "status": "done",
+          "step": "design",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "attempt_id": 2,
           "cost_usd": null,
           "driver": "agy",
           "duration_s": "<number>",
@@ -189,7 +228,7 @@
         },
         {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
-          "attempt_id": 2,
+          "attempt_id": 3,
           "cost_usd": null,
           "driver": "agy",
           "duration_s": "<number>",
@@ -229,8 +268,34 @@
           "to_state": "EXECUTING"
         },
         {
-          "detail": {"denials":[],"status":"done"},
+          "detail": {
+            "design": {
+              "data": "No new types, tables or messages.",
+              "files": [{"change":"add","path":"src/design.txt","why":"Add the planned behavior."}],
+              "risks": "none",
+              "tests": [{"path":"tests/design.test.txt","proves":"Checks the planned behavior."}]
+            },
+            "gate": "design",
+            "passed": true,
+            "summary": "The design plans 1 file and names 1 test."
+          },
           "event_id": 3,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"step":"build"},
+          "event_id": 4,
+          "from_state": "EXECUTING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 5,
           "from_state": "EXECUTING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -243,7 +308,7 @@
             "passed": true,
             "violations": []
           },
-          "event_id": 4,
+          "event_id": 6,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -251,7 +316,7 @@
         },
         {
           "detail": {},
-          "event_id": 5,
+          "event_id": 7,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -267,7 +332,7 @@
               "- `widget lint`: exit 0 in <seconds>"
             ]
           },
-          "event_id": 6,
+          "event_id": 8,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -275,7 +340,7 @@
         },
         {
           "detail": {},
-          "event_id": 7,
+          "event_id": 9,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -292,7 +357,7 @@
             "unchecked": [],
             "verdict": "PASS"
           },
-          "event_id": 8,
+          "event_id": 10,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -300,7 +365,7 @@
         },
         {
           "detail": {"verdict":"PASS"},
-          "event_id": 9,
+          "event_id": 11,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -327,6 +392,26 @@
           "## Step",
           "",
           "This is the step `build` of a feature. Make the change that the spec asks for.",
+          "",
+          "## Design",
+          "",
+          "This is the plan of an earlier step. Leave it where the code shows that it is wrong, and say why in a code comment only if a reader needs it.",
+          "",
+          "### Files",
+          "",
+          "- Add `src/design.txt`: Add the planned behavior.",
+          "",
+          "### Data",
+          "",
+          "> No new types, tables or messages.",
+          "",
+          "### Tests",
+          "",
+          "- `tests/design.test.txt`: Checks the planned behavior.",
+          "",
+          "### Risks",
+          "",
+          "> none",
           "",
           "## Rules",
           "",
@@ -422,6 +507,159 @@
           "write_the_git_config": "denied"
         },
         "attempts/builder-1/worker.sb": "<cage>",
+        "attempts/design-1/brief.md": [
+          "# Design: Greet the whole world",
+          "",
+          "Work item `wi-1` in repo `widgets`, based on `main`.",
+          "",
+          "Plan the change that the spec asks for. This step changes nothing. A later step gets your design and makes the change. You cannot open any file of the project. You have only this text, with the names of the files at the base below. Do not run commands, edit files or call tools: a refused call ends your turn without a design. Say in `risks` what you had to guess.",
+          "",
+          "Answer with JSON only: {\"files\": [{\"path\": \"<file>\", \"change\": \"add\" or \"edit\" or \"delete\", \"why\": \"<text>\"}], \"data\": \"<the types, tables or messages that change, or none>\", \"tests\": [{\"path\": \"<file>\", \"proves\": \"<text>\"}], \"risks\": \"<text or none>\"}.",
+          "`files` names each file that the change adds, edits or deletes, and there is at least one. A file to edit or delete is at the base, and one to add is not. A renamed file is one to delete and one to add.",
+          "`tests` names each test that proves the spec, and there is at least one. If the spec needs no new test, name the existing one that covers it. If you do not change it, leave it out of `files`.",
+          "Write each path from the root of the repository, with `/` between the folders. No text may be empty.",
+          "",
+          "## Spec",
+          "",
+          "## Problem",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## Acceptance Criteria",
+          "",
+          "- [ ] src/app.txt says hello world.",
+          "",
+          "## Rules",
+          "",
+          "The Diff Gate refuses a change that breaks one of these rules, so hStack accepts no design with it:",
+          "- No change of a lockfile: `package-lock.json`.",
+          "- No change of a protected path: `config/**`.",
+          "- New files only, and no edit or deletion of an old one: `tests/**`.",
+          "- No change of a guarded key of a `package.json`: `scripts`.",
+          "",
+          "## hStack rules",
+          "### foundational-thinking",
+          "### model-the-domain",
+          "### boundary-discipline",
+          "### type-system-discipline",
+          "### redesign-from-first-principles",
+          "### laziness-protocol",
+          "## Files at the base",
+          "",
+          "These are all files at the base.",
+          "",
+          "```text",
+          ".gitignore",
+          "README.md",
+          "config/settings.yml",
+          "package-lock.json",
+          "package.json",
+          "src/app.txt",
+          "tests/existing.test.txt",
+          "```"
+        ],
+        "attempts/design-1/design.schema.json": {
+          "additionalProperties": false,
+          "properties": {
+            "data": {"type":"string"},
+            "files": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "change": {"enum":["add","edit","delete"],"type":"string"},
+                  "path": {"type":"string"},
+                  "why": {"type":"string"}
+                },
+                "required": ["path","change","why"],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "risks": {"type":"string"},
+            "tests": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {"path":{"type":"string"},"proves":{"type":"string"}},
+                "required": ["path","proves"],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": ["files","data","tests","risks"],
+          "type": "object"
+        },
+        "attempts/design-1/quota.json": {"check":"ok","reason":""},
+        "attempts/design-1/raw.json": [
+          {"event":"init","init":{"expanded_commands":[{"name":"plan","type":"system"}]}},
+          {
+            "conversation_id": "agy-session",
+            "event": "result",
+            "result": {
+              "denied_actions": [],
+              "num_turns": 3,
+              "status": "SUCCESS",
+              "structured_output": {
+                "data": "No new types, tables or messages.",
+                "files": [{"change":"add","path":"src/design.txt","why":"Add the planned behavior."}],
+                "risks": "none",
+                "tests": [{"path":"tests/design.test.txt","proves":"Checks the planned behavior."}]
+              }
+            }
+          }
+        ],
+        "attempts/design-1/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/design-1",
+          "budget_exceeded": false,
+          "cost_usd": null,
+          "denials": [],
+          "design": {
+            "data": "No new types, tables or messages.",
+            "files": [{"change":"add","path":"src/design.txt","why":"Add the planned behavior."}],
+            "risks": "none",
+            "tests": [{"path":"tests/design.test.txt","proves":"Checks the planned behavior."}]
+          },
+          "duration_s": "<number>",
+          "login_refused": false,
+          "quota_exhausted": false,
+          "reason": "agy gave a design",
+          "session_id": "agy-session",
+          "status": "done",
+          "turns": 3
+        },
+        "attempts/design-1/stderr.txt": "",
+        "attempts/design-1/tmp/call.json": {
+          "args": [
+            "-p",
+            "<brief.md>",
+            "--model",
+            "claude-opus-5-6-high",
+            "--mode",
+            "plan",
+            "--output-format",
+            "stream-json",
+            "--json-schema",
+            "<home>/runs/<run-1>/attempts/design-1/design.schema.json",
+            "--print-timeout",
+            "120s"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [],
+          "env": {
+            "AGY_CLI_DISABLE_AUTO_UPDATE": "true",
+            "HINDSIGHT_DISABLE_HOOKS": "1",
+            "HOME": "<home>/runs/<run-1>/attempts/design-1/home",
+            "LANG": "en_US.UTF-8",
+            "LC_ALL": "en_US.UTF-8",
+            "PATH": "<root>/toolchain:<user>/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+            "TERM": "dumb",
+            "TMPDIR": "<home>/runs/<run-1>/attempts/design-1/tmp",
+            "USER": "owner"
+          },
+          "stdin": ""
+        },
+        "attempts/design-1/worker.sb": "<cage>",
         "attempts/verifier-1/brief.md": [
           "# Tier-3 review of commit <commit-2>",
           "",
@@ -646,8 +884,9 @@
         "head_sha    <commit-2>",
         "fix rounds  0",
         "attempts",
-        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
-        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "   1 builder (design) claude-opus-5-6 high done at None",
+        "   2 builder (build) claude-opus-5-6 high done at <commit-2>",
+        "   3 verifier gemini-4-neon high done PASS at <commit-2>",
         "  rules: hStack <version> (<checksum>)",
         "pr draft    Greet the whole world",
         "next        hstack publish <run-1> --sha <commit-2>"

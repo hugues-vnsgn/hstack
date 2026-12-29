@@ -265,9 +265,12 @@ fn left(world: &World, names: &mut Names) -> Result<Value> {
             if ["-wal", "-shm"].iter().any(|end| name.ends_with(end)) || name.starts_with("xcrun") {
                 continue;
             }
-            // A cache folder is named after a hash that covers a path of the scenario.
+            // A cache folder is named after a hash that covers a path of the scenario. The folder
+            // that a killed run leaves has a random name.
             found.push(if name.len() == 64 {
                 "<cache>".into()
+            } else if name.starts_with("hst-") {
+                "hst-...".into()
             } else {
                 names.text(&name)
             });

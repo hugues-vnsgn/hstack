@@ -5,13 +5,13 @@
       "exit": 0,
       "stderr": "",
       "stdout": {
-        "events_cursor": 130,
+        "events_cursor": 148,
         "generated_at": "<time>",
         "runs": [
           {
             "attempt": {
               "age_s": null,
-              "attempt_id": 2,
+              "attempt_id": 3,
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
@@ -39,7 +39,7 @@
           {
             "attempt": {
               "age_s": null,
-              "attempt_id": 2,
+              "attempt_id": 3,
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
@@ -67,7 +67,7 @@
           {
             "attempt": {
               "age_s": null,
-              "attempt_id": 2,
+              "attempt_id": 3,
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
@@ -107,6 +107,23 @@
               "attempt_id": 1,
               "driver": "claude",
               "effort": "high",
+              "head_sha": null,
+              "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": "design",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "claude",
+              "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
               "hstack_version": "<version>",
@@ -121,7 +138,7 @@
             },
             {
               "age_s": null,
-              "attempt_id": 2,
+              "attempt_id": 3,
               "driver": "agy",
               "effort": "high",
               "head_sha": "<commit-2>",
@@ -170,6 +187,23 @@
               "attempt_id": 1,
               "driver": "claude",
               "effort": "high",
+              "head_sha": null,
+              "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": "design",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "claude",
+              "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
               "hstack_version": "<version>",
@@ -184,7 +218,7 @@
             },
             {
               "age_s": null,
-              "attempt_id": 2,
+              "attempt_id": 3,
               "driver": "agy",
               "effort": "high",
               "head_sha": "<commit-2>",
@@ -233,6 +267,23 @@
               "attempt_id": 1,
               "driver": "claude",
               "effort": "high",
+              "head_sha": null,
+              "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": "design",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "claude",
+              "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
               "hstack_version": "<version>",
@@ -247,7 +298,7 @@
             },
             {
               "age_s": null,
-              "attempt_id": 2,
+              "attempt_id": 3,
               "driver": "agy",
               "effort": "high",
               "head_sha": "<commit-2>",
@@ -296,6 +347,23 @@
               "attempt_id": 1,
               "driver": "claude",
               "effort": "high",
+              "head_sha": null,
+              "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": "design",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "claude",
+              "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
               "hstack_version": "<version>",
@@ -310,7 +378,7 @@
             },
             {
               "age_s": null,
-              "attempt_id": 2,
+              "attempt_id": 3,
               "driver": "agy",
               "effort": "high",
               "head_sha": "<commit-2>",
@@ -359,6 +427,23 @@
               "attempt_id": 1,
               "driver": "claude",
               "effort": "high",
+              "head_sha": null,
+              "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": "design",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "claude",
+              "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
               "hstack_version": "<version>",
@@ -373,7 +458,7 @@
             },
             {
               "age_s": null,
-              "attempt_id": 2,
+              "attempt_id": 3,
               "driver": "agy",
               "effort": "high",
               "head_sha": "<commit-2>",
@@ -422,6 +507,23 @@
               "attempt_id": 1,
               "driver": "claude",
               "effort": "high",
+              "head_sha": null,
+              "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": "design",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "claude",
+              "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
               "hstack_version": "<version>",
@@ -436,7 +538,7 @@
             },
             {
               "age_s": null,
-              "attempt_id": 2,
+              "attempt_id": 3,
               "driver": "agy",
               "effort": "high",
               "head_sha": "<commit-2>",
@@ -485,6 +587,23 @@
               "attempt_id": 1,
               "driver": "claude",
               "effort": "high",
+              "head_sha": null,
+              "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": "design",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "claude",
+              "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
               "hstack_version": "<version>",
@@ -499,7 +618,7 @@
             },
             {
               "age_s": null,
-              "attempt_id": 2,
+              "attempt_id": 3,
               "driver": "agy",
               "effort": "high",
               "head_sha": "<commit-2>",
@@ -548,6 +667,23 @@
               "attempt_id": 1,
               "driver": "claude",
               "effort": "high",
+              "head_sha": null,
+              "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": "design",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "claude",
+              "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
               "hstack_version": "<version>",
@@ -562,7 +698,7 @@
             },
             {
               "age_s": null,
-              "attempt_id": 2,
+              "attempt_id": 3,
               "driver": "agy",
               "effort": "high",
               "head_sha": "<commit-2>",
@@ -611,6 +747,23 @@
               "attempt_id": 1,
               "driver": "claude",
               "effort": "high",
+              "head_sha": null,
+              "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": "design",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "claude",
+              "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
               "hstack_version": "<version>",
@@ -625,7 +778,7 @@
             },
             {
               "age_s": null,
-              "attempt_id": 2,
+              "attempt_id": 3,
               "driver": "agy",
               "effort": "high",
               "head_sha": "<commit-2>",
@@ -1054,8 +1207,30 @@
     {
       "attempts": [
         {
-          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "artifact_dir": "<home>/runs/<run-1>/attempts/design-1",
           "attempt_id": 1,
+          "cost_usd": 0.25,
+          "driver": "claude",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": null,
+          "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "rules_sha256": "<checksum>",
+          "started_at": "<time>",
+          "status": "done",
+          "step": "design",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "attempt_id": 2,
           "cost_usd": 0.25,
           "driver": "claude",
           "duration_s": "<number>",
@@ -1077,7 +1252,7 @@
         },
         {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
-          "attempt_id": 2,
+          "attempt_id": 3,
           "cost_usd": null,
           "driver": "agy",
           "duration_s": "<number>",
@@ -1117,8 +1292,34 @@
           "to_state": "EXECUTING"
         },
         {
-          "detail": {"denials":[],"status":"done"},
+          "detail": {
+            "design": {
+              "data": "No new types, tables or messages.",
+              "files": [{"change":"add","path":"src/design.txt","why":"Add the planned behavior."}],
+              "risks": "none",
+              "tests": [{"path":"tests/design.test.txt","proves":"Checks the planned behavior."}]
+            },
+            "gate": "design",
+            "passed": true,
+            "summary": "The design plans 1 file and names 1 test."
+          },
           "event_id": 3,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"step":"build"},
+          "event_id": 4,
+          "from_state": "EXECUTING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 5,
           "from_state": "EXECUTING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1126,7 +1327,7 @@
         },
         {
           "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-          "event_id": 4,
+          "event_id": 6,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -1134,7 +1335,7 @@
         },
         {
           "detail": {},
-          "event_id": 5,
+          "event_id": 7,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1150,7 +1351,7 @@
               "- `widget lint`: exit 0 in <seconds>"
             ]
           },
-          "event_id": 6,
+          "event_id": 8,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -1158,7 +1359,7 @@
         },
         {
           "detail": {},
-          "event_id": 7,
+          "event_id": 9,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1175,7 +1376,7 @@
             "unchecked": [],
             "verdict": "PASS"
           },
-          "event_id": 8,
+          "event_id": 10,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -1183,7 +1384,7 @@
         },
         {
           "detail": {"verdict":"PASS"},
-          "event_id": 9,
+          "event_id": 11,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1191,7 +1392,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 10,
+          "event_id": 12,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -1199,7 +1400,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 11,
+          "event_id": 13,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -1207,7 +1408,7 @@
         },
         {
           "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 12,
+          "event_id": 14,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -1234,6 +1435,26 @@
           "## Step",
           "",
           "This is the step `build` of a feature. Make the change that the spec asks for.",
+          "",
+          "## Design",
+          "",
+          "This is the plan of an earlier step. Leave it where the code shows that it is wrong, and say why in a code comment only if a reader needs it.",
+          "",
+          "### Files",
+          "",
+          "- Add `src/design.txt`: Add the planned behavior.",
+          "",
+          "### Data",
+          "",
+          "> No new types, tables or messages.",
+          "",
+          "### Tests",
+          "",
+          "- `tests/design.test.txt`: Checks the planned behavior.",
+          "",
+          "### Risks",
+          "",
+          "> none",
           "",
           "## Rules",
           "",
@@ -1317,6 +1538,113 @@
           "stdin": "<brief.md>"
         },
         "attempts/builder-1/worker.sb": "<cage>",
+        "attempts/design-1/brief.md": [
+          "# Design: Greet the whole world",
+          "",
+          "Work item `wi-1` in repo `widgets`, based on `main`.",
+          "",
+          "Plan the change that the spec asks for. This step changes nothing. A l...#80937f7e4aed2ae5",
+          "",
+          "Answer with JSON only: {\"files\": [{\"path\": \"<file>\", \"change\": \"add\" o...#71df2e516350581e",
+          "`files` names each file that the change adds, edits or deletes, and th...#7768de474a6ec813",
+          "`tests` names each test that proves the spec, and there is at least on...#a2957a72b536590f",
+          "Write each path from the root of the repository, with `/` between the folders. No text may be empty.",
+          "",
+          "## Spec",
+          "",
+          "## Problem",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## Acceptance Criteria",
+          "",
+          "- [ ] src/app.txt says hello world.",
+          "",
+          "## Rules",
+          "",
+          "The Diff Gate refuses a change that breaks one of these rules, so hStack accepts no design with it:",
+          "- No change of a lockfile: `package-lock.json`.",
+          "- No change of a protected path: `config/**`.",
+          "- New files only, and no edit or deletion of an old one: `tests/**`.",
+          "- No change of a guarded key of a `package.json`: `scripts`.",
+          "",
+          "## hStack rules",
+          "### foundational-thinking",
+          "### model-the-domain",
+          "### boundary-discipline",
+          "### type-system-discipline",
+          "### redesign-from-first-principles",
+          "### laziness-protocol"
+        ],
+        "attempts/design-1/raw.json": {
+          "api_error_status": null,
+          "is_error": false,
+          "num_turns": 4,
+          "permission_denials": [],
+          "result": "{\"files\":[{\"path\":\"src/design.txt\",\"change\":\"add\",\"why\":\"Add the plann...#fe51e49f5f2715f6",
+          "session_id": "claude-session",
+          "structured_output": {
+            "data": "No new types, tables or messages.",
+            "files": [{"change":"add","path":"src/design.txt","why":"Add the planned behavior."}],
+            "risks": "none",
+            "tests": [{"path":"tests/design.test.txt","proves":"Checks the planned behavior."}]
+          },
+          "subtype": "success",
+          "total_cost_usd": 0.25,
+          "type": "result"
+        },
+        "attempts/design-1/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/design-1",
+          "budget_exceeded": false,
+          "cost_usd": 0.25,
+          "denials": [],
+          "design": {
+            "data": "No new types, tables or messages.",
+            "files": [{"change":"add","path":"src/design.txt","why":"Add the planned behavior."}],
+            "risks": "none",
+            "tests": [{"path":"tests/design.test.txt","proves":"Checks the planned behavior."}]
+          },
+          "duration_s": "<number>",
+          "login_refused": false,
+          "quota_exhausted": false,
+          "reason": "claude gave a design",
+          "session_id": "claude-session",
+          "status": "done",
+          "turns": 4
+        },
+        "attempts/design-1/stderr.txt": "",
+        "attempts/design-1/tmp/call.json": {
+          "args": [
+            "-p",
+            "--model",
+            "claude-opus-5-6",
+            "--effort",
+            "high",
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--no-session-persistence",
+            "--max-turns",
+            "30",
+            "--max-budget-usd",
+            "5.00",
+            "--tools",
+            "Read,Glob,Grep",
+            "--restricted",
+            "--strict-mcp-config",
+            "--mcp-config",
+            "{\"mcpServers\":{}}",
+            "--disable-slash-commands",
+            "--json-schema",
+            "{\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"files\"...#aa5323acf6826939"
+          ],
+          "cwd": "<tmp>/...",
+          "cwd_entries": [".gitignore","README.md","config","package-lock.json","package.json","src","tests"],
+          "env": "<json>#716a7400faf506f9",
+          "stdin": "<brief.md>"
+        },
+        "attempts/design-1/worker.sb": "<cage>",
         "attempts/verifier-1/brief.md": [
           "# Tier-3 review of commit <commit-2>",
           "",
@@ -1475,8 +1803,30 @@
     {
       "attempts": [
         {
-          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "artifact_dir": "<home>/runs/<run-1>/attempts/design-1",
           "attempt_id": 1,
+          "cost_usd": 0.25,
+          "driver": "claude",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": null,
+          "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "rules_sha256": "<checksum>",
+          "started_at": "<time>",
+          "status": "done",
+          "step": "design",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "attempt_id": 2,
           "cost_usd": 0.25,
           "driver": "claude",
           "duration_s": "<number>",
@@ -1498,7 +1848,7 @@
         },
         {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
-          "attempt_id": 2,
+          "attempt_id": 3,
           "cost_usd": null,
           "driver": "agy",
           "duration_s": "<number>",
@@ -1538,8 +1888,34 @@
           "to_state": "EXECUTING"
         },
         {
-          "detail": {"denials":[],"status":"done"},
+          "detail": {
+            "design": {
+              "data": "No new types, tables or messages.",
+              "files": [{"change":"add","path":"src/design.txt","why":"Add the planned behavior."}],
+              "risks": "none",
+              "tests": [{"path":"tests/design.test.txt","proves":"Checks the planned behavior."}]
+            },
+            "gate": "design",
+            "passed": true,
+            "summary": "The design plans 1 file and names 1 test."
+          },
           "event_id": 3,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"step":"build"},
+          "event_id": 4,
+          "from_state": "EXECUTING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 5,
           "from_state": "EXECUTING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1547,7 +1923,7 @@
         },
         {
           "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-          "event_id": 4,
+          "event_id": 6,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -1555,7 +1931,7 @@
         },
         {
           "detail": {},
-          "event_id": 5,
+          "event_id": 7,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1571,7 +1947,7 @@
               "- `widget lint`: exit 0 in <seconds>"
             ]
           },
-          "event_id": 6,
+          "event_id": 8,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -1579,7 +1955,7 @@
         },
         {
           "detail": {},
-          "event_id": 7,
+          "event_id": 9,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1596,7 +1972,7 @@
             "unchecked": [],
             "verdict": "PASS"
           },
-          "event_id": 8,
+          "event_id": 10,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -1604,7 +1980,7 @@
         },
         {
           "detail": {"verdict":"PASS"},
-          "event_id": 9,
+          "event_id": 11,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1612,7 +1988,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 10,
+          "event_id": 12,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -1620,7 +1996,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 11,
+          "event_id": 13,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -1628,7 +2004,7 @@
         },
         {
           "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 12,
+          "event_id": 14,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -1641,7 +2017,7 @@
             "pr_url": "https://github.com/acme/widgets/pull/42",
             "reconciled": true
           },
-          "event_id": 13,
+          "event_id": 15,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -1649,7 +2025,7 @@
         },
         {
           "detail": {},
-          "event_id": 14,
+          "event_id": 16,
           "from_state": "VERIFIED",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1657,7 +2033,7 @@
         },
         {
           "detail": {"pr_number":42,"pr_state":"CLOSED","reason":"PR #42 was closed without merging"},
-          "event_id": 15,
+          "event_id": 17,
           "from_state": "PR_OPENED",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1696,8 +2072,30 @@
     {
       "attempts": [
         {
-          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "artifact_dir": "<home>/runs/<run-1>/attempts/design-1",
           "attempt_id": 1,
+          "cost_usd": 0.25,
+          "driver": "claude",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": null,
+          "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "rules_sha256": "<checksum>",
+          "started_at": "<time>",
+          "status": "done",
+          "step": "design",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "attempt_id": 2,
           "cost_usd": 0.25,
           "driver": "claude",
           "duration_s": "<number>",
@@ -1719,7 +2117,7 @@
         },
         {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
-          "attempt_id": 2,
+          "attempt_id": 3,
           "cost_usd": null,
           "driver": "agy",
           "duration_s": "<number>",
@@ -1759,8 +2157,34 @@
           "to_state": "EXECUTING"
         },
         {
-          "detail": {"denials":[],"status":"done"},
+          "detail": {
+            "design": {
+              "data": "No new types, tables or messages.",
+              "files": [{"change":"add","path":"src/design.txt","why":"Add the planned behavior."}],
+              "risks": "none",
+              "tests": [{"path":"tests/design.test.txt","proves":"Checks the planned behavior."}]
+            },
+            "gate": "design",
+            "passed": true,
+            "summary": "The design plans 1 file and names 1 test."
+          },
           "event_id": 3,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"step":"build"},
+          "event_id": 4,
+          "from_state": "EXECUTING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 5,
           "from_state": "EXECUTING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1768,7 +2192,7 @@
         },
         {
           "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-          "event_id": 4,
+          "event_id": 6,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -1776,7 +2200,7 @@
         },
         {
           "detail": {},
-          "event_id": 5,
+          "event_id": 7,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1792,7 +2216,7 @@
               "- `widget lint`: exit 0 in <seconds>"
             ]
           },
-          "event_id": 6,
+          "event_id": 8,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -1800,7 +2224,7 @@
         },
         {
           "detail": {},
-          "event_id": 7,
+          "event_id": 9,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1817,7 +2241,7 @@
             "unchecked": [],
             "verdict": "PASS"
           },
-          "event_id": 8,
+          "event_id": 10,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -1825,7 +2249,7 @@
         },
         {
           "detail": {"verdict":"PASS"},
-          "event_id": 9,
+          "event_id": 11,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1833,7 +2257,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 10,
+          "event_id": 12,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -1841,7 +2265,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 11,
+          "event_id": 13,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -1849,7 +2273,7 @@
         },
         {
           "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 12,
+          "event_id": 14,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -1862,7 +2286,7 @@
             "pr_url": "https://github.com/acme/widgets/pull/42",
             "reconciled": true
           },
-          "event_id": 13,
+          "event_id": 15,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -1870,7 +2294,7 @@
         },
         {
           "detail": {},
-          "event_id": 14,
+          "event_id": 16,
           "from_state": "VERIFIED",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1878,7 +2302,7 @@
         },
         {
           "detail": {"pr_number":42,"pr_url":"https://github.com/acme/widgets/pull/42","reconciled":true},
-          "event_id": 15,
+          "event_id": 17,
           "from_state": "PR_OPENED",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1917,8 +2341,30 @@
     {
       "attempts": [
         {
-          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "artifact_dir": "<home>/runs/<run-1>/attempts/design-1",
           "attempt_id": 1,
+          "cost_usd": 0.25,
+          "driver": "claude",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": null,
+          "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "rules_sha256": "<checksum>",
+          "started_at": "<time>",
+          "status": "done",
+          "step": "design",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "attempt_id": 2,
           "cost_usd": 0.25,
           "driver": "claude",
           "duration_s": "<number>",
@@ -1940,7 +2386,7 @@
         },
         {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
-          "attempt_id": 2,
+          "attempt_id": 3,
           "cost_usd": null,
           "driver": "agy",
           "duration_s": "<number>",
@@ -1980,8 +2426,34 @@
           "to_state": "EXECUTING"
         },
         {
-          "detail": {"denials":[],"status":"done"},
+          "detail": {
+            "design": {
+              "data": "No new types, tables or messages.",
+              "files": [{"change":"add","path":"src/design.txt","why":"Add the planned behavior."}],
+              "risks": "none",
+              "tests": [{"path":"tests/design.test.txt","proves":"Checks the planned behavior."}]
+            },
+            "gate": "design",
+            "passed": true,
+            "summary": "The design plans 1 file and names 1 test."
+          },
           "event_id": 3,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"step":"build"},
+          "event_id": 4,
+          "from_state": "EXECUTING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 5,
           "from_state": "EXECUTING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -1989,7 +2461,7 @@
         },
         {
           "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-          "event_id": 4,
+          "event_id": 6,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -1997,7 +2469,7 @@
         },
         {
           "detail": {},
-          "event_id": 5,
+          "event_id": 7,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2013,7 +2485,7 @@
               "- `widget lint`: exit 0 in <seconds>"
             ]
           },
-          "event_id": 6,
+          "event_id": 8,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -2021,7 +2493,7 @@
         },
         {
           "detail": {},
-          "event_id": 7,
+          "event_id": 9,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2038,7 +2510,7 @@
             "unchecked": [],
             "verdict": "PASS"
           },
-          "event_id": 8,
+          "event_id": 10,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -2046,7 +2518,7 @@
         },
         {
           "detail": {"verdict":"PASS"},
-          "event_id": 9,
+          "event_id": 11,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2054,7 +2526,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 10,
+          "event_id": 12,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -2062,7 +2534,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 11,
+          "event_id": 13,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -2070,7 +2542,7 @@
         },
         {
           "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 12,
+          "event_id": 14,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -2083,7 +2555,7 @@
             "pr_url": "https://github.com/acme/widgets/pull/42",
             "reconciled": true
           },
-          "event_id": 13,
+          "event_id": 15,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -2091,7 +2563,7 @@
         },
         {
           "detail": {},
-          "event_id": 14,
+          "event_id": 16,
           "from_state": "VERIFIED",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2104,7 +2576,7 @@
             "pr_state": "MERGED",
             "reason": "PR head commit is <commit-1>, expected <commit-2>; refusing due to drift"
           },
-          "event_id": 15,
+          "event_id": 17,
           "from_state": "PR_OPENED",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2143,8 +2615,30 @@
     {
       "attempts": [
         {
-          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "artifact_dir": "<home>/runs/<run-1>/attempts/design-1",
           "attempt_id": 1,
+          "cost_usd": 0.25,
+          "driver": "claude",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": null,
+          "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "rules_sha256": "<checksum>",
+          "started_at": "<time>",
+          "status": "done",
+          "step": "design",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "attempt_id": 2,
           "cost_usd": 0.25,
           "driver": "claude",
           "duration_s": "<number>",
@@ -2166,7 +2660,7 @@
         },
         {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
-          "attempt_id": 2,
+          "attempt_id": 3,
           "cost_usd": null,
           "driver": "agy",
           "duration_s": "<number>",
@@ -2206,8 +2700,34 @@
           "to_state": "EXECUTING"
         },
         {
-          "detail": {"denials":[],"status":"done"},
+          "detail": {
+            "design": {
+              "data": "No new types, tables or messages.",
+              "files": [{"change":"add","path":"src/design.txt","why":"Add the planned behavior."}],
+              "risks": "none",
+              "tests": [{"path":"tests/design.test.txt","proves":"Checks the planned behavior."}]
+            },
+            "gate": "design",
+            "passed": true,
+            "summary": "The design plans 1 file and names 1 test."
+          },
           "event_id": 3,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"step":"build"},
+          "event_id": 4,
+          "from_state": "EXECUTING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 5,
           "from_state": "EXECUTING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2215,7 +2735,7 @@
         },
         {
           "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-          "event_id": 4,
+          "event_id": 6,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -2223,7 +2743,7 @@
         },
         {
           "detail": {},
-          "event_id": 5,
+          "event_id": 7,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2239,7 +2759,7 @@
               "- `widget lint`: exit 0 in <seconds>"
             ]
           },
-          "event_id": 6,
+          "event_id": 8,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -2247,7 +2767,7 @@
         },
         {
           "detail": {},
-          "event_id": 7,
+          "event_id": 9,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2264,7 +2784,7 @@
             "unchecked": [],
             "verdict": "PASS"
           },
-          "event_id": 8,
+          "event_id": 10,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -2272,7 +2792,7 @@
         },
         {
           "detail": {"verdict":"PASS"},
-          "event_id": 9,
+          "event_id": 11,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2280,7 +2800,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 10,
+          "event_id": 12,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -2288,7 +2808,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 11,
+          "event_id": 13,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -2296,7 +2816,7 @@
         },
         {
           "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 12,
+          "event_id": 14,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -2309,7 +2829,7 @@
             "pr_url": "https://github.com/acme/widgets/pull/42",
             "reconciled": true
           },
-          "event_id": 13,
+          "event_id": 15,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -2317,7 +2837,7 @@
         },
         {
           "detail": {},
-          "event_id": 14,
+          "event_id": 16,
           "from_state": "VERIFIED",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2356,8 +2876,30 @@
     {
       "attempts": [
         {
-          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "artifact_dir": "<home>/runs/<run-1>/attempts/design-1",
           "attempt_id": 1,
+          "cost_usd": 0.25,
+          "driver": "claude",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": null,
+          "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "rules_sha256": "<checksum>",
+          "started_at": "<time>",
+          "status": "done",
+          "step": "design",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "attempt_id": 2,
           "cost_usd": 0.25,
           "driver": "claude",
           "duration_s": "<number>",
@@ -2379,7 +2921,7 @@
         },
         {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
-          "attempt_id": 2,
+          "attempt_id": 3,
           "cost_usd": null,
           "driver": "agy",
           "duration_s": "<number>",
@@ -2419,8 +2961,34 @@
           "to_state": "EXECUTING"
         },
         {
-          "detail": {"denials":[],"status":"done"},
+          "detail": {
+            "design": {
+              "data": "No new types, tables or messages.",
+              "files": [{"change":"add","path":"src/design.txt","why":"Add the planned behavior."}],
+              "risks": "none",
+              "tests": [{"path":"tests/design.test.txt","proves":"Checks the planned behavior."}]
+            },
+            "gate": "design",
+            "passed": true,
+            "summary": "The design plans 1 file and names 1 test."
+          },
           "event_id": 3,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"step":"build"},
+          "event_id": 4,
+          "from_state": "EXECUTING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 5,
           "from_state": "EXECUTING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2428,7 +2996,7 @@
         },
         {
           "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-          "event_id": 4,
+          "event_id": 6,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -2436,7 +3004,7 @@
         },
         {
           "detail": {},
-          "event_id": 5,
+          "event_id": 7,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2452,7 +3020,7 @@
               "- `widget lint`: exit 0 in <seconds>"
             ]
           },
-          "event_id": 6,
+          "event_id": 8,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -2460,7 +3028,7 @@
         },
         {
           "detail": {},
-          "event_id": 7,
+          "event_id": 9,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2477,7 +3045,7 @@
             "unchecked": [],
             "verdict": "PASS"
           },
-          "event_id": 8,
+          "event_id": 10,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -2485,7 +3053,7 @@
         },
         {
           "detail": {"verdict":"PASS"},
-          "event_id": 9,
+          "event_id": 11,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2493,7 +3061,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 10,
+          "event_id": 12,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -2501,7 +3069,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 11,
+          "event_id": 13,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -2509,7 +3077,7 @@
         },
         {
           "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 12,
+          "event_id": 14,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -2522,7 +3090,7 @@
             "pr_url": "https://github.com/acme/widgets/pull/42",
             "reconciled": true
           },
-          "event_id": 13,
+          "event_id": 15,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -2530,7 +3098,7 @@
         },
         {
           "detail": {},
-          "event_id": 14,
+          "event_id": 16,
           "from_state": "VERIFIED",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2538,7 +3106,7 @@
         },
         {
           "detail": {"pr_number":42,"pr_state":"CLOSED","reason":"PR #42 was closed without merging"},
-          "event_id": 15,
+          "event_id": 17,
           "from_state": "PR_OPENED",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2577,8 +3145,30 @@
     {
       "attempts": [
         {
-          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "artifact_dir": "<home>/runs/<run-1>/attempts/design-1",
           "attempt_id": 1,
+          "cost_usd": 0.25,
+          "driver": "claude",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": null,
+          "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "rules_sha256": "<checksum>",
+          "started_at": "<time>",
+          "status": "done",
+          "step": "design",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "attempt_id": 2,
           "cost_usd": 0.25,
           "driver": "claude",
           "duration_s": "<number>",
@@ -2600,7 +3190,7 @@
         },
         {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
-          "attempt_id": 2,
+          "attempt_id": 3,
           "cost_usd": null,
           "driver": "agy",
           "duration_s": "<number>",
@@ -2640,8 +3230,34 @@
           "to_state": "EXECUTING"
         },
         {
-          "detail": {"denials":[],"status":"done"},
+          "detail": {
+            "design": {
+              "data": "No new types, tables or messages.",
+              "files": [{"change":"add","path":"src/design.txt","why":"Add the planned behavior."}],
+              "risks": "none",
+              "tests": [{"path":"tests/design.test.txt","proves":"Checks the planned behavior."}]
+            },
+            "gate": "design",
+            "passed": true,
+            "summary": "The design plans 1 file and names 1 test."
+          },
           "event_id": 3,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"step":"build"},
+          "event_id": 4,
+          "from_state": "EXECUTING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 5,
           "from_state": "EXECUTING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2649,7 +3265,7 @@
         },
         {
           "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-          "event_id": 4,
+          "event_id": 6,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -2657,7 +3273,7 @@
         },
         {
           "detail": {},
-          "event_id": 5,
+          "event_id": 7,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2673,7 +3289,7 @@
               "- `widget lint`: exit 0 in <seconds>"
             ]
           },
-          "event_id": 6,
+          "event_id": 8,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -2681,7 +3297,7 @@
         },
         {
           "detail": {},
-          "event_id": 7,
+          "event_id": 9,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2698,7 +3314,7 @@
             "unchecked": [],
             "verdict": "PASS"
           },
-          "event_id": 8,
+          "event_id": 10,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -2706,7 +3322,7 @@
         },
         {
           "detail": {"verdict":"PASS"},
-          "event_id": 9,
+          "event_id": 11,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2714,7 +3330,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 10,
+          "event_id": 12,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -2722,7 +3338,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 11,
+          "event_id": 13,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -2730,7 +3346,7 @@
         },
         {
           "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 12,
+          "event_id": 14,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -2743,7 +3359,7 @@
             "pr_url": "https://github.com/acme/widgets/pull/42",
             "reconciled": true
           },
-          "event_id": 13,
+          "event_id": 15,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -2751,7 +3367,7 @@
         },
         {
           "detail": {},
-          "event_id": 14,
+          "event_id": 16,
           "from_state": "VERIFIED",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2759,7 +3375,7 @@
         },
         {
           "detail": {"pr_number":42,"pr_url":"https://github.com/acme/widgets/pull/42","reconciled":true},
-          "event_id": 15,
+          "event_id": 17,
           "from_state": "PR_OPENED",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2798,8 +3414,30 @@
     {
       "attempts": [
         {
-          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "artifact_dir": "<home>/runs/<run-1>/attempts/design-1",
           "attempt_id": 1,
+          "cost_usd": 0.25,
+          "driver": "claude",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": null,
+          "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "rules_sha256": "<checksum>",
+          "started_at": "<time>",
+          "status": "done",
+          "step": "design",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "attempt_id": 2,
           "cost_usd": 0.25,
           "driver": "claude",
           "duration_s": "<number>",
@@ -2821,7 +3459,7 @@
         },
         {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
-          "attempt_id": 2,
+          "attempt_id": 3,
           "cost_usd": null,
           "driver": "agy",
           "duration_s": "<number>",
@@ -2861,8 +3499,34 @@
           "to_state": "EXECUTING"
         },
         {
-          "detail": {"denials":[],"status":"done"},
+          "detail": {
+            "design": {
+              "data": "No new types, tables or messages.",
+              "files": [{"change":"add","path":"src/design.txt","why":"Add the planned behavior."}],
+              "risks": "none",
+              "tests": [{"path":"tests/design.test.txt","proves":"Checks the planned behavior."}]
+            },
+            "gate": "design",
+            "passed": true,
+            "summary": "The design plans 1 file and names 1 test."
+          },
           "event_id": 3,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"step":"build"},
+          "event_id": 4,
+          "from_state": "EXECUTING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 5,
           "from_state": "EXECUTING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2870,7 +3534,7 @@
         },
         {
           "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-          "event_id": 4,
+          "event_id": 6,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -2878,7 +3542,7 @@
         },
         {
           "detail": {},
-          "event_id": 5,
+          "event_id": 7,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2894,7 +3558,7 @@
               "- `widget lint`: exit 0 in <seconds>"
             ]
           },
-          "event_id": 6,
+          "event_id": 8,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -2902,7 +3566,7 @@
         },
         {
           "detail": {},
-          "event_id": 7,
+          "event_id": 9,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2919,7 +3583,7 @@
             "unchecked": [],
             "verdict": "PASS"
           },
-          "event_id": 8,
+          "event_id": 10,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -2927,7 +3591,7 @@
         },
         {
           "detail": {"verdict":"PASS"},
-          "event_id": 9,
+          "event_id": 11,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2935,7 +3599,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 10,
+          "event_id": 12,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -2943,7 +3607,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 11,
+          "event_id": 13,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -2951,7 +3615,7 @@
         },
         {
           "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 12,
+          "event_id": 14,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -2964,7 +3628,7 @@
             "pr_url": "https://github.com/acme/widgets/pull/42",
             "reconciled": true
           },
-          "event_id": 13,
+          "event_id": 15,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -2972,7 +3636,7 @@
         },
         {
           "detail": {},
-          "event_id": 14,
+          "event_id": 16,
           "from_state": "VERIFIED",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -2985,7 +3649,7 @@
             "pr_state": "MERGED",
             "reason": "PR head commit is <commit-1>, expected <commit-2>; refusing due to drift"
           },
-          "event_id": 15,
+          "event_id": 17,
           "from_state": "PR_OPENED",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -3024,8 +3688,30 @@
     {
       "attempts": [
         {
-          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "artifact_dir": "<home>/runs/<run-1>/attempts/design-1",
           "attempt_id": 1,
+          "cost_usd": 0.25,
+          "driver": "claude",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": null,
+          "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "rules_sha256": "<checksum>",
+          "started_at": "<time>",
+          "status": "done",
+          "step": "design",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
+          "attempt_id": 2,
           "cost_usd": 0.25,
           "driver": "claude",
           "duration_s": "<number>",
@@ -3047,7 +3733,7 @@
         },
         {
           "artifact_dir": "<home>/runs/<run-1>/attempts/verifier-1",
-          "attempt_id": 2,
+          "attempt_id": 3,
           "cost_usd": null,
           "driver": "agy",
           "duration_s": "<number>",
@@ -3087,8 +3773,34 @@
           "to_state": "EXECUTING"
         },
         {
-          "detail": {"denials":[],"status":"done"},
+          "detail": {
+            "design": {
+              "data": "No new types, tables or messages.",
+              "files": [{"change":"add","path":"src/design.txt","why":"Add the planned behavior."}],
+              "risks": "none",
+              "tests": [{"path":"tests/design.test.txt","proves":"Checks the planned behavior."}]
+            },
+            "gate": "design",
+            "passed": true,
+            "summary": "The design plans 1 file and names 1 test."
+          },
           "event_id": 3,
+          "from_state": null,
+          "head_sha": "<commit-1>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"step":"build"},
+          "event_id": 4,
+          "from_state": "EXECUTING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 5,
           "from_state": "EXECUTING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -3096,7 +3808,7 @@
         },
         {
           "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
-          "event_id": 4,
+          "event_id": 6,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -3104,7 +3816,7 @@
         },
         {
           "detail": {},
-          "event_id": 5,
+          "event_id": 7,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -3120,7 +3832,7 @@
               "- `widget lint`: exit 0 in <seconds>"
             ]
           },
-          "event_id": 6,
+          "event_id": 8,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -3128,7 +3840,7 @@
         },
         {
           "detail": {},
-          "event_id": 7,
+          "event_id": 9,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -3145,7 +3857,7 @@
             "unchecked": [],
             "verdict": "PASS"
           },
-          "event_id": 8,
+          "event_id": 10,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "gate_result",
@@ -3153,7 +3865,7 @@
         },
         {
           "detail": {"verdict":"PASS"},
-          "event_id": 9,
+          "event_id": 11,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -3161,7 +3873,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 10,
+          "event_id": 12,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -3169,7 +3881,7 @@
         },
         {
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 11,
+          "event_id": 13,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -3177,7 +3889,7 @@
         },
         {
           "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-1:8>"},
-          "event_id": 12,
+          "event_id": 14,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_intent",
@@ -3190,7 +3902,7 @@
             "pr_url": "https://github.com/acme/widgets/pull/42",
             "reconciled": true
           },
-          "event_id": 13,
+          "event_id": 15,
           "from_state": null,
           "head_sha": "<commit-2>",
           "kind": "safe_output_done",
@@ -3198,7 +3910,7 @@
         },
         {
           "detail": {},
-          "event_id": 14,
+          "event_id": 16,
           "from_state": "VERIFIED",
           "head_sha": "<commit-2>",
           "kind": "transition",
@@ -3251,8 +3963,9 @@
         "head_sha    <commit-2>",
         "fix rounds  0",
         "attempts",
-        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
-        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "   1 builder (design) claude-opus-5-6 high done at None",
+        "   2 builder (build) claude-opus-5-6 high done at <commit-2>",
+        "   3 verifier gemini-4-neon high done PASS at <commit-2>",
         "  rules: hStack <version> (<checksum>)",
         "pr draft    Greet the whole world",
         "next        hstack publish <run-1> --sha <commit-2>"
@@ -3276,8 +3989,9 @@
         "blocker     PR #42 was closed without merging",
         "pr          https://github.com/acme/widgets/pull/42",
         "attempts",
-        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
-        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "   1 builder (design) claude-opus-5-6 high done at None",
+        "   2 builder (build) claude-opus-5-6 high done at <commit-2>",
+        "   3 verifier gemini-4-neon high done PASS at <commit-2>",
         "  rules: hStack <version> (<checksum>)",
         "next        this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md"
       ]
@@ -3298,8 +4012,9 @@
         "fix rounds  0",
         "pr          https://github.com/acme/widgets/pull/42",
         "attempts",
-        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
-        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "   1 builder (design) claude-opus-5-6 high done at None",
+        "   2 builder (build) claude-opus-5-6 high done at <commit-2>",
+        "   3 verifier gemini-4-neon high done PASS at <commit-2>",
         "  rules: hStack <version> (<checksum>)"
       ]
     },
@@ -3320,8 +4035,9 @@
         "blocker     PR head commit is <commit-1>, expected <commit-2>; refusing due to drift",
         "pr          https://github.com/acme/widgets/pull/42",
         "attempts",
-        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
-        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "   1 builder (design) claude-opus-5-6 high done at None",
+        "   2 builder (build) claude-opus-5-6 high done at <commit-2>",
+        "   3 verifier gemini-4-neon high done PASS at <commit-2>",
         "  rules: hStack <version> (<checksum>)",
         "next        this run is final. The PR head no longer matches head_sha,...#fda128e0b59461db"
       ]
@@ -3342,8 +4058,9 @@
         "fix rounds  0",
         "pr          https://github.com/acme/widgets/pull/42",
         "attempts",
-        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
-        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "   1 builder (design) claude-opus-5-6 high done at None",
+        "   2 builder (build) claude-opus-5-6 high done at <commit-2>",
+        "   3 verifier gemini-4-neon high done PASS at <commit-2>",
         "  rules: hStack <version> (<checksum>)",
         "next        hstack merge <run-5> --sha <commit-2>"
       ]
@@ -3365,8 +4082,9 @@
         "blocker     PR #42 was closed without merging",
         "pr          https://github.com/acme/widgets/pull/42",
         "attempts",
-        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
-        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "   1 builder (design) claude-opus-5-6 high done at None",
+        "   2 builder (build) claude-opus-5-6 high done at <commit-2>",
+        "   3 verifier gemini-4-neon high done PASS at <commit-2>",
         "  rules: hStack <version> (<checksum>)",
         "next        this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md"
       ]
@@ -3387,8 +4105,9 @@
         "fix rounds  0",
         "pr          https://github.com/acme/widgets/pull/42",
         "attempts",
-        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
-        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "   1 builder (design) claude-opus-5-6 high done at None",
+        "   2 builder (build) claude-opus-5-6 high done at <commit-2>",
+        "   3 verifier gemini-4-neon high done PASS at <commit-2>",
         "  rules: hStack <version> (<checksum>)"
       ]
     },
@@ -3409,8 +4128,9 @@
         "blocker     PR head commit is <commit-1>, expected <commit-2>; refusing due to drift",
         "pr          https://github.com/acme/widgets/pull/42",
         "attempts",
-        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
-        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "   1 builder (design) claude-opus-5-6 high done at None",
+        "   2 builder (build) claude-opus-5-6 high done at <commit-2>",
+        "   3 verifier gemini-4-neon high done PASS at <commit-2>",
         "  rules: hStack <version> (<checksum>)",
         "next        this run is final. The PR head no longer matches head_sha,...#fda128e0b59461db"
       ]
@@ -3431,8 +4151,9 @@
         "fix rounds  0",
         "pr          https://github.com/acme/widgets/pull/42",
         "attempts",
-        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
-        "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "   1 builder (design) claude-opus-5-6 high done at None",
+        "   2 builder (build) claude-opus-5-6 high done at <commit-2>",
+        "   3 verifier gemini-4-neon high done PASS at <commit-2>",
         "  rules: hStack <version> (<checksum>)",
         "next        hstack merge <run-9> --sha <commit-2>"
       ]
