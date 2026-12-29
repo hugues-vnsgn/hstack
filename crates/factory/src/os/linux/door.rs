@@ -549,14 +549,48 @@ fn parse(head: &[u8], rest: Vec<u8>) -> Result<Request, Refusal> {
     }
 }
 
+/// The IPv4 addresses to which a translator or a tunnel could take the packets for an IPv6 address.
+/// Each form is one that an RFC writes down. A network can also use a prefix of its own for that,
+/// which nobody can tell from outside.
+fn carried(address: Ipv6Addr) -> Vec<Ipv4Addr> {
+    let octets = address.octets();
+    let at = |places: [usize; 4]| Ipv4Addr::from(places.map(|place| octets[place]));
+    let last = at([12, 13, 14, 15]);
+    let mut found = match address.segments() {
+        // NAT64 (RFC 6052) and SIIT (RFC 2765).
+        [0x64, 0xff9b, 0, 0, 0, 0, ..] | [0, 0, 0, 0, 0xffff, 0, ..] => vec![last],
+        // NAT64 of a local network (RFC 8215). RFC 6052 has four places for the address there, and
+        // nothing tells which one the network uses. Zeros say that it is another one.
+        [0x64, 0xff9b, 1, ..] => {
+            let places = [
+                [12, 13, 14, 15],
+                [6, 7, 9, 10],
+                [7, 9, 10, 11],
+                [9, 10, 11, 12],
+            ];
+            let (zeros, read): (Vec<_>, Vec<_>) =
+                places.map(at).iter().partition(|v4| v4.is_unspecified());
+            if read.is_empty() { zeros } else { read }
+        }
+        // 6to4 (RFC 3056).
+        [0x2002, ..] => vec![at([2, 3, 4, 5])],
+        // Teredo (RFC 4380): the server, and the client with each bit reversed.
+        [0x2001, 0, ..] => vec![at([4, 5, 6, 7]), !last],
+        _ => Vec::new(),
+    };
+    // ISATAP (RFC 5214) puts it behind any prefix.
+    if let [_, _, _, _, 0 | 0x200, 0x5efe, ..] = address.segments() {
+        found.push(last);
+    }
+    found
+}
+
 /// Why the door never opens to an address.
 fn forbidden(address: IpAddr) -> Option<String> {
     if let IpAddr::V6(v6) = address
-        && let [0x64, 0xff9b, 0, 0, 0, 0, ..] = v6.segments()
+        && let Some(reason) = carried(v6).into_iter().find_map(|v4| forbidden(v4.into()))
     {
-        // A network without IPv4 writes the IPv4 address of a computer like this.
-        let [.., a, b, c, d] = v6.octets();
-        return forbidden(Ipv4Addr::new(a, b, c, d).into());
+        return Some(reason);
     }
     let kind = match address {
         _ if address.is_loopback() => "a loopback address",

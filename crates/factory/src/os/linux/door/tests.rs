@@ -276,6 +276,22 @@ fn the_door_never_opens_to_this_computer() {
         ("localhost", "loopback"),
         ("[::1]", "loopback"),
         ("[64:ff9b::7f00:1]", "loopback"),
+        // NAT64 of a local network, in each place where RFC 6052 lets the IPv4 address stand.
+        ("[64:ff9b:1::]", "no address"),
+        ("[64:ff9b:1::127.0.0.1]", "loopback"),
+        ("[64:ff9b:1:fffe::a9fe:a9fe]", "link-local"),
+        ("[64:ff9b:1:a9fe:a9:fe00::]", "link-local"),
+        ("[64:ff9b:1:a9:fe:a9fe::]", "link-local"),
+        ("[64:ff9b:1:0:a9:fea9:fe00:0]", "link-local"),
+        // SIIT, 6to4, both addresses of Teredo, and ISATAP.
+        ("[::ffff:0:127.0.0.1]", "loopback"),
+        ("[2002:7f00:1::]", "loopback"),
+        ("[2002:a9fe:a9fe::1]", "link-local"),
+        ("[2001:0:a9fe:a9fe::3cff:8ef8]", "link-local"),
+        ("[2001:0:cb00:7107::80ff:fffe]", "loopback"),
+        ("[2001:db8::5efe:127.0.0.1]", "loopback"),
+        ("[2001:db8::200:5efe:169.254.169.254]", "link-local"),
+        ("[2002:cb00:7107::5efe:127.0.0.1]", "loopback"),
         ("0.0.0.0", "no address"),
         ("[::]", "no address"),
         ("169.254.169.254", "link-local"),
@@ -312,10 +328,24 @@ fn the_door_never_opens_to_this_computer() {
         "192.168.77.8",
         "[64:ff9b::cb00:7107]",
         "[fd00::8]",
+        "[64:ff9b:1::cb00:7107]",
+        "[64:ff9b:1:cb00:71:700::]",
+        "[2002:cb00:7107::1]",
+        "[2001:db8::5efe:cb00:7107]",
     ] {
         assert_eq!(rig.ask_for(&format!("{host}:443")), 200, "{host}");
     }
-    let open = [FAR, FAR_6, "192.168.77.8", "64:ff9b::cb00:7107", "fd00::8"];
+    let open = [
+        FAR,
+        FAR_6,
+        "192.168.77.8",
+        "64:ff9b::cb00:7107",
+        "fd00::8",
+        "64:ff9b:1::cb00:7107",
+        "64:ff9b:1:cb00:71:700::",
+        "2002:cb00:7107::1",
+        "2001:db8::5efe:cb00:7107",
+    ];
     assert_eq!(rig.reached(), open);
 }
 
