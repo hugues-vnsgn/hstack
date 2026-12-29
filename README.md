@@ -25,35 +25,35 @@ Claude Code, Google Antigravity, Orca and omp have full support. The skills of e
 
 #### Claude Code
 
-Add the pinned marketplace, then install the plugin. Observed on 2026-12-29: the host installed `hstack` 0.11.0 with 67 skills.
+Add the pinned marketplace, then install the plugin. Observed on 2026-12-29: the host installed `hstack` 0.12.0 with 68 skills.
 
 ```sh
 claude plugin marketplace add hugues-vnsgn/hstack#v0.12.0
 claude plugin install hstack@hstack
 ```
 
-If an `hstack` marketplace is already configured, run `claude plugin marketplace remove hstack` first. The remove also uninstalls the plugin, so run both commands above after it. Then restart Claude Code and start a new session. Observed on 2026-12-29 from 0.10.0 to 0.11.0. A new session that runs an installed skill was observed with 0.10.0. On 2026-12-29, a new Claude Code session ran a skill of an installed 0.11.0.
+If an `hstack` marketplace is already configured, run `claude plugin marketplace remove hstack` first. The remove also uninstalls the plugin, so run both commands above after it. Then restart Claude Code and start a new session. Observed on 2026-12-29 from 0.11.1 to 0.12.0. A new session then ran a skill of the installed 0.12.0.
 
 #### Codex
 
-Add the pinned marketplace, then add the plugin. Observed on 2026-12-29: Codex cached `hstack` 0.11.0 with 67 skills. A Codex session that uses a skill of 0.10.0 or newer is unobserved.
+Add the pinned marketplace, then add the plugin. Observed on 2026-12-29: Codex cached `hstack` 0.12.0 with 68 skills. A Codex session that uses a skill of 0.10.0 or newer is unobserved.
 
 ```sh
 codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.12.0
 codex plugin add hstack@hstack
 ```
 
-Keep the `--ref`. A Codex marketplace entry without a ref follows `main`. If an `hstack` entry exists, run `codex plugin marketplace remove hstack` first, then both commands above. Observed on 2026-12-29 from 0.10.0 to 0.11.0.
+Keep the `--ref`. A Codex marketplace entry without a ref follows `main`. If an `hstack` entry exists, run `codex plugin marketplace remove hstack` first, then both commands above. Observed on 2026-12-29 from 0.11.1 to 0.12.0.
 
 #### Google Antigravity
 
-Install the release from GitHub. Observed on 2026-12-28 with `v0.10.0`, and a new session that ran a 0.10.0 skill. On 2026-12-29, a new Antigravity session ran a skill of an installed 0.11.0.
+Install the release from GitHub. Observed on 2026-12-29 with `v0.12.0`, over an installed 0.11.1. A new session then ran a skill of the installed 0.12.0.
 
 ```sh
 agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.12.0/plugin
 ```
 
-The install replaces an installed copy in place, so you do not need to uninstall it first. After the install, `agy plugin list` must show `hstack` at 0.12.0 with `Source: antigravity`. Observed on 2026-12-28 for the update from 0.9.0 to 0.10.0. To install from a checkout instead, follow [the plugin README](plugin/README.md#install).
+The install replaces an installed copy in place, so you do not need to uninstall it first. After the install, `agy plugin list` must show `hstack` at 0.12.0 with `Source: antigravity`. Observed on 2026-12-29 for the update from 0.11.1 to 0.12.0. To install from a checkout instead, follow [the plugin README](plugin/README.md#install).
 
 #### Cursor
 
@@ -61,7 +61,7 @@ Cursor loads hStack from the Claude Code install. Install the skills for Claude 
 
 #### omp
 
-omp (Oh My Pi) needs hStack 0.10.0 or newer. It cannot pin a marketplace to a release tag, so clone the tag and add the clone. Observed on 2026-12-29 with `v0.11.0` and omp 19.8.15. A new session that ran an installed skill was observed with 0.10.0. A playbook run with an installed copy is unobserved.
+omp (Oh My Pi) needs hStack 0.10.0 or newer. It cannot pin a marketplace to a release tag, so clone the tag and add the clone. Observed on 2026-12-29 with `v0.12.0` and omp 19.8.16. A new session read and used a skill of the installed 0.12.0. A playbook run with an installed copy is unobserved.
 
 ```sh
 git clone --depth 1 --branch v0.12.0 https://github.com/hugues-vnsgn/hstack.git "/absolute/path/to/clone"
@@ -77,7 +77,7 @@ omp plugin marketplace remove hstack
 omp plugin marketplace add "/absolute/path/to/new-clone" && omp plugin install hstack@hstack --force
 ```
 
-Keep the `&&` here too. Without `--force`, `omp plugin install hstack@hstack` fails with `already installed` after the remove and the new clone. Observed on 2026-12-29 with omp 19.8.15: `--force` updated the installed copy from 0.10.0 to 0.11.0.
+Keep the `&&` here too. Without `--force`, `omp plugin install hstack@hstack` fails with `already installed` after the remove and the new clone. Observed on 2026-12-29 with omp 19.8.16: `--force` updated the installed copy from 0.11.1 to 0.12.0.
 
 Then type `/skill:hugues-mode` and the task. Workers run through the `claude` CLI and `agy`, so install and log in to at least one of them. Without either, workers run on your omp session's model, and hStack holds the final review until a Claude or Gemini model can do it.
 
@@ -115,7 +115,7 @@ curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.12.0/SHA25
 
 Do not download the program with a browser. It has no Apple developer signature and is not notarized, so macOS may block a copy that a browser saved. macOS does not mark files from `gh` or `curl` that way.
 
-To update, run the same commands with the new version. Observed on 2026-12-29 on macOS 27.2 with `v0.11.0`: the download with `gh` and with `curl`, the check, the unpacking, the start, and the update from 0.3.1.
+To update, run the same commands with the new version. Observed on 2026-12-29 on macOS 27.2 with `v0.12.0`: the download with `gh` and with `curl`, the check, the unpacking, the start, and the update from 0.11.1. The update from 0.3.1 was observed with `v0.11.0`.
 
 To build the program yourself, follow [Build from source](docs/FACTORY.md#build-from-source).
 
