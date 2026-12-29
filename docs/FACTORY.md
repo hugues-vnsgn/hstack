@@ -2,7 +2,7 @@
 
 The hStack AI Software Factory is a Rust program, `hstack`, that turns a Markdown work item spec into a verified, human-approved pull request and squash merge. Its source is in `crates/factory/`. The hStack skills ship from `plugin/` in the same repository and in the same release. [Get hStack](../README.md#get-hstack) installs both.
 
-Up to 0.3.1 the factory was a Python program. The Rust program has the same commands and flags, and reads the same home folder, repo configs and ledger. [Allowed differences](../tests/parity/differences.md) lists the 30 places where it does something else.
+Up to 0.3.1 the factory was a Python program. The Rust program has the same commands and flags, and reads the same home folder, repo configs and ledger. [Allowed differences](../tests/parity/differences.md) lists the 31 places where it does something else.
 
 **Which program was observed.** This guide marks what somebody saw happen with **Observed**. Unless such a note names 0.11.0 or 0.11.1, it is about the Python program, 0.3.1 or older. With the Rust program:
 
@@ -28,7 +28,7 @@ Download the program as [Install the factory](../README.md#install-the-factory) 
 
 The Python program and the new one have the same name, and `uv` puts its copy in `~/.local/bin` too. So remove the old one first. If you remove it later, `uv` deletes the new program.
 
-1. Let active runs finish or stop. `hstack status --watch` shows them. A run that waits in `VERIFIED` or `PR_OPENED` can stay.
+1. Finish every run that `hstack status --watch` shows, or end it with `hstack close`. Only a run that waits in `VERIFIED` or `PR_OPENED` can stay. With any other open run, the new program refuses to upgrade the ledger.
 2. Close every `hstack status --watch`, and every chat that uses `hstack mcp`.
 3. Remove the Python program:
 
@@ -39,9 +39,9 @@ The Python program and the new one have the same name, and `uv` puts its copy in
 4. [Install the new program](../README.md#install-the-factory).
 5. Run `hstack --version`, `hstack doctor` and `hstack status`. The last one must list the same runs as before.
 
-Everything in `~/.hstack` stays as it is. The ledger keeps version 4, and the repo configs, specs and holdout sets need no change. If your ledger comes from 0.2.0 or older, `hstack status` upgrades it, as [Way back after an upgrade](#isolation-and-safety-properties) says.
+The repo configs, specs and holdout sets in `~/.hstack` need no change. `hstack status` upgrades the ledger to version 5 and keeps a copy of the old one, as [Way back after an upgrade](#isolation-and-safety-properties) says.
 
-**To go back to 0.3.1,** do steps 1 and 2 again. Then remove the new program and install the old one. It reads what the new one wrote.
+**To go back to 0.3.1,** do steps 1 and 2 again. Then remove the new program and install the old one. It refuses a version 5 ledger, so put the copy of the old ledger back too, as [Way back after an upgrade](#isolation-and-safety-properties) says.
 
 ```bash
 rm ~/.local/bin/hstack
@@ -49,7 +49,7 @@ uv tool install "git+https://github.com/hugues-vnsgn/hstack@factory-v0.3.1"
 ```
 
 - **Do not try a program on a copy of a home with a live run.** The copy names the same processes. In a test, `hstack close` in a copy stopped the worker of the original.
-- **Observed.** On 2026-12-28 on macOS, in a scratch folder: removing 0.3.1, unpacking the new program, and going back to 0.3.1 from a source folder. On copies of real ledgers, the new program and 0.3.1 gave the same answers to 920 commands on 60 runs.
+- **Observed.** On 2026-12-28 on macOS, before the ledger had version 5, in a scratch folder: removing 0.3.1, unpacking the new program, and going back to 0.3.1 from a source folder. On copies of real ledgers, the new program and 0.3.1 gave the same answers to 920 commands on 60 runs.
 
 ### Build from source
 
@@ -540,7 +540,8 @@ If a run is in `INTAKE`, `BASELINE_CHECKING`, `EXECUTING`, `DIFF_GATE`, `TIER1_C
 
 ## Isolation and safety properties
 
-- **Control Plane SQLite ledger.** `~/.hstack/ledger.db` uses three `STRICT` tables (`runs`, `attempts`, `events`), `WAL` mode, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `user_version = 4` (`SCHEMA_VERSION = 4`), atomic file creation with mode `0o600`, and `UNIQUE INDEX idx_one_verdict_per_sha`. Existing version 1, 2 and 3 ledgers migrate atomically to version 4 on open, after validating the old schema and checking foreign keys. Version 4 adds `runs.allow_same_vendor_verifier`, which is 0 for every migrated run. The migration is one-way, and an older `hstack` refuses a version 4 ledger.
+- **Control Plane SQLite ledger.** `~/.hstack/ledger.db` uses three `STRICT` tables (`runs`, `attempts`, `events`), `WAL` mode, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `user_version = 5` (`SCHEMA_VERSION = 5`), atomic file creation with mode `0o600`, and `UNIQUE INDEX idx_one_verdict_per_sha`. Existing version 1 to 4 ledgers migrate atomically to version 5 on open, after validating the old schema and checking foreign keys. Version 5 adds `playbook`, `step` and `step_sha` to `runs`, and `step`, `hstack_version` and `rules_sha256` to `attempts`. They are null for everything that an older `hstack` wrote. The migration is one-way, and an older `hstack` refuses a version 5 ledger.
+- **A run that is not finished stops the upgrade.** That is a run in `INTAKE` to `TIER3_REVIEWING`, in `BLOCKED_BUILDER_QUOTA` or in `BLOCKED_VERIFIER_UNAVAILABLE`. The ledger stays as it is, and the message names each such run and its state. Finish it with `hstack resume` or end it with `hstack close`, both with `hstack` 0.11.1. A run in `VERIFIED` or `PR_OPENED` moves over and can still be published and merged.
 - **Way back after an upgrade.** Before the migration changes anything, it copies the old ledger to `ledger.db.v<old version>-backup` in the same folder, with mode `0o600`. If the copy fails, the upgrade does not start. The command that upgraded prints both versions and the path of the copy once on stderr. An existing copy is never overwritten. If it holds a different state, the new copy gets the next free name, such as `ledger.db.v3-backup-2`. To go back to the older `hstack`:
   1. Stop every `hstack` process, including `hstack mcp` and `hstack status --watch`.
   2. Move `ledger.db` out of the folder, together with `ledger.db-wal` and `ledger.db-shm` if they exist.
