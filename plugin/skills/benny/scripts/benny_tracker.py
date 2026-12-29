@@ -59,6 +59,11 @@ def open_tickets(repo: str) -> list[Ticket]:
     return [Ticket(**issue) for issue in newest(repo, "open", "number,title,body,url")]
 
 
+def opened_after(repo: str, number: int) -> list[str]:
+    """The URLs of the open tickets that are newer than the ticket with this number."""
+    return [issue["url"] for issue in newest(repo, "open", "number,url") if issue["number"] > number]
+
+
 def is_private(repo: str) -> bool:
     return read("repo", "view", repo, "--json", "visibility")["visibility"] in ("PRIVATE", "INTERNAL")
 

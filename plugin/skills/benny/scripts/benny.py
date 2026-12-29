@@ -777,6 +777,7 @@ def triage_thread(options: argparse.Namespace, repo: Path, config: Config, revis
             json.dumps({
                 "reply": verdict.reply, "link": verdict.link, "repo": machine.repo if verdict.would_file else "",
                 "title": verdict.ticket_title, "earlier": earlier,
+                "newest": max((ticket.number for ticket in listed), default=0),
                 "body": benny_tracker.write_body(verdict.finding, tuple(map(plain, answer.evidence)), revision, report,
                                                  place.permalink, key),
             }), int(time.time()), reason=earlier))

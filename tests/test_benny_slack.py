@@ -536,9 +536,12 @@ def test_a_write_that_may_still_land_is_not_sent_again_within_a_minute(
     assert (len(desk.issues()), len(desk.slack.replies())) == (1, 1)
 
 
-@pytest.mark.parametrize(("newer", "code"), [(120, 0), (1_000, 1)])
+@pytest.mark.parametrize(
+    ("newer", "code", "why"),
+    [(120, 2, "opened after the triage"), (1_000, 1, "1000 newer issues")],
+)
 def test_only_a_thousand_newer_issues_hide_whether_the_ticket_was_filed(
-    desk: Desk, newer: int, code: int
+    desk: Desk, newer: int, code: int, why: str
 ) -> None:
     desk.judge()
     desk.tracker(always={"issue create": "fail"})
@@ -548,13 +551,13 @@ def test_only_a_thousand_newer_issues_hide_whether_the_ticket_was_filed(
     desk.edit("intent_at = intent_at - 61")
     done = desk.post()
     assert done.code == code
-    assert ("1000 newer issues" in done.err) == bool(code)
-    assert len(desk.issues()) - newer == len(desk.slack.replies()) == 1 - code
+    assert why in done.err
+    assert (len(desk.issues()), len(desk.slack.replies())) == (newer, 0)
 
 
 def test_a_filed_ticket_below_a_hundred_newer_issues_is_found(desk: Desk) -> None:
     desk.judge()
-    desk.tracker(faults={"issue create": ["fail-after"]}, always={"issue list": "fail"})
+    desk.tracker(faults={"issue create": ["fail-after"], "issue list": ["", "fail"]})
     assert desk.post().code == 1
     [filed] = desk.issues()
     desk.tracker([filed, *(ticket(n, createdAt=filed["createdAt"]) for n in range(2, 151))])
@@ -600,7 +603,7 @@ def test_a_ticket_that_was_filed_after_all_is_for_post_and_not_for_triage(
     desk: Desk, age: int
 ) -> None:
     desk.judge()
-    desk.tracker(faults={"issue create": ["fail-after"], "issue list": ["fail"]})
+    desk.tracker(faults={"issue create": ["fail-after"], "issue list": ["", "fail"]})
     assert desk.post().code == 1
     desk.edit(f"intent_at = intent_at - {age}")
     done = desk.on("triage")
@@ -935,6 +938,18 @@ def test_a_rate_limit_after_an_unclear_reply_does_not_claim_that_nothing_was_pos
     assert len(desk.slack.replies()) == 1
 
 
+def test_a_ticket_opened_after_the_triage_needs_a_new_triage(desk: Desk) -> None:
+    desk.tracker([ticket(4)])
+    desk.judge()
+    desk.tracker([ticket(5), ticket(4)])
+    done = desk.post()
+    assert done.code == 2 and "issues/5 was opened after the triage" in done.err
+    assert not desk.wrote()
+    desk.judge()
+    assert desk.post().code == 0
+    assert len(desk.issues()) == 3
+
+
 def test_a_person_who_quotes_a_marker_stops_nothing(desk: Desk) -> None:
     desk.slack.say("The bot said [benny:other]", user="UOTHER")
     desk.judge()
@@ -1052,8 +1067,8 @@ def test_a_refused_read_after_an_unclear_reply_closes_no_ticket(desk: Desk) -> N
 
 
 def test_a_parent_deleted_after_the_ticket_closes_only_our_ticket(desk: Desk) -> None:
-    desk.judge()
     desk.tracker([ticket(1)])
+    desk.judge()
     desk.slack.faults = {"conversations.replies": ["", "thread_not_found"]}
     done = desk.post()
     assert done.code == 1 and "issues/2 was closed" in done.out

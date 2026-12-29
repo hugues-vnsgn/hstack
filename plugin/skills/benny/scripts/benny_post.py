@@ -125,6 +125,10 @@ class Posting:
             self.check_repo()
             if not (self.allowed.public_ok or benny_tracker.is_private(verdict["repo"])):
                 raise Refused(public(verdict["repo"]))
+            newer = benny_tracker.opened_after(verdict["repo"], verdict["newest"])
+            if newer:
+                raise Refused(f"{newer[0]} was opened after the triage, and it may be about the same problem. "
+                              "Run triage again")
             self.check_thread()
 
         self.write(Write(
