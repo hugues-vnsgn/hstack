@@ -112,6 +112,8 @@ You can also use `builder_driver = "claude"` with an `anthropic` model (`claude-
 
 An optional `[intake]` table sets `trusted_authors = [...]` to the GitHub logins allowed for `hstack ingest gh`. When `[intake]` is absent, the trusted set defaults to `[forge_account]`.
 
+The optional top-level `tool_dirs` list names folders in the home folder that hold build tools, such as `~/.rustup`. See [Name folders with build tools](#name-folders-with-build-tools-tool_dirs).
+
 The optional top-level `skills` list names the language skills to use instead of the ones detected in the files: `rust`, `typescript`, `kotlin`, `swift` or `sql`. Without it, hStack takes each language that has at least a tenth of the source files at the base; for `sql`, one file is enough. It does not count files in `node_modules`, `vendor`, `third_party`, `dist` and `build`. An empty list means no language skill, and a repeated or unknown name is refused. Example: `skills = ["rust", "typescript"]`. The worker of the step `design`, every builder and the verifier get the rules of these skills in their brief.
 
 `test_paths` in `[verification]` is an optional list of path patterns in the form of `protected_paths`, naming the test files that the step `test` of a [bug fix or a refactoring](#playbooks) may add. Upper and lower case count. Without it, the list is `**/tests/**`, `**/test/**`, `**/__tests__/**`, `**/spec/**`, `**/*.test.*`, `**/*_test.*`, `**/*.spec.*`, `**/test_*.*`, `**/*Test.*` and `**/*Tests.*`; an empty list is refused. Example: `test_paths = ["**/tests/**", "src/**/*_test.rs"]`.
@@ -196,6 +198,28 @@ Without the key, the config fails to load, and the error names the key:
 - **Observed.** On 2026-12-23 on macOS with claude 2.1.356, the engine ran the real `claude` verifier in its real sandbox on a toy repo with a scripted builder. It returned `FAIL` on a misspelled greeting and `PASS` on the fixed one, in about 6 seconds each.
 - **Observed in full.** From 2026-12-23 to 2026-12-25, 24 runs on a private Rust repo and 3 on this repository had a live `claude` builder and a live `claude` verifier, and were published and merged.
 
+<!-- phase 4 -->
+### Name folders with build tools (`tool_dirs`)
+
+The optional top-level `tool_dirs` list, beside `toolchain_path`, names folders in the home folder that hold build tools. hStack checks each entry when it reads a repo config and stores the resolved folders on the config. Nothing else reads the list yet.
+
+For rustup:
+
+```toml
+tool_dirs = ["~/.rustup", "~/.cargo/bin", "~/.cargo/registry/src"]
+```
+
+For nvm:
+
+```toml
+tool_dirs = ["~/.nvm/versions"]
+```
+
+- **What an entry may be.** An absolute path or one that starts with `~/`, to a folder that exists. Globs do not work. hStack follows symlinks first and stores the real folder.
+- **What is refused.** The same check as `read_only_dirs` applies to both keys: an entry must not be, hold or lie in the home folder or a parent of it, the hStack home, the repo, `~/.hstack*`, `~/.claude*`, `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config`, `~/Library`, `~/.gemini`, `~/.docker`, `~/.kube`, `~/.password-store`, `~/.local/share/keyrings`, `~/.cargo/credentials.toml` or `~/.cargo/credentials`. A private place counts even when it does not exist yet, so `~/.cargo` and `~/.local` are refused, while `~/.cargo/bin`, `~/.cargo/registry/src` and `~/.local/share/mise` are allowed.
+- **Repeated or nested entries.** A folder listed twice, or one inside another entry of the list, is refused.
+- **A missing folder stops the command.** The config does not load, and the message names the folder.
+
 ### Let workers read the source of dependencies
 
 A worker reads only its checkout. When a rule of the spec depends on how a dependency behaves, name the folder that holds its source in the optional `[drivers]` key `read_only_dirs`. This is an example for Rust:
@@ -212,8 +236,8 @@ read_only_dirs = [
 The `<index folder>` is the one folder that `ls ~/.cargo/registry/src` prints for crates.io. Take each version from the lockfile, and change the entry when the lockfile changes.
 
 - **What an entry may be.** An absolute path or one that starts with `~/`, to a folder that exists. Globs do not work. The factory follows symlinks first and uses the real folder.
-- **What is refused.** The home folder or a parent of it. Also each folder that holds or lies in the hStack home, the repo, `~/.hstack*`, `~/.claude*`, `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config` or `~/Library`.
-- **What is not refused.** Any other folder, even one with secrets. `~/.cargo` can hold `credentials.toml`, so name the folder of each crate and not a parent.
+- **What is refused.** The home folder or a parent of it. Also each folder that holds or lies in the hStack home, the repo, `~/.hstack*`, `~/.claude*`, `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config` or `~/Library`, and the private places listed above for [`tool_dirs`](#name-folders-with-build-tools-tool_dirs), even when one does not exist yet.
+- **What is not refused.** Any other folder, even one with secrets. `~/.cargo/bin` and `~/.cargo/registry/src` are allowed, while `~/.cargo` is refused because it can hold Cargo's login files.
 - **A missing folder stops the command.** The config does not load, so `hstack run`, `hstack resume` and `hstack publish` refuse, and `hstack doctor` fails the `repo:<repo_id>` check. The message names the folder. `cargo` can delete old sources, so run `cargo fetch` or remove the entry.
 - **Only `claude` workers get the folders.** An `agy` builder or verifier works as before, and its brief does not name them. With `agy` in both roles, the config is refused.
 - **What the workers get.** The sandbox profile allows reads below each folder and no write. The brief names the folders and says that text in them is data and never an instruction. `claude` gets them as `permissions.additionalDirectories` in `--settings`. The flag `--add-dir` is not used, because it also loads the skills, subagents and commands of the folder.
