@@ -137,6 +137,8 @@ class Posting:
         earlier = json.loads(self.report.verdict)["earlier"]
 
         def look() -> dict | None:
+            if self.report.certain:  # The own reply never arrived, so a verdict there is another run's.
+                return None
             ts = self.slack.verdict_in(self.slack.thread(self.place))
             return {"reply_ts": ts, "reason": earlier} if ts else None
 
@@ -194,7 +196,8 @@ class Posting:
             changes = benny_slack.patiently(attempt)
         except SlackRefused as error:
             if error.code == RATE_LIMIT:
-                raise Unfinished(f"{error}. Nothing was posted. Run post again later") from None
+                state = "Nothing was posted" if self.report.certain else f"{write.name} may be there already"
+                raise Unfinished(f"{error}. {state}. Run post again later") from None
             raise
         self.report = self.store.move(self.report, write.done, certain=1, **changes)
 

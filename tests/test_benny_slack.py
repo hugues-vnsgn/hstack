@@ -904,6 +904,37 @@ def test_a_ticket_is_closed_when_another_run_answers_the_thread_first(desk: Desk
     assert not desk.slack.posts()
 
 
+def test_the_reply_of_another_run_is_not_taken_for_one_that_never_arrived(desk: Desk) -> None:
+    desk.judge()
+    desk.slack.always = {"chat.postMessage": "429"}
+    assert "Nothing was posted" in desk.post().err
+    assert desk.status().startswith("reply_intended")
+    desk.slack.always = {}
+    desk.slack.say("Known.\n\n[benny:bug]", **BOT)
+    sent = len(desk.slack.posts())
+    done = desk.post()
+    assert done.code == 1 and "already has a verdict" in done.out
+    assert desk.status().startswith("undone")
+    assert [issue["state"] for issue in desk.issues()] == ["CLOSED"]
+    assert len(desk.slack.posts()) == sent
+
+
+def test_a_rate_limit_after_an_unclear_reply_does_not_claim_that_nothing_was_posted(
+    desk: Desk,
+) -> None:
+    desk.judge()
+    desk.slack.retry_after = "3600"
+    desk.slack.faults = {
+        "chat.postMessage": ["500-after"],
+        "conversations.replies": ["", "", "429"],
+    }
+    done = desk.post()
+    assert done.code == 1 and "The reply may be there already" in done.err
+    assert "Nothing was posted" not in done.err
+    assert desk.post().code == 0
+    assert len(desk.slack.replies()) == 1
+
+
 def test_a_person_who_quotes_a_marker_stops_nothing(desk: Desk) -> None:
     desk.slack.say("The bot said [benny:other]", user="UOTHER")
     desk.judge()
