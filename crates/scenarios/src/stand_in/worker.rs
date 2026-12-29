@@ -35,6 +35,53 @@ pub fn added_by_the_system(name: &str) -> bool {
             ))
 }
 
+/// Checks that the cage gives a worker all six proxy variables in the right form. Once is enough.
+fn check_linux_proxies() {
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let vars: BTreeMap<String, String> = std::env::vars().collect();
+        let get = |name: &str| {
+            vars.get(name)
+                .unwrap_or_else(|| panic!("the worker has no {name}"))
+        };
+        let upper = get("HTTP_PROXY");
+        assert_eq!(
+            get("http_proxy"),
+            upper,
+            "http_proxy does not match HTTP_PROXY"
+        );
+        let https = get("HTTPS_PROXY");
+        assert_eq!(
+            get("https_proxy"),
+            https,
+            "https_proxy does not match HTTPS_PROXY"
+        );
+        for value in [upper, https] {
+            let port = value
+                .strip_prefix("http://127.0.0.1:")
+                .unwrap_or_else(|| panic!("proxy has the wrong form: {value}"));
+            assert!(
+                !port.is_empty() && port.chars().all(|c| c.is_ascii_digit()),
+                "proxy has the wrong form: {value}"
+            );
+        }
+        let no_proxy = get("NO_PROXY");
+        assert_eq!(
+            get("no_proxy"),
+            no_proxy,
+            "no_proxy does not match NO_PROXY"
+        );
+        assert!(
+            no_proxy.split(',').any(|host| host == "localhost")
+                && no_proxy.split(',').any(|host| host == "127.0.0.1"),
+            "NO_PROXY has the wrong form: {no_proxy}"
+        );
+    });
+}
+
 fn env_path(name: &str) -> Result<PathBuf> {
     Ok(PathBuf::from(
         std::env::var_os(name).with_context(|| format!("{name} is not set"))?,

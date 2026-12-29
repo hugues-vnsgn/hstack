@@ -279,6 +279,16 @@ impl World {
     /// Write a file of the scenario's folder and give its whole path.
     pub fn write_file(&self, path: &str, text: &str) -> Result<String> {
         let path = self.root.join(path);
+        #[cfg(unix)]
+        if let Ok(metadata) = fs::symlink_metadata(&path) {
+            use std::os::unix::fs::MetadataExt;
+            if metadata.file_type().is_file() && metadata.nlink() > 1 {
+                bail!(
+                    "write_file would write through a hard link: {}",
+                    path.display()
+                );
+            }
+        }
         put(&path, text)?;
         Ok(path.to_string_lossy().into_owned())
     }
