@@ -13,6 +13,7 @@ except ImportError:
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import signal
 import subprocess
@@ -27,7 +28,7 @@ STATES = ("done", "blocked", "denied", "failed", "timeout")
 EFFORTS = ("low", "medium", "high", "xhigh")
 REQUIRED = ("id", "harness", "brief", "cwd", "model", "effort", "access", "schema_path", "out_dir")
 PATHS = ("brief", "cwd", "schema_path", "out_dir", "plugin_dir")
-FLAGS = ("trim_claude", "skip_quota_check")
+FLAGS = ("trim_claude", "skip_quota_check", "isolated")
 DEFAULTS = {"timeout_s": 600, "max_turns": 20, "max_cost_usd": 1}
 GRACE_S = 30
 DRAIN_S = 2
@@ -39,6 +40,9 @@ CHILD_START_SLACK_S = 2
 EMPTY_MCP = '{"mcpServers":{}}'
 AGY_BRIEF_LIMIT = 128_000 if os.name == "posix" else 24_000
 EDIT_ACCESS = ("edit", "owner-approved")
+# What an isolated CLI needs to start and find its own login. Everything else in the environment may be a secret.
+ISOLATED_ENV = ("HOME", "USER", "LOGNAME", "PATH", "SHELL", "TMPDIR", "LANG", "LC_ALL", "TERM", "CLAUDE_CONFIG_DIR",
+                "USERPROFILE", "USERNAME", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "PATHEXT", "SYSTEMROOT", "COMSPEC")
 PANE_HOLD = "This pane stays open so you can read the run. Press Enter to close it."
 NEW_PROCESS_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200)
 STOP_SIGNALS = tuple(getattr(signal, name) for name in ("SIGTERM", "SIGHUP", "SIGINT") if hasattr(signal, name))
@@ -72,6 +76,7 @@ class Job(TypedDict, total=False):
     plugin_dir: str
     skip_quota_check: bool
     trim_claude: bool
+    isolated: bool
 
 
 class Result(TypedDict, total=False):
@@ -121,6 +126,28 @@ CLAUDE_ACCESS = {
     "owner-approved": (["--permission-mode", "bypassPermissions"], []),
 }
 
+# agy reads outside cwd and runs commands in plan mode unless its settings say no.
+AGY_ISOLATED = {
+    "allowNonWorkspaceAccess": False,
+    "permissions": {"deny": ["command(*)", "mcp(*)", "read_url(*)", "execute_url(*)", "download_url(*)"]},
+}
+# No setting turns off agy's web search and subagents. An agent's own tool list does, but keeps the MCP resource tools.
+AGY_READER = """\
+---
+name: {name}
+description: Reads the files of one project and answers.
+tools: [read_file, finish]
+model: inherit
+mainAgent: true
+subagent: false
+---
+
+Do the task in the message. You can only read files of the project.
+"""
+# Every other step of an isolated job fails it after the run.
+AGY_QUIET_STEPS = {("tool", "read_file"), ("user_input", None), ("system_message", None), ("agent_response", None),
+                   ("finish", None), ("finish", "finish")}
+
 AGY_ACCESS = {
     "read": ["--mode", "plan"],
     "edit": ["--mode", "accept-edits"],
@@ -151,6 +178,8 @@ def claude_command(job: Job, prompt: str, schema_text: str) -> tuple:
     tools = tools + job["allow"]
     if tools:
         cmd += ["--allowedTools", ",".join(tools)]
+    if job.get("isolated"):
+        cmd += ["--restricted", "--tools", ",".join(tools), "--max-budget-usd", str(job["max_cost_usd"])]
     if job.get("trim_claude", True):
         cmd += ["--setting-sources", "project", "--strict-mcp-config", "--mcp-config", EMPTY_MCP]
     if job.get("plugin_dir"):
@@ -190,9 +219,28 @@ def agy_command(job: Job, prompt: str, schema_text: str) -> tuple:
     cmd = [shutil.which("agy") or "agy", "-p", prompt, "--model", agy_model(job),
            "--output-format", "stream-json", "--json-schema", job["schema_path"],
            "--print-timeout", f"{job['timeout_s']}s", *AGY_ACCESS[job["access"]]]
-    if job["allow"]:
+    if job.get("isolated"):
+        folder = Path(job["out_dir"]) / f"{job['id']}.agent"
+        # A name that the project cannot know, or its own agent of that name could replace this one.
+        name = f"hstack-reader-{secrets.token_hex(4)}"
+        agent = folder / ".agents" / "agents" / f"{name}.md"
+        agent.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(agent, AGY_READER.format(name=name))
+        cmd += ["--no-server", "--sandbox", "--settings", json.dumps(AGY_ISOLATED),
+                "--add-dir", str(folder), "--agent", name]
+    elif job["allow"]:
         cmd += ["--settings", json.dumps({"permissions": {"allow": job["allow"]}})]
     return cmd, None
+
+
+def agy_strayed(job: Job, stdout: str) -> list:
+    """The steps of an isolated job that did more than read files and answer."""
+    try:
+        steps = [event.get("step_update") for event in json_objects(stdout)]
+    except ValueError:
+        return []
+    kinds = {(step.get("step_type"), step.get("tool_name")) for step in steps if isinstance(step, dict)}
+    return sorted(str(tool or kind) for kind, tool in kinds - AGY_QUIET_STEPS)
 
 
 def omp_access(access: str) -> list:
@@ -200,7 +248,33 @@ def omp_access(access: str) -> list:
     return ["--no-tools", "--tools", ",".join(tools), *flags]
 
 
+def omp_closed_paths(cwd: Path) -> list:
+    """Everything beside the way from the root to cwd. omp closes named paths, and has no setting for an open one."""
+    def target(entry: Path) -> Path:
+        try:
+            return entry.resolve()
+        except RuntimeError:  # A link that leads to itself, up to Python 3.12.
+            return entry
+
+    way = [cwd, *cwd.parents]
+    beside = (entry for folder in cwd.parents for entry in folder.iterdir() if entry not in way)
+    # omp follows a closed link, so a link to the way or into cwd would close a part of the project.
+    return sorted(str(entry) for entry in beside
+                  if target(entry) not in way and not target(entry).is_relative_to(cwd))
+
+
+def omp_start(job: Job) -> str:
+    """An empty folder, because omp reads files such as .env in the folder it starts in."""
+    if not job.get("isolated"):
+        return job["cwd"]
+    empty = Path(job["out_dir"]) / f"{job['id']}.start"
+    empty.mkdir(exist_ok=True)
+    return str(empty)
+
+
 def omp_settings(job: Job) -> dict:
+    if job.get("isolated"):
+        return {**OMP_SETTINGS, "fetch": {"enabled": False}, "tools": {"restrictedFolders": omp_closed_paths(Path(job["cwd"]).resolve())}}
     if not job["allow"] or job["access"] == "owner-approved":
         return OMP_SETTINGS
     # The first match wins, so the last rule keeps a project's own .omp/config.yml from allowing more.
@@ -214,7 +288,8 @@ def omp_command(job: Job, prompt: str, schema_text: str) -> tuple:
         tools = [*tools, "bash"]
     settings = Path(job["out_dir"]) / f"{job['id']}.omp.yml"
     write_atomic(settings, json.dumps(omp_settings(job), indent=2) + "\n")
-    return [shutil.which("omp") or "omp", "-p", "--model", job["model"], "--thinking", job["effort"],
+    project = ["--untrusted-project", "--cwd", str(Path(job["cwd"]).resolve())] if job.get("isolated") else []
+    return [shutil.which("omp") or "omp", "-p", "--model", job["model"], "--thinking", job["effort"], *project,
             "--mode", "json", "--output-schema", job["schema_path"],
             "--no-session", "--no-title", "--no-prewalk", "--config", str(settings),
             "--max-time", str(job["timeout_s"]), "--max-cost", str(job["max_cost_usd"]),
@@ -487,6 +562,12 @@ def check_job(job: object) -> Job:
     wrong = [key for key in FLAGS if not isinstance(job.get(key, False), bool)]
     if wrong:
         raise ValueError("job needs true or false in " + ", ".join(wrong))
+    if job.get("isolated"):
+        opens = [name for name, on in (("access " + job["access"], job["access"] != "read"), ("allow", job["allow"]),
+                                       ("plugin_dir", job.get("plugin_dir")),
+                                       ("trim_claude false", not job.get("trim_claude", True))) if on]
+        if opens:
+            raise ValueError("an isolated job only reads, so it takes no " + ", ".join(opens))
     return {**job, **{key: str(Path(job[key]).absolute()) for key in PATHS if job.get(key)}}
 
 
@@ -513,25 +594,26 @@ def quota_group(model: str) -> Optional[str]:
     return next((group for prefix, group in QUOTA_GROUPS if model.startswith(prefix)), None)
 
 
-def child_env() -> dict:
-    return {**os.environ, "HINDSIGHT_DISABLE_HOOKS": "1", "HSTACK_WORKER": "1"}
+def child_env(isolated: bool = False) -> dict:
+    given = {name: os.environ[name] for name in ISOLATED_ENV if name in os.environ} if isolated else os.environ
+    return {**given, "HINDSIGHT_DISABLE_HOOKS": "1", "HSTACK_WORKER": "1"}
 
 
-def read_usage() -> dict:
+def read_usage(isolated: bool = False) -> dict:
     agy = shutil.which("agy") or "agy"
     done = subprocess.run([agy, "usage", "--output-format", "json"], stdin=subprocess.DEVNULL,
                           capture_output=True, encoding="utf-8", errors="replace", timeout=GRACE_S,
-                          env=child_env())
+                          env=child_env(isolated))
     return last_result(done.stdout)
 
 
-def check_quota(model: str, usage: Optional[dict] = None) -> dict:
+def check_quota(model: str, usage: Optional[dict] = None, isolated: bool = False) -> dict:
     group = quota_group(model)
     report = {"model": model, "available": True, "group": group, "buckets": [], "check": "ok", "reason": ""}
     if group is None:
         return {**report, "check": "unknown-model", "reason": f"no agy quota group for {model}"}
     try:
-        usage = read_usage() if usage is None else usage
+        usage = read_usage(isolated) if usage is None else usage
         buckets = next((g["buckets"] for g in usage["command"]["data"]["groups"] if g["name"] == group), None)
         if buckets is None:
             return {**report, "check": "unreadable", "reason": f"agy usage lists no {group} group"}
@@ -969,12 +1051,16 @@ class Harness(NamedTuple):
     has_quota: bool = False
     progress: Optional[type] = None
     outside: Callable = lambda job, stdout: []  # the paths outside cwd that the job changed against its access level
+    start: Callable = lambda job: job["cwd"]    # the folder the CLI is started in
+    strayed: Callable = lambda job, stdout: []  # the tools an isolated job used and should not have had
 
 
 HARNESS: dict = {
     "claude": Harness(claude_command, claude_parse, claude_access),
-    "antigravity": Harness(agy_command, agy_parse, AGY_ACCESS.get, agy_refusal, agy_model, True, AgyProgress),
-    "omp": Harness(omp_command, omp_parse, omp_access, omp_refusal, progress=OmpProgress, outside=omp_outside),
+    "antigravity": Harness(agy_command, agy_parse, AGY_ACCESS.get, agy_refusal, agy_model, True, AgyProgress,
+                           strayed=agy_strayed),
+    "omp": Harness(omp_command, omp_parse, omp_access, omp_refusal, progress=OmpProgress, outside=omp_outside,
+                   start=omp_start),
 }
 
 
@@ -1101,8 +1187,9 @@ def execute(job: Job, cmd: list, flags: list, stdin_text: Optional[str], out_dir
     stdin = subprocess.DEVNULL if stdin_text is None else subprocess.PIPE
     group = {"start_new_session": True} if os.name == "posix" else {"creationflags": NEW_PROCESS_GROUP}
     try:
-        process = subprocess.Popen(cmd, cwd=job["cwd"], stdin=stdin, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, bufsize=0, env=child_env(), **group)
+        process = subprocess.Popen(cmd, cwd=HARNESS[job["harness"]].start(job), stdin=stdin, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, bufsize=0, env=child_env(job.get("isolated", False)),
+                                   **group)
     except OSError as error:
         return {"exit": None, "state": "failed", "reason": f"could not start {cmd[0]}: {error}"}
     record = out_dir / f"{job['id']}.child"
@@ -1126,6 +1213,10 @@ def execute(job: Job, cmd: list, flags: list, stdin_text: Optional[str], out_dir
     if outside:
         # Before every other reason, because git status in the checkout does not show these files.
         result["reason"] = f"edit access changed files outside cwd: {', '.join(outside)}; {result['reason']}"
+        result["state"] = "timeout" if timed_out else "failed"
+    strayed = HARNESS[job["harness"]].strayed(job, stdout) if job.get("isolated") else []
+    if strayed:
+        result["reason"] = f"an isolated job used {', '.join(strayed)}; {result['reason']}"
         result["state"] = "timeout" if timed_out else "failed"
     return result
 
@@ -1154,7 +1245,7 @@ def run_job(job: Job, out: Optional[object] = None) -> Result:
         show(f"[{job['id']}] {harness.model(job)} ({job['access']})", out)
     if harness.has_quota and not refused:
         quota = ({"check": "skipped", "available": True}
-                 if job.get("skip_quota_check") else check_quota(harness.model(job)))
+                 if job.get("skip_quota_check") else check_quota(harness.model(job), isolated=job.get("isolated", False)))
         result["quota_check"] = quota["check"]
         if not quota["available"]:
             refused = {"state": "blocked", "reason": "agy quota: " + quota["reason"]}
@@ -1267,8 +1358,8 @@ def help_text() -> str:
             "seconds."),
         "max_turns": f"Optional, default {DEFAULTS['max_turns']}. Turn limit of a claude job.",
         "max_cost_usd": (
-            f"Optional, default {DEFAULTS['max_cost_usd']}. Dollars that an omp job may spend. omp then sends no new "
-            "request, and the job ends failed."),
+            f"Optional, default {DEFAULTS['max_cost_usd']}. Dollars that an omp job or an isolated claude job may spend. "
+            "The CLI then sends no new request, and the job ends failed."),
         "allow": (
             "Optional, default none. List of allow rules added to the access level, in the harness's own syntax. For "
             "claude, `Bash(git commit *)`: without the * a rule matches only that exact command. claude needs no rule "
@@ -1285,6 +1376,15 @@ def help_text() -> str:
             "loads the project's settings. false keeps the full setup. The runner never passes --bare. An omp job loads "
             "none of the user's MCP servers or skills. By omp's own help it loads no extensions or memory either. "
             "hStack has tried that with a project's extension only."),
+        "isolated": (
+            "Optional, default false. true is for a brief that quotes text from strangers. The CLI starts without your "
+            "environment variables, except names such as HOME and PATH, and gets tools to read files under cwd only. "
+            "agy also reads its own plugins. It needs read access, and takes no allow, plugin_dir or trim_claude false. "
+            "claude and omp load no MCP server. agy still starts yours and can list and read their resources. An agy "
+            "job that did anything but read files and answer ends failed after the run, or timeout past the deadline, and "
+            "the reason names the step. "
+            "omp closes what lies beside cwd when the job starts, but not what appears there later. Each CLI keeps its "
+            "own login."),
     }
     access = {
         "read": access_flags("read"),
@@ -1301,7 +1401,8 @@ def help_text() -> str:
         "failed": (
             "The CLI did not start, exited non-zero even after a done answer, reported an error or gave no usable "
             f"answer. Or an {edits} job answered done with a files_changed path that is missing under cwd or outside "
-            "it, or an omp job with edit access wrote outside cwd. Or a signal stopped the run. Any other error, such "
+            "it, or an omp job with edit access wrote outside cwd, or an isolated agy job did more than read files "
+            "and answer. Or a signal stopped the run. Any other error, such "
             "as a bad job field, also ends here, with the exception's type and message in reason."),
         "timeout": (
             f"The CLI had not exited at the deadline, timeout_s plus {GRACE_S} seconds, so the runner stopped it and "
@@ -1334,6 +1435,8 @@ def help_text() -> str:
             "is the result event."),
         "<id>.stderr.txt": "The CLI's raw stderr.",
         "<id>.omp.yml": "The settings of an omp job, with its allow rules.",
+        "<id>.start": "The empty folder an isolated omp job starts in.",
+        "<id>.agent": "The folder with the agent of an isolated antigravity job.",
     }
     run_exits = {
         "0": "The status file is written, whatever its state.",
