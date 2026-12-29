@@ -166,9 +166,11 @@ def test_a_timeout_still_names_what_an_isolated_job_did(rig: WorkerRig) -> None:
 def test_an_isolated_omp_job_starts_in_an_empty_folder_with_everything_beside_cwd_closed(
     rig: WorkerRig,
 ) -> None:
-    (rig.root / "homes/link").symlink_to(rig.workspace)
+    # omp follows a closed link, so one that leads to the project or into it must stay open.
+    (rig.root / "link").symlink_to(rig.workspace)
     (rig.workspace / "notes.txt").write_text("x", encoding="utf-8")
-    (rig.root / "homes/inside").symlink_to(rig.workspace / "notes.txt")
+    (rig.root / "inside").symlink_to(rig.workspace / "notes.txt")
+    (rig.root / "loop").symlink_to(rig.root / "loop")
     # An out_dir inside the project must not make omp start in the project.
     rig.out_dir = rig.workspace
     rig.run(rig.job("omp", isolated=True), omp_stream(*omp_answer()))
@@ -184,7 +186,7 @@ def test_an_isolated_omp_job_starts_in_an_empty_folder_with_everything_beside_cw
     assert settings["fetch"] == {"enabled": False}
     assert settings["retry"] == {"modelFallback": False}
     closed = {Path(path) for path in settings["tools"]["restrictedFolders"]}
-    for outside in (rig.root / "homes", rig.brief, Path("/etc"), Path("/usr")):
+    for outside in (rig.root / "homes", rig.root / "loop", rig.brief, Path("/etc"), Path("/usr")):
         assert outside in closed
     targets = {path.resolve() for path in closed}
     assert not {rig.workspace, rig.workspace / "notes.txt", *rig.workspace.parents} & targets
