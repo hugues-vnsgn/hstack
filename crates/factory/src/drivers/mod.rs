@@ -180,6 +180,14 @@ pub fn make_verifier_driver(
     })
 }
 
+/// Whether the tool can take a brief of this size.
+pub fn takes_brief(driver: DriverName, brief: &str) -> bool {
+    match driver {
+        DriverName::Claude => true,
+        DriverName::Agy => brief.len() <= agy::BRIEF_LIMIT,
+    }
+}
+
 /// All variables that a worker gets. `first` are the folders before `.local/bin` on its `PATH`.
 ///
 /// `hstack doctor` starts both tools with the same variables, to find what a worker would find.

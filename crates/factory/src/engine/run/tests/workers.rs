@@ -264,6 +264,13 @@ impl Review {
         self
     }
 
+    /// As [`Review::finds`], but the finding names a rule.
+    pub(super) fn finds_break_of(mut self, severity: Severity, rule: &str) -> Self {
+        self = self.finds(severity);
+        self.findings.last_mut().unwrap().rule = Some(rule.to_owned());
+        self
+    }
+
     pub(super) fn could_not_check(mut self, rule: &str, concerns: Concern) -> Self {
         self.unchecked.push(UncheckedRule {
             rule: rule.to_owned(),

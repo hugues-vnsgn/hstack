@@ -4,20 +4,24 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use crate::draft::{DraftInput, unchecked_text};
-use crate::drivers::VerifierRequest;
+use crate::drivers::{VerifierRequest, takes_brief};
 use crate::engine::EngineError;
 use crate::engine::briefs::{VerifierBrief, review_feedback};
 use crate::engine::run::build::Renewal;
 use crate::engine::run::{Work, fields, history};
 use crate::os::fs::{FolderState, FsError};
+use crate::rules::{Rules, languages_of};
 use crate::store::Transition;
 use crate::text::redact::redact_secrets;
 use crate::types::{
-    AttemptRecord, AttemptRole, CommitId, Concern, DriverName, GateName, ReviewKind, RunRecord,
-    RunState, Severity, UncheckedRule, Verdict, VerifierEnd, VerifierFinding, VerifierResult,
+    AttemptRecord, AttemptRole, CommitId, Concern, DriverName, GateName, Playbook, ReviewKind,
+    RunRecord, RunState, Severity, UncheckedRule, Verdict, VerifierEnd, VerifierFinding,
+    VerifierResult,
 };
 
 const REVIEW_FAILED: &str = "Tier 3 review is FAIL";
+
+const RULES_LEFT_OUT: &str = "left out, the brief is too large";
 
 impl Work<'_> {
     /// Lets the verifier judge the head.
@@ -32,7 +36,7 @@ impl Work<'_> {
         if let Some((attempt, verdict)) = judged {
             return self.finish_existing_verdict(&head, attempt, verdict);
         }
-        let result = self.ask_verifier(&head)?;
+        let (result, about_rules) = self.ask_verifier(&head)?;
         let was_refused = result.end == VerifierEnd::LoginRefused;
         let note = match self.renew_login(was_refused)? {
             Renewal::Renewed => return Ok(self.record.clone()),
@@ -53,7 +57,7 @@ impl Work<'_> {
             }
             None => {
                 let reason = reason + &note;
-                self.record_review(&head, &result, &reason)?;
+                self.record_review(&head, &result, &reason, about_rules)?;
                 let status = result.end.status();
                 let reason = format!("verifier {status}: {reason}");
                 self.block(RunState::BlockedVerifierUnavailable, reason)
@@ -61,15 +65,24 @@ impl Work<'_> {
         }
     }
 
+    /// The hStack rules by which the verifier judges.
+    fn review_rules(&self) -> Result<Rules, EngineError> {
+        let files = self.mirror.files(&self.record.base_sha)?;
+        Ok(Rules::for_review(Playbook::Feature, &languages_of(&files)))
+    }
+
     /// Starts a verifier on the head. Its verdict is in the ledger before the attempt ends.
-    fn ask_verifier(&self, head: &CommitId) -> Result<VerifierResult, EngineError> {
+    ///
+    /// The fields beside the result go into the event about it.
+    fn ask_verifier(&self, head: &CommitId) -> Result<(VerifierResult, Value), EngineError> {
         let (drivers, base) = (&self.repo.drivers, &self.record.base_sha);
         let diff = self.mirror.diff(base, head)?;
         let artifact_dir = self.artifact_dir(AttemptRole::Verifier)?;
         let config = drivers.verifier();
         let reads_checkout = config.driver() == DriverName::Claude;
         let read_only_dirs = drivers.read_only_dirs_for(config.driver());
-        let brief = VerifierBrief {
+        let rules = self.review_rules()?;
+        let plain = VerifierBrief {
             spec: self.spec,
             diff: &diff,
             tier1_summary: &self.tier1_summary,
@@ -81,8 +94,22 @@ impl Work<'_> {
             rules: None,
             first_step: None,
         };
-        let (role, brief) = (AttemptRole::Verifier, brief.text());
-        self.attempt(role, Some(head), &artifact_dir, |on_beat, ending| {
+        let with_rules = VerifierBrief {
+            rules: Some(&rules),
+            ..plain
+        };
+        let (mut brief, mut sent) = (with_rules.text(), Some(&rules));
+        let mut about_rules = json!({});
+        if !takes_brief(config.driver(), &brief) {
+            (brief, sent) = (plain.text(), None);
+            // A brief that is too large anyway fails, and its size without the rules is the one to
+            // get under.
+            if takes_brief(config.driver(), &brief) {
+                about_rules = json!({"rules": RULES_LEFT_OUT});
+            }
+        }
+        let role = AttemptRole::Verifier;
+        let result = self.attempt(role, Some(head), &artifact_dir, |on_beat, ending| {
             let folder = self.scratch.temp_folder("hstack-t3-")?;
             let checkout = folder.path().join("checkout");
             let cwd = if reads_checkout {
@@ -106,13 +133,15 @@ impl Work<'_> {
             })?;
             let changed = before.changed_in(&FolderState::of(cwd)?);
             drop(folder);
-            let result = refuse_unsound(result, &changed);
+            let result = refuse_unsound(without_unknown_rules(result, sent), &changed);
             if result.end.verdict().is_some() {
-                self.record_review(head, &result, &redact_secrets(&result.reason))?;
+                let reason = redact_secrets(&result.reason);
+                self.record_review(head, &result, &reason, about_rules.clone())?;
             }
             ending.reviewed(&result);
             Ok(result)
-        })
+        })?;
+        Ok((result, about_rules))
     }
 
     /// Goes on from a verdict that is in the ledger, because hStack was killed right after it.
@@ -177,6 +206,7 @@ impl Work<'_> {
         head: &CommitId,
         result: &VerifierResult,
         reason: &str,
+        more: Value,
     ) -> Result<(), EngineError> {
         let findings: Vec<VerifierFinding> = result
             .findings
@@ -199,7 +229,7 @@ impl Work<'_> {
             })
             .collect();
         let verdict = result.end.verdict();
-        let detail = json!({
+        let mut detail = fields(json!({
             "gate": GateName::Tier3,
             "passed": verdict == Some(Verdict::Pass),
             "status": result.end.status(),
@@ -208,8 +238,9 @@ impl Work<'_> {
             "denials": result.denials,
             "findings": findings,
             "unchecked": unchecked,
-        });
-        self.record_gate(Some(head), self.marked(detail))
+        }));
+        detail.extend(fields(more));
+        self.record_gate(Some(head), self.marked(detail.into()))
     }
 
     /// Marks what comes from a review by the builder's own vendor, because its PASS is advice only.
@@ -220,6 +251,15 @@ impl Work<'_> {
         }
         detail
     }
+}
+
+/// Takes each name away that is not one of the rules in the brief. The finding itself stays.
+fn without_unknown_rules(mut result: VerifierResult, sent: Option<&Rules>) -> VerifierResult {
+    for finding in &mut result.findings {
+        let named = finding.rule.take();
+        finding.rule = named.filter(|name| sent.is_some_and(|rules| rules.has(name)));
+    }
+    result
 }
 
 /// Takes the verdict away if the verifier wrote to its folder, named in `changed`, and if its PASS

@@ -35,7 +35,7 @@ const LOGIN: [&str; 3] = [".gemini", "antigravity-cli", "antigravity-oauth-token
 const LOGIN_LIMIT: usize = 65_536;
 
 /// `agy` gets the brief as an argument, which can hold only so many bytes.
-const BRIEF_LIMIT: usize = 128_000;
+pub(super) const BRIEF_LIMIT: usize = 128_000;
 
 /// How long `agy` may take to tell its quota.
 const QUOTA_LIMIT: Duration = Duration::from_secs(30);
