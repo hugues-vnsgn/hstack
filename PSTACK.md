@@ -47,7 +47,8 @@ Paths on the left start at `automations/benny/`, those on the right at `plugin/s
 | `skills/triage-issue-reports/references/routing.example.md` | `references/routing.example.toml` |
 | `skills/setup-benny/SKILL.md`, `FOR_AGENTS.md` | `references/setup.md` |
 | `templates/configuration.example.yaml` | `references/config.example.toml`, with only the keys that the script reads |
-| `skills/reproduce-and-fix-issues/`, except its feature map | Left out for now |
+| `skills/reproduce-and-fix-issues/SKILL.md` | `references/reproduce.md` |
+| `skills/reproduce-and-fix-issues/references/verify-existing-fix.md` and `control-adapter.md` | The same names in `references/` |
 | `skills/reproduce-and-fix-issues/references/feature-map.example.md` | `plugin/skills/create-verification-skill/`, whose skill keeps a feature map |
 | `templates/*-automation-prompt.md`, `README.md` | Left out, because Cursor starts nothing here |
 
@@ -72,6 +73,6 @@ Paths on the left start at `automations/benny/`, those on the right at `plugin/s
 | Any | The check of the host at the start of `make-bot-ui`, and the last sentence of its description | My way | Only a host with webhook routines can finish the steps. On the others, an agent could build a page whose buttons wake nothing. |
 | Any | In `hugues-mode`, the lines on what goes ahead without asking and what always pauses under Autonomy, and in its `worker.md` the line on when to stop | My way | The [host contract](plugin/adapters/host.md#what-this-page-can-change) lists what the user decides. pstack let team chat and ticket updates go out unasked, and its worker did not stop for an install, credentials, a system setting, a push, a PR, a merge or a release. |
 | Any | In its `worker.md`, the line on when to hold or block | My way | It ruled out a hold for a missing permission, tool or skill, which the [host contract](plugin/adapters/host.md#skip-a-step) asks for. |
-| Any | Cursor automations (`automations/benny/`) | My way | They only work in Cursor, and only prompt text held their safety rules. The `benny` skill does the job on Claude Code, Antigravity and omp: a script starts a model that can only read, and writes the reply itself. So far it is a dry run started by hand, without Slack or tickets. [Where benny's files went](#where-bennys-files-went) maps the files. |
+| Any | Cursor automations (`automations/benny/`) | My way | They only work in Cursor, and only prompt text held their safety rules. The `benny` skill does the job on Claude Code, Antigravity and omp: a script starts a model that can only read, and writes the reply itself. So far the user starts each triage by hand, as a dry run without Slack or tickets, and reproducing a bug writes no fix. [Where benny's files went](#where-bennys-files-went) maps the files. |
 | Any | README, guide, harness pages, manifests and logo | Skip | hStack has its own README, manifests, host pages and help skill. |
 | Any | `worktree-audit.sh` | Skip | The worktree cleanup playbook has hStack's own checks. |

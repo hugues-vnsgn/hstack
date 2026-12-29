@@ -1,6 +1,6 @@
 ---
 name: benny
-description: "Triage a bug report as a dry run: classify it from the project's source, and show the reply and the ticket decision. Nothing is posted or filed. Use /benny with a report, or to set up or check it for a project."
+description: "Triage a bug report as a dry run: classify it from the project's source, and show the reply and the ticket decision. Nothing is posted or filed. Or reproduce a reported bug in the real app and keep the evidence. Use /benny with a report, or to set up or check it for a project."
 disable-model-invocation: true
 ---
 
@@ -11,15 +11,18 @@ The host contract governs how this skill reaches any sibling dependency.
 
 # Benny
 
-Benny classifies one report from a user or a teammate, and shows the reply it would post. `scripts/benny.py` does the work. It starts one model that can only read files, checks the model's answer and writes the reply itself. It works the same with Claude Code, Google Antigravity and omp.
+Benny does two jobs with a report from a user or a teammate. Triage classifies it and shows the reply it would post. Reproduce finds out whether the bug happens in the real app.
 
-Every run is a dry run. `benny.py` posts nothing, files no ticket and leaves the user's files alone.
+`scripts/benny.py` does the triage. It starts one model that can only read files, checks the model's answer and writes the reply itself. It works the same with Claude Code, Google Antigravity and omp.
+
+Every triage is a dry run. `benny.py` posts nothing, files no ticket and leaves the user's files alone.
 
 Match the request to a section:
 
 - The project has no `.hstack/benny/config.toml`, or the user wants to change it: [Set up](#set-up).
 - The user asks whether benny works, or changed the config: [Check](#check).
 - The user gives a report: [Triage a report](#triage-a-report).
+- The user asks to reproduce a report, or to see the bug happen: [Reproduce a bug](#reproduce-a-bug). It needs no config and no triage first.
 
 In the commands below, `<benny>` is the absolute path of `scripts/benny.py` next to this file. Run them from the project's directory. They need Python 3.11 or newer.
 
@@ -91,6 +94,12 @@ The exit code says what happened:
 
 The pane stays open for the user.
 
+## Reproduce a bug
+
+Read [reproduce](references/reproduce.md) in full and follow it in your own session. It drives the real app from a new worktree, so it needs the project's `verify-<app>` skill. It asks the user once before it changes anything.
+
+Never start it on the strength of a triage. Offer it, and wait for the user.
+
 ## How a verdict is made
 
 The model returns a category, a finding, one missing fact, a route and evidence. `benny.py` does the rest:
@@ -104,4 +113,4 @@ The claims come from a short list of English phrases, about what a person did or
 
 ## Not built yet
 
-Benny cannot read or write Slack, search or file tickets, or start by itself when a report arrives. If the user asks for one of these, say so.
+Benny cannot read or write Slack, search or file tickets, write a fix, or start by itself when a report arrives. If the user asks for one of these, say so.
