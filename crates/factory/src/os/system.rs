@@ -90,6 +90,11 @@ pub(super) trait System {
         Err(not_yet("naming a finished file"))
     }
 
+    /// Makes a link with a name that is free.
+    fn make_link(_target: &Path, _link: &Path) -> io::Result<()> {
+        Err(not_yet("making a link"))
+    }
+
     /// Makes sure that the names in a folder survive a power cut.
     fn sync_folder(_path: &Path) -> io::Result<()> {
         Err(not_yet("saving a folder"))
@@ -166,6 +171,9 @@ pub(super) trait Cages {
         }
     }
 
+    /// See [`crate::os::cage::run_if_inside`].
+    fn run_if_inside() {}
+
     /// See [`crate::os::cage::prove`].
     fn prove(_allow: &[SandboxAllow], _toolchain: &Path) -> Result<Vec<Probe>, CageError> {
         Err(CageError::Unsupported(NO_CAGE))
@@ -190,6 +198,11 @@ pub(super) trait Confinement {
 pub(super) trait Child {
     fn pid(&self) -> u32;
 
+    /// The name of the program with this number, if that is a part of the cage and stays one.
+    fn leader(&self) -> Option<&'static str> {
+        None
+    }
+
     /// The way to the program's input. `None` if the command gave none, and after the first call.
     fn take_stdin(&mut self) -> Option<Box<dyn Write + Send>>;
 
@@ -200,6 +213,12 @@ pub(super) trait Child {
     /// Waits at most `limit` for the program to end, and gives its exit code. A signal that ended
     /// it counts as its number below zero.
     fn wait(&mut self, limit: Duration) -> io::Result<Option<i32>>;
+
+    /// Why the cage did not start the program, if it did not. Only asked after
+    /// [`Child::stop_all`].
+    fn why_not_started(&mut self) -> Option<FsError> {
+        None
+    }
 
     /// Ends the program and everything that it started, and waits until none of it is left. Does
     /// nothing if nothing runs. Dropping the value does the same.

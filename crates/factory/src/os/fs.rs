@@ -347,6 +347,9 @@ impl FolderState {
                 entries.insert(below, marks);
             }
         }
+        // Linux takes the time of a change from a clock that stands still for up to 10 ms. A change
+        // that comes now could get the time of the last one, and would then look like no change.
+        thread::sleep(Duration::from_millis(20));
         Ok(Self { entries })
     }
 

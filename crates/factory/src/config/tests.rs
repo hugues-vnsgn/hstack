@@ -10,7 +10,7 @@ use crate::config::{
 };
 use crate::gates::repo_path_matches;
 use crate::os::testing::{another_hstack, make_link, no_text};
-use crate::types::{HstackHome, Language, Playbook, RepoPath, Slug};
+use crate::types::{HstackHome, Language, Playbook, RepoPath, Slug, ToolDir};
 
 fn slug(text: &str) -> Slug {
     text.parse().expect("a slug")
@@ -372,9 +372,28 @@ fn tool_dirs_is_optional_and_keeps_resolved_folders() {
     make_link(&real, &link);
     let config = load_config(&root, &format!("tool_dirs = [{}]", quoted(&link)), "")
         .expect("tool_dirs is read");
-    assert_eq!(config.tool_dirs, [crate::os::fs::resolve(&real)]);
+    let kept = [ToolDir {
+        folder: crate::os::fs::resolve(&real),
+        name_in_home: None,
+    }];
+    assert_eq!(config.tool_dirs, kept);
     let empty = load_config(&root, "tool_dirs = []", "").expect("an empty tool_dirs");
     assert!(empty.tool_dirs.is_empty());
+}
+
+#[test]
+fn a_tool_folder_keeps_the_name_that_the_config_gives_it_below_the_home_folder() {
+    let (_folder, root) = canonical_tempdir();
+    let (home, link) = (root.join("home"), root.join("link"));
+    fs::create_dir(&home).expect("a home folder");
+    make_link(&home, &link);
+    let name = |path: PathBuf, home: &Path| super::repo::name_in_home(&path, home);
+    let rustup = Some(PathBuf::from("dev/.rustup"));
+    assert_eq!(name(home.join("dev/.rustup"), &home), rustup);
+    // `~` stands for the name of the home folder, and a user can write its real path too.
+    assert_eq!(name(link.join("dev/.rustup"), &link), rustup);
+    assert_eq!(name(home.join("dev/.rustup"), &link), rustup);
+    assert_eq!(name(root.join("home-2/.rustup"), &home), None);
 }
 
 #[test]
@@ -397,8 +416,13 @@ fn tool_dirs_refuses_bad_entries_duplicates_and_nesting() {
     let relative = Path::new("relative");
     let accepted = load_config(&root, &list(&[&first, &second]), "")
         .expect("two separate folders are accepted");
+    let kept: Vec<PathBuf> = accepted
+        .tool_dirs
+        .into_iter()
+        .map(|dir| dir.folder)
+        .collect();
     assert_eq!(
-        accepted.tool_dirs,
+        kept,
         [
             crate::os::fs::resolve(&first),
             crate::os::fs::resolve(&second)

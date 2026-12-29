@@ -10,7 +10,7 @@ use crate::os::fs::{is_same_file, resolve};
 use crate::pystr::{is_printable, is_space, repr};
 use crate::types::{
     AttemptRole, BudgetsConfig, DriverName, DriversConfig, EffortLevel, EnvTemplates, HstackHome,
-    Language, RepoConfig, SandboxAllow, SetupConfig, Slug, TIER1_ENV_KEYS, TrustedAuthors,
+    Language, RepoConfig, SandboxAllow, SetupConfig, Slug, TIER1_ENV_KEYS, ToolDir, TrustedAuthors,
     TypesError, VerificationConfig, WorkerConfig,
 };
 
@@ -242,31 +242,44 @@ fn parse_tool_dirs(
     data: &toml::Table,
     repo_path: &Path,
     hstack_home: &Path,
-) -> Result<Vec<PathBuf>, String> {
+) -> Result<Vec<ToolDir>, String> {
     let Some(value) = data.get("tool_dirs") else {
         return Ok(Vec::new());
     };
-    let paths = as_list(value, "tool_dirs", |item, at| {
-        checked_dir(item, at, repo_path, hstack_home)
+    let home = crate::os::user::home().map_err(|err| err.to_string())?;
+    let named = as_list(value, "tool_dirs", |item, at| {
+        Ok(ToolDir {
+            folder: checked_dir(item, at, repo_path, hstack_home)?,
+            name_in_home: name_in_home(&absolute_path(item, at)?, &home),
+        })
     })?;
-    let mut tool_dirs: Vec<PathBuf> = Vec::with_capacity(paths.len());
-    for (index, path) in paths.into_iter().enumerate() {
-        for earlier in &tool_dirs {
+    let mut tool_dirs: Vec<ToolDir> = Vec::with_capacity(named.len());
+    for (index, dir) in named.into_iter().enumerate() {
+        let path = &dir.folder;
+        for earlier in tool_dirs.iter().map(|dir| &dir.folder) {
             let shown = repr(&path.to_string_lossy());
-            if is_same_file(earlier, &path) || *earlier == path {
+            if is_same_file(earlier, path) || earlier == path {
                 return Err(format!(
                     "tool_dirs[{index}] must not repeat another folder of the list, got {shown}"
                 ));
             }
-            if holds(earlier, &path) || holds(&path, earlier) {
+            if holds(earlier, path) || holds(path, earlier) {
                 return Err(format!(
                     "tool_dirs[{index}] must not lie inside or hold another folder of the list, got {shown}"
                 ));
             }
         }
-        tool_dirs.push(path);
+        tool_dirs.push(dir);
     }
     Ok(tool_dirs)
+}
+
+/// The part of a path below the home folder, whether the path has the folder's own name or its real
+/// one.
+pub(super) fn name_in_home(path: &Path, home: &Path) -> Option<PathBuf> {
+    let below = path.strip_prefix(home);
+    let below = below.or_else(|_| path.strip_prefix(resolve(home))).ok()?;
+    Some(below.to_owned())
 }
 
 fn checked_dir(
