@@ -371,6 +371,18 @@ def test_a_reply_that_may_still_land_holds_back_another_verdict(hub: Hub) -> Non
     assert hub.post().code == 0 and len(hub.comments()) == 1
 
 
+def test_a_saved_reply_that_cannot_be_read_blocks_no_other_one(hub: Hub) -> None:
+    hub.judge()
+    for name, text in (
+        ("20260101-000000-aaaaaa", '{"number": 12}'),
+        ("20260101-000000-bbbbbb", ""),
+    ):
+        other = hub.state / "shop/runs" / name / "issue.json"
+        other.parent.mkdir()
+        other.write_text(text)
+    assert hub.post().code == 0 and len(hub.comments()) == 1
+
+
 @pytest.mark.parametrize(
     ("change", "named"),
     [

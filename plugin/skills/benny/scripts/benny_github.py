@@ -192,7 +192,10 @@ def post(file: Path) -> Draft:
         return save(file, replace(draft, certain=True, reply_url=landed))
     now = int(time.time())
     for other in file.parent.parent.glob(f"*/{file.name}"):  # Another verdict's reply can still land here too.
-        sent = load(other)
+        try:
+            sent = load(other)
+        except Refused:  # Another version of benny wrote it.
+            continue
         if sent.certain or (sent.repo, sent.number) != (draft.repo, draft.number):
             continue
         if sent.intent_at > now:  # The clock went back.
