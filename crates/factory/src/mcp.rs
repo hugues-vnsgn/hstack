@@ -416,7 +416,9 @@ mod tests {
 
     use super::*;
     use crate::board::fixture::{self, SHA_C, T0, TOKEN, home};
-    use crate::types::{EventKind, RunState};
+    use crate::types::{
+        AttemptRole, CommitId, EventKind, Playbook, Progress, RulesStamp, RunState, Step,
+    };
     use serde_json::json;
 
     const META: &str = r#"{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"claude-code","version":"2.1.354"},"io.modelcontextprotocol/clientCapabilities":{"roots":{"listChanged":true}}}"#;
@@ -788,6 +790,154 @@ mod tests {
                 assert!(text.contains("run"));
                 assert!(!text.contains(TOKEN));
             }
+        }
+    }
+
+    #[test]
+    fn mcp_shows_progress_and_rules_and_nulls_for_an_old_run() {
+        let fixture = home();
+        let ledger = &fixture.ledger;
+        let a = "a".repeat(64);
+        let b = "b".repeat(64);
+        let rules = RulesStamp {
+            hstack_version: "0.12.0".to_owned(),
+            rules_sha256: a.clone(),
+        };
+        let cases = [
+            ("feature-design", Playbook::Feature, Step::Design, None),
+            ("bugfix-test", Playbook::BugFix, Step::Test, None),
+            ("refactoring-test", Playbook::Refactoring, Step::Test, None),
+            ("feature-build", Playbook::Feature, Step::Build, None),
+            ("bugfix-build", Playbook::BugFix, Step::Build, Some(SHA_C)),
+            (
+                "refactoring-build",
+                Playbook::Refactoring,
+                Step::Build,
+                Some(SHA_C),
+            ),
+        ];
+        for (id, playbook, step, step_sha) in cases {
+            let expected: Option<CommitId> = step_sha.map(|sha| sha.parse().unwrap());
+            let mut record = fixture::run(id, RunState::Executing);
+            record.progress = Some(Progress::new(playbook, step, expected).unwrap());
+            ledger.create_run(&record).unwrap();
+            fixture::finish_with_rules(ledger, id, AttemptRole::Builder, false, None, &rules);
+        }
+        let second_rules = RulesStamp {
+            hstack_version: "0.13.0".to_owned(),
+            rules_sha256: b.clone(),
+        };
+        let mut mixed = fixture::run("mixed-rules", RunState::Executing);
+        mixed.progress = Some(Progress::BuildFeature);
+        ledger.create_run(&mixed).unwrap();
+        fixture::finish_with_rules(
+            ledger,
+            "mixed-rules",
+            AttemptRole::Builder,
+            false,
+            None,
+            &rules,
+        );
+        fixture::finish_with_rules(
+            ledger,
+            "mixed-rules",
+            AttemptRole::Builder,
+            false,
+            None,
+            &second_rules,
+        );
+        let old = fixture::run("old-run", RunState::Executing);
+        ledger.create_run(&old).unwrap();
+        fixture::finish(ledger, "old-run", AttemptRole::Builder, false, None);
+        let mut requests = vec![request(
+            "tools/call",
+            json!({"name": "board", "arguments": {}}),
+            json!(1),
+        )];
+        for (at, (id, ..)) in cases.iter().enumerate() {
+            requests.push(request(
+                "tools/call",
+                json!({"name": "run_detail", "arguments": {"run_id": id}}),
+                json!(at + 2),
+            ));
+        }
+        requests.push(request(
+            "tools/call",
+            json!({"name": "run_detail", "arguments": {"run_id": "mixed-rules"}}),
+            json!(8),
+        ));
+        requests.push(request(
+            "tools/call",
+            json!({"name": "run_detail", "arguments": {"run_id": "old-run"}}),
+            json!(9),
+        ));
+        let replies = serve_lines(ledger, &requests);
+        let board = &replies[0]["result"]["structuredContent"];
+        let runs = board["runs"].as_array().unwrap();
+        for (id, playbook, step, step_sha) in cases {
+            let shown = runs.iter().find(|entry| entry["run_id"] == id).unwrap();
+            assert_eq!(shown["playbook"], playbook.as_str(), "{id}: {shown}");
+            assert_eq!(shown["step"], step.as_str(), "{id}: {shown}");
+            match step_sha {
+                Some(sha) => assert_eq!(shown["step_sha"], sha, "{id}: {shown}"),
+                None => assert!(shown["step_sha"].is_null(), "{id}: {shown}"),
+            }
+            assert_eq!(shown["attempt"]["step"], step.as_str(), "{id}: {shown}");
+            assert_eq!(shown["attempt"]["hstack_version"], "0.12.0");
+            assert_eq!(shown["attempt"]["rules_sha256"], a);
+            let detail = &replies[1 + cases.iter().position(|case| case.0 == id).unwrap()]["result"]
+                ["structuredContent"];
+            assert_eq!(detail["playbook"], playbook.as_str(), "{id}: {detail}");
+            assert_eq!(detail["step"], step.as_str(), "{id}: {detail}");
+            match step_sha {
+                Some(sha) => assert_eq!(detail["step_sha"], sha, "{id}: {detail}"),
+                None => assert!(detail["step_sha"].is_null(), "{id}: {detail}"),
+            }
+            assert_eq!(detail["attempts"][0]["step"], step.as_str());
+            assert_eq!(detail["attempts"][0]["hstack_version"], "0.12.0");
+            assert_eq!(detail["attempts"][0]["rules_sha256"], a);
+        }
+        let mixed_shown = runs
+            .iter()
+            .find(|entry| entry["run_id"] == "mixed-rules")
+            .unwrap();
+        assert_eq!(mixed_shown["attempt"]["hstack_version"], "0.13.0");
+        assert_eq!(mixed_shown["attempt"]["rules_sha256"], b);
+        let mixed_detail = &replies[7]["result"]["structuredContent"];
+        let stamps: Vec<(&str, &str)> = mixed_detail["attempts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|attempt| {
+                (
+                    attempt["hstack_version"].as_str().unwrap(),
+                    attempt["rules_sha256"].as_str().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(stamps, [("0.12.0", a.as_str()), ("0.13.0", b.as_str())]);
+        let old_shown = runs
+            .iter()
+            .find(|entry| entry["run_id"] == "old-run")
+            .unwrap();
+        for field in ["playbook", "step", "step_sha"] {
+            assert!(old_shown[field].is_null(), "{field}: {old_shown}");
+        }
+        for field in ["step", "hstack_version", "rules_sha256"] {
+            assert!(
+                old_shown["attempt"][field].is_null(),
+                "{field}: {old_shown}"
+            );
+        }
+        let old_detail = &replies[8]["result"]["structuredContent"];
+        for field in ["playbook", "step", "step_sha"] {
+            assert!(old_detail[field].is_null(), "{field}: {old_detail}");
+        }
+        for field in ["step", "hstack_version", "rules_sha256"] {
+            assert!(
+                old_detail["attempts"][0][field].is_null(),
+                "{field}: {old_detail}"
+            );
         }
     }
 

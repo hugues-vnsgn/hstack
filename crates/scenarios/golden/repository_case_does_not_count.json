@@ -20,11 +20,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -34,11 +37,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -51,6 +57,7 @@
           "next": null,
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": "https://github.com/Acme/Widgets/pull/42",
           "repo_busy": false,
@@ -58,6 +65,8 @@
           "review": "cross-vendor",
           "run_id": "<run-1>",
           "state": "MERGED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       }
@@ -237,12 +246,15 @@
           "finished_at": "<time>",
           "head_sha": "<commit-2>",
           "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
           "last_activity": null,
           "model": "claude-opus-5-6",
           "pid": "<number>",
           "role": "builder",
+          "rules_sha256": "<checksum>",
           "started_at": "<time>",
           "status": "done",
+          "step": "build",
           "vendor": "anthropic",
           "verdict": null
         },
@@ -256,12 +268,15 @@
           "finished_at": "<time>",
           "head_sha": "<commit-2>",
           "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
           "last_activity": null,
           "model": "gemini-4-neon",
           "pid": "<number>",
           "role": "verifier",
+          "rules_sha256": "<checksum>",
           "started_at": "<time>",
           "status": "done",
+          "step": null,
           "vendor": "google",
           "verdict": "PASS"
         }
@@ -449,6 +464,10 @@
           "",
           "- [ ] src/app.txt says hello world.",
           "",
+          "## Step",
+          "",
+          "This is the step `build` of a feature. Make the change that the spec asks for.",
+          "",
           "## Rules",
           "",
           "- You have no shell. Use only built-in file read, edit, write, directory listing and search tools inside this checkout; never run shell commands.",
@@ -456,7 +475,15 @@
           "- Do not change lockfiles, protected paths, existing files under `tests/` or `package.json` scripts. The Diff Gate rejects such a diff before any check runs.",
           "- Protected paths this work item may change: none.",
           "- New test files are welcome. Leave only the edits the spec needs.",
-          "- Later work items add fields and columns, and they cannot change your...#4c5ca5eeee5991e8"
+          "- Later work items add fields and columns, and they cannot change your...#4c5ca5eeee5991e8",
+          "",
+          "## hStack rules",
+          "### laziness-protocol",
+          "### boundary-discipline",
+          "### type-system-discipline",
+          "### minimize-reader-load",
+          "### make-operations-idempotent",
+          "### test-behavior-not-implementation"
         ],
         "attempts/builder-1/raw.json": {
           "api_error_status": null,
@@ -535,6 +562,17 @@
           "`concerns` is `secrets` for passwords, tokens and keys, `permissions` ...#357bbeb96744cfc3",
           "List only a rule that this diff could break, and no rule that a passing Tier 1 test already decides. An empty `unchecked` list is the normal answer.",
           "",
+          "## hStack rules",
+          "### foundational-thinking",
+          "### model-the-domain",
+          "### boundary-discipline",
+          "### type-system-discipline",
+          "### redesign-from-first-principles",
+          "### laziness-protocol",
+          "### minimize-reader-load",
+          "### make-operations-idempotent",
+          "### test-behavior-not-implementation",
+          "### The name of a broken rule",
           "## Spec: Greet the whole world",
           "",
           "## Problem",
@@ -614,7 +652,7 @@
           "env": "<json>#8137ace43b5c589a",
           "stdin": ""
         },
-        "attempts/verifier-1/verdict.schema.json": "<json>#38015bc30f2402a7",
+        "attempts/verifier-1/verdict.schema.json": "<json>#e30e66437d473125",
         "attempts/verifier-1/worker.sb": "<cage>",
         "pr-draft.json": {
           "body": [
@@ -652,12 +690,15 @@
           "head_sha": "<commit-2>",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_number": 42,
           "pr_url": "https://github.com/Acme/Widgets/pull/42",
           "repo_id": "widgets",
           "spec_path": "<root>/specs/wi-1.md",
           "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
           "state": "MERGED",
+          "step": "build",
+          "step_sha": null,
           "updated_at": "<time>",
           "verifier_vendor": "google",
           "work_item_id": "wi-1"
@@ -673,6 +714,7 @@
       "stdout": [
         "run         <run-1>",
         "state       VERIFIED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -680,8 +722,9 @@
         "head_sha    <commit-2>",
         "fix rounds  0",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
         "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "  rules: hStack <version> (<checksum>)",
         "pr draft    Greet the whole world",
         "next        hstack publish <run-1> --sha <commit-2>"
       ]

@@ -7,6 +7,7 @@
 //! the end. That a run stopped in a blocked state is an answer and no error.
 
 pub mod briefs;
+pub mod design;
 
 mod close;
 mod doctor;
@@ -38,7 +39,7 @@ use crate::os::fs::FsError;
 use crate::os::stop::Stopped;
 use crate::scratch::ScratchError;
 use crate::store::StoreError;
-use crate::types::TypesError;
+use crate::types::{CommitId, EventRecord, TypesError, VerifierFinding};
 
 /// Why a command could not do its work.
 ///
@@ -72,6 +73,11 @@ pub enum EngineError {
     NoUserHome(#[from] std::io::Error),
     #[error("{0}")]
     Stopped(#[from] Stopped),
+}
+
+/// What the last review of a commit found.
+pub fn last_findings(events: &[EventRecord], commit: &CommitId) -> Vec<VerifierFinding> {
+    run::history::last_review_notes(events, commit).findings
 }
 
 fn refused<T>(text: String) -> Result<T, EngineError> {

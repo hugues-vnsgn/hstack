@@ -363,6 +363,33 @@ impl Mirror {
         parse_name_status(&diff.stdout)
     }
 
+    /// Every file of a commit.
+    ///
+    /// # Errors
+    ///
+    /// If the mirror does not have the commit.
+    pub fn files(&self, commit: &CommitId) -> Result<Vec<RepoPath>, GitError> {
+        let list = args!["ls-tree", "-r", "--name-only", "-z", commit.as_str()];
+        let listed = self.call().checked(list)?;
+        Ok(paths_in(&listed.stdout).collect())
+    }
+
+    /// The symbolic links among the files of a commit.
+    ///
+    /// # Errors
+    ///
+    /// If the mirror does not have the commit.
+    pub fn links(&self, commit: &CommitId) -> Result<HashSet<RepoPath>, GitError> {
+        const LINK: &[u8] = b"120000 ";
+        let list = args!["ls-tree", "-r", "-z", commit.as_str()];
+        let listed = self.call().checked(list)?;
+        // An entry is `<mode> <type> <hash>`, a tab and the path.
+        let entries = listed.stdout.split(|byte| *byte == 0);
+        let links = entries.filter(|entry| entry.starts_with(LINK));
+        let paths = links.filter_map(|entry| entry.splitn(2, |byte| *byte == b'\t').nth(1));
+        Ok(paths.map(RepoPath::new).collect())
+    }
+
     /// What a file holds in a commit. `None` if Git gives no such file, for whatever reason, and for
     /// a name that is no UTF-8, because not every system can hand such a name to Git.
     ///
@@ -470,6 +497,21 @@ impl Mirror {
             files,
             left_out,
         })
+    }
+
+    /// Makes a commit on top of `head` that has the files of `base` again. It is on no branch.
+    ///
+    /// # Errors
+    ///
+    /// If the mirror does not have both, and if the message would name a second author.
+    pub fn take_back(
+        &self,
+        base: &CommitId,
+        head: &CommitId,
+        message: &str,
+    ) -> Result<CommitId, GitError> {
+        check_message(message)?;
+        self.commit_tree(&format!("{base}^{{tree}}"), head, message)
     }
 
     /// Makes a commit that is on no branch.

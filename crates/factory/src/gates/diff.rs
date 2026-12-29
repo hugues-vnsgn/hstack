@@ -291,6 +291,20 @@ pub(super) fn run_diff_gate_rules_with<E>(
     })
 }
 
+/// The locked files that a later commit of the run changes. `later` has a renamed file as a deleted
+/// and a new one, so the old name is always there.
+pub(super) fn locked_violations(later: &[DiffEntry], locked: &[RepoPath]) -> Vec<DiffViolation> {
+    let changed = later.iter().filter(|entry| locked.contains(&entry.path));
+    changed
+        .map(|entry| DiffViolation {
+            path: entry.path.to_text().into_owned(),
+            status: entry.status.clone(),
+            rule: "locked_test".to_owned(),
+            detail: "no later step may change a test of the first step".to_owned(),
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -310,6 +324,7 @@ mod tests {
         let verification = VerificationConfig {
             tier1_commands: Vec::new(),
             protected_paths: Vec::new(),
+            test_paths: Vec::new(),
             protected_existing_paths: Vec::new(),
             protected_package_json_keys: vec!["bin".to_owned()],
             sandbox_allow: Vec::new(),
@@ -345,6 +360,7 @@ mod tests {
         let verification = VerificationConfig {
             tier1_commands: Vec::new(),
             protected_paths: Vec::new(),
+            test_paths: Vec::new(),
             protected_existing_paths: Vec::new(),
             protected_package_json_keys: vec!["scripts".to_owned()],
             sandbox_allow: Vec::new(),

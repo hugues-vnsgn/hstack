@@ -17,6 +17,13 @@ use serde_json::Value;
 /// What no scenario reaches, as (kind, name, reason).
 const UNREACHED: &[(&str, &str, &str)] = &[];
 
+/// The moves that only a run in its first step makes, so `RunState::next` does not name them.
+const OF_A_FIRST_STEP: [(RunState, RunState); 3] = [
+    (RunState::Executing, RunState::Executing),
+    (RunState::DiffGate, RunState::Executing),
+    (RunState::DiffGate, RunState::BlockedCircuitBreaker),
+];
+
 const KINDS: [&str; 5] = [
     "command",
     "state",
@@ -99,8 +106,11 @@ fn all_names() -> Names {
     let states = RunState::ALL.iter();
     let transitions = states.clone().flat_map(|from| {
         let next = from.next().iter();
-        next.map(move |to| ("transition", format!("{from} -> {to}")))
+        next.map(move |to| (*from, *to))
     });
+    let transitions = transitions
+        .chain(OF_A_FIRST_STEP)
+        .map(|(from, to)| ("transition", format!("{from} -> {to}")));
     let kinds = EventKind::ALL.iter();
     let actions = PendingAction::ALL.iter();
     let commands = command_names().into_iter();

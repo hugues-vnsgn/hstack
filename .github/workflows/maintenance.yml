@@ -27,20 +27,3 @@ jobs:
         env:
           CARGO_BUILD_JOBS: '4'
         run: ./scripts/check-all.sh
-
-  # The job above has no cage, so it skips the scenarios and the tests of the cage.
-  macos:
-    runs-on: macos-15 # arm64, and older than the Mac that builds the release
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install Rust
-        run: |
-          rustup toolchain install 1.100.0 --profile minimal
-          rustup default 1.100.0
-      - name: Make the folders that the tests of the cage try to write to
-        run: mkdir -p ~/.local/bin ~/Library/LaunchAgents
-      - name: Run the Rust tests and every scenario
-        env:
-          HSTACK_BIN: ${{ github.workspace }}/target/debug/hstack
-        run: cargo test --locked --workspace --no-fail-fast

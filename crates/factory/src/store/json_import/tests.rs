@@ -69,7 +69,11 @@ fn an_open_brings_in_each_old_run_once_and_leaves_its_file() {
 
     let ledger = Ledger::open(home.clone()).unwrap();
     let (run, attempts, events) = view(&ledger, "run0001");
-    assert_eq!(run, a_run("run0001"));
+    let expected = RunRecord {
+        progress: None,
+        ..a_run("run0001")
+    };
+    assert_eq!(run, expected);
     let known = read_runs(&home).unwrap();
     let known = known.iter().find(|known| known.run == run).unwrap();
     assert_eq!((&attempts, &events), (&known.attempts, &known.events));

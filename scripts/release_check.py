@@ -1,6 +1,6 @@
-"""Check that one hStack release is ready to tag, then print what the workflow publishes.
+"""Check that one hStack release is ready to tag, then print what scripts/release.py publishes.
 
-On success it prints tag, title and notes as key=value lines for $GITHUB_OUTPUT.
+On success it prints tag, title and notes as key=value lines, which scripts/release.py reads.
 On failure it prints each problem to stderr and exits 1.
 """
 

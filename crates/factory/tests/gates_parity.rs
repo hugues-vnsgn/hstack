@@ -201,12 +201,14 @@ fn mirror_repo(toolchain: &Path) -> RepoConfig {
         verification: VerificationConfig {
             tier1_commands: Vec::new(),
             protected_paths: Vec::new(),
+            test_paths: Vec::new(),
             protected_existing_paths: Vec::new(),
             protected_package_json_keys: Vec::new(),
             sandbox_allow: Vec::new(),
             format_commands: Vec::new(),
         },
         trusted_authors: TrustedAuthors::ForgeAccount,
+        skills: None,
     }
 }
 
@@ -361,6 +363,7 @@ fn dispatch(call: &str, args: &Value) -> Result<Value, String> {
             let verification = VerificationConfig {
                 tier1_commands: Vec::new(),
                 protected_paths,
+                test_paths: Vec::new(),
                 protected_existing_paths,
                 protected_package_json_keys,
                 sandbox_allow: Vec::new(),
@@ -373,6 +376,7 @@ fn dispatch(call: &str, args: &Value) -> Result<Value, String> {
                 &verification,
                 &setup,
                 &allowed_protected_paths,
+                None,
             )
             .map_err(|error| error.to_string())?;
             let violations: Vec<Value> = result

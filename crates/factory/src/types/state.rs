@@ -24,7 +24,9 @@ words! {
 }
 
 impl RunState {
-    /// The states that a run in this state can move to.
+    /// The states that a run in this state can move to. In the first step of a playbook it has a few
+    /// others, and not the way to a review. [`Ledger::transition`](crate::store::Ledger::transition)
+    /// knows them.
     pub const fn next(self) -> &'static [Self] {
         match self {
             Self::Intake => &[Self::BaselineChecking, Self::Aborted],
@@ -69,6 +71,29 @@ impl RunState {
 
     pub fn can_move_to(self, to: Self) -> bool {
         self.next().contains(&to)
+    }
+
+    /// Whether a builder, a check or a review is still to come before the run is verified.
+    pub const fn is_unfinished(self) -> bool {
+        match self {
+            Self::Intake
+            | Self::BaselineChecking
+            | Self::Executing
+            | Self::DiffGate
+            | Self::Tier1Checking
+            | Self::Tier3Reviewing
+            | Self::BlockedBuilderQuota
+            | Self::BlockedVerifierUnavailable => true,
+            Self::Verified
+            | Self::PrOpened
+            | Self::Merged
+            | Self::BlockedBaseline
+            | Self::BlockedDiffGate
+            | Self::BlockedCircuitBreaker
+            | Self::BlockedPrDrifted
+            | Self::FailedWorker
+            | Self::Aborted => false,
+        }
     }
 
     /// Whether a run in this state never moves again.

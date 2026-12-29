@@ -5,19 +5,23 @@ use std::collections::VecDeque;
 use std::fs;
 use std::path::PathBuf;
 
+use serde_json::{Value, json};
+
 use crate::drivers::{
     BuilderDriver, BuilderRequest, DriverError, VerifierDriver, VerifierRequest, WorkerDriver,
+    read_design,
 };
 use crate::engine::Workers;
 use crate::engine::run::tests::rig::File;
 use crate::git::testing::write;
 use crate::types::{
-    BuilderEnd, BuilderResult, Concern, DriverName, Severity, UncheckedRule, Vendor, Verdict,
-    VerifierEnd, VerifierFinding, VerifierResult,
+    BuilderEnd, BuilderResult, Concern, Design, DesignResult, DriverName, Severity, UncheckedRule,
+    Vendor, Verdict, VerifierEnd, VerifierFinding, VerifierResult,
 };
 
 /// What one start of a worker does.
 type BuilderAct<'a> = Box<dyn Fn(&BuilderRequest<'_>) -> Result<BuilderResult, DriverError> + 'a>;
+type DesignAct<'a> = Box<dyn Fn(&BuilderRequest<'_>) -> Result<DesignResult, DriverError> + 'a>;
 type VerifierAct<'a> =
     Box<dyn Fn(&VerifierRequest<'_>) -> Result<VerifierResult, DriverError> + 'a>;
 
@@ -29,11 +33,27 @@ pub(super) struct Asked {
     pub(super) read_only_dirs: Vec<PathBuf>,
 }
 
-/// Does one act for each start. One more start than there are acts fails the test.
+impl Asked {
+    fn of(request: &BuilderRequest<'_>) -> Self {
+        Self {
+            brief: request.brief.to_owned(),
+            cwd: request.cwd.to_owned(),
+            artifact_dir: request.artifact_dir.to_owned(),
+            read_only_dirs: request.read_only_dirs.to_owned(),
+        }
+    }
+}
+
+/// Does one act for each start. One more start than there are acts fails the test, but a design that
+/// no test planned is [`a_design`].
 pub(super) struct Builder<'a> {
     driver: (DriverName, Vendor),
     acts: RefCell<VecDeque<BuilderAct<'a>>>,
+    designs: RefCell<VecDeque<DesignAct<'a>>>,
+    /// The starts that change files.
     pub(super) asked: RefCell<Vec<Asked>>,
+    /// The starts in the step `design`.
+    pub(super) asked_to_design: RefCell<Vec<Asked>>,
 }
 
 pub(super) struct Verifier<'a> {
@@ -59,8 +79,27 @@ impl<'a> Builder<'a> {
         Self {
             driver: (driver, vendor),
             acts: RefCell::default(),
+            designs: RefCell::default(),
             asked: RefCell::default(),
+            asked_to_design: RefCell::default(),
         }
+    }
+
+    pub(super) fn designs(self, plan: Plan) -> Self {
+        self.acts_in_design(move |request| Ok(plan.give(request)))
+    }
+
+    pub(super) fn acts_in_design(
+        self,
+        act: impl Fn(&BuilderRequest<'_>) -> Result<DesignResult, DriverError> + 'a,
+    ) -> Self {
+        self.designs.borrow_mut().push_back(Box::new(act));
+        self
+    }
+
+    pub(super) fn design_briefs(&self) -> Vec<String> {
+        let asked = self.asked_to_design.borrow();
+        asked.iter().map(|asked| asked.brief.clone()).collect()
     }
 
     pub(super) fn edits(self, edit: Edit) -> Self {
@@ -140,14 +179,18 @@ impl WorkerDriver for Verifier<'_> {
 
 impl BuilderDriver for Builder<'_> {
     fn run_builder(&self, request: &BuilderRequest<'_>) -> Result<BuilderResult, DriverError> {
-        self.asked.borrow_mut().push(Asked {
-            brief: request.brief.to_owned(),
-            cwd: request.cwd.to_owned(),
-            artifact_dir: request.artifact_dir.to_owned(),
-            read_only_dirs: request.read_only_dirs.to_owned(),
-        });
+        self.asked.borrow_mut().push(Asked::of(request));
         let act = self.acts.borrow_mut().pop_front();
         act.expect("the test planned no such start of a builder")(request)
+    }
+
+    fn run_design(&self, request: &BuilderRequest<'_>) -> Result<DesignResult, DriverError> {
+        self.asked_to_design.borrow_mut().push(Asked::of(request));
+        let act = self.designs.borrow_mut().pop_front();
+        match act {
+            Some(act) => act(request),
+            None => Ok(plan(&a_design()).give(request)),
+        }
     }
 }
 
@@ -161,6 +204,48 @@ impl VerifierDriver for Verifier<'_> {
         });
         let act = self.acts.borrow_mut().pop_front();
         act.expect("the test planned no such start of a verifier")(request)
+    }
+}
+
+/// A design that fits each world of [`Rig`](crate::engine::run::tests::rig::Rig).
+pub(super) fn a_design() -> Value {
+    json!({
+        "files": [{"path": "src/planned.txt", "change": "add", "why": "marker planned-file-1f0c"}],
+        "data": "marker planned-data-7c2a",
+        "tests": [{"path": "tests/existing.test.txt", "proves": "the greeting"}],
+        "risks": "none",
+    })
+}
+
+/// What a worker says at the end of the step `design`.
+#[derive(Clone)]
+pub(super) struct Plan {
+    design: Option<Design>,
+    worker: Edit,
+}
+
+/// The answer of a worker that is done, as the driver reads it.
+pub(super) fn plan(answer: &Value) -> Plan {
+    Plan {
+        design: read_design(answer).ok(),
+        worker: edit(&[]),
+    }
+}
+
+impl Plan {
+    /// A worker that ended in this way without an answer.
+    pub(super) fn ends(end: BuilderEnd) -> Self {
+        Self {
+            design: None,
+            worker: edit(&[]).ends(end),
+        }
+    }
+
+    pub(super) fn give(&self, request: &BuilderRequest<'_>) -> DesignResult {
+        DesignResult {
+            worker: self.worker.make(request),
+            design: self.design.clone(),
+        }
     }
 }
 
@@ -259,7 +344,15 @@ impl Review {
             path: "src/app.txt".to_owned(),
             message: "greets only half the world".to_owned(),
             line: Some(1),
+            rule: None,
         });
+        self
+    }
+
+    /// As [`Review::finds`], but the finding names a rule.
+    pub(super) fn finds_break_of(mut self, severity: Severity, rule: &str) -> Self {
+        self = self.finds(severity);
+        self.findings.last_mut().unwrap().rule = Some(rule.to_owned());
         self
     }
 

@@ -615,3 +615,40 @@ fn a_change_names_renamed_files_and_gives_what_they_held() {
     assert_eq!(mirror.file(&head, &RepoPath::new(*b"\xff")).unwrap(), None);
     assert!(mirror.changes(&base, &base).unwrap().is_empty());
 }
+
+#[test]
+fn the_files_of_a_commit_are_those_below_its_top_and_no_others() {
+    let world = World::new();
+    let (_, before) = world.fetch();
+    write(&world.upstream(), "docs/a file\nwith \u{fc}.md", "text\n");
+    std::fs::remove_file(world.upstream().join("src/old.ts")).unwrap();
+    commit_all(&world.upstream(), "another");
+    world.publish_upstream();
+    let (mirror, after) = world.fetch();
+    let files = |commit: &CommitId| -> Vec<String> {
+        let files = mirror.files(commit).unwrap();
+        files
+            .iter()
+            .map(|path| path.to_text().into_owned())
+            .collect()
+    };
+
+    let shared = [
+        ".gitignore",
+        "VERSION",
+        "package-lock.json",
+        "src/app.ts",
+        "stack/package-lock.json",
+        "stack/package.json",
+    ];
+    let with = |file: &str| {
+        let mut files = shared.map(str::to_owned).to_vec();
+        files.push(file.to_owned());
+        files.sort();
+        files
+    };
+    assert_eq!(files(&before), with("src/old.ts"));
+    assert_eq!(files(&after), with("docs/a file\nwith \u{fc}.md"));
+    let unknown = "e".repeat(40).parse().unwrap();
+    mirror.files(&unknown).unwrap_err();
+}

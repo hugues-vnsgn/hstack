@@ -5,7 +5,7 @@ use std::path::Path;
 use std::str::FromStr;
 
 use hstack_factory::draft::{DraftInput, private_draft_text, private_spec_text};
-use hstack_factory::engine::briefs::{BuilderBrief, VerifierBrief, review_feedback};
+use hstack_factory::engine::briefs::{BuilderBrief, Task, VerifierBrief, review_feedback};
 use hstack_factory::git::DiffEntry;
 use hstack_factory::text::private_paths::PathHider;
 use hstack_factory::types::{
@@ -44,6 +44,8 @@ fn spec(with: &Value) -> WorkItemSpec {
         repo_id: parsed(spec, "repo_id"),
         title: arg_str(spec, "title").to_owned(),
         base_branch: arg_str(spec, "base_branch").to_owned(),
+        playbook: hstack_factory::types::Playbook::Feature,
+        design: false,
         allowed_protected_paths: each(spec, "allowed_protected_paths", owned),
         body: arg_str(spec, "body").to_owned(),
         spec_path: arg_str(spec, "spec_path").into(),
@@ -85,6 +87,7 @@ fn run(with: &Value) -> RunRecord {
         created_at: Timestamp::now(),
         updated_at: Timestamp::now(),
         allow_same_vendor_verifier: arg(run, "allow_same_vendor_verifier") == true,
+        progress: None,
     }
 }
 
@@ -100,6 +103,7 @@ fn findings(with: &Value) -> Vec<VerifierFinding> {
         path: arg_str(finding, "path").to_owned(),
         message: arg_str(finding, "message").to_owned(),
         line: arg(finding, "line").as_i64(),
+        rule: None,
     })
 }
 
@@ -180,6 +184,7 @@ fn answer(call: &str, with: &Value) -> Result<Value, String> {
     let shown = match call {
         "builder_brief" => BuilderBrief {
             spec: &spec(with),
+            task: Task::BuildFeature { design: None },
             feedback: optional_str(with, "feedback"),
             base_failures: &base_failures(with),
             refused_tools: &each(with, "refused_tools", owned),
@@ -189,8 +194,15 @@ fn answer(call: &str, with: &Value) -> Result<Value, String> {
                 path: RepoPath::new(owned(&edit[1])),
                 new_path: None,
             }),
+            rules: None,
         }
-        .text(),
+        .text()
+        // 0.3.1 knew no steps. The section stands behind the spec, whose text can be anything.
+        .replacen(
+            &format!("{}\n\n", Task::BuildFeature { design: None }.text()),
+            "",
+            1,
+        ),
         "verifier_brief" => VerifierBrief {
             spec: &spec(with),
             diff: arg_str(with, "diff"),
@@ -200,6 +212,8 @@ fn answer(call: &str, with: &Value) -> Result<Value, String> {
             review: parsed(with, "review"),
             reads_checkout: arg(with, "reads_checkout") == true,
             read_only_dirs: &read_only_dirs,
+            rules: None,
+            first_step: None,
         }
         .text(),
         "review_feedback" => review_feedback(
@@ -228,6 +242,8 @@ fn answer(call: &str, with: &Value) -> Result<Value, String> {
                 repo_id: "demo-repo".parse().expect("a slug"),
                 title: arg_str(with, "title").to_owned(),
                 base_branch: "main".to_owned(),
+                playbook: hstack_factory::types::Playbook::Feature,
+                design: false,
                 allowed_protected_paths: vec![],
                 body: arg_str(with, "body").to_owned(),
                 spec_path: "/specs/x.md".into(),

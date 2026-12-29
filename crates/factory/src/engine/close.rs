@@ -50,8 +50,8 @@ mod tests {
     use crate::scratch::{Prefix, Scratch};
     use crate::store::{Ledger, NewAttempt, RepoLock, StoreError};
     use crate::types::{
-        AttemptRole, AttemptStatus, CommitId, DriverName, EffortLevel, PendingAction, Timestamp,
-        Vendor, WorkerConfig,
+        AttemptRole, AttemptStatus, CommitId, DriverName, EffortLevel, PendingAction, RulesStamp,
+        Timestamp, Vendor, WorkerConfig,
     };
 
     fn new_run(state: RunState) -> RunRecord {
@@ -79,6 +79,7 @@ mod tests {
             created_at: now.clone(),
             updated_at: now,
             allow_same_vendor_verifier: false,
+            progress: None,
         }
     }
 
@@ -110,6 +111,7 @@ mod tests {
                 worker: &worker,
                 head_sha: run.head_sha.as_ref(),
                 artifact_dir: &artifacts,
+                rules: &RulesStamp::of_this_hstack(&"0".repeat(64)),
             })
             .unwrap();
         let scratch = Scratch::for_run(home, run_id);

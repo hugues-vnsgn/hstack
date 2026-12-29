@@ -12,10 +12,10 @@ use crate::store::{StoreError, file};
 use crate::text::json;
 use crate::types::{
     AttemptLiveness, AttemptOutcome, AttemptRecord, AttemptRole, AttemptStatus, Detail, EndStatus,
-    EventRecord, ReviewKind, RunId, RunRecord, TypesError,
+    EventRecord, Progress, ReviewKind, RulesStamp, RunId, RunRecord, TypesError,
 };
 
-pub(super) const RUN_COLUMNS: [&str; 22] = [
+pub(super) const RUN_COLUMNS: [&str; 25] = [
     "run_id",
     "work_item_id",
     "repo_id",
@@ -38,10 +38,16 @@ pub(super) const RUN_COLUMNS: [&str; 22] = [
     "created_at",
     "updated_at",
     "allow_same_vendor_verifier",
+    "playbook",
+    "step",
+    "step_sha",
 ];
 
+/// Those of a run in a JSON file from before the ledger. The others came with 0.12.0.
+pub(super) const RUN_COLUMNS_IN_JSON: &[&str] = RUN_COLUMNS.split_at(22).0;
+
 /// Without the signs of life, which only [`parse_liveness`] reads.
-pub(super) const ATTEMPT_COLUMNS: [&str; 15] = [
+pub(super) const ATTEMPT_COLUMNS: [&str; 18] = [
     "attempt_id",
     "run_id",
     "role",
@@ -57,7 +63,13 @@ pub(super) const ATTEMPT_COLUMNS: [&str; 15] = [
     "artifact_dir",
     "started_at",
     "finished_at",
+    "step",
+    "hstack_version",
+    "rules_sha256",
 ];
+
+/// Those of an attempt in a JSON file from before the ledger.
+pub(super) const ATTEMPT_COLUMNS_IN_JSON: &[&str] = ATTEMPT_COLUMNS.split_at(15).0;
 
 pub(super) const LIVENESS_COLUMNS: [&str; 4] =
     ["attempt_id", "pid", "heartbeat_at", "last_activity"];
@@ -233,8 +245,13 @@ fn check_no_nul(place: &str, name: &str, text: Option<&str>) -> Result<(), Store
     Ok(())
 }
 
-pub(super) fn parse_run(raw: Value, place: &str) -> Result<RunRecord, StoreError> {
-    let mut fields = Fields::new(raw, &RUN_COLUMNS, place)?;
+/// Reads a run that must have exactly these of the [`RUN_COLUMNS`].
+pub(super) fn parse_run(
+    raw: Value,
+    columns: &[&str],
+    place: &str,
+) -> Result<RunRecord, StoreError> {
+    let mut fields = Fields::new(raw, columns, place)?;
     let run = RunRecord {
         run_id: fields.parsed("run_id")?,
         work_item_id: fields.parsed("work_item_id")?,
@@ -258,9 +275,27 @@ pub(super) fn parse_run(raw: Value, place: &str) -> Result<RunRecord, StoreError
         created_at: fields.parsed("created_at")?,
         updated_at: fields.parsed("updated_at")?,
         allow_same_vendor_verifier: fields.flag("allow_same_vendor_verifier")?,
+        progress: parse_progress(&mut fields)?,
     };
     check_run(&run, place)?;
     Ok(run)
+}
+
+fn parse_progress(fields: &mut Fields<'_>) -> Result<Option<Progress>, StoreError> {
+    let playbook = fields.optional("playbook", Fields::parsed)?;
+    let step = fields.optional("step", Fields::parsed)?;
+    let step_sha = fields.optional("step_sha", Fields::parsed)?;
+    let progress = match (playbook, step, step_sha) {
+        (None, None, None) => return Ok(None),
+        (Some(playbook), Some(step), step_sha) => Progress::new(playbook, step, step_sha),
+        _ => None,
+    };
+    let place = fields.place;
+    progress.map(Some).ok_or_else(|| {
+        StoreError::Refused(format!(
+            "{place}: playbook, step and step_sha do not go together"
+        ))
+    })
 }
 
 /// The rules of a run that its type leaves open.
@@ -288,12 +323,14 @@ pub(super) fn check_run(run: &RunRecord, place: &str) -> Result<(), StoreError> 
     Ok(())
 }
 
+/// Reads an attempt that must have exactly these of the [`ATTEMPT_COLUMNS`].
 pub(super) fn parse_attempt(
     raw: Value,
+    columns: &[&str],
     run: &RunRecord,
     place: &str,
 ) -> Result<AttemptRecord, StoreError> {
-    let mut fields = Fields::new(raw, &ATTEMPT_COLUMNS, place)?;
+    let mut fields = Fields::new(raw, columns, place)?;
     let status: AttemptStatus = fields.parsed("status")?;
     let verdict = fields.optional("verdict", Fields::parsed)?;
     let cost_usd = fields.optional("cost_usd", Fields::number)?;
@@ -316,6 +353,18 @@ pub(super) fn parse_attempt(
         }),
         _ => return wrong("an attempt is running exactly when it has no finished_at"),
     };
+    let hstack_version = fields.optional("hstack_version", Fields::text)?;
+    let rules = match (
+        hstack_version,
+        fields.optional("rules_sha256", Fields::text)?,
+    ) {
+        (None, None) => None,
+        (Some(hstack_version), Some(rules_sha256)) => Some(RulesStamp {
+            hstack_version,
+            rules_sha256,
+        }),
+        _ => return wrong("an attempt has either both hstack_version and rules_sha256 or neither"),
+    };
     let attempt = AttemptRecord {
         attempt_id: fields.count("attempt_id")?,
         run_id: fields.parsed("run_id")?,
@@ -328,6 +377,8 @@ pub(super) fn parse_attempt(
         artifact_dir: fields.text("artifact_dir")?,
         started_at: fields.parsed("started_at")?,
         outcome,
+        step: fields.optional("step", Fields::parsed)?,
+        rules,
     };
     check_attempt(&attempt, run, place)?;
     Ok(attempt)
@@ -352,6 +403,18 @@ pub(super) fn check_attempt(
     };
     if vendor != named {
         return wrong(format!("{role} vendor {vendor} is not the run's {named}"));
+    }
+    if let Some(rules) = &attempt.rules {
+        check_filled(place, "hstack_version", &rules.hstack_version)?;
+        let is_digit = |byte: u8| matches!(byte, b'0'..=b'9' | b'a'..=b'f');
+        if rules.rules_sha256.len() != 64 || !rules.rules_sha256.bytes().all(is_digit) {
+            let rule = "must be 64 lowercase hex digits";
+            return Err(refused(place, "rules_sha256", rule));
+        }
+    }
+    let has_step = role == AttemptRole::Builder && attempt.rules.is_some();
+    if attempt.step.is_some() != has_step {
+        return wrong("only a builder has a step, and since 0.12.0 each one has".to_owned());
     }
     let Some(outcome) = &attempt.outcome else {
         return Ok(());

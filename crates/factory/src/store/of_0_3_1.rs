@@ -16,7 +16,7 @@ use crate::store::{
 };
 use crate::types::{
     AttemptOutcome, AttemptRole, Detail, DriverName, EndStatus, EventKind, HstackHome,
-    PendingAction, PrDraft, RunRecord, RunState, Timestamp, Verdict, WorkerBeat,
+    PendingAction, PrDraft, RulesStamp, RunRecord, RunState, Timestamp, Verdict, WorkerBeat,
 };
 
 /// Two runs from their start, as the recorded answers of 0.3.1 have them. Each half ends where a
@@ -145,30 +145,63 @@ fn shown(rows: Vec<Vec<SqlValue>>) -> Value {
     rows.into_iter().map::<Value, _>(row).collect()
 }
 
+/// The rows without the cells that version 5 added, and those cells.
+fn without_new_cells(mut rows: Vec<Vec<SqlValue>>) -> (Vec<Vec<SqlValue>>, Vec<Vec<SqlValue>>) {
+    let mut new = Vec::new();
+    for row in &mut rows {
+        if row[0] != SqlValue::Text("events".to_owned()) {
+            new.push(row.split_off(row.len() - 3));
+        }
+    }
+    (rows, new)
+}
+
 #[test]
-fn a_ledger_is_that_of_0_3_1_and_can_begin_with_it() {
-    let recorded = Recorded::of("store/ledger");
-    // The dump of the first half, and the rows and the draft at the end.
-    let of_0_3_1 = recorded.next();
-    let homes = [new_home(), new_home()];
-    let [only_here, half_here] = homes.each_ref().map(|home| &home.1);
-    write_runs(only_here, 1);
-    fs::create_dir(half_here.root()).unwrap();
-    let db = rusqlite::Connection::open(half_here.ledger()).unwrap();
+fn a_ledger_holds_what_0_3_1_wrote_and_the_playbook() {
+    let of_0_3_1 = Recorded::of("store/ledger").next();
+    let (_folder, home) = new_home();
+    write_runs(&home, 1);
+    write_runs(&home, 2);
+    let (rows, new) = without_new_cells(without_times(&home));
+    assert_eq!(shown(rows), of_0_3_1["rows"]);
+    let (version, rules) = (env!("CARGO_PKG_VERSION"), "0".repeat(64));
+    let expected = json!([
+        ["feature", "build", null],
+        ["feature", "build", null],
+        ["build", version, rules],
+        [null, version, rules],
+    ]);
+    assert_eq!(shown(new), expected);
+    let draft = fs::read_to_string(home.runs().join("run0001/pr-draft.json")).unwrap();
+    assert_eq!(draft, of_0_3_1["draft"]);
+    let (_, attempts, events) = view(&Ledger::new(home), "run0001");
+    assert_eq!((attempts.len(), events.len()), (2, 10));
+}
+
+#[test]
+fn a_ledger_that_0_3_1_wrote_moves_over_once_its_run_is_finished() {
+    let of_0_3_1 = Recorded::of("store/ledger").next();
+    let (_folder, home) = new_home();
+    fs::create_dir(home.root()).unwrap();
+    let db = rusqlite::Connection::open(home.ledger()).unwrap();
     // The rows of a dump can come before those that they name.
     db.pragma_update(None, "foreign_keys", false).unwrap();
-    let half = of_0_3_1["half"].as_str().unwrap();
-    db.execute_batch(half).unwrap();
+    // Its first run is in the middle of a build.
+    db.execute_batch(of_0_3_1["half"].as_str().unwrap())
+        .unwrap();
     db.close().unwrap();
-    assert_eq!(without_times(half_here), without_times(only_here));
-    for home in [only_here, half_here] {
-        write_runs(home, 2);
-        assert_eq!(shown(without_times(home)), of_0_3_1["rows"]);
-        let draft = fs::read_to_string(home.runs().join("run0001/pr-draft.json")).unwrap();
-        assert_eq!(draft, of_0_3_1["draft"]);
-        let (_, attempts, events) = view(&Ledger::new(home.clone()), "run0001");
-        assert_eq!((attempts.len(), events.len()), (2, 10));
-    }
+    let ledger = Ledger::new(home.clone());
+    let refused = ledger.runs().unwrap_err().to_string();
+    assert!(refused.contains(": run0001 (EXECUTING). "), "{refused}");
+
+    raw(&home.ledger())
+        .execute_batch("UPDATE runs SET state = 'VERIFIED' WHERE run_id = 'run0001'")
+        .unwrap();
+    let before = without_times(&home);
+    assert_eq!(ledger.runs().unwrap().len(), 2);
+    let (rows, new) = without_new_cells(without_times(&home));
+    assert_eq!(rows, before);
+    assert!(new.iter().flatten().all(|cell| *cell == SqlValue::Null));
 }
 
 /// The old files come from the code that wrote them before 0.2.0, which 0.3.1 still had.
@@ -178,6 +211,8 @@ fn old_files_become_the_rows_that_0_3_1_makes_of_them() {
         // The order of the runs is that of the folder, which each file system picks for itself.
         let mut rows = all_rows(&home.ledger());
         rows.iter_mut().for_each(|row| drop(row.remove(1)));
+        let (mut rows, new) = without_new_cells(rows);
+        assert!(new.iter().flatten().all(|cell| *cell == SqlValue::Null));
         rows.sort_by_cached_key(|row| format!("{row:?}"));
         shown(rows)
     };
@@ -400,6 +435,7 @@ fn writes_with_others() {
             worker: &worker,
             head_sha: None,
             artifact_dir: Path::new(&writer),
+            rules: &RulesStamp::of_this_hstack(&"0".repeat(64)),
         };
         ledger.start_attempt(&attempt).unwrap();
     }

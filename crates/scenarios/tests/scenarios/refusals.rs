@@ -44,6 +44,30 @@ pub const ALL: &[Scenario] = &[
         name: "home_folders",
         play: home_folders,
     },
+    Scenario {
+        name: "refused_playbook",
+        play: refused_playbook,
+    },
+    Scenario {
+        name: "refused_empty_test_paths",
+        play: refused_empty_test_paths,
+    },
+    Scenario {
+        name: "refused_bad_test_paths",
+        play: refused_bad_test_paths,
+    },
+    Scenario {
+        name: "refused_unknown_skill",
+        play: refused_unknown_skill,
+    },
+    Scenario {
+        name: "refused_repeated_skill",
+        play: refused_repeated_skill,
+    },
+    Scenario {
+        name: "new_keys_accepted",
+        play: new_keys_accepted,
+    },
 ];
 
 /// Reads the repo config first, and then finds no hidden set.
@@ -482,6 +506,54 @@ fn command_lines(world: &mut World) -> Result<()> {
         "read it",
     ];
     world.expect(1, &override_it)?;
+    Ok(())
+}
+
+fn refused_playbook(world: &mut World) -> Result<()> {
+    world.full_text = true;
+    let spec = world.write_spec(&Spec::with("playbook: sprint"))?;
+    world.refused("a playbook that is not known", &["run", &spec])
+}
+
+fn refused_empty_test_paths(world: &mut World) -> Result<()> {
+    world.full_text = true;
+    world.config["verification"]["test_paths"] = json!([]);
+    world.write_config()?;
+    world.refused("an empty test paths list", &READ_CONFIG)
+}
+
+fn refused_bad_test_paths(world: &mut World) -> Result<()> {
+    world.full_text = true;
+    world.config["verification"]["test_paths"] = json!(["."]);
+    world.write_config()?;
+    world.refused("a test path that is not repository-relative", &READ_CONFIG)
+}
+
+fn refused_unknown_skill(world: &mut World) -> Result<()> {
+    world.full_text = true;
+    world.config["skills"] = json!(["rust", "python"]);
+    world.write_config()?;
+    world.refused("an unknown language skill", &READ_CONFIG)
+}
+
+fn refused_repeated_skill(world: &mut World) -> Result<()> {
+    world.full_text = true;
+    world.config["skills"] = json!(["rust", "rust"]);
+    world.write_config()?;
+    world.refused("a language skill that is listed twice", &READ_CONFIG)
+}
+
+/// All three new keys are present, and a run still goes to a pull request.
+fn new_keys_accepted(world: &mut World) -> Result<()> {
+    world.config["skills"] = json!(["rust", "typescript", "kotlin", "swift", "sql"]);
+    world.config["verification"]["test_paths"] = json!(["tests/**", "**/*_test.rs"]);
+    world.add_hidden_set("greets", "hello world\n", &[])?;
+    let edits = json!({"src/app.txt": "hello world\n"});
+    world.claude(json!({"builder-1": {"edits": edits}}))?;
+    let spec = world.write_spec(&Spec::with("playbook: feature"))?;
+    world.expect(0, &["run", &spec])?;
+    let run = world.newest_run()?;
+    world.then(0, "publish", &run, "PR_OPENED")?;
     Ok(())
 }
 

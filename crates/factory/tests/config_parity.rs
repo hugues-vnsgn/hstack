@@ -256,11 +256,78 @@ fn identifiers() {
 #[test]
 fn repo_config() {
     let toolchain = format!("/{}", ["opt", "tools", "bin"].join("/"));
+    let homebrew = format!("/{}", ["opt", "homebrew", "bin"].join("/"));
     let accepted_text = r#"{"repo_id":"widgets","repo_path":"/srv/widgets","default_base_branch":"main","forge_account":"octo","toolchain_path":"TOOLCHAIN","drivers":{"builder_driver":"claude","builder_model":"claude-opus-5-5","builder_effort":"high","verifier_driver":"agy","verifier_model":"gemini-4-neon","verifier_effort":"high","allow_same_vendor_verifier":false,"read_only_dirs":[]},"budgets":{"max_fix_rounds":2,"max_builder_turns":30,"max_builder_budget_usd":5.0,"max_worker_timeout_s":600},"setup":{"deps_cache_dir":"/srv/deps","lockfiles":["package-lock.json"],"install_commands":[["npm","ci"]],"cache_dirs":[],"env":[]},"verification":{"tier1_commands":[["npm","test"]],"protected_paths":[".github/**"],"protected_existing_paths":["tests/**"],"protected_package_json_keys":["scripts"],"sandbox_allow":["localhost"],"format_commands":[]},"trusted_authors":["octo"]}"#;
     let accepted: Value = serde_json::from_str(&accepted_text.replace("TOOLCHAIN", &toolchain))
         .expect("the accepted config is JSON");
+    // The thirty-first difference: `skills` is a known key now, so this old case is accepted
+    // as the same config without that line.
+    let accepts_skills = json!({
+        "ok": {
+            "repo_id": "demo-repo",
+            "repo_path": "/Users/robin/Codes/demo-repo",
+            "default_base_branch": "main",
+            "forge_account": "octo-owner",
+            "toolchain_path": homebrew,
+            "drivers": {
+                "builder_driver": "claude",
+                "builder_model": "claude-opus-5-5",
+                "builder_effort": "high",
+                "verifier_driver": "agy",
+                "verifier_model": "gemini-4-neon",
+                "verifier_effort": "high",
+                "allow_same_vendor_verifier": false,
+                "read_only_dirs": []
+            },
+            "budgets": {
+                "max_fix_rounds": 2,
+                "max_builder_turns": 30,
+                "max_builder_budget_usd": 5.0,
+                "max_worker_timeout_s": 600
+            },
+            "setup": {
+                "deps_cache_dir": "/Users/robin/.hstack/deps-cache/demo-repo",
+                "lockfiles": [
+                    "package-lock.json",
+                    ".scratch/migration/candidate-stack/package-lock.json",
+                    "stack/package-lock.json"
+                ],
+                "install_commands": [
+                    ["npm", "ci", "--prefer-offline"],
+                    ["npm", "ci", "--prefer-offline", "--prefix", ".scratch/migration/candidate-stack"],
+                    ["npm", "ci", "--prefer-offline", "--prefix", "stack"]
+                ],
+                "cache_dirs": [],
+                "env": []
+            },
+            "verification": {
+                "tier1_commands": [["npm", "run", "typecheck"], ["npm", "test"]],
+                "protected_paths": [
+                    "package-lock.json",
+                    ".scratch/migration/candidate-stack/package-lock.json",
+                    "stack/package-lock.json",
+                    ".gitattributes",
+                    "tsconfig.json",
+                    "tsconfig.build.json",
+                    ".github/**",
+                    "scripts/**"
+                ],
+                "protected_existing_paths": ["tests/**"],
+                "protected_package_json_keys": ["scripts"],
+                "sandbox_allow": [
+                    "localhost",
+                    "tmpdir_unix_sockets",
+                    "private_tmp_write",
+                    "bin_ps_no_sandbox"
+                ],
+                "format_commands": []
+            },
+            "trusted_authors": ["octo-owner"]
+        }
+    });
     let overrides = vec![
         ("edge-accepted-3", json!({ "ok": accepted })),
+        ("rejects-unknown-keys-3", accepts_skills),
         (
             "edge-budget-max-worker-timeout-s-6",
             json!({ "error": "$ROOT/widgets.toml: invalid TOML: u64 value was too large (at line 19, column 24)" }),

@@ -11,7 +11,8 @@ use crate::store::{Ledger, RepoLock, StoreError};
 use crate::text::redact::redact_secrets;
 use crate::types::{
     AttemptLiveness, AttemptRecord, AttemptRole, AttemptStatus, CommitId, DriverName, EffortLevel,
-    EventRecord, PendingAction, ReviewKind, RunId, RunRecord, RunState, Slug, Timestamp, Verdict,
+    EventRecord, PendingAction, Playbook, Progress, ReviewKind, RunId, RunRecord, RunState, Slug,
+    Step, Timestamp, Verdict,
 };
 
 /// How many seconds a sign of life counts.
@@ -32,6 +33,8 @@ pub enum Liveness {
 pub struct AttemptView {
     pub attempt_id: u64,
     pub role: AttemptRole,
+    /// What a builder did in this attempt. `None` for a verifier and before 0.12.0.
+    pub step: Option<Step>,
     pub driver: DriverName,
     pub model: String,
     pub effort: EffortLevel,
@@ -43,6 +46,10 @@ pub struct AttemptView {
     pub heartbeat_at: Option<Timestamp>,
     /// Seconds since the last sign of life, with one digit after the point.
     pub age_s: Option<f64>,
+    /// The hStack version whose rules the attempt got. `None` before 0.12.0.
+    pub hstack_version: Option<String>,
+    /// The checksum of the rules that the attempt got. `None` before 0.12.0.
+    pub rules_sha256: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -60,6 +67,9 @@ pub struct RunView {
     pub repo_id: Slug,
     pub work_item_id: Slug,
     pub state: RunState,
+    pub playbook: Option<Playbook>,
+    pub step: Option<Step>,
+    pub step_sha: Option<CommitId>,
     pub review: ReviewKind,
     pub pr_url: Option<String>,
     /// Whether an hStack works on the repo now.
@@ -83,6 +93,9 @@ pub struct Board {
 pub struct RunDetail {
     pub run_id: RunId,
     pub state: RunState,
+    pub playbook: Option<Playbook>,
+    pub step: Option<Step>,
+    pub step_sha: Option<CommitId>,
     pub review: ReviewKind,
     pub work_item_id: Slug,
     pub repo_id: Slug,
@@ -186,7 +199,22 @@ fn redact_json(value: &mut serde_json::Value) {
 fn redacted_attempt(mut view: AttemptView) -> AttemptView {
     view.model = redact_secrets(&view.model);
     view.last_activity = redact_opt(&view.last_activity);
+    view.hstack_version = redact_opt(&view.hstack_version);
+    view.rules_sha256 = redact_opt(&view.rules_sha256);
     view
+}
+
+/// The playbook, the step and the commit of the step before the build, if the run has a progress.
+fn progress_parts(
+    progress: Option<&Progress>,
+) -> (Option<Playbook>, Option<Step>, Option<CommitId>) {
+    progress.map_or((None, None, None), |progress| {
+        (
+            Some(progress.playbook()),
+            Some(progress.step()),
+            progress.step_sha().cloned(),
+        )
+    })
 }
 
 fn redacted_event(mut event: EventRecord) -> EventRecord {
@@ -237,6 +265,7 @@ fn attempt_view(
     AttemptView {
         attempt_id: attempt.attempt_id,
         role: attempt.role,
+        step: attempt.step,
         driver: attempt.driver,
         model: attempt.model.clone(),
         effort: attempt.effort,
@@ -245,6 +274,14 @@ fn attempt_view(
         last_activity: inside_clone(beat.last_activity.as_deref(), &run.clone_path),
         heartbeat_at: beat.heartbeat_at.clone(),
         age_s: age_s.map(round_one_digit),
+        hstack_version: attempt
+            .rules
+            .as_ref()
+            .map(|rules| rules.hstack_version.clone()),
+        rules_sha256: attempt
+            .rules
+            .as_ref()
+            .map(|rules| rules.rules_sha256.clone()),
     }
 }
 
@@ -363,11 +400,15 @@ pub fn board(
         let busy = RepoLock::is_busy(ledger.home(), &run.repo_id)?;
         let next = redact_opt(&next_step(ledger, &run, busy));
         let review = run.review();
+        let (playbook, step, step_sha) = progress_parts(run.progress.as_ref());
         runs.push(RunView {
             run_id: run.run_id,
             repo_id: run.repo_id,
             work_item_id: run.work_item_id,
             state: run.state,
+            playbook,
+            step,
+            step_sha,
             review,
             pr_url: redact_opt(&run.pr_url),
             repo_busy: busy,
@@ -411,9 +452,13 @@ pub fn run_detail(
         None
     };
     let busy = RepoLock::is_busy(ledger.home(), &run.repo_id)?;
+    let (playbook, step, step_sha) = progress_parts(run.progress.as_ref());
     Ok(RunDetail {
         run_id: run.run_id.clone(),
         state: run.state,
+        playbook,
+        step,
+        step_sha,
         review: run.review(),
         work_item_id: run.work_item_id.clone(),
         repo_id: run.repo_id.clone(),
@@ -463,7 +508,7 @@ pub(crate) mod fixture {
     use crate::store::{Ledger, NewAttempt};
     use crate::types::{
         AttemptOutcome, AttemptRecord, AttemptRole, CommitId, Detail, DriverName, EffortLevel,
-        EndStatus, RunId, RunRecord, RunState, Timestamp, Vendor, Verdict, WorkerBeat,
+        EndStatus, RulesStamp, RunId, RunRecord, RunState, Timestamp, Vendor, Verdict, WorkerBeat,
         WorkerConfig,
     };
 
@@ -527,6 +572,7 @@ pub(crate) mod fixture {
             created_at: at(T0),
             updated_at: at(T0),
             allow_same_vendor_verifier: false,
+            progress: None,
         }
     }
 
@@ -553,18 +599,51 @@ pub(crate) mod fixture {
         }
     }
 
-    pub(crate) fn start(ledger: &Ledger, run_id: &str) -> AttemptRecord {
+    fn clear_old_attempt(ledger: &Ledger, run_id: &str, attempt_id: u64) {
+        let db = rusqlite::Connection::open(ledger.path()).unwrap();
+        db.execute(
+            "UPDATE attempts SET step = NULL, hstack_version = NULL, rules_sha256 = NULL \
+             WHERE run_id = ?1 AND attempt_id = ?2",
+            rusqlite::params![run_id, attempt_id as i64],
+        )
+        .unwrap();
+    }
+
+    pub(crate) fn start_with_rules(
+        ledger: &Ledger,
+        run_id: &str,
+        role: AttemptRole,
+        same_vendor: bool,
+        rules: &RulesStamp,
+    ) -> AttemptRecord {
         let id: RunId = run_id.parse().unwrap();
-        let worker = worker(AttemptRole::Builder, false);
+        let worker = worker(role, same_vendor);
         ledger
             .start_attempt(&NewAttempt {
                 run_id: &id,
-                role: AttemptRole::Builder,
+                role,
                 worker: &worker,
                 head_sha: None,
                 artifact_dir: Path::new("/runs/attempts/1"),
+                rules,
             })
             .unwrap()
+    }
+
+    pub(crate) fn start(ledger: &Ledger, run_id: &str) -> AttemptRecord {
+        let started = start_with_rules(
+            ledger,
+            run_id,
+            AttemptRole::Builder,
+            false,
+            &RulesStamp::of_this_hstack(&"0".repeat(64)),
+        );
+        clear_old_attempt(ledger, run_id, started.attempt_id);
+        AttemptRecord {
+            step: None,
+            rules: None,
+            ..started
+        }
     }
 
     pub(crate) fn set_started_at(ledger: &Ledger, run_id: &str, attempt_id: u64, at: &str) {
@@ -599,12 +678,13 @@ pub(crate) mod fixture {
             .unwrap()
     }
 
-    pub(crate) fn finish(
+    pub(crate) fn finish_with_rules(
         ledger: &Ledger,
         run_id: &str,
         role: AttemptRole,
         same_vendor: bool,
         verdict: Option<Verdict>,
+        rules: &RulesStamp,
     ) -> AttemptRecord {
         let id: RunId = run_id.parse().unwrap();
         let worker = worker(role, same_vendor);
@@ -617,6 +697,7 @@ pub(crate) mod fixture {
                 worker: &worker,
                 head_sha: head_arg,
                 artifact_dir: Path::new("/runs/attempts/1"),
+                rules,
             })
             .unwrap();
         ledger
@@ -633,6 +714,29 @@ pub(crate) mod fixture {
                 },
             )
             .unwrap()
+    }
+
+    pub(crate) fn finish(
+        ledger: &Ledger,
+        run_id: &str,
+        role: AttemptRole,
+        same_vendor: bool,
+        verdict: Option<Verdict>,
+    ) -> AttemptRecord {
+        let finished = finish_with_rules(
+            ledger,
+            run_id,
+            role,
+            same_vendor,
+            verdict,
+            &RulesStamp::of_this_hstack(&"0".repeat(64)),
+        );
+        clear_old_attempt(ledger, run_id, finished.attempt_id);
+        AttemptRecord {
+            step: None,
+            rules: None,
+            ..finished
+        }
     }
 
     pub(crate) fn detail(value: Value) -> Detail {
@@ -663,10 +767,159 @@ mod tests {
     use super::fixture::*;
     use super::*;
     use crate::store::RepoLock;
-    use crate::types::{AttemptRole, EventKind, Verdict};
+    use crate::types::{
+        AttemptRole, CommitId, EventKind, Playbook, Progress, RulesStamp, Step, Verdict,
+    };
 
     fn now_at(text: &str) -> Timestamp {
         at(text)
+    }
+
+    #[test]
+    fn every_progress_is_in_the_board_and_detail_with_null_fields_for_an_old_run() {
+        let fixture = home();
+        let ledger = &fixture.ledger;
+        let stamp = RulesStamp {
+            hstack_version: "0.12.0".to_owned(),
+            rules_sha256: "a".repeat(64),
+        };
+        let a = "a".repeat(64);
+        let b = "b".repeat(64);
+        let cases = [
+            ("feature-design", Playbook::Feature, Step::Design, None),
+            ("bugfix-test", Playbook::BugFix, Step::Test, None),
+            ("refactoring-test", Playbook::Refactoring, Step::Test, None),
+            ("feature-build", Playbook::Feature, Step::Build, None),
+            ("bugfix-build", Playbook::BugFix, Step::Build, Some(SHA_B)),
+            (
+                "refactoring-build",
+                Playbook::Refactoring,
+                Step::Build,
+                Some(SHA_B),
+            ),
+        ];
+        for (id, playbook, step, step_sha) in cases {
+            let expected_sha: Option<CommitId> = step_sha.map(|sha| sha.parse().unwrap());
+            let mut record = run(id, RunState::Executing);
+            record.progress = Some(Progress::new(playbook, step, expected_sha.clone()).unwrap());
+            ledger.create_run(&record).unwrap();
+            finish_with_rules(ledger, id, AttemptRole::Builder, false, None, &stamp);
+            let now = now_at(T0);
+            let detail = run_detail(ledger, &id.parse().unwrap(), &now, |_| true).unwrap();
+            assert_eq!(detail.playbook, Some(playbook));
+            assert_eq!(detail.step, Some(step));
+            assert_eq!(detail.step_sha, expected_sha);
+            let detail_json = serde_json::to_value(&detail).unwrap();
+            assert_eq!(detail_json["playbook"], json!(playbook.as_str()));
+            assert_eq!(detail_json["step"], json!(step.as_str()));
+            match &expected_sha {
+                Some(sha) => assert_eq!(detail_json["step_sha"], json!(sha.as_str())),
+                None => assert!(detail_json["step_sha"].is_null()),
+            }
+            let attempt = &detail_json["attempts"][0];
+            assert_eq!(attempt["step"], json!(step.as_str()));
+            assert_eq!(attempt["hstack_version"], "0.12.0");
+            assert_eq!(attempt["rules_sha256"], a);
+
+            let shown = board(ledger, &now, |_| true).unwrap();
+            let entry = shown
+                .runs
+                .iter()
+                .find(|entry| entry.run_id.as_str() == id)
+                .unwrap();
+            assert_eq!(entry.playbook, Some(playbook));
+            assert_eq!(entry.step, Some(step));
+            assert_eq!(entry.step_sha, expected_sha);
+            let entry_json = serde_json::to_value(entry).unwrap();
+            assert_eq!(entry_json["playbook"], json!(playbook.as_str()));
+            assert_eq!(entry_json["step"], json!(step.as_str()));
+            match &expected_sha {
+                Some(sha) => assert_eq!(entry_json["step_sha"], json!(sha.as_str())),
+                None => assert!(entry_json["step_sha"].is_null()),
+            }
+            let view = entry.attempt.as_ref().unwrap();
+            assert_eq!(view.step, Some(step));
+            assert_eq!(view.hstack_version.as_deref(), Some("0.12.0"));
+            assert_eq!(view.rules_sha256.as_deref(), Some(a.as_str()));
+        }
+
+        let mut old = run("old-run", RunState::Executing);
+        old.progress = None;
+        ledger.create_run(&old).unwrap();
+        finish(ledger, "old-run", AttemptRole::Builder, false, None);
+        let now = now_at(T0);
+        let detail = run_detail(ledger, &"old-run".parse().unwrap(), &now, |_| true).unwrap();
+        assert_eq!(
+            (detail.playbook, detail.step, detail.step_sha.as_ref()),
+            (None, None, None)
+        );
+        let detail_json = serde_json::to_value(&detail).unwrap();
+        for field in ["playbook", "step", "step_sha"] {
+            assert!(detail_json[field].is_null(), "{field}: {detail_json}");
+        }
+        let attempt = &detail_json["attempts"][0];
+        for field in ["step", "hstack_version", "rules_sha256"] {
+            assert!(attempt[field].is_null(), "{field}: {attempt}");
+        }
+        let shown = board(ledger, &now, |_| true).unwrap();
+        let entry = shown
+            .runs
+            .iter()
+            .find(|entry| entry.run_id.as_str() == "old-run")
+            .unwrap();
+        assert_eq!(
+            (entry.playbook, entry.step, entry.step_sha.clone()),
+            (None, None, None)
+        );
+        let entry_json = serde_json::to_value(entry).unwrap();
+        for field in ["playbook", "step", "step_sha"] {
+            assert!(entry_json[field].is_null(), "{field}: {entry_json}");
+        }
+        let view = entry.attempt.as_ref().unwrap();
+        assert_eq!(
+            (view.step, &view.hstack_version, &view.rules_sha256),
+            (None, &None, &None)
+        );
+
+        let mut mixed = run("mixed-rules", RunState::Executing);
+        mixed.progress = Some(Progress::BuildFeature);
+        ledger.create_run(&mixed).unwrap();
+        let first = RulesStamp {
+            hstack_version: "0.12.0".to_owned(),
+            rules_sha256: a.clone(),
+        };
+        let second = RulesStamp {
+            hstack_version: "0.13.0".to_owned(),
+            rules_sha256: b.clone(),
+        };
+        finish_with_rules(
+            ledger,
+            "mixed-rules",
+            AttemptRole::Builder,
+            false,
+            None,
+            &first,
+        );
+        finish_with_rules(
+            ledger,
+            "mixed-rules",
+            AttemptRole::Builder,
+            false,
+            None,
+            &second,
+        );
+        let detail = run_detail(ledger, &"mixed-rules".parse().unwrap(), &now, |_| true).unwrap();
+        let stamps: Vec<(&str, &str)> = detail
+            .attempts
+            .iter()
+            .map(|attempt| {
+                (
+                    attempt.view.hstack_version.as_deref().unwrap(),
+                    attempt.view.rules_sha256.as_deref().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(stamps, [("0.12.0", a.as_str()), ("0.13.0", b.as_str())]);
     }
 
     #[test]

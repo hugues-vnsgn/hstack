@@ -15,11 +15,13 @@ use crate::drivers::{
 };
 use crate::engine::Workers;
 use crate::engine::run::tests::rig::{APP, BAD, File, GOOD, HALF, Item, Repo, Rig};
+use crate::engine::run::tests::workers::a_design;
 use crate::engine::run_work_item;
 use crate::git::testing::write;
 use crate::os::testing::make_link;
 use crate::types::{
-    AttemptRole, BuilderResult, DriverName, RunRecord, RunState, Vendor, VerifierResult,
+    AttemptRole, BuilderResult, DesignResult, DriverName, RunRecord, RunState, Vendor,
+    VerifierResult,
 };
 
 /// What a tool writes at one start, and the file that a builder changes before.
@@ -80,6 +82,12 @@ impl BuilderDriver for Tool<Box<dyn BuilderDriver>> {
             driver.run_builder(request)
         })
     }
+
+    fn run_design(&self, request: &BuilderRequest<'_>) -> Result<DesignResult, DriverError> {
+        self.start(request.cwd, request.artifact_dir, |driver| {
+            driver.run_design(request)
+        })
+    }
 }
 
 impl WorkerDriver for Tool<Box<dyn VerifierDriver>> {
@@ -125,17 +133,30 @@ fn run(rig: &Rig, built_by: DriverName, builds: &[Said], reviews: &[Said]) -> Ru
     };
     let builder = make_builder_driver(built_by, Vendor::Anthropic, tools.clone()).unwrap();
     let verifier = make_verifier_driver(DriverName::Agy, Vendor::Google, tools).unwrap();
+    let design = json!({"structured_output": a_design()});
+    let design = judged(match built_by {
+        DriverName::Claude => claude_says(design),
+        DriverName::Agy => agy_says(design),
+    });
     let workers = Workers {
         builder: Some(&Tool {
             driver: builder,
-            plan: RefCell::new(builds.to_vec().into()),
+            plan: RefCell::new([&[design], builds].concat().into()),
         }),
         verifier: Some(&Tool {
             driver: verifier,
             plan: RefCell::new(reviews.to_vec().into()),
         }),
     };
-    run_work_item(&rig.home, &rig.spec(&Item::default()), workers).unwrap()
+    run_work_item(
+        &rig.home,
+        &rig.spec(&Item {
+            design: true,
+            ..Item::default()
+        }),
+        workers,
+    )
+    .unwrap()
 }
 
 /// The result of a `claude` that did its work, with other fields.
@@ -378,6 +399,9 @@ fn an_odd_finding_reaches_the_fix_round_without_its_secret() {
         let mut findings = vec![json!({
             "severity": "blocking", "path": APP, "line": 1, "message": format!("nul <NUL>byte, {ODD}")
         })];
+        findings.extend(ODD_SECRETS.map(|(said, _, _)| {
+            json!({"severity": "blocking", "path": APP, "message": "no", "rule": said})
+        }));
         findings.extend(ODD_SECRETS.map(|(said, _, _)| {
             json!({"severity": "blocking", "path": said, "line": 1, "message": format!("see {said}")})
         }));

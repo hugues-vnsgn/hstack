@@ -11,7 +11,8 @@ use tempfile::TempDir;
 use crate::store::{Ledger, NewAttempt, StoreError, schema};
 use crate::types::{
     AttemptOutcome, AttemptRecord, AttemptRole, CommitId, DriverName, EffortLevel, EndStatus,
-    EventRecord, HstackHome, RunId, RunRecord, RunState, Vendor, Verdict, WorkerConfig,
+    EventRecord, HstackHome, Progress, RulesStamp, RunId, RunRecord, RunState, Vendor, Verdict,
+    WorkerConfig,
 };
 
 pub(super) const T0: &str = "2026-12-18T10:00:00.000000+00:00";
@@ -65,6 +66,7 @@ pub(super) fn a_run(run_id: &str) -> RunRecord {
         created_at: T0.parse().unwrap(),
         updated_at: T0.parse().unwrap(),
         allow_same_vendor_verifier: false,
+        progress: Some(Progress::BuildFeature),
     }
 }
 
@@ -101,6 +103,7 @@ pub(super) fn start(
         worker: &worker,
         head_sha,
         artifact_dir: Path::new("/runs/attempts/1"),
+        rules: &RulesStamp::of_this_hstack(&"0".repeat(64)),
     })
 }
 
@@ -169,7 +172,7 @@ pub(super) fn rows_of(db: &Connection) -> Vec<Vec<SqlValue>> {
     rows
 }
 
-/// Makes a ledger of an older schema with one run, two attempts and an event.
+/// Makes a ledger of an older schema with one verified run, two attempts and an event.
 pub(super) fn make_old_ledger(home: &HstackHome, version: i64) {
     fs::create_dir_all(home.root()).unwrap();
     let db = raw(&home.ledger());
@@ -184,7 +187,7 @@ pub(super) fn make_old_ledger(home: &HstackHome, version: i64) {
             base_sha, branch_name, clone_path, builder_vendor, verifier_vendor, state,
             fix_rounds_used, created_at, updated_at)
          VALUES ('run0001', 'wi-1', 'widgets', '/specs/wi-1.md', '{spec}', 'main', '{base}',
-            'hstack/wi-1-run0001', '/home/.hstack/work/run0001', 'anthropic', 'google', 'INTAKE',
+            'hstack/wi-1-run0001', '/home/.hstack/work/run0001', 'anthropic', 'google', 'VERIFIED',
             0, '{T0}', '{T0}');
          INSERT INTO attempts (attempt_id, run_id, role, driver, vendor, model, effort, head_sha,
             status, verdict, cost_usd, duration_s, artifact_dir, started_at, finished_at)
@@ -196,11 +199,42 @@ pub(super) fn make_old_ledger(home: &HstackHome, version: i64) {
             (1, 'run0001', 'gate_result', NULL, NULL, NULL, '{{\"path\": \"a\\udcff\"}}', '{T0}');"
     ))
     .unwrap();
-    if version == 3 {
+    if version >= 3 {
         db.execute(
             "UPDATE attempts SET pid = 4242, heartbeat_at = ?1, last_activity = 'Read a.txt'",
             [T1],
         )
         .unwrap();
     }
+}
+
+/// Makes the ledger one that hStack 0.11.1 could have written, with the same runs.
+pub(crate) fn go_back_to_version_4(ledger: &Path) {
+    let older = ledger.with_file_name("older.db");
+    let db = raw(&older);
+    for statement in schema::statements(4).unwrap() {
+        db.execute_batch(statement).unwrap();
+    }
+    db.execute("ATTACH ?1 AS newer", [ledger.to_str().unwrap()])
+        .unwrap();
+    for table in ["runs", "attempts", "events"] {
+        let columns: String = db
+            .query_row(
+                "SELECT group_concat(name, ', ') FROM pragma_table_info(?1, 'main')",
+                [table],
+                |row| row.get(0),
+            )
+            .unwrap();
+        db.execute_batch(&format!(
+            "INSERT INTO main.{table} (rowid, {columns}) SELECT rowid, {columns} FROM newer.{table}"
+        ))
+        .unwrap();
+    }
+    db.execute_batch("DETACH newer; PRAGMA user_version = 4; PRAGMA journal_mode = WAL")
+        .unwrap();
+    db.close().unwrap();
+    for end in ["-wal", "-shm"] {
+        let _ = fs::remove_file(ledger.with_file_name(format!("ledger.db{end}")));
+    }
+    fs::rename(older, ledger).unwrap();
 }

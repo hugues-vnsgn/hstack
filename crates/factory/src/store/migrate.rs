@@ -11,6 +11,7 @@ use rusqlite::{Connection, OpenFlags, Transaction, TransactionBehavior};
 use crate::os::fs::{FsError, Readers, create_file, publish, sync_folder};
 use crate::store::schema::{self, SCHEMA_VERSION};
 use crate::store::{Fault, StoreError, file};
+use crate::types::RunState;
 
 /// Gets a ledger that was just opened ready for use.
 ///
@@ -20,7 +21,8 @@ use crate::store::{Fault, StoreError, file};
 ///
 /// # Errors
 ///
-/// For a schema that it does not know, and for an older one if `read_only` is set.
+/// For a schema that it does not know, and for an older one if `read_only` is set or if it has a run
+/// that is not finished.
 pub(super) fn prepare(db: &Connection, ledger: &Path, read_only: bool) -> Result<(), Fault> {
     db.execute_batch("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000")?;
     let version = version_of(db)?;
@@ -104,7 +106,7 @@ fn objects(db: &Connection) -> rusqlite::Result<Objects> {
     .collect()
 }
 
-/// Rebuilds the tables that differ, because SQLite cannot change the rules of a table in place.
+/// Rebuilds the two tables that differ, because SQLite cannot change the rules of a table in place.
 fn upgrade(db: &Connection, ledger: &Path) -> Result<(), Fault> {
     // SQLite ignores this inside a transaction, and with it on, `DROP TABLE runs` would fail.
     run(db, "PRAGMA foreign_keys = OFF")?;
@@ -138,15 +140,14 @@ fn upgrade_rows(db: &Connection, ledger: &Path) -> Result<Option<(i64, PathBuf)>
     if objects(&change)? != objects_after(&old)? {
         return refuse(other_schema(ledger, version));
     }
+    refuse_unfinished_runs(&change, ledger, version)?;
     let copy = keep_copy(ledger, version)?;
     rebuild(&change, "runs", schema::RUNS)?;
     run(&change, schema::RUNS_INDEX)?;
     run(&change, schema::RUN_VENDOR_TRIGGER)?;
-    if version < 3 {
-        rebuild(&change, "attempts", schema::ATTEMPTS)?;
-        for statement in schema::AROUND_ATTEMPTS {
-            run(&change, statement)?;
-        }
+    rebuild(&change, "attempts", schema::ATTEMPTS)?;
+    for statement in schema::AROUND_ATTEMPTS {
+        run(&change, statement)?;
     }
     reached("PRAGMA foreign_key_check");
     if change.prepare("PRAGMA foreign_key_check")?.exists([])? {
@@ -159,6 +160,34 @@ fn upgrade_rows(db: &Connection, ledger: &Path) -> Result<Option<(i64, PathBuf)>
     reached("COMMIT");
     change.commit()?;
     Ok(Some((version, copy)))
+}
+
+/// The last hStack that works on a run of the older schemas.
+const LAST_BEFORE_PLAYBOOKS: &str = "0.11.1";
+
+/// Refuses a ledger with a run that has work before it. Such a run knows neither its playbook nor
+/// its step, so this hStack cannot go on with it.
+fn refuse_unfinished_runs(db: &Connection, ledger: &Path, version: i64) -> Result<(), Fault> {
+    let unfinished = RunState::ALL.iter().filter(|state| state.is_unfinished());
+    let words: Vec<String> = unfinished.map(|state| format!("'{state}'")).collect();
+    let found: Vec<String> = db
+        .prepare(&format!(
+            "SELECT run_id || ' (' || state || ')' FROM runs WHERE state IN ({}) \
+             ORDER BY created_at, run_id",
+            words.join(", ")
+        ))?
+        .query_map([], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    if found.is_empty() {
+        return Ok(());
+    }
+    refuse(format!(
+        "ledger {} stays at schema version {version}, because these runs are not finished: {}. \
+         Use hStack {LAST_BEFORE_PLAYBOOKS} to finish each with `hstack resume <run_id>` or to \
+         end it with `hstack close <run_id> --reason \"<text>\"`, and then try again",
+        ledger.display(),
+        found.join(", ")
+    ))
 }
 
 /// Gives a table a new definition and keeps its rows with their rowids.

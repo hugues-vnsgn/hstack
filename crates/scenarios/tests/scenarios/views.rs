@@ -95,9 +95,11 @@ fn dead_run(world: &mut World) -> Result<()> {
     let run = world.newest_run()?;
     world.expect(0, &["status", "--json"])?;
     // The worker still runs, and its last sign of life is old.
-    let beat = "SELECT heartbeat_at FROM attempts";
+    let beat = "SELECT heartbeat_at FROM attempts WHERE status = 'running'";
     let last = world.query(&world.ledger(), beat)?[0]["heartbeat_at"].clone();
-    let set = |time: &str| format!("UPDATE attempts SET heartbeat_at = '{time}'");
+    let set = |time: &str| {
+        format!("UPDATE attempts SET heartbeat_at = '{time}' WHERE status = 'running'")
+    };
     world.change_ledger(&set("2026-01-02T03:04:05.000000+00:00"))?;
     world.expect(0, &["status", "--json"])?;
     world.change_ledger(&set(last.as_str().context("no sign of life")?))?;

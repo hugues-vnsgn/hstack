@@ -8,6 +8,8 @@ mod answers;
 mod base_check;
 mod builder;
 mod change;
+mod design;
+mod first_step;
 mod github;
 mod hidden_sets;
 mod history;

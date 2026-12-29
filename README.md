@@ -28,7 +28,7 @@ Claude Code, Google Antigravity, Orca and omp have full support. The skills of e
 Add the pinned marketplace, then install the plugin. Observed on 2026-12-29: the host installed `hstack` 0.11.0 with 67 skills.
 
 ```sh
-claude plugin marketplace add hugues-vnsgn/hstack#v0.11.1
+claude plugin marketplace add hugues-vnsgn/hstack#v0.12.0
 claude plugin install hstack@hstack
 ```
 
@@ -39,7 +39,7 @@ If an `hstack` marketplace is already configured, run `claude plugin marketplace
 Add the pinned marketplace, then add the plugin. Observed on 2026-12-29: Codex cached `hstack` 0.11.0 with 67 skills. A Codex session that uses a skill of 0.10.0 or newer is unobserved.
 
 ```sh
-codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.11.1
+codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.12.0
 codex plugin add hstack@hstack
 ```
 
@@ -50,10 +50,10 @@ Keep the `--ref`. A Codex marketplace entry without a ref follows `main`. If an 
 Install the release from GitHub. Observed on 2026-12-28 with `v0.10.0`, and a new session that ran a 0.10.0 skill. On 2026-12-29, a new Antigravity session ran a skill of an installed 0.11.0.
 
 ```sh
-agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.11.1/plugin
+agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.12.0/plugin
 ```
 
-The install replaces an installed copy in place, so you do not need to uninstall it first. After the install, `agy plugin list` must show `hstack` at 0.11.1 with `Source: antigravity`. Observed on 2026-12-28 for the update from 0.9.0 to 0.10.0. To install from a checkout instead, follow [the plugin README](plugin/README.md#install).
+The install replaces an installed copy in place, so you do not need to uninstall it first. After the install, `agy plugin list` must show `hstack` at 0.12.0 with `Source: antigravity`. Observed on 2026-12-28 for the update from 0.9.0 to 0.10.0. To install from a checkout instead, follow [the plugin README](plugin/README.md#install).
 
 #### Cursor
 
@@ -64,11 +64,11 @@ Cursor loads hStack from the Claude Code install. Install the skills for Claude 
 omp (Oh My Pi) needs hStack 0.10.0 or newer. It cannot pin a marketplace to a release tag, so clone the tag and add the clone. Observed on 2026-12-29 with `v0.11.0` and omp 19.8.15. A new session that ran an installed skill was observed with 0.10.0. A playbook run with an installed copy is unobserved.
 
 ```sh
-git clone --depth 1 --branch v0.11.1 https://github.com/hugues-vnsgn/hstack.git "/absolute/path/to/clone"
+git clone --depth 1 --branch v0.12.0 https://github.com/hugues-vnsgn/hstack.git "/absolute/path/to/clone"
 omp plugin marketplace add "/absolute/path/to/clone" && omp plugin install hstack@hstack
 ```
 
-Keep the `&&`. If the marketplace is missing, `omp plugin install hstack@hstack` looks for the npm package `hstack`, which belongs to someone else. After the install, `omp plugin list` must show `hstack@hstack` at 0.11.1. omp copies the plugin into its own cache.
+Keep the `&&`. If the marketplace is missing, `omp plugin install hstack@hstack` looks for the npm package `hstack`, which belongs to someone else. After the install, `omp plugin list` must show `hstack@hstack` at 0.12.0. omp copies the plugin into its own cache.
 
 To update an installed copy, clone the new tag as above, remove the marketplace, add the new clone, and install with `--force`:
 
@@ -99,18 +99,18 @@ If the Python version is installed, [remove it first](docs/FACTORY.md#update-fro
 
 ```bash
 cd "$(mktemp -d)"
-gh release download v0.11.1 --repo hugues-vnsgn/hstack
+gh release download v0.12.0 --repo hugues-vnsgn/hstack
 shasum -a 256 -c SHA256SUMS
 mkdir -p ~/.local/bin
-tar -xzf hstack-0.11.1-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack
+tar -xzf hstack-0.12.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack
 ~/.local/bin/hstack --version
 ```
 
-The last command must print `hstack 0.11.1`. Without `gh`, download both files with `curl`:
+The last command must print `hstack 0.12.0`. Without `gh`, download both files with `curl`:
 
 ```bash
-curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.11.1/hstack-0.11.1-aarch64-apple-darwin.tar.gz
-curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.11.1/SHA256SUMS
+curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.12.0/hstack-0.12.0-aarch64-apple-darwin.tar.gz
+curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.12.0/SHA256SUMS
 ```
 
 Do not download the program with a browser. It has no Apple developer signature and is not notarized, so macOS may block a copy that a browser saved. macOS does not mark files from `gh` or `curl` that way.

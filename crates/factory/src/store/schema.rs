@@ -1,11 +1,11 @@
 //! The text of each schema that a ledger can have.
 //!
-//! 0.3.1 and this program compare this text letter by letter before they touch a ledger, so a
-//! change to one letter shuts both out. It stands here and not in SQL files, because Git may give
+//! Every hStack compares this text letter by letter before it touches a ledger, so a change to one
+//! letter shuts it out. It stands here and not in SQL files, because Git may give
 //! those other line ends.
 
-/// The schema that this program writes. It can read 1 to 3 too, and upgrades them.
-pub const SCHEMA_VERSION: i64 = 4;
+/// The schema that this program writes. It upgrades 1 to 4.
+pub const SCHEMA_VERSION: i64 = 5;
 
 /// `runs`, with the rule for the two vendors and the columns that came later.
 macro_rules! runs {
@@ -103,13 +103,32 @@ END"
 }
 
 const RUNS_1: &str = runs!("verifier_vendor != builder_vendor", "");
-pub(super) const RUNS: &str = runs!(
+const RUNS_4: &str = runs!(
     "(
             verifier_vendor != builder_vendor OR allow_same_vendor_verifier = 1
         )",
     ",
     allow_same_vendor_verifier INTEGER NOT NULL DEFAULT 0
         CHECK (allow_same_vendor_verifier IN (0, 1))"
+);
+// SQLite takes a rule that gives NULL as kept. In the last one `step` is not NULL, because the rule
+// before it says so.
+pub(super) const RUNS: &str = runs!(
+    "(
+            verifier_vendor != builder_vendor OR allow_same_vendor_verifier = 1
+        )",
+    ",
+    allow_same_vendor_verifier INTEGER NOT NULL DEFAULT 0
+        CHECK (allow_same_vendor_verifier IN (0, 1)),
+    playbook TEXT CHECK (playbook IN ('feature', 'bug-fix', 'refactoring')),
+    step TEXT CHECK (step IN ('design', 'test', 'build')),
+    step_sha TEXT CHECK (step_sha IS NULL OR (trim(step_sha, char(9, 10, 11, 12, 13, 32)) != '' AND instr(step_sha, char(0)) = 0)),
+    CHECK ((playbook IS NULL) = (step IS NULL)),
+    CHECK (CASE
+        WHEN playbook IS NULL THEN step_sha IS NULL
+        WHEN playbook = 'feature' THEN step != 'test' AND step_sha IS NULL
+        ELSE step != 'design' AND (step = 'build') = (step_sha IS NOT NULL)
+    END)"
 );
 
 const ATTEMPTS_1: &str = attempts!(
@@ -120,13 +139,29 @@ const ATTEMPTS_2: &str = attempts!(
     "(driver = 'claude' AND vendor = 'anthropic') OR (driver = 'agy' AND vendor IN ('anthropic', 'google'))",
     ""
 );
-pub(super) const ATTEMPTS: &str = attempts!("(driver = 'claude' AND vendor = 'anthropic') OR (driver = 'agy' AND vendor IN ('anthropic', 'google'))", "
+const ATTEMPTS_3: &str = attempts!("(driver = 'claude' AND vendor = 'anthropic') OR (driver = 'agy' AND vendor IN ('anthropic', 'google'))", "
     pid INTEGER CHECK (pid IS NULL OR pid >= 1),
     heartbeat_at TEXT CHECK (heartbeat_at IS NULL OR (trim(heartbeat_at, char(9, 10, 11, 12, 13, 32)) != '' AND instr(heartbeat_at, char(0)) = 0)),
     last_activity TEXT CHECK (
         last_activity IS NULL
         OR (length(last_activity) <= 200 AND instr(last_activity, char(0)) = 0)
     ),");
+pub(super) const ATTEMPTS: &str = attempts!("(driver = 'claude' AND vendor = 'anthropic') OR (driver = 'agy' AND vendor IN ('anthropic', 'google'))", "
+    pid INTEGER CHECK (pid IS NULL OR pid >= 1),
+    heartbeat_at TEXT CHECK (heartbeat_at IS NULL OR (trim(heartbeat_at, char(9, 10, 11, 12, 13, 32)) != '' AND instr(heartbeat_at, char(0)) = 0)),
+    last_activity TEXT CHECK (
+        last_activity IS NULL
+        OR (length(last_activity) <= 200 AND instr(last_activity, char(0)) = 0)
+    ),
+    step TEXT CHECK (step IN ('design', 'test', 'build')),
+    hstack_version TEXT CHECK (hstack_version IS NULL OR (trim(hstack_version, char(9, 10, 11, 12, 13, 32)) != '' AND instr(hstack_version, char(0)) = 0)),
+    rules_sha256 TEXT CHECK (
+        rules_sha256 IS NULL
+        OR (length(rules_sha256) = 64 AND rules_sha256 NOT GLOB '*[^0-9a-f]*'
+            AND instr(rules_sha256, char(0)) = 0)
+    ),
+    CHECK ((hstack_version IS NULL) = (rules_sha256 IS NULL)),
+    CHECK ((step IS NOT NULL) = (role = 'builder' AND hstack_version IS NOT NULL)),");
 
 const EVENTS: &str = "CREATE TABLE events (
     event_id INTEGER NOT NULL CHECK (event_id >= 1),
@@ -166,7 +201,8 @@ pub(super) fn statements(version: i64) -> Option<[&'static str; 10]> {
     let (runs, attempts) = match version {
         1 => (RUNS_1, ATTEMPTS_1),
         2 => (RUNS_1, ATTEMPTS_2),
-        3 => (RUNS_1, ATTEMPTS),
+        3 => (RUNS_1, ATTEMPTS_3),
+        4 => (RUNS_4, ATTEMPTS_3),
         SCHEMA_VERSION => (RUNS, ATTEMPTS),
         _ => return None,
     };
@@ -209,6 +245,10 @@ mod tests {
             (
                 4,
                 "1596470af5fe901d3be1ca931acb483ca14262ed1050c0ce3373665e41563dee",
+            ),
+            (
+                5,
+                "fe3b4b7064c7d730871c611163a183f0832a19a4c2fc8e9dde4e4d5f75bea36f",
             ),
         ] {
             let text = statements(version).unwrap().join("\n");

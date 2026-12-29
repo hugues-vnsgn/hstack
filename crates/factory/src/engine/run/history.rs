@@ -5,14 +5,15 @@
 
 use serde_json::{Value, json};
 
+use crate::drivers::read_design;
 use crate::engine::briefs::review_feedback;
 use crate::engine::{EngineError, refused};
 use crate::pystr::repr;
 use crate::text::json::python_text;
 use crate::text::markdown::fenced;
 use crate::types::{
-    AllowedBaseFailure, CommitId, EventRecord, GateName, HoldoutPin, RunRecord, RunState, Slug,
-    UncheckedRule, Verdict, VerifierFinding, WorkItemSpec,
+    AllowedBaseFailure, CommitId, Design, EventRecord, GateName, HoldoutPin, Progress, RunRecord,
+    RunState, Slug, Step, UncheckedRule, Verdict, VerifierFinding, WorkItemSpec,
 };
 
 /// How Tier 1 ran on a head.
@@ -22,6 +23,13 @@ pub(in crate::engine) struct HeadCheck {
     pub(in crate::engine) summary: String,
     /// Empty if the event does not say it.
     pub(in crate::engine) failed_commands: Vec<String>,
+}
+
+/// What hStack said about the commit of a first step.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::engine) struct StepCheck {
+    pub(in crate::engine) passed: bool,
+    pub(in crate::engine) summary: String,
 }
 
 /// What a review said, without its verdict.
@@ -157,6 +165,48 @@ pub(in crate::engine) fn last_head_check(
     })
 }
 
+/// What hStack said about this commit of a first step.
+pub(in crate::engine) fn last_step_check(
+    events: &[EventRecord],
+    sha: &CommitId,
+) -> Option<StepCheck> {
+    let last = results(events, GateName::FirstStep, Some(sha)).next_back()?;
+    Some(StepCheck {
+        passed: last.passed() == Some(true),
+        summary: text(last, "summary").unwrap_or_default(),
+    })
+}
+
+/// The design from which the builder of a feature works.
+///
+/// # Errors
+///
+/// If the run has none on record.
+pub(in crate::engine) fn accepted_design(
+    events: &[EventRecord],
+    run: &RunRecord,
+) -> Result<Design, EngineError> {
+    let mut designs = results(events, GateName::Design, Some(&run.base_sha)).rev();
+    let accepted = designs.find(|event| event.passed() == Some(true));
+    let design = accepted.and_then(|event| read_design(event.detail.get("design")?).ok());
+    match design {
+        Some(design) => Ok(design),
+        None => {
+            let run_id = &run.run_id;
+            refused(format!(
+                "run {run_id} has no readable design in its events; run `hstack close {run_id}` \
+                 and start a new run"
+            ))
+        }
+    }
+}
+
+/// Whether the last check of the base passed. `None` if there was none.
+pub(in crate::engine) fn last_base_check(events: &[EventRecord], base: &CommitId) -> Option<bool> {
+    let last = results(events, GateName::BaselineTier1, Some(base)).next_back()?;
+    Some(last.passed() == Some(true))
+}
+
 /// Whether one check of the base that passed ran all `needed` commands. `configured` are all of
 /// the repo.
 pub(in crate::engine) fn base_already_passed(
@@ -212,12 +262,28 @@ pub(in crate::engine) fn fix_round_cause(
     }
 }
 
+/// Why the last design was not accepted. `None` before the first one.
+pub(in crate::engine) fn last_design_feedback(
+    events: &[EventRecord],
+    run: &RunRecord,
+) -> Option<String> {
+    let last = results(events, GateName::Design, Some(&run.base_sha)).next_back()?;
+    text(last, "summary")
+}
+
 /// Why the last check of a head failed, for the builder that goes on with the fix round.
 pub(in crate::engine) fn last_failure_feedback(
     events: &[EventRecord],
     run: &RunRecord,
 ) -> Option<String> {
     let head = run.head_sha.as_ref()?;
+    if let Some(Progress::First(_)) = run.progress {
+        // It can be about a commit before the head, which hStack took back.
+        let mut steps = events.iter().rev();
+        let last = steps.find(|event| event.gate() == Some(GateName::FirstStep))?;
+        let summary = text(last, "summary").unwrap_or_default();
+        return Some(step_feedback(last.head_sha.as_ref()?, &summary, head));
+    }
     let of_head = |event: &&EventRecord| event.head_sha.as_ref() == Some(head);
     events
         .iter()
@@ -254,6 +320,25 @@ fn is_fail(event: &EventRecord) -> bool {
 
 pub(in crate::engine) fn tier1_feedback(head: &CommitId, summary: &str) -> String {
     format!("Tier 1 failed on `{head}`.\n\n{}", fenced(summary, "text"))
+}
+
+/// `failed` is the commit that did not end the step, and the next builder goes on from `start`.
+pub(in crate::engine) fn step_feedback(
+    failed: &CommitId,
+    summary: &str,
+    start: &CommitId,
+) -> String {
+    let next = if failed == start {
+        "The files that it added are in your checkout. You may change them."
+    } else {
+        "hStack took the whole commit back, so the checkout has the files of the base again. Add \
+         the tests, and nothing else."
+    };
+    format!(
+        "The step `{}` failed on `{failed}`.\n\n{}\n\n{next}",
+        Step::Test,
+        fenced(summary, "text")
+    )
 }
 
 /// It names neither the set nor what it printed, because the builder must not learn how it is
@@ -338,6 +423,7 @@ fn finding(item: &Value) -> Option<VerifierFinding> {
         path: item.get("path")?.as_str()?.to_owned(),
         message: item.get("message")?.as_str()?.to_owned(),
         line,
+        rule: item.get("rule").and_then(Value::as_str).map(str::to_owned),
     })
 }
 

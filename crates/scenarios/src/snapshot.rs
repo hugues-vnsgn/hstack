@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use serde_json::{Map, Value, json};
 
 use crate::ledger::rows;
@@ -12,6 +12,9 @@ use crate::names::Names;
 use crate::world::{Done, Run, World};
 
 const SHORT_FILE: usize = 200;
+
+/// The start of a checksum that nobody worked out.
+const NO_CHECKSUM: &str = "000000000000";
 
 /// Each long file of the runs, and the first place that held it.
 type Seen = HashMap<String, String>;
@@ -38,7 +41,13 @@ pub(crate) fn take(world: &mut World) -> Result<Value> {
     all.insert("left".into(), left(world, &mut names)?);
     all.insert("notes".into(), names.value(&json!(world.notes)));
     all.insert("commits".into(), json!(names.commits()));
-    Ok(Value::Object(all))
+    let all = Value::Object(all);
+    // Else a new recording would make them right.
+    ensure!(
+        !all.to_string().contains(NO_CHECKSUM),
+        "an attempt or a status shows zeroes as the checksum of the rules"
+    );
+    Ok(all)
 }
 
 pub(crate) fn step(done: &Done, names: &mut Names) -> Value {
@@ -147,6 +156,7 @@ fn collect(
             "worker.sb" => json!("<cage>"),
             "verdict.schema.json" if !world.full_text => json!(names.hash(&text)),
             "call.json" => call(world, &path, &text, names)?,
+            "brief.md" => names.lines(&with_headings_of_rules(&text)),
             name if [".json", ".child"].iter().any(|end| name.ends_with(end)) => names.json(&text),
             _ => names.lines(&text),
         };
@@ -156,6 +166,22 @@ fn collect(
         );
     }
     Ok(())
+}
+
+/// A brief in which the hStack rules show only their headings. Their texts are the skills, and the
+/// answers would change with each edit of one.
+fn with_headings_of_rules(brief: &str) -> String {
+    let mut is_rule = false;
+    let mut shown = String::new();
+    for line in brief.split_inclusive('\n') {
+        if line.starts_with("## ") {
+            is_rule = line == "## hStack rules\n";
+        }
+        if !is_rule || line.starts_with("## ") || line.starts_with("### ") {
+            shown.push_str(line);
+        }
+    }
+    shown
 }
 
 /// What a worker was started with. Its brief is in `brief.md` already.
@@ -173,6 +199,9 @@ fn call(world: &World, path: &Path, text: &str, names: &mut Names) -> Result<Val
     for arg in call["args"].as_array_mut().into_iter().flatten() {
         if *arg == brief {
             *arg = json!("<brief.md>");
+        } else if let Some(text) = arg.as_str() {
+            // `brief.md` hides a secret that the worker got.
+            *arg = json!(with_headings_of_rules(text));
         }
     }
     let mut call = names.value(&call);
@@ -236,9 +265,12 @@ fn left(world: &World, names: &mut Names) -> Result<Value> {
             if ["-wal", "-shm"].iter().any(|end| name.ends_with(end)) || name.starts_with("xcrun") {
                 continue;
             }
-            // A cache folder is named after a hash that covers a path of the scenario.
+            // A cache folder is named after a hash that covers a path of the scenario. The folder
+            // that a killed run leaves has a random name.
             found.push(if name.len() == 64 {
                 "<cache>".into()
+            } else if name.starts_with("hst-") {
+                "hst-...".into()
             } else {
                 names.text(&name)
             });

@@ -20,11 +20,14 @@
               "effort": "high",
               "head_sha": null,
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             }
           ],
@@ -37,6 +40,7 @@
           "next": "this run is final. Read the blocker and the last builder attempt in <home>/runs/<run-1>/attempts/. Fix the cause, then hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -44,6 +48,8 @@
           "review": "cross-vendor",
           "run_id": "<run-1>",
           "state": "FAILED_WORKER",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -60,11 +66,14 @@
               "effort": "high",
               "head_sha": null,
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             }
           ],
@@ -77,6 +86,7 @@
           "next": "this run is final. Read the blocker and the last builder attempt in <home>/runs/<run-2>/attempts/. Fix the cause, then hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -84,6 +94,8 @@
           "review": "cross-vendor",
           "run_id": "<run-2>",
           "state": "FAILED_WORKER",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -100,11 +112,14 @@
               "effort": "high",
               "head_sha": null,
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "failed",
+              "step": "build",
               "verdict": null
             }
           ],
@@ -117,6 +132,7 @@
           "next": "this run is final. Read the blocker and the last builder attempt in <home>/runs/<run-3>/attempts/. Fix the cause, then hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -124,6 +140,8 @@
           "review": "cross-vendor",
           "run_id": "<run-3>",
           "state": "FAILED_WORKER",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -140,11 +158,14 @@
               "effort": "high",
               "head_sha": null,
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "failed",
+              "step": "build",
               "verdict": null
             }
           ],
@@ -157,6 +178,7 @@
           "next": "this run is final. Read the blocker and the last builder attempt in <home>/runs/<run-4>/attempts/. Fix the cause, then hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -164,6 +186,8 @@
           "review": "cross-vendor",
           "run_id": "<run-4>",
           "state": "FAILED_WORKER",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       }
@@ -285,12 +309,15 @@
           "finished_at": "<time>",
           "head_sha": null,
           "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
           "last_activity": null,
           "model": "claude-opus-5-6",
           "pid": "<number>",
           "role": "builder",
+          "rules_sha256": "<checksum>",
           "started_at": "<time>",
           "status": "done",
+          "step": "build",
           "vendor": "anthropic",
           "verdict": null
         }
@@ -339,6 +366,10 @@
           "",
           "- [ ] src/app.txt says hello world.",
           "",
+          "## Step",
+          "",
+          "This is the step `build` of a feature. Make the change that the spec asks for.",
+          "",
           "## Rules",
           "",
           "- You have no shell. Use only built-in file read, edit, write, directory listing and search tools inside this checkout; never run shell commands.",
@@ -346,7 +377,15 @@
           "- Do not change lockfiles, protected paths, existing files under `tests/` or `package.json` scripts. The Diff Gate rejects such a diff before any check runs.",
           "- Protected paths this work item may change: none.",
           "- New test files are welcome. Leave only the edits the spec needs.",
-          "- Later work items add fields and columns, and they cannot change your...#4c5ca5eeee5991e8"
+          "- Later work items add fields and columns, and they cannot change your...#4c5ca5eeee5991e8",
+          "",
+          "## hStack rules",
+          "### laziness-protocol",
+          "### boundary-discipline",
+          "### type-system-discipline",
+          "### minimize-reader-load",
+          "### make-operations-idempotent",
+          "### test-behavior-not-implementation"
         ],
         "attempts/builder-1/raw.json": {
           "api_error_status": null,
@@ -427,12 +466,15 @@
           "head_sha": null,
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_number": null,
           "pr_url": null,
           "repo_id": "widgets",
           "spec_path": "<root>/specs/wi-1.md",
           "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
           "state": "FAILED_WORKER",
+          "step": "build",
+          "step_sha": null,
           "updated_at": "<time>",
           "verifier_vendor": "google",
           "work_item_id": "wi-1"
@@ -451,12 +493,15 @@
           "finished_at": "<time>",
           "head_sha": null,
           "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
           "last_activity": null,
           "model": "claude-opus-5-6",
           "pid": "<number>",
           "role": "builder",
+          "rules_sha256": "<checksum>",
           "started_at": "<time>",
           "status": "done",
+          "step": "build",
           "vendor": "anthropic",
           "verdict": null
         }
@@ -569,12 +614,15 @@
           "head_sha": null,
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_number": null,
           "pr_url": null,
           "repo_id": "widgets",
           "spec_path": "<root>/specs/wi-1.md",
           "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
           "state": "FAILED_WORKER",
+          "step": "build",
+          "step_sha": null,
           "updated_at": "<time>",
           "verifier_vendor": "google",
           "work_item_id": "wi-1"
@@ -593,12 +641,15 @@
           "finished_at": "<time>",
           "head_sha": null,
           "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
           "last_activity": null,
           "model": "claude-opus-5-6",
           "pid": "<number>",
           "role": "builder",
+          "rules_sha256": "<checksum>",
           "started_at": "<time>",
           "status": "failed",
+          "step": "build",
           "vendor": "anthropic",
           "verdict": null
         }
@@ -705,12 +756,15 @@
           "head_sha": null,
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_number": null,
           "pr_url": null,
           "repo_id": "widgets",
           "spec_path": "<root>/specs/wi-1.md",
           "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
           "state": "FAILED_WORKER",
+          "step": "build",
+          "step_sha": null,
           "updated_at": "<time>",
           "verifier_vendor": "google",
           "work_item_id": "wi-1"
@@ -729,12 +783,15 @@
           "finished_at": "<time>",
           "head_sha": null,
           "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
           "last_activity": null,
           "model": "claude-opus-5-6",
           "pid": "<number>",
           "role": "builder",
+          "rules_sha256": "<checksum>",
           "started_at": "<time>",
           "status": "failed",
+          "step": "build",
           "vendor": "anthropic",
           "verdict": null
         }
@@ -851,12 +908,15 @@
           "head_sha": null,
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_number": null,
           "pr_url": null,
           "repo_id": "widgets",
           "spec_path": "<root>/specs/wi-1.md",
           "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
           "state": "FAILED_WORKER",
+          "step": "build",
+          "step_sha": null,
           "updated_at": "<time>",
           "verifier_vendor": "google",
           "work_item_id": "wi-1"
@@ -872,6 +932,7 @@
       "stdout": [
         "run         <run-1>",
         "state       FAILED_WORKER",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -880,7 +941,8 @@
         "fix rounds  0",
         "blocker     builder left no diff",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at None",
+        "   1 builder (build) claude-opus-5-6 high done at None",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. Read the blocker and the last builder a...#a619cf2321794e89"
       ]
     },
@@ -891,6 +953,7 @@
       "stdout": [
         "run         <run-2>",
         "state       FAILED_WORKER",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -899,7 +962,8 @@
         "fix rounds  0",
         "blocker     builder left no diff",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at None",
+        "   1 builder (build) claude-opus-5-6 high done at None",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. Read the blocker and the last builder a...#14b096c7a1bdf93c"
       ]
     },
@@ -910,6 +974,7 @@
       "stdout": [
         "run         <run-3>",
         "state       FAILED_WORKER",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -918,7 +983,8 @@
         "fix rounds  0",
         "blocker     builder failed: claude exited 139 without one result object: Segmentation fault core dumped",
         "attempts",
-        "   1 builder  claude-opus-5-6 high failed at None",
+        "   1 builder (build) claude-opus-5-6 high failed at None",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. Read the blocker and the last builder a...#2a7532b1c02bc2df"
       ]
     },
@@ -929,6 +995,7 @@
       "stdout": [
         "run         <run-4>",
         "state       FAILED_WORKER",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -937,7 +1004,8 @@
         "fix rounds  0",
         "blocker     builder failed: claude failed (exit 1, subtype success): The model stopped.",
         "attempts",
-        "   1 builder  claude-opus-5-6 high failed at None",
+        "   1 builder (build) claude-opus-5-6 high failed at None",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. Read the blocker and the last builder a...#a860a7a8e57bdc12"
       ]
     },

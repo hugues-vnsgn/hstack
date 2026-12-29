@@ -18,12 +18,12 @@ use crate::os::process::{
 use crate::scratch::Scratch;
 use crate::text::redact::decode_output;
 use crate::types::{
-    Argv, CommandResult, CommitId, DiffGateResult, EnvTemplates, RepoConfig, SandboxAllow,
-    SetupConfig, Tier1Result, VerificationConfig,
+    Argv, CommandResult, CommitId, DiffGateResult, EnvTemplates, RepoConfig, RepoPath,
+    SandboxAllow, SetupConfig, Tier1Result, VerificationConfig,
 };
 
 mod diff;
-use diff::run_diff_gate_rules_with;
+use diff::{locked_violations, run_diff_gate_rules_with};
 mod failed;
 mod paths;
 mod tier1;
@@ -52,10 +52,42 @@ pub enum GateError {
     NoUserHome(#[from] std::io::Error),
 }
 
+/// The tests that an accepted first step added. No later commit of the run may change them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LockedTests {
+    step_sha: CommitId,
+    files: Vec<RepoPath>,
+}
+
+impl LockedTests {
+    /// The files that the first step of a run added between its base and `step_sha`.
+    ///
+    /// # Errors
+    ///
+    /// If the mirror does not have both commits.
+    pub fn of_step(
+        mirror: &Mirror,
+        base: &CommitId,
+        step_sha: &CommitId,
+    ) -> Result<Self, GitError> {
+        let changes = mirror.changed_files(base, step_sha)?.into_iter();
+        let added = changes.filter(|change| change.status == "A");
+        Ok(Self {
+            step_sha: step_sha.clone(),
+            files: added.map(|change| change.path).collect(),
+        })
+    }
+
+    pub fn files(&self) -> &[RepoPath] {
+        &self.files
+    }
+}
+
 /// Compares two commits of a repository with the rules of the repo config. Runs nothing of it.
 ///
 /// A change must change something. It may not touch a lockfile, a protected path or a protected
-/// key of `package.json`, unless the pattern stands in `allowed_protected_paths` of the spec.
+/// key of `package.json`, unless the pattern stands in `allowed_protected_paths` of the spec. A
+/// `locked` test may never change.
 ///
 /// # Errors
 ///
@@ -67,9 +99,10 @@ pub fn run_diff_gate(
     verification: &VerificationConfig,
     setup: &SetupConfig,
     allowed_protected_paths: &[String],
+    locked: Option<&LockedTests>,
 ) -> Result<DiffGateResult, GateError> {
     let entries = mirror.changes(base, head)?;
-    let result = run_diff_gate_rules_with(
+    let mut result = run_diff_gate_rules_with(
         &entries,
         base.as_str(),
         head.as_str(),
@@ -84,6 +117,10 @@ pub fn run_diff_gate(
             mirror.file(commit, path)
         },
     )?;
+    if let Some(LockedTests { step_sha, files }) = locked {
+        let later = mirror.changed_files(step_sha, head)?;
+        result.violations.extend(locked_violations(&later, files));
+    }
     Ok(result)
 }
 
@@ -296,12 +333,14 @@ mod tests {
             verification: VerificationConfig {
                 tier1_commands: vec![],
                 protected_paths: vec![],
+                test_paths: vec![],
                 protected_existing_paths: vec![],
                 protected_package_json_keys: vec![],
                 sandbox_allow: vec![],
                 format_commands: vec![],
             },
             trusted_authors: TrustedAuthors::ForgeAccount,
+            skills: None,
         }
     }
 
@@ -775,6 +814,7 @@ mod tests {
         let verification = VerificationConfig {
             tier1_commands: Vec::new(),
             protected_paths: vec!["tests/**".to_owned()],
+            test_paths: Vec::new(),
             protected_existing_paths: vec!["tests/**".to_owned()],
             protected_package_json_keys: Vec::new(),
             sandbox_allow: Vec::new(),
@@ -823,8 +863,8 @@ mod tests {
         let (verification, setup) = gate_configuration();
         let (verification, setup) = (&verification, &setup);
         let mirror = mirror_for(work, home, repo);
-        let result =
-            run_diff_gate(&mirror, &base, &head, verification, setup, &[]).expect("the gate runs");
+        let result = run_diff_gate(&mirror, &base, &head, verification, setup, &[], None)
+            .expect("the gate runs");
         Recorded::of(&format!("diff_gate/{name}")).check(name, &gate_value(&result));
     }
 
@@ -894,6 +934,7 @@ mod tests {
         let verification = VerificationConfig {
             tier1_commands: Vec::new(),
             protected_paths: Vec::new(),
+            test_paths: Vec::new(),
             protected_existing_paths: Vec::new(),
             protected_package_json_keys: vec!["scripts".to_owned()],
             sandbox_allow: Vec::new(),
@@ -906,8 +947,8 @@ mod tests {
             cache_dirs: Vec::new(),
             env: EnvTemplates::default(),
         };
-        let result =
-            run_diff_gate(&mirror, &base, &head, &verification, &setup, &[]).expect("the gate");
+        let result = run_diff_gate(&mirror, &base, &head, &verification, &setup, &[], None)
+            .expect("the gate");
         assert!(result.passed(), "{:?}", result.violations);
         assert!(!marker.exists());
         let calls = std::fs::read_to_string(&log).expect("the call log");

@@ -1,0 +1,215 @@
+{
+  "board": {
+    "all": {
+      "args": ["status","--json"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": {"events_cursor":3,"generated_at":"<time>","runs":[]}
+    },
+    "each": [
+      {
+        "args": ["status","<run-1>","--json"],
+        "exit": 0,
+        "stderr": "",
+        "stdout": {
+          "attempts": [],
+          "base_branch": "main",
+          "base_sha": "<commit-2>",
+          "block_reason": "Tier 1 is red on <commit-2>",
+          "branch_name": "hstack/wi-1-<run-1:8>",
+          "fix_rounds_used": 0,
+          "head_sha": null,
+          "next": "this run is final. Read the blocker. Fix the failing [setup] command o...#203cbd28abd13865",
+          "override_sha": null,
+          "pending_action": null,
+          "playbook": "bug-fix",
+          "pr_draft_title": null,
+          "pr_url": null,
+          "repo_busy": false,
+          "repo_id": "widgets",
+          "review": "cross-vendor",
+          "run_id": "<run-1>",
+          "state": "BLOCKED_BASELINE",
+          "step": "test",
+          "step_sha": null,
+          "work_item_id": "wi-1"
+        }
+      }
+    ]
+  },
+  "branches": {"github":["refs/heads/main <commit-2>"],"mirror":[]},
+  "commits": [
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "parents": [],
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    },
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": ["A\ttests/run_test.sh"],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "change tests/run_test.sh",
+      "parents": ["<commit-1>"],
+      "tree": "583188e6852ffe2cb861946ff6f6095fe4366c14"
+    }
+  ],
+  "forge": {
+    "calls": [
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      }
+    ],
+    "prs": []
+  },
+  "left": {
+    "cache": [".promote.lock","<cache>","_npm-cache"],
+    "home": ["deps-cache","ledger.db","locks","mirrors","repos","runs"],
+    "runs": ["<run-1>"],
+    "tmp": []
+  },
+  "notes": {},
+  "runs": [
+    {
+      "attempts": [],
+      "clone": null,
+      "events": [
+        {
+          "detail": {},
+          "event_id": 1,
+          "from_state": "INTAKE",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "BASELINE_CHECKING"
+        },
+        {
+          "detail": {
+            "commands": ["sh -c 'exit 1'"],
+            "gate": "baseline_tier1",
+            "passed": false,
+            "summary": [
+              "Tier 1 FAIL",
+              "- `sh -c 'exit 1'`: exit 1 in <seconds>",
+              "- no flake rerun possible",
+              "no output"
+            ]
+          },
+          "event_id": 2,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"reason":"Tier 1 is red on <commit-2>"},
+          "event_id": 3,
+          "from_state": "BASELINE_CHECKING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "BLOCKED_BASELINE"
+        }
+      ],
+      "files": {},
+      "record": [
+        {
+          "allow_same_vendor_verifier": 0,
+          "base_branch": "main",
+          "base_sha": "<commit-2>",
+          "block_reason": "Tier 1 is red on <commit-2>",
+          "branch_name": "hstack/wi-1-<run-1:8>",
+          "builder_vendor": "anthropic",
+          "clone_path": "<home>/work/<run-1>",
+          "fix_rounds_used": 0,
+          "head_sha": null,
+          "override_sha": null,
+          "pending_action": null,
+          "playbook": "bug-fix",
+          "pr_number": null,
+          "pr_url": null,
+          "repo_id": "widgets",
+          "spec_path": "<root>/specs/wi-1.md",
+          "spec_sha256": "30e20b4bd91a8b17d0ff8cdab656c45017daf1dd0a477ce37e386adf82fd4a6f",
+          "state": "BLOCKED_BASELINE",
+          "step": "test",
+          "step_sha": null,
+          "updated_at": "<time>",
+          "verifier_vendor": "google",
+          "work_item_id": "wi-1"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_BASELINE",
+        "  playbook: bug-fix, step test",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-2>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    -",
+        "fix rounds  0",
+        "blocker     Tier 1 is red on <commit-2>",
+        "next        this run is final. Read the blocker. Fix the failing [setu...#249b2a1860ff779a"
+      ]
+    },
+    {
+      "args": ["status","<run-1>","--json"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": {
+        "attempts": [],
+        "base_branch": "main",
+        "base_sha": "<commit-2>",
+        "block_reason": "Tier 1 is red on <commit-2>",
+        "branch_name": "hstack/wi-1-<run-1:8>",
+        "fix_rounds_used": 0,
+        "head_sha": null,
+        "next": "this run is final. Read the blocker. Fix the failing [setup] command o...#203cbd28abd13865",
+        "override_sha": null,
+        "pending_action": null,
+        "playbook": "bug-fix",
+        "pr_draft_title": null,
+        "pr_url": null,
+        "repo_busy": false,
+        "repo_id": "widgets",
+        "review": "cross-vendor",
+        "run_id": "<run-1>",
+        "state": "BLOCKED_BASELINE",
+        "step": "test",
+        "step_sha": null,
+        "work_item_id": "wi-1"
+      }
+    }
+  ]
+}

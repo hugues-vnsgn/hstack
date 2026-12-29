@@ -13,7 +13,9 @@ use crate::engine::{EngineError, Workers, refused};
 use crate::git::{GitError, Mirror, WorkerClone};
 use crate::store::Transition;
 use crate::text::private_paths::PathHider;
-use crate::types::{HstackHome, RepoConfig, RunId, RunRecord, RunState, WorkItemSpec};
+use crate::types::{
+    HstackHome, Playbook, Progress, RepoConfig, RunId, RunRecord, RunState, WorkItemSpec,
+};
 
 /// Goes on with a run that was stopped or blocked, and works on it until it is VERIFIED or blocked.
 ///
@@ -126,7 +128,10 @@ fn go_on(locked: &LockedRun, workers: Workers<'_>) -> Result<RunRecord, EngineEr
         start_clean()?;
     }
     let feedback = match record.state {
-        RunState::Executing if record.fix_rounds_used > 0 => {
+        RunState::Executing if record.progress == Some(Progress::First(Playbook::Feature)) => {
+            history::last_design_feedback(&events, &record)
+        }
+        RunState::Executing if record.is_in_fix_round() => {
             history::last_failure_feedback(&events, &record)
         }
         _ => None,

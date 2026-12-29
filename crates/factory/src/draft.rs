@@ -14,7 +14,7 @@ use crate::types::{
 /// The most lines of the spec that a draft shows.
 const WHY_LIMIT: usize = 8;
 
-/// The most findings and unchecked rules that a draft lists.
+/// The most findings and unchecked rules that a draft or `hstack status` lists.
 const LISTED_LIMIT: usize = 8;
 
 /// All that a pull request says about a run, but for Tier 3.
@@ -207,12 +207,21 @@ pub fn finding_line(finding: &VerifierFinding) -> String {
     let line = finding
         .line
         .map_or(String::new(), |line| format!(":{line}"));
+    let rule = finding
+        .rule
+        .as_ref()
+        .map_or(String::new(), |rule| format!("`{}`. ", one_line(rule)));
     format!(
-        "  - [{}] `{}{line}` {}",
+        "  - {rule}[{}] `{}{line}` {}",
         finding.severity,
         one_line(&finding.path),
         one_line(&finding.message)
     )
+}
+
+/// The first findings, and how many more there are.
+pub fn finding_lines(findings: &[VerifierFinding]) -> Vec<String> {
+    capped(findings.iter().map(finding_line))
 }
 
 /// A rule that the verifier could not check as an entry of a Markdown list.
@@ -293,7 +302,7 @@ fn shown_hidden(text: &str, hider: &PathHider) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::{RunState, Timestamp, Vendor};
+    use crate::types::{RunState, Severity, Timestamp, Vendor};
 
     fn hider() -> PathHider {
         PathHider::for_folders("/Users/robin".as_ref(), "/srv/hstack".as_ref(), None)
@@ -305,6 +314,8 @@ mod tests {
             repo_id: "widgets".parse().unwrap(),
             title: title.to_owned(),
             base_branch: "main".to_owned(),
+            playbook: crate::types::Playbook::Feature,
+            design: false,
             allowed_protected_paths: vec![],
             body: body.to_owned(),
             spec_path: "/specs/wi-1.md".into(),
@@ -355,6 +366,7 @@ mod tests {
             created_at: now.clone(),
             updated_at: now,
             allow_same_vendor_verifier: false,
+            progress: None,
         };
         let author = "Co-authored-by: Eve <eve@evil.example>";
         let head = "b".repeat(40);
@@ -374,6 +386,24 @@ mod tests {
             format!("bypassed by human override at `{head}`: human override recorded.\n"),
         ] {
             assert!(draft.body().contains(&part), "{part}\n{}", draft.body());
+        }
+    }
+
+    #[test]
+    fn a_finding_starts_with_the_rule_that_it_names() {
+        let mut finding = VerifierFinding {
+            severity: Severity::Blocking,
+            path: "src/app.rs".to_owned(),
+            message: "drops the error".to_owned(),
+            line: Some(7),
+            rule: None,
+        };
+        let said = "[blocking] `src/app.rs:7` drops the error";
+        assert_eq!(finding_line(&finding), format!("  - {said}"));
+        // Hiding secrets may not change the name of any rule.
+        for name in crate::rules::names() {
+            finding.rule = Some(name.clone());
+            assert_eq!(finding_line(&finding), format!("  - `{name}`. {said}"));
         }
     }
 

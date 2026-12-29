@@ -178,8 +178,8 @@ fn keep_renewals(world: &mut World) -> Result<()> {
 
 fn login_renewed(world: &mut World) -> Result<()> {
     world.use_claude_only();
-    world.set_claude(&json!({"login": "ended", "attempts": {
-        "builder-1": {"edits": {"src/half.txt": "half\n"}},
+    world.set_claude(&json!({"attempts": {
+        "builder-1": {"edits": {"src/half.txt": "half\n"}, "login": "ended"},
         "verifier-1": {"login": "ended"},
     }}))?;
     world.run_to("VERIFIED")?;
@@ -188,7 +188,8 @@ fn login_renewed(world: &mut World) -> Result<()> {
 
 fn login_lost(world: &mut World) -> Result<()> {
     world.use_claude_only();
-    world.set_claude(&json!({"login": "ended", "renewal": "fails"}))?;
+    world
+        .set_claude(&json!({"renewal": "fails", "attempts": {"builder-1": {"login": "ended"}}}))?;
     let run = world.run_to("BLOCKED_BUILDER_QUOTA")?;
     // The second refusal comes right after a renewal that seemed to work.
     world.claude(json!({"builder-2": {"login": "ended"}, "builder-3": {"login": "ended"}}))?;

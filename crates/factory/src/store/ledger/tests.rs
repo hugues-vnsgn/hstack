@@ -10,7 +10,7 @@ use crate::store::testing::{
     T0, T1, a_run, a_run_at, all_rows, ended, files_in, id, ledger_with, new_home, raw, sha, start,
     view, worker,
 };
-use crate::types::{DriverName, EndStatus, Vendor};
+use crate::types::{DriverName, EndStatus, Playbook, Vendor};
 use AttemptRole::{Builder, Verifier};
 
 fn detail(value: Value) -> Detail {
@@ -51,6 +51,83 @@ fn a_run_reads_back_with_every_field() {
     ledger.create_run(&full).unwrap();
     assert_eq!(ledger.run(&id("run0001")).unwrap(), a_run("run0001"));
     assert_eq!(ledger.run(&id("run0002")).unwrap(), full);
+}
+
+#[test]
+fn a_run_reads_back_at_each_place_in_a_playbook_and_its_attempts_say_the_step() {
+    let step_sha = || sha("e");
+    for (progress, step) in [
+        (None, Step::Build),
+        (Some(Progress::First(Playbook::Feature)), Step::Design),
+        (Some(Progress::BuildFeature), Step::Build),
+        (Some(Progress::First(Playbook::BugFix)), Step::Test),
+        (
+            Some(Progress::BuildBugFix {
+                step_sha: step_sha(),
+            }),
+            Step::Build,
+        ),
+        (Some(Progress::First(Playbook::Refactoring)), Step::Test),
+        (
+            Some(Progress::BuildRefactoring {
+                step_sha: step_sha(),
+            }),
+            Step::Build,
+        ),
+    ] {
+        let run = RunRecord {
+            progress,
+            ..a_run("run0001")
+        };
+        let (_folder, ledger) = ledger_with(&run);
+        let built = start(&ledger, "run0001", Builder).unwrap();
+        let reviewed = start(&ledger, "run0001", Verifier).unwrap();
+        let rules = Some(RulesStamp::of_this_hstack(&"0".repeat(64)));
+        assert_eq!((built.step, &built.rules), (Some(step), &rules));
+        assert_eq!((reviewed.step, &reviewed.rules), (None, &rules));
+        assert_eq!(
+            view(&ledger, "run0001"),
+            (run, vec![built, reviewed], vec![])
+        );
+    }
+}
+
+#[test]
+fn an_attempt_needs_the_version_and_the_checksum_of_its_rules() {
+    let (_folder, ledger) = ledger_with(&a_run("run0001"));
+    let worker = worker(Builder, DriverName::Claude, "claude-opus-5-5");
+    let stamp = |hstack_version: &str, rules_sha256: String| RulesStamp {
+        hstack_version: hstack_version.to_owned(),
+        rules_sha256,
+    };
+    for (rules, rule) in [
+        (
+            stamp(" ", "0".repeat(64)),
+            "hstack_version must not be empty",
+        ),
+        (
+            stamp("0.12.0", "0".repeat(63)),
+            "rules_sha256 must be 64 lowercase hex digits",
+        ),
+        (
+            stamp("0.12.0", "F".repeat(64)),
+            "rules_sha256 must be 64 lowercase hex digits",
+        ),
+    ] {
+        let refused = ledger
+            .start_attempt(&NewAttempt {
+                run_id: &id("run0001"),
+                role: Builder,
+                worker: &worker,
+                head_sha: None,
+                artifact_dir: Path::new("/runs/1"),
+                rules: &rules,
+            })
+            .unwrap_err();
+        let expected = format!("new attempt of run run0001.{rule}");
+        assert_eq!(refused.to_string(), expected);
+    }
+    assert_eq!(ledger.attempts(&id("run0001")).unwrap(), []);
 }
 
 #[test]
@@ -382,6 +459,235 @@ fn a_refused_step_changes_nothing() {
     assert_eq!(view(&ledger, "run0001"), (a_run("run0001"), vec![], vec![]));
 }
 
+/// Lets a run at one place, with one fix round used, try each step. Gives the steps that it can
+/// take, and checks that the others change nothing.
+fn steps_taken_at(
+    state: RunState,
+    progress: Option<&Progress>,
+    steps: &[Transition],
+) -> Vec<Transition> {
+    let run = RunRecord {
+        progress: progress.cloned(),
+        fix_rounds_used: 1,
+        ..a_run_at(state)
+    };
+    let mut at_its_place = ledger_with(&run);
+    let mut taken = Vec::new();
+    for step in steps {
+        let ledger = &at_its_place.1;
+        if ledger.transition(&run.run_id, step.clone()).is_err() {
+            continue;
+        }
+        let (moved, _, events) = view(ledger, "run0001");
+        let expected = RunRecord {
+            state: step.to,
+            progress: step.progress.clone().or(run.progress.clone()),
+            fix_rounds_used: step.fix_rounds_used.unwrap_or(1),
+            updated_at: moved.updated_at.clone(),
+            ..run.clone()
+        };
+        assert_eq!((moved, events.len()), (expected, 1));
+        taken.push(step.clone());
+        at_its_place = ledger_with(&run);
+    }
+    let (unmoved, _, events) = view(&at_its_place.1, "run0001");
+    assert_eq!((unmoved, events.len()), (run, 0));
+    taken
+}
+
+fn every_progress() -> [Progress; 6] {
+    [
+        Progress::First(Playbook::Feature),
+        Progress::First(Playbook::BugFix),
+        Progress::First(Playbook::Refactoring),
+        Progress::BuildFeature,
+        Progress::BuildBugFix { step_sha: sha("b") },
+        Progress::BuildRefactoring { step_sha: sha("b") },
+    ]
+}
+
+#[test]
+fn a_run_goes_from_its_first_step_to_the_build_once_and_never_back() {
+    let places = every_progress();
+    let step = |next: &Progress, to| Transition {
+        progress: Some(next.clone()),
+        ..Transition::to(to)
+    };
+    let steps: Vec<Transition> = places
+        .iter()
+        .flat_map(|next| [RunState::Executing, RunState::DiffGate].map(|to| step(next, to)))
+        .collect();
+    let mut taken = Vec::new();
+    for state in RunState::ALL {
+        for from in places.iter().map(Some).chain([None]) {
+            for step in steps_taken_at(*state, from, &steps) {
+                taken.push((*state, from.cloned(), step));
+            }
+        }
+    }
+    let to_build = |next| step(next, RunState::Executing);
+    let [design, bug_test, old_tests, feature, bug_fix, refactoring] = &places;
+    let from = |place: &Progress| Some(place.clone());
+    let (executing, checking) = (RunState::Executing, RunState::Tier1Checking);
+    assert_eq!(
+        taken,
+        [
+            (executing, from(design), to_build(feature)),
+            (checking, from(bug_test), to_build(bug_fix)),
+            (checking, from(old_tests), to_build(refactoring)),
+        ]
+    );
+}
+
+#[test]
+fn a_first_step_that_failed_goes_back_to_its_builder_for_one_more_fix_round() {
+    let again = |fix_rounds_used| Transition {
+        fix_rounds_used,
+        ..Transition::to(RunState::Executing)
+    };
+    let steps = [None, Some(0), Some(1), Some(2), Some(3)].map(again);
+    let places = every_progress();
+    let mut taken = Vec::new();
+    for state in [RunState::Executing, RunState::DiffGate] {
+        for at in places.iter().map(Some).chain([None]) {
+            for step in steps_taken_at(state, at, &steps) {
+                taken.push((state, at.cloned(), step));
+            }
+        }
+    }
+    let first = |playbook| Some(Progress::First(playbook));
+    let once_more = || again(Some(2));
+    assert_eq!(
+        taken,
+        [
+            (RunState::Executing, first(Playbook::Feature), once_more()),
+            (RunState::DiffGate, first(Playbook::BugFix), once_more()),
+            (
+                RunState::DiffGate,
+                first(Playbook::Refactoring),
+                once_more()
+            ),
+        ]
+    );
+    // With no round left, it ends in the breaker. The Diff Gate of a build has no such end.
+    let breaks = [Transition::to(RunState::BlockedCircuitBreaker)];
+    let mut broken = Vec::new();
+    for at in places.iter().map(Some).chain([None]) {
+        if !steps_taken_at(RunState::DiffGate, at, &breaks).is_empty() {
+            broken.push(at.cloned());
+        }
+    }
+    assert_eq!(
+        broken,
+        [first(Playbook::BugFix), first(Playbook::Refactoring)]
+    );
+    // From here each fix round starts, with a playbook and without one.
+    for at in places.iter().map(Some).chain([None]) {
+        let taken = steps_taken_at(RunState::Tier1Checking, at, &[once_more()]);
+        let is_design = at == Some(&Progress::First(Playbook::Feature));
+        assert_eq!(taken.is_empty(), is_design, "{at:?}");
+    }
+}
+
+/// No other way leads past the first step, whatever the caller says about the rounds.
+#[test]
+fn a_run_in_its_first_step_goes_forward_only_to_where_that_step_ends() {
+    use RunState::{
+        BaselineChecking, BlockedBuilderQuota, BlockedCircuitBreaker, DiffGate, Executing, Intake,
+        Merged, PrOpened, Tier1Checking, Tier3Reviewing, Verified,
+    };
+    let on_the_way = [
+        Intake,
+        BaselineChecking,
+        Executing,
+        DiffGate,
+        Tier1Checking,
+        Tier3Reviewing,
+        Verified,
+        PrOpened,
+        Merged,
+    ];
+    let (any, once_more) = (&[None, Some(1), Some(2), Some(3)][..], &[Some(2)][..]);
+    // Where a run can be in the step, where it goes from there, and with how many rounds used.
+    let design = [
+        (Intake, BaselineChecking, any),
+        (BaselineChecking, Executing, any),
+        (Executing, Executing, once_more),
+        (BlockedBuilderQuota, Executing, any),
+    ];
+    let test = [
+        (Intake, BaselineChecking, any),
+        (BaselineChecking, Executing, any),
+        (Executing, DiffGate, any),
+        (DiffGate, Executing, once_more),
+        (DiffGate, Tier1Checking, any),
+        (Tier1Checking, Executing, once_more),
+        (BlockedBuilderQuota, Executing, any),
+    ];
+    for (playbook, forward) in [
+        (Playbook::Feature, &design[..]),
+        (Playbook::BugFix, &test),
+        (Playbook::Refactoring, &test),
+    ] {
+        let first = Progress::First(playbook);
+        let mut taken = Vec::new();
+        for from in RunState::ALL {
+            let to = |to: &RunState| {
+                any.iter().map({
+                    let to = *to;
+                    move |&fix_rounds_used| Transition {
+                        fix_rounds_used,
+                        ..Transition::to(to)
+                    }
+                })
+            };
+            let steps: Vec<Transition> = RunState::ALL.iter().flat_map(to).collect();
+            for step in steps_taken_at(*from, Some(&first), &steps) {
+                if on_the_way.contains(&step.to) {
+                    taken.push((*from, step.to, step.fix_rounds_used));
+                } else {
+                    // The ends stay open, and so does the breaker for a test with no round left.
+                    let is_new = playbook != Playbook::Feature
+                        && (*from, step.to) == (DiffGate, BlockedCircuitBreaker);
+                    assert!(from.can_move_to(step.to) || is_new, "{from} -> {}", step.to);
+                }
+            }
+            for end in from.next().iter().filter(|to| !on_the_way.contains(to)) {
+                let steps = [Transition::to(*end)];
+                let taken = steps_taken_at(*from, Some(&first), &steps);
+                assert_eq!(taken, steps, "{playbook}: {from}");
+            }
+        }
+        taken.sort();
+        let mut expected: Vec<_> = forward
+            .iter()
+            .flat_map(|&(from, to, rounds)| rounds.iter().map(move |&used| (from, to, used)))
+            .collect();
+        expected.sort();
+        assert_eq!(taken, expected, "{playbook}");
+    }
+}
+
+#[test]
+fn a_refused_step_of_a_playbook_says_where_the_run_is() {
+    let step = Transition {
+        progress: Some(Progress::First(Playbook::BugFix)),
+        ..Transition::to(RunState::Executing)
+    };
+    let built = Progress::BuildBugFix { step_sha: sha("b") };
+    let run = RunRecord {
+        progress: Some(built),
+        ..a_run_at(RunState::Tier1Checking)
+    };
+    let (_folder, ledger) = ledger_with(&run);
+    let refused = ledger.transition(&run.run_id, step).unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "run run0001 is TIER1_CHECKING in step build of bug-fix, so it cannot go to EXECUTING in \
+         step test of bug-fix"
+    );
+}
+
 #[test]
 fn events_keep_their_order_and_what_they_say() {
     let (_folder, ledger) = ledger_with(&a_run("run0001"));
@@ -498,6 +804,7 @@ fn a_worker_of_another_vendor_than_the_run_names_is_refused() {
             worker: &worker,
             head_sha: Some(&sha("b")),
             artifact_dir: Path::new("/runs/1"),
+            rules: &RulesStamp::of_this_hstack(&"0".repeat(64)),
         })
         .unwrap_err();
     assert!(
@@ -521,6 +828,7 @@ fn an_attempt_needs_a_name_for_the_folder_of_its_files() {
                 worker: &worker,
                 head_sha: None,
                 artifact_dir: Path::new(name),
+                rules: &RulesStamp::of_this_hstack(&"0".repeat(64)),
             })
             .unwrap_err();
         let expected = format!("new attempt of run run0001.artifact_dir must not {rule}");
@@ -655,6 +963,7 @@ fn a_run_may_share_a_vendor_only_if_the_owner_chose_so() {
         worker: &worker,
         head_sha: Some(&sha("b")),
         artifact_dir: Path::new("/runs/1"),
+        rules: &RulesStamp::of_this_hstack(&"0".repeat(64)),
     };
     ledger.start_attempt(&attempt).unwrap();
     let pass = ended(EndStatus::Done, Some(Verdict::Pass));
@@ -998,7 +1307,7 @@ fn a_connection_waits_for_others_and_writes_safely() {
         names.map(|name| -> i64 { db.pragma_query_value(None, name, |row| row.get(0)).unwrap() })
     };
     let found = ledger.read(|db| Ok(settings(db))).unwrap();
-    assert_eq!(found, [1, 5000, 2, 4]);
+    assert_eq!(found, [1, 5000, 2, 5]);
     assert_eq!(ledger.check_health().unwrap(), ("wal".to_owned(), true));
     ledger
         .write(|_| {
@@ -1192,7 +1501,8 @@ fn a_ledger_with_another_schema_is_refused_and_stays_as_it_is() {
         "PRAGMA user_version = 0",
         "PRAGMA user_version = 2",
         "PRAGMA user_version = 3",
-        "PRAGMA user_version = 5",
+        "PRAGMA user_version = 4",
+        "PRAGMA user_version = 6",
         "PRAGMA user_version = -1",
         "DROP INDEX idx_one_verdict_per_sha",
         "DROP TRIGGER trg_attempt_vendor_update",
@@ -1294,7 +1604,8 @@ fn the_tables_have_a_column_for_each_field() {
         names.map(Result::unwrap).collect()
     };
     assert_eq!(columns("runs"), rows::RUN_COLUMNS);
-    let attempts = [&rows::ATTEMPT_COLUMNS[..], &rows::LIVENESS_COLUMNS[1..]].concat();
+    let (first, new) = rows::ATTEMPT_COLUMNS.split_at(rows::ATTEMPT_COLUMNS_IN_JSON.len());
+    let attempts = [first, &rows::LIVENESS_COLUMNS[1..], new].concat();
     assert_eq!(columns("attempts"), attempts);
     assert_eq!(columns("events"), rows::EVENT_COLUMNS);
     let strict: i64 = db
@@ -1310,12 +1621,18 @@ fn the_tables_have_a_column_for_each_field() {
 /// A reader in C would see only what comes before such a byte.
 #[test]
 fn sqlite_itself_refuses_a_nul_byte_in_every_text() {
-    let (_folder, ledger) = ledger_with(&a_run("run0001"));
+    let step_sha = sha("b");
+    let (_folder, ledger) = ledger_with(&RunRecord {
+        progress: Some(Progress::BuildBugFix { step_sha }),
+        ..a_run("run0001")
+    });
     start(&ledger, "run0001", Verifier).unwrap();
     let pass = ended(EndStatus::Done, Some(Verdict::Pass));
     ledger
         .finish_attempt(&id("run0001"), 1, Some(&sha("b")), pass)
         .unwrap();
+    // Only a builder has a step.
+    start(&ledger, "run0001", Builder).unwrap();
     note(&ledger, "run0001");
     let db = raw(&ledger.path());
     // Only a rule of the column itself may refuse.
@@ -1337,16 +1654,22 @@ fn sqlite_itself_refuses_a_nul_byte_in_every_text() {
             .collect();
         for column in columns {
             let value = format!("COALESCE({column}, '{}')", empty(&column));
-            db.execute(&format!("UPDATE {table} SET {column} = {value}"), [])
+            let rows = match (table, &*column) {
+                ("attempts", "step") => "WHERE role = 'builder'",
+                ("attempts", _) => "WHERE role = 'verifier'",
+                _ => "",
+            };
+            let set = format!("UPDATE {table} SET {column} = {value}");
+            db.execute(&format!("{set} {rows}"), [])
                 .unwrap_or_else(|error| panic!("{table}.{column}: {error}"));
-            let sql = format!("UPDATE {table} SET {column} = {value} || char(0)");
+            let sql = format!("{set} || char(0) {rows}");
             let refused = db.execute(&sql, []).expect_err(&sql);
             let code = refused.sqlite_error_code();
             assert_eq!(code, Some(ErrorCode::ConstraintViolation), "{refused}");
             count += 1;
         }
     }
-    assert_eq!(count, 19 + 14 + 7);
+    assert_eq!(count, 22 + 17 + 7);
 }
 
 /// The rules that hold for whoever writes to the file.
@@ -1385,6 +1708,23 @@ fn sqlite_itself_refuses_a_bad_row_and_a_bad_change() {
         ("runs", "created_at = ''"),
         ("runs", "block_reason = 'stuck' || char(0)"),
         ("runs", "pr_url = 'a' || char(0)"),
+        ("runs", "playbook = 'hotfix', step_sha = 'b'"),
+        ("runs", "step = 'review'"),
+        ("runs", "playbook = 'bug-fix', step_sha = ' '"),
+        ("runs", "playbook = NULL"),
+        ("runs", "step = NULL"),
+        ("runs", "playbook = NULL, step = NULL, step_sha = 'b'"),
+        ("runs", "step = 'test'"),
+        ("runs", "step_sha = 'b'"),
+        (
+            "runs",
+            "playbook = 'bug-fix', step = 'design', step_sha = NULL",
+        ),
+        (
+            "runs",
+            "playbook = 'bug-fix', step = 'test', step_sha = 'b'",
+        ),
+        ("runs", "playbook = 'refactoring'"),
         ("attempts", "role = 'judge'"),
         ("attempts", "driver = 'claude', vendor = 'google'"),
         (
@@ -1408,6 +1748,18 @@ fn sqlite_itself_refuses_a_bad_row_and_a_bad_change() {
         ("attempts", "run_id = 'ghost'"),
         ("attempts", "pid = 0"),
         ("attempts", "heartbeat_at = ' '"),
+        ("attempts", "step = 'review' WHERE attempt_id = 1"),
+        ("attempts", "hstack_version = ' '"),
+        ("attempts", "rules_sha256 = substr(rules_sha256, 2)"),
+        ("attempts", "rules_sha256 = 'A' || substr(rules_sha256, 2)"),
+        ("attempts", "hstack_version = NULL WHERE attempt_id = 2"),
+        ("attempts", "rules_sha256 = NULL WHERE attempt_id = 2"),
+        ("attempts", "step = NULL WHERE attempt_id = 1"),
+        ("attempts", "step = 'build' WHERE attempt_id = 2"),
+        (
+            "attempts",
+            "hstack_version = NULL, rules_sha256 = NULL WHERE attempt_id = 1",
+        ),
         ("events", "kind = 'deploy'"),
         ("events", "detail_json = '[]'"),
         ("events", "detail_json = 'not json'"),

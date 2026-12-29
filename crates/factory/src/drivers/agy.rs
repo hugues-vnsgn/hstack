@@ -9,6 +9,7 @@ use crate::drivers::answer::{
     text_if_true,
 };
 use crate::drivers::attempt::{Attempt, Sight, Start};
+use crate::drivers::design::{self, design_in, design_schema, no_design};
 use crate::drivers::{
     BuilderDriver, BuilderRequest, DriverError, VerifierDriver, VerifierRequest, WorkerDriver,
     WorkerTools, check_builder_request, check_common, check_model, verdict_schema,
@@ -23,8 +24,8 @@ use crate::pystr;
 use crate::text::json::{self, python_text};
 use crate::text::redact::redact_secrets;
 use crate::types::{
-    BuilderEnd, BuilderResult, DriverName, EffortLevel, Ended, ModelName, Vendor, VerifierEnd,
-    VerifierResult,
+    BuilderEnd, BuilderResult, DesignResult, DriverName, EffortLevel, Ended, ModelName, Vendor,
+    VerifierEnd, VerifierResult,
 };
 
 /// The home folder of `agy`, in the folder of an attempt.
@@ -35,13 +36,10 @@ const LOGIN: [&str; 3] = [".gemini", "antigravity-cli", "antigravity-oauth-token
 const LOGIN_LIMIT: usize = 65_536;
 
 /// `agy` gets the brief as an argument, which can hold only so many bytes.
-const BRIEF_LIMIT: usize = 128_000;
+pub(super) const BRIEF_LIMIT: usize = 128_000;
 
 /// How long `agy` may take to tell its quota.
 const QUOTA_LIMIT: Duration = Duration::from_secs(30);
-
-/// The file that tells a verifier the form of its answer.
-const SCHEMA: &str = "verdict.schema.json";
 
 const NO_COMMANDS: &str = r#"{"permissions":{"deny":["command(*)"]}}"#;
 
@@ -62,9 +60,46 @@ struct Job<'a> {
     cwd: &'a Path,
     timeout: Duration,
     on_beat: Option<super::OnBeat<'a>>,
-    read_files: Vec<PathBuf>,
-    /// The file in the folder of the attempt for the form of the answer, if it has one.
-    schema: Option<&'a str>,
+    /// The form of the answer, if it has one.
+    form: Option<Form>,
+}
+
+/// The form of an answer, and the file in the folder of the attempt that tells `agy`.
+struct Form {
+    path: PathBuf,
+    schema: Value,
+}
+
+impl<'a> Job<'a> {
+    /// Work in plan mode, where `agy` changes nothing.
+    fn planning(
+        brief: &'a str,
+        model_id: &'a str,
+        cwd: &'a Path,
+        timeout: Duration,
+        form: Form,
+    ) -> Self {
+        Self {
+            brief,
+            model_id,
+            more_args: [
+                "--mode",
+                "plan",
+                "--output-format",
+                "stream-json",
+                "--json-schema",
+                &form.path.to_string_lossy(),
+                "--print-timeout",
+                &print_timeout(timeout),
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+            cwd,
+            timeout,
+            on_beat: None,
+            form: Some(form),
+        }
+    }
 }
 
 /// Why there is no output of `agy`.
@@ -105,7 +140,10 @@ impl AgyDriver {
         let sight = Sight {
             cwd: job.cwd,
             cwd_access: Access::ReadWrite,
-            read_files: job.read_files,
+            read_files: match &job.form {
+                Some(form) => vec![form.path.clone(), attempt.folder.join("brief.md")],
+                None => Vec::new(),
+            },
             read_dirs: &[],
         };
         let tool = match attempt.or_reason(attempt.confine(sight))? {
@@ -125,8 +163,11 @@ impl AgyDriver {
             let reason = format!("agy quota exhausted: {limits}");
             return Ok(Err(NoOutput::NoQuota(reason)));
         }
-        if let Some(name) = job.schema {
-            attempt.write(name, &(json::dump_pretty(&verdict_schema()) + "\n"))?;
+        if let Some(form) = &job.form {
+            write_atomic(
+                &form.path,
+                (json::dump_pretty(&form.schema) + "\n").as_bytes(),
+            )?;
         }
         let mut args = ["-p", job.brief, "--model", job.model_id]
             .map(str::to_owned)
@@ -182,8 +223,7 @@ impl BuilderDriver for AgyDriver {
             cwd: request.cwd,
             timeout: request.timeout,
             on_beat: request.on_beat,
-            read_files: Vec::new(),
-            schema: None,
+            form: None,
         };
         let done = match unfit("builder brief", request.brief) {
             Some(reason) => Err(NoOutput::Failed(reason)),
@@ -199,6 +239,45 @@ impl BuilderDriver for AgyDriver {
         attempt.save(&result)?;
         Ok(result)
     }
+
+    /// Asks for the quota first, and does not start a worker without any.
+    fn run_design(&self, request: &BuilderRequest<'_>) -> Result<DesignResult, DriverError> {
+        check_builder_request(request)?;
+        check_model(self, request.model)?;
+        let model_id = agy_model_id(request.model, request.effort)?;
+        let folder = request.artifact_dir;
+        let mut attempt = Attempt::open(DriverName::Agy, folder, request.brief, &self.tools)?;
+        let job = Job {
+            on_beat: request.on_beat,
+            ..Job::planning(
+                request.brief,
+                &model_id,
+                request.cwd,
+                request.timeout,
+                Form {
+                    path: folder.join("design.schema.json"),
+                    schema: design_schema(),
+                },
+            )
+        };
+        design_in(request.cwd, &mut attempt, |attempt| {
+            let refused = unfit("design brief", request.brief)
+                .or_else(|| own_command("design brief", request.brief));
+            let done = match refused {
+                Some(reason) => Err(NoOutput::Failed(reason)),
+                None => self.work(attempt, job)?,
+            };
+            Ok(match done {
+                Ok(output) => read_design(&output, folder),
+                Err(NoOutput::NoQuota(reason)) => {
+                    no_design(attempt.builder_result(BuilderEnd::QuotaExhausted, &reason))
+                }
+                Err(NoOutput::Failed(reason)) => {
+                    no_design(attempt.builder_result(BuilderEnd::Failed, &reason))
+                }
+            })
+        })
+    }
 }
 
 impl VerifierDriver for AgyDriver {
@@ -209,35 +288,23 @@ impl VerifierDriver for AgyDriver {
         let model_id = agy_model_id(request.model, request.effort)?;
         let folder = request.artifact_dir;
         let mut attempt = Attempt::open(DriverName::Agy, folder, request.brief, &self.tools)?;
-        let schema = folder.join(SCHEMA);
-        let limit = print_timeout(request.timeout);
         let job = Job {
-            brief: request.brief,
-            model_id: &model_id,
-            more_args: [
-                "--mode",
-                "plan",
-                "--output-format",
-                "stream-json",
-                "--json-schema",
-                &schema.to_string_lossy(),
-                "--print-timeout",
-                &limit,
-            ]
-            .map(str::to_owned)
-            .to_vec(),
-            cwd: request.cwd,
-            timeout: request.timeout,
             on_beat: request.on_beat,
-            read_files: vec![schema.clone(), folder.join("brief.md")],
-            schema: Some(SCHEMA),
+            ..Job::planning(
+                request.brief,
+                &model_id,
+                request.cwd,
+                request.timeout,
+                Form {
+                    path: folder.join("verdict.schema.json"),
+                    schema: verdict_schema(),
+                },
+            )
         };
         let result = if let Some(reason) = unfit("review brief", request.brief) {
             attempt.verifier_result(VerifierEnd::Blocked, &reason)
-        } else if pystr::strip(request.brief).starts_with('/') {
-            // In plan mode `agy` would take it for one of its own commands.
-            let reason = "verifier brief must not start with '/'";
-            attempt.verifier_result(VerifierEnd::Failed, reason)
+        } else if let Some(reason) = own_command("verifier brief", request.brief) {
+            attempt.verifier_result(VerifierEnd::Failed, &reason)
         } else {
             match self.work(&mut attempt, job)? {
                 Ok(output) => read_verifier(&output, folder),
@@ -272,6 +339,12 @@ fn unfit(what: &str, brief: &str) -> Option<String> {
     } else {
         None
     }
+}
+
+/// Why `agy` in plan mode would take a brief for one of its own commands.
+fn own_command(what: &str, brief: &str) -> Option<String> {
+    let is_command = pystr::strip(brief).starts_with('/');
+    is_command.then(|| format!("{what} must not start with '/'"))
 }
 
 /// A home folder for one start of `agy`, with nothing in it but a copy of the user's login.
@@ -640,7 +713,25 @@ pub(super) fn read_builder(output: &Output, artifact_dir: &Path) -> BuilderResul
     }
 }
 
-pub(super) fn read_verifier(output: &Output, artifact_dir: &Path) -> VerifierResult {
+/// What came of a start of `agy` in plan mode.
+struct Planned {
+    end: PlanEnd,
+    denials: Vec<String>,
+    stream: Stream,
+}
+
+/// How it ended, and why there is no answer.
+enum PlanEnd {
+    /// `null` if there is none.
+    Answered(Value),
+    /// `agy` refused a tool call or ran another command of its own, so its answer does not count.
+    Denied,
+    NoQuota(String),
+    TimedOut(String),
+    Failed(String),
+}
+
+fn read_plan(output: &Output) -> Planned {
     let stream = Stream::read(&output.stdout);
     let listed = stream.denials();
     let is_list = listed.is_some();
@@ -651,57 +742,82 @@ pub(super) fn read_verifier(output: &Output, artifact_dir: &Path) -> VerifierRes
     }
     let (others, is_planning) = own_commands(&stream.events);
     denials.extend(others);
-
-    let mut result = VerifierResult {
-        end: VerifierEnd::Failed,
-        findings: Vec::new(),
-        reason: String::new(),
-        duration_s: output.duration_s,
-        denials,
-        session_id: stream.session_id.clone(),
-        artifact_dir: artifact_dir.to_owned(),
-        cost_usd: None,
-        unchecked: Vec::new(),
-    };
-    let (end, reason) = match output.end {
-        Ended::TimedOut => (VerifierEnd::TimedOut, out_of_time(output)),
-        _ if stderr.contains("--mode plan has no effect") => {
-            (VerifierEnd::Failed, "agy ignored --mode plan".to_owned())
-        }
-        _ if !is_planning => {
-            let reason = "agy did not activate plan mode".to_owned();
-            (VerifierEnd::Failed, reason)
-        }
-        _ if !result.denials.is_empty() => {
-            let denied = result.denials.join(", ");
-            (
-                VerifierEnd::Denied,
-                format!("agy plan mode denied: {denied}"),
-            )
-        }
-        _ if !is_list => {
-            let reason = "agy denied_actions is not a list".to_owned();
-            (VerifierEnd::Failed, reason)
-        }
+    let failed = |reason: &str| PlanEnd::Failed(reason.to_owned());
+    let end = match output.end {
+        Ended::TimedOut => PlanEnd::TimedOut(out_of_time(output)),
+        _ if stderr.contains("--mode plan has no effect") => failed("agy ignored --mode plan"),
+        _ if !is_planning => failed("agy did not activate plan mode"),
+        _ if !denials.is_empty() => PlanEnd::Denied,
+        _ if !is_list => failed("agy denied_actions is not a list"),
         Ended::Exited(0) if stream.status() == "SUCCESS" => {
-            match Judgement::read(field(stream.result.as_ref(), "structured_output")) {
-                Ok(said) => {
-                    result.findings = said.findings;
-                    result.unchecked = said.unchecked;
-                    let reason = format!("agy verdict {}", said.verdict);
-                    (VerifierEnd::Judged(said.verdict), reason)
-                }
-                Err(problem) => (VerifierEnd::Failed, format!("malformed verdict: {problem}")),
-            }
+            PlanEnd::Answered(field(stream.result.as_ref(), "structured_output").clone())
         }
         Ended::Exited(code) => match failure(code, output, &stream) {
-            (true, reason) => (VerifierEnd::Blocked, reason),
-            (false, reason) => (VerifierEnd::Failed, reason),
+            (true, reason) => PlanEnd::NoQuota(reason),
+            (false, reason) => PlanEnd::Failed(reason),
         },
     };
-    result.end = end;
-    result.reason = redact_secrets(&reason);
-    result
+    Planned {
+        end,
+        denials,
+        stream,
+    }
+}
+
+fn read_design(output: &Output, artifact_dir: &Path) -> DesignResult {
+    let planned = read_plan(output);
+    let worker = |end, reason: &str| BuilderResult {
+        end,
+        reason: redact_secrets(reason),
+        cost_usd: None,
+        turns: field(planned.stream.result.as_ref(), "num_turns").as_u64(),
+        duration_s: output.duration_s,
+        denials: planned.denials.clone(),
+        session_id: planned.stream.session_id.clone(),
+        artifact_dir: artifact_dir.to_owned(),
+    };
+    let done = |answer| design::done(DriverName::Agy, worker(BuilderEnd::Done, ""), answer);
+    match &planned.end {
+        PlanEnd::Answered(answer) => done(answer),
+        PlanEnd::Denied => done(&Value::Null),
+        PlanEnd::NoQuota(reason) => no_design(worker(BuilderEnd::QuotaExhausted, reason)),
+        PlanEnd::TimedOut(reason) => no_design(worker(BuilderEnd::TimedOut, reason)),
+        PlanEnd::Failed(reason) => no_design(worker(BuilderEnd::Failed, reason)),
+    }
+}
+
+pub(super) fn read_verifier(output: &Output, artifact_dir: &Path) -> VerifierResult {
+    let planned = read_plan(output);
+    let (mut findings, mut unchecked) = (Vec::new(), Vec::new());
+    let (end, reason) = match planned.end {
+        PlanEnd::Answered(answer) => match Judgement::read(&answer) {
+            Ok(said) => {
+                (findings, unchecked) = (said.findings, said.unchecked);
+                let reason = format!("agy verdict {}", said.verdict);
+                (VerifierEnd::Judged(said.verdict), reason)
+            }
+            Err(problem) => (VerifierEnd::Failed, format!("malformed verdict: {problem}")),
+        },
+        PlanEnd::Denied => {
+            let denied = planned.denials.join(", ");
+            let reason = format!("agy plan mode denied: {denied}");
+            (VerifierEnd::Denied, reason)
+        }
+        PlanEnd::NoQuota(reason) => (VerifierEnd::Blocked, reason),
+        PlanEnd::TimedOut(reason) => (VerifierEnd::TimedOut, reason),
+        PlanEnd::Failed(reason) => (VerifierEnd::Failed, reason),
+    };
+    VerifierResult {
+        end,
+        findings,
+        reason: redact_secrets(&reason),
+        duration_s: output.duration_s,
+        denials: planned.denials,
+        session_id: planned.stream.session_id,
+        artifact_dir: artifact_dir.to_owned(),
+        cost_usd: None,
+        unchecked,
+    }
 }
 
 /// The commands of its own that `agy` ran beside `plan`, and whether each start ran `plan`. Without

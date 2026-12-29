@@ -44,5 +44,8 @@ cover it.
 Run the skills of every release live in Claude Code, Google Antigravity, Orca and omp before
 you publish it.
 
+Release with `scripts/release.py`: `draft` builds, tests and uploads, and `publish` makes it public.
+Each needs the owner's go-ahead. There is no other way.
+
 Before a release, check pstack for updates as [PSTACK.md](PSTACK.md) says. After a release,
 delete the older notes from `docs/`. The GitHub release keeps them.

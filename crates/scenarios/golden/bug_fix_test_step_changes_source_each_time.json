@@ -1,0 +1,660 @@
+{
+  "board": {
+    "all": {
+      "args": ["status","--json"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": {"events_cursor":11,"generated_at":"<time>","runs":[]}
+    },
+    "each": [
+      {
+        "args": ["status","<run-1>","--json"],
+        "exit": 0,
+        "stderr": "",
+        "stdout": {
+          "attempts": [
+            {
+              "age_s": null,
+              "attempt_id": 1,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": "<commit-3>",
+              "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": "test",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": "<commit-5>",
+              "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": "test",
+              "verdict": null
+            }
+          ],
+          "base_branch": "main",
+          "base_sha": "<commit-2>",
+          "block_reason": "Step test changed more than new test files after 1 of 1 fix rounds",
+          "branch_name": "hstack/wi-1-<run-1:8>",
+          "fix_rounds_used": 1,
+          "head_sha": "<commit-5>",
+          "next": "this run is final. Read the blocker and the attempts in <home>/runs/<r...#0faaaf46349d562d",
+          "override_sha": null,
+          "pending_action": null,
+          "playbook": "bug-fix",
+          "pr_draft_title": null,
+          "pr_url": null,
+          "repo_busy": false,
+          "repo_id": "widgets",
+          "review": "cross-vendor",
+          "run_id": "<run-1>",
+          "state": "BLOCKED_CIRCUIT_BREAKER",
+          "step": "test",
+          "step_sha": null,
+          "work_item_id": "wi-1"
+        }
+      }
+    ]
+  },
+  "branches": {"github":["refs/heads/main <commit-2>"],"mirror":["refs/heads/hstack/wi-1-<run-1:8> <commit-5>"]},
+  "commits": [
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "parents": [],
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+    },
+    {
+      "author": "Owner <owner@example.invalid>",
+      "changes": ["A\ttests/run_test.sh"],
+      "committer": "Owner <owner@example.invalid>",
+      "message": "change tests/run_test.sh",
+      "parents": ["<commit-1>"],
+      "tree": "583188e6852ffe2cb861946ff6f6095fe4366c14"
+    },
+    {
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "changes": ["M\tsrc/app.txt"],
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Greet the whole world","","hStack run <run-1>, work item wi-1, round 1."],
+      "parents": ["<commit-2>"],
+      "tree": "683c3da84cb87a84a8ebf95122d84ef0bc164678"
+    },
+    {
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "changes": ["M\tsrc/app.txt"],
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Take back the step test","","hStack run <run-1>, work item wi-1, round 1."],
+      "parents": ["<commit-3>"],
+      "tree": "583188e6852ffe2cb861946ff6f6095fe4366c14"
+    },
+    {
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "changes": ["M\tsrc/app.txt"],
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Greet the whole world","","hStack run <run-1>, work item wi-1, round 2."],
+      "parents": ["<commit-4>"],
+      "tree": "683c3da84cb87a84a8ebf95122d84ef0bc164678"
+    }
+  ],
+  "forge": {
+    "calls": [
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      }
+    ],
+    "prs": []
+  },
+  "left": {
+    "cache": [".promote.lock","<cache>","_npm-cache"],
+    "home": ["deps-cache","ledger.db","locks","mirrors","repos","runs","work"],
+    "runs": ["<run-1>"],
+    "tmp": []
+  },
+  "notes": {},
+  "runs": [
+    {
+      "attempts": [
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/test-1",
+          "attempt_id": 1,
+          "cost_usd": 0.25,
+          "driver": "claude",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-3>",
+          "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "rules_sha256": "<checksum>",
+          "started_at": "<time>",
+          "status": "done",
+          "step": "test",
+          "vendor": "anthropic",
+          "verdict": null
+        },
+        {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/test-2",
+          "attempt_id": 2,
+          "cost_usd": 0.25,
+          "driver": "claude",
+          "duration_s": "<number>",
+          "effort": "high",
+          "finished_at": "<time>",
+          "head_sha": "<commit-5>",
+          "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
+          "last_activity": null,
+          "model": "claude-opus-5-6",
+          "pid": "<number>",
+          "role": "builder",
+          "rules_sha256": "<checksum>",
+          "started_at": "<time>",
+          "status": "done",
+          "step": "test",
+          "vendor": "anthropic",
+          "verdict": null
+        }
+      ],
+      "clone": {"edits":[],"head":"<commit-5>"},
+      "events": [
+        {
+          "detail": {},
+          "event_id": 1,
+          "from_state": "INTAKE",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "BASELINE_CHECKING"
+        },
+        {
+          "detail": {
+            "commands": ["sh tests/run_test.sh","widget check"],
+            "gate": "baseline_tier1",
+            "passed": true,
+            "summary": [
+              "Tier 1 PASS",
+              "- `sh tests/run_test.sh`: exit 0 in <seconds>",
+              "- `widget check`: exit 0 in <seconds>"
+            ]
+          },
+          "event_id": 2,
+          "from_state": null,
+          "head_sha": "<commit-2>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {},
+          "event_id": 3,
+          "from_state": "BASELINE_CHECKING",
+          "head_sha": null,
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 4,
+          "from_state": "EXECUTING",
+          "head_sha": "<commit-3>",
+          "kind": "transition",
+          "to_state": "DIFF_GATE"
+        },
+        {
+          "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+          "event_id": 5,
+          "from_state": null,
+          "head_sha": "<commit-3>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "gate": "first_step",
+            "passed": false,
+            "playbook": "bug-fix",
+            "summary": [
+              "The step may only add new files that match test_paths. This commit did more:",
+              "- src/app.txt was edited"
+            ]
+          },
+          "event_id": 6,
+          "from_state": null,
+          "head_sha": "<commit-3>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"failure":"Step test changed more than new test files","fix_round":1},
+          "event_id": 7,
+          "from_state": "DIFF_GATE",
+          "head_sha": "<commit-4>",
+          "kind": "transition",
+          "to_state": "EXECUTING"
+        },
+        {
+          "detail": {"denials":[],"status":"done"},
+          "event_id": 8,
+          "from_state": "EXECUTING",
+          "head_sha": "<commit-5>",
+          "kind": "transition",
+          "to_state": "DIFF_GATE"
+        },
+        {
+          "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
+          "event_id": 9,
+          "from_state": null,
+          "head_sha": "<commit-5>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {
+            "gate": "first_step",
+            "passed": false,
+            "playbook": "bug-fix",
+            "summary": [
+              "The step may only add new files that match test_paths. This commit did more:",
+              "- src/app.txt was edited"
+            ]
+          },
+          "event_id": 10,
+          "from_state": null,
+          "head_sha": "<commit-5>",
+          "kind": "gate_result",
+          "to_state": null
+        },
+        {
+          "detail": {"reason":"Step test changed more than new test files after 1 of 1 fix rounds"},
+          "event_id": 11,
+          "from_state": "DIFF_GATE",
+          "head_sha": "<commit-5>",
+          "kind": "transition",
+          "to_state": "BLOCKED_CIRCUIT_BREAKER"
+        }
+      ],
+      "files": {
+        "attempts/test-1/brief.md": [
+          "# Greet the whole world",
+          "",
+          "Work item `wi-1` in repo `widgets`, based on `main`.",
+          "",
+          "## Spec",
+          "",
+          "## Problem",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## Acceptance Criteria",
+          "",
+          "- [ ] src/app.txt says hello world.",
+          "",
+          "## Step",
+          "",
+          "This is the step `test` of a bug fix. Add a test that shows the bug. Do not fix the bug, because a later step does.",
+          "",
+          "Your checkout may change only by new files, and the path of each one m...#40b02d5cf0391a8f",
+          "",
+          "- The test must fail on the code as it is, for no other reason than the bug, and pass once the bug is fixed. A reviewer reads its output.",
+          "- The Control Plane runs the project's own checks on your commit. Put the test where the test command of the project finds it.",
+          "- It must compile and run on the code as it is, so it may use only what exists now.",
+          "- The new files must pass the formatter and the lints of the project, because each red command counts.",
+          "- No later step can change your files. Test what the spec asks for, through an interface that the change keeps.",
+          "",
+          "## Rules",
+          "",
+          "- You have no shell. Use only built-in file read, edit, write, directory listing and search tools inside this checkout; never run shell commands.",
+          "- Do not commit, push or touch `.git/`. The Control Plane commits your edits.",
+          "- Do not change lockfiles, protected paths, existing files under `tests/` or `package.json` scripts. The Diff Gate rejects such a diff before any check runs.",
+          "- Protected paths this work item may change: none.",
+          "- Later work items add fields and columns, and they cannot change your...#4c5ca5eeee5991e8",
+          "",
+          "## hStack rules",
+          "### test-behavior-not-implementation",
+          "### fix-root-causes"
+        ],
+        "attempts/test-1/raw.json": {
+          "api_error_status": null,
+          "is_error": false,
+          "num_turns": 4,
+          "permission_denials": [],
+          "result": "done",
+          "session_id": "claude-session",
+          "subtype": "success",
+          "total_cost_usd": 0.25,
+          "type": "result"
+        },
+        "attempts/test-1/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/test-1",
+          "budget_exceeded": false,
+          "cost_usd": 0.25,
+          "denials": [],
+          "duration_s": "<number>",
+          "login_refused": false,
+          "quota_exhausted": false,
+          "reason": "claude finished",
+          "session_id": "claude-session",
+          "status": "done",
+          "turns": 4
+        },
+        "attempts/test-1/stderr.txt": "",
+        "attempts/test-1/tmp/call.json": {
+          "args": [
+            "-p",
+            "--model",
+            "claude-opus-5-6",
+            "--effort",
+            "high",
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--no-session-persistence",
+            "--max-turns",
+            "30",
+            "--max-budget-usd",
+            "5.00",
+            "--tools",
+            "Read,Edit,Write,Glob,Grep",
+            "--permission-mode",
+            "acceptEdits",
+            "--setting-sources",
+            "project",
+            "--strict-mcp-config",
+            "--mcp-config",
+            "{\"mcpServers\":{}}"
+          ],
+          "cwd": "<home>/work/<run-1>",
+          "cwd_entries": [
+            ".git",
+            ".gitignore",
+            "README.md",
+            "config",
+            "package-lock.json",
+            "package.json",
+            "src",
+            "tests"
+          ],
+          "env": "<json>#ad76ea9e6f5be619",
+          "stdin": "<brief.md>"
+        },
+        "attempts/test-1/worker.sb": "<cage>",
+        "attempts/test-2/brief.md": [
+          "# Greet the whole world",
+          "",
+          "Work item `wi-1` in repo `widgets`, based on `main`.",
+          "",
+          "## Spec",
+          "",
+          "## Problem",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## Acceptance Criteria",
+          "",
+          "- [ ] src/app.txt says hello world.",
+          "",
+          "## Step",
+          "",
+          "This is the step `test` of a bug fix. Add a test that shows the bug. Do not fix the bug, because a later step does.",
+          "",
+          "Your checkout may change only by new files, and the path of each one m...#40b02d5cf0391a8f",
+          "",
+          "- The test must fail on the code as it is, for no other reason than the bug, and pass once the bug is fixed. A reviewer reads its output.",
+          "- The Control Plane runs the project's own checks on your commit. Put the test where the test command of the project finds it.",
+          "- It must compile and run on the code as it is, so it may use only what exists now.",
+          "- The new files must pass the formatter and the lints of the project, because each red command counts.",
+          "- No later step can change your files. Test what the spec asks for, through an interface that the change keeps.",
+          "",
+          "## Rules",
+          "",
+          "- You have no shell. Use only built-in file read, edit, write, directory listing and search tools inside this checkout; never run shell commands.",
+          "- Do not commit, push or touch `.git/`. The Control Plane commits your edits.",
+          "- Do not change lockfiles, protected paths, existing files under `tests/` or `package.json` scripts. The Diff Gate rejects such a diff before any check runs.",
+          "- Protected paths this work item may change: none.",
+          "- Later work items add fields and columns, and they cannot change your...#4c5ca5eeee5991e8",
+          "",
+          "## hStack rules",
+          "### test-behavior-not-implementation",
+          "### fix-root-causes",
+          "## Fix round",
+          "",
+          "Your previous commit failed the check below. Fix the cause and keep the rest.",
+          "",
+          "The step `test` failed on `<commit-3>`.",
+          "",
+          "```text",
+          "The step may only add new files that match test_paths. This commit did more:",
+          "- src/app.txt was edited",
+          "```",
+          "",
+          "hStack took the whole commit back, so the checkout has the files of the base again. Add the tests, and nothing else."
+        ],
+        "attempts/test-2/raw.json": {
+          "api_error_status": null,
+          "is_error": false,
+          "num_turns": 4,
+          "permission_denials": [],
+          "result": "done",
+          "session_id": "claude-session",
+          "subtype": "success",
+          "total_cost_usd": 0.25,
+          "type": "result"
+        },
+        "attempts/test-2/result.json": {
+          "artifact_dir": "<home>/runs/<run-1>/attempts/test-2",
+          "budget_exceeded": false,
+          "cost_usd": 0.25,
+          "denials": [],
+          "duration_s": "<number>",
+          "login_refused": false,
+          "quota_exhausted": false,
+          "reason": "claude finished",
+          "session_id": "claude-session",
+          "status": "done",
+          "turns": 4
+        },
+        "attempts/test-2/stderr.txt": "",
+        "attempts/test-2/tmp/call.json": {
+          "args": [
+            "-p",
+            "--model",
+            "claude-opus-5-6",
+            "--effort",
+            "high",
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--no-session-persistence",
+            "--max-turns",
+            "30",
+            "--max-budget-usd",
+            "5.00",
+            "--tools",
+            "Read,Edit,Write,Glob,Grep",
+            "--permission-mode",
+            "acceptEdits",
+            "--setting-sources",
+            "project",
+            "--strict-mcp-config",
+            "--mcp-config",
+            "{\"mcpServers\":{}}"
+          ],
+          "cwd": "<home>/work/<run-1>",
+          "cwd_entries": [
+            ".git",
+            ".gitignore",
+            "README.md",
+            "config",
+            "package-lock.json",
+            "package.json",
+            "src",
+            "tests"
+          ],
+          "env": "<json>#9c1d33df60594ca1",
+          "stdin": "<brief.md>"
+        },
+        "attempts/test-2/worker.sb": "<cage>"
+      },
+      "record": [
+        {
+          "allow_same_vendor_verifier": 0,
+          "base_branch": "main",
+          "base_sha": "<commit-2>",
+          "block_reason": "Step test changed more than new test files after 1 of 1 fix rounds",
+          "branch_name": "hstack/wi-1-<run-1:8>",
+          "builder_vendor": "anthropic",
+          "clone_path": "<home>/work/<run-1>",
+          "fix_rounds_used": 1,
+          "head_sha": "<commit-5>",
+          "override_sha": null,
+          "pending_action": null,
+          "playbook": "bug-fix",
+          "pr_number": null,
+          "pr_url": null,
+          "repo_id": "widgets",
+          "spec_path": "<root>/specs/wi-1.md",
+          "spec_sha256": "30e20b4bd91a8b17d0ff8cdab656c45017daf1dd0a477ce37e386adf82fd4a6f",
+          "state": "BLOCKED_CIRCUIT_BREAKER",
+          "step": "test",
+          "step_sha": null,
+          "updated_at": "<time>",
+          "verifier_vendor": "google",
+          "work_item_id": "wi-1"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 1,
+      "stderr": "",
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_CIRCUIT_BREAKER",
+        "  playbook: bug-fix, step test",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-2>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-5>",
+        "fix rounds  1",
+        "blocker     Step test changed more than new test files after 1 of 1 fix rounds",
+        "attempts",
+        "   1 builder (test) claude-opus-5-6 high done at <commit-3>",
+        "   2 builder (test) claude-opus-5-6 high done at <commit-5>",
+        "  rules: hStack <version> (<checksum>)",
+        "next        this run is final. Read the blocker and the attempts in <h...#8aa78abb2b0af4e2"
+      ]
+    },
+    {
+      "args": ["status","<run-1>","--json"],
+      "exit": 0,
+      "stderr": "",
+      "stdout": {
+        "attempts": [
+          {
+            "age_s": null,
+            "attempt_id": 1,
+            "driver": "claude",
+            "effort": "high",
+            "head_sha": "<commit-3>",
+            "heartbeat_at": "<time>",
+            "hstack_version": "<version>",
+            "last_activity": null,
+            "liveness": null,
+            "model": "claude-opus-5-6",
+            "role": "builder",
+            "rules_sha256": "<checksum>",
+            "status": "done",
+            "step": "test",
+            "verdict": null
+          },
+          {
+            "age_s": null,
+            "attempt_id": 2,
+            "driver": "claude",
+            "effort": "high",
+            "head_sha": "<commit-5>",
+            "heartbeat_at": "<time>",
+            "hstack_version": "<version>",
+            "last_activity": null,
+            "liveness": null,
+            "model": "claude-opus-5-6",
+            "role": "builder",
+            "rules_sha256": "<checksum>",
+            "status": "done",
+            "step": "test",
+            "verdict": null
+          }
+        ],
+        "base_branch": "main",
+        "base_sha": "<commit-2>",
+        "block_reason": "Step test changed more than new test files after 1 of 1 fix rounds",
+        "branch_name": "hstack/wi-1-<run-1:8>",
+        "fix_rounds_used": 1,
+        "head_sha": "<commit-5>",
+        "next": "this run is final. Read the blocker and the attempts in <home>/runs/<r...#0faaaf46349d562d",
+        "override_sha": null,
+        "pending_action": null,
+        "playbook": "bug-fix",
+        "pr_draft_title": null,
+        "pr_url": null,
+        "repo_busy": false,
+        "repo_id": "widgets",
+        "review": "cross-vendor",
+        "run_id": "<run-1>",
+        "state": "BLOCKED_CIRCUIT_BREAKER",
+        "step": "test",
+        "step_sha": null,
+        "work_item_id": "wi-1"
+      }
+    }
+  ]
+}

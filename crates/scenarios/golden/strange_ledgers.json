@@ -26,13 +26,13 @@
     {
       "args": ["status"],
       "exit": 1,
-      "stderr": "hstack: ledger <home>/ledger.db has schema version 9; this hStack reads version 4 only",
+      "stderr": "hstack: ledger <home>/ledger.db has schema version 9; this hStack reads version 5 only",
       "stdout": ""
     },
     {
       "args": ["status","--json"],
       "exit": 1,
-      "stderr": "hstack: ledger <home>/ledger.db has schema version 9; this hStack reads version 4 only",
+      "stderr": "hstack: ledger <home>/ledger.db has schema version 9; this hStack reads version 5 only",
       "stdout": ""
     },
     {
@@ -44,7 +44,19 @@
     {
       "args": ["status","--json"],
       "exit": 1,
-      "stderr": "hstack: ledger <home>/ledger.db has schema version 3, and a read-only view needs version 4; run hstack status once to upgrade it",
+      "stderr": "hstack: ledger <home>/ledger.db has schema version 3, and a read-only view needs version 5; run hstack status once to upgrade it",
+      "stdout": ""
+    },
+    {
+      "args": ["status"],
+      "exit": 1,
+      "stderr": "hstack: ledger <home>/ledger.db stays at schema version 3, because the...#9ebacb12bf43ee3a",
+      "stdout": ""
+    },
+    {
+      "args": ["status","--json"],
+      "exit": 1,
+      "stderr": "hstack: ledger <home>/ledger.db has schema version 3, and a read-only view needs version 5; run hstack status once to upgrade it",
       "stdout": ""
     },
     {

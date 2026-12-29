@@ -17,9 +17,10 @@ use crate::os::fs::FsError;
 use crate::os::stop::{self, StopSignal, Stopped};
 use crate::os::testing::{Signal, another_hstack, send, soon, write_program};
 use crate::store::NewAttempt;
+use crate::store::testing::go_back_to_version_4;
 use crate::types::{
     AttemptRole, AttemptStatus, CommitId, DriverName, EffortLevel, EventKind, PendingAction,
-    PullRequest, RunRecord, RunState, VerifierEnd, WorkerConfig,
+    Progress, PullRequest, RulesStamp, RunRecord, RunState, VerifierEnd, WorkerConfig,
 };
 
 /// Ends the call with these words after GitHub did what it was asked, or before.
@@ -124,6 +125,29 @@ pub(super) fn head(run: &RunRecord) -> &CommitId {
 
 pub(super) fn is_unknown(error: &EngineError) -> bool {
     matches!(error, EngineError::Forge(ForgeError::Unknown(_)))
+}
+
+#[test]
+fn a_run_that_0_11_1_verified_or_opened_moves_over_and_is_published_and_merged() {
+    let Some(rig) = Rig::new() else { return };
+    let run = rig.verified();
+    assert_eq!(run.progress, Some(Progress::BuildFeature));
+    let moves_over = |state: RunState| {
+        let ledger = rig.ledger();
+        go_back_to_version_4(&ledger.path());
+        let moved = rig.now(&run);
+        assert_eq!((moved.state, &moved.progress), (state, &None));
+        let attempts = ledger.attempts(&run.run_id).unwrap();
+        assert_eq!(attempts.len(), 3);
+        assert!(attempts.iter().all(|attempt| attempt.rules.is_none()));
+        moved
+    };
+    let verified = moves_over(RunState::Verified);
+    rig.publish(&verified).unwrap();
+    let opened = moves_over(RunState::PrOpened);
+    assert_eq!(opened.pr_url.as_deref(), Some(PR_URL));
+    rig.merge(&opened).unwrap();
+    assert_eq!(rig.now(&run).state, RunState::Merged);
 }
 
 /// A kill at any call must leave a ledger that says what was begun.
@@ -781,6 +805,7 @@ fn each_later_command_ends_the_attempt_that_a_killed_hstack_left() {
             worker: worker.as_ref().unwrap(),
             head_sha: run.head_sha.as_ref(),
             artifact_dir: &rig.root.join("left"),
+            rules: &RulesStamp::of_this_hstack(&"0".repeat(64)),
         };
         rig.ledger().start_attempt(&attempt).unwrap();
     };
