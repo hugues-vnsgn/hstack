@@ -152,6 +152,11 @@ impl Names {
                 "$1$2<seconds> ",
             ),
             (Regex::new(r"\bprocess group \d+")?, "process group <pid>"),
+            (
+                Regex::new(r"(?m)^(PASS|FAIL)  sandbox(?:_exec)? .*$")?,
+                "$1  <cage-check>",
+            ),
+            (Regex::new(r"got '<user>/\.ssh'")?, "got '<user>/.SSH'"),
         ];
         for wording in LIBRARY_WORDING {
             patterns.push((Regex::new(wording)?, "$1<detail>"));

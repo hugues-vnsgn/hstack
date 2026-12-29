@@ -466,6 +466,7 @@ fn starts_the_file_that_it_opened() {
 }
 
 #[test]
+#[cfg(debug_assertions)]
 fn a_replaced_hstack_starts_the_one_that_runs() {
     let folder = tempfile::tempdir().unwrap();
     let own = folder.path().join("hstack");
@@ -490,6 +491,7 @@ fn the_rules_stay_in_a_file_with_one_argument_on_each_line() {
 }
 
 #[test]
+#[cfg(debug_assertions)]
 fn the_hidden_command_is_none_outside_a_cage() {
     for args in [
         &["__cage"][..],

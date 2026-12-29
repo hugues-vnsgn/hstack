@@ -14,7 +14,9 @@ pub fn widget(root: &Path, program: &str, args: &[String]) -> Result<u8> {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let step = args.first().copied().unwrap_or_default();
     let tmp = tmp_dir()?;
-    if root.join("keep/alone").exists() && another_waits(root) {
+    if (root.join("keep/alone").exists() || root.join("toolchain/keep/alone").exists())
+        && another_waits(root)
+    {
         eprintln!("a step of the killed run still waits");
         return Ok(1);
     }

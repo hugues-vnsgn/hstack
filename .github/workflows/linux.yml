@@ -45,6 +45,7 @@ jobs:
         env:
           CARGO_BUILD_JOBS: '4'
           HSTACK_ATTACKS_MUST_RUN: '1'
+          HSTACK_CAGE_MUST_WORK: '1'
           HSTACK_BIN: ${{ github.workspace }}/target/debug/hstack
         run: ${{ matrix.check }}
 
@@ -72,6 +73,8 @@ jobs:
   # Only a push to main makes files that a release can take. A run of a pull request has none.
   pack:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    env:
+      HSTACK_CAGE_MUST_WORK: '1'
     strategy:
       fail-fast: false
       matrix:

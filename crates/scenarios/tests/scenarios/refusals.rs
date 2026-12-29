@@ -136,6 +136,8 @@ fn drivers_and_budgets(world: &mut World) -> Result<()> {
     let home = world.home();
     let hidden = world.user_home().join(".SSH");
     fs::create_dir_all(world.user_home().join(".ssh"))?;
+    #[cfg(target_os = "linux")]
+    std::os::unix::fs::symlink(world.user_home().join(".ssh"), &hidden)?;
     let odd = world.root().join("odd\"name");
     fs::create_dir_all(&odd)?;
     let dirs = |path: &dyn AsRef<OsStr>| json!([path.as_ref().to_string_lossy()]);

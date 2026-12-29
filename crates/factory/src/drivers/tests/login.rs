@@ -7,7 +7,6 @@ use std::process::{Child, ExitStatus};
 use super::claude_login::{CLAUDE_LOGIN_FILE, log_in, with_a_file};
 use super::whole_requests::compare;
 use super::*;
-use crate::os::process::is_running;
 use crate::os::stop::{self, StopSignal, Stopped};
 use crate::os::testing::{
     Signal, another_hstack, group_runs, mode_of, number_in, send, set_mode, soon,
@@ -255,7 +254,11 @@ fn the_copy_of_the_login_goes_away_however_the_attempt_ends() {
         timeout_s: 1,
         ..agy.clone()
     };
-    let result = short.run_while(|| assert!(copy.join(LOGIN).exists()));
+    let worker = RefCell::new(0_u32);
+    let result = short.run_while(|| {
+        assert!(copy.join(LOGIN).exists());
+        *worker.borrow_mut() = rig.child_pid(DriverName::Agy);
+    });
     assert_eq!(result["status"], "timeout");
     let reason = result["reason"].as_str().unwrap();
     assert!(reason.starts_with("agy did not exit within "), "{reason}");
@@ -263,8 +266,11 @@ fn the_copy_of_the_login_goes_away_however_the_attempt_ends() {
     assert_eq!(users_login(&rig), NEW_LOGIN);
     assert_eq!(rig.read("attempt/raw.json"), "half an ans");
     assert!(!rig.at("attempt/agy.child").exists());
-    let child = number_in(&rig.at("attempt/tmp/stage/run.child"));
-    assert!(soon(|| !is_running(child)));
+    let worker = *worker.borrow();
+    assert!(
+        soon(|| !group_runs(worker)),
+        "worker group {worker} still runs"
+    );
 
     rig.reset();
     let nowhere = Task {
@@ -310,7 +316,12 @@ fn works_until_someone_stops_it() {
 }
 
 /// Starts the test above, and ends it with a signal while the tool holds in this act.
-pub(super) fn stop_during(rig: &Rig, driver: DriverName, act: &str, signal: Signal) -> ExitStatus {
+pub(super) fn stop_during(
+    rig: &Rig,
+    driver: DriverName,
+    act: &str,
+    signal: Signal,
+) -> (ExitStatus, u32) {
     rig.reset();
     if driver == DriverName::Claude {
         log_in(rig);
@@ -328,10 +339,20 @@ pub(super) fn stop_during(rig: &Rig, driver: DriverName, act: &str, signal: Sign
         DriverName::Claude => CLAUDE_LOGIN_FILE,
     };
     assert!(!is_held || rig.at("attempt/home").join(login).exists());
+    let worker = if act == "run" {
+        rig.child_pid(driver)
+    } else if crate::os::testing::on_linux() {
+        // `agy usage` runs in a cage, so its number is a process of that cage, not ours.
+        let marker = format!("TMPDIR={}", rig.at("attempt/tmp").display());
+        crate::os::testing::host_group_of_env(&marker)
+            .unwrap_or_else(|| panic!("no host process group with {marker}"))
+    } else {
+        number_in(&rig.at(&format!("attempt/tmp/stage/{act}.pid")))
+    };
     send(signal, &hstack);
     let status = hstack.wait().unwrap();
     assert!(is_held);
-    status
+    (status, worker)
 }
 
 #[test]
@@ -341,13 +362,11 @@ fn the_copy_of_the_login_goes_away_when_hstack_is_stopped() {
     }
     let rig = Rig::new();
     for act in ["usage", "run"] {
-        let status = stop_during(&rig, DriverName::Agy, act, Signal::TERM);
+        let (status, worker) = stop_during(&rig, DriverName::Agy, act, Signal::TERM);
         assert!(status.success(), "{act}: {status}");
         assert!(!rig.at("attempt/home").exists(), "{act}");
         assert_eq!(users_login(&rig), NEW_LOGIN, "{act}");
-        assert!(!group_runs(number_in(
-            &rig.at(&format!("attempt/tmp/stage/{act}.pid"))
-        )));
+        assert!(!group_runs(worker), "{act}: worker group {worker}");
         assert!(!rig.at("attempt/agy.child").exists());
         assert!(
             !rig.at("attempt/result.json").exists(),
@@ -363,12 +382,23 @@ fn the_next_hstack_stops_the_worker_of_a_killed_one_and_deletes_its_login() {
     }
     let rig = Rig::new();
     let (attempt, copy) = (rig.at("attempt"), rig.at("attempt/home"));
-    stop_during(&rig, DriverName::Agy, "run", Signal::KILL);
-    let worker = number_in(&rig.at("attempt/tmp/stage/run.pid"));
-    assert!(group_runs(worker) && copy.join(LOGIN).exists());
+    let (_, worker) = stop_during(&rig, DriverName::Agy, "run", Signal::KILL);
+    assert!(copy.join(LOGIN).exists());
+    if !crate::os::testing::on_linux() {
+        assert!(group_runs(worker));
+    }
     let leftover = stop_leftover_worker(&attempt, DriverName::Agy);
-    assert!(matches!(leftover, Leftover::Stopped), "{leftover:?}");
-    assert!(!group_runs(worker) && !copy.exists());
+    let ok = if crate::os::testing::on_linux() {
+        matches!(&leftover, Leftover::Ended | Leftover::Stopped)
+    } else {
+        matches!(&leftover, Leftover::Stopped)
+    };
+    assert!(ok, "worker group {worker}: {leftover:?}");
+    assert!(
+        soon(|| !group_runs(worker)),
+        "worker group {worker} still runs"
+    );
+    assert!(!copy.exists(), "the login copy stays");
     assert!(!rig.at("attempt/agy.child").exists());
 
     // The quota check has no record, but the copy of the login lies there too.

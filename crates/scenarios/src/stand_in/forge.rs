@@ -168,7 +168,9 @@ pub fn git(root: &Path, args: &[String]) -> Result<u8> {
         // A file that the system can find but not start.
         let path = root.join("toolchain").join(name);
         fs::rename(&path, root.join("toolchain").join(format!("{name}.whole")))?;
-        fs::copy(root.join("broken-program"), &path)?;
+        let temporary = path.with_extension("new");
+        fs::copy(root.join("broken-program"), &temporary)?;
+        fs::rename(&temporary, &path)?;
     }
     if step["kill"] == "after" {
         forge.kill_control_plane()?;

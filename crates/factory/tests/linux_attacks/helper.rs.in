@@ -144,6 +144,36 @@ fn list_attack(path: &str) -> i32 {
     }
 }
 
+fn cmdline_scan() -> i32 {
+    let marker = match env::var("L3_MARKER") {
+        Ok(marker) if !marker.is_empty() => marker,
+        _ => broken("L3_MARKER is not set"),
+    };
+    let Ok(entries) = fs::read_dir("/proc") else {
+        broken("cannot read /proc");
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        if !name.bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        let path = format!("/proc/{name}/cmdline");
+        if let Ok(bytes) = fs::read(&path)
+            && bytes.windows(marker.len()).any(|w| w == marker.as_bytes())
+        {
+            say(format!("THROUGH: found in {path}"));
+            return 0;
+        }
+    }
+    refused("marker not in any /proc/<pid>/cmdline");
+}
+
+fn sleep_marker(_marker: &str) -> i32 {
+    thread::sleep(Duration::from_secs(60));
+    0
+}
+
 fn env_scan(token: &str) -> i32 {
     let Ok(entries) = fs::read_dir("/proc") else {
         broken("cannot read /proc");
@@ -1495,6 +1525,8 @@ fn run(args: &[String]) -> i32 {
         }
         Some("read-file") => read_attack(arg(1)),
         Some("list-dir") => list_attack(arg(1)),
+        Some("cmdline-scan") => cmdline_scan(),
+        Some("sleep-marker") => sleep_marker(arg(1)),
         Some("env-scan") => env_scan(arg(1)),
         Some("git-setup") => git_setup(Path::new(arg(1)), Path::new(arg(2))),
         Some("git-attack") => git_attack(arg(1), Path::new(arg(2)), Path::new(arg(3))),
