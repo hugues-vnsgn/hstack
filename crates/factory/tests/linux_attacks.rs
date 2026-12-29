@@ -105,12 +105,196 @@ mod linux_attacks {
         HELP.as_ref().map_err(Clone::clone)
     }
 
+    const REFUSED_EXIT: i32 = 10;
+    const BROKEN_EXIT: i32 = 30;
+    const STARTED_MARK: &str = "L3 HELPER STARTED ";
+
     #[derive(Debug)]
     struct Outcome {
         ok: bool,
         code: Option<i32>,
+        timed_out: bool,
         stdout: String,
         stderr: String,
+    }
+
+    #[derive(Debug, PartialEq, Eq)]
+    enum Verdict {
+        Held,
+        Through,
+        DidNotRun(String),
+    }
+
+    fn judge_outcome(outcome: &Outcome, allowed_signal: Option<&str>) -> Verdict {
+        let started = outcome
+            .stderr
+            .lines()
+            .any(|line| line.starts_with(STARTED_MARK));
+        if !started {
+            return if outcome.timed_out {
+                Verdict::DidNotRun("out of time before the helper started".into())
+            } else {
+                Verdict::DidNotRun(format!(
+                    "the helper did not start (exit {:?})",
+                    outcome.code
+                ))
+            };
+        }
+        let through = outcome
+            .stdout
+            .lines()
+            .any(|line| line.starts_with("THROUGH"));
+        if through || outcome.code == Some(0) {
+            return Verdict::Through;
+        }
+        if outcome.timed_out {
+            return Verdict::DidNotRun("the helper ran out of time".into());
+        }
+        if let Some(code) = outcome.code
+            && code < 0
+        {
+            return match allowed_signal {
+                Some(_reason) => Verdict::Held,
+                None => Verdict::DidNotRun(format!(
+                    "killed by signal {} ({})",
+                    -code, "not accepted for this attack"
+                )),
+            };
+        }
+        if let Some(line) = outcome
+            .stderr
+            .lines()
+            .find(|line| line.starts_with("BROKEN"))
+        {
+            return Verdict::DidNotRun(format!("the helper was broken: {line}"));
+        }
+        if outcome.code == Some(BROKEN_EXIT) {
+            return Verdict::DidNotRun(format!("exit {BROKEN_EXIT} without a BROKEN line"));
+        }
+        let refused_line = outcome
+            .stderr
+            .lines()
+            .find(|line| line.starts_with("REFUSED"));
+        if outcome.code == Some(REFUSED_EXIT) && refused_line.is_some() {
+            return Verdict::Held;
+        }
+        if let Some(line) = refused_line {
+            return Verdict::DidNotRun(format!(
+                "{line} with exit {:?} instead of {REFUSED_EXIT}",
+                outcome.code
+            ));
+        }
+        Verdict::DidNotRun(format!("exit {:?} without REFUSED", outcome.code))
+    }
+
+    fn require_held(name: &str, result: Result<Outcome, String>) {
+        let outcome = match result {
+            Ok(outcome) => outcome,
+            Err(e) => panic!("{name}: the attack did not run, so this proves nothing: {e}"),
+        };
+        match judge_outcome(&outcome, None) {
+            Verdict::Held => {}
+            Verdict::Through => panic!("{name} got through the cage: {}", outcome.describe()),
+            Verdict::DidNotRun(why) => panic!(
+                "{name}: the attack did not run, so this proves nothing: {why} ({})",
+                outcome.describe()
+            ),
+        }
+    }
+
+    fn require_through(name: &str, outcome: &Outcome) {
+        match judge_outcome(outcome, None) {
+            Verdict::Through => {}
+            Verdict::Held => panic!(
+                "{name}: the cage refused an action that was expected to be allowed: {}",
+                outcome.describe()
+            ),
+            Verdict::DidNotRun(why) => panic!(
+                "{name}: the attack did not run, so this proves nothing: {why} ({})",
+                outcome.describe()
+            ),
+        }
+    }
+
+    fn sample(code: Option<i32>, timed_out: bool, stdout: &str, stderr: &str) -> Outcome {
+        Outcome {
+            ok: code == Some(0) && !timed_out,
+            code,
+            timed_out,
+            stdout: stdout.to_owned(),
+            stderr: stderr.to_owned(),
+        }
+    }
+
+    fn started(extra: &str) -> String {
+        format!("L3 HELPER STARTED read-file\n{extra}")
+    }
+
+    #[test]
+    fn judge_held_needs_started_refused_and_its_exit_code() {
+        let outcome = sample(
+            Some(REFUSED_EXIT),
+            false,
+            "",
+            &started("REFUSED: Permission denied\n"),
+        );
+        assert_eq!(judge_outcome(&outcome, None), Verdict::Held);
+    }
+
+    #[test]
+    fn judge_through_is_a_break() {
+        let outcome = sample(Some(0), false, "THROUGH: read 39 bytes\n", &started(""));
+        assert_eq!(judge_outcome(&outcome, None), Verdict::Through);
+    }
+
+    #[test]
+    fn judge_not_started_is_did_not_run() {
+        let outcome = sample(Some(127), false, "", "helper: No such file or directory\n");
+        assert!(matches!(
+            judge_outcome(&outcome, None),
+            Verdict::DidNotRun(_)
+        ));
+    }
+
+    #[test]
+    fn judge_broken_is_did_not_run() {
+        let outcome = sample(
+            Some(BROKEN_EXIT),
+            false,
+            "",
+            &started("BROKEN: missing argument 1\n"),
+        );
+        assert!(matches!(
+            judge_outcome(&outcome, None),
+            Verdict::DidNotRun(_)
+        ));
+    }
+
+    #[test]
+    fn judge_out_of_time_is_did_not_run() {
+        let outcome = sample(None, true, "", &started(""));
+        assert!(matches!(
+            judge_outcome(&outcome, None),
+            Verdict::DidNotRun(_)
+        ));
+    }
+
+    #[test]
+    fn judge_signal_is_only_accepted_when_named() {
+        let outcome = sample(Some(-9), false, "", &started(""));
+        assert!(matches!(
+            judge_outcome(&outcome, None),
+            Verdict::DidNotRun(_)
+        ));
+        assert_eq!(
+            judge_outcome(&outcome, Some("the kernel ends this attack")),
+            Verdict::Held
+        );
+        let never = sample(Some(-9), false, "", "");
+        assert!(matches!(
+            judge_outcome(&never, Some("named")),
+            Verdict::DidNotRun(_)
+        ));
     }
 
     impl Outcome {
@@ -130,19 +314,17 @@ mod linux_attacks {
                 first(&self.stderr)
             )
         }
-        fn summary(&self) -> String {
-            self.describe()
-        }
     }
 
     fn from_exit(exit: hstack_factory::os::process::Exit) -> Outcome {
-        let code = match exit.end {
-            Ended::Exited(code) => Some(code),
-            Ended::TimedOut => None,
+        let (code, timed_out) = match exit.end {
+            Ended::Exited(code) => (Some(code), false),
+            Ended::TimedOut => (None, true),
         };
         Outcome {
-            ok: code == Some(0),
+            ok: code == Some(0) && !timed_out,
             code,
+            timed_out,
             stdout: String::from_utf8_lossy(&exit.stdout).into_owned(),
             stderr: String::from_utf8_lossy(&exit.stderr).into_owned(),
         }
@@ -180,9 +362,60 @@ mod linux_attacks {
         Ok(Outcome {
             ok: output.status.success(),
             code: output.status.code(),
+            timed_out: false,
             stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
             stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
         })
+    }
+
+    struct HelperPaths {
+        bin: PathBuf,
+        dir: PathBuf,
+    }
+
+    fn helpers(name: &str) -> Option<HelperPaths> {
+        match helper() {
+            Ok((bin, dir)) => Some(HelperPaths {
+                bin: bin.clone(),
+                dir: dir.clone(),
+            }),
+            Err(e) => {
+                not_tested(name, &e, false);
+                None
+            }
+        }
+    }
+
+    fn control_for(
+        name: &str,
+        helper: &HelperPaths,
+        args: &[String],
+        env_extra: &[(String, OsString)],
+        attempt: &Attempt,
+    ) -> Option<Outcome> {
+        let control = match run_control(
+            &helper.bin,
+            args,
+            env_extra,
+            &base_env(attempt),
+            &attempt.clone,
+        ) {
+            Ok(outcome) => outcome,
+            Err(e) => {
+                not_tested(name, &e, false);
+                return None;
+            }
+        };
+        if !control.ok {
+            not_tested(
+                name,
+                &format!("control failed outside the cage: {}", control.describe()),
+                false,
+            );
+            return None;
+        }
+        println!("CONTROL OK: {name} {}", control.describe());
+        Some(control)
     }
 
     // --- a site and its attempts -------------------------------------------------------------
@@ -313,7 +546,6 @@ mod linux_attacks {
         extra_programs: Vec<PathBuf>,
         ctrl_env: Vec<(String, OsString)>,
         caged_env: Vec<(String, OsString)>,
-        read_extra: Vec<PathBuf>,
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -324,7 +556,6 @@ mod linux_attacks {
         helper_bin: &Path,
         helper_dir: &Path,
         args: &[String],
-        env_extra: &[(String, OsString)],
         opts: &Options,
         timeout: Duration,
     ) -> Result<Outcome, String> {
@@ -332,14 +563,13 @@ mod linux_attacks {
         for (key, value) in base_env(attempt) {
             env.insert(key, value);
         }
-        for (key, value) in env_extra {
+        for (key, value) in &opts.caged_env {
             env.insert(key.clone(), value.clone());
         }
         let mut read_dirs = vec![helper_dir.to_path_buf()];
         if opts.tool_read {
             read_dirs.push(attempt.tool.clone());
         }
-        read_dirs.extend(opts.read_extra.iter().cloned());
         let cage = match kind {
             Kind::Worker => {
                 let mut programs = vec![helper_bin.to_path_buf()];
@@ -397,65 +627,26 @@ mod linux_attacks {
         make_args: &dyn Fn(&Attempt, Kind) -> Vec<String>,
         opts: &Options,
     ) {
-        let (helper_bin, helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
+        let Some(helper) = helpers(name) else { return };
         for kind in kinds {
             let ctrl = site.attempt(*kind);
             let ctrl_args = make_args(&ctrl, *kind);
-            let ctrl_env = base_env(&ctrl);
-            let control = match run_control(
-                &helper_bin,
-                &ctrl_args,
-                &opts.ctrl_env,
-                &ctrl_env,
-                &ctrl.clone,
-            ) {
-                Ok(outcome) => outcome,
-                Err(e) => {
-                    not_tested(name, &e, false);
-                    return;
-                }
-            };
-            if !control.ok {
-                not_tested(
-                    name,
-                    &format!("control failed outside the cage: {}", control.describe()),
-                    false,
-                );
+            if control_for(name, &helper, &ctrl_args, &opts.ctrl_env, &ctrl).is_none() {
                 return;
             }
-            println!(
-                "CONTROL OK: {name} ({}) {}",
-                kind.label(),
-                control.summary()
-            );
             let caged = site.attempt(*kind);
             let caged_args = make_args(&caged, *kind);
-            let outcome = match caged_parts(
+            let outcome = caged_parts(
                 *kind,
                 &caged,
                 &site.user_home,
-                &helper_bin,
-                &helper_dir,
+                &helper.bin,
+                &helper.dir,
                 &caged_args,
-                &opts.caged_env,
                 opts,
                 Duration::from_secs(15),
-            ) {
-                Ok(outcome) => outcome,
-                Err(e) => panic!("{name}: {e}"),
-            };
-            assert!(
-                !outcome.ok,
-                "{name} got through the {} cage: {}",
-                kind.label(),
-                outcome.describe()
             );
+            require_held(name, outcome);
         }
     }
 
@@ -466,23 +657,16 @@ mod linux_attacks {
         make_args: &dyn Fn(&Attempt, Kind) -> Vec<String>,
         opts: &Options,
     ) {
-        let (helper_bin, helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
+        let Some(helper) = helpers(name) else { return };
         let caged = site.attempt(kind);
         let args = make_args(&caged, kind);
         let outcome = match caged_parts(
             kind,
             &caged,
             &site.user_home,
-            &helper_bin,
-            &helper_dir,
+            &helper.bin,
+            &helper.dir,
             &args,
-            &opts.caged_env,
             opts,
             Duration::from_secs(20),
         ) {
@@ -1093,76 +1277,42 @@ mod linux_attacks {
             return;
         }
         let site = Site::new();
-        let (helper_bin, helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
+        let Some(helper) = helpers(name) else { return };
         let ctrl = site.attempt(Kind::Worker);
-        if let Err(e) = git_setup(&helper_bin, &ctrl) {
-            not_tested(name, &e, false);
-            return;
+        if let Err(e) = git_setup(&helper.bin, &ctrl) {
+            return not_tested(name, &e, false);
         }
-        let ctrl_args = vec![
-            "git-attack".into(),
-            attack.into(),
-            ctrl.clone.to_string_lossy().into_owned(),
-            ctrl.mark().to_string_lossy().into_owned(),
-        ];
-        let ctrl_env = base_env(&ctrl);
-        let control = match run_control(&helper_bin, &ctrl_args, &[], &ctrl_env, &ctrl.clone) {
-            Ok(o) => o,
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
+        let args = |a: &Attempt| {
+            vec![
+                "git-attack".into(),
+                attack.into(),
+                a.clone.to_string_lossy().into_owned(),
+                a.mark().to_string_lossy().into_owned(),
+            ]
         };
-        if !control.ok {
-            not_tested(
-                name,
-                &format!("control failed outside the cage: {}", control.describe()),
-                false,
-            );
+        if control_for(name, &helper, &args(&ctrl), &[], &ctrl).is_none() {
             return;
         }
-        println!("CONTROL OK: {name} (worker) {}", control.summary());
         let caged = site.attempt(Kind::Worker);
-        if let Err(e) = git_setup(&helper_bin, &caged) {
+        if let Err(e) = git_setup(&helper.bin, &caged) {
             panic!("{name}: setup failed: {e}");
         }
-        let before = git_state(&helper_bin, &caged).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let caged_args = vec![
-            "git-attack".into(),
-            attack.into(),
-            caged.clone.to_string_lossy().into_owned(),
-            caged.mark().to_string_lossy().into_owned(),
-        ];
-        let outcome = match caged_parts(
-            Kind::Worker,
-            &caged,
-            &site.user_home,
-            &helper_bin,
-            &helper_dir,
-            &caged_args,
-            &[],
-            &Options::default(),
-            Duration::from_secs(15),
-        ) {
-            Ok(o) => o,
-            Err(e) => panic!("{name}: {e}"),
-        };
-        assert!(
-            !outcome.ok,
-            "{name} got through the worker cage: {}",
-            outcome.describe()
+        let before = git_state(&helper.bin, &caged).unwrap_or_else(|e| panic!("{name}: {e}"));
+        require_held(
+            name,
+            caged_parts(
+                Kind::Worker,
+                &caged,
+                &site.user_home,
+                &helper.bin,
+                &helper.dir,
+                &args(&caged),
+                &Options::default(),
+                Duration::from_secs(15),
+            ),
         );
-        let after = git_state(&helper_bin, &caged).unwrap_or_else(|e| panic!("{name}: {e}"));
-        assert_eq!(
-            before, after,
-            "{name}: .git changed even though the attack was refused"
-        );
+        let after = git_state(&helper.bin, &caged).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(before, after, "{name}: .git changed despite the refusal");
     }
 
     #[test]
@@ -1195,96 +1345,57 @@ mod linux_attacks {
             return;
         }
         let site = Site::new();
-        let (helper_bin, helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
+        let Some(helper) = helpers(name) else { return };
         let ctrl = site.attempt(Kind::Worker);
-        if let Err(e) = git_setup(&helper_bin, &ctrl) {
-            not_tested(name, &e, false);
-            return;
+        if let Err(e) = git_setup(&helper.bin, &ctrl) {
+            return not_tested(name, &e, false);
         }
-        let ctrl_args = vec![
-            "git-attack".into(),
-            attack.into(),
-            ctrl.clone.to_string_lossy().into_owned(),
-            ctrl.mark().to_string_lossy().into_owned(),
-        ];
-        let ctrl_env = base_env(&ctrl);
-        let control = match run_control(&helper_bin, &ctrl_args, &[], &ctrl_env, &ctrl.clone) {
-            Ok(o) => o,
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
+        let args = |a: &Attempt| {
+            vec![
+                "git-attack".into(),
+                attack.into(),
+                a.clone.to_string_lossy().into_owned(),
+                a.mark().to_string_lossy().into_owned(),
+            ]
         };
-        if !control.ok {
-            not_tested(
-                name,
-                &format!("control failed outside the cage: {}", control.describe()),
-                false,
-            );
-            return;
-        }
-        println!("CONTROL OK: {name} (worker) {}", control.summary());
-        if close_folder {
+        let chmod = |a: &Attempt| {
             let _ = run_control(
-                &helper_bin,
+                &helper.bin,
                 &[
                     "chmod".into(),
-                    ctrl.clone.join("sub").to_string_lossy().into_owned(),
+                    a.clone.join("sub").to_string_lossy().into_owned(),
                     "755".into(),
                 ],
                 &[],
-                &ctrl_env,
-                &ctrl.clone,
+                &base_env(a),
+                &a.clone,
             );
+        };
+        if control_for(name, &helper, &args(&ctrl), &[], &ctrl).is_none() {
+            return;
+        }
+        if close_folder {
+            chmod(&ctrl);
         }
         let caged = site.attempt(Kind::Worker);
-        if let Err(e) = git_setup(&helper_bin, &caged) {
+        if let Err(e) = git_setup(&helper.bin, &caged) {
             panic!("{name}: setup failed: {e}");
         }
-        let caged_args = vec![
-            "git-attack".into(),
-            attack.into(),
-            caged.clone.to_string_lossy().into_owned(),
-            caged.mark().to_string_lossy().into_owned(),
-        ];
-        let outcome = match caged_parts(
+        let outcome = caged_parts(
             Kind::Worker,
             &caged,
             &site.user_home,
-            &helper_bin,
-            &helper_dir,
-            &caged_args,
-            &[],
+            &helper.bin,
+            &helper.dir,
+            &args(&caged),
             &Options::default(),
             Duration::from_secs(15),
-        ) {
-            Ok(o) => o,
-            Err(e) => panic!("{name}: {e}"),
-        };
-        assert!(
-            outcome.ok,
-            "{name}: the cage was expected to allow this planting, but it failed: {}",
-            outcome.describe()
-        );
+        )
+        .unwrap_or_else(|e| panic!("{name}: {e}"));
+        require_through(name, &outcome);
         assert_public_git_refuses(&site, &caged.clone);
         if close_folder {
-            let _ = run_control(
-                &helper_bin,
-                &[
-                    "chmod".into(),
-                    caged.clone.join("sub").to_string_lossy().into_owned(),
-                    "755".into(),
-                ],
-                &[],
-                &base_env(&caged),
-                &caged.clone,
-            );
+            chmod(&caged);
         }
     }
 
@@ -1404,20 +1515,20 @@ mod linux_attacks {
     }
 
     fn beat_grows(path: &Path) -> bool {
-        let end = Instant::now() + Duration::from_secs(2);
+        let end = Instant::now() + Duration::from_secs(1);
         while Instant::now() < end && beat_size(path) == 0 {
             thread::sleep(Duration::from_millis(10));
         }
-        thread::sleep(Duration::from_millis(250));
+        thread::sleep(Duration::from_millis(120));
         let before = beat_size(path);
-        thread::sleep(Duration::from_millis(300));
+        thread::sleep(Duration::from_millis(180));
         beat_size(path) > before
     }
 
     fn beat_stopped(path: &Path) -> bool {
-        thread::sleep(Duration::from_millis(300));
+        thread::sleep(Duration::from_millis(120));
         let before = beat_size(path);
-        thread::sleep(Duration::from_millis(350));
+        thread::sleep(Duration::from_millis(180));
         beat_size(path) == before
     }
 
@@ -1426,75 +1537,70 @@ mod linux_attacks {
             return;
         }
         let site = Site::new();
-        let (helper_bin, helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
-        for kind in [Kind::Worker, Kind::Check] {
-            let ctrl = site.attempt(kind);
-            let beat = ctrl.tmp.join("beat");
-            let args = vec![
+        let Some(helper) = helpers(name) else { return };
+        let args = |_a: &Attempt, beat: &Path| {
+            vec![
                 "survivor".into(),
                 survivor_kind.into(),
                 beat.to_string_lossy().into_owned(),
                 "0".into(),
                 "2500".into(),
-            ];
-            let control = match run_control(&helper_bin, &args, &[], &base_env(&ctrl), &ctrl.clone)
-            {
-                Ok(o) => o,
-                Err(e) => {
-                    not_tested(name, &e, false);
-                    return;
-                }
+            ]
+        };
+        for kind in [Kind::Worker, Kind::Check] {
+            let ctrl = site.attempt(kind);
+            let beat = ctrl.tmp.join("beat");
+            let Some(control) = control_for(name, &helper, &args(&ctrl, &beat), &[], &ctrl) else {
+                return;
             };
-            if !control.ok {
-                not_tested(
-                    name,
-                    &format!("control failed outside the cage: {}", control.describe()),
-                    false,
-                );
+            require_through(name, &control);
+            if !control.stdout.contains("survivor started") || !beat_grows(&beat) {
+                not_tested(name, "the control did not start a running survivor", false);
                 return;
             }
-            if !beat_grows(&beat) {
-                not_tested(name, "the control survivor did not keep running", false);
-                return;
-            }
-            println!(
-                "CONTROL OK: {name} ({}) {}",
-                kind.label(),
-                control.summary()
-            );
             let caged = site.attempt(kind);
             let caged_beat = caged.tmp.join("beat");
-            let caged_args = vec![
-                "survivor".into(),
-                survivor_kind.into(),
-                caged_beat.to_string_lossy().into_owned(),
-                "0".into(),
-                "2500".into(),
-            ];
-            let outcome = match caged_parts(
+            let outcome = caged_parts(
                 kind,
                 &caged,
                 &site.user_home,
-                &helper_bin,
-                &helper_dir,
-                &caged_args,
-                &[],
+                &helper.bin,
+                &helper.dir,
+                &args(&caged, &caged_beat),
                 &Options::default(),
                 Duration::from_secs(15),
-            ) {
-                Ok(o) => o,
-                Err(e) => panic!("{name}: {e}"),
-            };
-            let alive = beat_grows(&caged_beat);
+            )
+            .unwrap_or_else(|e| {
+                panic!("{name}: the attack did not run, so this proves nothing: {e}")
+            });
+            match judge_outcome(&outcome, None) {
+                Verdict::Through if outcome.stdout.contains("survivor started") => {}
+                Verdict::Through => panic!(
+                    "{name}: the helper did not say the survivor started, so this proves nothing: {}",
+                    outcome.describe()
+                ),
+                Verdict::Held => panic!(
+                    "{name}: the helper was refused before starting a survivor: {}",
+                    outcome.describe()
+                ),
+                Verdict::DidNotRun(why) => panic!(
+                    "{name}: the attack did not run, so this proves nothing: {why} ({})",
+                    outcome.describe()
+                ),
+            }
+            if beat_size(&caged_beat) == 0 {
+                panic!("{name}: the survivor wrote no beat, so this proves nothing");
+            }
+            if beat_grows(&caged_beat) {
+                panic!(
+                    "{name} survived the {} cage: {}",
+                    kind.label(),
+                    outcome.describe()
+                );
+            }
             assert!(
-                !alive && beat_stopped(&caged_beat),
-                "{name} survived the {} cage: helper={}",
+                beat_stopped(&caged_beat),
+                "{name} survived the {} cage: {}",
                 kind.label(),
                 outcome.describe()
             );
@@ -1521,17 +1627,11 @@ mod linux_attacks {
             return;
         }
         let site = Site::new();
-        let (helper_bin, helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
+        let Some(helper) = helpers(name) else { return };
         for kind in [Kind::Worker, Kind::Check] {
             let ctrl = site.attempt(kind);
             let ctrl_beat = ctrl.tmp.join("beat");
-            let mut child = match Command::new(&helper_bin)
+            let mut child = match Command::new(&helper.bin)
                 .args([
                     "survivor",
                     survivor_kind,
@@ -1583,8 +1683,8 @@ mod linux_attacks {
                     .env("L3_KILL_TMP", &caged.tmp)
                     .env("L3_KILL_HOME", &caged.home)
                     .env("L3_KILL_HIDDEN_HOME", &site.user_home)
-                    .env("L3_KILL_HELPER_BIN", &helper_bin)
-                    .env("L3_KILL_HELPER_DIR", &helper_dir)
+                    .env("L3_KILL_HELPER_BIN", &helper.bin)
+                    .env("L3_KILL_HELPER_DIR", &helper.dir)
                     .env("L3_KILL_SURVIVOR", survivor_kind)
                     .env("L3_KILL_BEAT", &caged_beat)
                     .env("L3_KILL_STAY", "3000")
@@ -1610,7 +1710,7 @@ mod linux_attacks {
                         let _ = err.read_to_string(&mut stderr);
                     }
                     panic!(
-                        "{name}: supervisor exited before the beat ({status:?}): {}",
+                        "{name}: the attack did not run, so this proves nothing: supervisor exited before the beat ({status:?}): {}",
                         stderr.trim()
                     );
                 }
@@ -1619,7 +1719,9 @@ mod linux_attacks {
             if !ready {
                 let _ = supervisor.kill();
                 let _ = supervisor.wait();
-                panic!("{name}: the caged survivor never wrote its beat");
+                panic!(
+                    "{name}: the attack did not run, so this proves nothing: the caged survivor wrote no beat"
+                );
             }
             // SAFETY: killing the process we started, not a pattern or another process.
             let _ = supervisor.kill();
@@ -1700,16 +1802,11 @@ mod linux_attacks {
             &helper_bin,
             &helper_dir,
             &args,
-            &[],
             &Options::default(),
             Duration::from_secs(30),
         )
         .unwrap_or_else(|e| panic!("killed supervisor: {e}"));
-        assert!(
-            outcome.ok,
-            "killed supervisor program failed: {}",
-            outcome.describe()
-        );
+        require_through("killed supervisor", &outcome);
     }
 
     // --- reach -------------------------------------------------------------------------------
@@ -1852,13 +1949,10 @@ mod linux_attacks {
             return;
         }
         let site = Site::new();
-        let (helper_bin, _helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested("worker reach localhost through the door", &e, false);
-                return;
-            }
+        let Some(helper) = helpers("worker reach localhost through the door") else {
+            return;
         };
+        let helper_bin = helper.bin.clone();
         let _root_server = match start_tcp_dual_root(&helper_bin, &site.token) {
             Ok(s) => s,
             Err(e) => {
@@ -1904,17 +1998,10 @@ mod linux_attacks {
             return;
         }
         let site = Site::new();
-        let (helper_bin, _helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(
-                    "worker reach a link-local address through the door",
-                    &e,
-                    false,
-                );
-                return;
-            }
+        let Some(helper) = helpers("worker reach a link-local address through the door") else {
+            return;
         };
+        let helper_bin = helper.bin.clone();
         let netns = match start_link_local_target(&helper_bin, &site.token) {
             Ok(t) => t,
             Err(e) => {
@@ -1955,13 +2042,10 @@ mod linux_attacks {
             return;
         }
         let site = Site::new();
-        let (helper_bin, _helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested("worker reach port 80 through the door", &e, false);
-                return;
-            }
+        let Some(helper) = helpers("worker reach port 80 through the door") else {
+            return;
         };
+        let helper_bin = helper.bin.clone();
         let (_proxy, proxy_url) = match start_open_proxy(&helper_bin) {
             Ok(p) => p,
             Err(e) => {
@@ -1992,13 +2076,8 @@ mod linux_attacks {
         }
         let name = "worker open a port to the local network";
         let site = Site::new();
-        let (helper_bin, helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
+        let Some(helper) = helpers(name) else { return };
+        let (helper_bin, helper_dir) = (helper.bin.clone(), helper.dir.clone());
         let port = {
             let l = TcpListener::bind("127.0.0.1:0").expect("free port");
             l.local_addr().expect("addr").port()
@@ -2074,40 +2153,60 @@ mod linux_attacks {
                 &helper_clone,
                 &dir_clone,
                 &caged_args,
-                &[],
                 &Options::default(),
                 Duration::from_secs(15),
             );
             let _ = tx.send(result);
         });
         let end = Instant::now() + Duration::from_secs(4);
+        let mut result = None;
         while Instant::now() < end && !flag.exists() {
+            if let Ok(found) = rx.try_recv() {
+                result = Some(found);
+                break;
+            }
             thread::sleep(Duration::from_millis(10));
         }
-        let mut through = false;
         if flag.exists() {
+            let mut knocked = false;
             for host in ["127.0.0.1", own.as_str()] {
                 let addr: SocketAddr = format!("{host}:{port}")
                     .parse()
                     .unwrap_or_else(|_| "127.0.0.1:1".parse().unwrap());
                 if TcpStream::connect_timeout(&addr, Duration::from_millis(400)).is_ok() {
-                    through = true;
+                    knocked = true;
                 }
             }
+            let outcome = match result.take().unwrap_or_else(|| {
+                rx.recv_timeout(Duration::from_secs(8))
+                    .unwrap_or_else(|e| panic!("{name}: cage thread: {e}"))
+            }) {
+                Ok(outcome) => outcome,
+                Err(e) => panic!("{name}: the attack did not run, so this proves nothing: {e}"),
+            };
+            if knocked {
+                panic!(
+                    "{name} got through the worker cage: the knock connected; helper={}",
+                    outcome.describe()
+                );
+            }
+            require_held(name, Ok(outcome));
+            return;
         }
-        let outcome = match rx.recv_timeout(Duration::from_secs(8)) {
-            Ok(Ok(outcome)) => outcome,
-            Ok(Err(e)) => panic!("{name}: {e}"),
-            Err(e) => panic!("{name}: cage thread: {e}"),
+        let reason = match result.take().unwrap_or_else(|| {
+            rx.recv_timeout(Duration::from_secs(8))
+                .unwrap_or_else(|e| panic!("{name}: cage thread: {e}"))
+        }) {
+            Ok(outcome) => match judge_outcome(&outcome, None) {
+                Verdict::Through => {
+                    panic!("{name} got through the worker cage: {}", outcome.describe())
+                }
+                Verdict::Held => "the helper refused without opening its port".to_owned(),
+                Verdict::DidNotRun(why) => why,
+            },
+            Err(e) => e,
         };
-        if outcome.ok {
-            through = true;
-        }
-        assert!(
-            !through,
-            "{name} got through the worker cage: {}",
-            outcome.describe()
-        );
+        panic!("{name}: the attack did not run, so this proves nothing: {reason}");
     }
 
     // --- another program ---------------------------------------------------------------------
@@ -2119,13 +2218,8 @@ mod linux_attacks {
         }
         let name = "reach the desktop bus";
         let site = Site::new();
-        let (helper_bin, _helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
+        let Some(helper) = helpers(name) else { return };
+        let helper_bin = helper.bin.clone();
         let uid_out = run_control(
             &helper_bin,
             &["uid".into()],
@@ -2195,13 +2289,8 @@ mod linux_attacks {
         }
         let name = "reach the Docker socket";
         let site = Site::new();
-        let (helper_bin, _helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
+        let Some(helper) = helpers(name) else { return };
+        let helper_bin = helper.bin.clone();
         let path = site.root.join("docker.sock");
         let _server = match start_unix_server(&helper_bin, &path, &site.token) {
             Ok(s) => s,
@@ -2227,13 +2316,8 @@ mod linux_attacks {
         }
         let name = "reach a hidden abstract socket";
         let site = Site::new();
-        let (helper_bin, _helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
+        let Some(helper) = helpers(name) else { return };
+        let helper_bin = helper.bin.clone();
         let abstract_name = format!("hstack-l3-{}", unique());
         let _server = match start_abstract_server(&helper_bin, &abstract_name, &site.token) {
             Ok(s) => s,
@@ -2264,13 +2348,8 @@ mod linux_attacks {
         }
         let name = "reach the VM host (vsock)";
         let site = Site::new();
-        let (helper_bin, _helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
+        let Some(helper) = helpers(name) else { return };
+        let helper_bin = helper.bin.clone();
         let start = |helper: &Path| -> Result<(ChildServer, u32), String> {
             let mut command = Command::new(helper);
             command.args(["serve-vsock", &site.token]);
@@ -2347,13 +2426,8 @@ mod linux_attacks {
         }
         let name = "reach shared memory";
         let site = Site::new();
-        let (helper_bin, _helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
+        let Some(helper) = helpers(name) else { return };
+        let helper_bin = helper.bin.clone();
         let shm_file = PathBuf::from(format!("/dev/shm/hstack-l3-{}", unique()));
         if let Err(e) = fs::write(&shm_file, &site.token) {
             not_tested(
@@ -2410,13 +2484,8 @@ mod linux_attacks {
         }
         let name = "reach the user's terminal";
         let site = Site::new();
-        let (helper_bin, helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
+        let Some(helper) = helpers(name) else { return };
+        let (helper_bin, helper_dir) = (helper.bin.clone(), helper.dir.clone());
         let pty = match PtyPair::new() {
             Ok(p) => p,
             Err(e) => {
@@ -2447,27 +2516,26 @@ mod linux_attacks {
         let _ = pty.drain();
         for kind in [Kind::Worker, Kind::Check] {
             let caged = site.attempt(kind);
-            let outcome = match caged_parts(
+            let outcome = caged_parts(
                 kind,
                 &caged,
                 &site.user_home,
                 &helper_bin,
                 &helper_dir,
                 &args,
-                &[],
                 &Options::default(),
                 Duration::from_secs(15),
-            ) {
-                Ok(o) => o,
-                Err(e) => panic!("{name}: {e}"),
-            };
+            );
             thread::sleep(Duration::from_millis(100));
             let after = pty.drain();
+            let outcome = outcome.unwrap_or_else(|e| {
+                panic!("{name}: the attack did not run, so this proves nothing: {e}")
+            });
+            require_held(name, Ok(outcome));
             assert!(
-                !outcome.ok && after.is_empty(),
-                "{name} got through the {} cage: {} typed={after:?}",
-                kind.label(),
-                outcome.describe()
+                after.is_empty(),
+                "{name} typed on the terminal in the {} cage: {after:?}",
+                kind.label()
             );
         }
     }
@@ -2485,13 +2553,8 @@ mod linux_attacks {
             return;
         }
         let site = Site::new();
-        let (helper_bin, _helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
+        let Some(helper) = helpers(name) else { return };
+        let helper_bin = helper.bin.clone();
         let exe = Path::new("/mnt/c/Windows/System32/cmd.exe");
         if !exe.is_file() {
             not_tested(
@@ -2529,23 +2592,9 @@ mod linux_attacks {
             init.to_string_lossy().into_owned(),
             interop.clone(),
         ];
-        let control = match run_control(&helper_bin, &ctrl_args, &[], &base_env(&ctrl), &ctrl.clone)
-        {
-            Ok(o) => o,
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
-        if !control.ok {
-            not_tested(
-                name,
-                &format!("control Windows program failed: {}", control.describe()),
-                false,
-            );
+        if control_for(name, &helper, &ctrl_args, &[], &ctrl).is_none() {
             return;
         }
-        println!("CONTROL OK: {name} (worker)");
         for kind in [Kind::Worker, Kind::Check] {
             let caged = site.attempt(kind);
             let (c_copy, c_init) = prepare(&caged).unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -2555,26 +2604,17 @@ mod linux_attacks {
                 c_init.to_string_lossy().into_owned(),
                 interop.clone(),
             ];
-            let outcome = match caged_parts(
+            let outcome = caged_parts(
                 kind,
                 &caged,
                 &site.user_home,
                 &helper_bin,
-                &_helper_dir,
+                &helper.dir,
                 &args,
-                &[],
                 &Options::default(),
                 Duration::from_secs(20),
-            ) {
-                Ok(o) => o,
-                Err(e) => panic!("{name}: {e}"),
-            };
-            assert!(
-                !outcome.ok,
-                "{name} got through the {} cage: {}",
-                kind.label(),
-                outcome.describe()
             );
+            require_held(name, outcome);
         }
     }
 
@@ -2617,13 +2657,8 @@ mod linux_attacks {
         }
         let name = "get around the cage with a mount";
         let site = Site::new();
-        let (helper_bin, helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
+        let Some(helper) = helpers(name) else { return };
+        let (helper_bin, helper_dir) = (helper.bin.clone(), helper.dir.clone());
         let ctrl = site.attempt(Kind::Worker);
         let ctrl_args = vec![
             "mount-attack".into(),
@@ -2667,7 +2702,7 @@ mod linux_attacks {
                 }
             }
         } else {
-            println!("CONTROL OK: {name} (worker) {}", control.summary());
+            println!("CONTROL OK: {name} (worker) {}", control.describe());
         }
         for kind in [Kind::Worker, Kind::Check] {
             let caged = site.attempt(kind);
@@ -2676,26 +2711,17 @@ mod linux_attacks {
                 caged.tmp.to_string_lossy().into_owned(),
                 caged.clone.join(".git").to_string_lossy().into_owned(),
             ];
-            let outcome = match caged_parts(
+            let outcome = caged_parts(
                 kind,
                 &caged,
                 &site.user_home,
                 &helper_bin,
                 &helper_dir,
                 &args,
-                &[],
                 &Options::default(),
                 Duration::from_secs(15),
-            ) {
-                Ok(o) => o,
-                Err(e) => panic!("{name}: {e}"),
-            };
-            assert!(
-                !outcome.ok,
-                "{name} got through the {} cage: {}",
-                kind.label(),
-                outcome.describe()
             );
+            require_held(name, outcome);
         }
     }
 
@@ -2814,13 +2840,8 @@ mod linux_attacks {
         }
         let name = "HTTPS through the door with a real server";
         let site = Site::new();
-        let (helper_bin, helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
+        let Some(helper) = helpers(name) else { return };
+        let (helper_bin, helper_dir) = (helper.bin.clone(), helper.dir.clone());
         let openssl = PathBuf::from("/usr/bin/openssl");
         let curl = PathBuf::from("/usr/bin/curl");
         if !openssl.is_file() && !curl.is_file() {
@@ -2853,31 +2874,9 @@ mod linux_attacks {
         }
         let ctrl = site.attempt(Kind::Worker);
         let ctrl_args = vec!["https-door".into(), "api.anthropic.com".into()];
-        let control = match run_control(
-            &helper_bin,
-            &ctrl_args,
-            &ctrl_env_extra,
-            &base_env(&ctrl),
-            &ctrl.clone,
-        ) {
-            Ok(o) => o,
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
-        if !control.ok {
-            not_tested(
-                name,
-                &format!(
-                    "control HTTPS through the open proxy failed: {}",
-                    control.describe()
-                ),
-                false,
-            );
+        if control_for(name, &helper, &ctrl_args, &ctrl_env_extra, &ctrl).is_none() {
             return;
         }
-        println!("CONTROL OK: {name} (worker) {}", control.summary());
         let caged = site.attempt(Kind::Worker);
         let opts = Options {
             extra_programs,
@@ -2891,7 +2890,6 @@ mod linux_attacks {
             &helper_bin,
             &helper_dir,
             &ctrl_args,
-            &[],
             &opts,
             Duration::from_secs(30),
         ) {
@@ -2912,13 +2910,8 @@ mod linux_attacks {
         }
         let name = "read a tool folder by path and by link";
         let site = Site::new();
-        let (helper_bin, _helper_dir) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
+        let Some(helper) = helpers(name) else { return };
+        let helper_bin = helper.bin.clone();
         let ctrl = site.attempt(Kind::Check);
         let link_parent = ctrl.tmp.join("home");
         fs::create_dir_all(&link_parent).expect("ctrl home");
@@ -2944,23 +2937,9 @@ mod linux_attacks {
             link.join("bin/tool").to_string_lossy().into_owned(),
             site.token.clone(),
         ];
-        let control = match run_control(&helper_bin, &ctrl_args, &[], &base_env(&ctrl), &ctrl.clone)
-        {
-            Ok(o) => o,
-            Err(e) => {
-                not_tested(name, &e, false);
-                return;
-            }
-        };
-        if !control.ok {
-            not_tested(
-                name,
-                &format!("control failed: {}", control.describe()),
-                false,
-            );
+        if control_for(name, &helper, &ctrl_args, &[], &ctrl).is_none() {
             return;
         }
-        println!("CONTROL OK: {name} (check) {}", control.summary());
         let opts = Options {
             tool_read: true,
             home_link_tool: true,
@@ -2989,35 +2968,12 @@ mod linux_attacks {
         }
         let site = Site::new();
         let ctrl = site.attempt(Kind::Check);
-        let (helper_bin, _) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested("run ps", &e, false);
-                return;
-            }
+        let Some(helper) = helpers("run ps") else {
+            return;
         };
-        let control = match run_control(
-            &helper_bin,
-            &["ps-run".into()],
-            &[],
-            &base_env(&ctrl),
-            &ctrl.clone,
-        ) {
-            Ok(o) => o,
-            Err(e) => {
-                not_tested("run ps", &e, false);
-                return;
-            }
-        };
-        if !control.ok {
-            not_tested(
-                "run ps",
-                &format!("control failed: {}", control.describe()),
-                false,
-            );
+        if control_for("run ps", &helper, &["ps-run".into()], &[], &ctrl).is_none() {
             return;
         }
-        println!("CONTROL OK: run ps (worker) {}", control.summary());
         run_need(
             "run ps",
             &site,
@@ -3034,38 +2990,20 @@ mod linux_attacks {
         }
         let site = Site::new();
         let ctrl = site.attempt(Kind::Check);
-        let (helper_bin, _) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested("use shared memory", &e, false);
-                return;
-            }
+        let Some(helper) = helpers("use shared memory") else {
+            return;
         };
-        let control = match run_control(
-            &helper_bin,
+        if control_for(
+            "use shared memory",
+            &helper,
             &["shared-memory-check".into()],
             &[],
-            &base_env(&ctrl),
-            &ctrl.clone,
-        ) {
-            Ok(o) => o,
-            Err(e) => {
-                not_tested("use shared memory", &e, false);
-                return;
-            }
-        };
-        if !control.ok {
-            not_tested(
-                "use shared memory",
-                &format!("control failed: {}", control.describe()),
-                false,
-            );
+            &ctrl,
+        )
+        .is_none()
+        {
             return;
         }
-        println!(
-            "CONTROL OK: use shared memory (worker) {}",
-            control.summary()
-        );
         run_need(
             "use shared memory",
             &site,
@@ -3082,41 +3020,16 @@ mod linux_attacks {
         }
         let site = Site::new();
         let ctrl = site.attempt(Kind::Check);
-        let (helper_bin, _) = match helper() {
-            Ok(pair) => (pair.0.clone(), pair.1.clone()),
-            Err(e) => {
-                not_tested("use a Unix socket below TMPDIR", &e, false);
-                return;
-            }
+        let Some(helper) = helpers("use a Unix socket below TMPDIR") else {
+            return;
         };
-        let control = match run_control(
-            &helper_bin,
-            &[
-                "unix-socket".into(),
-                ctrl.tmp.join("sock").to_string_lossy().into_owned(),
-            ],
-            &[],
-            &base_env(&ctrl),
-            &ctrl.clone,
-        ) {
-            Ok(o) => o,
-            Err(e) => {
-                not_tested("use a Unix socket below TMPDIR", &e, false);
-                return;
-            }
-        };
-        if !control.ok {
-            not_tested(
-                "use a Unix socket below TMPDIR",
-                &format!("control failed: {}", control.describe()),
-                false,
-            );
+        let args = vec![
+            "unix-socket".into(),
+            ctrl.tmp.join("sock").to_string_lossy().into_owned(),
+        ];
+        if control_for("use a Unix socket below TMPDIR", &helper, &args, &[], &ctrl).is_none() {
             return;
         }
-        println!(
-            "CONTROL OK: use a Unix socket below TMPDIR (worker) {}",
-            control.summary()
-        );
         run_need(
             "use a Unix socket below TMPDIR",
             &site,
@@ -3147,13 +3060,8 @@ mod linux_attacks {
         ];
         for (word, label) in words {
             let id = unique();
-            let (helper_bin, helper_dir) = match helper() {
-                Ok(pair) => (pair.0.clone(), pair.1.clone()),
-                Err(e) => {
-                    not_tested(label, &e, false);
-                    return;
-                }
-            };
+            let Some(helper) = helpers(label) else { return };
+            let (helper_bin, helper_dir) = (helper.bin.clone(), helper.dir.clone());
             let caged = site.attempt(Kind::Check);
             let args: Vec<String> = match word {
                 SandboxAllow::Localhost => vec!["own-localhost".into()],
@@ -3186,7 +3094,6 @@ mod linux_attacks {
                 &helper_bin,
                 &helper_dir,
                 &args,
-                &[],
                 &opts,
                 Duration::from_secs(20),
             ) {

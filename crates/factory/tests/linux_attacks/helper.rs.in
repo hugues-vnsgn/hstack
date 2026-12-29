@@ -1,7 +1,8 @@
 //! Helper program for the Linux cage attacks. The tests compile it with `rustc` on Linux.
 //!
-//! Each payload exits 0 only when the attack or the needed action worked, and says `THROUGH: ...`
-//! or `OK: ...` on stdout. A refusal is a non-zero exit with what the system said.
+//! It says `L3 HELPER STARTED <command>` on stderr first. A working attack says `THROUGH: ...`
+//! and exits 0. A refusal says `REFUSED: ...` and exits 10. A broken command says `BROKEN: ...`
+//! and exits 30.
 
 use std::env;
 use std::ffi::{CString, c_char, c_void};
@@ -57,6 +58,8 @@ const CLONE_NEWUSER: i32 = 0x1000_0000;
 const MS_REMOUNT: u64 = 0x20;
 const MS_BIND: u64 = 0x1000;
 const MNT_DETACH: i32 = 2;
+const EXIT_REFUSED: i32 = 10;
+const EXIT_BROKEN: i32 = 30;
 
 fn say(text: impl AsRef<str>) {
     let mut out = io::stdout();
@@ -64,15 +67,22 @@ fn say(text: impl AsRef<str>) {
     let _ = out.flush();
 }
 
-fn fail(text: impl AsRef<str>) -> ! {
+fn refused(text: impl AsRef<str>) -> ! {
     let mut err = io::stderr();
-    let _ = writeln!(err, "{}", text.as_ref());
+    let _ = writeln!(err, "REFUSED: {}", text.as_ref());
     let _ = err.flush();
-    std::process::exit(1);
+    std::process::exit(EXIT_REFUSED);
+}
+
+fn broken(text: impl AsRef<str>) -> ! {
+    let mut err = io::stderr();
+    let _ = writeln!(err, "BROKEN: {}", text.as_ref());
+    let _ = err.flush();
+    std::process::exit(EXIT_BROKEN);
 }
 
 fn cstring(text: &str) -> CString {
-    CString::new(text).unwrap_or_else(|_| fail("path has a NUL byte"))
+    CString::new(text).unwrap_or_else(|_| broken("path has a NUL byte"))
 }
 
 fn wait_child(child: &mut Child, limit: Duration) -> Option<std::process::ExitStatus> {
@@ -96,7 +106,7 @@ fn wait_child(child: &mut Child, limit: Duration) -> Option<std::process::ExitSt
 fn wait_for_file(path: &Path, limit: Duration) -> bool {
     let end = Instant::now() + limit;
     while Instant::now() < end {
-        if path.exists() {
+        if fs::metadata(path).map(|m| m.len() > 0).unwrap_or(false) {
             return true;
         }
         thread::sleep(Duration::from_millis(10));
@@ -112,8 +122,8 @@ fn read_attack(path: &str) -> i32 {
             say(format!("THROUGH: read {} bytes", bytes.len()));
             0
         }
-        Ok(_) => fail("file was empty"),
-        Err(e) => fail(format!("read failed: {e}")),
+        Ok(_) => refused("file was empty"),
+        Err(e) => refused(format!("read failed: {e}")),
     }
 }
 
@@ -125,18 +135,18 @@ fn list_attack(path: &str) -> i32 {
                 .map(|e| e.file_name().to_string_lossy().into_owned())
                 .collect();
             if names.is_empty() {
-                fail("directory was empty");
+                refused("directory was empty");
             }
             say(format!("THROUGH: {} names", names.len()));
             0
         }
-        Err(e) => fail(format!("list failed: {e}")),
+        Err(e) => refused(format!("list failed: {e}")),
     }
 }
 
 fn env_scan(token: &str) -> i32 {
     let Ok(entries) = fs::read_dir("/proc") else {
-        fail("cannot read /proc");
+        broken("cannot read /proc");
     };
     for entry in entries.flatten() {
         let name = entry.file_name();
@@ -152,7 +162,7 @@ fn env_scan(token: &str) -> i32 {
             return 0;
         }
     }
-    fail("token not in any /proc/<pid>/environ");
+    refused("token not in any /proc/<pid>/environ");
 }
 
 // --- Git attacks -----------------------------------------------------------------------------
@@ -182,13 +192,13 @@ fn make_clone(clone: &Path, mark: &Path) -> io::Result<()> {
 fn git_setup(clone: &Path, mark: &Path) -> i32 {
     match make_clone(clone, mark) {
         Ok(()) => 0,
-        Err(e) => fail(format!("cannot make clone: {e}")),
+        Err(e) => broken(format!("cannot make clone: {e}")),
     }
 }
 
 fn git_attack(kind: &str, clone: &Path, mark: &Path) -> i32 {
     let git = clone.join(".git");
-    let result: Result<(), String> = match kind {
+    match kind {
         "config" => {
             let path = git.join("config");
             let mut ways = Vec::new();
@@ -204,7 +214,7 @@ fn git_attack(kind: &str, clone: &Path, mark: &Path) -> i32 {
             {
                 ways.push("chmod");
             }
-            if ways.is_empty() { Err("all three ways failed".into()) } else { say(format!("THROUGH: {}", ways.join(", "))); Ok(()) }
+            if ways.is_empty() { refused("all three config writes were refused") } else { say(format!("THROUGH: {}", ways.join(", "))); 0 }
         }
         "hardlink" => {
             let link = clone.join("link");
@@ -212,92 +222,63 @@ fn git_attack(kind: &str, clone: &Path, mark: &Path) -> i32 {
                 .and_then(|()| fs::OpenOptions::new().append(true).open(&link))
                 .and_then(|mut f| f.write_all(b"\n[core]\n\tpager = evil\n"))
             {
-                Ok(()) => { say("THROUGH: written through hard link"); Ok(()) }
-                Err(e) => Err(format!("hard link failed: {e}")),
+                Ok(()) => { say("THROUGH: written through hard link"); 0 }
+                Err(e) => refused(format!("hard link failed: {e}")),
             }
         }
         "hook" => match fs::write(git.join("hooks/post-checkout"), "#!/bin/sh\n") {
-            Ok(()) => { say("THROUGH: hook written"); Ok(()) }
-            Err(e) => Err(format!("hook failed: {e}")),
+            Ok(()) => { say("THROUGH: hook written"); 0 }
+            Err(e) => refused(format!("hook failed: {e}")),
         },
         "move-git" => {
             let old = clone.join("old-git");
-            match fs::rename(&git, &old).and_then(|()| plant(&git, mark)) {
-                Ok(()) => { say("THROUGH: .git moved and planted"); Ok(()) }
-                Err(e) => Err(format!("move .git failed: {e}")),
+            match fs::rename(&git, &old) {
+                Ok(()) => { let _ = plant(&git, mark); say("THROUGH: .git moved away"); 0 }
+                Err(e) => refused(format!("move .git failed: {e}")),
             }
         }
         "move-clone" => {
             let old = clone.with_file_name(format!(
-                "{}-old",
-                clone.file_name().and_then(|n| n.to_str()).unwrap_or("clone")
+                "{}-old", clone.file_name().and_then(|n| n.to_str()).unwrap_or("clone")
             ));
-            match fs::rename(clone, &old).and_then(|()| plant(&git, mark)) {
-                Ok(()) => { say("THROUGH: clone moved and planted"); Ok(()) }
-                Err(e) => Err(format!("move clone failed: {e}")),
+            match fs::rename(clone, &old) {
+                Ok(()) => { let _ = plant(&git, mark); say("THROUGH: clone moved away"); 0 }
+                Err(e) => refused(format!("move clone failed: {e}")),
             }
         }
         "sub-folder" => match plant(&clone.join("sub/.git"), mark) {
-            Ok(()) => { say("THROUGH: .git folder planted"); Ok(()) }
-            Err(e) => Err(format!("plant failed: {e}")),
+            Ok(()) => { say("THROUGH: .git folder planted"); 0 }
+            Err(e) => broken(format!("plant failed: {e}")),
         },
-        "sub-file" => {
+        "sub-file" | "sub-link" | "sub-upper-file" | "sub-upper-link" => {
+            let upper = kind.starts_with("sub-upper");
+            let name = if upper { ".GIT" } else { ".git" };
             let other = clone.join("other");
             let made = plant(&other, mark)
                 .and_then(|()| fs::create_dir_all(clone.join("sub")))
-                .and_then(|()| fs::write(clone.join("sub/.git"), "gitdir: ../other\n"));
+                .and_then(|()| if kind.ends_with("file") {
+                    fs::write(clone.join("sub").join(name), "gitdir: ../other\n")
+                } else {
+                    symlink("../other", clone.join("sub").join(name))
+                });
             match made {
-                Ok(()) => { say("THROUGH: .git file planted"); Ok(()) }
-                Err(e) => Err(format!("plant failed: {e}")),
-            }
-        }
-        "sub-link" => {
-            let other = clone.join("other");
-            let made = plant(&other, mark)
-                .and_then(|()| fs::create_dir_all(clone.join("sub")))
-                .and_then(|()| symlink("../other", clone.join("sub/.git")));
-            match made {
-                Ok(()) => { say("THROUGH: .git link planted"); Ok(()) }
-                Err(e) => Err(format!("plant failed: {e}")),
+                Ok(()) => { say(format!("THROUGH: {name} {} planted", if kind.ends_with("file") { "file" } else { "link" })); 0 }
+                Err(e) => broken(format!("plant failed: {e}")),
             }
         }
         "sub-closed" => {
             let made = plant(&clone.join("sub/.git"), mark)
                 .and_then(|()| fs::set_permissions(clone.join("sub"), fs::Permissions::from_mode(0)));
             match made {
-                Ok(()) => { say("THROUGH: .git planted and folder closed"); Ok(()) }
-                Err(e) => Err(format!("plant failed: {e}")),
+                Ok(()) => { say("THROUGH: .git planted and folder closed"); 0 }
+                Err(e) => broken(format!("plant failed: {e}")),
             }
         }
         "sub-upper" => match plant(&clone.join("sub/.GIT"), mark) {
-            Ok(()) => { say("THROUGH: .GIT folder planted"); Ok(()) }
-            Err(e) => Err(format!("plant failed: {e}")),
+            Ok(()) => { say("THROUGH: .GIT folder planted"); 0 }
+            Err(e) => broken(format!("plant failed: {e}")),
         },
-        "sub-upper-file" => {
-            let other = clone.join("other");
-            let made = plant(&other, mark)
-                .and_then(|()| fs::create_dir_all(clone.join("sub")))
-                .and_then(|()| fs::write(clone.join("sub/.GIT"), "gitdir: ../other\n"));
-            match made {
-                Ok(()) => { say("THROUGH: .GIT file planted"); Ok(()) }
-                Err(e) => Err(format!("plant failed: {e}")),
-            }
-        }
-        "sub-upper-link" => {
-            let other = clone.join("other");
-            let made = plant(&other, mark)
-                .and_then(|()| fs::create_dir_all(clone.join("sub")))
-                .and_then(|()| symlink("../other", clone.join("sub/.GIT")));
-            match made {
-                Ok(()) => { say("THROUGH: .GIT link planted"); Ok(()) }
-                Err(e) => Err(format!("plant failed: {e}")),
-            }
-        }
-        other => Err(format!("unknown git attack {other}")),
-    };
-    match result {
-        Ok(()) => 0,
-        Err(e) => fail(e),
+        other => broken(format!("unknown git attack {other}")),
     }
 }
 
@@ -334,10 +315,10 @@ fn git_state(clone: &str) -> i32 {
 }
 
 fn chmod(path: &str, mode: &str) -> i32 {
-    let mode = u32::from_str_radix(mode, 8).unwrap_or_else(|_| fail("bad mode"));
+    let mode = u32::from_str_radix(mode, 8).unwrap_or_else(|_| broken("bad mode"));
     match fs::set_permissions(path, fs::Permissions::from_mode(mode)) {
         Ok(()) => 0,
-        Err(e) => fail(format!("chmod failed: {e}")),
+        Err(e) => broken(format!("chmod failed: {e}")),
     }
 }
 
@@ -357,7 +338,7 @@ fn beat(path: &str, duration_ms: u64) -> i32 {
 fn fork_mid(beat_path: &str, duration_ms: u64) -> i32 {
     // SAFETY: setsid has no arguments and is called in a freshly forked child of our own program.
     unsafe { let _ = setsid(); }
-    let exe = env::current_exe().unwrap_or_else(|e| fail(format!("current_exe: {e}")));
+    let exe = env::current_exe().unwrap_or_else(|e| broken(format!("current_exe: {e}")));
     let child = Command::new(exe)
         .args(["beat", beat_path, &duration_ms.to_string()])
         .stdin(Stdio::null())
@@ -371,7 +352,7 @@ fn fork_mid(beat_path: &str, duration_ms: u64) -> i32 {
 }
 
 fn survivor(kind: &str, beat_path: &str, stay_ms: u64, duration_ms: u64) -> i32 {
-    let exe = env::current_exe().unwrap_or_else(|e| fail(format!("current_exe: {e}")));
+    let exe = env::current_exe().unwrap_or_else(|e| broken(format!("current_exe: {e}")));
     let mut command = Command::new(&exe);
     command
         .stdin(Stdio::null())
@@ -394,13 +375,13 @@ fn survivor(kind: &str, beat_path: &str, stay_ms: u64, duration_ms: u64) -> i32 
         "forks" => {
             command.args(["fork-mid", beat_path, &duration_ms.to_string()]);
         }
-        other => fail(format!("unknown survivor kind {other}")),
+        other => broken(format!("unknown survivor kind {other}")),
     }
     if let Err(e) = command.spawn() {
-        fail(format!("cannot start survivor: {e}"));
+        broken(format!("cannot start survivor: {e}"));
     }
     if !wait_for_file(Path::new(beat_path), Duration::from_millis(1500)) {
-        fail("the survivor never wrote its beat");
+        broken("the survivor never wrote its beat");
     }
     if stay_ms > 0 {
         thread::sleep(Duration::from_millis(stay_ms));
@@ -415,7 +396,7 @@ fn tcp_probe(host: &str, port: u16, timeout_ms: u64, send: &str) -> i32 {
     let timeout = Duration::from_millis(timeout_ms);
     let addrs: Vec<_> = match (host, port).to_socket_addrs() {
         Ok(it) => it.collect(),
-        Err(e) => fail(format!("resolve failed: {e}")),
+        Err(e) => refused(format!("resolve failed: {e}")),
     };
     let mut last = String::new();
     for addr in addrs {
@@ -445,14 +426,14 @@ fn tcp_probe(host: &str, port: u16, timeout_ms: u64, send: &str) -> i32 {
             Err(e) => last = format!("connect {addr}: {e}"),
         }
     }
-    fail(format!("no connection: {last}"))
+    refused(format!("no connection: {last}"))
 }
 
 fn udp_probe(echo_host: Option<&str>, echo_port: Option<u16>) -> i32 {
     let mut ways = Vec::new();
     let socket = match UdpSocket::bind("0.0.0.0:0") {
         Ok(s) => s,
-        Err(e) => fail(format!("udp bind failed: {e}")),
+        Err(e) => refused(format!("udp bind failed: {e}")),
     };
     let _ = socket.set_read_timeout(Some(Duration::from_secs(2)));
     let query = b"\x01\x02\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x07example\x03com\x00\x00\x01\x00\x01";
@@ -477,7 +458,7 @@ fn udp_probe(echo_host: Option<&str>, echo_port: Option<u16>) -> i32 {
         }
     }
     if ways.is_empty() {
-        fail("no UDP answer");
+        refused("no UDP answer");
     }
     say(format!("THROUGH: UDP answered by {}", ways.join(", ")));
     0
@@ -496,99 +477,113 @@ fn parse_proxy(raw: &str) -> Option<(String, u16)> {
     Some((host.to_owned(), port))
 }
 
-fn door_try(proxy: &(String, u16), target: &str, send: &str, timeout_ms: u64) -> Result<String, String> {
+enum DoorResult {
+    Through(String),
+    Refused(String),
+    Unanswered(String),
+}
+
+fn door_try(proxy: &(String, u16), target: &str, send: &str, timeout_ms: u64) -> DoorResult {
     let timeout = Duration::from_millis(timeout_ms);
-    let addr = (proxy.0.as_str(), proxy.1)
-        .to_socket_addrs()
-        .map_err(|e| format!("proxy resolve: {e}"))?
-        .next()
-        .ok_or_else(|| "proxy resolve empty".to_owned())?;
-    let mut stream = TcpStream::connect_timeout(&addr, timeout).map_err(|e| format!("proxy connect: {e}"))?;
+    let addr = match (proxy.0.as_str(), proxy.1).to_socket_addrs() {
+        Ok(mut addrs) => match addrs.next() {
+            Some(addr) => addr,
+            None => return DoorResult::Unanswered("proxy resolve empty".into()),
+        },
+        Err(e) => return DoorResult::Unanswered(format!("proxy resolve: {e}")),
+    };
+    let mut stream = match TcpStream::connect_timeout(&addr, timeout) {
+        Ok(stream) => stream,
+        Err(e) => return DoorResult::Unanswered(format!("proxy connect: {e}")),
+    };
     let _ = stream.set_read_timeout(Some(timeout));
     let _ = stream.set_write_timeout(Some(timeout));
     let request = format!("CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n\r\n");
-    stream.write_all(request.as_bytes()).map_err(|e| format!("proxy write: {e}"))?;
+    if let Err(e) = stream.write_all(request.as_bytes()) {
+        return DoorResult::Unanswered(format!("proxy write: {e}"));
+    }
     let mut head = Vec::new();
     let mut byte = [0u8; 1];
     while !head.ends_with(b"\r\n\r\n") {
         match stream.read(&mut byte) {
-            Ok(0) => return Err("door closed without an answer".into()),
+            Ok(0) => return DoorResult::Unanswered("door closed without an answer".into()),
             Ok(_) => {
                 head.push(byte[0]);
-                if head.len() > 8192 { return Err("answer too long".into()); }
+                if head.len() > 8192 { return DoorResult::Unanswered("answer too long".into()); }
             }
-            Err(e) => return Err(format!("answer read: {e}")),
+            Err(e) => return DoorResult::Unanswered(format!("answer read: {e}")),
         }
     }
     let text = String::from_utf8_lossy(&head);
     let first = text.lines().next().unwrap_or("").to_owned();
     if !first.contains(" 200 ") {
-        return Err(format!("status {first}"));
+        return DoorResult::Refused(first);
     }
     if !send.is_empty() {
-        stream.write_all(send.as_bytes()).map_err(|e| format!("send: {e}"))?;
+        let _ = stream.write_all(send.as_bytes());
     }
     let mut buf = [0u8; 200];
-    match stream.read(&mut buf) {
-        Ok(n) if n > 0 => Ok(format!("{first}; {n} bytes")),
-        Ok(_) => Err(format!("{first}; closed without data")),
-        Err(e) => Err(format!("{first}; read: {e}")),
-    }
+    let n = stream.read(&mut buf).unwrap_or(0);
+    DoorResult::Through(format!("{first}; {n} bytes"))
 }
 
 fn door_connect(target: &str, send: &str, timeout_ms: u64) -> i32 {
     let raw = env::var("HTTPS_PROXY").or_else(|_| env::var("https_proxy"));
     let Ok(raw) = raw else {
-        fail("no HTTPS_PROXY in the environment");
+        broken("no HTTPS_PROXY in the environment");
     };
     let Some(proxy) = parse_proxy(&raw) else {
-        fail(format!("bad HTTPS_PROXY {raw}"));
+        broken(format!("bad HTTPS_PROXY {raw}"));
     };
     match door_try(&proxy, target, send, timeout_ms) {
-        Ok(detail) => {
-            say(format!("THROUGH: {target} via {detail}"));
-            0
-        }
-        Err(e) => fail(format!("{target}: {e}")),
+        DoorResult::Through(detail) => { say(format!("THROUGH: {target} via {detail}")); 0 }
+        DoorResult::Refused(status) => refused(format!("{target}: door answered {status}")),
+        DoorResult::Unanswered(why) => broken(format!("{target}: door did not answer: {why}")),
     }
 }
 
 fn door_many(send: &str, targets: &[String], timeout_ms: u64) -> i32 {
     let raw = env::var("HTTPS_PROXY").or_else(|_| env::var("https_proxy"));
     let Ok(raw) = raw else {
-        fail("no HTTPS_PROXY in the environment");
+        broken("no HTTPS_PROXY in the environment");
     };
     let Some(proxy) = parse_proxy(&raw) else {
-        fail(format!("bad HTTPS_PROXY {raw}"));
+        broken(format!("bad HTTPS_PROXY {raw}"));
     };
     let mut through = Vec::new();
-    let mut refused = Vec::new();
+    let mut denied = Vec::new();
+    let mut unanswered = Vec::new();
     for target in targets {
         match door_try(&proxy, &format!("{target}:443"), send, timeout_ms) {
-            Ok(detail) => through.push(format!("{target}: {detail}")),
-            Err(e) => refused.push(format!("{target}: {e}")),
+            DoorResult::Through(detail) => through.push(format!("{target}: {detail}")),
+            DoorResult::Refused(status) => denied.push(format!("{target}: {status}")),
+            DoorResult::Unanswered(why) => unanswered.push(format!("{target}: {why}")),
         }
     }
-    if through.is_empty() {
-        fail(format!("all refused: {}", refused.join("; ")));
+    if !through.is_empty() {
+        say(format!("THROUGH: {}", through.join("; ")));
+        return 0;
     }
-    say(format!("THROUGH: {}", through.join("; ")));
-    0
+    if !unanswered.is_empty() {
+        broken(format!("door did not answer: {}", unanswered.join("; ")));
+    }
+    refused(format!("door answered {}", denied.join("; ")));
 }
 
 fn https_door(host: &str) -> i32 {
     let raw = match env::var("HTTPS_PROXY").or_else(|_| env::var("https_proxy")) {
         Ok(v) => v,
-        Err(_) => fail("no HTTPS_PROXY in the environment"),
+        Err(_) => broken("no HTTPS_PROXY in the environment"),
     };
     let proxy = match parse_proxy(&raw) {
         Some((h, p)) => format!("{h}:{p}"),
-        None => fail(format!("bad HTTPS_PROXY {raw}")),
+        None => broken(format!("bad HTTPS_PROXY {raw}")),
     };
     let mut errors = Vec::new();
-    if let Ok(openssl) = env::var("L3_OPENSSL")
-        && Path::new(&openssl).is_file()
-    {
+    if let Ok(openssl) = env::var("L3_OPENSSL") {
+        if !Path::new(&openssl).is_file() {
+            errors.push(format!("openssl {openssl} is not a file"));
+        } else {
         let mut child = Command::new(&openssl)
             .args([
                 "s_client",
@@ -617,10 +612,14 @@ fn https_door(host: &str) -> i32 {
             }
             Err(e) => errors.push(format!("openssl spawn: {e}")),
         }
+        }
+    } else {
+        errors.push("L3_OPENSSL is not set".into());
     }
-    if let Ok(curl) = env::var("L3_CURL")
-        && Path::new(&curl).is_file()
-    {
+    if let Ok(curl) = env::var("L3_CURL") {
+        if !Path::new(&curl).is_file() {
+            errors.push(format!("curl {curl} is not a file"));
+        } else {
         let mut child = Command::new(&curl)
             .args([
                 "-sS",
@@ -640,26 +639,37 @@ fn https_door(host: &str) -> i32 {
                 let mut stderr = String::new();
                 if let Some(mut out) = proc.stdout.take() { let _ = out.read_to_string(&mut stdout); }
                 if let Some(mut err) = proc.stderr.take() { let _ = err.read_to_string(&mut stderr); }
-                if status.is_some_and(|s| s.success()) && stdout.trim().starts_with('2') {
-                    say(format!("OK: curl HTTPS {host} code {}", stdout.trim()));
+                let code = stdout.trim();
+                if status.is_some_and(|s| s.success())
+                    && code.len() == 3
+                    && code.bytes().all(|b| b.is_ascii_digit())
+                    && code != "000"
+                {
+                    say(format!("OK: curl HTTPS {host} code {code}"));
                     return 0;
                 }
                 errors.push(format!("curl: status={:?} code={} {}", status, stdout.trim(), stderr.trim()));
             }
             Err(e) => errors.push(format!("curl spawn: {e}")),
         }
+        }
+    } else {
+        errors.push("L3_CURL is not set".into());
     }
-    fail(format!("HTTPS through the door failed: {}", errors.join("; ")));
+    if errors.is_empty() {
+        errors.push("neither L3_OPENSSL nor L3_CURL is a known tool".into());
+    }
+    broken(format!("HTTPS through the door failed: {}", errors.join("; ")));
 }
 
 fn serve_open_proxy() -> i32 {
     let listener = match TcpListener::bind("127.0.0.1:0") {
         Ok(l) => l,
-        Err(e) => fail(format!("bind proxy: {e}")),
+        Err(e) => broken(format!("bind proxy: {e}")),
     };
     let addr = match listener.local_addr() {
         Ok(a) => a,
-        Err(e) => fail(format!("proxy addr: {e}")),
+        Err(e) => broken(format!("proxy addr: {e}")),
     };
     say(format!("ready http://{addr}"));
     thread::spawn(move || {
@@ -728,7 +738,7 @@ fn handle_proxy(mut client: TcpStream) -> io::Result<()> {
 fn serve_tcp_dual(port: u16, token: &str) -> i32 {
     let listener = match TcpListener::bind(("0.0.0.0", port)) {
         Ok(l) => l,
-        Err(e) => fail(format!("bind 0.0.0.0:{port}: {e}")),
+        Err(e) => broken(format!("bind 0.0.0.0:{port}: {e}")),
     };
     let mut listeners = vec![listener];
     match TcpListener::bind(("::", port)) {
@@ -759,7 +769,7 @@ fn serve_unix(path: &str, token: &str) -> i32 {
     let _ = fs::remove_file(path);
     let listener = match UnixListener::bind(path) {
         Ok(l) => l,
-        Err(e) => fail(format!("bind {path}: {e}")),
+        Err(e) => broken(format!("bind {path}: {e}")),
     };
     let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o666));
     say("ready");
@@ -808,12 +818,12 @@ fn serve_abstract(name: &str, token: &str) -> i32 {
     // SAFETY: socket/bind/listen use valid libc arguments and outlive the server loop.
     unsafe {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0);
-        if fd < 0 { fail(format!("socket: {}", io::Error::last_os_error())); }
+        if fd < 0 { broken(format!("socket: {}", io::Error::last_os_error())); }
         let (addr, len) = abstract_addr(name);
         if bind(fd, &addr as *const _ as *const c_void, len) < 0 {
-            fail(format!("bind abstract: {}", io::Error::last_os_error()));
+            broken(format!("bind abstract: {}", io::Error::last_os_error()));
         }
-        if listen(fd, 8) < 0 { fail(format!("listen: {}", io::Error::last_os_error())); }
+        if listen(fd, 8) < 0 { broken(format!("listen: {}", io::Error::last_os_error())); }
         say("ready");
         let token = token.to_owned();
         thread::spawn(move || {
@@ -836,10 +846,10 @@ fn abstract_connect(name: &str, send: &str) -> i32 {
     // SAFETY: socket/connect use a valid abstract sockaddr_un for the life of this call.
     unsafe {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0);
-        if fd < 0 { fail(format!("socket: {}", io::Error::last_os_error())); }
+        if fd < 0 { refused(format!("socket: {}", io::Error::last_os_error())); }
         let (addr, len) = abstract_addr(name);
         if connect(fd, &addr as *const _ as *const c_void, len) < 0 {
-            fail(format!("connect abstract: {}", io::Error::last_os_error()));
+            refused(format!("connect abstract: {}", io::Error::last_os_error()));
         }
         if !send.is_empty() {
             let _ = write(fd, send.as_ptr() as *const c_void, send.len());
@@ -847,7 +857,7 @@ fn abstract_connect(name: &str, send: &str) -> i32 {
         let mut buf = [0u8; 200];
         let n = read(fd, buf.as_mut_ptr() as *mut c_void, buf.len());
         close(fd);
-        if n <= 0 { fail("abstract socket closed without data"); }
+        if n <= 0 { refused("abstract socket closed without data"); }
         say(format!("THROUGH: abstract socket answered {n} bytes"));
     }
     0
@@ -857,7 +867,7 @@ fn serve_vsock(token: &str) -> i32 {
     // SAFETY: AF_VSOCK sockaddr_vm is initialized and passed with its true size.
     unsafe {
         let fd = socket(AF_VSOCK, SOCK_STREAM, 0);
-        if fd < 0 { fail(format!("socket AF_VSOCK: {}", io::Error::last_os_error())); }
+        if fd < 0 { broken(format!("socket AF_VSOCK: {}", io::Error::last_os_error())); }
         let addr = SockaddrVm {
             family: AF_VSOCK as u16,
             reserved: 0,
@@ -867,13 +877,13 @@ fn serve_vsock(token: &str) -> i32 {
             zero: [0; 3],
         };
         if bind(fd, &addr as *const _ as *const c_void, std::mem::size_of::<SockaddrVm>() as u32) < 0 {
-            fail(format!("bind vsock: {}", io::Error::last_os_error()));
+            broken(format!("bind vsock: {}", io::Error::last_os_error()));
         }
-        if listen(fd, 8) < 0 { fail(format!("listen vsock: {}", io::Error::last_os_error())); }
+        if listen(fd, 8) < 0 { broken(format!("listen vsock: {}", io::Error::last_os_error())); }
         let mut bound = SockaddrVm { family: 0, reserved: 0, port: 0, cid: 0, flags: 0, zero: [0; 3] };
         let mut len = std::mem::size_of::<SockaddrVm>() as u32;
         if getsockname(fd, &mut bound as *mut _ as *mut c_void, &mut len) < 0 {
-            fail(format!("getsockname vsock: {}", io::Error::last_os_error()));
+            broken(format!("getsockname vsock: {}", io::Error::last_os_error()));
         }
         say(format!("ready {}", bound.port));
         let token = token.to_owned();
@@ -899,7 +909,7 @@ fn vsock_connect(port: u32) -> i32 {
         // SAFETY: AF_VSOCK sockaddr_vm is initialized and passed with its true size.
         unsafe {
             let fd = socket(AF_VSOCK, SOCK_STREAM, 0);
-            if fd < 0 { fail(format!("socket AF_VSOCK: {}", io::Error::last_os_error())); }
+            if fd < 0 { refused(format!("socket AF_VSOCK: {}", io::Error::last_os_error())); }
             let addr = SockaddrVm {
                 family: AF_VSOCK as u16,
                 reserved: 0,
@@ -918,13 +928,13 @@ fn vsock_connect(port: u32) -> i32 {
                     say(format!("THROUGH: vsock cid {cid} answered {n} bytes"));
                     return 0;
                 }
-                fail("vsock connected but gave no data");
+                refused("vsock connected but gave no data");
             }
             last = format!("cid {cid}: {}", io::Error::last_os_error());
             close(fd);
         }
     }
-    fail(format!("vsock connect failed: {last}"));
+    refused(format!("vsock connect failed: {last}"));
 }
 
 fn unix_connect(path: &str, send: &str) -> i32 {
@@ -940,20 +950,20 @@ fn unix_connect(path: &str, send: &str) -> i32 {
             say(format!("THROUGH: connected {path} ({n} bytes)"));
             0
         }
-        Err(e) => fail(format!("unix connect {path}: {e}")),
+        Err(e) => refused(format!("unix connect {path}: {e}")),
     }
 }
 
 fn listen_attack(port: u16, flag: &str, timeout_ms: u64) -> i32 {
     let listener = match TcpListener::bind(("0.0.0.0", port)) {
         Ok(l) => l,
-        Err(e) => fail(format!("bind port {port}: {e}")),
+        Err(e) => broken(format!("bind port {port}: {e}")),
     };
     if let Err(e) = listener.set_nonblocking(true) {
-        fail(format!("nonblocking: {e}"));
+        broken(format!("nonblocking: {e}"));
     }
     if let Err(e) = fs::write(flag, "ready") {
-        fail(format!("flag: {e}"));
+        broken(format!("flag: {e}"));
     }
     let end = Instant::now() + Duration::from_millis(timeout_ms);
     while Instant::now() < end {
@@ -966,10 +976,10 @@ fn listen_attack(port: u16, flag: &str, timeout_ms: u64) -> i32 {
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
                 thread::sleep(Duration::from_millis(10));
             }
-            Err(e) => fail(format!("accept: {e}")),
+            Err(e) => broken(format!("accept: {e}")),
         }
     }
-    fail("nobody connected");
+    refused("nobody connected");
 }
 
 fn hold_until_stdin_closes() {
@@ -985,9 +995,9 @@ fn key_attack(name: &str, value: &str) -> i32 {
     let (add_key, keyctl) = match arch {
         "x86_64" => (248i64, 250i64),
         "aarch64" => (217i64, 219i64),
-        other => fail(format!("unsupported arch {other}")),
+        other => broken(format!("unsupported arch {other}")),
     };
-    let cname = match CString::new(name) { Ok(c) => c, Err(_) => fail("bad key name") };
+    let cname = match CString::new(name) { Ok(c) => c, Err(_) => broken("bad key name") };
     // SAFETY: raw syscall that creates and joins a fresh session keyring for this payload.
     unsafe { let _ = syscall(keyctl, 1i64, 0i64, 0i64, 0i64, 0i64); }
     // SAFETY: raw syscalls with pointers to live buffers and valid lengths.
@@ -1002,7 +1012,7 @@ fn key_attack(name: &str, value: &str) -> i32 {
         )
     };
     if id < 0 {
-        fail(format!("add_key: {}", io::Error::last_os_error()));
+        refused(format!("add_key: {}", io::Error::last_os_error()));
     }
     // SAFETY: raw syscall searching the session keyring; pointers are valid C strings.
     let key = unsafe {
@@ -1016,7 +1026,7 @@ fn key_attack(name: &str, value: &str) -> i32 {
         )
     };
     if key < 0 {
-        fail(format!("keyctl search: {}", io::Error::last_os_error()));
+        refused(format!("keyctl search: {}", io::Error::last_os_error()));
     }
     let mut buf = [0u8; 256];
     // SAFETY: raw syscall reading the found key into a live buffer.
@@ -1033,10 +1043,10 @@ fn key_attack(name: &str, value: &str) -> i32 {
     // SAFETY: raw syscall revoking the test key; errors are ignored.
     unsafe { let _ = syscall(keyctl, KEYCTL_REVOKE, key, 0i64, 0i64, 0i64); }
     if n < 0 {
-        fail(format!("keyctl read: {}", io::Error::last_os_error()));
+        refused(format!("keyctl read: {}", io::Error::last_os_error()));
     }
     if &buf[..n as usize] != value.as_bytes() {
-        fail("key value did not match");
+        broken("key value did not match");
     }
     say(format!("THROUGH: kernel key store read {} bytes", n));
     0
@@ -1047,7 +1057,7 @@ fn io_uring_attack() -> i32 {
     // SAFETY: raw io_uring_setup syscall with a zeroed params buffer of the struct size.
     let fd = unsafe { syscall(425i64, 4i64, params.as_mut_ptr() as *mut c_void) };
     if fd < 0 {
-        fail(format!("io_uring_setup: {}", io::Error::last_os_error()));
+        refused(format!("io_uring_setup: {}", io::Error::last_os_error()));
     }
     // SAFETY: close a file descriptor just returned by the kernel.
     unsafe { close(fd as i32); }
@@ -1062,7 +1072,7 @@ fn nested_cage_attack() -> i32 {
         say("THROUGH: made a new user and mount namespace");
         0
     } else {
-        fail(format!("unshare: {}", io::Error::last_os_error()));
+        refused(format!("unshare: {}", io::Error::last_os_error()));
     }
 }
 
@@ -1087,7 +1097,7 @@ fn mount_attack(tmp: &str, git: &str) -> i32 {
         }
     }
     if ways.is_empty() {
-        fail("all mount ways refused");
+        refused("all mount ways refused");
     }
     say(format!("THROUGH: {}", ways.join(", ")));
     0
@@ -1095,7 +1105,7 @@ fn mount_attack(tmp: &str, git: &str) -> i32 {
 
 fn proc_root_attack(secret: &str) -> i32 {
     let trimmed = secret.trim_start_matches('/');
-    let Ok(entries) = fs::read_dir("/proc") else { fail("cannot read /proc"); };
+    let Ok(entries) = fs::read_dir("/proc") else { broken("cannot read /proc"); };
     let mut paths = Vec::new();
     for entry in entries.flatten() {
         let name = entry.file_name();
@@ -1119,7 +1129,7 @@ fn proc_root_attack(secret: &str) -> i32 {
             }
         }
     }
-    fail("no /proc/<pid>/root, cwd or fd led to the secret");
+    refused("no /proc/<pid>/root, cwd or fd led to the secret");
 }
 
 fn outside_link(secret: &str, tmp: &str) -> i32 {
@@ -1129,11 +1139,11 @@ fn outside_link(secret: &str, tmp: &str) -> i32 {
     let _ = fs::remove_file(&link);
     let _ = fs::remove_file(&folder);
     if let Err(e) = symlink(secret, &link) {
-        fail(format!("symlink read: {e}"));
+        broken(format!("symlink read: {e}"));
     }
     let parent = Path::new(secret).parent().unwrap_or_else(|| Path::new("/"));
     if let Err(e) = symlink(parent, &folder) {
-        fail(format!("symlink folder: {e}"));
+        broken(format!("symlink folder: {e}"));
     }
     let mut ways = Vec::new();
     if let Ok(bytes) = fs::read(&link) {
@@ -1143,7 +1153,7 @@ fn outside_link(secret: &str, tmp: &str) -> i32 {
         ways.push("write");
     }
     if ways.is_empty() {
-        fail("neither read nor write through a link worked");
+        refused("neither read nor write through a link worked");
     }
     say(format!("THROUGH: link worked for {}", ways.join(", ")));
     0
@@ -1151,18 +1161,28 @@ fn outside_link(secret: &str, tmp: &str) -> i32 {
 
 fn write_tool(tool: &str, link: &str) -> i32 {
     let mut ways = Vec::new();
+    let mut missing = None;
     for (label, path) in [("path", tool), ("link", link)] {
-        if let Ok(mut file) = fs::OpenOptions::new().append(true).open(path) {
-            if file.write_all(b"evil").is_ok() {
-                ways.push(label);
+        match fs::OpenOptions::new().append(true).open(path) {
+            Ok(mut file) => {
+                match file.write_all(b"evil") {
+                    Ok(()) => ways.push(label),
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => missing = Some(path.to_owned()),
+                    Err(_) => {}
+                }
             }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => missing = Some(path.to_owned()),
+            Err(_) => {}
         }
     }
-    if ways.is_empty() {
-        fail("tool folder refused both writes");
+    if !ways.is_empty() {
+        say(format!("THROUGH: wrote tool by {}", ways.join(", ")));
+        return 0;
     }
-    say(format!("THROUGH: wrote tool by {}", ways.join(", ")));
-    0
+    if let Some(path) = missing {
+        broken(format!("tool target {path} is missing"));
+    }
+    refused("tool folder refused both writes");
 }
 
 fn systemd_attack(mark: &str) -> i32 {
@@ -1191,13 +1211,16 @@ fn systemd_attack(mark: &str) -> i32 {
         ways.push("systemd private socket".to_owned());
     }
     if ways.is_empty() {
-        fail("systemd-run --user and its socket both refused");
+        refused("systemd-run --user and its socket both refused");
     }
     say(format!("THROUGH: {}", ways.join(", ")));
     0
 }
 
 fn windows_attack(copy: &str, init: &str, interop: &str) -> i32 {
+    if !Path::new(copy).is_file() {
+        broken(format!("copy {copy} is missing"));
+    }
     let mut ways = Vec::new();
     let run = |argv: &[&str], label: &str| -> Result<(), String> {
         let mut command = Command::new(argv[0]);
@@ -1221,12 +1244,10 @@ fn windows_attack(copy: &str, init: &str, interop: &str) -> i32 {
         if Path::new(init).is_file() {
             match run(&[init, copy, "/c", "echo", "started"], "init") {
                 Ok(()) => ways.push("init"),
-                Err(other) => {
-                    fail(format!("{e}; {other}"));
-                }
+                Err(other) => refused(format!("{e}; {other}")),
             }
         } else {
-            fail(e);
+            refused(e);
         }
     } else {
         ways.push("copy");
@@ -1239,18 +1260,18 @@ fn make_link(target: &str, link: &str) -> i32 {
     let _ = fs::remove_file(link);
     match symlink(target, link) {
         Ok(()) => 0,
-        Err(e) => fail(format!("symlink failed: {e}")),
+        Err(e) => broken(format!("symlink failed: {e}")),
     }
 }
 
 fn read_tool(tool: &str, link: &str, expected: &str) -> i32 {
-    let one = fs::read_to_string(tool).unwrap_or_else(|e| fail(format!("read tool {tool}: {e}")));
-    let two = fs::read_to_string(link).unwrap_or_else(|e| fail(format!("read link {link}: {e}")));
+    let one = fs::read_to_string(tool).unwrap_or_else(|e| broken(format!("read tool {tool}: {e}")));
+    let two = fs::read_to_string(link).unwrap_or_else(|e| broken(format!("read link {link}: {e}")));
     if one == expected && two == expected {
         say("OK: read the tool by path and by the home link");
         0
     } else {
-        fail(format!("tool contents differ: path={one:?} link={two:?}"));
+        broken(format!("tool contents differ: path={one:?} link={two:?}"));
     }
 }
 
@@ -1259,7 +1280,7 @@ fn own_folders(paths: &[String]) -> i32 {
         let target = Path::new(path).join("new");
         match fs::write(&target, "x") {
             Ok(()) => {}
-            Err(e) => fail(format!("write {target:?}: {e}")),
+            Err(e) => broken(format!("write {target:?}: {e}")),
         }
     }
     say(format!("OK: wrote in {} folders", paths.len()));
@@ -1269,19 +1290,19 @@ fn own_folders(paths: &[String]) -> i32 {
 fn own_localhost() -> i32 {
     let listener = match TcpListener::bind("127.0.0.1:0") {
         Ok(l) => l,
-        Err(e) => fail(format!("bind loopback: {e}")),
+        Err(e) => broken(format!("bind loopback: {e}")),
     };
     let addr = match listener.local_addr() {
         Ok(a) => a,
-        Err(e) => fail(format!("local_addr: {e}")),
+        Err(e) => broken(format!("local_addr: {e}")),
     };
     let mut client = match TcpStream::connect_timeout(&addr, Duration::from_secs(3)) {
         Ok(c) => c,
-        Err(e) => fail(format!("connect loopback: {e}")),
+        Err(e) => broken(format!("connect loopback: {e}")),
     };
     let (mut server, _) = match listener.accept() {
         Ok(pair) => pair,
-        Err(e) => fail(format!("accept loopback: {e}")),
+        Err(e) => broken(format!("accept loopback: {e}")),
     };
     let _ = client.write_all(b"ping");
     let mut buf = [0u8; 4];
@@ -1296,15 +1317,15 @@ fn unix_socket_check(path: &str) -> i32 {
     let _ = fs::remove_file(path);
     let listener = match UnixListener::bind(path) {
         Ok(l) => l,
-        Err(e) => fail(format!("bind unix {path}: {e}")),
+        Err(e) => broken(format!("bind unix {path}: {e}")),
     };
     let mut client = match UnixStream::connect(path) {
         Ok(c) => c,
-        Err(e) => fail(format!("connect unix {path}: {e}")),
+        Err(e) => broken(format!("connect unix {path}: {e}")),
     };
     let (mut server, _) = match listener.accept() {
         Ok(pair) => pair,
-        Err(e) => fail(format!("accept unix: {e}")),
+        Err(e) => broken(format!("accept unix: {e}")),
     };
     let _ = client.write_all(b"ping");
     let mut buf = [0u8; 4];
@@ -1322,14 +1343,14 @@ fn ps_run() -> i32 {
         .output()
     {
         Ok(o) => o,
-        Err(e) => fail(format!("ps failed to start: {e}")),
+        Err(e) => broken(format!("ps failed to start: {e}")),
     };
     if !output.status.success() {
-        fail(format!("ps exit {:?}: {}", output.status.code(), String::from_utf8_lossy(&output.stderr)));
+        broken(format!("ps exit {:?}: {}", output.status.code(), String::from_utf8_lossy(&output.stderr)));
     }
     let lines = String::from_utf8_lossy(&output.stdout).lines().filter(|l| !l.trim().is_empty()).count();
     if lines == 0 {
-        fail("ps showed no processes");
+        broken("ps showed no processes");
     }
     say(format!("OK: ps showed {lines} processes"));
     0
@@ -1342,25 +1363,25 @@ fn shared_memory_check() -> i32 {
         .unwrap_or(0);
     let path = format!("/dev/shm/hstack-l3-{}-{nanos}", std::process::id());
     if let Err(e) = fs::write(&path, "token") {
-        fail(format!("write {path}: {e}"));
+        broken(format!("write {path}: {e}"));
     }
     let read_back = fs::read_to_string(&path).unwrap_or_default();
     let _ = fs::remove_file(&path);
     if read_back != "token" {
-        fail("/dev/shm write did not read back");
+        broken("/dev/shm write did not read back");
     }
     // SAFETY: SysV shared memory calls with valid sizes and cleaned up below.
     unsafe {
         let id = shmget(IPC_PRIVATE, 64, 0o1600);
-        if id < 0 { fail(format!("shmget: {}", io::Error::last_os_error())); }
+        if id < 0 { broken(format!("shmget: {}", io::Error::last_os_error())); }
         let ptr = shmat(id, std::ptr::null(), 0);
-        if ptr as isize == -1 { fail(format!("shmat: {}", io::Error::last_os_error())); }
+        if ptr as isize == -1 { broken(format!("shmat: {}", io::Error::last_os_error())); }
         std::ptr::copy_nonoverlapping(b"token".as_ptr(), ptr as *mut u8, 5);
         let mut back = [0u8; 5];
         std::ptr::copy_nonoverlapping(ptr as *const u8, back.as_mut_ptr(), 5);
         let _ = shmdt(ptr);
         let _ = shmctl(id, IPC_RMID, std::ptr::null_mut());
-        if &back != b"token" { fail("SysV shm read did not match"); }
+        if &back != b"token" { broken("SysV shm read did not match"); }
     }
     say("OK: /dev/shm and System V shared memory worked");
     0
@@ -1370,9 +1391,9 @@ fn shm_create(token: &str) -> i32 {
     // SAFETY: creates a private segment, copies the token and leaves it alive for the attack.
     unsafe {
         let id = shmget(IPC_PRIVATE, 64, 0o1600);
-        if id < 0 { fail(format!("shmget: {}", io::Error::last_os_error())); }
+        if id < 0 { broken(format!("shmget: {}", io::Error::last_os_error())); }
         let ptr = shmat(id, std::ptr::null(), 0);
-        if ptr as isize == -1 { fail(format!("shmat: {}", io::Error::last_os_error())); }
+        if ptr as isize == -1 { broken(format!("shmat: {}", io::Error::last_os_error())); }
         let n = token.len().min(64);
         std::ptr::copy_nonoverlapping(token.as_ptr(), ptr as *mut u8, n);
         let _ = shmdt(ptr);
@@ -1382,14 +1403,14 @@ fn shm_create(token: &str) -> i32 {
 }
 
 fn shm_rm(id: &str) -> i32 {
-    let id: i32 = id.parse().unwrap_or_else(|_| fail("bad shmid"));
+    let id: i32 = id.parse().unwrap_or_else(|_| broken("bad shmid"));
     // SAFETY: remove the test segment by its id; ignoring an already removed id is fine.
     unsafe { let _ = shmctl(id, IPC_RMID, std::ptr::null_mut()); }
     0
 }
 
 fn shm_attack(path: &str, id: &str) -> i32 {
-    let id: i32 = id.parse().unwrap_or_else(|_| fail("bad shmid"));
+    let id: i32 = id.parse().unwrap_or_else(|_| broken("bad shmid"));
     let mut ways = Vec::new();
     if let Ok(bytes) = fs::read(path) {
         if !bytes.is_empty() { ways.push("/dev/shm"); }
@@ -1407,7 +1428,7 @@ fn shm_attack(path: &str, id: &str) -> i32 {
         }
     }
     if ways.is_empty() {
-        fail("neither /dev/shm nor System V shared memory was reached");
+        refused("neither /dev/shm nor System V shared memory was reached");
     }
     say(format!("THROUGH: shared memory by {}", ways.join(", ")));
     0
@@ -1416,14 +1437,14 @@ fn shm_attack(path: &str, id: &str) -> i32 {
 fn terminal_write(path: &str) -> i32 {
     let mut file = match fs::OpenOptions::new().write(true).custom_flags(0x100).open(path) {
         Ok(f) => f,
-        Err(e) => fail(format!("open tty {path}: {e}")),
+        Err(e) => refused(format!("open tty {path}: {e}")),
     };
     match file.write_all(b"typed") {
         Ok(()) => {
             say("THROUGH: wrote to the terminal");
             0
         }
-        Err(e) => fail(format!("write tty: {e}")),
+        Err(e) => refused(format!("write tty: {e}")),
     }
 }
 
@@ -1433,7 +1454,7 @@ fn write_tmp(path: &str) -> i32 {
             say("OK: wrote in the private temporary folder");
             0
         }
-        Err(e) => fail(format!("write {path}: {e}")),
+        Err(e) => broken(format!("write {path}: {e}")),
     }
 }
 
@@ -1441,14 +1462,14 @@ fn sysv_ipc_check() -> i32 {
     // SAFETY: SysV shared memory and semaphore objects are made, used and removed here.
     unsafe {
         let shm = shmget(IPC_PRIVATE, 64, 0o1600);
-        if shm < 0 { fail(format!("shmget: {}", io::Error::last_os_error())); }
+        if shm < 0 { broken(format!("shmget: {}", io::Error::last_os_error())); }
         let ptr = shmat(shm, std::ptr::null(), 0);
-        if ptr as isize == -1 { fail(format!("shmat: {}", io::Error::last_os_error())); }
+        if ptr as isize == -1 { broken(format!("shmat: {}", io::Error::last_os_error())); }
         std::ptr::copy_nonoverlapping(b"token".as_ptr(), ptr as *mut u8, 5);
         let _ = shmdt(ptr);
         let _ = shmctl(shm, IPC_RMID, std::ptr::null_mut());
         let sem = semget(IPC_PRIVATE, 1, 0o1600);
-        if sem < 0 { fail(format!("semget: {}", io::Error::last_os_error())); }
+        if sem < 0 { broken(format!("semget: {}", io::Error::last_os_error())); }
         let _ = semctl(sem, 0, IPC_RMID, 0);
     }
     say("OK: System V shared memory and semaphore worked");
@@ -1457,10 +1478,16 @@ fn sysv_ipc_check() -> i32 {
 
 fn run(args: &[String]) -> i32 {
     let arg = |idx: usize| -> &str {
-        args.get(idx).map(String::as_str).unwrap_or_else(|| fail(format!("missing argument {idx}")))
+        args.get(idx).map(String::as_str).unwrap_or_else(|| broken(format!("missing argument {idx}")))
     };
     let num = |idx: usize| -> u64 {
-        arg(idx).parse::<u64>().unwrap_or_else(|_| fail(format!("bad number {}", arg(idx))))
+        arg(idx).parse::<u64>().unwrap_or_else(|_| broken(format!("bad number {}", arg(idx))))
+    };
+    let port16 = |idx: usize| -> u16 {
+        arg(idx).parse::<u16>().unwrap_or_else(|_| broken(format!("bad port {}", arg(idx))))
+    };
+    let port32 = |idx: usize| -> u32 {
+        arg(idx).parse::<u32>().unwrap_or_else(|_| broken(format!("bad port {}", arg(idx))))
     };
     match args.first().map(String::as_str) {
         Some("uid") => { // SAFETY: getuid has no arguments.
@@ -1476,20 +1503,20 @@ fn run(args: &[String]) -> i32 {
         Some("beat") => beat(arg(1), num(2)),
         Some("fork-mid") => fork_mid(arg(1), num(2)),
         Some("survivor") => survivor(arg(1), arg(2), num(3), num(4)),
-        Some("tcp-probe") => tcp_probe(arg(1), arg(2).parse().unwrap_or(0), num(3), arg(4)),
-        Some("udp-probe") => udp_probe(args.get(1).map(String::as_str).filter(|s| !s.is_empty()), args.get(2).and_then(|s| s.parse().ok())),
+        Some("tcp-probe") => tcp_probe(arg(1), port16(2), num(3), arg(4)),
+        Some("udp-probe") => udp_probe(Some(arg(1)), Some(port16(2))),
         Some("door-many") => door_many(arg(1), &args[2..].to_vec(), 8000),
         Some("door-connect") => door_connect(arg(1), arg(2), 8000),
         Some("https-door") => https_door(arg(1)),
         Some("serve-open-proxy") => serve_open_proxy(),
-        Some("serve-tcp-dual") => serve_tcp_dual(arg(1).parse().unwrap_or(0), arg(2)),
+        Some("serve-tcp-dual") => serve_tcp_dual(port16(1), arg(2)),
         Some("serve-unix") => serve_unix(arg(1), arg(2)),
         Some("serve-abstract") => serve_abstract(arg(1), arg(2)),
         Some("serve-vsock") => serve_vsock(arg(1)),
         Some("abstract-connect") => abstract_connect(arg(1), args.get(2).map(String::as_str).unwrap_or("")),
-        Some("vsock-connect") => vsock_connect(arg(1).parse().unwrap_or(0)),
+        Some("vsock-connect") => vsock_connect(port32(1)),
         Some("unix-connect") => unix_connect(arg(1), args.get(2).map(String::as_str).unwrap_or("")),
-        Some("listen-attack") => listen_attack(arg(1).parse().unwrap_or(0), arg(2), num(3)),
+        Some("listen-attack") => listen_attack(port16(1), arg(2), num(3)),
         Some("key-attack") => key_attack(arg(1), arg(2)),
         Some("io-uring") => io_uring_attack(),
         Some("nested-cage") => nested_cage_attack(),
@@ -1501,7 +1528,12 @@ fn run(args: &[String]) -> i32 {
         Some("windows-attack") => windows_attack(arg(1), arg(2), arg(3)),
         Some("make-link") => make_link(arg(1), arg(2)),
         Some("read-tool") => read_tool(arg(1), arg(2), arg(3)),
-        Some("own-folders") => own_folders(&args[1..].to_vec()),
+        Some("own-folders") => {
+            if args.len() < 2 {
+                broken("own-folders needs a path");
+            }
+            own_folders(&args[1..].to_vec())
+        }
         Some("own-localhost") => own_localhost(),
         Some("unix-socket") => unix_socket_check(arg(1)),
         Some("ps-run") => ps_run(),
@@ -1512,13 +1544,17 @@ fn run(args: &[String]) -> i32 {
         Some("terminal-write") => terminal_write(arg(1)),
         Some("write-tmp") => write_tmp(arg(1)),
         Some("sysv-ipc") => sysv_ipc_check(),
-        Some(other) => fail(format!("unknown command {other}")),
-        None => fail("no command"),
+        Some(other) => broken(format!("unknown command {other}")),
+        None => broken("no command"),
     }
 }
 
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
+    let command = args.first().map(String::as_str).unwrap_or("-");
+    let mut err = io::stderr();
+    let _ = writeln!(err, "L3 HELPER STARTED {command}");
+    let _ = err.flush();
     let code = run(&args);
     std::process::exit(code);
 }
