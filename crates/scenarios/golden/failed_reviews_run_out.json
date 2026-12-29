@@ -20,11 +20,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -34,11 +37,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "FAIL"
             },
             {
@@ -48,11 +54,14 @@
               "effort": "high",
               "head_sha": "<commit-3>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -62,11 +71,14 @@
               "effort": "high",
               "head_sha": "<commit-3>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "FAIL"
             }
           ],
@@ -79,6 +91,7 @@
           "next": "this run is final. Read the blocker and the attempts in <home>/runs/<r...#0faaaf46349d562d",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -86,6 +99,8 @@
           "review": "cross-vendor",
           "run_id": "<run-1>",
           "state": "BLOCKED_CIRCUIT_BREAKER",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       }
@@ -856,6 +871,7 @@
       "stdout": [
         "run         <run-1>",
         "state       BLOCKED_CIRCUIT_BREAKER",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -864,10 +880,11 @@
         "fix rounds  1",
         "blocker     Tier 3 review is FAIL after 1 of 1 fix rounds",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
         "   2 verifier gemini-4-neon high done FAIL at <commit-2>",
-        "   3 builder  claude-opus-5-6 high done at <commit-3>",
+        "   3 builder (build) claude-opus-5-6 high done at <commit-3>",
         "   4 verifier gemini-4-neon high done FAIL at <commit-3>",
+        "  rules: hStack <version> (<checksum>)",
         "findings",
         "  - [blocking] `src/app.txt:1` no dot",
         "next        this run is final. Read the blocker and the attempts in <h...#8aa78abb2b0af4e2"

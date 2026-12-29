@@ -15,19 +15,25 @@
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
-              "status": "done"
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": null
             },
             "next": "hstack merge <run-1> --sha <commit-2>",
+            "playbook": "feature",
             "pr_url": "https://github.com/acme/widgets/pull/43",
             "repo_busy": false,
             "repo_id": "widgets",
             "review": "cross-vendor",
             "run_id": "<run-1>",
             "state": "PR_OPENED",
+            "step": "build",
+            "step_sha": null,
             "work_item_id": "wi-1"
           }
         ]
@@ -47,11 +53,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -61,11 +70,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -78,6 +90,7 @@
           "next": "hstack merge <run-1> --sha <commit-2>",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": "https://github.com/acme/widgets/pull/43",
           "repo_busy": false,
@@ -85,6 +98,8 @@
           "review": "cross-vendor",
           "run_id": "<run-1>",
           "state": "PR_OPENED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       }
@@ -724,6 +739,7 @@
       "stdout": [
         "run         <run-1>",
         "state       VERIFIED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -731,8 +747,9 @@
         "head_sha    <commit-2>",
         "fix rounds  0",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
         "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "  rules: hStack <version> (<checksum>)",
         "pr draft    Greet the whole world",
         "next        hstack publish <run-1> --sha <commit-2>"
       ]
@@ -745,6 +762,7 @@
       "stdout": [
         "run         <run-1>",
         "state       PR_OPENED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -753,8 +771,9 @@
         "fix rounds  0",
         "pr          https://github.com/acme/widgets/pull/43",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
         "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "  rules: hStack <version> (<checksum>)",
         "next        hstack merge <run-1> --sha <commit-2>"
       ]
     }

@@ -20,11 +20,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             }
           ],
@@ -37,6 +40,7 @@
           "next": "this run is final. Read the blocker. Fix the failing [setup] command o...#203cbd28abd13865",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -44,6 +48,8 @@
           "review": "cross-vendor",
           "run_id": "<run-1>",
           "state": "BLOCKED_BASELINE",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -60,11 +66,14 @@
               "effort": "high",
               "head_sha": "<commit-3>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             }
           ],
@@ -77,6 +86,7 @@
           "next": "this run is final. Read the blocker. Fix the failing [setup] command o...#203cbd28abd13865",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -84,6 +94,8 @@
           "review": "cross-vendor",
           "run_id": "<run-2>",
           "state": "BLOCKED_BASELINE",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -100,11 +112,14 @@
               "effort": "high",
               "head_sha": "<commit-4>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             }
           ],
@@ -117,6 +132,7 @@
           "next": "this run is final. Read the blocker. Fix the failing [setup] command o...#203cbd28abd13865",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -124,6 +140,8 @@
           "review": "cross-vendor",
           "run_id": "<run-3>",
           "state": "BLOCKED_BASELINE",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -140,11 +158,14 @@
               "effort": "high",
               "head_sha": "<commit-5>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             }
           ],
@@ -157,6 +178,7 @@
           "next": "this run is final. Read the blocker. Fix the failing [setup] command o...#203cbd28abd13865",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -164,6 +186,8 @@
           "review": "cross-vendor",
           "run_id": "<run-4>",
           "state": "BLOCKED_BASELINE",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -180,11 +204,14 @@
               "effort": "high",
               "head_sha": "<commit-6>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             }
           ],
@@ -197,6 +224,7 @@
           "next": "this run is final. Read the blocker. Fix the failing [setup] command o...#203cbd28abd13865",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -204,6 +232,8 @@
           "review": "cross-vendor",
           "run_id": "<run-5>",
           "state": "BLOCKED_BASELINE",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       }
@@ -1583,6 +1613,7 @@
       "stdout": [
         "run         <run-1>",
         "state       BLOCKED_BASELINE",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -1591,7 +1622,8 @@
         "fix rounds  0",
         "blocker     Tier 1 is red on <commit-1>",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. Read the blocker. Fix the failing [setu...#249b2a1860ff779a"
       ]
     },
@@ -1602,6 +1634,7 @@
       "stdout": [
         "run         <run-2>",
         "state       BLOCKED_BASELINE",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -1610,7 +1643,8 @@
         "fix rounds  0",
         "blocker     Tier 1 is red on <commit-1>",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-3>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-3>",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. Read the blocker. Fix the failing [setu...#249b2a1860ff779a"
       ]
     },
@@ -1621,6 +1655,7 @@
       "stdout": [
         "run         <run-3>",
         "state       BLOCKED_BASELINE",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -1629,7 +1664,8 @@
         "fix rounds  0",
         "blocker     Tier 1 is red on <commit-1>",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-4>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-4>",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. Read the blocker. Fix the failing [setu...#249b2a1860ff779a"
       ]
     },
@@ -1640,6 +1676,7 @@
       "stdout": [
         "run         <run-4>",
         "state       BLOCKED_BASELINE",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -1648,7 +1685,8 @@
         "fix rounds  0",
         "blocker     Tier 1 is red on <commit-1>",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-5>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-5>",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. Read the blocker. Fix the failing [setu...#249b2a1860ff779a"
       ]
     },
@@ -1659,6 +1697,7 @@
       "stdout": [
         "run         <run-5>",
         "state       BLOCKED_BASELINE",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -1667,7 +1706,8 @@
         "fix rounds  0",
         "blocker     Tier 1 is red on <commit-1>",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-6>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-6>",
+        "  rules: hStack <version> (<checksum>)",
         "next        this run is final. Read the blocker. Fix the failing [setu...#249b2a1860ff779a"
       ]
     }

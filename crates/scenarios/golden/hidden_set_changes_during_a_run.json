@@ -15,19 +15,25 @@
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
-              "status": "done"
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": null
             },
             "next": "hstack publish <run-4> --sha <commit-4>",
+            "playbook": "feature",
             "pr_url": null,
             "repo_busy": false,
             "repo_id": "widgets",
             "review": "cross-vendor",
             "run_id": "<run-4>",
             "state": "VERIFIED",
+            "step": "build",
+            "step_sha": null,
             "work_item_id": "wi-1"
           },
           {
@@ -37,19 +43,25 @@
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
-              "status": "failed"
+              "rules_sha256": "<checksum>",
+              "status": "failed",
+              "step": null
             },
             "next": "hstack publish <run-3> --sha <commit-3>",
+            "playbook": "feature",
             "pr_url": null,
             "repo_busy": false,
             "repo_id": "widgets",
             "review": "cross-vendor",
             "run_id": "<run-3>",
             "state": "VERIFIED",
+            "step": "build",
+            "step_sha": null,
             "work_item_id": "wi-1"
           },
           {
@@ -59,19 +71,25 @@
               "driver": "agy",
               "effort": "high",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
-              "status": "done"
+              "rules_sha256": "<checksum>",
+              "status": "done",
+              "step": null
             },
             "next": "hstack publish <run-1> --sha <commit-2>",
+            "playbook": "feature",
             "pr_url": null,
             "repo_busy": false,
             "repo_id": "widgets",
             "review": "cross-vendor",
             "run_id": "<run-1>",
             "state": "VERIFIED",
+            "step": "build",
+            "step_sha": null,
             "work_item_id": "wi-1"
           }
         ]
@@ -91,11 +109,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -105,11 +126,14 @@
               "effort": "high",
               "head_sha": "<commit-2>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -122,6 +146,7 @@
           "next": "hstack publish <run-1> --sha <commit-2>",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": "Greet the whole world",
           "pr_url": null,
           "repo_busy": false,
@@ -129,6 +154,8 @@
           "review": "cross-vendor",
           "run_id": "<run-1>",
           "state": "VERIFIED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -147,6 +174,7 @@
           "next": "this run is final. It ended without a merge, and the blocker names the cause. To try again, hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": null,
           "pr_url": null,
           "repo_busy": false,
@@ -154,6 +182,8 @@
           "review": "cross-vendor",
           "run_id": "<run-2>",
           "state": "ABORTED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -170,11 +200,14 @@
               "effort": "high",
               "head_sha": "<commit-3>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -184,11 +217,14 @@
               "effort": "high",
               "head_sha": "<commit-3>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "failed",
+              "step": null,
               "verdict": null
             }
           ],
@@ -201,6 +237,7 @@
           "next": "hstack publish <run-3> --sha <commit-3>",
           "override_sha": "<commit-3>",
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": "Greet the whole world",
           "pr_url": null,
           "repo_busy": false,
@@ -208,6 +245,8 @@
           "review": "cross-vendor",
           "run_id": "<run-3>",
           "state": "VERIFIED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       },
@@ -224,11 +263,14 @@
               "effort": "high",
               "head_sha": "<commit-4>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "claude-opus-5-6",
               "role": "builder",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": "build",
               "verdict": null
             },
             {
@@ -238,11 +280,14 @@
               "effort": "high",
               "head_sha": "<commit-4>",
               "heartbeat_at": "<time>",
+              "hstack_version": "<version>",
               "last_activity": null,
               "liveness": null,
               "model": "gemini-4-neon",
               "role": "verifier",
+              "rules_sha256": "<checksum>",
               "status": "done",
+              "step": null,
               "verdict": "PASS"
             }
           ],
@@ -255,6 +300,7 @@
           "next": "hstack publish <run-4> --sha <commit-4>",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_draft_title": "Greet the whole world",
           "pr_url": null,
           "repo_busy": false,
@@ -262,6 +308,8 @@
           "review": "cross-vendor",
           "run_id": "<run-4>",
           "state": "VERIFIED",
+          "step": "build",
+          "step_sha": null,
           "work_item_id": "wi-1"
         }
       }
@@ -1659,6 +1707,7 @@
       "stdout": [
         "run         <run-1>",
         "state       VERIFIED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -1667,8 +1716,9 @@
         "fix rounds  0",
         "holdout     greets is not proven, because it has no reference patch",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-2>",
         "   2 verifier gemini-4-neon high done PASS at <commit-2>",
+        "  rules: hStack <version> (<checksum>)",
         "pr draft    Greet the whole world",
         "next        hstack publish <run-1> --sha <commit-2>"
       ]
@@ -1686,6 +1736,7 @@
       "stdout": [
         "run         <run-2>",
         "state       ABORTED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -1703,6 +1754,7 @@
       "stdout": [
         "run         <run-3>",
         "state       BLOCKED_VERIFIER_UNAVAILABLE",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -1712,8 +1764,9 @@
         "blocker     verifier failed: agy exited 1: ",
         "holdout     greets is not proven, because it has no reference patch",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-3>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-3>",
         "   2 verifier gemini-4-neon high failed at <commit-3>",
+        "  rules: hStack <version> (<checksum>)",
         "next        hstack resume <run-3> (owner only: hstack override-verifier <run-3> --sha <commit-3> --reason \"<text>\")"
       ]
     },
@@ -1736,6 +1789,7 @@
       "stdout": [
         "run         <run-3>",
         "state       VERIFIED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -1745,8 +1799,9 @@
         "override    <commit-3>",
         "holdout     greets is not proven, because it has no reference patch",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-3>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-3>",
         "   2 verifier gemini-4-neon high failed at <commit-3>",
+        "  rules: hStack <version> (<checksum>)",
         "pr draft    Greet the whole world",
         "next        hstack publish <run-3> --sha <commit-3>"
       ]
@@ -1765,6 +1820,7 @@
       "stdout": [
         "run         <run-4>",
         "state       VERIFIED",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -1773,8 +1829,9 @@
         "fix rounds  0",
         "holdout     greets is not proven, because it has no reference patch",
         "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-4>",
+        "   1 builder (build) claude-opus-5-6 high done at <commit-4>",
         "   2 verifier gemini-4-neon high done PASS at <commit-4>",
+        "  rules: hStack <version> (<checksum>)",
         "pr draft    Greet the whole world",
         "next        hstack publish <run-4> --sha <commit-4>"
       ]
