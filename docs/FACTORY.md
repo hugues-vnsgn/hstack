@@ -679,13 +679,14 @@ On Linux, `bubblewrap` gives each worker and each check a private view of the co
 - **Install it.** `sudo apt install bubblewrap`. Ubuntu 24.04 also has to allow it to make a view. Then `hstack doctor` prints the commands, which switch on the rules that Ubuntu ships for `bwrap` alone.
 - **What a worker sees.** Its workspace, its `tmp/`, its home, its brief, the folders in `read_only_dirs`, its own program with every link that leads there, and the libraries, certificates and time zones of the system. It sees no `/usr/bin`. The `.git` of its workspace is read-only.
 - **What a check sees.** `/usr`, `/etc` and `/opt`, its checkout, its `TMPDIR`, `toolchain_path` and `tool_dirs`. All else is missing, also `/run`, `/mnt`, `/var` and the rest of the home folder. A setting in `/etc` that is a link to `/run`, such as `resolv.conf`, leads nowhere.
+- **The way out of a worker.** A worker has no network but its own `localhost`. hStack opens one door there, which `HTTPS_PROXY` and `HTTP_PROXY` name. It leads to port 443 of other computers and to nothing else, also not to this computer. `door.log` beside the evidence has a line with the host for each request. A check has no way out.
 - **What each has of its own.** `/tmp`, `/dev/shm`, `localhost`, the list of processes, and System V memory. So hStack accepts all six words of `sandbox_allow` and needs no rule for them. Two checks cannot disturb each other, and nothing in `/tmp` stays.
 - **Weaker than on macOS.** A worker can start any file that it can read, also one that it made. That program is in the same cage. A worker can also make a second `.git` in its workspace, which the search under "Builder isolation" finds.
 - **Nothing is left.** hStack itself is the first process in each cage, as the hidden command `__cage`. When its program ends, or when the hStack outside is gone, it ends too, and the kernel ends all others in the cage, also a daemon. On 2026-12-29 on Ubuntu 24.04 arm64, hStack was killed 0 to 30 ms after it began to start a cage, 1,000 times. No program was left.
 - **A cage that does not start** is no failed test and no failed answer of a worker. The error says so, with the words of `bwrap`.
 - **The record.** The file that names a running worker for the next hStack holds `bwrap` on Linux, because that process leads the group.
 - **Cost.** 11 to 12 ms for each start in that virtual machine, the median of 101.
-- **Observed.** On 2026-12-29 on Ubuntu 24.04 arm64 in a virtual machine: `claude` 2.1.358 from its installer and from npm, and `agy` 1.6.5, each with `--version`.
+- **Observed.** On 2026-12-29 on Ubuntu 24.04 arm64 in a virtual machine: `claude` 2.1.358 from its installer and from npm, and `agy` 1.6.5, each with `--version`. `curl` as the worker reached `https://github.com` through the door with a checked certificate, and port 80 was refused with `403`.
 - **Unobserved.** A real answer of either tool in this cage, x64, and every distribution but Ubuntu 24.04.
 
 ## Renew the claude login
