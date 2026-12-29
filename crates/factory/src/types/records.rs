@@ -107,6 +107,17 @@ impl RunRecord {
     pub fn clean_sha(&self) -> &CommitId {
         self.head_sha.as_ref().unwrap_or(&self.base_sha)
     }
+
+    /// The commit that the step of the run began with: the accepted tests, or the base.
+    pub fn step_start(&self) -> &CommitId {
+        let tests = self.progress.as_ref().and_then(Progress::step_sha);
+        tests.unwrap_or(&self.base_sha)
+    }
+
+    /// Whether the next builder goes on from a commit of the same step that failed a check.
+    pub fn is_in_fix_round(&self) -> bool {
+        self.fix_rounds_used > 0 && self.clean_sha() != self.step_start()
+    }
 }
 
 /// Which hStack started a worker, and which rules it gave the worker.

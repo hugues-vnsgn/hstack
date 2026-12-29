@@ -483,6 +483,21 @@ impl Mirror {
         })
     }
 
+    /// Makes a commit on top of `head` that has the files of `base` again. It is on no branch.
+    ///
+    /// # Errors
+    ///
+    /// If the mirror does not have both, and if the message would name a second author.
+    pub fn take_back(
+        &self,
+        base: &CommitId,
+        head: &CommitId,
+        message: &str,
+    ) -> Result<CommitId, GitError> {
+        check_message(message)?;
+        self.commit_tree(&format!("{base}^{{tree}}"), head, message)
+    }
+
     /// Makes a commit that is on no branch.
     pub(super) fn commit_tree(
         &self,

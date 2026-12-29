@@ -298,6 +298,8 @@ words! {
         DiffGate = "diff_gate",
         Format = "format",
         HeadTier1 = "head_tier1",
+        /// Whether the tests of a first step show what they must.
+        FirstStep = "first_step",
         Holdout = "holdout",
         Tier3 = "tier3",
     }

@@ -891,6 +891,12 @@ fn check_move(
             RunState::Executing,
             Some(Progress::First(Playbook::BugFix | Playbook::Refactoring)),
         ) => rounds == Some(run.fix_rounds_used + 1),
+        // It failed, and no fix round is left.
+        (
+            RunState::DiffGate,
+            RunState::BlockedCircuitBreaker,
+            Some(Progress::First(Playbook::BugFix | Playbook::Refactoring)),
+        ) => true,
         _ => from.can_move_to(to),
     };
     if is_allowed {
