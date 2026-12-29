@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -9,11 +10,12 @@ use crate::drivers::answer::{
 };
 use crate::drivers::attempt::{Attempt, Sight, Start, cannot_start, find_tool, tool_env};
 use crate::drivers::design::{self, design_in, design_schema, no_design};
+use crate::drivers::home::OwnHome;
 use crate::drivers::{
     BuilderDriver, BuilderRequest, DriverError, VerifierDriver, VerifierRequest, WorkerDriver,
     WorkerTools, check_builder_request, check_common, check_model, verdict_schema,
 };
-use crate::os::cage::Access;
+use crate::os::cage::{Access, Login, LoginStore};
 use crate::os::process::{Command, ProcessError, run};
 use crate::pystr;
 use crate::scratch::Scratch;
@@ -42,7 +44,17 @@ const LOGIN_ERRORS: [&str; 3] = [
     "token_revoked",
 ];
 
-/// Claude Code. It uses the user's own login, so its `HOME` is the user's.
+/// Where `claude` keeps its login if it does so in a file, in the home folder.
+const LOGIN_FILE: &str = ".claude/.credentials.json";
+
+/// The login of the user in that file. What else it holds are logins of MCP servers.
+const USER_LOGIN: &str = "claudeAiOauth";
+
+/// Claude Code.
+///
+/// Its login in the password store of the system is the user's own, so its `HOME` is the user's too.
+/// From a file it gets a copy that it cannot renew, in a home folder of its own. Nothing is given
+/// back. The engine calls [`renew_claude_login`] when that login has run out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClaudeDriver {
     tools: WorkerTools,
@@ -66,15 +78,49 @@ impl ClaudeDriver {
     /// Hands the brief to a caged `claude`. If it cannot start, this gives the reason.
     fn work(
         &self,
-        attempt: &Attempt<'_>,
+        attempt: &mut Attempt<'_>,
         sight: Sight<'_>,
         start: Start<'_>,
     ) -> Result<Result<Output, String>, DriverError> {
+        let home = attempt.path_in_env("HOME");
+        // Dropping it takes the copy away, however this ends.
+        let (_own_home, login) = match self.tools.claude_login {
+            LoginStore::Passwords => (None, in_home_of_user(&home)),
+            LoginStore::File => {
+                // Without a login `claude` says so itself, and that counts as a refused one.
+                let copy = fs::read(home.join(LOGIN_FILE)).ok();
+                let copy = copy.and_then(|file| without_renewal(&file));
+                let copy = copy.as_deref().map(|copy| (Path::new(LOGIN_FILE), copy));
+                (Some(OwnHome::make(attempt, copy)?), Login::OwnHome)
+            }
+        };
         let tried = attempt
-            .confine(sight)
+            .confine(login, sight)
             .and_then(|tool| attempt.run(&tool, start));
         attempt.or_reason(tried)
     }
+}
+
+/// What `claude` needs of the user's home to use the password store.
+fn in_home_of_user(home: &Path) -> Login {
+    Login::UserHome {
+        read: vec![home.join(".claude.json")],
+        locks: [".oauth_refresh.lock", ".storage-write.lock"]
+            .map(|name| home.join(".claude").join(name))
+            .to_vec(),
+    }
+}
+
+/// The login file for a worker: only the login of the user, and nothing of it that renews it. `None`
+/// if there is no such login.
+fn without_renewal(file: &[u8]) -> Option<Vec<u8>> {
+    let mut file = json::parse(file).ok()?;
+    let mut login = file.get_mut(USER_LOGIN)?.take();
+    // `refreshToken` and `refreshTokenExpiresAt`.
+    login
+        .as_object_mut()?
+        .retain(|name, _| !name.starts_with("refresh"));
+    Some(json::dump(&json!({USER_LOGIN: login})).into_bytes())
 }
 
 impl WorkerDriver for ClaudeDriver {
@@ -92,7 +138,7 @@ impl BuilderDriver for ClaudeDriver {
         check_builder_request(request)?;
         check_model(self, request.model)?;
         let folder = request.artifact_dir;
-        let attempt = Attempt::open(DriverName::Claude, folder, request.brief, &self.tools)?;
+        let mut attempt = Attempt::open(DriverName::Claude, folder, request.brief, &self.tools)?;
         let sight = Sight {
             cwd: request.cwd,
             cwd_access: Access::ReadWrite,
@@ -106,7 +152,7 @@ impl BuilderDriver for ClaudeDriver {
             stdin: Some(request.brief.as_bytes()),
             on_beat: request.on_beat,
         };
-        let result = match self.work(&attempt, sight, start)? {
+        let result = match self.work(&mut attempt, sight, start)? {
             Ok(output) => read_builder(&output, folder),
             Err(reason) => attempt.builder_result(BuilderEnd::Failed, &reason),
         };
@@ -146,7 +192,7 @@ impl VerifierDriver for ClaudeDriver {
         check_common(request.brief, request.timeout)?;
         check_model(self, request.model)?;
         let folder = request.artifact_dir;
-        let attempt = Attempt::open(DriverName::Claude, folder, request.brief, &self.tools)?;
+        let mut attempt = Attempt::open(DriverName::Claude, folder, request.brief, &self.tools)?;
         let sight = Sight {
             cwd: request.cwd,
             cwd_access: Access::ReadOnly,
@@ -160,7 +206,7 @@ impl VerifierDriver for ClaudeDriver {
             stdin: Some(request.brief.as_bytes()),
             on_beat: request.on_beat,
         };
-        let result = match self.work(&attempt, sight, start)? {
+        let result = match self.work(&mut attempt, sight, start)? {
             Ok(output) => read_verifier(&output, folder),
             Err(reason) => attempt.verifier_result(VerifierEnd::Failed, &reason),
         };

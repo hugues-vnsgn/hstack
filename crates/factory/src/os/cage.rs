@@ -76,6 +76,18 @@ pub enum Login {
     },
 }
 
+/// Where `claude` keeps the login of its user.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LoginStore {
+    /// In the password store of the system. A worker can read it there, see [`Login::UserHome`].
+    Passwords,
+    /// In a file in the home folder, beside what renews it. A worker gets [`Login::OwnHome`].
+    File,
+}
+
+/// Where it is on this system.
+pub const CLAUDE_LOGIN: LoginStore = CurrentCages::CLAUDE_LOGIN;
+
 /// The rules for a command of a repo: Tier 1, a formatter or a hidden test.
 ///
 /// It may start any program. On macOS it reads everything outside `hidden_home`, on Linux only the

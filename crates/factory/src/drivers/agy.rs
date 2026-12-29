@@ -10,14 +10,13 @@ use crate::drivers::answer::{
 };
 use crate::drivers::attempt::{Attempt, Sight, Start};
 use crate::drivers::design::{self, design_in, design_schema, no_design};
+use crate::drivers::home::OwnHome;
 use crate::drivers::{
     BuilderDriver, BuilderRequest, DriverError, VerifierDriver, VerifierRequest, WorkerDriver,
     WorkerTools, check_builder_request, check_common, check_model, verdict_schema,
 };
-use crate::os::cage::Access;
-use crate::os::fs::{
-    FsError, create_private_folder, read_beneath, remove_folder, resolve, write_atomic,
-};
+use crate::os::cage::{Access, Login};
+use crate::os::fs::{FsError, read_beneath, write_atomic};
 use crate::os::process::{Command, Env, Exit, ProcessError, run, run_caged};
 use crate::os::stop::Stopped;
 use crate::pystr;
@@ -28,11 +27,8 @@ use crate::types::{
     VerifierEnd, VerifierResult,
 };
 
-/// The home folder of `agy`, in the folder of an attempt.
-pub(super) const HOME: &str = "home";
-
 /// Where `agy` keeps its login, in the home folder.
-const LOGIN: [&str; 3] = [".gemini", "antigravity-cli", "antigravity-oauth-token"];
+const LOGIN: &str = ".gemini/antigravity-cli/antigravity-oauth-token";
 const LOGIN_LIMIT: usize = 65_536;
 
 /// `agy` gets the brief as an argument, which can hold only so many bytes.
@@ -130,9 +126,7 @@ impl AgyDriver {
         job: Job<'_>,
     ) -> Result<Result<Output, NoOutput>, DriverError> {
         // Dropping it takes the copy away, however this ends.
-        let login = LoginCopy::make(attempt)?;
-        let home = login.home.clone().into_os_string();
-        attempt.env.insert("HOME".to_owned(), home);
+        let _login = LoginCopy::make(attempt)?;
         let on = "true".into();
         attempt
             .env
@@ -146,7 +140,7 @@ impl AgyDriver {
             },
             read_dirs: &[],
         };
-        let tool = match attempt.or_reason(attempt.confine(sight))? {
+        let tool = match attempt.or_reason(attempt.confine(Login::OwnHome, sight))? {
             Ok(tool) => tool,
             Err(reason) => return Ok(Err(NoOutput::Failed(reason))),
         };
@@ -347,20 +341,19 @@ fn own_command(what: &str, brief: &str) -> Option<String> {
     is_command.then(|| format!("{what} must not start with '/'"))
 }
 
-/// A home folder for one start of `agy`, with nothing in it but a copy of the user's login.
-///
-/// Dropping it gives a renewed login back to the user and deletes the folder.
+/// The home folder of one start of `agy`. Dropping it gives a renewed login back to the user and then
+/// deletes the folder.
 struct LoginCopy {
-    home: PathBuf,
+    home: OwnHome,
     /// The login of the user, and what it held when it was copied.
     owner: PathBuf,
     copied: Vec<u8>,
 }
 
 impl LoginCopy {
-    fn make(attempt: &Attempt<'_>) -> Result<Self, DriverError> {
-        let login: PathBuf = LOGIN.iter().collect();
-        let owner = Path::new(&attempt.env["HOME"]).join(&login);
+    fn make(attempt: &mut Attempt<'_>) -> Result<Self, DriverError> {
+        let login = Path::new(LOGIN);
+        let owner = Path::new(&attempt.env["HOME"]).join(login);
         let copied = std::fs::read(&owner).map_err(|source| {
             let reason = FsError::new(&owner, source).reason();
             let owner = owner.display();
@@ -372,19 +365,10 @@ impl LoginCopy {
                 "agy login token is empty at {owner}"
             )));
         }
-        let home = resolve(attempt.folder).join(HOME);
-        // A killed hStack can have left one.
-        let is_free = remove_home(&home);
-        // Until the copy is there, nothing may be given back. A login in the old home is not one
-        // that this start has renewed.
-        if let Err(error) = fill_home(&home, &login, &copied) {
-            if is_free {
-                remove_home(&home);
-            }
-            return Err(error.into());
-        }
+        // Until the copy is there, nothing may be given back. A login in the home that a killed
+        // hStack left is not one that this start has renewed.
         Ok(Self {
-            home,
+            home: OwnHome::make(attempt, Some((login, &copied)))?,
             owner,
             copied,
         })
@@ -395,8 +379,7 @@ impl LoginCopy {
     /// The worker could have put anything in its place. So only a plain file with a JSON object
     /// counts, and no link is followed.
     fn give_back(&self) {
-        let login: PathBuf = LOGIN.iter().collect();
-        let Some(renewed) = read_beneath(&self.home, &login, LOGIN_LIMIT) else {
+        let Some(renewed) = read_beneath(&self.home.folder, Path::new(LOGIN), LOGIN_LIMIT) else {
             return;
         };
         let is_login = matches!(json::parse(&renewed), Ok(Value::Object(_)));
@@ -407,31 +390,10 @@ impl LoginCopy {
     }
 }
 
-fn fill_home(home: &Path, login: &Path, copied: &[u8]) -> Result<(), FsError> {
-    let mut folder = home.to_owned();
-    create_private_folder(&folder)?;
-    for name in &LOGIN[..LOGIN.len() - 1] {
-        folder.push(name);
-        create_private_folder(&folder)?;
-    }
-    write_atomic(&home.join(login), copied)
-}
-
 impl Drop for LoginCopy {
     fn drop(&mut self) {
         self.give_back();
-        remove_home(&self.home);
     }
-}
-
-/// Says whether it is gone.
-pub(super) fn remove_home(home: &Path) -> bool {
-    let is_gone = remove_folder(home);
-    if !is_gone {
-        let home = home.display();
-        log::warn!("cannot remove the copy of the agy login in {home}");
-    }
-    is_gone
 }
 
 /// What `agy usage` says about the models of one vendor.
