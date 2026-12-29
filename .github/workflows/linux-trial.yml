@@ -1,0 +1,48 @@
+name: Linux cage trial
+# Throwaway code of phase 4, unit L0. It lives only on this branch and is never merged.
+on:
+  push:
+    branches: [feat/linux-trial]
+permissions:
+  contents: read
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Try to break out of the cages
+        run: bash trial/linux/ci.sh "$GITHUB_STEP_SUMMARY"
+  wsl2:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      WSL_UTF8: '1'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Keep the line ends of the scripts
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Ubuntu 24.04 in WSL2
+        run: |
+          wsl --update --web-download
+          wsl --set-default-version 2
+          wsl --install Ubuntu-24.04 --no-launch --web-download
+          wsl --version
+          wsl --list --verbose
+      - name: Try to break out of the cages
+        run: |
+          wsl -d Ubuntu-24.04 -u root -- bash trial/linux/wsl.sh
+          $code = $LASTEXITCODE
+          if (Test-Path summary.md) { Get-Content summary.md | Add-Content $env:GITHUB_STEP_SUMMARY }
+          exit $code
