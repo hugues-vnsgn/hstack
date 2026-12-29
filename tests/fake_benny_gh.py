@@ -100,8 +100,11 @@ def main(root: Path, args: list[str]) -> int:
         os.kill(os.getppid(), signal.SIGKILL)  # The benny.py that waits for this answer.
     if fault == "slow-after":
         time.sleep(1)
-    if fault.isdecimal():
-        error = f"gh: Refused (HTTP {fault})"
+    if fault == "slow-3-after":  # Only slow. The answer is good.
+        time.sleep(3)
+        fault = ""
+    if fault[:3].isdecimal():
+        error = f"gh: Refused (HTTP {fault[:3]})"
     print("" if fault else out)
     print(error, file=sys.stderr)
     return 1 if fault or error else 0

@@ -495,8 +495,8 @@ def check_out(repo: Path, revision: str, folder: Path) -> Source:
             raise Refused(f"git archive of {revision} failed in {repo}: {error}") from None
     if archive.returncode:  # A cut archive can look complete to tarfile.
         raise Refused(f"git archive of {revision} failed in {repo} with exit code {archive.returncode}")
-    subjects = git(repo, "log", f"-{COMMITS}", "--no-show-signature", "--format=%h %s", revision).splitlines()
-    return Source(folder, revision, tuple(subjects))
+    subjects = git(repo, "log", f"-{COMMITS}", "--no-show-signature", "--format=%h %s", revision).split("\n")
+    return Source(folder, revision, tuple(filter(None, subjects)))
 
 
 def list_files(root: Path, report: str, room: int) -> str:
@@ -679,7 +679,8 @@ def judge(source: Source, config: Config, report: str, run: Path, tickets: tuple
     if status["state"] != "done":
         raise NoVerdict(f"the run ended {status['state']}: {status['reason']}")
     answer = read_answer(status.get("structured"))
-    known = frozenset((*(f"#{fix.number}" for fix in fixes), *(line.partition(" ")[0] for line in source.commits)))
+    known = frozenset((*(f"#{fix.number}" for fix in fixes), *(line.partition(" ")[0] for line in source.commits
+                                                                if re.match(r"[0-9a-f]+ ", line))))
     verdict = compose(answer, config.routes, tickets, may_file, known)
     (run / "verdict.json").write_text(json.dumps({
         "schema_version": 1, "dry_run": True, "project": config.project, "ref": config.ref,

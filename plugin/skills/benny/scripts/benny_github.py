@@ -110,7 +110,7 @@ def read_issue(repo: str, number: int, me: str) -> Issue:
     else:
         raise Refused(f"issue {number} has more than {PAGE * PAGES} comments")
     author = name_of(issue)
-    replies, texts = [], [f"Title: {issue['title']}", f"State: {issue['state']}", "", clean(issue["body"])]
+    replies, texts = [], [f"Title: {issue['title']}", f"State: {issue['state']}", "", quote(clean(issue["body"]))]
     for comment in comments:
         body = clean(comment["body"])
         trusted = comment["author_association"] in TRUSTED
@@ -119,8 +119,7 @@ def read_issue(repo: str, number: int, me: str) -> Issue:
             replies.append(Reply(body.rpartition(MARK)[2].partition(" ")[0], comment["html_url"]))
         elif (comment["user"] or {}).get("type") != "Bot":
             speaker = "the reporter" if name_of(comment) == author else "a maintainer" if trusted else "another person"
-            # A body with such a line must not look like the reply of somebody else.
-            texts += ["", f"Reply by {speaker}:", re.sub(r"^(?=\s*Reply by )", "> ", body, flags=re.I | re.M)]
+            texts += ["", f"Reply by {speaker}:", quote(body)]
     report = "\n".join(texts)
     return Issue(repo, number, issue["html_url"], bool(issue["locked"]), report, len(ATTACHMENT.findall(report)),
                  tuple(replies))
@@ -132,7 +131,12 @@ def name_of(post: dict) -> str:
 
 
 def clean(text: str | None) -> str:
-    return (text or "").replace("\r\n", "\n").replace("\0", "").strip()
+    return (text or "").replace("\r\n", "\n").replace("\r", "\n").replace("\0", "").strip()
+
+
+def quote(text: str) -> str:
+    """The text without a line that looks like the start of somebody else's reply."""
+    return re.sub(r"^(?=[^\S\n]*Reply by )", "> ", text, flags=re.I | re.M)
 
 
 def read_fixes(repo: str) -> tuple[Fix, ...]:
@@ -185,12 +189,17 @@ def post(file: Path) -> Draft:
     draft = load(file)
     if draft.reply_url:
         return draft
-    me = who()
-    issue = read_issue(draft.repo, draft.number, me)
+    now = int(time.time())  # Before the look, so a reply that lands during a slow look is not missed.
+    try:
+        me = who()
+        issue = read_issue(draft.repo, draft.number, me)
+    except (Refused, Unfinished) as error:
+        if draft.certain:
+            raise
+        raise Unfinished(f"{error}. The reply may be there already. Run post again in {SETTLE_S} seconds") from None
     landed = look(issue, draft)
     if landed:
         return save(file, replace(draft, certain=True, reply_url=landed))
-    now = int(time.time())
     for other in file.parent.parent.glob(f"*/{file.name}"):  # Another verdict's reply can still land here too.
         try:
             sent = load(other)
@@ -216,9 +225,12 @@ def post(file: Path) -> Draft:
         save(file, replace(draft, certain=True))
         raise Unfinished(f"{error}. Nothing was posted") from None
     except GhUnclear as error:
-        url = look(read_issue(draft.repo, draft.number, me), draft)
+        try:
+            url = look(read_issue(draft.repo, draft.number, me), draft)
+        except (Refused, Unfinished):
+            url = ""
         if not url:
-            raise Unfinished(f"{error}. The reply is not there yet. Run post again in {SETTLE_S} seconds") from None
+            raise Unfinished(f"{error}. The reply may still arrive. Run post again in {SETTLE_S} seconds") from None
     return save(file, replace(draft, certain=True, reply_url=url))
 
 
