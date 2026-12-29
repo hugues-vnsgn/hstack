@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Read, Write};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -118,6 +119,9 @@ fn try_one(probe: &Value) -> Result<bool> {
 fn work(step: &Value) -> Result<()> {
     if let Some(edits) = step["edits"].as_object() {
         edit(edits)?;
+    }
+    if let Some(folder) = step["closes"].as_str() {
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o000))?;
     }
     if let Some(probes) = step["probes"].as_object() {
         let mut found = Map::new();

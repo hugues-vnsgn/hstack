@@ -6,12 +6,15 @@
 //!
 //! Each step starts the same `git` commands in the same order as 0.3.1. Git gets only a few
 //! variables, no home folder and no system or user config. A step that works on files which a
-//! worker could change reads the mirror's `.git`, never the one beside those files.
+//! worker could change reads the mirror's `.git`, never the one beside those files. Only the commit
+//! of a builder reads that one, because the cage keeps the builder from it. Before Git reads the
+//! files of a clone, hStack looks through it for a second `.git`.
 
 mod call;
 mod clone;
 mod deps;
 mod mirror;
+mod planted;
 #[cfg(test)]
 mod step_tests;
 #[cfg(test)]
@@ -24,6 +27,7 @@ use call::{args, hide};
 pub use clone::WorkerClone;
 pub use deps::{DepsCache, copy_cache_dirs};
 pub use mirror::{Formatted, Mirror};
+pub use planted::Planted;
 
 use crate::os::fs::{FsError, resolve};
 use crate::os::process::PathEntryError;
@@ -59,6 +63,9 @@ pub enum GitError {
     /// message.
     #[error("{0}")]
     Refused(String),
+    /// A worker left something in its clone that Git may not meet. Nothing was committed or saved.
+    #[error("{0}")]
+    Planted(Planted),
     #[error("{0}")]
     File(#[from] FsError),
     #[error("{0}")]
