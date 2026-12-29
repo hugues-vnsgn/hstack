@@ -702,11 +702,10 @@ The skills and the factory have one version and one release, `v<version>`. A mai
 
 If `draft` stops, nothing is public. If the upload itself broke, an incomplete draft can be on GitHub. `draft` refuses a version that already has a draft or a release, so delete the old draft on GitHub first. GitHub deletes the Linux files of a run after 90 days. Then start that run again. The Mac program comes from the maintainer's Mac, so nobody else can prove how it was built. A build at GitHub with attestations is planned for the time when others install hStack.
 
-**The Linux program is static.** It holds the C library musl and needs none of the system, so one file runs on every distribution. The cage still needs `bubblewrap`. Three things differ from a build with glibc:
+**The Linux program is static.** It holds the C library musl and needs none of the system, so no file for each distribution is needed. Only Ubuntu is tested. The cage still needs `bubblewrap`. Three things differ from a build with glibc:
 
 - **Users.** Without `HOME` or `USER`, hStack asks for the user's entry. musl reads `/etc/passwd` and asks `nscd`, and nothing else. A user from a directory service such as LDAP has to set both variables, as every login does.
 - **Names of computers.** musl reads `/etc/hosts` and asks the DNS servers in `/etc/resolv.conf`. It does not read `/etc/nsswitch.conf`, so it finds no `.local` name through Avahi.
-
 - **Words of the system.** musl words a few errors in its own way, such as "Symbolic link loop" for "Too many levels of symbolic links".
 
 For arm64, `release.py` also switches on the compiler for patterns (JIT) inside PCRE2, which `pcre2-sys` leaves out there. Without it, the code that hides secrets gave up on long texts. So `pack` runs the tests of that code with the static build too.

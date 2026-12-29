@@ -241,9 +241,12 @@ def linux(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Linux:
 
 def test_the_linux_files_come_from_the_run_of_the_commit(linux: Linux) -> None:
     linux.runs({**linux.run, "id": 9, "head_sha": OTHER}, linux.run)
+    built = {target: archive(program(target)) for target in PROCESSORS}
+    for target, packed in built.items():
+        linux.upload(target, packed)
     take_linux_files(COMMIT, "9.9.9", linux.dist)
     found = {file.name: file.read_bytes() for file in linux.dist.iterdir()}
-    assert found == {f"hstack-9.9.9-{t}.tar.gz": archive(program(t)) for t in PROCESSORS}
+    assert found == {f"hstack-9.9.9-{target}.tar.gz": built[target] for target in PROCESSORS}
 
 
 @pytest.mark.parametrize(
