@@ -300,11 +300,15 @@ fn a_worker_cage_is_refused_as_in_0_3_1() {
 }
 
 #[test]
-fn folders_that_a_check_may_read_add_one_rule_and_the_folders_above_them() {
+fn folders_in_the_home_that_a_check_may_read_add_one_rule_and_the_folders_above_them() {
     let layout = Layout::new();
     let mut cage = layout.check(&[]);
     let without = check_profile(&cage, user_temporary_folder).unwrap();
-    cage.read_dirs = vec![layout.at("cargo/registry"), "/opt/homebrew/bin".into()];
+    // It reads all that lies outside the home folder anyway.
+    cage.read_dirs = vec!["/opt/homebrew/bin".into(), "/opt/o\"dd".into()];
+    let outside = check_profile(&cage, user_temporary_folder).unwrap();
+    assert_eq!(outside, without);
+    cage.read_dirs.push(layout.at("cargo/registry"));
     let with = check_profile(&cage, user_temporary_folder).unwrap();
     let added: Vec<&str> = with
         .lines()
@@ -316,10 +320,7 @@ fn folders_that_a_check_may_read_add_one_rule_and_the_folders_above_them() {
         added,
         [
             format!("(allow file-read-metadata (literal \"{owner}/.cargo\"))"),
-            format!(
-                "(allow file-read* (subpath \"{owner}/.cargo/registry\") \
-                 (subpath \"/opt/homebrew/bin\"))"
-            ),
+            format!("(allow file-read* (subpath \"{owner}/.cargo/registry\"))"),
         ]
     );
     assert_eq!(with.lines().count(), without.lines().count() + 2);

@@ -26,7 +26,7 @@ PROCESSORS = {X64: 62, ARM64: 183}
 GH = r"""#!/bin/sh
 echo "gh $*" >> "$FAKE/calls"
 case "$2" in
-  */runs\?*) cat "$FAKE/runs.json" ;;
+  */runs\?*per_page=100*) cat "$FAKE/runs.json" ;;
   */artifacts\?*) cat "$FAKE/artifacts.json" ;;
   */artifacts/*/zip) name=${2%/zip}; cat "$FAKE/${name##*/}.zip" ;;
   view) cat "$FAKE/release.json" ;;
@@ -143,10 +143,21 @@ def test_a_tag_on_another_commit_is_told(github: GitHub) -> None:
     assert "not on" in said
 
 
-def program(target: str, *, says: str = "9.9.9", loader: bool = False, more: bytes = b"") -> bytes:
-    """The head of a Linux program with one segment, and the text that names its version."""
+def program(
+    target: str,
+    *,
+    says: str = "9.9.9",
+    loader: bool = False,
+    more: bytes = b"",
+    kind: int = 2,
+    table: tuple[int, int] = (64, 56),
+) -> bytes:
+    """The head of a Linux program with one segment, and the text that names its version.
+
+    `table` is where the list of segments begins, and the size of one entry.
+    """
     head = b"\x7fELF\x02\x01\x01".ljust(16, b"\0")
-    fields = (2, PROCESSORS[target], 1, 0x400000, 64, 0, 0, 64, 56, 1, 0, 0, 0)
+    fields = (kind, PROCESSORS[target], 1, 0x400000, table[0], 0, 0, 64, table[1], 1, 0, 0, 0)
     segment = struct.pack("<II6Q", 3 if loader else 1, 5, 0, 0, 0, 0, 0, 0)
     text = f"These rules come from hStack {says}. The project's".encode()
     return head + struct.pack("<HHIQQQIHHHHHH", *fields) + segment + text + more
@@ -184,6 +195,8 @@ class Linux:
             "head_branch": "main",
             "head_sha": COMMIT,
             "head_repository": {"full_name": "hugues-vnsgn/hstack"},
+            "repository": {"full_name": "hugues-vnsgn/hstack"},
+            "path": ".github/workflows/linux.yml",
             "html_url": "https://github.com/run/7",
         }
         self.runs(self.run)
@@ -261,12 +274,21 @@ def test_the_linux_files_come_from_the_run_of_the_commit(linux: Linux) -> None:
         ({"head_sha": OTHER}, "no run"),
         ({"head_repository": {"full_name": "somebody/hstack"}}, "no run"),
         ({"head_repository": None}, "no run"),
+        ({"repository": {"full_name": "somebody/hstack"}}, "no run"),
+        ({"repository": None}, "no run"),
+        ({"path": ".github/workflows/macos.yml"}, "no run"),
     ],
 )
 def test_no_other_run_gives_linux_files(linux: Linux, change: dict[str, Any], reason: str) -> None:
     linux.runs({**linux.run, **change})
     assert reason in linux.refused()
     assert "zip" not in (linux.folder / "calls").read_text(encoding="utf-8")
+
+
+def test_a_program_that_can_be_loaded_anywhere_is_a_program_too(linux: Linux) -> None:
+    linux.upload(X64, archive(program(X64, kind=3)))
+    take_linux_files(COMMIT, "9.9.9", linux.dist)
+    assert len(list(linux.dist.iterdir())) == len(PROCESSORS)
 
 
 def test_the_newest_of_two_runs_counts(linux: Linux) -> None:
@@ -307,6 +329,11 @@ def test_an_artifact_with_another_file_is_refused(linux: Linux, extra: str) -> N
         (archive(program(X64)), "no static program"),
         (archive(program(ARM64, loader=True)), "no static program"),
         (archive(b"#!/bin/sh\n"), "no static program"),
+        # A file that is still to be linked, and lists of segments that the file cannot hold.
+        (archive(program(ARM64, kind=1)), "no static program"),
+        (archive(program(ARM64, table=(len(program(ARM64)) - 2, 0))), "no static program"),
+        (archive(program(ARM64, table=(64, 55))), "no static program"),
+        (archive(program(ARM64, table=(2**63, 56))), "no static program"),
         (archive(program(ARM64, says="9.9.8")), "is not version 9.9.9"),
         (archive(program(ARM64, more=b"at /home/runner/work/a.rs")), "holds the path /home/runner"),
     ],

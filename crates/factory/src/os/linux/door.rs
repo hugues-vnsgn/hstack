@@ -14,17 +14,17 @@
 #[path = "door/tests.rs"]
 mod tests;
 
-use std::fs::{self, File, OpenOptions, Permissions};
+use std::fs::{File, OpenOptions};
 use std::io::{self, PipeReader, PipeWriter, Write};
 use std::net::{
     IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs, UdpSocket,
 };
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -33,6 +33,7 @@ use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::{Errno, ioctl_fionbio, read, write};
 use rustix::net::{AddressFamily, Shutdown, SocketFlags, SocketType, shutdown, socket_with};
 
+use crate::os::fs::{create_private_folder, remove_folder};
 use crate::types::Timestamp;
 
 const HTTPS: u16 = 443;
@@ -63,6 +64,10 @@ const LIMITS: Limits = Limits {
 
 /// How long one address may take to answer before the next one gets its turn.
 const ANSWER: Duration = Duration::from_secs(10);
+/// How many addresses of each family one request may try. Three that stay silent use up the 30 seconds
+/// for opening. A name server that a worker chose could list thousands, and each would get a packet.
+/// The families count apart, so that a computer without a way out by IPv6 comes to the IPv4 ones.
+const TRIES: usize = 3;
 /// The bytes of a request.
 const LONGEST_REQUEST: usize = 16 << 10;
 /// The bytes that one direction of a connection holds.
@@ -71,6 +76,11 @@ const CHUNK: usize = 64 << 10;
 const PAUSE: Duration = Duration::from_millis(20);
 /// Enough for the look-up of a name, which is the deepest that a thread goes.
 const STACK: usize = 512 << 10;
+
+/// The folder of the socket, in the folder of the attempt. Nobody but the user of hStack can open it,
+/// so no other user of this computer reaches the socket at any moment.
+pub(super) const FOLDER: &str = "door";
+const SOCKET: &str = "door.sock";
 
 /// The outer end. Dropping it closes the door and ends every connection.
 pub(super) struct Door {
@@ -81,8 +91,8 @@ pub(super) struct Door {
 }
 
 impl Door {
-    /// Makes the socket in `folder` and answers on it. `door.log` there gets a line for each
-    /// request.
+    /// Makes the socket in a folder of its own in `folder` and answers on it. `door.log` in `folder`
+    /// gets a line for each request.
     pub(super) fn open(folder: &Path) -> io::Result<Self> {
         Self::open_to(folder, World::real(), LIMITS)
     }
@@ -93,8 +103,12 @@ impl Door {
 
     fn open_to(folder: &Path, world: World, limits: Limits) -> io::Result<Self> {
         let log = Log::open(&folder.join("door.log"), limits.log)?;
-        let socket = folder.join("door.sock");
-        let listener = listen(folder, &socket)?;
+        let folder = folder.join(FOLDER);
+        // A killed hStack can leave one.
+        remove_folder(&folder);
+        create_private_folder(&folder).map_err(|error| error.source)?;
+        let socket = folder.join(SOCKET);
+        let listener = listen(&folder, &socket)?;
         let (closing, open) = io::pipe()?;
         let outside = Outside {
             world: Arc::new(world),
@@ -125,7 +139,9 @@ impl Drop for Door {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
-        let _ = fs::remove_file(&self.socket);
+        if let Some(folder) = self.socket.parent() {
+            remove_folder(folder);
+        }
     }
 }
 
@@ -174,21 +190,15 @@ fn thread() -> thread::Builder {
 }
 
 fn listen(folder: &Path, socket: &Path) -> io::Result<UnixListener> {
-    // A killed hStack can leave one.
-    match fs::remove_file(socket) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-        _ => {}
-    }
     let listener = match UnixListener::bind(socket) {
         // The path is longer than 107 bytes. Linux has a short name for each open folder.
         Err(error) if error.kind() == io::ErrorKind::InvalidInput => {
             let folder = File::open(folder)?;
-            let short = format!("/proc/self/fd/{}/door.sock", folder.as_raw_fd());
+            let short = format!("/proc/self/fd/{}/{SOCKET}", folder.as_raw_fd());
             UnixListener::bind(short)
         }
         bound => bound,
     }?;
-    fs::set_permissions(socket, Permissions::from_mode(0o600))?;
     listener.set_nonblocking(true)?;
     Ok(listener)
 }
@@ -340,6 +350,8 @@ enum Refusal {
     NoAnswer(&'static str),
 }
 
+const CLOSED: &str = "the door closed";
+
 impl Refusal {
     fn because(reason: &str) -> Self {
         Self::Forbidden(reason.to_owned())
@@ -369,17 +381,17 @@ const OPENED: &[u8] = b"HTTP/1.1 200 Connection established\r\n\r\n";
 impl Outside {
     /// Serves one connection from its request to its end.
     fn answer(&self, client: &OwnedFd, place: &Place) {
-        let (host, rest, reached) = match self.read_request(client) {
+        let (rest, reached) = match self.read_request(client) {
             None => return,
-            Some(Err(refusal)) => (None, Vec::new(), Err(refusal)),
+            Some(Err(refusal)) => (Vec::new(), self.log.note(None, || Err(refusal))),
             Some(Ok(Request { host, port, rest })) => {
-                let reached = self.reach(&host, port, place);
-                (Some(host), rest, reached)
+                let reached = self
+                    .log
+                    .note(Some(&host), || self.reach(&host, port, place));
+                (rest, reached)
             }
         };
-        // Nothing opens without its line in the log.
-        let logged = self.log.write(host.as_ref(), reached.as_ref().err());
-        match logged.and(reached) {
+        match reached {
             Ok(server) => relay(
                 [
                     Flow::new(client, &server, &rest),
@@ -436,7 +448,19 @@ impl Outside {
         }
         let deadline = Instant::now() + self.limits.opening;
         let mut last = Refusal::NoAnswer("no address found");
+        let mut left = [TRIES; 2];
         for address in self.find(host, deadline, place)? {
+            let left = &mut left[usize::from(address.is_ipv6())];
+            if *left == 0 {
+                continue;
+            }
+            *left -= 1;
+            if Instant::now() >= deadline {
+                break;
+            }
+            if self.closing.pause(Duration::ZERO).is_err() {
+                return Err(Refusal::NoAnswer(CLOSED));
+            }
             if let Some(reason) = forbidden(address) {
                 last = Refusal::Forbidden(reason);
                 continue;
@@ -469,7 +493,7 @@ impl Outside {
                 }
                 Err(RecvTimeoutError::Timeout) => {
                     if self.closing.pause(Duration::ZERO).is_err() {
-                        return Err(Refusal::NoAnswer("the door closed"));
+                        return Err(Refusal::NoAnswer(CLOSED));
                     }
                 }
             }
@@ -525,14 +549,48 @@ fn parse(head: &[u8], rest: Vec<u8>) -> Result<Request, Refusal> {
     }
 }
 
+/// The IPv4 addresses to which a translator or a tunnel could take the packets for an IPv6 address.
+/// Each form is one that an RFC writes down. A network can also use a prefix of its own for that,
+/// which nobody can tell from outside.
+fn carried(address: Ipv6Addr) -> Vec<Ipv4Addr> {
+    let octets = address.octets();
+    let at = |places: [usize; 4]| Ipv4Addr::from(places.map(|place| octets[place]));
+    let last = at([12, 13, 14, 15]);
+    let mut found = match address.segments() {
+        // NAT64 (RFC 6052) and SIIT (RFC 2765).
+        [0x64, 0xff9b, 0, 0, 0, 0, ..] | [0, 0, 0, 0, 0xffff, 0, ..] => vec![last],
+        // NAT64 of a local network (RFC 8215). RFC 6052 has four places for the address there, and
+        // nothing tells which one the network uses. Zeros say that it is another one.
+        [0x64, 0xff9b, 1, ..] => {
+            let places = [
+                [12, 13, 14, 15],
+                [6, 7, 9, 10],
+                [7, 9, 10, 11],
+                [9, 10, 11, 12],
+            ];
+            let (zeros, read): (Vec<_>, Vec<_>) =
+                places.map(at).iter().partition(|v4| v4.is_unspecified());
+            if read.is_empty() { zeros } else { read }
+        }
+        // 6to4 (RFC 3056).
+        [0x2002, ..] => vec![at([2, 3, 4, 5])],
+        // Teredo (RFC 4380): the server, and the client with each bit reversed.
+        [0x2001, 0, ..] => vec![at([4, 5, 6, 7]), !last],
+        _ => Vec::new(),
+    };
+    // ISATAP (RFC 5214) puts it behind any prefix.
+    if let [_, _, _, _, 0 | 0x200, 0x5efe, ..] = address.segments() {
+        found.push(last);
+    }
+    found
+}
+
 /// Why the door never opens to an address.
 fn forbidden(address: IpAddr) -> Option<String> {
     if let IpAddr::V6(v6) = address
-        && let [0x64, 0xff9b, 0, 0, 0, 0, ..] = v6.segments()
+        && let Some(reason) = carried(v6).into_iter().find_map(|v4| forbidden(v4.into()))
     {
-        // A network without IPv4 writes the IPv4 address of a computer like this.
-        let [.., a, b, c, d] = v6.octets();
-        return forbidden(Ipv4Addr::new(a, b, c, d).into());
+        return Some(reason);
     }
     let kind = match address {
         _ if address.is_loopback() => "a loopback address",
@@ -580,19 +638,24 @@ impl<'a> Flow<'a> {
         self.sent == self.held.len()
     }
 
-    /// What this direction waits for.
-    fn next(&self) -> Option<PollFd<'a>> {
-        match (self.has_ended, self.is_delivered()) {
-            (true, _) => None,
-            (_, true) => Some(PollFd::from_borrowed_fd(self.from, PollFlags::IN)),
-            (_, false) => Some(PollFd::from_borrowed_fd(self.to, PollFlags::OUT)),
-        }
+    /// What this direction waits for. The system also tells that `to` is gone, without being asked, so
+    /// `to` is always among it.
+    fn next(&self) -> impl Iterator<Item = PollFd<'a>> {
+        let (from, to) = match (self.has_ended, self.is_delivered()) {
+            (true, _) => (None, None),
+            (_, true) => (Some(PollFlags::IN), Some(PollFlags::empty())),
+            (_, false) => (None, Some(PollFlags::OUT)),
+        };
+        let from = from.map(|flags| PollFd::from_borrowed_fd(self.from, flags));
+        let to = to.map(|flags| PollFd::from_borrowed_fd(self.to, flags));
+        from.into_iter().chain(to)
     }
 
     fn move_on(&mut self) {
         match self.try_move() {
-            Ok(true) | Err(Errno::AGAIN | Errno::INTR) => {}
-            Ok(false) | Err(_) => {
+            Ok(true) | Err(Errno::INTR) => {}
+            Err(Errno::AGAIN) if !is_gone(self.to) => {}
+            _ => {
                 self.has_ended = true;
                 let _ = shutdown(self.to, Shutdown::Write);
             }
@@ -613,10 +676,19 @@ impl<'a> Flow<'a> {
     }
 }
 
-/// Moves bytes both ways until both directions have ended. One that ends leaves the other alone.
+/// Whether nobody will ever read again what is written to this socket. A side that only has nothing
+/// more to say is not gone. With TCP the two look the same until something is written.
+fn is_gone(socket: BorrowedFd<'_>) -> bool {
+    let mut socket = [PollFd::from_borrowed_fd(socket, PollFlags::empty())];
+    // It waits for nothing, so it gives only that the other side is gone or an error.
+    poll(&mut socket, Some(&Timespec::default())).is_ok_and(|count| count > 0)
+}
+
+/// Moves bytes both ways until both directions have ended. One that has no more bytes leaves the
+/// other alone.
 fn relay(mut flows: [Flow<'_>; 2], closing: &Closing, idle: Duration) {
     while flows.iter().any(|flow| !flow.has_ended) {
-        let next = flows.iter().filter_map(Flow::next);
+        let next = flows.iter().flat_map(Flow::next);
         if closing.wait(next, Instant::now() + idle).is_err() {
             return;
         }
@@ -631,39 +703,71 @@ struct Log(Mutex<Paper>);
 
 struct Paper {
     file: File,
-    left: usize,
+    /// The free bytes. `None` once a line did not fit or could not be written, and that stays so.
+    left: Option<usize>,
 }
 
 const FULL: &str = "door.log is full, so the door stays shut";
+/// More than the longest line has without its host.
+const LINE: usize = 160;
 
 impl Log {
     fn open(path: &Path, limit: usize) -> io::Result<Self> {
-        let file = OpenOptions::new().append(true).create(true).open(path)?;
+        let file = OpenOptions::new()
+            .append(true)
+            .create(true)
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW)
+            .open(path)?;
         let written = usize::try_from(file.metadata()?.len()).unwrap_or(usize::MAX);
-        let left = limit.saturating_sub(written);
+        let left = Some(limit.saturating_sub(written));
         Ok(Self(Mutex::new(Paper { file, left })))
     }
 
-    fn write(&self, host: Option<&Host>, refusal: Option<&Refusal>) -> Result<(), Refusal> {
-        let now = Timestamp::now();
+    /// Calls `reach` for a host and writes down what came of it. Without room for that line it does
+    /// not call it, and without the line on the disk it gives nothing that `reach` opened.
+    fn note<T>(
+        &self,
+        host: Option<&Host>,
+        reach: impl FnOnce() -> Result<T, Refusal>,
+    ) -> Result<T, Refusal> {
         let host = host.map_or("-", |host| &host.0);
-        let line = match refusal {
-            None => format!("{now} {host} open\n"),
-            Some(refusal) => format!("{now} {host} refused: {}\n", refusal.reason()),
+        let room = host.len() + LINE;
+        self.keep_room(room)?;
+        let reached = reach();
+        let now = Timestamp::now();
+        let line = match &reached {
+            Ok(_) => format!("{now} {host} open\n"),
+            Err(refusal) => format!("{now} {host} refused: {}\n", refusal.reason()),
         };
-        let last = format!("{now} - refused: {FULL}\n");
-        let mut paper = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if line.len() + last.len() > paper.left {
-            if last.len() <= paper.left {
-                let _ = paper.file.write_all(last.as_bytes());
-            }
-            paper.left = 0;
-            return Err(Refusal::because(FULL));
+        let mut paper = self.paper();
+        if paper.file.write_all(line.as_bytes()).is_err() {
+            paper.left = None;
+            return Err(Refusal::because("door.log cannot be written"));
         }
-        paper.left -= line.len();
-        paper
-            .file
-            .write_all(line.as_bytes())
-            .map_err(|_| Refusal::because("door.log cannot be written"))
+        if let Some(left) = &mut paper.left {
+            *left += room.saturating_sub(line.len());
+        }
+        reached
+    }
+
+    fn keep_room(&self, room: usize) -> Result<(), Refusal> {
+        let last = format!("{} - refused: {FULL}\n", Timestamp::now());
+        let mut paper = self.paper();
+        let left = paper.left.take();
+        if let Some(left) = left.and_then(|left| left.checked_sub(room))
+            && left >= last.len()
+        {
+            paper.left = Some(left);
+            return Ok(());
+        }
+        if left.is_some_and(|left| left >= last.len()) {
+            let _ = paper.file.write_all(last.as_bytes());
+        }
+        Err(Refusal::because(FULL))
+    }
+
+    fn paper(&self) -> MutexGuard<'_, Paper> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
