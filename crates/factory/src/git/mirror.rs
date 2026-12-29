@@ -363,6 +363,17 @@ impl Mirror {
         parse_name_status(&diff.stdout)
     }
 
+    /// Every file of a commit.
+    ///
+    /// # Errors
+    ///
+    /// If the mirror does not have the commit.
+    pub fn files(&self, commit: &CommitId) -> Result<Vec<RepoPath>, GitError> {
+        let list = args!["ls-tree", "-r", "--name-only", "-z", commit.as_str()];
+        let listed = self.call().checked(list)?;
+        Ok(paths_in(&listed.stdout).collect())
+    }
+
     /// What a file holds in a commit. `None` if Git gives no such file, for whatever reason, and for
     /// a name that is no UTF-8, because not every system can hand such a name to Git.
     ///
