@@ -150,11 +150,13 @@ fn own_program() -> Result<File, FsError> {
     File::open(running).map_err(|source| FsError::new(running, source))
 }
 
-/// Puts the content of an open program into a cage. `--ro-bind-fd` would not do: it looks for the
-/// file by its name, and on Ubuntu 24.04 it does not compare what it found with the open one.
+/// Puts the content of an open program into a cage, where nobody can change it, because `/` is
+/// read-only there. `--ro-bind-fd` would not do: it looks for the file by its name, and on Ubuntu
+/// 24.04 it does not compare what it found with the open one. Nor would `--ro-bind-data`: it shows a
+/// file that is deleted already, and Ubuntu's rules for `bwrap` start no such file.
 fn put_there(program: &File, path: &str) -> [OsString; 5] {
     let number = program.as_raw_fd().to_string();
-    ["--perms", "0555", "--ro-bind-data", &number, path].map(OsString::from)
+    ["--perms", "0555", "--file", &number, path].map(OsString::from)
 }
 
 /// The hStack that Cargo built in a folder above this program, if this is a test. A test cannot be
