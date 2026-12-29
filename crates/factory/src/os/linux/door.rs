@@ -63,11 +63,13 @@ const LIMITS: Limits = Limits {
 };
 
 /// How long one address may take to answer before the next one gets its turn.
-const ANSWER: Duration = Duration::from_secs(10);
-/// How many addresses of each family one request may try. Three that stay silent use up the 30 seconds
-/// for opening. A name server that a worker chose could list thousands, and each would get a packet.
-/// The families count apart, so that a computer without a way out by IPv6 comes to the IPv4 ones.
+const ANSWER: Duration = Duration::from_secs(5);
+/// How many addresses of each family one request may try. A name server that a worker chose could list
+/// thousands, and each would get a packet.
 const TRIES: usize = 3;
+// The IPv6 addresses often come first. If a network swallows all that goes there, the IPv4 ones must
+// still get their turn.
+const _: () = assert!(2 * TRIES as u64 * ANSWER.as_secs() <= LIMITS.opening.as_secs());
 /// The bytes of a request.
 const LONGEST_REQUEST: usize = 16 << 10;
 /// The bytes that one direction of a connection holds.
@@ -458,15 +460,15 @@ impl Outside {
             if Instant::now() >= deadline {
                 break;
             }
-            if self.closing.pause(Duration::ZERO).is_err() {
-                return Err(Refusal::NoAnswer(CLOSED));
-            }
             if let Some(reason) = forbidden(address) {
                 last = Refusal::Forbidden(reason);
                 continue;
             }
             match self.connect((self.world.route)(address), deadline) {
                 Ok(server) => return Ok(server),
+                Err(_) if self.closing.pause(Duration::ZERO).is_err() => {
+                    return Err(Refusal::NoAnswer(CLOSED));
+                }
                 Err(_) => last = Refusal::NoAnswer("no address answers"),
             }
         }
