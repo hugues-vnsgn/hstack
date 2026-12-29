@@ -24,7 +24,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -369,17 +369,17 @@ const OPENED: &[u8] = b"HTTP/1.1 200 Connection established\r\n\r\n";
 impl Outside {
     /// Serves one connection from its request to its end.
     fn answer(&self, client: &OwnedFd, place: &Place) {
-        let (host, rest, reached) = match self.read_request(client) {
+        let (rest, reached) = match self.read_request(client) {
             None => return,
-            Some(Err(refusal)) => (None, Vec::new(), Err(refusal)),
+            Some(Err(refusal)) => (Vec::new(), self.log.note(None, || Err(refusal))),
             Some(Ok(Request { host, port, rest })) => {
-                let reached = self.reach(&host, port, place);
-                (Some(host), rest, reached)
+                let reached = self
+                    .log
+                    .note(Some(&host), || self.reach(&host, port, place));
+                (rest, reached)
             }
         };
-        // Nothing opens without its line in the log.
-        let logged = self.log.write(host.as_ref(), reached.as_ref().err());
-        match logged.and(reached) {
+        match reached {
             Ok(server) => relay(
                 [
                     Flow::new(client, &server, &rest),
@@ -631,39 +631,66 @@ struct Log(Mutex<Paper>);
 
 struct Paper {
     file: File,
-    left: usize,
+    /// The free bytes. `None` once a line did not fit or could not be written, and that stays so.
+    left: Option<usize>,
 }
 
 const FULL: &str = "door.log is full, so the door stays shut";
+/// More than the longest line has without its host.
+const LINE: usize = 160;
 
 impl Log {
     fn open(path: &Path, limit: usize) -> io::Result<Self> {
         let file = OpenOptions::new().append(true).create(true).open(path)?;
         let written = usize::try_from(file.metadata()?.len()).unwrap_or(usize::MAX);
-        let left = limit.saturating_sub(written);
+        let left = Some(limit.saturating_sub(written));
         Ok(Self(Mutex::new(Paper { file, left })))
     }
 
-    fn write(&self, host: Option<&Host>, refusal: Option<&Refusal>) -> Result<(), Refusal> {
-        let now = Timestamp::now();
+    /// Calls `reach` for a host and writes down what came of it. Without room for that line it does
+    /// not call it, and without the line on the disk it gives nothing that `reach` opened.
+    fn note<T>(
+        &self,
+        host: Option<&Host>,
+        reach: impl FnOnce() -> Result<T, Refusal>,
+    ) -> Result<T, Refusal> {
         let host = host.map_or("-", |host| &host.0);
-        let line = match refusal {
-            None => format!("{now} {host} open\n"),
-            Some(refusal) => format!("{now} {host} refused: {}\n", refusal.reason()),
+        let room = host.len() + LINE;
+        self.keep_room(room)?;
+        let reached = reach();
+        let now = Timestamp::now();
+        let line = match &reached {
+            Ok(_) => format!("{now} {host} open\n"),
+            Err(refusal) => format!("{now} {host} refused: {}\n", refusal.reason()),
         };
-        let last = format!("{now} - refused: {FULL}\n");
-        let mut paper = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if line.len() + last.len() > paper.left {
-            if last.len() <= paper.left {
-                let _ = paper.file.write_all(last.as_bytes());
-            }
-            paper.left = 0;
-            return Err(Refusal::because(FULL));
+        let mut paper = self.paper();
+        if paper.file.write_all(line.as_bytes()).is_err() {
+            paper.left = None;
+            return Err(Refusal::because("door.log cannot be written"));
         }
-        paper.left -= line.len();
-        paper
-            .file
-            .write_all(line.as_bytes())
-            .map_err(|_| Refusal::because("door.log cannot be written"))
+        if let Some(left) = &mut paper.left {
+            *left += room.saturating_sub(line.len());
+        }
+        reached
+    }
+
+    fn keep_room(&self, room: usize) -> Result<(), Refusal> {
+        let last = format!("{} - refused: {FULL}\n", Timestamp::now());
+        let mut paper = self.paper();
+        let left = paper.left.take();
+        if let Some(left) = left.and_then(|left| left.checked_sub(room))
+            && left >= last.len()
+        {
+            paper.left = Some(left);
+            return Ok(());
+        }
+        if left.is_some_and(|left| left >= last.len()) {
+            let _ = paper.file.write_all(last.as_bytes());
+        }
+        Err(Refusal::because(FULL))
+    }
+
+    fn paper(&self) -> MutexGuard<'_, Paper> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

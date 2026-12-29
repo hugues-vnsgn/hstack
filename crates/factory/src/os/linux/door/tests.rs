@@ -643,6 +643,50 @@ fn a_full_log_shuts_the_door() {
     assert!(fs::metadata(&path).unwrap().len() <= 400);
 }
 
+/// Many ask at once, so the last ones come while the log fills.
+#[test]
+fn a_door_with_a_full_log_looks_nothing_up_and_connects_nowhere() {
+    let limits = Limits {
+        log: 3000,
+        ..LIMITS
+    };
+    let asked = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&asked);
+    let rig = Rig::with(echo_at_the_end, limits, move |_| {
+        count.fetch_add(1, Ordering::Relaxed);
+        Ok(addresses(&[FAR]))
+    });
+    thread::scope(|scope| {
+        for _ in 0..100 {
+            scope.spawn(|| rig.ask_for("near.test:443"));
+        }
+    });
+    let log = rig.log();
+    let open = log.iter().filter(|line| *line == "near.test open").count();
+    assert!((10..100).contains(&open), "{open}");
+    assert_eq!(log.len(), open + 1);
+    assert!(log.contains(&format!("- refused: {FULL}")));
+    assert_eq!(asked.load(Ordering::Relaxed), open);
+    assert_eq!(rig.reached().len(), open);
+}
+
+/// A worker can fill the disk. Then the limit of the log is far away, and still nothing opens.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_log_that_takes_no_line_shuts_the_door_too() {
+    let file = File::options().append(true).open("/dev/full").unwrap();
+    let log = Log(Mutex::new(Paper {
+        file,
+        left: Some(LIMITS.log),
+    }));
+    let calls = AtomicUsize::new(0);
+    let reach = || Ok(calls.fetch_add(1, Ordering::Relaxed));
+    for _ in 0..3 {
+        assert!(log.note(None, reach).is_err());
+    }
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+}
+
 #[test]
 fn a_killed_door_leaves_nothing_in_the_way() {
     let folder = tempfile::tempdir().unwrap();
