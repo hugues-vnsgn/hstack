@@ -338,9 +338,13 @@ impl Forge {
             }
             ("pr list", _) => {
                 let branch = option(args, "head");
+                // Like `gh`: the newest first, and 30 of them if the call names no limit.
+                let limit = option(args, "limit").parse().unwrap_or(30);
                 let shown: Vec<Value> = prs
                     .iter()
+                    .rev()
                     .filter(|pr| pr["branch"] == branch)
+                    .take(limit)
                     .map(|pr| self.shown(pr, &fields))
                     .collect::<Result<_>>()?;
                 Ok(json!(shown).to_string())

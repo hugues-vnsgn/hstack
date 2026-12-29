@@ -155,6 +155,7 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-1:8>",
           "--state=all",
+          "--limit=1000",
           "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],
@@ -207,6 +208,7 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-1:8>",
           "--state=all",
+          "--limit=1000",
           "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],

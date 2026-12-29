@@ -1036,20 +1036,22 @@ fn fork_and_own_request_pick_own(world: &mut World) -> Result<()> {
         row["pending_action"]
     );
     let own_url = format!("https://github.com/{REPO}/pull/42");
-    add_pr(world, 77, &run.branch, run.head(), "main", true)?;
-    let fork_url = format!("https://github.com/{REPO}/pull/77");
+    // As many as `gh pr list` shows by default, and all of them newer than the own one.
+    for number in 77..107 {
+        add_pr(world, number, &run.branch, run.head(), "main", true)?;
+    }
     let mark = call_mark(world)?;
     let done = expect_verb(world, 0, "resume", &run)?;
     ensure!(done.stderr.is_empty(), "resume failed: {}", done.stderr);
     let row = run_row(world, &run)?;
     ensure!(
         row["state"] == "PR_OPENED",
-        "resume with a fork and own request left the run {}",
+        "resume with fork requests and the own one left the run {}",
         row["state"]
     );
     let url = row["pr_url"].as_str().unwrap_or_default().to_owned();
     ensure!(
-        url == own_url && url != fork_url,
+        url == own_url,
         "resume took {url}, expected own request {own_url}"
     );
     require_list(world, mark, &run.branch)?;

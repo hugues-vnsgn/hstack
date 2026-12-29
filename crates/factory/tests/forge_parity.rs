@@ -549,9 +549,9 @@ fn encode_issue(issue: &GitHubIssue) -> Value {
     })
 }
 
-/// Differences 26 to 29 in `differences.md`: hStack asks for two fields more than
-/// 0.3.1, and looks at a pull request by its address. This turns a call that 0.3.1 made into the one
-/// that is right now.
+/// Differences 26 to 29 in `differences.md`: hStack asks for two fields more than 0.3.1 and for a
+/// longer list, and looks at a pull request by its address. This turns a call that 0.3.1 made into
+/// the one that is right now.
 fn call_of_now(call: &Value) -> Value {
     let mut call = call.clone();
     let Some(args) = call.get_mut("args").and_then(Value::as_array_mut) else {
@@ -571,6 +571,7 @@ fn call_of_now(call: &Value) -> Value {
                 json!(repo),
                 json!(head),
                 json!(state),
+                json!("--limit=1000"),
                 fields_now,
             ];
         }

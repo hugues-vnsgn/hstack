@@ -37,6 +37,8 @@ const TAIL: usize = 500;
 
 /// What hStack asks about a pull request.
 const PR_FIELDS: &str = "--json=number,url,state,headRefOid,baseRefName,isCrossRepository";
+/// Without it `gh` lists the 30 newest, and those of forks could hide the one of the run.
+const PR_LIMIT: &str = "--limit=1000";
 
 /// Finds the repository on GitHub that an `origin` names, with `https` or with `git@`.
 ///
@@ -373,7 +375,15 @@ impl<'a> Forge<'a> {
         let repo = self.repo.to_string();
         let repo_arg = format!("--repo={repo}");
         let head_arg = format!("--head={branch}");
-        let args = ["pr", "list", &repo_arg, &head_arg, "--state=all", PR_FIELDS];
+        let args = [
+            "pr",
+            "list",
+            &repo_arg,
+            &head_arg,
+            "--state=all",
+            PR_LIMIT,
+            PR_FIELDS,
+        ];
         let said = self.gh(&args, Mode::Read, None)?;
         let raw = parse_gh_json(&said.stdout, "gh pr list", token)?;
         let Value::Array(items) = raw else {

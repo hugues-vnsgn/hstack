@@ -204,6 +204,7 @@
           "--repo=acme/widgets",
           "--head=hstack/wi-1-<run-1:8>",
           "--state=all",
+          "--limit=1000",
           "--json=number,url,state,headRefOid,baseRefName,isCrossRepository"
         ],
         "config_folders": [false,false],
@@ -229,6 +230,267 @@
         "number": 77,
         "state": "OPEN",
         "url": "https://github.com/acme/widgets/pull/77"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 78,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/78"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 79,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/79"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 80,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/80"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 81,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/81"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 82,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/82"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 83,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/83"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 84,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/84"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 85,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/85"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 86,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/86"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 87,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/87"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 88,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/88"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 89,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/89"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 90,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/90"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 91,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/91"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 92,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/92"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 93,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/93"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 94,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/94"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 95,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/95"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 96,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/96"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 97,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/97"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 98,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/98"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 99,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/99"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 100,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/100"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 101,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/101"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 102,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/102"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 103,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/103"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 104,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/104"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 105,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/105"
+      },
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-2>",
+        "isCrossRepository": true,
+        "number": 106,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/106"
       }
     ]
   },
