@@ -30,8 +30,10 @@ impl fmt::Display for Planted {
 /// does not open.
 pub(super) fn refuse_planted(clone: &Path) -> Result<(), GitError> {
     let refused = |path: &Path, why: String| {
-        let path = path.strip_prefix(clone).unwrap_or(path);
-        let path = visible(&path.to_string_lossy());
+        let path = match path.strip_prefix(clone).unwrap_or(path) {
+            top if top.as_os_str().is_empty() => ".".to_owned(),
+            path => visible(&path.to_string_lossy()),
+        };
         Err(GitError::Planted(Planted { path, why }))
     };
     let mut left = vec![clone.to_owned()];

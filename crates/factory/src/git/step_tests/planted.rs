@@ -448,6 +448,11 @@ fn nothing_with_the_name_of_a_git_folder_stays_in_a_clone() {
     }
 
     clone.reset(&base).unwrap();
+    set_mode(&path, 0);
+    let refused = refused_path(&clone, &base, &scratch);
+    set_mode(&path, 0o755);
+    assert_eq!(refused, ".");
+
     for name in [
         ".github/x.yml",
         "src/.gitignore",

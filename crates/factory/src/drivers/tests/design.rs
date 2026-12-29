@@ -85,6 +85,28 @@ fn a_design_starts_as_a_review_does_but_with_the_limits_of_a_builder() {
 }
 
 #[test]
+fn agy_can_read_its_brief_and_the_form_of_its_answer() {
+    if !has_cage() {
+        return;
+    }
+    let rig = Rig::new();
+    for (role, answer, form) in [
+        ("verifier", pass(), "verdict.schema.json"),
+        ("designer", a_design(), "design.schema.json"),
+    ] {
+        let files = ["brief.md", form].map(|name| rig.at("attempt").join(name));
+        let files = files.map(|file| file.into_os_string().into_string().unwrap());
+        rig.reset();
+        rig.stage("run.stdout", &agy_result(&answer));
+        rig.stage("run.reads", &files.join("\n"));
+        let result = rig.task(role, DriverName::Agy, Vendor::Google).finish();
+        assert_eq!(rig.seen("run.looked"), "open open ", "{result}");
+        let args = rig.seen("run.args");
+        assert!(args.contains(&format!("\0--json-schema\0{}\0", files[1])));
+    }
+}
+
+#[test]
 fn only_a_whole_answer_of_a_worker_that_is_done_is_a_design() {
     if !has_cage() {
         return;

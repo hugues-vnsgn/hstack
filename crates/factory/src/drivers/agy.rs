@@ -1,6 +1,6 @@
-use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use std::{fs, io};
 
 use serde_json::{Value, json};
 
@@ -131,6 +131,13 @@ impl AgyDriver {
         attempt
             .env
             .insert("AGY_CLI_DISABLE_AUTO_UPDATE".to_owned(), on);
+        // Before the cage, because on Linux a cage shows only what is there when it is made.
+        if let Some(form) = &job.form {
+            write_atomic(
+                &form.path,
+                (json::dump_pretty(&form.schema) + "\n").as_bytes(),
+            )?;
+        }
         let sight = Sight {
             cwd: job.cwd,
             cwd_access: Access::ReadWrite,
@@ -140,9 +147,16 @@ impl AgyDriver {
             },
             read_dirs: &[],
         };
+        // The evidence shows a form only if `agy` was asked for an answer.
+        let not_asked = |reason| {
+            if let Some(form) = &job.form {
+                let _ = fs::remove_file(&form.path);
+            }
+            Ok(Err(reason))
+        };
         let tool = match attempt.or_reason(attempt.confine(Login::OwnHome, sight))? {
             Ok(tool) => tool,
-            Err(reason) => return Ok(Err(NoOutput::Failed(reason))),
+            Err(reason) => return not_asked(NoOutput::Failed(reason)),
         };
         let quota = ask_quota(
             job.model_id,
@@ -155,13 +169,7 @@ impl AgyDriver {
         attempt.write("quota.json", &(json::dump(&quota.as_json()) + "\n"))?;
         if let AgyQuota::Exhausted(limits) = quota {
             let reason = format!("agy quota exhausted: {limits}");
-            return Ok(Err(NoOutput::NoQuota(reason)));
-        }
-        if let Some(form) = &job.form {
-            write_atomic(
-                &form.path,
-                (json::dump_pretty(&form.schema) + "\n").as_bytes(),
-            )?;
+            return not_asked(NoOutput::NoQuota(reason));
         }
         let mut args = ["-p", job.brief, "--model", job.model_id]
             .map(str::to_owned)
@@ -354,7 +362,7 @@ impl LoginCopy {
     fn make(attempt: &mut Attempt<'_>) -> Result<Self, DriverError> {
         let login = Path::new(LOGIN);
         let owner = Path::new(&attempt.env["HOME"]).join(login);
-        let copied = std::fs::read(&owner).map_err(|source| {
+        let copied = fs::read(&owner).map_err(|source| {
             let reason = FsError::new(&owner, source).reason();
             let owner = owner.display();
             DriverError::Refused(format!("agy login token unreadable ({reason}) at {owner}"))
@@ -383,7 +391,7 @@ impl LoginCopy {
             return;
         };
         let is_login = matches!(json::parse(&renewed), Ok(Value::Object(_)));
-        let is_unchanged = || std::fs::read(&self.owner).is_ok_and(|now| now == self.copied);
+        let is_unchanged = || fs::read(&self.owner).is_ok_and(|now| now == self.copied);
         if renewed != self.copied && is_login && is_unchanged() {
             let _ = write_atomic(&self.owner, &renewed);
         }

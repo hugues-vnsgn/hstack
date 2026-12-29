@@ -389,6 +389,49 @@ fn has_a_folder_open() {
     }
 }
 
+/// A cage that has ended, as far as anybody can see, with a listener that this test plays.
+fn ended_cage(place: &Place, script: &str, words: Receiver<Word>) -> Caged {
+    let command = Command::new("/usr/bin/sh", &place.env, LIMIT).args(["-c", script]);
+    let mut caged = Caged {
+        bwrap: unix::start_session(&[], &command, |_| ()).unwrap(),
+        alive: None,
+        words,
+        stdout: None,
+        stderr: None,
+        has_started: false,
+        ended: None,
+    };
+    caged.wait(LIMIT / 60).unwrap();
+    caged.stop_all();
+    caged
+}
+
+/// The thread that listens can be slow on a busy computer.
+#[test]
+fn a_program_whose_start_is_heard_late_has_started() {
+    let place = Place::new();
+    let (say, words) = mpsc::channel();
+    let mut caged = ended_cage(&place, "exit 0", words);
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(300));
+        say.send(Word::Started).unwrap();
+        thread::sleep(LIMIT);
+    });
+    assert!(caged.why_not_started().is_none());
+}
+
+/// Another program can hold the other ends of both pipes, for a reason that nobody thought of.
+#[test]
+fn a_cage_whose_pipes_never_end_holds_up_nothing() {
+    let place = Place::new();
+    let (_say, words) = mpsc::channel();
+    let mut caged = ended_cage(&place, "echo said >&2; setsid sleep 20 &", words);
+    let started = Instant::now();
+    let refused = caged.why_not_started().unwrap().to_string();
+    assert!(refused.starts_with("the cage did not start"), "{refused}");
+    assert!(started.elapsed() < Duration::from_secs(5));
+}
+
 #[test]
 fn an_open_folder_and_a_variable_of_hstack_do_not_reach_the_cage() {
     let hstack = another_hstack(module_path!(), "has_a_folder_open");

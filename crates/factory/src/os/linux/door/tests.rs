@@ -1,10 +1,14 @@
+use std::fs::{self, Permissions};
 use std::io::Read;
+use std::os::unix::fs::PermissionsExt;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rustix::process::{Resource, getrlimit, setrlimit};
 use tempfile::TempDir;
 
 use super::*;
+#[cfg(target_os = "linux")]
+use crate::os::testing::soon;
 
 const QUICK: Duration = Duration::from_millis(300);
 /// Longer than anything here may take.
@@ -43,7 +47,7 @@ impl Rig {
                 log.lock().unwrap().push(address);
                 match address.to_string().as_str() {
                     // Nothing listens on port 1.
-                    "203.0.113.99" => SocketAddr::new(there.ip(), 1),
+                    "203.0.113.99" | "2001:db8::99" => SocketAddr::new(there.ip(), 1),
                     _ => there,
                 }
             }),
@@ -274,6 +278,22 @@ fn the_door_never_opens_to_this_computer() {
         ("localhost", "loopback"),
         ("[::1]", "loopback"),
         ("[64:ff9b::7f00:1]", "loopback"),
+        // NAT64 of a local network, in each place where RFC 6052 lets the IPv4 address stand.
+        ("[64:ff9b:1::]", "no address"),
+        ("[64:ff9b:1::127.0.0.1]", "loopback"),
+        ("[64:ff9b:1:fffe::a9fe:a9fe]", "link-local"),
+        ("[64:ff9b:1:a9fe:a9:fe00::]", "link-local"),
+        ("[64:ff9b:1:a9:fe:a9fe::]", "link-local"),
+        ("[64:ff9b:1:0:a9:fea9:fe00:0]", "link-local"),
+        // SIIT, 6to4, both addresses of Teredo, and ISATAP.
+        ("[::ffff:0:127.0.0.1]", "loopback"),
+        ("[2002:7f00:1::]", "loopback"),
+        ("[2002:a9fe:a9fe::1]", "link-local"),
+        ("[2001:0:a9fe:a9fe::3cff:8ef8]", "link-local"),
+        ("[2001:0:cb00:7107::80ff:fffe]", "loopback"),
+        ("[2001:db8::5efe:127.0.0.1]", "loopback"),
+        ("[2001:db8::200:5efe:169.254.169.254]", "link-local"),
+        ("[2002:cb00:7107::5efe:127.0.0.1]", "loopback"),
         ("0.0.0.0", "no address"),
         ("[::]", "no address"),
         ("169.254.169.254", "link-local"),
@@ -310,10 +330,24 @@ fn the_door_never_opens_to_this_computer() {
         "192.168.77.8",
         "[64:ff9b::cb00:7107]",
         "[fd00::8]",
+        "[64:ff9b:1::cb00:7107]",
+        "[64:ff9b:1:cb00:71:700::]",
+        "[2002:cb00:7107::1]",
+        "[2001:db8::5efe:cb00:7107]",
     ] {
         assert_eq!(rig.ask_for(&format!("{host}:443")), 200, "{host}");
     }
-    let open = [FAR, FAR_6, "192.168.77.8", "64:ff9b::cb00:7107", "fd00::8"];
+    let open = [
+        FAR,
+        FAR_6,
+        "192.168.77.8",
+        "64:ff9b::cb00:7107",
+        "fd00::8",
+        "64:ff9b:1::cb00:7107",
+        "64:ff9b:1:cb00:71:700::",
+        "2002:cb00:7107::1",
+        "2001:db8::5efe:cb00:7107",
+    ];
     assert_eq!(rig.reached(), open);
 }
 
@@ -349,6 +383,25 @@ fn the_door_connects_only_to_an_address_that_it_checked() {
     let log = rig.log();
     assert_eq!(log[2], "silent.test refused: no address answers");
     assert_eq!(log[7], "unknown.test refused: no address found");
+}
+
+#[test]
+fn a_name_with_many_addresses_costs_only_a_few_tries_in_each_family() {
+    let rig = Rig::with(echo_at_the_end, LIMITS, |host| {
+        let (mut found, last) = match host {
+            "many.test" => (vec!["203.0.113.99"; 40], None),
+            // A computer that has no way to the other ones by IPv6 still finds the one by IPv4.
+            _ => (vec!["2001:db8::99"; 40], Some(FAR)),
+        };
+        found.extend(last);
+        Ok(addresses(&found))
+    });
+    assert_eq!(rig.ask_for("many.test:443"), 502);
+    let tries = rig.reached().len();
+    assert!((2..=5).contains(&tries), "{tries}");
+    assert_eq!(rig.ask_for("ipv6-first.test:443"), 200);
+    assert_eq!(rig.reached().len(), tries * 2 + 1);
+    assert_eq!(rig.reached().last().unwrap(), FAR);
 }
 
 #[test]
@@ -412,12 +465,16 @@ fn a_request_without_an_end_is_refused() {
     assert_eq!(rig.log(), lines);
 }
 
-#[test]
-fn two_hundred_connections_work_at_once() {
-    // All ends of all connections are in this program, 6 files for each.
+/// All ends of all connections of a test are in this program, up to 6 files for each.
+fn allow_many_files() {
     let mut files = getrlimit(Resource::Nofile);
     files.current = files.maximum.map(|most| most.min(4096)).or(Some(4096));
     setrlimit(Resource::Nofile, files).unwrap();
+}
+
+#[test]
+fn two_hundred_connections_work_at_once() {
+    allow_many_files();
     let rig = Rig::new(echo_at_the_end);
     let inside = inside(&rig);
     let mut clients: Vec<TcpStream> = (0..200)
@@ -532,16 +589,21 @@ fn a_computer_that_does_not_answer_is_given_up() {
     let _queue: Vec<_> = (0..8)
         .map(|_| TcpStream::connect_timeout(&there, QUICK / 10))
         .collect();
+    let tried = Arc::new(AtomicUsize::new(0));
     let open = |opening| {
         let folder = tempfile::tempdir().unwrap();
+        let tried = Arc::clone(&tried);
         let world = World {
             look_up: Box::new(|host| {
                 if host == "slow.test" {
                     thread::sleep(QUICK * 3);
                 }
-                Ok(addresses(&[FAR]))
+                Ok(addresses(&[FAR; 3]))
             }),
-            route: Box::new(move |_| there),
+            route: Box::new(move |_| {
+                tried.fetch_add(1, Ordering::Relaxed);
+                there
+            }),
         };
         let limits = Limits { opening, ..LIMITS };
         let door = Door::open_to(folder.path(), world, limits).unwrap();
@@ -557,6 +619,8 @@ fn a_computer_that_does_not_answer_is_given_up() {
             .unwrap();
         assert_eq!(status(&mut client), 502, "{host}");
         assert!((QUICK..QUICK * 2).contains(&started.elapsed()), "{host}");
+        // Once the time is up, no other address gets its turn.
+        assert_eq!(tried.load(Ordering::Relaxed), 1, "{host}");
     }
     let log = fs::read_to_string(folder.path().join("door.log")).unwrap();
     assert!(
@@ -577,6 +641,7 @@ fn a_computer_that_does_not_answer_is_given_up() {
     let started = Instant::now();
     drop(door);
     assert!(started.elapsed() < Duration::from_secs(1));
+    assert_eq!(tried.load(Ordering::Relaxed), 2);
 }
 
 #[test]
@@ -643,14 +708,147 @@ fn a_full_log_shuts_the_door() {
     assert!(fs::metadata(&path).unwrap().len() <= 400);
 }
 
+/// Many ask at once, so the last ones come while the log fills.
+#[test]
+fn a_door_with_a_full_log_looks_nothing_up_and_connects_nowhere() {
+    let limits = Limits {
+        log: 3000,
+        ..LIMITS
+    };
+    let asked = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&asked);
+    let rig = Rig::with(echo_at_the_end, limits, move |_| {
+        count.fetch_add(1, Ordering::Relaxed);
+        Ok(addresses(&[FAR]))
+    });
+    thread::scope(|scope| {
+        for _ in 0..100 {
+            scope.spawn(|| rig.ask_for("near.test:443"));
+        }
+    });
+    let log = rig.log();
+    let open = log.iter().filter(|line| *line == "near.test open").count();
+    assert!((10..100).contains(&open), "{open}");
+    assert_eq!(log.len(), open + 1);
+    assert!(log.contains(&format!("- refused: {FULL}")));
+    assert_eq!(asked.load(Ordering::Relaxed), open);
+    assert_eq!(rig.reached().len(), open);
+}
+
+/// A worker can fill the disk. Then the limit of the log is far away, and still nothing opens.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_log_that_takes_no_line_shuts_the_door_too() {
+    let file = File::options().append(true).open("/dev/full").unwrap();
+    let log = Log(Mutex::new(Paper {
+        file,
+        left: Some(LIMITS.log),
+    }));
+    let calls = AtomicUsize::new(0);
+    let reach = || Ok(calls.fetch_add(1, Ordering::Relaxed));
+    for _ in 0..3 {
+        assert!(log.note(None, reach).is_err());
+    }
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+}
+
 #[test]
 fn a_killed_door_leaves_nothing_in_the_way() {
     let folder = tempfile::tempdir().unwrap();
-    drop(UnixListener::bind(folder.path().join("door.sock")).unwrap());
+    // As a killed hStack does it, this says no word to its door.
+    let killed = std::mem::ManuallyDrop::new(Door::open(folder.path()).unwrap());
     let door = Door::open(folder.path()).unwrap();
-    let mode = fs::metadata(door.socket()).unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o600);
+    assert_eq!(door.socket(), killed.socket());
     UnixStream::connect(door.socket()).unwrap();
+}
+
+#[test]
+fn nobody_else_reaches_the_socket_or_reads_the_log() {
+    let folder = tempfile::tempdir().unwrap();
+    let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    fs::set_permissions(folder.path(), Permissions::from_mode(0o755)).unwrap();
+    let door = Door::open(folder.path()).unwrap();
+    let own = door.socket().parent().unwrap().to_owned();
+    assert_eq!(own.parent(), Some(folder.path()));
+    assert_eq!(mode(&own), 0o700);
+    assert_eq!(mode(&folder.path().join("door.log")), 0o600);
+    drop(door);
+    assert!(!own.exists());
+}
+
+#[test]
+fn the_log_is_never_opened_through_a_link() {
+    let folder = tempfile::tempdir().unwrap();
+    let (elsewhere, log) = (folder.path().join("a"), folder.path().join("door.log"));
+    std::os::unix::fs::symlink(&elsewhere, &log).unwrap();
+    assert!(Door::open(folder.path()).is_err());
+    assert!(!elsewhere.exists());
+    fs::write(&elsewhere, "text").unwrap();
+    assert!(Door::open(folder.path()).is_err());
+    assert_eq!(fs::read(&elsewhere).unwrap(), b"text");
+}
+
+/// The worker keeps its end open after the answer. Before, each of these took a place for half an
+/// hour.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_connection_whose_other_side_is_gone_ends_and_leaves_its_place() {
+    allow_many_files();
+    let rig = Rig::new(echo_at_the_end);
+    let inside = inside(&rig);
+    let refused = || {
+        let mut client = TcpStream::connect(inside).unwrap();
+        client.set_read_timeout(Some(PATIENCE)).unwrap();
+        let request = connect_to("far.test:80");
+        client.write_all(request.as_bytes()).unwrap();
+        assert_eq!(status(&mut client), 403);
+        client
+    };
+    let kept: Vec<TcpStream> = (0..LIMITS.connections).map(|_| refused()).collect();
+    let next = refused();
+    drop((kept, next));
+
+    // Here the worker goes, and the other computer says nothing more.
+    let limits = Limits {
+        connections: 1,
+        ..LIMITS
+    };
+    let silent = |_server: TcpStream| thread::sleep(PATIENCE * 2);
+    let rig = Rig::with(silent, limits, look_up);
+    for _ in 0..2 {
+        assert_eq!(rig.ask_for("far.test:443"), 200);
+    }
+}
+
+/// What the server below was told after it had said its last word.
+static HEARD: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+
+#[test]
+fn a_side_that_only_stops_to_talk_still_hears_the_rest() {
+    let rig = Rig::new(|mut server| {
+        server.write_all(b"bye").unwrap();
+        server.shutdown(std::net::Shutdown::Write).unwrap();
+        let mut heard = Vec::new();
+        server.read_to_end(&mut heard).unwrap();
+        *HEARD.lock().unwrap() = heard;
+    });
+    let mut client = TcpStream::connect(inside(&rig)).unwrap();
+    client
+        .write_all(connect_to("far.test:443").as_bytes())
+        .unwrap();
+    assert_eq!(status(&mut client), 200);
+    assert_eq!(end_of(&mut client), b"bye");
+    let sent = numbers(200_000);
+    for part in sent.chunks(100_000) {
+        client.write_all(part).unwrap();
+        thread::sleep(Duration::from_millis(10));
+    }
+    drop(client);
+    let started = Instant::now();
+    while HEARD.lock().unwrap().is_empty() && started.elapsed() < PATIENCE {
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert!(*HEARD.lock().unwrap() == sent, "a part did not arrive");
 }
 
 #[cfg(target_os = "linux")]
@@ -660,10 +858,10 @@ fn the_door_opens_in_a_folder_with_a_long_name() {
     let long = folder.path().join("a".repeat(120));
     fs::create_dir(&long).unwrap();
     let door = Door::open(&long).unwrap();
-    assert_eq!(door.socket(), long.join("door.sock"));
+    let below = door.socket().strip_prefix(&long).unwrap();
     let short = folder.path().join("s");
     std::os::unix::fs::symlink(&long, &short).unwrap();
-    UnixStream::connect(short.join("door.sock")).unwrap();
+    UnixStream::connect(short.join(below)).unwrap();
 }
 
 /// How many threads of a door and how many open files this program has.
@@ -722,8 +920,9 @@ fn count_threads_and_files() {
             client
         })
         .collect();
+    // The thread that looked a name up leaves a moment after its answer.
+    assert!(soon(|| in_use().0 == 101), "{:?}", in_use());
     let during = in_use();
-    assert_eq!(during.0, 101);
     assert!(during.1 >= before.1 + 300, "{during:?}");
     assert_eq!(inheritable(), inherited);
     let started = Instant::now();

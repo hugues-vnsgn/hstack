@@ -164,10 +164,14 @@ def is_static(content: bytes, target: str) -> bool:
     # 64 bits, and the lowest byte of a number first.
     if len(content) < 64 or not content.startswith(b"\x7fELF\x02\x01"):
         return False
-    machine: int = struct.unpack_from("<H", content, 18)[0]
+    kind, machine = struct.unpack_from("<HH", content, 16)
     table: int = struct.unpack_from("<Q", content, 32)[0]
     size, count = struct.unpack_from("<HH", content, 54)
-    if machine != ELF_MACHINES[target] or not count or table + size * count > len(content):
+    # A program at a fixed address, and one that can be loaded anywhere.
+    if kind not in (2, 3) or machine != ELF_MACHINES[target]:
+        return False
+    whole_entry = 56
+    if size < whole_entry or not count or table + size * count > len(content):
         return False
     kinds = [struct.unpack_from("<I", content, table + size * at)[0] for at in range(count)]
     names_a_loader = 3
@@ -200,14 +204,19 @@ def ask_github(path: str) -> Any:
 
 def linux_run(commit: str) -> int:
     """The number of the finished run that built the Linux files from this commit on main."""
-    question = f"workflows/{LINUX_WORKFLOW}/runs?branch=main&event=push&head_sha={commit}"
+    asked = f"branch=main&event=push&head_sha={commit}&per_page=100"
+    question = f"workflows/{LINUX_WORKFLOW}/runs?{asked}"
     # Look again at each answer, because a run of a pull request holds a program of its author.
-    wanted = {"event": "push", "head_branch": "main", "head_sha": commit}
+    path = f".github/workflows/{LINUX_WORKFLOW}"
+    wanted = {"event": "push", "head_branch": "main", "head_sha": commit, "path": path}
     runs = [
         found
         for found in ask_github(question)["workflow_runs"]
         if {name: found[name] for name in wanted} == wanted
-        and (found["head_repository"] or {}).get("full_name") == REPO
+        and all(
+            (found[name] or {}).get("full_name") == REPO
+            for name in ("repository", "head_repository")
+        )
     ]
     if not runs:
         raise Stop(f"GitHub has no run of {LINUX_WORKFLOW} for {commit} on main.")

@@ -45,7 +45,8 @@ pub struct WorkerCage {
     /// the worker from starting a file that it can read or made itself. That one is in the same
     /// cage.
     pub programs: Vec<PathBuf>,
-    /// Files elsewhere that it may read.
+    /// Files elsewhere that it may read. They must exist before [`Cage::ready`], because on Linux it
+    /// refuses one that does not.
     pub read_files: Vec<PathBuf>,
     /// Folders elsewhere that it may read, with everything in them.
     pub read_dirs: Vec<PathBuf>,
@@ -196,6 +197,12 @@ fn make_home_link(home: &Path, link: &HomeLink) -> Result<(), CageError> {
         }
     }
     Ok(())
+}
+
+/// Deletes what the cage of a killed hStack left in the folder of its rules file, but keeps the
+/// evidence. On macOS there is nothing.
+pub fn clear_leftover(folder: &Path) {
+    CurrentCages::clear_leftover(folder);
 }
 
 /// Does the work of an hStack that a cage started inside itself, and never returns, if this is one.

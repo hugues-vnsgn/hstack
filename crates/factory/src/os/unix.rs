@@ -289,6 +289,9 @@ impl System for Unix {
     const NULL_DEVICE: &'static str = "/dev/null";
     const PATH_SEPARATOR: char = ':';
     const SHARED_TEMPORARY: &'static [&'static str] = &["/tmp", "/var/tmp", "/usr/tmp"];
+    /// Linux takes the time of a change from a clock that stands still for up to 10 ms.
+    #[cfg(target_os = "linux")]
+    const CHANGE_STEP: Duration = Duration::from_millis(20);
 
     fn tool_folders(tools: SystemTools) -> &'static [&'static str] {
         match tools {

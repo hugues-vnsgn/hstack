@@ -324,12 +324,17 @@ fn check_profile(
     user_temporary: impl Fn() -> Result<PathBuf, CageError>,
 ) -> Result<String, CageError> {
     let folders = [&cage.checkout, &cage.tmp].map(|path| resolve(path));
-    let read_dirs: Vec<PathBuf> = cage.read_dirs.iter().map(|path| resolve(path)).collect();
     let home = resolve(&cage.hidden_home);
+    // What lies outside the home folder needs no rule, because the command reads all of that.
+    let (read_dirs, outside): (Vec<PathBuf>, Vec<PathBuf>) = cage
+        .read_dirs
+        .iter()
+        .map(|path| resolve(path))
+        .partition(|path| path.starts_with(&home));
     for path in folders.iter().chain(&read_dirs).chain([&home]) {
         check_path(path)?;
     }
-    refuse_home_inside(&home, folders.iter().chain(&read_dirs))?;
+    refuse_home_inside(&home, folders.iter().chain(&read_dirs).chain(&outside))?;
     let in_home = |path: &&Path| path.starts_with(&home);
     let mut above_folders: Vec<&Path> = Vec::new();
     let visible = folders.iter().chain(&read_dirs);
