@@ -4,11 +4,68 @@ use serde::Serialize;
 
 use crate::types::{
     AttemptRole, AttemptStatus, CommitId, DriverName, EffortLevel, EndStatus, EventKind, GateName,
-    PendingAction, ReviewKind, RunId, RunState, Slug, Timestamp, Vendor, Verdict,
+    PendingAction, Playbook, ReviewKind, RunId, RunState, Slug, Step, Timestamp, Vendor, Verdict,
 };
 
 /// The most characters that `last_activity` may have.
 pub const ACTIVITY_LIMIT: usize = 200;
+
+/// How far a run is in its playbook. Each value is one that the ledger can hold.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Progress {
+    /// In the first step, which hStack has not accepted yet.
+    First(Playbook),
+    BuildFeature,
+    BuildBugFix {
+        /// The commit with the test that shows the bug.
+        step_sha: CommitId,
+    },
+    BuildRefactoring {
+        /// The commit with the tests that hold before and after the change.
+        step_sha: CommitId,
+    },
+}
+
+impl Progress {
+    /// The value for these three words of the ledger, or `None` if they do not go together.
+    pub fn new(playbook: Playbook, step: Step, step_sha: Option<CommitId>) -> Option<Self> {
+        match (playbook, step, step_sha) {
+            (playbook, step, None) if step == playbook.first_step() => Some(Self::First(playbook)),
+            (Playbook::Feature, Step::Build, None) => Some(Self::BuildFeature),
+            (Playbook::BugFix, Step::Build, Some(step_sha)) => Some(Self::BuildBugFix { step_sha }),
+            (Playbook::Refactoring, Step::Build, Some(step_sha)) => {
+                Some(Self::BuildRefactoring { step_sha })
+            }
+            _ => None,
+        }
+    }
+
+    pub fn playbook(&self) -> Playbook {
+        match self {
+            Self::First(playbook) => *playbook,
+            Self::BuildFeature => Playbook::Feature,
+            Self::BuildBugFix { .. } => Playbook::BugFix,
+            Self::BuildRefactoring { .. } => Playbook::Refactoring,
+        }
+    }
+
+    pub fn step(&self) -> Step {
+        match self {
+            Self::First(playbook) => playbook.first_step(),
+            Self::BuildFeature | Self::BuildBugFix { .. } | Self::BuildRefactoring { .. } => {
+                Step::Build
+            }
+        }
+    }
+
+    /// The accepted commit of the step before the build. A feature has none.
+    pub fn step_sha(&self) -> Option<&CommitId> {
+        match self {
+            Self::First(_) | Self::BuildFeature => None,
+            Self::BuildBugFix { step_sha } | Self::BuildRefactoring { step_sha } => Some(step_sha),
+        }
+    }
+}
 
 /// One work item on its way to a pull request. A row of `runs`, in the order of its columns.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -157,6 +214,37 @@ mod tests {
             detail: detail.as_object().unwrap().clone(),
             created_at: "2026-12-18T10:00:00.000000+00:00".parse().unwrap(),
         }
+    }
+
+    #[test]
+    fn a_run_has_a_commit_of_its_first_step_only_while_it_builds_on_it() {
+        let sha: CommitId = "b".repeat(40).parse().unwrap();
+        let mut possible = Vec::new();
+        for playbook in Playbook::ALL {
+            for step in Step::ALL {
+                for step_sha in [None, Some(&sha)] {
+                    let Some(made) = Progress::new(*playbook, *step, step_sha.cloned()) else {
+                        continue;
+                    };
+                    assert_eq!(
+                        (made.playbook(), made.step(), made.step_sha()),
+                        (*playbook, *step, step_sha)
+                    );
+                    possible.push((playbook.as_str(), step.as_str(), step_sha.is_some()));
+                }
+            }
+        }
+        assert_eq!(
+            possible,
+            [
+                ("feature", "design", false),
+                ("feature", "build", false),
+                ("bug-fix", "test", false),
+                ("bug-fix", "build", true),
+                ("refactoring", "test", false),
+                ("refactoring", "build", true),
+            ]
+        );
     }
 
     #[test]
