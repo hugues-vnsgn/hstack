@@ -106,6 +106,8 @@ fn refused(error: &ProcessError) -> String {
     let Some(NoCage { said }) = no_cage.and_then(|cause| cause.downcast_ref()) else {
         return error.to_string();
     };
+    // Debian's `bwrap` adds a page that names other ways, also one that opens the whole computer.
+    let said = said.split(". See <").next().unwrap_or(said);
     // What the kernel and AppArmor answer to a program that may not have users of its own.
     let is_forbidden = ["uid map", "RTM_NEWADDR", "No permissions to create"];
     let advice = if is_forbidden.iter().any(|text| said.contains(text)) {
@@ -150,8 +152,12 @@ mod tests {
         for said in [
             "bwrap: setting up uid map: Permission denied",
             "bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted",
+            "bwrap: No permissions to create new namespace",
         ] {
-            let answer = answer(said);
+            let answer = answer(&format!(
+                "{said}. See <file:///usr/share/doc/bubblewrap/R.gz>."
+            ));
+            assert!(!answer.contains("See <"), "{answer}");
             let begin = format!("{BWRAP} cannot make a private view here: {said}. On Ubuntu 24.04");
             assert!(answer.starts_with(&begin), "{answer}");
             assert!(answer.contains("bwrap-userns-restrict"));

@@ -377,7 +377,12 @@ fn the_record_of_a_caged_program_names_the_process_that_leads_the_group() {
             );
         }
         assert!(seen.groups.iter().all(|group| group[0] == "bwrap"));
-        assert_eq!(seen.groups.last().unwrap(), &["bwrap", "hstack"]);
+        // The program has a session of its own.
+        assert!(
+            seen.groups
+                .iter()
+                .any(|group| group == &["bwrap", "hstack"])
+        );
         assert!(!record.exists());
     }
 }
@@ -448,11 +453,12 @@ fn a_caged_program_ends_with_a_killed_hstack() {
         hstack.kill().unwrap();
         assert_eq!(hstack.wait().unwrap().signal(), Some(9));
         assert!(soon(|| count(&mark) == 0), "{cage}");
-        // Nothing is left to stop, and the record goes.
-        assert!(matches!(
-            stop_leftover(&record, NameCheck::MustMatch),
-            Leftover::Ended
-        ));
+        // The next hStack finds nothing to stop, or `bwrap` in its last moment.
+        let left = stop_leftover(&record, NameCheck::MustMatch);
+        assert!(
+            matches!(left, Leftover::Ended | Leftover::Stopped),
+            "{left:?}"
+        );
         assert!(!record.exists());
     }
 }
