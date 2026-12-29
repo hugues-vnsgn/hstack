@@ -1,0 +1,14 @@
+no cage: median 0.2 ms, 0.2 to 0.2
+check: median 2.3 ms, 1.8 to 3.4
+worker: median 3.9 ms, 3.4 to 17.6
+check, started as 75408:
+  75408 Ss     75408       00:00 bwrap
+  75408 S      75409       00:00 bwrap
+  75408 S      75410       00:00 sleep
+worker, started as 75412:
+  75412 Ss     75412       00:00 bwrap
+  75412 S      75413       00:00 bwrap
+  75412 S      75414       00:00 sleep
+--die-with-parent: {'program runs on': 59} of 1000 starts, killed after 0.1 to 12.9 ms
+and a death signal set before exec: {'program runs on': 81} of 1000 starts, killed after 0.0 to 18.7 ms
+and process 1 that watches a pipe: {'only a stuck bwrap': 2} of 1000 starts, killed after 1.3 to 29.6 ms

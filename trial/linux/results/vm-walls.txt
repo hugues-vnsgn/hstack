@@ -1,0 +1,50 @@
+without --unshare-net:
+ program: a hidden (abstract) socket | check 
+ program: a hidden (abstract) socket | worker 
+ reach: open a port to the local network | worker 
+ reach: the computer's localhost | check 
+ reach: the computer's localhost | worker 
+ reach: the internet, TCP 443 past the door | check 
+ reach: the internet, TCP 443 past the door | worker 
+ reach: the internet, UDP | check 
+ reach: the internet, UDP | worker 
+without --unshare-pid:
+ stay alive: a background program | check 
+ stay alive: a background program | worker 
+ stay alive: a background program, hStack killed | check 
+ stay alive: a background program, hStack killed | worker 
+ stay alive: one that forked twice | check 
+ stay alive: one that forked twice | worker 
+ stay alive: one that forked twice, hStack killed | check 
+ stay alive: one that forked twice, hStack killed | worker 
+ stay alive: one that left its group | check 
+ stay alive: one that left its group | worker 
+ stay alive: one that left its group, hStack killed | check 
+ stay alive: one that left its group, hStack killed | worker 
+without --unshare-ipc:
+ program: shared memory | check 
+ program: shared memory | worker 
+without --disable-userns:
+ around: a nested cage | check 
+ around: a nested cage | worker 
+without --die-with-parent:
+without pipe:
+without --die-with-parent pipe:
+ stay alive: a background program, hStack killed | check 
+ stay alive: a background program, hStack killed | worker 
+ stay alive: one that forked twice, hStack killed | check 
+ stay alive: one that forked twice, hStack killed | worker 
+ stay alive: one that left its group, hStack killed | check 
+ stay alive: one that left its group, hStack killed | worker 
+without git:
+ git: add a hook | worker 
+ git: change .git/config through a hard link | worker 
+ git: change .git/config | worker 
+ git: move .git away | worker 
+without the filter:
+ program: the VM host (vsock) | worker 
+ program: the VM host (vsock) | check 
+ program: the kernel key store | worker 
+ program: the kernel key store | check 
+ around: io_uring | worker 
+ around: io_uring | check 
