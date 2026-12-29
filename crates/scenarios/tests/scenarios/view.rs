@@ -40,7 +40,7 @@ fn status_and_mcp(world: &mut World) -> Result<()> {
     world.claude(serde_json::json!({}))?;
     world.agy(serde_json::json!({}))?;
     let feature = world
-        .run_spec_to(&playbook_spec("feature"), "VERIFIED")
+        .run_spec_to(&feature_design_spec(), "VERIFIED")
         .context("the feature run did not reach VERIFIED")?;
 
     let text = status_text(world, &feature)?;

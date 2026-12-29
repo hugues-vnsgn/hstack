@@ -418,6 +418,14 @@ sandbox_allow = {sandbox_allow}
                 id = run.run_id
             )
         };
+        let designed = self
+            .events(run)
+            .iter()
+            .any(|event| event.gate() == Some(GateName::Design))
+            || self
+                .all_attempts(run)
+                .iter()
+                .any(|attempt| attempt.step == Some(Step::Design));
         let changes = [first("events", events), first("attempts", attempts)].concat();
         let db = rusqlite::Connection::open(self.ledger().path()).unwrap();
         db.execute_batch(&changes).unwrap();

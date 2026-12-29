@@ -67,8 +67,7 @@ fn working_run(world: &mut World) -> Result<()> {
     loop {
         let shown = world.start(&["status", &run.id, "--json"])?.finish()?;
         let shown: Value = serde_json::from_str(&shown.stdout)?;
-        // The builder comes after the worker of the design.
-        if shown["attempts"][1]["last_activity"].is_string() {
+        if shown["attempts"][0]["last_activity"].is_string() {
             break;
         }
         let waited = begun.elapsed();

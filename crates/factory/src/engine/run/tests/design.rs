@@ -51,6 +51,68 @@ impl Rig {
 }
 
 #[test]
+fn a_feature_without_design_builds_without_a_design_worker() {
+    let Some(rig) = Rig::new() else { return };
+    let item = Item {
+        design: false,
+        ..Item::default()
+    };
+    let (builder, verifier) = (good(), Verifier::passes());
+    let run = rig.try_run(&item, &builder, &verifier).unwrap();
+    assert_eq!(run.state, Verified, "{:?}", run.block_reason);
+    assert_eq!(run.progress, Some(Progress::BuildFeature));
+    assert_eq!(
+        rig.path(&run),
+        [
+            Intake,
+            BaselineChecking,
+            Executing,
+            DiffGate,
+            Tier1Checking,
+            Tier3Reviewing,
+            Verified
+        ]
+    );
+    assert_eq!(rig.all_folders(&run), ["builder-1", "verifier-1"]);
+    assert!(builder.design_briefs().is_empty());
+    assert!(rig.details(&run, GateName::Design).is_empty());
+    assert!(
+        !builder.briefs()[0].contains("## Design"),
+        "{}",
+        builder.briefs()[0]
+    );
+}
+
+#[test]
+fn resume_after_a_kill_without_design_starts_no_design_worker() {
+    let Some(rig) = Rig::new() else { return };
+    let item = Item {
+        design: false,
+        ..Item::default()
+    };
+    let done = rig.try_run(&item, &good(), &Verifier::passes()).unwrap();
+    let events = rig.events(&done);
+    let executing = events
+        .iter()
+        .position(|event| event.to_state == Some(Executing))
+        .expect("the run entered the build");
+    rig.cut(&done, executing + 1, 0);
+    let builder = good();
+    let run = rig
+        .resume(&done.run_id, &builder, &Verifier::passes())
+        .unwrap();
+    assert_eq!(run.state, Verified, "{:?}", run.block_reason);
+    assert!(builder.design_briefs().is_empty());
+    assert!(rig.details(&run, GateName::Design).is_empty());
+    assert_eq!(rig.all_folders(&run), ["builder-1", "verifier-1"]);
+    assert!(
+        !builder.briefs()[0].contains("## Design"),
+        "{}",
+        builder.briefs()[0]
+    );
+}
+
+#[test]
 fn a_feature_starts_with_a_design_from_which_the_builder_works() {
     let Some(rig) = Rig::new() else { return };
     rig.push_upstream(("src/lib.rs", "\n"));

@@ -114,9 +114,11 @@ The optional top-level `skills` list names the language skills to use instead of
 
 `test_paths` in `[verification]` is an optional list of path patterns in the form of `protected_paths`, naming the test files that the step `test` of a [bug fix or a refactoring](#playbooks) may add. Upper and lower case count. Without it, the list is `**/tests/**`, `**/test/**`, `**/__tests__/**`, `**/spec/**`, `**/*.test.*`, `**/*_test.*`, `**/*.spec.*`, `**/test_*.*`, `**/*Test.*` and `**/*Tests.*`; an empty list is refused. Example: `test_paths = ["**/tests/**", "src/**/*_test.rs"]`.
 
-Write a work item spec Markdown file with YAML frontmatter. Required keys are `id`, `repo`, and `title`. Optional keys are `base_branch`, `playbook`, `allowed_protected_paths`, `allowed_failing_base_commands`, `source`, and `holdouts`.
+Write a work item spec Markdown file with YAML frontmatter. Required keys are `id`, `repo`, and `title`. Optional keys are `base_branch`, `playbook`, `design`, `allowed_protected_paths`, `allowed_failing_base_commands`, `source`, and `holdouts`.
 
 `playbook` is optional and names the [playbook](#playbooks): `feature`, `bug-fix` or `refactoring`. Without it, the playbook is `feature`; any other word is refused. Example: `playbook: bug-fix`.
+
+`design` is optional and only for a feature: `true` or `false`, default `false`. `design: true` starts the feature with the step `design`; without it, a feature goes straight to its builder. Any word but `true` or `false` is refused, and `design: true` with another playbook is refused. Ask for a design when you want to read the plan of a large or risky change in the ledger beside the change, and can pay for one more worker. Example: `design: true`.
 
 ```markdown
 ---
@@ -244,7 +246,7 @@ Any other run starts its workers without running Tier 1 on the base. When Tier 1
 - **Later red heads.** A head that fails only commands that already passed on the base does not check it again. A head that fails a later command starts a new base check, in a fresh checkout and from the first command up to that one. This also holds for the red head after the last fix round.
 - **What counts as failed.** A command that timed out does. A command that passed in the flake rerun does not.
 - **The record.** The `baseline_tier1` gate event lists the commands that ran on the base under `commands`. The `head_tier1` gate event of a red head lists the failed ones under `failed_commands`. Both hold shell-quoted strings with secrets redacted. If two configured commands look the same in that form, the later one counts.
-- **Cost.** On a red base, a feature has spent its [design](#playbooks) and one builder attempt before the run stops, and a refactoring the builder of its step `test`. More are spent if the first red heads fail only commands that pass on the base. A builder attempt that ends the run first, for example with no diff, hides the red base.
+- **Cost.** On a red base, a feature with `design: true` has spent its [design](#playbooks) and one builder attempt before the run stops, and a feature without it one builder attempt; a refactoring has spent the builder of its step `test`. More are spent if the first red heads fail only commands that pass on the base. A builder attempt that ends the run first, for example with no diff, hides the red base.
 - **A red base can go unseen.** When a head is green, nothing checks the base. A change that also repairs a red base can then reach `VERIFIED`, and neither the verifier nor the PR draft says that the base was red. A base that is red only after the last failed command stays unseen too, because the base check stops there.
 - **Leftovers count.** This base check runs after builder code. A server or System V object that a head left behind can turn a green base red, which stops the run.
 - **Resume.** If the engine stops during the base check, `hstack resume` keeps the recorded red head and runs only the base check again, with the same commands. A passed base check that an older `hstack` recorded has no `commands` and counts as a full check. If the red head has no `failed_commands`, or names a command that the config no longer has, the base check runs every command, unless a full check already passed.
@@ -348,12 +350,13 @@ Observed on 2026-12-23 on macOS with PostgreSQL 18.7 from Homebrew, under the re
 
 ## Playbooks
 
-`playbook` in the spec says how a run works. A feature begins with a step `design`, in which a worker plans the change and writes nothing. A bug fix and a refactoring begin with a step `test`, in which a builder writes a test and nothing else. After either, another builder makes the change in the step `build`. It works from the design, or it cannot change that test.
+`playbook` in the spec says how a run works. A feature is `build -> review`, or `design -> build -> review` with `design: true`. In the step `design`, a worker plans the change and writes nothing. A bug fix and a refactoring begin with a step `test`, in which a builder writes a test and nothing else. After either first step, another builder makes the change in the step `build`. It works from the design when the feature asked for one, or it cannot change that test.
 
 ```text
-feature      design -> build -> review
-bug-fix      test -> build -> review
-refactoring  test -> build -> review
+feature              build -> review
+feature (design)     design -> build -> review
+bug-fix              test -> build -> review
+refactoring          test -> build -> review
 ```
 
 | | `bug-fix` | `refactoring` |
@@ -402,7 +405,7 @@ refactoring  test -> build -> review
 
 Each of these states is final. Fix the cause and start a new run with `hstack run <spec.md>`. After a usage limit, a refused login or a kill, `hstack resume <run_id>` goes on in the step where the run stood.
 
-- **Cost.** Each playbook starts at least two workers before the review. For a feature, that is one worker more than up to 0.11.1, and no more runs of Tier 1. A bug fix or a refactoring runs Tier 1 once more, and a bug fix runs it on the base too.
+- **Cost.** A feature with `design: true` starts one worker more than up to 0.11.1, and no more runs of Tier 1; without it, a feature starts as up to 0.11.1 did. A bug fix or a refactoring runs Tier 1 once more, and a bug fix runs it on the base too.
 - **Unobserved.** A run of any playbook with its first step and live workers. Tests cover all three with stand-ins for the workers, also with a kill after each write of the first step.
 
 ## Holdout suites
@@ -545,7 +548,7 @@ All eleven commands accept `--home <dir>` before or after the subcommand (defaul
 
 - `hstack ingest gh <repo_id> <issue_number> [--refresh]` resolves `<owner>/<repo>` from the configured repo's `origin` remote, fetches the issue once with `gh api`, checks the fail-closed intake trust gate (trusted author, `open` state, not a pull request, valid single-line round-trippable title, non-empty body up to 64 KiB UTF-8, and no NUL or disallowed C0 control characters), refuses a [private path](#keep-private-paths-out-of-the-spec) in the title or the first paragraph, writes `<hstack_home>/specs/<repo_id>/gh-<n>-<slug>.md` atomically, and prints the absolute spec path. Identical existing bytes exit 0 without rewriting. Changed bytes refuse unless `--refresh` is set. If the issue was retitled and `specs/<repo_id>/` already holds another `gh-<n>.md` or `gh-<n>-*.md` spec, the command names that file and refuses, even with `--refresh`. Delete the old spec first.
 - `hstack doctor [--repo <repo_id>]` checks repo configs with the folders in `read_only_dirs`, required CLIs (`claude` and/or `agy` depending on configured drivers, or both when no repo config is present), `agy` per-vendor quota groups, `gh auth token --user <forge_account>`, macOS `sandbox-exec` default-deny enforcement, and WAL SQLite ledger health.
-- `hstack run <spec.md>` runs the local pipeline (`INTAKE -> BASELINE_CHECKING -> EXECUTING -> DIFF_GATE -> TIER1_CHECKING -> TIER3_REVIEWING -> VERIFIED`) inside a fresh clone and sandboxed depth-1 checkout. `BASELINE_CHECKING` runs `[setup]`, and Tier 1 runs on the base only [when its answer matters](#fix-a-red-base). By its [playbook](#playbooks), a feature passes `EXECUTING` twice, for the design and for the build. A bug fix or a refactoring goes from `EXECUTING` to `TIER1_CHECKING` once for its step `test` and once for its step `build`. It stops locally at `VERIFIED` and never pushes.
+- `hstack run <spec.md>` runs the local pipeline (`INTAKE -> BASELINE_CHECKING -> EXECUTING -> DIFF_GATE -> TIER1_CHECKING -> TIER3_REVIEWING -> VERIFIED`) inside a fresh clone and sandboxed depth-1 checkout. `BASELINE_CHECKING` runs `[setup]`, and Tier 1 runs on the base only [when its answer matters](#fix-a-red-base). By its [playbook](#playbooks), a feature with `design: true` passes `EXECUTING` twice, for the design and for the build; without it, once, for the build. A bug fix or a refactoring goes from `EXECUTING` to `TIER1_CHECKING` once for its step `test` and once for its step `build`. It stops locally at `VERIFIED` and never pushes.
 - `hstack status [<run_id>]` lists runs newest-first or prints one run's state, playbook and step, head SHA, PR link, attempts with each builder's step, the rules version and checksum below the attempts, the findings of the last review, draft title, and next command. A run from before 0.12.0 shows no playbook, step or rules lines. `--json` and `--watch` show the [Factory Board](#factory-board) instead. Existing M1 `runs/*/status.json` files auto-import idempotently into `~/.hstack/ledger.db`.
 - `hstack publish <run_id> --sha <head_sha>` verifies preconditions, refuses a draft or a commit message that holds a [private path](#keep-private-paths-out-of-the-spec), brackets `git push` and `gh pr create` with persisted `pending_action` intents, and transitions `VERIFIED -> PR_OPENED`.
 - `hstack resume <run_id>` reaps any orphaned worker process group, stops a Tier 1 command that a dead engine left running, removes that engine's [temporary folders](#temporary-folders-of-a-run), reconciles pending `push`, `pr_create`, or `pr_merge` actions against GitHub (`git ls-remote`, `gh pr list --state=all`, `gh pr view`), reconciles `PR_OPENED` drift, merges, or closes, refuses a pull request that [`hstack merge` would not merge](#when-hstack-merge-refuses-a-pull-request), and resumes quota-blocked, verifier-unavailable, or mid-run crashed states.

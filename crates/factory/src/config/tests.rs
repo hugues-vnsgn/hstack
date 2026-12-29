@@ -480,6 +480,85 @@ fn skills_and_test_paths_are_read_and_bad_values_are_refused() {
 }
 
 #[test]
+fn design_defaults_to_false_and_checks_its_word_and_playbook() {
+    let path = Path::new("/specs/wi-1.md");
+    let spec = |front: &str| {
+        format!(
+            "---\nid: wi-1\nrepo: widgets\ntitle: Greet\nbase_branch: main\n{front}---\nBecause.\n"
+        )
+    };
+    let old = parse_work_item_spec(spec("").as_bytes(), path, None).expect("old spec");
+    assert!(!old.design);
+    assert_eq!(old.playbook, Playbook::Feature);
+    for (front, playbook, design) in [
+        ("playbook: feature\ndesign: true\n", Playbook::Feature, true),
+        ("design: true\nplaybook: feature\n", Playbook::Feature, true),
+        (
+            "design: false\nplaybook: feature\n",
+            Playbook::Feature,
+            false,
+        ),
+        (
+            "playbook: bug-fix\ndesign: false\n",
+            Playbook::BugFix,
+            false,
+        ),
+        (
+            "design: false\nplaybook: refactoring\n",
+            Playbook::Refactoring,
+            false,
+        ),
+        ("playbook: bug-fix\n", Playbook::BugFix, false),
+        ("playbook: refactoring\n", Playbook::Refactoring, false),
+    ] {
+        let parsed = parse_work_item_spec(spec(front).as_bytes(), path, None)
+            .unwrap_or_else(|error| panic!("{front}: {error}"));
+        assert_eq!(
+            (parsed.playbook, parsed.design),
+            (playbook, design),
+            "{front}"
+        );
+    }
+    for playbook in ["bug-fix", "refactoring"] {
+        for front in [
+            format!("playbook: {playbook}\ndesign: true\n"),
+            format!("design: true\nplaybook: {playbook}\n"),
+        ] {
+            let error = parse_work_item_spec(spec(&front).as_bytes(), path, None)
+                .expect_err("design is only for a feature");
+            let message = error.to_string();
+            assert!(message.contains("/specs/wi-1.md:"), "{message}");
+            assert!(
+                message.contains(&format!(
+                    "design is only for playbook feature, and this spec has playbook {playbook}"
+                )),
+                "{message}"
+            );
+        }
+    }
+    for word in ["yes", "TRUE", "1", ""] {
+        let front = format!("design: {word}\n");
+        let error = parse_work_item_spec(spec(&front).as_bytes(), path, None)
+            .expect_err("a design word other than true or false is refused");
+        let message = error.to_string();
+        assert!(message.contains("/specs/wi-1.md:6"), "{message}");
+        assert!(
+            message.contains("design must be true or false"),
+            "{message}"
+        );
+        assert!(message.contains(&format!("'{word}'")), "{message}");
+    }
+    let error = parse_work_item_spec(spec("design: true\ndesign: true\n").as_bytes(), path, None)
+        .expect_err("design twice is refused")
+        .to_string();
+    assert!(error.contains("/specs/wi-1.md:7"), "{error}");
+    assert!(
+        error.contains("duplicate frontmatter key 'design'"),
+        "{error}"
+    );
+}
+
+#[test]
 fn playbook_defaults_to_feature_and_a_wrong_word_names_the_place_and_choices() {
     let path = Path::new("/specs/wi-1.md");
     let spec = |playbook: &str| {

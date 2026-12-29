@@ -5,8 +5,8 @@ use factory_scenarios::{Run, Scenario, Spec, World};
 use serde_json::{Value, json};
 
 use crate::steps_support::{
-    app_edit, block_reason, brief, design_with_file, ensure_attempts, head_files,
-    install_test_repo, playbook_spec, status_json, test_edit,
+    app_edit, block_reason, brief, design_with_file, ensure_attempts, feature_design_spec,
+    head_files, install_test_repo, playbook_spec, status_json, test_edit,
 };
 
 pub const ALL: &[Scenario] = &[
@@ -89,6 +89,10 @@ pub const ALL: &[Scenario] = &[
     Scenario {
         name: "feature_killed_in_design_and_build_resumes",
         play: feature_kills,
+    },
+    Scenario {
+        name: "feature_design_killed_in_build_after_refusal",
+        play: feature_design_killed_after_refusal,
     },
     Scenario {
         name: "bug_fix_killed_in_test_and_build_resumes",
@@ -378,7 +382,7 @@ fn feature_design_reaches_build(world: &mut World) -> Result<()> {
     });
     world.claude(json!({"design-1": {"design": design}}))?;
     let run = world
-        .run_spec_to(&playbook_spec("feature"), "VERIFIED")
+        .run_spec_to(&feature_design_spec(), "VERIFIED")
         .context("the feature run with a design did not reach VERIFIED")?;
     let builders = ensure_attempts(world, &run, "builder", 1)?;
     let build_brief = brief(world, &run, &builders[0])?;
@@ -413,7 +417,7 @@ fn design_repeats(
 ) -> Result<()> {
     world.claude(json!({"design-1": {"design": invalid}}))?;
     let run = world
-        .run_spec_to(&playbook_spec("feature"), "VERIFIED")
+        .run_spec_to(&feature_design_spec(), "VERIFIED")
         .with_context(|| format!("{label}: a valid design after the refusal did not finish"))?;
     let designs = ensure_attempts(world, &run, "design", 2)
         .with_context(|| format!("{label}: the invalid design was not repeated with feedback"))?;
@@ -470,7 +474,7 @@ fn feature_design_rounds_out(world: &mut World) -> Result<()> {
         "design-2": {"design": "not JSON"},
     }))?;
     let run = world
-        .run_spec_to(&playbook_spec("feature"), "BLOCKED_CIRCUIT_BREAKER")
+        .run_spec_to(&feature_design_spec(), "BLOCKED_CIRCUIT_BREAKER")
         .context("invalid feature designs did not end after all fix rounds")?;
     ensure_attempts(world, &run, "design", 2)?;
     let status = status_json(world, &run)?;
@@ -487,7 +491,7 @@ fn feature_design_write_ignored(world: &mut World) -> Result<()> {
         "design-1": {"probes": {"the checkout": {"write": "src/design_wrote.txt"}}},
     }))?;
     let run = world
-        .run_spec_to(&playbook_spec("feature"), "VERIFIED")
+        .run_spec_to(&feature_design_spec(), "VERIFIED")
         .context("a design attempt that wrote a file stopped the feature run")?;
     let builders = ensure_attempts(world, &run, "builder", 1)?;
     let build_brief = brief(world, &run, &builders[0])?;
@@ -536,8 +540,36 @@ fn kill_first_step(
     Ok((run, held))
 }
 
+fn feature_design_killed_after_refusal(world: &mut World) -> Result<()> {
+    let spec = feature_design_spec();
+    world.claude(json!({
+        "design-1": {"design": design_with_file("src/missing.txt", "edit")},
+        "builder-1": {"hold": true},
+    }))?;
+    let (run, held) = kill_first_step(world, &spec, "build")?;
+    ensure_attempts(world, &run, "design", 2)?;
+    ensure_attempts(world, &run, "builder", 1)?;
+    let status = status_json(world, &run)?;
+    ensure!(
+        status["fix_rounds_used"] == 1,
+        "the refused design used {} fix rounds, expected 1",
+        status["fix_rounds_used"]
+    );
+    world.claude(json!({}))?;
+    let run = world.then(0, "resume", &run, "VERIFIED")?;
+    held.check_stopped()?;
+    ensure_attempts(world, &run, "design", 2)?;
+    ensure_attempts(world, &run, "builder", 2)?;
+    let brief = brief(world, &run, "builder-2")?;
+    ensure!(
+        brief.contains("## Design"),
+        "the builder after resume did not receive the accepted design:\n{brief}"
+    );
+    Ok(())
+}
+
 fn feature_kills(world: &mut World) -> Result<()> {
-    let spec = playbook_spec("feature");
+    let spec = feature_design_spec();
     world.claude(json!({"design-1": {"hold": true}}))?;
     let (run, held) = kill_first_step(world, &spec, "design")?;
     world.claude(json!({}))?;
