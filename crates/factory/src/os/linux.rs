@@ -20,7 +20,7 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, PipeReader, PipeWriter, Read, Write};
 use std::os::fd::{AsRawFd, RawFd};
 use std::os::unix::process::CommandExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -155,7 +155,7 @@ fn put_there(program: &File, path: &str) -> [OsString; 5] {
 /// The hStack that Cargo built in a folder above this program, if this is a test. A test cannot be
 /// process 1 of a cage, because it has no hidden command.
 #[cfg(debug_assertions)]
-fn built_beside_test() -> Option<PathBuf> {
+fn built_beside_test() -> Option<std::path::PathBuf> {
     let own = std::env::current_exe().ok()?;
     if own.file_name()? == "hstack" {
         return None;

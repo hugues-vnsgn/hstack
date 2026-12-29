@@ -1,5 +1,7 @@
 //! What a view shows, as text, on computers that exist only here.
 
+use std::path::PathBuf;
+
 use super::view::{Computer, view};
 use super::*;
 use crate::os::cage::{Access, CheckCage, Login, WorkerCage};

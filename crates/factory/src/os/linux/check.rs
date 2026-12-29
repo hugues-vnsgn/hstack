@@ -143,6 +143,17 @@ mod tests {
     }
 
     #[test]
+    fn the_test_machines_get_the_same_rules_as_a_user() {
+        let script = include_str!("../../../../../scripts/linux-cage.sh");
+        let (_, commands) = ALLOW_ON_UBUNTU.split_once(": ").unwrap();
+        for command in commands.split(" && ") {
+            // The script adds flags to `apt`, so that it asks nothing.
+            let wanted = command.strip_prefix("sudo apt install ").unwrap_or(command);
+            assert!(script.contains(wanted), "{wanted}");
+        }
+    }
+
+    #[test]
     fn doctor_names_the_commands_that_repair_bwrap() {
         let answer = |said: &str| {
             let said = said.to_owned();

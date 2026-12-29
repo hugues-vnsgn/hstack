@@ -4,6 +4,7 @@
 //! another reason, such as a missing tool, shows.
 
 use std::fs;
+use std::path::PathBuf;
 use std::process::Command as StdCommand;
 
 use tempfile::TempDir;
