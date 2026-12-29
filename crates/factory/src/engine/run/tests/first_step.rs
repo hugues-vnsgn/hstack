@@ -1,6 +1,7 @@
 //! A bug fix and a refactoring begin with a test, which the later builder cannot change.
 
 use std::fs;
+use std::path::Path;
 
 use serde_json::{Value, json};
 
@@ -11,6 +12,7 @@ use crate::engine::run::tests::rig::{
 use crate::engine::run::tests::workers::{Builder, Edit, Review, Verifier, edit, workers};
 use crate::engine::run_work_item;
 use crate::git::testing::{files_in, write};
+use crate::os::testing::make_link;
 use crate::rules::{self, Rules};
 use crate::types::{
     BuilderEnd, CommitId, DriverName, EventRecord, GateName, Language, Playbook, Progress,
@@ -347,13 +349,14 @@ fn a_first_step_that_changes_more_than_new_tests_starts_again_from_the_base() {
 }
 
 /// What it shows is the text of another file, which any later step may change.
-#[cfg(unix)]
 #[test]
 fn a_link_is_no_test() {
     let Some(rig) = rig() else { return };
     let links = |request: &BuilderRequest<'_>| {
-        std::os::unix::fs::symlink("../src/app.txt", request.cwd.join("tests/link.test.sh"))
-            .unwrap();
+        make_link(
+            Path::new("../src/app.txt"),
+            &request.cwd.join("tests/link.test.sh"),
+        );
         Ok(edit(&[WANTS_WORLD]).make(request))
     };
     let builder = Builder::new()
