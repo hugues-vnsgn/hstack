@@ -520,6 +520,7 @@ fn parse_run(value: &Value) -> RunRecord {
         allow_same_vendor_verifier: field("allow_same_vendor_verifier")
             .as_bool()
             .expect("a bool"),
+        progress: None,
     }
 }
 

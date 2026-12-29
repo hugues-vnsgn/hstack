@@ -3,14 +3,14 @@
     "all": {
       "args": ["status","--json"],
       "exit": 1,
-      "stderr": "hstack: ledger <home>/ledger.db has schema version 3, and a read-only view needs version 4; run hstack status once to upgrade it",
+      "stderr": "hstack: ledger <home>/ledger.db has schema version 3, and a read-only view needs version 5; run hstack status once to upgrade it",
       "stdout": ""
     },
     "each": [
       {
         "args": ["status","<run-1>","--json"],
         "exit": 1,
-        "stderr": "hstack: ledger <home>/ledger.db has schema version 3, and a read-only view needs version 4; run hstack status once to upgrade it",
+        "stderr": "hstack: ledger <home>/ledger.db has schema version 3, and a read-only view needs version 5; run hstack status once to upgrade it",
         "stdout": ""
       }
     ]
@@ -45,7 +45,7 @@
       "result": {
         "content": [
           {
-            "text": "ledger <home>/ledger.db has schema version 3, and a read-only view needs version 4; run hstack status once to upgrade it",
+            "text": "ledger <home>/ledger.db has schema version 3, and a read-only view needs version 5; run hstack status once to upgrade it",
             "type": "text"
           }
         ],

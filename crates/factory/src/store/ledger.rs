@@ -14,28 +14,30 @@ use crate::store::{Fault, StoreError, file, rows};
 use crate::text::json::{dump, dump_pretty, python_text};
 use crate::types::{
     AttemptLiveness, AttemptOutcome, AttemptRecord, AttemptRole, CommitId, Detail, EventKind,
-    EventRecord, HstackHome, PendingAction, PrDraft, RunId, RunRecord, RunState, Timestamp,
-    Verdict, WorkerBeat, WorkerConfig,
+    EventRecord, HstackHome, PendingAction, Playbook, PrDraft, Progress, RulesStamp, RunId,
+    RunRecord, RunState, Step, Timestamp, Verdict, WorkerBeat, WorkerConfig,
 };
 
 const INSERT_RUN: &str = "\
     INSERT INTO runs (run_id, work_item_id, repo_id, spec_path, spec_sha256, base_branch, \
         base_sha, branch_name, clone_path, head_sha, builder_vendor, verifier_vendor, state, \
         block_reason, pending_action, fix_rounds_used, override_sha, pr_number, pr_url, \
-        created_at, updated_at, allow_same_vendor_verifier) \
+        created_at, updated_at, allow_same_vendor_verifier, playbook, step, step_sha) \
     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, \
-        ?19, ?20, ?21, ?22) \
+        ?19, ?20, ?21, ?22, ?23, ?24, ?25) \
     ON CONFLICT (run_id) DO NOTHING";
 /// The columns that a run can change. The others stay as the run began.
 const UPDATE_RUN: &str = "\
     UPDATE runs SET head_sha = ?2, state = ?3, block_reason = ?4, pending_action = ?5, \
-        fix_rounds_used = ?6, override_sha = ?7, pr_number = ?8, pr_url = ?9, updated_at = ?10 \
+        fix_rounds_used = ?6, override_sha = ?7, pr_number = ?8, pr_url = ?9, updated_at = ?10, \
+        step = ?11, step_sha = ?12 \
     WHERE run_id = ?1";
 const INSERT_ATTEMPT: &str = "\
     INSERT INTO attempts (attempt_id, run_id, role, driver, vendor, model, effort, head_sha, \
-        status, verdict, cost_usd, duration_s, artifact_dir, started_at, finished_at) \
+        status, verdict, cost_usd, duration_s, artifact_dir, started_at, finished_at, step, \
+        hstack_version, rules_sha256) \
     VALUES ((SELECT COALESCE(MAX(attempt_id), 0) + 1 FROM attempts WHERE run_id = ?1), \
-        ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14) \
+        ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17) \
     RETURNING attempt_id";
 const FINISH_ATTEMPT: &str = "\
     UPDATE attempts SET head_sha = ?3, status = ?4, verdict = ?5, cost_usd = ?6, \
@@ -87,6 +89,8 @@ pub struct Transition {
     pub fix_rounds_used: Option<u64>,
     pub override_sha: Option<CommitId>,
     pub pr: Option<PrLink>,
+    /// The build that follows the first step of the playbook, once that step is accepted.
+    pub progress: Option<Progress>,
     /// Why the run stops there. It replaces the old reason, also if it is `None`.
     pub block_reason: Option<String>,
     /// What the event says beside the reason.
@@ -103,6 +107,7 @@ impl Transition {
             fix_rounds_used: None,
             override_sha: None,
             pr: None,
+            progress: None,
             block_reason: None,
             detail: Detail::new(),
         }
@@ -125,6 +130,7 @@ pub struct NewAttempt<'a> {
     /// The commit that a verifier judges. A builder has none yet.
     pub head_sha: Option<&'a CommitId>,
     pub artifact_dir: &'a Path,
+    pub rules: &'a RulesStamp,
 }
 
 /// How a write to GitHub ended.
@@ -246,7 +252,8 @@ impl Ledger {
     ///
     /// # Errors
     ///
-    /// [`StoreError::Moved`] and [`StoreError::IllegalTransition`].
+    /// [`StoreError::Moved`] and [`StoreError::IllegalTransition`], and if the run is not where
+    /// the first step of its playbook can end.
     pub fn transition(&self, run_id: &RunId, step: Transition) -> Result<RunRecord, StoreError> {
         self.change(run_id, |run, now| {
             if let Some(expected) = step.from
@@ -258,6 +265,7 @@ impl Ledger {
                     expected,
                 });
             }
+            check_move(run, step.to, step.progress.as_ref(), step.fix_rounds_used)?;
             if let Some(sha) = step.head_sha {
                 run.head_sha = Some(sha);
             }
@@ -267,16 +275,20 @@ impl Ledger {
             if let Some(sha) = step.override_sha {
                 run.override_sha = Some(sha);
             }
+            if let Some(progress) = step.progress {
+                run.progress = Some(progress);
+            }
             set_pr(run, step.pr);
             let next = NextState {
                 to: step.to,
                 block_reason: step.block_reason,
             };
-            Ok(vec![move_run(run, next, step.detail, now)?])
+            Ok(vec![move_run(run, next, step.detail, now)])
         })
     }
 
-    /// Adds an attempt that runs from now on. The ledger gives it its number.
+    /// Adds an attempt that runs from now on. The ledger gives it its number, and a builder the step
+    /// in which the run is. A run that follows no playbook is only built.
     ///
     /// # Errors
     ///
@@ -300,8 +312,14 @@ impl Ledger {
             artifact_dir: artifact_dir.to_owned(),
             started_at: Timestamp::now(),
             outcome: None,
+            step: None,
+            rules: Some(attempt.rules.clone()),
         };
         self.write_run(attempt.run_id, |db, run| {
+            if attempt.role == AttemptRole::Builder {
+                let step = run.progress.as_ref().map(Progress::step);
+                started.step = Some(step.unwrap_or(Step::Build));
+            }
             rows::check_attempt(&started, &run, &place)?;
             started.attempt_id = insert_attempt(db, &started)?;
             Ok(started)
@@ -538,7 +556,8 @@ impl Ledger {
                 detail: with_action(end.detail, action),
             }];
             if let Some(next) = end.then {
-                events.push(move_run(run, next, Detail::new(), now)?);
+                check_move(run, next.to, None, None)?;
+                events.push(move_run(run, next, Detail::new(), now));
             }
             Ok(events)
         })
@@ -818,12 +837,12 @@ impl Ledger {
     fn parse_run(&self, row: Detail) -> Result<RunRecord, StoreError> {
         let run_id = python_text(&row["run_id"]);
         let place = format!("{}: run {run_id}", self.path().display());
-        rows::parse_run(row.into(), &place)
+        rows::parse_run(row.into(), &rows::RUN_COLUMNS, &place)
     }
 
     fn parse_attempt(&self, row: Detail, run: &RunRecord) -> Result<AttemptRecord, StoreError> {
         let place = self.place("attempt", &row["attempt_id"], &run.run_id);
-        rows::parse_attempt(row.into(), run, &place)
+        rows::parse_attempt(row.into(), &rows::ATTEMPT_COLUMNS, run, &place)
     }
 }
 
@@ -836,30 +855,75 @@ struct NewEvent {
     detail: Detail,
 }
 
-fn move_run(
-    run: &mut RunRecord,
-    next: NextState,
-    mut detail: Detail,
-    now: &Timestamp,
-) -> Result<NewEvent, StoreError> {
-    let (from, to) = (run.state, next.to);
-    if !from.can_move_to(to) {
-        let run_id = run.run_id.clone();
-        return Err(StoreError::IllegalTransition { run_id, from, to });
+/// Refuses a step that the run cannot take from where it is. `progress` and `rounds` are what the
+/// step gives the run beside the state.
+fn check_move(
+    run: &RunRecord,
+    to: RunState,
+    progress: Option<&Progress>,
+    rounds: Option<u64>,
+) -> Result<(), StoreError> {
+    let from = run.state;
+    if let Some(next) = progress {
+        let is_accepted = run.progress == Some(Progress::First(next.playbook()))
+            && match next {
+                Progress::First(_) => false,
+                Progress::BuildFeature => from == RunState::Executing,
+                Progress::BuildBugFix { .. } | Progress::BuildRefactoring { .. } => {
+                    from == RunState::Tier1Checking
+                }
+            };
+        if is_accepted && to == RunState::Executing {
+            return Ok(());
+        }
+        return Err(StoreError::Refused(format!(
+            "run {} is {}, so it cannot go to {}",
+            run.run_id,
+            place_in_playbook(from, run.progress.as_ref()),
+            place_in_playbook(to, progress)
+        )));
     }
+    let is_allowed = match (from, to, &run.progress) {
+        // The first step failed. A run that builds has no such way back.
+        (RunState::Executing, RunState::Executing, Some(Progress::First(Playbook::Feature)))
+        | (
+            RunState::DiffGate,
+            RunState::Executing,
+            Some(Progress::First(Playbook::BugFix | Playbook::Refactoring)),
+        ) => rounds == Some(run.fix_rounds_used + 1),
+        _ => from.can_move_to(to),
+    };
+    if is_allowed {
+        Ok(())
+    } else {
+        let run_id = run.run_id.clone();
+        Err(StoreError::IllegalTransition { run_id, from, to })
+    }
+}
+
+fn place_in_playbook(state: RunState, progress: Option<&Progress>) -> String {
+    match progress {
+        Some(at) => format!("{state} in step {} of {}", at.step(), at.playbook()),
+        None => state.to_string(),
+    }
+}
+
+/// Moves a run to a state that [`check_move`] allows, and gives the event of it.
+fn move_run(run: &mut RunRecord, next: NextState, mut detail: Detail, now: &Timestamp) -> NewEvent {
+    let (from, to) = (run.state, next.to);
     if let Some(reason) = next.block_reason.as_ref().filter(|text| !text.is_empty()) {
         detail.insert("reason".to_owned(), reason.as_str().into());
     }
     run.state = to;
     run.block_reason = next.block_reason;
     run.updated_at = now.clone();
-    Ok(NewEvent {
+    NewEvent {
         kind: EventKind::Transition,
         head_sha: run.head_sha.clone(),
         from: Some(from),
         to: Some(to),
         detail,
-    })
+    }
 }
 
 fn set_pr(run: &mut RunRecord, pr: Option<PrLink>) {
@@ -883,6 +947,14 @@ fn objects(db: &Connection, sql: &str, given: impl Params) -> rusqlite::Result<V
 fn whole(number: u64) -> Result<i64, StoreError> {
     i64::try_from(number)
         .map_err(|_| StoreError::Refused(format!("{number} is too large for the ledger")))
+}
+
+fn step_of(run: &RunRecord) -> Option<&'static str> {
+    run.progress.as_ref().map(|at| at.step().as_str())
+}
+
+fn step_sha_of(run: &RunRecord) -> Option<&str> {
+    run.progress.as_ref()?.step_sha().map(CommitId::as_str)
 }
 
 /// Says whether the run is new. The one that the ledger has stays as it is.
@@ -912,6 +984,9 @@ fn insert_run(db: &Connection, run: &RunRecord) -> Result<bool, Fault> {
             run.created_at.as_str(),
             run.updated_at.as_str(),
             run.allow_same_vendor_verifier,
+            run.progress.as_ref().map(|at| at.playbook().as_str()),
+            step_of(run),
+            step_sha_of(run),
         ],
     )?;
     Ok(added == 1)
@@ -931,6 +1006,8 @@ fn update_run(db: &Connection, run: &RunRecord) -> Result<(), Fault> {
             run.pr_number.map(whole).transpose()?,
             run.pr_url,
             run.updated_at.as_str(),
+            step_of(run),
+            step_sha_of(run),
         ],
     )?;
     Ok(())
@@ -938,7 +1015,7 @@ fn update_run(db: &Connection, run: &RunRecord) -> Result<(), Fault> {
 
 /// Gives the number of the new attempt, which is the next one of its run.
 fn insert_attempt(db: &Connection, attempt: &AttemptRecord) -> Result<u64, Fault> {
-    let end = attempt.outcome.as_ref();
+    let (end, rules) = (attempt.outcome.as_ref(), attempt.rules.as_ref());
     let number: i64 = db.query_row(
         INSERT_ATTEMPT,
         params![
@@ -956,6 +1033,9 @@ fn insert_attempt(db: &Connection, attempt: &AttemptRecord) -> Result<u64, Fault
             attempt.artifact_dir,
             attempt.started_at.as_str(),
             end.map(|end| end.finished_at.as_str()),
+            attempt.step.map(Step::as_str),
+            rules.map(|rules| rules.hstack_version.as_str()),
+            rules.map(|rules| rules.rules_sha256.as_str()),
         ],
         |row| row.get(0),
     )?;

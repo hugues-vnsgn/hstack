@@ -39,6 +39,7 @@ fn home_with_run() -> (tempfile::TempDir, std::path::PathBuf) {
         created_at: created.clone(),
         updated_at: created,
         allow_same_vendor_verifier: false,
+        progress: None,
     };
     ledger.create_run(&run).unwrap();
     (folder, path)
@@ -185,6 +186,7 @@ fn another_run(run_id: &str) -> RunRecord {
         created_at: created.clone(),
         updated_at: created,
         allow_same_vendor_verifier: false,
+        progress: None,
     }
 }
 

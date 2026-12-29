@@ -27,6 +27,6 @@ checkout, an hStack home and stand-ins for `claude`, `agy`, `gh`, `git` and the 
 stand-ins are one program in `src/stand_in/`, which acts by the name it was started with. Workers
 run in the real cage, so they read their plan from the login file, which the cage lets them read.
 
-Recorded answers show `<run-1>`, `<commit-1>`, `<time>` and `<home>` in the place of what differs
-between two starts. A line of more than 160 characters is cut and ends with a hash of the whole
-line, except in scenarios that set `full_text`.
+Recorded answers show `<run-1>`, `<commit-1>`, `<time>`, `<version>` and `<home>` in the place of
+what differs between two starts. A line of more than 160 characters is cut and ends with a hash of
+the whole line, except in scenarios that set `full_text`.

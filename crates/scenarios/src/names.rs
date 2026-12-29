@@ -249,10 +249,12 @@ impl Names {
                 for (key, value) in fields {
                     let measured =
                         matches!(key.as_str(), "duration_s" | "age_s" | "pid" | "started");
-                    let value = if measured && value.is_number() {
-                        json!("<number>")
-                    } else {
-                        self.value(value)
+                    let value = match key.as_str() {
+                        _ if measured && value.is_number() => json!("<number>"),
+                        // Both change with each release, and the second with each rule.
+                        "hstack_version" if value.is_string() => json!("<version>"),
+                        "rules_sha256" if value.is_string() => json!("<checksum>"),
+                        _ => self.value(value),
                     };
                     named.insert(self.text(key), value);
                 }

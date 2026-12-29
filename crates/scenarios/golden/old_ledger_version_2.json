@@ -204,7 +204,7 @@
   },
   "notes": {
     "backup": [{"attempts":2,"events":6,"runs":1,"user_version":2}],
-    "ledger": [{"attempts":2,"events":6,"runs":1,"user_version":4}]
+    "ledger": [{"attempts":2,"events":6,"runs":1,"user_version":5}]
   },
   "runs": [
     {
@@ -219,12 +219,15 @@
           "finished_at": "<time>",
           "head_sha": "<commit-2>",
           "heartbeat_at": null,
+          "hstack_version": null,
           "last_activity": null,
           "model": "claude-opus-5-6",
           "pid": null,
           "role": "builder",
+          "rules_sha256": null,
           "started_at": "<time>",
           "status": "done",
+          "step": null,
           "vendor": "anthropic",
           "verdict": null
         },
@@ -238,12 +241,15 @@
           "finished_at": "<time>",
           "head_sha": "<commit-2>",
           "heartbeat_at": null,
+          "hstack_version": null,
           "last_activity": null,
           "model": "gemini-4-neon",
           "pid": null,
           "role": "verifier",
+          "rules_sha256": null,
           "started_at": "<time>",
           "status": "done",
+          "step": null,
           "vendor": "google",
           "verdict": "PASS"
         }
@@ -321,12 +327,15 @@
           "head_sha": "<commit-2>",
           "override_sha": null,
           "pending_action": null,
+          "playbook": null,
           "pr_number": null,
           "pr_url": null,
           "repo_id": "widgets",
           "spec_path": "/old/specs/wi-old.md",
           "spec_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
           "state": "ABORTED",
+          "step": null,
+          "step_sha": null,
           "updated_at": "<time>",
           "verifier_vendor": "google",
           "work_item_id": "wi-old"
@@ -345,12 +354,15 @@
           "finished_at": "<time>",
           "head_sha": "<commit-4>",
           "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
           "last_activity": null,
           "model": "claude-opus-5-6",
           "pid": "<number>",
           "role": "builder",
+          "rules_sha256": "<checksum>",
           "started_at": "<time>",
           "status": "done",
+          "step": "build",
           "vendor": "anthropic",
           "verdict": null
         },
@@ -364,12 +376,15 @@
           "finished_at": "<time>",
           "head_sha": "<commit-4>",
           "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
           "last_activity": null,
           "model": "gemini-4-neon",
           "pid": "<number>",
           "role": "verifier",
+          "rules_sha256": "<checksum>",
           "started_at": "<time>",
           "status": "done",
+          "step": null,
           "vendor": "google",
           "verdict": "PASS"
         }
@@ -686,12 +701,15 @@
           "head_sha": "<commit-4>",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_number": null,
           "pr_url": null,
           "repo_id": "widgets",
           "spec_path": "<root>/specs/wi-1.md",
           "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
           "state": "VERIFIED",
+          "step": "build",
+          "step_sha": null,
           "updated_at": "<time>",
           "verifier_vendor": "google",
           "work_item_id": "wi-1"
@@ -703,25 +721,25 @@
     {
       "args": ["status","--json"],
       "exit": 1,
-      "stderr": "hstack: ledger <home>/ledger.db has schema version 2, and a read-only view needs version 4; run hstack status once to upgrade it",
+      "stderr": "hstack: ledger <home>/ledger.db has schema version 2, and a read-only view needs version 5; run hstack status once to upgrade it",
       "stdout": ""
     },
     {
       "args": ["status","<run-1>","--json"],
       "exit": 1,
-      "stderr": "hstack: ledger <home>/ledger.db has schema version 2, and a read-only view needs version 4; run hstack status once to upgrade it",
+      "stderr": "hstack: ledger <home>/ledger.db has schema version 2, and a read-only view needs version 5; run hstack status once to upgrade it",
       "stdout": ""
     },
     {
       "args": ["status","--watch"],
       "exit": 1,
-      "stderr": "hstack: ledger <home>/ledger.db has schema version 2, and a read-only view needs version 4; run hstack status once to upgrade it",
+      "stderr": "hstack: ledger <home>/ledger.db has schema version 2, and a read-only view needs version 5; run hstack status once to upgrade it",
       "stdout": ""
     },
     {
       "args": ["status","<run-1>"],
       "exit": 0,
-      "stderr": "hstack: upgraded ledger <home>/ledger.db from schema version 2 to 4; the old ledger is kept at <home>/ledger.db.v2-backup",
+      "stderr": "hstack: upgraded ledger <home>/ledger.db from schema version 2 to 5; the old ledger is kept at <home>/ledger.db.v2-backup",
       "stdout": [
         "run         <run-1>",
         "state       VERIFIED",

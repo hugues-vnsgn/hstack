@@ -6,9 +6,12 @@ use crate::engine::EngineError;
 use crate::engine::run::Work;
 use crate::store::NewAttempt;
 use crate::types::{
-    AttemptOutcome, AttemptRole, BuilderResult, CommitId, EndStatus, Timestamp, Verdict,
-    VerifierResult, WorkerBeat,
+    AttemptOutcome, AttemptRole, BuilderResult, CommitId, EndStatus, RulesStamp, Timestamp,
+    Verdict, VerifierResult, WorkerBeat,
 };
+
+/// Stands for the checksum of the rules as long as no worker gets any.
+const NO_RULES_SHA256: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
 /// What the ledger will say about an attempt once it has ended.
 pub(super) struct Ending {
@@ -63,6 +66,7 @@ impl Work<'_> {
             worker: self.repo.drivers.role(role),
             head_sha: head,
             artifact_dir,
+            rules: &RulesStamp::of_this_hstack(NO_RULES_SHA256),
         })?;
         let on_beat = |beat: &WorkerBeat| {
             // The worker goes on without it.

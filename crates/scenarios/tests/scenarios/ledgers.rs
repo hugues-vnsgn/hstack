@@ -209,6 +209,10 @@ fn strange_ledgers(world: &mut World) -> Result<()> {
     status(world)?;
     world.make_ledger(&format!("{}DROP TRIGGER trg_attempt_vendor;", schema(3)))?;
     status(world)?;
+    // An older hStack began this run, and only that one can go on with it.
+    let unfinished = "UPDATE runs SET state = 'EXECUTING';";
+    world.make_ledger(&format!("{}{unfinished}", schema(3)))?;
+    status(world)?;
     fs::write(
         &ledger,
         "this is no database, only a long enough text\n".repeat(20),
@@ -245,8 +249,21 @@ fn status_file(world: &World) -> Result<String> {
         }
         Ok(rows)
     };
-    let run = rows("runs", &["allow_same_vendor_verifier"])?;
-    let attempts = rows("attempts", &["pid", "heartbeat_at", "last_activity"])?;
+    let run = rows(
+        "runs",
+        &["allow_same_vendor_verifier", "playbook", "step", "step_sha"],
+    )?;
+    let attempts = rows(
+        "attempts",
+        &[
+            "pid",
+            "heartbeat_at",
+            "last_activity",
+            "step",
+            "hstack_version",
+            "rules_sha256",
+        ],
+    )?;
     Ok(json!({"format": 1, "run": run[0], "attempts": attempts,
         "events": rows("events", &[])?})
     .to_string())

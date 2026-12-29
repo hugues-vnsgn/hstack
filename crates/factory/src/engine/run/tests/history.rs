@@ -53,6 +53,7 @@ fn run(head: Option<CommitId>, verifier: Vendor) -> RunRecord {
         created_at: now.clone(),
         updated_at: now,
         allow_same_vendor_verifier: false,
+        progress: None,
     }
 }
 

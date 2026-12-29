@@ -356,6 +356,7 @@ mod tests {
             created_at: now.clone(),
             updated_at: now,
             allow_same_vendor_verifier: false,
+            progress: None,
         };
         let author = "Co-authored-by: Eve <eve@evil.example>";
         let head = "b".repeat(40);
