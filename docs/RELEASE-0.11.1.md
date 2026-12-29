@@ -51,14 +51,14 @@ The Python source stays at the tag `factory-v0.3.1`.
 
 ## Update the skills
 
-The skill files are the same as in 0.11.0. To update every host to `v0.11.1`, use the install and update commands in [Get hStack](https://github.com/hugues-vnsgn/hstack/blob/v0.11.1/README.md#get-hstack) with `v0.11.1` instead of `v0.11.0`. For omp, remove the old marketplace, add the new clone, and run `omp plugin install hstack@hstack --force`; the README has the commands.
+The skill files are the same as in 0.11.0. To update every host to `v0.11.1`, use the install and update commands in [Get hStack](https://github.com/hugues-vnsgn/hstack/blob/v0.11.1/README.md#get-hstack). For omp, remove the old marketplace, add the new clone, and run `omp plugin install hstack@hstack --force`; the README has the commands.
 
 ## What was checked
 
 - **On the real GitHub,** on 2026-12-29 with a build from before the release, in a private test
   repository. A run went from its spec to an open pull request. With another base branch,
-  `hstack merge` and `hstack resume` refused, and both worked after the base was set back. After
-  the repository was renamed, `hstack merge` refused until `origin` had the new name, and then
+  `hstack merge` and `hstack resume` refused. After the base was set back, `hstack resume` worked.
+  Then the repository was renamed. `hstack merge` refused until `origin` had the new name, and then
   merged.
 - **With stand-ins** for GitHub and the workers: 120 whole-run tests, 16 of them new. The worker who wrote
   the new ones had only the rules and not the code.
