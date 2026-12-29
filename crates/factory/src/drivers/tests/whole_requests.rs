@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::slice;
 
 use super::*;
-use crate::os::testing::{mode_of, not_run, write_program};
+use crate::os::testing::{mode_of, not_run, portable, write_program};
 use crate::os::user;
 
 /// What a worker left behind: each file, folder and link with its rights and its text.
@@ -67,7 +67,6 @@ fn said(rig: &Rig, mut heard: Value) -> Value {
             "beat {pid}, record {recorded}"
         );
         assert!(record["started"].take().is_f64());
-        record["cli"] = json!("<cage>");
         if !crate::os::testing::on_linux() {
             // Without it the cage has started, but not the tool in it.
             let is_it = !rig.has_started("run") || rig.seen("run.pid").parse().ok() == pid.as_u64();
@@ -100,38 +99,40 @@ fn run_here(rig: &Rig, task: &Task) -> Value {
 /// What a worker left, as it is on each computer. A long text shows only its hash.
 fn left(rig: &Rig, evidence: &Evidence) -> Value {
     let shown = evidence.iter().map(|(name, text)| {
-        let name = if name == "attempt/worker.bwrap" {
+        let name = if crate::os::testing::on_linux() && name == "attempt/worker.bwrap" {
             "attempt/worker.sb"
         } else {
             name.as_str()
         };
         let text = if name == "attempt/worker.sb" {
-            return (name.to_owned(), json!("<cage>"));
+            if crate::os::testing::on_linux() {
+                return (name.to_owned(), json!("<cage>"));
+            }
+            let program = stand_in();
+            let uses_program = text.contains(program.to_str().unwrap());
+            let folders: Vec<&Path> = if uses_program {
+                vec![&rig.root, program]
+            } else {
+                vec![&rig.root]
+            };
+            portable(text, &folders, true)
         } else if name.ends_with(".env") {
             // The name of the user is another one elsewhere, and macOS adds a variable.
             let own = format!("USER={}", user::name().unwrap());
             let own_home = format!("HOME={}", rig.at("attempt/home").display());
             let user_home = format!("HOME={}", rig.at("home").display());
+            let body = text.split_once(' ').map_or(text.as_str(), |(_, rest)| rest);
+            check_linux_proxies(body);
             let claude = text
                 .split('\0')
                 .any(|word| word.contains("CLAUDE_CODE_TMPDIR="));
             let words = text.split('\0').filter(|word| {
-                !word.starts_with("__CF")
-                    && ![
-                        "HTTP_PROXY=",
-                        "HTTPS_PROXY=",
-                        "http_proxy=",
-                        "https_proxy=",
-                        "NO_PROXY=",
-                        "no_proxy=",
-                    ]
-                    .iter()
-                    .any(|prefix| word.starts_with(prefix))
+                !word.starts_with("__CF") && !(crate::os::testing::on_linux() && proxy_prefix(word))
             });
             let words = words.map(|word| {
                 if *word == own {
                     "USER=$USER"
-                } else if claude && *word == own_home {
+                } else if crate::os::testing::on_linux() && claude && *word == own_home {
                     user_home.as_str()
                 } else {
                     word
@@ -193,26 +194,89 @@ fn words(evidence: &Evidence, name: &str) -> Vec<String> {
 }
 
 /// The names of the variables that a tool got.
+fn proxy_prefix(word: &str) -> bool {
+    [
+        "HTTP_PROXY=",
+        "HTTPS_PROXY=",
+        "http_proxy=",
+        "https_proxy=",
+        "NO_PROXY=",
+        "no_proxy=",
+    ]
+    .iter()
+    .any(|prefix| word.starts_with(prefix))
+}
+
+fn check_linux_proxies(env: &str) {
+    if !crate::os::testing::on_linux() {
+        return;
+    }
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let vars: BTreeMap<&str, &str> = env
+            .split('\0')
+            .filter_map(|word| word.split_once('='))
+            .collect();
+        let get = |name: &str| {
+            *vars
+                .get(name)
+                .unwrap_or_else(|| panic!("the worker has no {name}"))
+        };
+        let upper = get("HTTP_PROXY");
+        assert_eq!(
+            get("http_proxy"),
+            upper,
+            "http_proxy does not match HTTP_PROXY"
+        );
+        let https = get("HTTPS_PROXY");
+        assert_eq!(
+            get("https_proxy"),
+            https,
+            "https_proxy does not match HTTPS_PROXY"
+        );
+        for value in [upper, https] {
+            let port = value
+                .strip_prefix("http://127.0.0.1:")
+                .unwrap_or_else(|| panic!("proxy has the wrong form: {value}"));
+            assert!(
+                !port.is_empty() && port.chars().all(|c| c.is_ascii_digit()),
+                "proxy has the wrong form: {value}"
+            );
+        }
+        let no_proxy = get("NO_PROXY");
+        assert_eq!(
+            get("no_proxy"),
+            no_proxy,
+            "no_proxy does not match NO_PROXY"
+        );
+        assert!(
+            no_proxy.split(',').any(|host| host == "localhost")
+                && no_proxy.split(',').any(|host| host == "127.0.0.1"),
+            "NO_PROXY has the wrong form: {no_proxy}"
+        );
+    });
+}
+
 fn variables(evidence: &Evidence, name: &str) -> Vec<String> {
     let name_of = |word: &String| word.split_once('=').unwrap().0.to_owned();
-    let names = words(evidence, name)
-        .iter()
-        .map(name_of)
-        .collect::<Vec<_>>();
+    let words = words(evidence, name);
+    check_linux_proxies(&words.join("\0"));
+    let names = words.iter().map(name_of).collect::<Vec<_>>();
     // macOS adds this one to each program; Linux adds the proxy of the door.
     names
         .into_iter()
         .filter(|name| {
             !name.starts_with("__CF")
-                && ![
-                    "HTTP_PROXY",
-                    "HTTPS_PROXY",
-                    "http_proxy",
-                    "https_proxy",
-                    "NO_PROXY",
-                    "no_proxy",
-                ]
-                .contains(&name.as_str())
+                && !(crate::os::testing::on_linux()
+                    && [
+                        "HTTP_PROXY",
+                        "HTTPS_PROXY",
+                        "http_proxy",
+                        "https_proxy",
+                        "NO_PROXY",
+                        "no_proxy",
+                    ]
+                    .contains(&name.as_str()))
         })
         .collect()
 }
@@ -238,7 +302,14 @@ fn claude_gets_the_same_and_leaves_the_same() {
     };
     let (said, evidence) = compare(&rig, &says(json!({})), &build);
     assert_eq!(said["said"]["result"]["status"], "done");
-    assert_eq!(said["records"][0]["cli"], "<cage>");
+    assert_eq!(
+        said["records"][0]["cli"],
+        if crate::os::testing::on_linux() {
+            "bwrap"
+        } else {
+            "claude"
+        }
+    );
     let kept = [
         "brief.md",
         "raw.json",
@@ -325,7 +396,14 @@ fn agy_gets_the_same_and_leaves_the_same() {
     let build = rig.builder(DriverName::Agy);
     let (said, evidence) = compare(&rig, &builds, &build);
     assert_eq!(said["said"]["result"]["status"], "done");
-    assert_eq!(said["records"][0]["cli"], "<cage>");
+    assert_eq!(
+        said["records"][0]["cli"],
+        if crate::os::testing::on_linux() {
+            "bwrap"
+        } else {
+            "agy"
+        }
+    );
     let kept = [
         "brief.md",
         "quota.json",
@@ -421,10 +499,10 @@ fn every_start_of_a_tool_is_in_its_cage() {
     let (claude_builder, claude_verifier, agy_builder, agy_verifier) =
         if crate::os::testing::on_linux() {
             (
-                "open closed closed closed open open open ",
-                "open closed closed closed closed open open ",
-                "open closed closed closed open open open ",
-                "open open closed closed open open open ",
+                "open closed closed closed open closed open ",
+                "open closed closed closed closed closed open ",
+                "open closed closed closed open closed open ",
+                "open open closed closed open closed open ",
             )
         } else {
             (

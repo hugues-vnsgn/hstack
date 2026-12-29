@@ -22,6 +22,52 @@ pub(crate) fn on_macos() -> bool {
     cfg!(target_os = "macos")
 }
 
+/// A temporary folder for a test rig. On Linux it is below `/var/tmp`, so a cage that hides
+/// paths outside its own folders is not confused by the test's own `/tmp`.
+pub(crate) fn test_tempdir(prefix: &str) -> tempfile::TempDir {
+    let builder = || tempfile::Builder::new().prefix(prefix).to_owned();
+    if on_linux() {
+        builder()
+            .tempdir_in("/var/tmp")
+            .expect("a temporary folder")
+    } else {
+        builder().tempdir().expect("a temporary folder")
+    }
+}
+
+/// The process group on this computer that holds `marker` in its environment.
+pub(crate) fn host_group_of_env(marker: &str) -> Option<u32> {
+    #[cfg(target_os = "linux")]
+    {
+        let needle = marker.as_bytes();
+        for entry in fs::read_dir("/proc").ok()? {
+            let entry = entry.ok()?;
+            if entry.file_name().to_string_lossy().parse::<u32>().is_err() {
+                continue;
+            }
+            let Ok(environ) = fs::read(entry.path().join("environ")) else {
+                continue;
+            };
+            if !environ.split(|byte| *byte == 0).any(|word| word == needle) {
+                continue;
+            }
+            let Ok(stat) = fs::read_to_string(entry.path().join("stat")) else {
+                continue;
+            };
+            let rest = stat.rsplit_once(')')?.1;
+            let mut fields = rest.split_whitespace();
+            let (_state, _ppid, pgrp) = (fields.next()?, fields.next()?, fields.next()?);
+            return pgrp.parse().ok();
+        }
+        None
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = marker;
+        None
+    }
+}
+
 pub(crate) use rustix::process::Signal;
 use rustix::process::{Pid, getuid, kill_process, kill_process_group, test_kill_process_group};
 use serde_json::{Value, json};
@@ -89,9 +135,12 @@ impl Recorded {
             new.borrow_mut().push(ours.clone());
         } else {
             let expected = self.next();
-            if let Some(difference) =
-                difference(&with_cage_names(ours), &with_cage_names(&expected))
-            {
+            let (ours, expected) = if on_linux() {
+                (with_linux_names(ours), with_linux_names(&expected))
+            } else {
+                (ours.clone(), expected)
+            };
+            if let Some(difference) = difference(&ours, &expected) {
                 panic!("{about}: {difference}");
             }
         }
@@ -114,9 +163,9 @@ impl Drop for Recorded {
     }
 }
 
-/// A cage's rules file and the name of the program that leads its process group are not the same
-/// on every computer. Both stand in as `<cage>`.
-fn with_cage_names(value: &Value) -> Value {
+/// A cage's rules file and the name of the program that leads its process group differ on Linux.
+/// Linux stands in `<cage>`; the Mac compares its own words byte for byte.
+fn with_linux_names(value: &Value) -> Value {
     match value {
         Value::Object(fields) => {
             let mut out = serde_json::Map::new();
@@ -124,16 +173,16 @@ fn with_cage_names(value: &Value) -> Value {
                 if name == "attempt/worker.sb" || name == "attempt/worker.bwrap" {
                     out.insert("attempt/worker.sb".into(), json!("<cage>"));
                 } else if name == "cli"
-                    && matches!(value.as_str(), Some("claude" | "agy" | "bwrap"))
+                    && matches!(value.as_str(), Some("claude" | "agy" | "bwrap" | "<cage>"))
                 {
                     out.insert(name.clone(), json!("<cage>"));
                 } else {
-                    out.insert(name.clone(), with_cage_names(value));
+                    out.insert(name.clone(), with_linux_names(value));
                 }
             }
             Value::Object(out)
         }
-        Value::Array(items) => Value::Array(items.iter().map(with_cage_names).collect()),
+        Value::Array(items) => Value::Array(items.iter().map(with_linux_names).collect()),
         Value::String(text) => {
             let mut text = text.replace(
                 "the home directory $ROOT/attempt/home",
@@ -200,7 +249,6 @@ pub(crate) fn with_names(value: &Value, names: &[(&str, &str)]) -> Value {
 /// A profile without what differs on each computer: the folders above `folders`, and the user's
 /// number. With `must_list`, each folder above must be named by the profile's
 /// `(allow file-read-metadata ...)` rule, and nowhere else.
-#[cfg(target_os = "macos")]
 pub(crate) fn portable(profile: &str, folders: &[&Path], must_list: bool) -> String {
     portable_checked(profile, folders, must_list).unwrap_or_else(|problem| panic!("{problem}"))
 }

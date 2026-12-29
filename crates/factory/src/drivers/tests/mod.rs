@@ -20,7 +20,7 @@ use std::{env, fs};
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use tempfile::{TempDir, tempdir};
+use tempfile::TempDir;
 
 use super::*;
 use crate::os::cage::CLAUDE_LOGIN;
@@ -104,7 +104,7 @@ struct Rig {
 
 impl Rig {
     fn new() -> Self {
-        let folder = tempdir().unwrap();
+        let folder = crate::os::testing::test_tempdir("rig-");
         let root = resolve(folder.path());
         let rig = Self {
             _folder: Some(folder),

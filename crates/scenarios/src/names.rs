@@ -153,8 +153,8 @@ impl Names {
             ),
             (Regex::new(r"\bprocess group \d+")?, "process group <pid>"),
             (
-                Regex::new(r"(?m)^(?:PASS|FAIL)  sandbox(?:_exec)? .*$")?,
-                "<cage-check>",
+                Regex::new(r"(?m)^(PASS|FAIL)  sandbox(?:_exec)? .*$")?,
+                "$1  <cage-check>",
             ),
             (Regex::new(r"got '<user>/\.ssh'")?, "got '<user>/.SSH'"),
         ];

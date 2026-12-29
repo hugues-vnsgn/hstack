@@ -79,7 +79,7 @@
         "PASS  agy                           agy 1.7.0",
         "FAIL  agy_quota:gemini-4-neon-high  weekly at 0%, resets soon",
         "PASS  forge:octo                    token readable",
-        "<cage-check>",
+        "PASS  <cage-check>",
         "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
         "doctor: FAIL"
       ]
@@ -94,7 +94,7 @@
         "PASS  agy                           agy 1.7.0",
         "FAIL  agy_quota:gemini-4-neon-high  agy usage exited 1",
         "PASS  forge:octo                    token readable",
-        "<cage-check>",
+        "PASS  <cage-check>",
         "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
         "doctor: FAIL"
       ]
@@ -109,7 +109,7 @@
         "FAIL  agy                           exited 1: agy 1.7.0",
         "PASS  agy_quota:gemini-4-neon-high  ok",
         "PASS  forge:octo                    token readable",
-        "<cage-check>",
+        "PASS  <cage-check>",
         "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
         "doctor: FAIL"
       ]
@@ -124,7 +124,7 @@
         "PASS  agy                           agy 1.7.0",
         "PASS  agy_quota:gemini-4-neon-high  ok",
         "FAIL  forge:octo                    `gh auth token --user octo` failed with exit 1: no token=[REDACTED] for octo",
-        "<cage-check>",
+        "PASS  <cage-check>",
         "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
         "doctor: FAIL"
       ]
@@ -139,7 +139,7 @@
         "PASS  claude                        2.1.400 (Claude Code)",
         "PASS  agy                           agy 1.7.0",
         "PASS  forge:octo                    token readable",
-        "<cage-check>",
+        "PASS  <cage-check>",
         "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
         "doctor: FAIL"
       ]
@@ -154,7 +154,7 @@
         "PASS  claude                        2.1.400 (Claude Code)",
         "PASS  agy                           agy 1.7.0",
         "PASS  forge:octo                    token readable",
-        "<cage-check>",
+        "PASS  <cage-check>",
         "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
         "doctor: FAIL"
       ]
@@ -168,7 +168,7 @@
         "PASS  claude                        2.1.400 (Claude Code)",
         "PASS  agy                           agy 1.7.0",
         "PASS  agy_quota:gemini-4-neon-high  ok",
-        "<cage-check>",
+        "PASS  <cage-check>",
         "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
         "doctor: FAIL"
       ]
@@ -184,7 +184,7 @@
         "PASS  agy                           agy 1.7.0",
         "PASS  agy_quota:gemini-4-neon-high  ok",
         "PASS  forge:octo                    token readable",
-        "<cage-check>",
+        "PASS  <cage-check>",
         "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
         "doctor: FAIL"
       ]
@@ -198,7 +198,7 @@
         "PASS  claude                        2.1.400 (Claude Code)",
         "PASS  agy                           agy 1.7.0",
         "PASS  agy_quota:gemini-4-neon-high  ok",
-        "<cage-check>",
+        "PASS  <cage-check>",
         "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
         "doctor: FAIL"
       ]
@@ -212,7 +212,7 @@
         "PASS  claude                        2.1.400 (Claude Code)",
         "PASS  agy                           agy 1.7.0",
         "PASS  agy_quota:gemini-4-neon-high  ok",
-        "<cage-check>",
+        "PASS  <cage-check>",
         "FAIL  sqlite_ledger                 ledger <home>/ledger.db: file is not a database",
         "doctor: FAIL"
       ]
@@ -226,7 +226,7 @@
         "PASS  claude                        2.1.400 (Claude Code)",
         "PASS  agy                           agy 1.7.0",
         "PASS  agy_quota:gemini-4-neon-high  ok",
-        "<cage-check>",
+        "PASS  <cage-check>",
         "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
         "doctor: FAIL"
       ]

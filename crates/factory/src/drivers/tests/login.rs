@@ -341,8 +341,12 @@ pub(super) fn stop_during(
     assert!(!is_held || rig.at("attempt/home").join(login).exists());
     let worker = if act == "run" {
         rig.child_pid(driver)
+    } else if crate::os::testing::on_linux() {
+        // `agy usage` runs in a cage, so its number is a process of that cage, not ours.
+        let marker = format!("TMPDIR={}", rig.at("attempt/tmp").display());
+        crate::os::testing::host_group_of_env(&marker)
+            .unwrap_or_else(|| panic!("no host process group with {marker}"))
     } else {
-        // `agy usage` runs outside every cage, so its number is the host's.
         number_in(&rig.at(&format!("attempt/tmp/stage/{act}.pid")))
     };
     send(signal, &hstack);

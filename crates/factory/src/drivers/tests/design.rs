@@ -42,16 +42,17 @@ fn start(rig: &Rig, task: &Task, answer: &Value) -> (Vec<String>, [String; 4]) {
     let env = env
         .split('\0')
         .filter(|name| {
-            ![
-                "HTTP_PROXY=",
-                "HTTPS_PROXY=",
-                "http_proxy=",
-                "https_proxy=",
-                "NO_PROXY=",
-                "no_proxy=",
-            ]
-            .iter()
-            .any(|prefix| name.starts_with(prefix))
+            !(crate::os::testing::on_linux()
+                && [
+                    "HTTP_PROXY=",
+                    "HTTPS_PROXY=",
+                    "http_proxy=",
+                    "https_proxy=",
+                    "NO_PROXY=",
+                    "no_proxy=",
+                ]
+                .iter()
+                .any(|prefix| name.starts_with(prefix)))
         })
         .collect::<Vec<_>>()
         .join("\0");

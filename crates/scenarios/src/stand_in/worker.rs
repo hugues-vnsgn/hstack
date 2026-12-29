@@ -21,19 +21,18 @@ const AGY_LOGIN: &str = ".gemini/antigravity-cli/antigravity-oauth-token";
 const QUOTA_GROUPS: [&str; 2] = ["Gemini Models", "Claude and GPT models"];
 
 pub fn added_by_the_system(name: &str) -> bool {
-    matches!(
-        name,
-        "PWD"
-            | "OLDPWD"
-            | "SHLVL"
-            | "_"
-            | "HTTPS_PROXY"
-            | "HTTP_PROXY"
-            | "https_proxy"
-            | "http_proxy"
-            | "NO_PROXY"
-            | "no_proxy"
-    ) || name.starts_with("__CF")
+    matches!(name, "PWD" | "OLDPWD" | "SHLVL" | "_")
+        || name.starts_with("__CF")
+        || (cfg!(target_os = "linux")
+            && matches!(
+                name,
+                "HTTPS_PROXY"
+                    | "HTTP_PROXY"
+                    | "https_proxy"
+                    | "http_proxy"
+                    | "NO_PROXY"
+                    | "no_proxy"
+            ))
 }
 
 fn env_path(name: &str) -> Result<PathBuf> {
@@ -82,6 +81,7 @@ fn call(args: &[String], stdin: &str) -> Result<Value> {
 }
 
 fn record(args: &[String], stdin: &str) -> Result<()> {
+    check_linux_proxies();
     let path = env_path("TMPDIR")?.join("call.json");
     fs::write(path, serde_json::to_vec_pretty(&call(args, stdin)?)?)?;
     Ok(())
