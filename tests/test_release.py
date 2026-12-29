@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from scripts.release import Stop, checksums, take_linux_files
+from scripts.release import Stop, checksums, run, take_linux_files
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMIT = "a" * 40
@@ -344,3 +344,10 @@ def test_a_linux_program_that_no_user_should_get_is_refused(
     linux.upload(ARM64, packed)
     assert reason in linux.refused()
     assert not list(linux.dist.parent.parent.rglob("planted"))
+
+
+def test_a_command_that_fails_shows_what_it_said(capsys: pytest.CaptureFixture[str]) -> None:
+    said = "print('scenario x: failed'); raise SystemExit(3)"
+    with pytest.raises(Stop, match="ended with 3"):
+        run(sys.executable, "-c", said)
+    assert "scenario x: failed" in capsys.readouterr().err

@@ -51,6 +51,8 @@ def run(*command: str | Path, cwd: Path | None = None, env: Mapping[str, str] | 
     """Runs a command and gives its output. Its progress stays on the screen."""
     done = subprocess.run(command, cwd=cwd, env=env, stdout=subprocess.PIPE, text=True)
     if done.returncode != 0:
+        # The end of it names what failed, such as a scenario.
+        print(done.stdout[-20_000:], file=sys.stderr)
         raise Stop(f"{' '.join(map(str, command))} ended with {done.returncode}")
     return done.stdout.strip()
 
