@@ -902,7 +902,7 @@ sandbox_allow = []
 <ul>
 <li><strong>One person finishes a run.</strong> Only the computer that ran it can publish or merge it with <code>hstack</code>.</li>
 <li><strong>Review the pull request on GitHub as usual, but do not push to its branch.</strong> A new commit ends the run in <code>BLOCKED_PR_DRIFTED</code>. Turn a review comment into a new work item.</li>
-<li><strong>If a teammate merges the pull request on GitHub,</strong> run <code>hstack resume &lt;run_id&gt;</code>. It records the merge if the head commit still matches. GitHub does not check that the commit is the verified one, so prefer <code>hstack merge</code>.</li>
+<li><strong>If a teammate merges the pull request on GitHub,</strong> run <code>hstack resume &lt;run_id&gt;</code>. It records the merge only if the pull request still has the run's head commit and base branch, and <code>origin</code> still names its repository. After a merge into another branch, the run ends in <code>BLOCKED_PR_DRIFTED</code>. GitHub does not check that the commit is the verified one, so prefer <code>hstack merge</code>.</li>
 <li><strong>Name whose issues you trust.</strong> <code>hstack ingest gh</code> accepts only issues by your <code>forge_account</code>. To accept a teammate's, add this table to the repo config. The list replaces the default, so include yourself:</li>
 </ul>
 <pre><code class="language-toml">[intake]
@@ -1847,12 +1847,12 @@ hstack resume &lt;run_id&gt;
 <tr>
 <td>Claude Code</td>
 <td>The Feature playbook and step 1 of Shipping, headless and in an Orca pane. A bug fix led in an Orca pane. The install. A new session that ran an installed 0.11.0</td>
-<td>No other runs recorded</td>
+<td>A playbook run with an installed 0.11.0 or 0.11.1, and a run up to a push or a pull request</td>
 </tr>
 <tr>
 <td>Google Antigravity</td>
 <td>The Feature playbook in an Orca pane. A bug fix led in an Orca pane. A new session that ran an installed 0.11.0</td>
-<td>The install command with 0.11.0 and other runs</td>
+<td>The install command with 0.11.0, a playbook run with an installed 0.11.0 or 0.11.1, and a run up to a push or a pull request</td>
 </tr>
 <tr>
 <td>omp</td>
