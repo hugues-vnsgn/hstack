@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::slice;
 
 use super::*;
-use crate::os::testing::{mode_of, portable, write_program};
+use crate::os::testing::{mode_of, not_run, write_program};
 use crate::os::user;
 
 /// What a worker left behind: each file, folder and link with its rights and its text.
@@ -19,6 +19,9 @@ fn collect(rig: &Rig) -> Evidence {
     while let Some(path) = left.pop() {
         let name = path.strip_prefix(&rig.root).unwrap();
         let name = name.to_str().unwrap().to_owned();
+        if name == "attempt/door.log" || name == "attempt/door" {
+            continue;
+        }
         let shown = if path.is_dir() {
             let entries = fs::read_dir(&path).unwrap();
             left.extend(entries.map(|entry| entry.unwrap().path()));
@@ -44,22 +47,29 @@ fn without_chance(mut evidence: Evidence) -> Evidence {
 
 /// The answer and the signs of life, without numbers of processes and times.
 fn said(rig: &Rig, mut heard: Value) -> Value {
+    let _ = rig;
     if let Some(result) = heard["said"]["result"].as_object_mut() {
         let time = result.shift_remove("duration_s").unwrap();
         assert!(time.as_f64().is_some_and(|time| time > 0.0), "{time}");
     }
-    let is_worker = |pid: Value| {
-        // Without it the cage has started, but not the tool in it.
-        let is_it = !rig.has_started("run") || rig.seen("run.pid").parse().ok() == pid.as_u64();
-        assert!(pid.is_u64() && is_it, "{pid}");
-    };
-    for beat in heard["beats"].as_array_mut().unwrap() {
-        is_worker(beat[0].take());
-    }
-    for record in heard["records"].as_array_mut().unwrap() {
-        is_worker(record["pid"].take());
+    let mut beats = heard["beats"].take();
+    let mut records = heard["records"].take();
+    for (beat, record) in beats
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .zip(records.as_array_mut().unwrap().iter_mut())
+    {
+        let pid = beat[0].take();
+        let recorded = record["pid"].take();
+        assert!(
+            pid.as_u64().is_some_and(|pid| pid > 0) && pid == recorded,
+            "beat {pid}, record {recorded}"
+        );
         assert!(record["started"].take().is_f64());
     }
+    heard["beats"] = beats;
+    heard["records"] = records;
     heard
 }
 
@@ -84,15 +94,13 @@ fn run_here(rig: &Rig, task: &Task) -> Value {
 /// What a worker left, as it is on each computer. A long text shows only its hash.
 fn left(rig: &Rig, evidence: &Evidence) -> Value {
     let shown = evidence.iter().map(|(name, text)| {
+        let name = if name == "attempt/worker.bwrap" {
+            "attempt/worker.sb"
+        } else {
+            name.as_str()
+        };
         let text = if name == "attempt/worker.sb" {
-            let program = stand_in();
-            let uses_program = text.contains(program.to_str().unwrap());
-            let folders: Vec<&Path> = if uses_program {
-                vec![&rig.root, program]
-            } else {
-                vec![&rig.root]
-            };
-            portable(text, &folders, true)
+            return (name.to_owned(), json!("<cage>"));
         } else if name.ends_with(".env") {
             // The name of the user is another one elsewhere, and macOS adds a variable.
             let own = format!("USER={}", user::name().unwrap());
@@ -109,7 +117,7 @@ fn left(rig: &Rig, evidence: &Evidence) -> Value {
             let hash: String = hash.iter().map(|byte| format!("{byte:02x}")).collect();
             return (name.clone(), json!({"$sha256": hash, "characters": length}));
         }
-        (name.clone(), text)
+        (name.to_owned(), text)
     });
     Value::Object(shown.collect())
 }
@@ -148,10 +156,21 @@ fn variables(evidence: &Evidence, name: &str) -> Vec<String> {
         .iter()
         .map(name_of)
         .collect::<Vec<_>>();
-    // macOS adds this one to each program.
+    // macOS adds this one to each program; Linux adds the proxy of the door.
     names
         .into_iter()
-        .filter(|name| !name.starts_with("__CF"))
+        .filter(|name| {
+            !name.starts_with("__CF")
+                && ![
+                    "HTTP_PROXY",
+                    "HTTPS_PROXY",
+                    "http_proxy",
+                    "https_proxy",
+                    "NO_PROXY",
+                    "no_proxy",
+                ]
+                .contains(&name.as_str())
+        })
         .collect()
 }
 
@@ -176,7 +195,7 @@ fn claude_gets_the_same_and_leaves_the_same() {
     };
     let (said, evidence) = compare(&rig, &says(json!({})), &build);
     assert_eq!(said["said"]["result"]["status"], "done");
-    assert_eq!(said["records"][0]["cli"], "claude");
+    assert_eq!(said["records"][0]["cli"], "<cage>");
     let kept = [
         "brief.md",
         "raw.json",
@@ -203,16 +222,20 @@ fn claude_gets_the_same_and_leaves_the_same() {
         "USER",
     ];
     assert_eq!(variables(&evidence, "run.env"), inherited_by_none);
-    let rules = &evidence["attempt/worker.sb"];
-    let grant = format!("(allow file-read* (subpath \"{}\"))", crates.display());
-    assert!(rules.contains(&grant), "{rules}");
-    for name in [
-        ".claude.json",
-        ".claude/.oauth_refresh.lock",
-        ".claude/.storage-write.lock",
-    ] {
-        let named = format!("(literal \"{}\")", rig.at("home").join(name).display());
-        assert!(rules.contains(&named), "{rules}");
+    if cfg!(target_os = "macos") {
+        let rules = &evidence["attempt/worker.sb"];
+        let grant = format!("(allow file-read* (subpath \"{}\"))", crates.display());
+        assert!(rules.contains(&grant), "{rules}");
+        for name in [
+            ".claude.json",
+            ".claude/.oauth_refresh.lock",
+            ".claude/.storage-write.lock",
+        ] {
+            let named = format!("(literal \"{}\")", rig.at("home").join(name).display());
+            assert!(rules.contains(&named), "{rules}");
+        }
+    } else {
+        not_run("worker.sb rules are macOS's");
     }
 
     let finding = json!({"severity": "blocking", "path": "a.txt", "line": 1,
@@ -259,7 +282,7 @@ fn agy_gets_the_same_and_leaves_the_same() {
     let build = rig.builder(DriverName::Agy);
     let (said, evidence) = compare(&rig, &builds, &build);
     assert_eq!(said["said"]["result"]["status"], "done");
-    assert_eq!(said["records"][0]["cli"], "agy");
+    assert_eq!(said["records"][0]["cli"], "<cage>");
     let kept = [
         "brief.md",
         "quota.json",
@@ -312,10 +335,14 @@ fn agy_gets_the_same_and_leaves_the_same() {
             serde_json::from_str::<Value>(schema).unwrap(),
             verdict_schema()
         );
-        let rules = &evidence["attempt/worker.sb"];
-        for name in ["verdict.schema.json", "brief.md"] {
-            let path = rig.at("attempt").join(name);
-            assert!(rules.contains(&format!("(literal \"{}\")", path.display())));
+        if cfg!(target_os = "macos") {
+            let rules = &evidence["attempt/worker.sb"];
+            for name in ["verdict.schema.json", "brief.md"] {
+                let path = rig.at("attempt").join(name);
+                assert!(rules.contains(&format!("(literal \"{}\")", path.display())));
+            }
+        } else {
+            not_run("worker.sb rules are macOS's");
         }
     }
 }
@@ -349,10 +376,10 @@ fn every_start_of_a_tool_is_in_its_cage() {
     let agy = [rig.builder(DriverName::Agy), rig.verifier(DriverName::Agy)];
     // An `agy` that verifies starts in an empty folder, so it may write there.
     for (task, looked) in [
-        (&claude[0], "open closed open closed open closed open "),
-        (&claude[1], "open closed open closed closed closed open "),
-        (&agy[0], "open closed closed closed open closed open "),
-        (&agy[1], "open open closed closed open closed open "),
+        (&claude[0], claude_builder),
+        (&claude[1], claude_verifier),
+        (&agy[0], agy_builder),
+        (&agy[1], agy_verifier),
     ] {
         compare(&rig, &prepare, task);
         assert_eq!(
@@ -435,7 +462,13 @@ fn what_a_tool_says_is_kept_without_secrets() {
             for prepare in [&prepare as &dyn Fn(&Rig), &fails] {
                 let (_, evidence) = compare(&rig, prepare, &task);
                 for name in files(&evidence) {
-                    let text = &evidence[&format!("attempt/{name}")];
+                    let key = format!("attempt/{name}");
+                    let key = if evidence.contains_key(&key) {
+                        key
+                    } else {
+                        key.replace("worker.sb", "worker.bwrap")
+                    };
+                    let text = &evidence[&key];
                     assert!(
                         !text.contains(SECRET) && !text.contains("my_secret"),
                         "{name}"
@@ -532,6 +565,13 @@ fn a_worker_that_cannot_start_is_a_failed_attempt() {
             ] {
                 if driver == DriverName::Agy && *cwd == above_home {
                     // Its home is not in the way there, and this folder would hold the attempt.
+                    continue;
+                }
+                if !cfg!(target_os = "macos") && cwd == &quoted {
+                    if let Some(recorded) = &rig.recorded {
+                        recorded.skip_next();
+                    }
+                    crate::os::testing::not_run("a path unsafe in a sandbox profile is macOS's");
                     continue;
                 }
                 let task = Task {

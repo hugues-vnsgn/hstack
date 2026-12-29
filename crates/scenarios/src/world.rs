@@ -283,12 +283,30 @@ impl World {
         Ok(path.to_string_lossy().into_owned())
     }
 
-    /// Write a script that the system can start.
+    /// Write a script that the system can start, moving it into place in one step.
     pub fn write_program(&self, path: &str, text: &str) -> Result<String> {
-        let path = self.write_file(path, text)?;
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let path = self.root.join(path);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let temporary = path.with_file_name(format!(
+            ".{}.{}.{}.tmp",
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("program"),
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        put(&temporary, text)?;
         #[cfg(unix)]
-        fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755))?;
-        Ok(path)
+        fs::set_permissions(
+            &temporary,
+            std::os::unix::fs::PermissionsExt::from_mode(0o755),
+        )?;
+        fs::rename(&temporary, &path)?;
+        Ok(path.to_string_lossy().into_owned())
     }
 
     /// Say what each `claude` attempt does, such as `{"builder-1": {"exit": 1}}`.

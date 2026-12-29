@@ -9,12 +9,13 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
 pub(crate) use rustix::process::Signal;
 use rustix::process::{Pid, getuid, kill_process, kill_process_group, test_kill_process_group};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::os::unix::group_id;
 
@@ -35,7 +36,13 @@ pub(crate) struct Recorded {
 impl Recorded {
     pub(crate) fn of(name: &str) -> Self {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recorded");
-        let file = folder.join(format!("{name}.jsonl"));
+        let usual = folder.join(format!("{name}.jsonl"));
+        let linux = folder.join(format!("{name}.linux.jsonl"));
+        let file = if cfg!(target_os = "linux") && linux.is_file() {
+            linux
+        } else {
+            usual
+        };
         let lines = fs::read_to_string(&file);
         let lines = lines.unwrap_or_else(|error| panic!("{}: {error}", file.display()));
         let read = |line| serde_json::from_str(line).expect("a line is JSON");
@@ -46,6 +53,11 @@ impl Recorded {
                 .is_some_and(|value| value == "1")
                 .then(RefCell::default),
         }
+    }
+
+    /// Drops the next answer, for a case of a test that runs only on another computer.
+    pub(crate) fn skip_next(&self) {
+        let _ = self.next();
     }
 
     /// The next answer, for a test that begins with something that 0.3.1 wrote.
@@ -85,6 +97,51 @@ impl Drop for Recorded {
             let left = self.left.get_mut().len();
             assert_eq!(left, 0, "answers left in {}", self.file.display());
         }
+    }
+}
+
+/// A cage's rules file and the name of the program that leads its process group are not the same
+/// on every computer. Both stand in as `<cage>`.
+fn with_cage_names(value: &Value) -> Value {
+    match value {
+        Value::Object(fields) => {
+            let mut out = serde_json::Map::new();
+            for (name, value) in fields {
+                if name == "attempt/worker.sb" || name == "attempt/worker.bwrap" {
+                    out.insert("attempt/worker.sb".into(), json!("<cage>"));
+                } else if name == "cli"
+                    && matches!(value.as_str(), Some("claude" | "agy" | "bwrap"))
+                {
+                    out.insert(name.clone(), json!("<cage>"));
+                } else {
+                    out.insert(name.clone(), with_cage_names(value));
+                }
+            }
+            Value::Object(out)
+        }
+        Value::Array(items) => Value::Array(items.iter().map(with_cage_names).collect()),
+        Value::String(text) => {
+            let mut text = text.replace(
+                "the home directory $ROOT/attempt/home",
+                "the home directory $ROOT/home",
+            );
+            for driver in ["claude", "agy"] {
+                text = text.replace(
+                    &format!(
+                        "sandbox-exec: execvp() of '$ROOT/broken toolchain/{driver}' failed: Operation not permitted"
+                    ),
+                    "<cage-start-error>",
+                );
+                text = text.replace(
+                    &format!(
+                        "hstack: cannot start $ROOT/broken toolchain/{driver}: No such file or directory (os error 2)"
+                    ),
+                    "<cage-start-error>",
+                );
+            }
+            Value::String(text)
+        }
+        other => other.clone(),
     }
 }
 
@@ -129,6 +186,7 @@ pub(crate) fn with_names(value: &Value, names: &[(&str, &str)]) -> Value {
 /// A profile without what differs on each computer: the folders above `folders`, and the user's
 /// number. With `must_list`, each folder above must be named by the profile's
 /// `(allow file-read-metadata ...)` rule, and nowhere else.
+#[cfg(target_os = "macos")]
 pub(crate) fn portable(profile: &str, folders: &[&Path], must_list: bool) -> String {
     portable_checked(profile, folders, must_list).unwrap_or_else(|problem| panic!("{problem}"))
 }
@@ -246,9 +304,17 @@ pub(crate) fn send(signal: Signal, to: &Child) {
 /// Whether hStack can confine a program here. A test that needs it ends early if not, and says so.
 pub(crate) fn has_cage() -> bool {
     if !crate::os::cage::IS_SUPPORTED {
-        not_run("this system has no cage yet");
+        cage_not_run("this system has no cage yet");
     }
     crate::os::cage::IS_SUPPORTED
+}
+
+/// A check that needs a cage and cannot have one. The variable makes such a gap fail.
+pub(crate) fn cage_not_run(reason: &str) {
+    if std::env::var("HSTACK_CAGE_MUST_WORK").ok().as_deref() == Some("1") {
+        panic!("HSTACK_CAGE_MUST_WORK=1: NOT RUN: {reason}");
+    }
+    not_run(reason);
 }
 
 /// Says that a test did not run. `eprintln!` would not do, because `cargo test` hides its text when
@@ -265,6 +331,9 @@ pub(crate) fn make_link(target: &Path, link: &Path) {
 }
 
 /// Writes a script that the system can start, to stand in for a tool such as `gh`.
+///
+/// The file is written aside and moved into place, so a process starting the old one never sees
+/// it half written or held open for writing.
 pub(crate) fn write_program(path: &Path, script: &str) {
     fs::write(path, script).expect("the folder takes a file");
     set_mode(path, 0o755);

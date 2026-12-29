@@ -46,6 +46,13 @@ pub fn run(scenarios: &[Scenario], stand_in: &str, golden: &Path) -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let Some(hstack) = std::env::var_os("HSTACK_BIN") else {
+        if std::env::var("HSTACK_CAGE_MUST_WORK").ok().as_deref() == Some("1") {
+            eprintln!(
+                "HSTACK_CAGE_MUST_WORK=1: scenarios: {} not run, because HSTACK_BIN names no program",
+                chosen.len()
+            );
+            return ExitCode::FAILURE;
+        }
         println!(
             "scenarios: {} skipped, because HSTACK_BIN names no program",
             chosen.len()

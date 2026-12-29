@@ -4,7 +4,6 @@ use std::path::Path;
 use std::process::Command;
 
 use super::*;
-use crate::os::testing::not_run;
 
 const NOT_THERE: i32 = libc::ENOSYS;
 const NO_FAMILY: i32 = libc::EAFNOSUPPORT;
@@ -82,7 +81,8 @@ fn under_the_filter() {
 #[test]
 fn the_filter_refuses_what_a_private_view_leaves_open() {
     if !Path::new("/usr/bin/bwrap").exists() {
-        return not_run("bubblewrap is not installed");
+        crate::os::testing::cage_not_run("bubblewrap is not installed");
+        return;
     }
     for (name, error, refused) in answers() {
         assert_ne!(error, refused, "{name} fails the same way without a filter");

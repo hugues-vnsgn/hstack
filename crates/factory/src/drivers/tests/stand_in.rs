@@ -25,7 +25,12 @@ pub fn main() {
     let is_usage = args.first().is_some_and(|arg| arg == "usage");
     let act = if is_usage { "usage" } else { "run" };
     let at = |name: &str| stage.join(format!("{act}.{name}"));
-    let note = |name: &str, text: &[u8]| fs::write(at(name), text).expect("the stage is open");
+    let note = |name: &str, text: &[u8]| {
+        let path = at(name);
+        fs::write(&path, text).expect("the stage is open");
+        #[cfg(unix)]
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).expect("the stage is open");
+    };
 
     let mut stdin = Vec::new();
     let end = io::stdin().read_to_end(&mut stdin);
@@ -57,6 +62,8 @@ pub fn main() {
         .lines()
     {
         looked += if fs::write(path, "w").is_ok() {
+            #[cfg(unix)]
+            let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o644));
             "open "
         } else {
             "closed "

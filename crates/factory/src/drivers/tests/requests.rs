@@ -175,10 +175,15 @@ fn a_worker_beats_with_its_last_tool_and_the_quota_check_does_not_beat() {
             beats.borrow_mut().push(beat.clone());
         })
         .unwrap();
-        let pid = rig.seen("run.pid").parse().unwrap();
+        let seen = beats.into_inner();
+        let pid = if cfg!(target_os = "linux") {
+            seen.first().expect("a beat").pid
+        } else {
+            rig.seen("run.pid").parse().unwrap()
+        };
         let beat = |last_activity| WorkerBeat { pid, last_activity };
         let expected = [beat(None), beat(Some(format!("{tool} src/a.py")))];
-        assert_eq!(beats.into_inner(), expected, "{role} {driver}");
+        assert_eq!(seen, expected, "{role} {driver}");
     };
     thread::scope(|scope| {
         for role in ["builder", "verifier"] {

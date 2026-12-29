@@ -143,7 +143,16 @@ fn collect(
     for entry in entries {
         let path = entry.path();
         if path.is_dir() {
-            collect(world, root, &path, names, files)?;
+            // A killed hStack leaves the folder of its door socket until resume or close.
+            let in_attempt = path
+                .parent()
+                .and_then(Path::parent)
+                .and_then(Path::file_name)
+                .is_some_and(|name| name == "attempts");
+            if in_attempt && entry.file_name() == "door" {
+                continue;
+            }
+            collect(world, &root, &path, names, files)?;
             continue;
         }
         let name = entry.file_name().to_string_lossy().into_owned();

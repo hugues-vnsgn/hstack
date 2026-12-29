@@ -237,12 +237,12 @@ fn the_copy_for_claude_goes_away_however_the_attempt_ends() {
     assert_eq!(claude.finish()["status"], "failed");
     is_gone("no evidence");
 
-    let status = stop_during(&rig, DriverName::Claude, "run", Signal::TERM);
+    let (status, _worker) = stop_during(&rig, DriverName::Claude, "run", Signal::TERM);
     assert!(status.success(), "{status}");
     is_gone("hStack was stopped");
 
     // A killed hStack leaves it, and `resume` and `close` begin with this call.
-    stop_during(&rig, DriverName::Claude, "run", Signal::KILL);
+    let (_, _worker) = stop_during(&rig, DriverName::Claude, "run", Signal::KILL);
     assert!(copy.join(CLAUDE_LOGIN_FILE).exists());
     let leftover = stop_leftover_worker(&rig.at("attempt"), DriverName::Claude);
     assert!(!matches!(leftover, Leftover::StillRuns(_)), "{leftover:?}");

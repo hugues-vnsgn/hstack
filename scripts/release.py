@@ -130,10 +130,13 @@ def build(checkout: Path, target: str, archive: Path, unpacked: Path) -> Path:
     return unpacked / "hstack"
 
 
-def run_scenarios(checkout: Path, program: Path) -> None:
++def run_scenarios(checkout: Path, program: Path, cage_must_work: bool = False) -> None:
     cargo = ["rustup", "run", RUST, "cargo", "test", "--locked"]
     tests = ["--package", "factory-scenarios", "--test", "scenarios"]
-    print(run(*cargo, *tests, cwd=checkout, env={**os.environ, "HSTACK_BIN": str(program)}))
+    env = {**os.environ, "HSTACK_BIN": str(program)}
+    if cage_must_work:
+        env["HSTACK_CAGE_MUST_WORK"] = "1"
+    print(run(*cargo, *tests, cwd=checkout, env=env))
 
 
 def check_paths(content: bytes, folders: list[str]) -> None:
@@ -289,7 +292,7 @@ def pack(folder: str) -> None:
         (dist / CHECKSUMS).write_text(checksums(dist), encoding="utf-8")
         check_version(program, version)
         check_linux_program(program.read_bytes(), target, version, private_folders())
-        run_scenarios(checkout, program)
+        run_scenarios(checkout, program, cage_must_work=True)
     # What hides secrets must be as good as in the other builds of the program.
     tests = ["--package", "hstack-factory", "--test", "text_speed", "--test", "text_parity"]
     cargo = ["rustup", "run", RUST, "cargo", "test", "--locked", "--target", target]

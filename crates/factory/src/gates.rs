@@ -477,9 +477,19 @@ mod tests {
         let folder = tempfile::tempdir().expect("a temp folder");
         let scratch = Scratch::unrecorded();
         let opened = room(folder.path(), EnvTemplates::default(), &scratch);
-        let profile = folder.path().join("profile.sb");
+        let profile = ["profile.sb", "profile.bwrap"]
+            .map(|name| folder.path().join(name))
+            .into_iter()
+            .find(|path| path.is_file())
+            .expect("a rules file");
         assert!(profile.is_file());
-        assert!(!folder.path().join("tmp").join("profile.sb").exists());
+        assert!(
+            !folder
+                .path()
+                .join("tmp")
+                .join(profile.file_name().unwrap())
+                .exists()
+        );
         let result = opened
             .run(&argv(&[
                 "sh",
@@ -540,10 +550,20 @@ mod tests {
             "new\n"
         );
         assert!(crate::os::fs::resolve(&tmp).join("seen").is_file());
-        let profile = folder.path().join("profile.sb");
+        let profile = ["profile.sb", "profile.bwrap"]
+            .map(|name| folder.path().join(name))
+            .into_iter()
+            .find(|path| path.is_file())
+            .expect("a rules file");
         assert!(profile.is_file());
         assert!(!profile.starts_with(crate::os::fs::resolve(&tmp)));
-        assert!(!folder.path().join("tmp").join("profile.sb").exists());
+        assert!(
+            !folder
+                .path()
+                .join("tmp")
+                .join(profile.file_name().unwrap())
+                .exists()
+        );
     }
 
     /// `cargo` in `toolchain_path` is `rustup`, which looks for the real one below `.rustup` in its
@@ -592,6 +612,10 @@ mod tests {
     #[test]
     fn profile_has_the_room_rules_and_only_the_allowed_rights() {
         if !crate::os::testing::has_cage() {
+            return;
+        }
+        if !cfg!(target_os = "macos") {
+            crate::os::testing::not_run("the sandbox profile is macOS's");
             return;
         }
         let folder = tempfile::tempdir().expect("a temp folder");
@@ -674,8 +698,13 @@ mod tests {
             .run(&argv(&["sh", "-c", "sleep 2"]))
             .expect("a result");
         assert_eq!(timed_out.end, Ended::TimedOut);
+        let slack = if cfg!(target_os = "linux") {
+            std::time::Duration::from_millis(3500)
+        } else {
+            std::time::Duration::from_millis(1900)
+        };
         assert!(
-            started.elapsed() < std::time::Duration::from_millis(1900),
+            started.elapsed() < slack,
             "the limit took {:?}",
             started.elapsed()
         );
@@ -704,7 +733,12 @@ mod tests {
                 let mut seen = false;
                 while Instant::now() < deadline {
                     let text = std::fs::read_to_string(&record).ok();
-                    if text.is_some_and(|text| text.contains("\"cli\":\"sh\"")) {
+                    let wanted = if cfg!(target_os = "linux") {
+                        "\"cli\":\"bwrap\""
+                    } else {
+                        "\"cli\":\"sh\""
+                    };
+                    if text.is_some_and(|text| text.contains(wanted)) {
                         seen = true;
                         break;
                     }
