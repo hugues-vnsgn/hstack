@@ -1,68 +1,33 @@
 {
-  "board": {
-    "all": {
-      "args": ["status","--json"],
-      "exit": 1,
-      "stderr": "hstack: ledger <home>/ledger.db has schema version 3, and a read-only view needs version 4; run hstack status once to upgrade it",
-      "stdout": ""
-    },
-    "each": [
-      {
-        "args": ["status","<run-1>","--json"],
-        "exit": 1,
-        "stderr": "hstack: ledger <home>/ledger.db has schema version 3, and a read-only view needs version 4; run hstack status once to upgrade it",
-        "stdout": ""
-      }
-    ]
-  },
-  "branches": {"github":["refs/heads/main <commit-3>"],"mirror":null},
-  "commits": [
-    null,
-    null,
-    {
-      "author": "Owner <owner@example.invalid>",
-      "changes": [
-        "A\t.gitignore",
-        "A\tREADME.md",
-        "A\tconfig/settings.yml",
-        "A\tpackage-lock.json",
-        "A\tpackage.json",
-        "A\tsrc/app.txt",
-        "A\ttests/existing.test.txt"
-      ],
-      "committer": "Owner <owner@example.invalid>",
-      "message": "base",
-      "parents": [],
-      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
-    }
+  "steps": [
+    {"args":["mcp"],"exit":0,"stdout":"","stderr":""},
+    {"args":["mcp"],"exit":0,"stdout":"","stderr":""}
   ],
-  "forge": {"calls":[],"prs":[]},
-  "left": {"cache":[],"home":["ledger.db","repos"],"runs":[],"tmp":[]},
-  "notes": {
-    "an old ledger": {
-      "id": 1,
-      "jsonrpc": "2.0",
-      "result": {
-        "content": [
-          {
-            "text": "ledger <home>/ledger.db has schema version 3, and a read-only view needs version 4; run hstack status once to upgrade it",
-            "type": "text"
-          }
-        ],
-        "isError": true
-      }
-    },
-    "no ledger": {
-      "id": 1,
-      "jsonrpc": "2.0",
-      "result": {
-        "content": [{"text":"<structuredContent>","type":"text"}],
-        "structuredContent": {"events_cursor":0,"generated_at":"<time>","runs":[]}
-      }
-    }
-  },
   "runs": [
     {
+      "record": [
+        {
+          "base_branch": "main",
+          "base_sha": "<commit-2>",
+          "block_reason": null,
+          "branch_name": "hstack/wi-old-<run-1>",
+          "builder_vendor": "anthropic",
+          "clone_path": "/old/home/work/<run-1>",
+          "work_item_id": "wi-old",
+          "fix_rounds_used": 0,
+          "head_sha": "<commit-1>",
+          "override_sha": null,
+          "pending_action": null,
+          "pr_number": null,
+          "pr_url": null,
+          "repo_id": "widgets",
+          "spec_path": "/old/specs/wi-old.md",
+          "spec_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "state": "VERIFIED",
+          "updated_at": "<time>",
+          "verifier_vendor": "google"
+        }
+      ],
       "attempts": [
         {
           "artifact_dir": "/old/home/runs/<run-1>/attempts/builder-1",
@@ -103,85 +68,120 @@
           "verdict": "PASS"
         }
       ],
-      "clone": null,
       "events": [
         {
+          "to_state": "BASELINE_CHECKING",
           "detail": {},
           "event_id": 1,
           "from_state": "INTAKE",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "BASELINE_CHECKING"
+          "kind": "transition"
         },
         {
+          "to_state": "EXECUTING",
           "detail": {},
           "event_id": 2,
           "from_state": "BASELINE_CHECKING",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "EXECUTING"
+          "kind": "transition"
         },
         {
+          "to_state": "DIFF_GATE",
           "detail": {},
           "event_id": 3,
           "from_state": "EXECUTING",
           "head_sha": "<commit-1>",
-          "kind": "transition",
-          "to_state": "DIFF_GATE"
+          "kind": "transition"
         },
         {
+          "to_state": "TIER1_CHECKING",
           "detail": {},
           "event_id": 4,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-1>",
-          "kind": "transition",
-          "to_state": "TIER1_CHECKING"
+          "kind": "transition"
         },
         {
+          "to_state": "TIER3_REVIEWING",
           "detail": {},
           "event_id": 5,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-1>",
-          "kind": "transition",
-          "to_state": "TIER3_REVIEWING"
+          "kind": "transition"
         },
         {
+          "to_state": "VERIFIED",
           "detail": {},
           "event_id": 6,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-1>",
-          "kind": "transition",
-          "to_state": "VERIFIED"
+          "kind": "transition"
         }
       ],
       "files": {},
-      "record": [
-        {
-          "base_branch": "main",
-          "base_sha": "<commit-2>",
-          "block_reason": null,
-          "branch_name": "hstack/wi-old-<run-1>",
-          "builder_vendor": "anthropic",
-          "clone_path": "/old/home/work/<run-1>",
-          "fix_rounds_used": 0,
-          "head_sha": "<commit-1>",
-          "override_sha": null,
-          "pending_action": null,
-          "pr_number": null,
-          "pr_url": null,
-          "repo_id": "widgets",
-          "spec_path": "/old/specs/wi-old.md",
-          "spec_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "state": "VERIFIED",
-          "updated_at": "<time>",
-          "verifier_vendor": "google",
-          "work_item_id": "wi-old"
-        }
-      ]
+      "clone": null
     }
   ],
-  "steps": [
-    {"args":["mcp"],"exit":0,"stderr":"","stdout":""},
-    {"args":["mcp"],"exit":0,"stderr":"","stdout":""}
+  "board": {
+    "all": {
+      "args": ["status","--json"],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "hstack: ledger <home>/ledger.db has schema version 3, and a read-only view needs version 4; run hstack status once to upgrade it"
+    },
+    "each": [
+      {
+        "args": ["status","<run-1>","--json"],
+        "exit": 1,
+        "stdout": "",
+        "stderr": "hstack: ledger <home>/ledger.db has schema version 3, and a read-only view needs version 4; run hstack status once to upgrade it"
+      }
+    ]
+  },
+  "forge": {"calls":[],"prs":[]},
+  "branches": {"github":["refs/heads/main <commit-3>"],"mirror":null},
+  "left": {"tmp":[],"home":["ledger.db","repos"],"runs":[],"cache":[]},
+  "notes": {
+    "an old ledger": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [
+          {
+            "text": "ledger <home>/ledger.db has schema version 3, and a read-only view needs version 4; run hstack status once to upgrade it",
+            "type": "text"
+          }
+        ],
+        "isError": true
+      }
+    },
+    "no ledger": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [{"text":"<structuredContent>","type":"text"}],
+        "structuredContent": {"events_cursor":0,"generated_at":"<time>","runs":[]}
+      }
+    }
+  },
+  "commits": [
+    null,
+    null,
+    {
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b",
+      "parents": [],
+      "author": "Owner <owner@example.invalid>",
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ]
+    }
   ]
 }

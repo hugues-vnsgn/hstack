@@ -1,252 +1,89 @@
 {
-  "board": {
-    "all": {
-      "args": ["status","--json"],
-      "exit": 0,
-      "stderr": "",
-      "stdout": {"events_cursor":15,"generated_at":"<time>","runs":[]}
+  "steps": [
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 1,
+      "stdout": [
+        "run         <run-1>",
+        "state       BLOCKED_DIFF_GATE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-2>",
+        "fix rounds  0",
+        "blocker     protected_package_json_key package.json: package.json key 'scripts' changed",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "next        this run is final. Read the blocker for each broken rule a...#e5bce95be00d0e15"
+      ],
+      "stderr": ""
     },
-    "each": [
-      {
-        "args": ["status","<run-1>","--json"],
-        "exit": 0,
-        "stderr": "",
-        "stdout": {
-          "attempts": [
-            {
-              "age_s": null,
-              "attempt_id": 1,
-              "driver": "claude",
-              "effort": "high",
-              "head_sha": "<commit-2>",
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "claude-opus-5-6",
-              "role": "builder",
-              "status": "done",
-              "verdict": null
-            }
-          ],
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 1,
+      "stdout": [
+        "run         <run-2>",
+        "state       BLOCKED_DIFF_GATE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-2:8>",
+        "head_sha    <commit-3>",
+        "fix rounds  0",
+        "blocker     protected_package_json_key package.json: head blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-3>",
+        "next        this run is final. Read the blocker for each broken rule a...#2fda0c3104045894"
+      ],
+      "stderr": ""
+    },
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 1,
+      "stdout": [
+        "run         <run-3>",
+        "state       BLOCKED_DIFF_GATE",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-3:8>",
+        "head_sha    <commit-4>",
+        "fix rounds  0",
+        "blocker     protected_package_json_key package.json: head blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-4>",
+        "next        this run is final. Read the blocker for each broken rule a...#282a1984788d6977"
+      ],
+      "stderr": ""
+    }
+  ],
+  "runs": [
+    {
+      "record": [
+        {
+          "allow_same_vendor_verifier": 0,
           "base_branch": "main",
           "base_sha": "<commit-1>",
           "block_reason": "protected_package_json_key package.json: package.json key 'scripts' changed",
           "branch_name": "hstack/wi-1-<run-1:8>",
+          "builder_vendor": "anthropic",
+          "clone_path": "<home>/work/<run-1>",
+          "work_item_id": "wi-1",
           "fix_rounds_used": 0,
           "head_sha": "<commit-2>",
-          "next": "this run is final. Read the blocker for each broken rule and path, and...#463f3e5dfb2734e2",
           "override_sha": null,
           "pending_action": null,
-          "pr_draft_title": null,
+          "pr_number": null,
           "pr_url": null,
-          "repo_busy": false,
           "repo_id": "widgets",
-          "review": "cross-vendor",
-          "run_id": "<run-1>",
+          "spec_path": "<root>/specs/wi-1.md",
+          "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
           "state": "BLOCKED_DIFF_GATE",
-          "work_item_id": "wi-1"
+          "updated_at": "<time>",
+          "verifier_vendor": "google"
         }
-      },
-      {
-        "args": ["status","<run-2>","--json"],
-        "exit": 0,
-        "stderr": "",
-        "stdout": {
-          "attempts": [
-            {
-              "age_s": null,
-              "attempt_id": 1,
-              "driver": "claude",
-              "effort": "high",
-              "head_sha": "<commit-3>",
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "claude-opus-5-6",
-              "role": "builder",
-              "status": "done",
-              "verdict": null
-            }
-          ],
-          "base_branch": "main",
-          "base_sha": "<commit-1>",
-          "block_reason": "protected_package_json_key package.json: head blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
-          "branch_name": "hstack/wi-1-<run-2:8>",
-          "fix_rounds_used": 0,
-          "head_sha": "<commit-3>",
-          "next": "this run is final. Read the blocker for each broken rule and path, and...#fe3943006c51817f",
-          "override_sha": null,
-          "pending_action": null,
-          "pr_draft_title": null,
-          "pr_url": null,
-          "repo_busy": false,
-          "repo_id": "widgets",
-          "review": "cross-vendor",
-          "run_id": "<run-2>",
-          "state": "BLOCKED_DIFF_GATE",
-          "work_item_id": "wi-1"
-        }
-      },
-      {
-        "args": ["status","<run-3>","--json"],
-        "exit": 0,
-        "stderr": "",
-        "stdout": {
-          "attempts": [
-            {
-              "age_s": null,
-              "attempt_id": 1,
-              "driver": "claude",
-              "effort": "high",
-              "head_sha": "<commit-4>",
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "claude-opus-5-6",
-              "role": "builder",
-              "status": "done",
-              "verdict": null
-            }
-          ],
-          "base_branch": "main",
-          "base_sha": "<commit-1>",
-          "block_reason": "protected_package_json_key package.json: head blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
-          "branch_name": "hstack/wi-1-<run-3:8>",
-          "fix_rounds_used": 0,
-          "head_sha": "<commit-4>",
-          "next": "this run is final. Read the blocker for each broken rule and path, and...#00734f1d25f9829c",
-          "override_sha": null,
-          "pending_action": null,
-          "pr_draft_title": null,
-          "pr_url": null,
-          "repo_busy": false,
-          "repo_id": "widgets",
-          "review": "cross-vendor",
-          "run_id": "<run-3>",
-          "state": "BLOCKED_DIFF_GATE",
-          "work_item_id": "wi-1"
-        }
-      }
-    ]
-  },
-  "branches": {
-    "github": ["refs/heads/main <commit-1>"],
-    "mirror": [
-      "refs/heads/hstack/wi-1-<run-1:8> <commit-2>",
-      "refs/heads/hstack/wi-1-<run-2:8> <commit-3>",
-      "refs/heads/hstack/wi-1-<run-3:8> <commit-4>"
-    ]
-  },
-  "commits": [
-    {
-      "author": "Owner <owner@example.invalid>",
-      "changes": [
-        "A\t.gitignore",
-        "A\tREADME.md",
-        "A\tconfig/settings.yml",
-        "A\tpackage-lock.json",
-        "A\tpackage.json",
-        "A\tsrc/app.txt",
-        "A\ttests/existing.test.txt"
       ],
-      "committer": "Owner <owner@example.invalid>",
-      "message": "base",
-      "parents": [],
-      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
-    },
-    {
-      "author": "hStack Control Plane <hstack-control-plane@local>",
-      "changes": ["M\tpackage.json"],
-      "committer": "hStack Control Plane <hstack-control-plane@local>",
-      "message": ["Greet the whole world","","hStack run <run-1>, work item wi-1, round 1."],
-      "parents": ["<commit-1>"],
-      "tree": "bed858053086daf488388b4add77941958b10074"
-    },
-    {
-      "author": "hStack Control Plane <hstack-control-plane@local>",
-      "changes": ["M\tpackage.json"],
-      "committer": "hStack Control Plane <hstack-control-plane@local>",
-      "message": ["Greet the whole world","","hStack run <run-2>, work item wi-1, round 1."],
-      "parents": ["<commit-1>"],
-      "tree": "20366a242c639087f7ac70fc8a7d45e849f674df"
-    },
-    {
-      "author": "hStack Control Plane <hstack-control-plane@local>",
-      "changes": ["M\tpackage.json"],
-      "committer": "hStack Control Plane <hstack-control-plane@local>",
-      "message": ["Greet the whole world","","hStack run <run-3>, work item wi-1, round 1."],
-      "parents": ["<commit-1>"],
-      "tree": "295b6636ec8c56ac1a5918c6c6abc5aa0c9b9af0"
-    }
-  ],
-  "forge": {
-    "calls": [
-      {
-        "args": ["auth","token","--user","octo"],
-        "config_folders": [true,true],
-        "program": "gh",
-        "token": "none"
-      },
-      {
-        "args": [
-          "fetch",
-          "-q",
-          "--no-tags",
-          "--",
-          "https://github.com/acme/widgets.git",
-          "+refs/heads/main:refs/remotes/origin/main"
-        ],
-        "program": "git",
-        "token": "forge"
-      },
-      {
-        "args": ["auth","token","--user","octo"],
-        "config_folders": [true,true],
-        "program": "gh",
-        "token": "none"
-      },
-      {
-        "args": [
-          "fetch",
-          "-q",
-          "--no-tags",
-          "--",
-          "https://github.com/acme/widgets.git",
-          "+refs/heads/main:refs/remotes/origin/main"
-        ],
-        "program": "git",
-        "token": "forge"
-      },
-      {
-        "args": ["auth","token","--user","octo"],
-        "config_folders": [true,true],
-        "program": "gh",
-        "token": "none"
-      },
-      {
-        "args": [
-          "fetch",
-          "-q",
-          "--no-tags",
-          "--",
-          "https://github.com/acme/widgets.git",
-          "+refs/heads/main:refs/remotes/origin/main"
-        ],
-        "program": "git",
-        "token": "forge"
-      }
-    ],
-    "prs": []
-  },
-  "left": {
-    "cache": [".promote.lock","<cache>","_npm-cache"],
-    "home": ["deps-cache","ledger.db","locks","mirrors","repos","runs","work"],
-    "runs": ["<run-1>","<run-2>","<run-3>"],
-    "tmp": []
-  },
-  "notes": {},
-  "runs": [
-    {
       "attempts": [
         {
           "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
@@ -268,33 +105,33 @@
           "verdict": null
         }
       ],
-      "clone": {"edits":[],"head":"<commit-2>"},
       "events": [
         {
+          "to_state": "BASELINE_CHECKING",
           "detail": {},
           "event_id": 1,
           "from_state": "INTAKE",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "BASELINE_CHECKING"
+          "kind": "transition"
         },
         {
+          "to_state": "EXECUTING",
           "detail": {},
           "event_id": 2,
           "from_state": "BASELINE_CHECKING",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "EXECUTING"
+          "kind": "transition"
         },
         {
+          "to_state": "DIFF_GATE",
           "detail": {"denials":[],"status":"done"},
           "event_id": 3,
           "from_state": "EXECUTING",
           "head_sha": "<commit-2>",
-          "kind": "transition",
-          "to_state": "DIFF_GATE"
+          "kind": "transition"
         },
         {
+          "to_state": null,
           "detail": {
             "changed_files": ["package.json"],
             "gate": "diff_gate",
@@ -311,16 +148,15 @@
           "event_id": 4,
           "from_state": null,
           "head_sha": "<commit-2>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": "BLOCKED_DIFF_GATE",
           "detail": {"reason":"protected_package_json_key package.json: package.json key 'scripts' changed"},
           "event_id": 5,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-2>",
-          "kind": "transition",
-          "to_state": "BLOCKED_DIFF_GATE"
+          "kind": "transition"
         }
       ],
       "files": {
@@ -415,17 +251,21 @@
         },
         "attempts/builder-1/worker.sb": "<cage>"
       },
+      "clone": {"head":"<commit-2>","edits":[]}
+    },
+    {
       "record": [
         {
           "allow_same_vendor_verifier": 0,
           "base_branch": "main",
           "base_sha": "<commit-1>",
-          "block_reason": "protected_package_json_key package.json: package.json key 'scripts' changed",
-          "branch_name": "hstack/wi-1-<run-1:8>",
+          "block_reason": "protected_package_json_key package.json: head blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
+          "branch_name": "hstack/wi-1-<run-2:8>",
           "builder_vendor": "anthropic",
-          "clone_path": "<home>/work/<run-1>",
+          "clone_path": "<home>/work/<run-2>",
+          "work_item_id": "wi-1",
           "fix_rounds_used": 0,
-          "head_sha": "<commit-2>",
+          "head_sha": "<commit-3>",
           "override_sha": null,
           "pending_action": null,
           "pr_number": null,
@@ -435,12 +275,9 @@
           "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
           "state": "BLOCKED_DIFF_GATE",
           "updated_at": "<time>",
-          "verifier_vendor": "google",
-          "work_item_id": "wi-1"
+          "verifier_vendor": "google"
         }
-      ]
-    },
-    {
+      ],
       "attempts": [
         {
           "artifact_dir": "<home>/runs/<run-2>/attempts/builder-1",
@@ -462,33 +299,33 @@
           "verdict": null
         }
       ],
-      "clone": {"edits":[],"head":"<commit-3>"},
       "events": [
         {
+          "to_state": "BASELINE_CHECKING",
           "detail": {},
           "event_id": 1,
           "from_state": "INTAKE",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "BASELINE_CHECKING"
+          "kind": "transition"
         },
         {
+          "to_state": "EXECUTING",
           "detail": {},
           "event_id": 2,
           "from_state": "BASELINE_CHECKING",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "EXECUTING"
+          "kind": "transition"
         },
         {
+          "to_state": "DIFF_GATE",
           "detail": {"denials":[],"status":"done"},
           "event_id": 3,
           "from_state": "EXECUTING",
           "head_sha": "<commit-3>",
-          "kind": "transition",
-          "to_state": "DIFF_GATE"
+          "kind": "transition"
         },
         {
+          "to_state": null,
           "detail": {
             "changed_files": ["package.json"],
             "gate": "diff_gate",
@@ -505,18 +342,17 @@
           "event_id": 4,
           "from_state": null,
           "head_sha": "<commit-3>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": "BLOCKED_DIFF_GATE",
           "detail": {
             "reason": "protected_package_json_key package.json: head blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed"
           },
           "event_id": 5,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-3>",
-          "kind": "transition",
-          "to_state": "BLOCKED_DIFF_GATE"
+          "kind": "transition"
         }
       ],
       "files": {
@@ -587,17 +423,21 @@
         },
         "attempts/builder-1/worker.sb": "<cage>"
       },
+      "clone": {"head":"<commit-3>","edits":[]}
+    },
+    {
       "record": [
         {
           "allow_same_vendor_verifier": 0,
           "base_branch": "main",
           "base_sha": "<commit-1>",
           "block_reason": "protected_package_json_key package.json: head blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
-          "branch_name": "hstack/wi-1-<run-2:8>",
+          "branch_name": "hstack/wi-1-<run-3:8>",
           "builder_vendor": "anthropic",
-          "clone_path": "<home>/work/<run-2>",
+          "clone_path": "<home>/work/<run-3>",
+          "work_item_id": "wi-1",
           "fix_rounds_used": 0,
-          "head_sha": "<commit-3>",
+          "head_sha": "<commit-4>",
           "override_sha": null,
           "pending_action": null,
           "pr_number": null,
@@ -607,12 +447,9 @@
           "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
           "state": "BLOCKED_DIFF_GATE",
           "updated_at": "<time>",
-          "verifier_vendor": "google",
-          "work_item_id": "wi-1"
+          "verifier_vendor": "google"
         }
-      ]
-    },
-    {
+      ],
       "attempts": [
         {
           "artifact_dir": "<home>/runs/<run-3>/attempts/builder-1",
@@ -634,33 +471,33 @@
           "verdict": null
         }
       ],
-      "clone": {"edits":[],"head":"<commit-4>"},
       "events": [
         {
+          "to_state": "BASELINE_CHECKING",
           "detail": {},
           "event_id": 1,
           "from_state": "INTAKE",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "BASELINE_CHECKING"
+          "kind": "transition"
         },
         {
+          "to_state": "EXECUTING",
           "detail": {},
           "event_id": 2,
           "from_state": "BASELINE_CHECKING",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "EXECUTING"
+          "kind": "transition"
         },
         {
+          "to_state": "DIFF_GATE",
           "detail": {"denials":[],"status":"done"},
           "event_id": 3,
           "from_state": "EXECUTING",
           "head_sha": "<commit-4>",
-          "kind": "transition",
-          "to_state": "DIFF_GATE"
+          "kind": "transition"
         },
         {
+          "to_state": null,
           "detail": {
             "changed_files": ["package.json"],
             "gate": "diff_gate",
@@ -677,18 +514,17 @@
           "event_id": 4,
           "from_state": null,
           "head_sha": "<commit-4>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": "BLOCKED_DIFF_GATE",
           "detail": {
             "reason": "protected_package_json_key package.json: head blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed"
           },
           "event_id": 5,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-4>",
-          "kind": "transition",
-          "to_state": "BLOCKED_DIFF_GATE"
+          "kind": "transition"
         }
       ],
       "files": {
@@ -759,89 +595,253 @@
         },
         "attempts/builder-1/worker.sb": "<cage>"
       },
-      "record": [
-        {
-          "allow_same_vendor_verifier": 0,
+      "clone": {"head":"<commit-4>","edits":[]}
+    }
+  ],
+  "board": {
+    "all": {
+      "args": ["status","--json"],
+      "exit": 0,
+      "stdout": {"events_cursor":15,"generated_at":"<time>","runs":[]},
+      "stderr": ""
+    },
+    "each": [
+      {
+        "args": ["status","<run-1>","--json"],
+        "exit": 0,
+        "stdout": {
+          "attempts": [
+            {
+              "age_s": null,
+              "attempt_id": 1,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "done",
+              "verdict": null
+            }
+          ],
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": "protected_package_json_key package.json: package.json key 'scripts' changed",
+          "branch_name": "hstack/wi-1-<run-1:8>",
+          "fix_rounds_used": 0,
+          "head_sha": "<commit-2>",
+          "next": "this run is final. Read the blocker for each broken rule and path, and...#463f3e5dfb2734e2",
+          "override_sha": null,
+          "pending_action": null,
+          "pr_draft_title": null,
+          "pr_url": null,
+          "repo_busy": false,
+          "repo_id": "widgets",
+          "review": "cross-vendor",
+          "run_id": "<run-1>",
+          "state": "BLOCKED_DIFF_GATE",
+          "work_item_id": "wi-1"
+        },
+        "stderr": ""
+      },
+      {
+        "args": ["status","<run-2>","--json"],
+        "exit": 0,
+        "stdout": {
+          "attempts": [
+            {
+              "age_s": null,
+              "attempt_id": 1,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": "<commit-3>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "done",
+              "verdict": null
+            }
+          ],
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": "protected_package_json_key package.json: head blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
+          "branch_name": "hstack/wi-1-<run-2:8>",
+          "fix_rounds_used": 0,
+          "head_sha": "<commit-3>",
+          "next": "this run is final. Read the blocker for each broken rule and path, and...#fe3943006c51817f",
+          "override_sha": null,
+          "pending_action": null,
+          "pr_draft_title": null,
+          "pr_url": null,
+          "repo_busy": false,
+          "repo_id": "widgets",
+          "review": "cross-vendor",
+          "run_id": "<run-2>",
+          "state": "BLOCKED_DIFF_GATE",
+          "work_item_id": "wi-1"
+        },
+        "stderr": ""
+      },
+      {
+        "args": ["status","<run-3>","--json"],
+        "exit": 0,
+        "stdout": {
+          "attempts": [
+            {
+              "age_s": null,
+              "attempt_id": 1,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": "<commit-4>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "done",
+              "verdict": null
+            }
+          ],
           "base_branch": "main",
           "base_sha": "<commit-1>",
           "block_reason": "protected_package_json_key package.json: head blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
           "branch_name": "hstack/wi-1-<run-3:8>",
-          "builder_vendor": "anthropic",
-          "clone_path": "<home>/work/<run-3>",
           "fix_rounds_used": 0,
           "head_sha": "<commit-4>",
+          "next": "this run is final. Read the blocker for each broken rule and path, and...#00734f1d25f9829c",
           "override_sha": null,
           "pending_action": null,
-          "pr_number": null,
+          "pr_draft_title": null,
           "pr_url": null,
+          "repo_busy": false,
           "repo_id": "widgets",
-          "spec_path": "<root>/specs/wi-1.md",
-          "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
+          "review": "cross-vendor",
+          "run_id": "<run-3>",
           "state": "BLOCKED_DIFF_GATE",
-          "updated_at": "<time>",
-          "verifier_vendor": "google",
           "work_item_id": "wi-1"
-        }
-      ]
-    }
-  ],
-  "steps": [
+        },
+        "stderr": ""
+      }
+    ]
+  },
+  "forge": {
+    "calls": [
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      }
+    ],
+    "prs": []
+  },
+  "branches": {
+    "github": ["refs/heads/main <commit-1>"],
+    "mirror": [
+      "refs/heads/hstack/wi-1-<run-1:8> <commit-2>",
+      "refs/heads/hstack/wi-1-<run-2:8> <commit-3>",
+      "refs/heads/hstack/wi-1-<run-3:8> <commit-4>"
+    ]
+  },
+  "left": {
+    "tmp": [],
+    "home": ["deps-cache","ledger.db","locks","mirrors","repos","runs","work"],
+    "runs": ["<run-1>","<run-2>","<run-3>"],
+    "cache": [".promote.lock","<cache>","_npm-cache"]
+  },
+  "notes": {},
+  "commits": [
     {
-      "args": ["run","<root>/specs/wi-1.md"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "run         <run-1>",
-        "state       BLOCKED_DIFF_GATE",
-        "review      cross-vendor",
-        "work item   wi-1 in widgets",
-        "base        main @ <commit-1>",
-        "branch      hstack/wi-1-<run-1:8>",
-        "head_sha    <commit-2>",
-        "fix rounds  0",
-        "blocker     protected_package_json_key package.json: package.json key 'scripts' changed",
-        "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
-        "next        this run is final. Read the blocker for each broken rule a...#e5bce95be00d0e15"
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b",
+      "parents": [],
+      "author": "Owner <owner@example.invalid>",
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
       ]
     },
     {
-      "args": ["run","<root>/specs/wi-1.md"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "run         <run-2>",
-        "state       BLOCKED_DIFF_GATE",
-        "review      cross-vendor",
-        "work item   wi-1 in widgets",
-        "base        main @ <commit-1>",
-        "branch      hstack/wi-1-<run-2:8>",
-        "head_sha    <commit-3>",
-        "fix rounds  0",
-        "blocker     protected_package_json_key package.json: head blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
-        "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-3>",
-        "next        this run is final. Read the blocker for each broken rule a...#2fda0c3104045894"
-      ]
+      "tree": "bed858053086daf488388b4add77941958b10074",
+      "parents": ["<commit-1>"],
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Greet the whole world","","hStack run <run-1>, work item wi-1, round 1."],
+      "changes": ["M\tpackage.json"]
     },
     {
-      "args": ["run","<root>/specs/wi-1.md"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "run         <run-3>",
-        "state       BLOCKED_DIFF_GATE",
-        "review      cross-vendor",
-        "work item   wi-1 in widgets",
-        "base        main @ <commit-1>",
-        "branch      hstack/wi-1-<run-3:8>",
-        "head_sha    <commit-4>",
-        "fix rounds  0",
-        "blocker     protected_package_json_key package.json: head blob is missing, invalid JSON, has duplicate keys, or is not a JSON object; failing closed",
-        "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-4>",
-        "next        this run is final. Read the blocker for each broken rule a...#282a1984788d6977"
-      ]
+      "tree": "20366a242c639087f7ac70fc8a7d45e849f674df",
+      "parents": ["<commit-1>"],
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Greet the whole world","","hStack run <run-2>, work item wi-1, round 1."],
+      "changes": ["M\tpackage.json"]
+    },
+    {
+      "tree": "295b6636ec8c56ac1a5918c6c6abc5aa0c9b9af0",
+      "parents": ["<commit-1>"],
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Greet the whole world","","hStack run <run-3>, work item wi-1, round 1."],
+      "changes": ["M\tpackage.json"]
     }
   ]
 }

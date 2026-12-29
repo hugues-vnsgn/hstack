@@ -1,23 +1,6 @@
 {
-  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":[]},
-  "commits": [
-    {
-      "author": "Owner <owner@example.invalid>",
-      "changes": [
-        "A\t.gitignore",
-        "A\tREADME.md",
-        "A\tconfig/settings.yml",
-        "A\tpackage-lock.json",
-        "A\tpackage.json",
-        "A\tsrc/app.txt",
-        "A\ttests/existing.test.txt"
-      ],
-      "committer": "Owner <owner@example.invalid>",
-      "message": "base",
-      "parents": [],
-      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
-    }
-  ],
+  "steps": [],
+  "runs": [],
   "forge": {
     "calls": [
       {
@@ -41,7 +24,8 @@
     ],
     "prs": []
   },
-  "left": {"cache":[],"home":["locks","mirrors","repos"],"runs":[],"tmp":[]},
+  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":[]},
+  "left": {"tmp":[],"home":["locks","mirrors","repos"],"runs":[],"cache":[]},
   "notes": {
     "a NUL byte": "hstack: <root>/specs/refused.md:5: NUL byte in frontmatter",
     "a base branch that is an option": "hstack: <root>/specs/refused.md: base_branch must not start with '-' or contain whitespace or control characters, got '-f'",
@@ -81,6 +65,22 @@
     "text after a quote": "hstack: <root>/specs/refused.md:5: unexpected text after the closing quote or list item",
     "two values in one item": "hstack: <root>/specs/refused.md:6: unexpected text after the closing quote or list item"
   },
-  "runs": [],
-  "steps": []
+  "commits": [
+    {
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b",
+      "parents": [],
+      "author": "Owner <owner@example.invalid>",
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ]
+    }
+  ]
 }

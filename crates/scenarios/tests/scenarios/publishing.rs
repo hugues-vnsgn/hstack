@@ -276,7 +276,7 @@ fn finds_a_pr(world: &mut World) -> Result<()> {
     }
     // GitHub answers with something that is no list of pull requests.
     let pr = json!({"number": 9, "url": "https://github.com/acme/other/pull/9", "state": "OPEN",
-        "headRefOid": run.head()});
+        "headRefOid": run.head(), "baseRefName": "main", "isCrossRepository": false});
     for answer in [
         "<html>".to_owned(),
         "{}".to_owned(),
@@ -881,7 +881,19 @@ fn merged_into_another_base(world: &mut World) -> Result<()> {
             after.state
         );
         mentions_branches(&block_reason(world, &copy)?, verb)?;
-        ensure!(!done.stderr.is_empty(), "{verb}: refusal gave no message");
+        if verb == "merge" {
+            ensure!(!done.stderr.is_empty(), "merge: refusal gave no message");
+            mentions_branches(&done.stderr, "merge refusal")?;
+        } else {
+            let blocker = done
+                .stdout
+                .lines()
+                .find_map(|line| line.strip_prefix("blocker"))
+                .with_context(|| {
+                    format!("resume did not print a blocker line:\n{}", done.stdout)
+                })?;
+            mentions_branches(blocker, "resume printed blocker")?;
+        }
         require_view(world, mark, PR_URL)?;
         require_no_call(world, mark, "merge", verb)?;
         set_pr(world, |pr| {

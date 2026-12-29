@@ -1,25 +1,9 @@
 {
-  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":null},
-  "commits": [
-    {
-      "author": "Owner <owner@example.invalid>",
-      "changes": [
-        "A\t.gitignore",
-        "A\tREADME.md",
-        "A\tconfig/settings.yml",
-        "A\tpackage-lock.json",
-        "A\tpackage.json",
-        "A\tsrc/app.txt",
-        "A\ttests/existing.test.txt"
-      ],
-      "committer": "Owner <owner@example.invalid>",
-      "message": "base",
-      "parents": [],
-      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
-    }
-  ],
+  "steps": [],
+  "runs": [],
   "forge": {"calls":[],"prs":[]},
-  "left": {"cache":[],"home":["repos"],"runs":[],"tmp":[]},
+  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":null},
+  "left": {"tmp":[],"home":["repos"],"runs":[],"cache":[]},
   "notes": {
     "[setup] cache_dirs = [\".tools\",\".tools\"]": "hstack: <home>/repos/widgets.toml: cache_dirs must not repeat a directory",
     "[setup] cache_dirs = [\".tools\"]": "hstack: <home>/repos/widgets.toml: cache_dirs requires install_commands to fill them",
@@ -49,6 +33,22 @@
     "[verification] tier1_commands = []": "hstack: <home>/repos/widgets.toml: tier1_commands must list at least one command",
     "[verification] tier1_commands = null": "hstack: <home>/repos/widgets.toml: [verification]: missing key(s) tier1_commands"
   },
-  "runs": [],
-  "steps": []
+  "commits": [
+    {
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b",
+      "parents": [],
+      "author": "Owner <owner@example.invalid>",
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ]
+    }
+  ]
 }

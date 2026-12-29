@@ -40,6 +40,11 @@ impl Forge {
         Ok(())
     }
 
+    fn reload(&mut self) -> Result<()> {
+        self.state = serde_json::from_slice(&fs::read(self.folder.join("state.json"))?)?;
+        Ok(())
+    }
+
     fn step(&self, call: &str) -> Result<Value> {
         let plan: Value = serde_json::from_slice(&fs::read(self.folder.join("plan.json"))?)?;
         Ok(plan[call].clone())
@@ -133,7 +138,7 @@ fn subcommand(args: &[String]) -> usize {
 }
 
 pub fn git(root: &Path, args: &[String]) -> Result<u8> {
-    let forge = Forge::open(root)?;
+    let mut forge = Forge::open(root)?;
     let mut command = Command::new(forge.text("git")?);
     let given = args.get(subcommand(args)..).unwrap_or_default();
     let verb = given.first().map_or("", String::as_str);
@@ -148,6 +153,7 @@ pub fn git(root: &Path, args: &[String]) -> Result<u8> {
     forge.note_faults(&mut entry, args)?;
     forge.log(&entry)?;
     hold_if_armed(&forge.root, &name.replace(' ', "-"), &forge.folder)?;
+    forge.reload()?;
     if step["kill"] == "before" {
         forge.kill_control_plane()?;
         return Ok(1);
@@ -237,6 +243,7 @@ pub fn gh(root: &Path, args: &[String]) -> Result<u8> {
         &format!("gh-{}", name.replace(' ', "-")),
         &forge.folder,
     )?;
+    forge.reload()?;
     if step["kill"] == "before" {
         forge.kill_control_plane()?;
         return Ok(1);

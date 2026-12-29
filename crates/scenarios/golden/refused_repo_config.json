@@ -1,25 +1,9 @@
 {
-  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":null},
-  "commits": [
-    {
-      "author": "Owner <owner@example.invalid>",
-      "changes": [
-        "A\t.gitignore",
-        "A\tREADME.md",
-        "A\tconfig/settings.yml",
-        "A\tpackage-lock.json",
-        "A\tpackage.json",
-        "A\tsrc/app.txt",
-        "A\ttests/existing.test.txt"
-      ],
-      "committer": "Owner <owner@example.invalid>",
-      "message": "base",
-      "parents": [],
-      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
-    }
-  ],
+  "steps": [],
+  "runs": [],
   "forge": {"calls":[],"prs":[]},
-  "left": {"cache":[],"home":["repos"],"runs":[],"tmp":[]},
+  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":null},
+  "left": {"tmp":[],"home":["repos"],"runs":[],"cache":[]},
   "notes": {
     "[] budgets = null": "hstack: <home>/repos/widgets.toml: repo config: missing key(s) budgets",
     "[] colour = \"red\"": "hstack: <home>/repos/widgets.toml: repo config: unknown key(s) colour",
@@ -40,6 +24,22 @@
     "no TOML": "hstack: <home>/repos/widgets.toml: invalid TOML: <detail>",
     "no config": "hstack: <home>/repos/widgets.toml: cannot read repo config: <detail>"
   },
-  "runs": [],
-  "steps": []
+  "commits": [
+    {
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b",
+      "parents": [],
+      "author": "Owner <owner@example.invalid>",
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ]
+    }
+  ]
 }

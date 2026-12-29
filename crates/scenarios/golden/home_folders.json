@@ -1,8 +1,51 @@
 {
+  "steps": [
+    {
+      "args": ["--home","<root>/other","status"],
+      "exit": 0,
+      "stdout": "no runs under <root>/other",
+      "stderr": ""
+    },
+    {
+      "args": ["status","--home","<root>/other"],
+      "exit": 0,
+      "stdout": "no runs under <root>/other",
+      "stderr": ""
+    },
+    {
+      "args": ["--home","/no/such/home","status","--home","<root>/other"],
+      "exit": 0,
+      "stdout": "no runs under <root>/other",
+      "stderr": ""
+    },
+    {
+      "args": ["--home","~/from-option","status"],
+      "exit": 0,
+      "stdout": "no runs under <user>/from-option",
+      "stderr": ""
+    },
+    {"args":["--home","relative","status"],"exit":0,"stdout":"no runs under relative","stderr":""},
+    {"args":["status"],"exit":0,"stdout":"no runs under <user>/from-tilde","stderr":""},
+    {"args":["status"],"exit":0,"stdout":"no runs under <home>","stderr":""},
+    {
+      "args": ["status","--json","--home","empty"],
+      "exit": 0,
+      "stdout": {"events_cursor":0,"generated_at":"<time>","runs":[]},
+      "stderr": ""
+    }
+  ],
+  "runs": [],
+  "forge": {"calls":[],"prs":[]},
   "branches": {"github":["refs/heads/main <commit-1>"],"mirror":null},
+  "left": {"tmp":[],"home":["repos"],"runs":[],"cache":[]},
+  "notes": {},
   "commits": [
     {
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b",
+      "parents": [],
       "author": "Owner <owner@example.invalid>",
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
       "changes": [
         "A\t.gitignore",
         "A\tREADME.md",
@@ -11,50 +54,7 @@
         "A\tpackage.json",
         "A\tsrc/app.txt",
         "A\ttests/existing.test.txt"
-      ],
-      "committer": "Owner <owner@example.invalid>",
-      "message": "base",
-      "parents": [],
-      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
-    }
-  ],
-  "forge": {"calls":[],"prs":[]},
-  "left": {"cache":[],"home":["repos"],"runs":[],"tmp":[]},
-  "notes": {},
-  "runs": [],
-  "steps": [
-    {
-      "args": ["--home","<root>/other","status"],
-      "exit": 0,
-      "stderr": "",
-      "stdout": "no runs under <root>/other"
-    },
-    {
-      "args": ["status","--home","<root>/other"],
-      "exit": 0,
-      "stderr": "",
-      "stdout": "no runs under <root>/other"
-    },
-    {
-      "args": ["--home","/no/such/home","status","--home","<root>/other"],
-      "exit": 0,
-      "stderr": "",
-      "stdout": "no runs under <root>/other"
-    },
-    {
-      "args": ["--home","~/from-option","status"],
-      "exit": 0,
-      "stderr": "",
-      "stdout": "no runs under <user>/from-option"
-    },
-    {"args":["--home","relative","status"],"exit":0,"stderr":"","stdout":"no runs under relative"},
-    {"args":["status"],"exit":0,"stderr":"","stdout":"no runs under <user>/from-tilde"},
-    {"args":["status"],"exit":0,"stderr":"","stdout":"no runs under <home>"},
-    {
-      "args": ["status","--json","--home","empty"],
-      "exit": 0,
-      "stderr": "",
-      "stdout": {"events_cursor":0,"generated_at":"<time>","runs":[]}
+      ]
     }
   ]
 }

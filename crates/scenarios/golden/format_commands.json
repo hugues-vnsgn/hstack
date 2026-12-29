@@ -1,365 +1,80 @@
 {
-  "board": {
-    "all": {
-      "args": ["status","--json"],
+  "steps": [
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
       "exit": 0,
-      "stderr": "",
-      "stdout": {
-        "events_cursor": 36,
-        "generated_at": "<time>",
-        "runs": [
-          {
-            "attempt": {
-              "age_s": null,
-              "attempt_id": 3,
-              "driver": "agy",
-              "effort": "high",
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "gemini-4-neon",
-              "role": "verifier",
-              "status": "done"
-            },
-            "next": "hstack publish <run-2> --sha <commit-7>",
-            "pr_url": null,
-            "repo_busy": false,
-            "repo_id": "widgets",
-            "review": "cross-vendor",
-            "run_id": "<run-2>",
-            "state": "VERIFIED",
-            "work_item_id": "wi-1"
-          },
-          {
-            "attempt": {
-              "age_s": null,
-              "attempt_id": 2,
-              "driver": "agy",
-              "effort": "high",
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "gemini-4-neon",
-              "role": "verifier",
-              "status": "done"
-            },
-            "next": "hstack merge <run-1> --sha <commit-3>",
-            "pr_url": "https://github.com/acme/widgets/pull/42",
-            "repo_busy": false,
-            "repo_id": "widgets",
-            "review": "cross-vendor",
-            "run_id": "<run-1>",
-            "state": "PR_OPENED",
-            "work_item_id": "wi-1"
-          }
-        ]
-      }
+      "stdout": [
+        "run         <run-1>",
+        "state       VERIFIED",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    <commit-3>",
+        "fix rounds  0",
+        "holdout     greets is not proven, because it has no reference patch",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-2>",
+        "   2 verifier gemini-4-neon high done PASS at <commit-3>",
+        "pr draft    Greet the whole world",
+        "next        hstack publish <run-1> --sha <commit-3>"
+      ],
+      "stderr": ""
     },
-    "each": [
-      {
-        "args": ["status","<run-1>","--json"],
-        "exit": 0,
-        "stderr": "",
-        "stdout": {
-          "attempts": [
-            {
-              "age_s": null,
-              "attempt_id": 1,
-              "driver": "claude",
-              "effort": "high",
-              "head_sha": "<commit-2>",
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "claude-opus-5-6",
-              "role": "builder",
-              "status": "done",
-              "verdict": null
-            },
-            {
-              "age_s": null,
-              "attempt_id": 2,
-              "driver": "agy",
-              "effort": "high",
-              "head_sha": "<commit-3>",
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "gemini-4-neon",
-              "role": "verifier",
-              "status": "done",
-              "verdict": "PASS"
-            }
-          ],
+    {
+      "args": ["publish","<run-1>","--sha","<commit-3>"],
+      "exit": 0,
+      "stdout": "opened PR #42 https://github.com/acme/widgets/pull/42 at <commit-3>",
+      "stderr": ""
+    },
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 0,
+      "stdout": [
+        "run         <run-2>",
+        "state       VERIFIED",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-2:8>",
+        "head_sha    <commit-7>",
+        "fix rounds  1",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at <commit-4>",
+        "   2 builder  claude-opus-5-6 high done at <commit-6>",
+        "   3 verifier gemini-4-neon high done PASS at <commit-7>",
+        "pr draft    Greet the whole world",
+        "next        hstack publish <run-2> --sha <commit-7>"
+      ],
+      "stderr": ""
+    }
+  ],
+  "runs": [
+    {
+      "record": [
+        {
+          "allow_same_vendor_verifier": 0,
           "base_branch": "main",
           "base_sha": "<commit-1>",
           "block_reason": null,
           "branch_name": "hstack/wi-1-<run-1:8>",
+          "builder_vendor": "anthropic",
+          "clone_path": "<home>/work/<run-1>",
+          "work_item_id": "wi-1",
           "fix_rounds_used": 0,
           "head_sha": "<commit-3>",
-          "next": "hstack merge <run-1> --sha <commit-3>",
           "override_sha": null,
           "pending_action": null,
-          "pr_draft_title": null,
+          "pr_number": 42,
           "pr_url": "https://github.com/acme/widgets/pull/42",
-          "repo_busy": false,
           "repo_id": "widgets",
-          "review": "cross-vendor",
-          "run_id": "<run-1>",
+          "spec_path": "<root>/specs/wi-1.md",
+          "spec_sha256": "b4d7f450bbef01ce8c4bcd713cd3d586516661565861e97099d8791940c511cc",
           "state": "PR_OPENED",
-          "work_item_id": "wi-1"
+          "updated_at": "<time>",
+          "verifier_vendor": "google"
         }
-      },
-      {
-        "args": ["status","<run-2>","--json"],
-        "exit": 0,
-        "stderr": "",
-        "stdout": {
-          "attempts": [
-            {
-              "age_s": null,
-              "attempt_id": 1,
-              "driver": "claude",
-              "effort": "high",
-              "head_sha": "<commit-4>",
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "claude-opus-5-6",
-              "role": "builder",
-              "status": "done",
-              "verdict": null
-            },
-            {
-              "age_s": null,
-              "attempt_id": 2,
-              "driver": "claude",
-              "effort": "high",
-              "head_sha": "<commit-6>",
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "claude-opus-5-6",
-              "role": "builder",
-              "status": "done",
-              "verdict": null
-            },
-            {
-              "age_s": null,
-              "attempt_id": 3,
-              "driver": "agy",
-              "effort": "high",
-              "head_sha": "<commit-7>",
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "gemini-4-neon",
-              "role": "verifier",
-              "status": "done",
-              "verdict": "PASS"
-            }
-          ],
-          "base_branch": "main",
-          "base_sha": "<commit-1>",
-          "block_reason": null,
-          "branch_name": "hstack/wi-1-<run-2:8>",
-          "fix_rounds_used": 1,
-          "head_sha": "<commit-7>",
-          "next": "hstack publish <run-2> --sha <commit-7>",
-          "override_sha": null,
-          "pending_action": null,
-          "pr_draft_title": "Greet the whole world",
-          "pr_url": null,
-          "repo_busy": false,
-          "repo_id": "widgets",
-          "review": "cross-vendor",
-          "run_id": "<run-2>",
-          "state": "VERIFIED",
-          "work_item_id": "wi-1"
-        }
-      }
-    ]
-  },
-  "branches": {
-    "github": ["refs/heads/hstack/wi-1-<run-1:8> <commit-3>","refs/heads/main <commit-1>"],
-    "mirror": ["refs/heads/hstack/wi-1-<run-1:8> <commit-3>","refs/heads/hstack/wi-1-<run-2:8> <commit-7>"]
-  },
-  "commits": [
-    {
-      "author": "Owner <owner@example.invalid>",
-      "changes": [
-        "A\t.gitignore",
-        "A\tREADME.md",
-        "A\tconfig/settings.yml",
-        "A\tpackage-lock.json",
-        "A\tpackage.json",
-        "A\tsrc/app.txt",
-        "A\ttests/existing.test.txt"
       ],
-      "committer": "Owner <owner@example.invalid>",
-      "message": "base",
-      "parents": [],
-      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
-    },
-    {
-      "author": "hStack Control Plane <hstack-control-plane@local>",
-      "changes": ["M\tsrc/app.txt","A\tsrc/new.txt"],
-      "committer": "hStack Control Plane <hstack-control-plane@local>",
-      "message": ["Greet the whole world","","hStack run <run-1>, work item wi-1, round 1."],
-      "parents": ["<commit-1>"],
-      "tree": "dbdea2166c54e2f64e49dbb73d6b5b2fd6094bab"
-    },
-    {
-      "author": "hStack Control Plane <hstack-control-plane@local>",
-      "changes": ["M\tsrc/app.txt"],
-      "committer": "hStack Control Plane <hstack-control-plane@local>",
-      "message": ["Format the change","","hStack run <run-1>, work item wi-1, round 1."],
-      "parents": ["<commit-2>"],
-      "tree": "df98705f0a5cfdfc7b9a18467ced79127868acf4"
-    },
-    {
-      "author": "hStack Control Plane <hstack-control-plane@local>",
-      "changes": ["M\tsrc/app.txt"],
-      "committer": "hStack Control Plane <hstack-control-plane@local>",
-      "message": ["Greet the whole world","","hStack run <run-2>, work item wi-1, round 1."],
-      "parents": ["<commit-1>"],
-      "tree": "69ba244c16da2a224e7fdd9fb3c14dd2e855e221"
-    },
-    {
-      "author": "hStack Control Plane <hstack-control-plane@local>",
-      "changes": ["M\tsrc/app.txt"],
-      "committer": "hStack Control Plane <hstack-control-plane@local>",
-      "message": ["Format the change","","hStack run <run-2>, work item wi-1, round 1."],
-      "parents": ["<commit-4>"],
-      "tree": "6a77833e0ecbaedf518245bb4bdf11ef82c661a9"
-    },
-    {
-      "author": "hStack Control Plane <hstack-control-plane@local>",
-      "changes": ["M\tsrc/app.txt"],
-      "committer": "hStack Control Plane <hstack-control-plane@local>",
-      "message": ["Greet the whole world","","hStack run <run-2>, work item wi-1, round 2."],
-      "parents": ["<commit-5>"],
-      "tree": "ca4508204ad1e5a59b34fe9348a4f2c5cc7400de"
-    },
-    {
-      "author": "hStack Control Plane <hstack-control-plane@local>",
-      "changes": ["M\tsrc/app.txt"],
-      "committer": "hStack Control Plane <hstack-control-plane@local>",
-      "message": ["Format the change","","hStack run <run-2>, work item wi-1, round 2."],
-      "parents": ["<commit-6>"],
-      "tree": "1ef4122bd425e46a47cc805e0421333a9dc467bd"
-    }
-  ],
-  "forge": {
-    "calls": [
-      {
-        "args": ["auth","token","--user","octo"],
-        "config_folders": [true,true],
-        "program": "gh",
-        "token": "none"
-      },
-      {
-        "args": [
-          "fetch",
-          "-q",
-          "--no-tags",
-          "--",
-          "https://github.com/acme/widgets.git",
-          "+refs/heads/main:refs/remotes/origin/main"
-        ],
-        "program": "git",
-        "token": "forge"
-      },
-      {
-        "args": ["auth","token","--user","octo"],
-        "config_folders": [true,true],
-        "program": "gh",
-        "token": "none"
-      },
-      {
-        "args": [
-          "push",
-          "--porcelain",
-          "--no-verify",
-          "--",
-          "https://github.com/acme/widgets.git",
-          "<commit-3>:refs/heads/hstack/wi-1-<run-1:8>"
-        ],
-        "program": "git",
-        "token": "forge"
-      },
-      {
-        "args": [
-          "pr",
-          "create",
-          "--repo=acme/widgets",
-          "--base=main",
-          "--head=hstack/wi-1-<run-1:8>",
-          "--title=Greet the whole world",
-          "--body-file=<tmp>/..."
-        ],
-        "body": [
-          "## Why",
-          "",
-          "The greeting in src/app.txt is too short.",
-          "Users expect the whole world to be greeted.",
-          "",
-          "## What changed",
-          "",
-          "hStack run `<run-1>` committed `<commit-3>` on `hstack/wi-1-<run-1:8>` from `<commit-1>` after 0 fix rounds.",
-          "",
-          "## Scope",
-          "",
-          "Work item `wi-1` in `widgets`, against `main`.",
-          "",
-          "## Verification",
-          "",
-          "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-3>`.",
-          "- Holdout set `greets` passed at `<commit-3>` (sha256 `d6a3b4707317`).",
-          "- Tier 3 cross-vendor review (google): PASS at `<commit-3>`, 0 findings."
-        ],
-        "config_folders": [false,false],
-        "program": "gh",
-        "token": "forge"
-      },
-      {
-        "args": ["auth","token","--user","octo"],
-        "config_folders": [true,true],
-        "program": "gh",
-        "token": "none"
-      },
-      {
-        "args": [
-          "fetch",
-          "-q",
-          "--no-tags",
-          "--",
-          "https://github.com/acme/widgets.git",
-          "+refs/heads/main:refs/remotes/origin/main"
-        ],
-        "program": "git",
-        "token": "forge"
-      }
-    ],
-    "prs": [
-      {
-        "branch": "hstack/wi-1-<run-1:8>",
-        "head": "<commit-3>",
-        "number": 42,
-        "state": "OPEN",
-        "url": "https://github.com/acme/widgets/pull/42"
-      }
-    ]
-  },
-  "left": {
-    "cache": [".promote.lock","<cache>","_npm-cache"],
-    "home": ["deps-cache","holdouts","ledger.db","locks","mirrors","repos","runs","work"],
-    "runs": ["<run-1>","<run-2>"],
-    "tmp": []
-  },
-  "notes": {},
-  "runs": [
-    {
       "attempts": [
         {
           "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
@@ -400,9 +115,9 @@
           "verdict": "PASS"
         }
       ],
-      "clone": {"edits":[],"head":"<commit-3>"},
       "events": [
         {
+          "to_state": "BASELINE_CHECKING",
           "detail": {
             "holdouts": {"greets":"d6a3b4707317b4d39b528abeb7e151cda27cf6b4ae749c700b25b0a99deddeb2"},
             "holdouts_with_reference": []
@@ -410,26 +125,26 @@
           "event_id": 1,
           "from_state": "INTAKE",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "BASELINE_CHECKING"
+          "kind": "transition"
         },
         {
+          "to_state": "EXECUTING",
           "detail": {},
           "event_id": 2,
           "from_state": "BASELINE_CHECKING",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "EXECUTING"
+          "kind": "transition"
         },
         {
+          "to_state": "DIFF_GATE",
           "detail": {"denials":[],"status":"done"},
           "event_id": 3,
           "from_state": "EXECUTING",
           "head_sha": "<commit-2>",
-          "kind": "transition",
-          "to_state": "DIFF_GATE"
+          "kind": "transition"
         },
         {
+          "to_state": null,
           "detail": {
             "changed_files": ["src/app.txt","src/new.txt"],
             "gate": "diff_gate",
@@ -439,10 +154,10 @@
           "event_id": 4,
           "from_state": null,
           "head_sha": "<commit-2>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": null,
           "detail": {
             "changed_files": ["src/app.txt","src/new.txt"],
             "gate": "diff_gate",
@@ -452,10 +167,10 @@
           "event_id": 5,
           "from_state": null,
           "head_sha": "<commit-3>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": null,
           "detail": {
             "files": ["src/app.txt"],
             "gate": "format",
@@ -466,18 +181,18 @@
           "event_id": 6,
           "from_state": null,
           "head_sha": "<commit-3>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": "TIER1_CHECKING",
           "detail": {},
           "event_id": 7,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-3>",
-          "kind": "transition",
-          "to_state": "TIER1_CHECKING"
+          "kind": "transition"
         },
         {
+          "to_state": null,
           "detail": {
             "gate": "head_tier1",
             "passed": true,
@@ -490,10 +205,10 @@
           "event_id": 8,
           "from_state": null,
           "head_sha": "<commit-3>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": null,
           "detail": {
             "gate": "holdout",
             "passed": true,
@@ -503,18 +218,18 @@
           "event_id": 9,
           "from_state": null,
           "head_sha": "<commit-3>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": "TIER3_REVIEWING",
           "detail": {},
           "event_id": 10,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-3>",
-          "kind": "transition",
-          "to_state": "TIER3_REVIEWING"
+          "kind": "transition"
         },
         {
+          "to_state": null,
           "detail": {
             "denials": [],
             "findings": [],
@@ -528,42 +243,42 @@
           "event_id": 11,
           "from_state": null,
           "head_sha": "<commit-3>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": "VERIFIED",
           "detail": {"verdict":"PASS"},
           "event_id": 12,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-3>",
-          "kind": "transition",
-          "to_state": "VERIFIED"
+          "kind": "transition"
         },
         {
+          "to_state": null,
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
           "event_id": 13,
           "from_state": null,
           "head_sha": "<commit-3>",
-          "kind": "safe_output_intent",
-          "to_state": null
+          "kind": "safe_output_intent"
         },
         {
+          "to_state": null,
           "detail": {"action":"push","branch":"hstack/wi-1-<run-1:8>"},
           "event_id": 14,
           "from_state": null,
           "head_sha": "<commit-3>",
-          "kind": "safe_output_done",
-          "to_state": null
+          "kind": "safe_output_done"
         },
         {
+          "to_state": null,
           "detail": {"action":"pr_create","branch":"hstack/wi-1-<run-1:8>"},
           "event_id": 15,
           "from_state": null,
           "head_sha": "<commit-3>",
-          "kind": "safe_output_intent",
-          "to_state": null
+          "kind": "safe_output_intent"
         },
         {
+          "to_state": null,
           "detail": {
             "action": "pr_create",
             "branch_name": "hstack/wi-1-<run-1:8>",
@@ -573,16 +288,15 @@
           "event_id": 16,
           "from_state": null,
           "head_sha": "<commit-3>",
-          "kind": "safe_output_done",
-          "to_state": null
+          "kind": "safe_output_done"
         },
         {
+          "to_state": "PR_OPENED",
           "detail": {},
           "event_id": 17,
           "from_state": "VERIFIED",
           "head_sha": "<commit-3>",
-          "kind": "transition",
-          "to_state": "PR_OPENED"
+          "kind": "transition"
         }
       ],
       "files": {
@@ -800,32 +514,33 @@
           "title": "Greet the whole world"
         }
       },
+      "clone": {"head":"<commit-3>","edits":[]}
+    },
+    {
       "record": [
         {
           "allow_same_vendor_verifier": 0,
           "base_branch": "main",
           "base_sha": "<commit-1>",
           "block_reason": null,
-          "branch_name": "hstack/wi-1-<run-1:8>",
+          "branch_name": "hstack/wi-1-<run-2:8>",
           "builder_vendor": "anthropic",
-          "clone_path": "<home>/work/<run-1>",
-          "fix_rounds_used": 0,
-          "head_sha": "<commit-3>",
+          "clone_path": "<home>/work/<run-2>",
+          "work_item_id": "wi-1",
+          "fix_rounds_used": 1,
+          "head_sha": "<commit-7>",
           "override_sha": null,
           "pending_action": null,
-          "pr_number": 42,
-          "pr_url": "https://github.com/acme/widgets/pull/42",
+          "pr_number": null,
+          "pr_url": null,
           "repo_id": "widgets",
           "spec_path": "<root>/specs/wi-1.md",
-          "spec_sha256": "b4d7f450bbef01ce8c4bcd713cd3d586516661565861e97099d8791940c511cc",
-          "state": "PR_OPENED",
+          "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
+          "state": "VERIFIED",
           "updated_at": "<time>",
-          "verifier_vendor": "google",
-          "work_item_id": "wi-1"
+          "verifier_vendor": "google"
         }
-      ]
-    },
-    {
+      ],
       "attempts": [
         {
           "artifact_dir": "<home>/runs/<run-2>/attempts/builder-1",
@@ -885,49 +600,49 @@
           "verdict": "PASS"
         }
       ],
-      "clone": {"edits":[],"head":"<commit-7>"},
       "events": [
         {
+          "to_state": "BASELINE_CHECKING",
           "detail": {},
           "event_id": 1,
           "from_state": "INTAKE",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "BASELINE_CHECKING"
+          "kind": "transition"
         },
         {
+          "to_state": "EXECUTING",
           "detail": {},
           "event_id": 2,
           "from_state": "BASELINE_CHECKING",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "EXECUTING"
+          "kind": "transition"
         },
         {
+          "to_state": "DIFF_GATE",
           "detail": {"denials":[],"status":"done"},
           "event_id": 3,
           "from_state": "EXECUTING",
           "head_sha": "<commit-4>",
-          "kind": "transition",
-          "to_state": "DIFF_GATE"
+          "kind": "transition"
         },
         {
+          "to_state": null,
           "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
           "event_id": 4,
           "from_state": null,
           "head_sha": "<commit-4>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": null,
           "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
           "event_id": 5,
           "from_state": null,
           "head_sha": "<commit-5>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": null,
           "detail": {
             "files": ["src/app.txt"],
             "gate": "format",
@@ -938,18 +653,18 @@
           "event_id": 6,
           "from_state": null,
           "head_sha": "<commit-5>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": "TIER1_CHECKING",
           "detail": {},
           "event_id": 7,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-5>",
-          "kind": "transition",
-          "to_state": "TIER1_CHECKING"
+          "kind": "transition"
         },
         {
+          "to_state": null,
           "detail": {
             "failed_commands": ["widget check"],
             "gate": "head_tier1",
@@ -968,10 +683,10 @@
           "event_id": 8,
           "from_state": null,
           "head_sha": "<commit-5>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": null,
           "detail": {
             "commands": ["widget check"],
             "gate": "baseline_tier1",
@@ -981,42 +696,42 @@
           "event_id": 9,
           "from_state": null,
           "head_sha": "<commit-1>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": "EXECUTING",
           "detail": {"failure":"Tier 1 is red","fix_round":1},
           "event_id": 10,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-5>",
-          "kind": "transition",
-          "to_state": "EXECUTING"
+          "kind": "transition"
         },
         {
+          "to_state": "DIFF_GATE",
           "detail": {"denials":[],"status":"done"},
           "event_id": 11,
           "from_state": "EXECUTING",
           "head_sha": "<commit-6>",
-          "kind": "transition",
-          "to_state": "DIFF_GATE"
+          "kind": "transition"
         },
         {
+          "to_state": null,
           "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
           "event_id": 12,
           "from_state": null,
           "head_sha": "<commit-6>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": null,
           "detail": {"changed_files":["src/app.txt"],"gate":"diff_gate","passed":true,"violations":[]},
           "event_id": 13,
           "from_state": null,
           "head_sha": "<commit-7>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": null,
           "detail": {
             "files": ["src/app.txt"],
             "gate": "format",
@@ -1027,18 +742,18 @@
           "event_id": 14,
           "from_state": null,
           "head_sha": "<commit-7>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": "TIER1_CHECKING",
           "detail": {},
           "event_id": 15,
           "from_state": "DIFF_GATE",
           "head_sha": "<commit-7>",
-          "kind": "transition",
-          "to_state": "TIER1_CHECKING"
+          "kind": "transition"
         },
         {
+          "to_state": null,
           "detail": {
             "gate": "head_tier1",
             "passed": true,
@@ -1051,18 +766,18 @@
           "event_id": 16,
           "from_state": null,
           "head_sha": "<commit-7>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": "TIER3_REVIEWING",
           "detail": {},
           "event_id": 17,
           "from_state": "TIER1_CHECKING",
           "head_sha": "<commit-7>",
-          "kind": "transition",
-          "to_state": "TIER3_REVIEWING"
+          "kind": "transition"
         },
         {
+          "to_state": null,
           "detail": {
             "denials": [],
             "findings": [],
@@ -1076,16 +791,15 @@
           "event_id": 18,
           "from_state": null,
           "head_sha": "<commit-7>",
-          "kind": "gate_result",
-          "to_state": null
+          "kind": "gate_result"
         },
         {
+          "to_state": "VERIFIED",
           "detail": {"verdict":"PASS"},
           "event_id": 19,
           "from_state": "TIER3_REVIEWING",
           "head_sha": "<commit-7>",
-          "kind": "transition",
-          "to_state": "VERIFIED"
+          "kind": "transition"
         }
       ],
       "files": {
@@ -1366,80 +1080,368 @@
           "title": "Greet the whole world"
         }
       },
-      "record": [
-        {
-          "allow_same_vendor_verifier": 0,
+      "clone": {"head":"<commit-7>","edits":[]}
+    }
+  ],
+  "board": {
+    "all": {
+      "args": ["status","--json"],
+      "exit": 0,
+      "stdout": {
+        "events_cursor": 36,
+        "generated_at": "<time>",
+        "runs": [
+          {
+            "attempt": {
+              "age_s": null,
+              "attempt_id": 3,
+              "driver": "agy",
+              "effort": "high",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "done"
+            },
+            "next": "hstack publish <run-2> --sha <commit-7>",
+            "pr_url": null,
+            "repo_busy": false,
+            "repo_id": "widgets",
+            "review": "cross-vendor",
+            "run_id": "<run-2>",
+            "state": "VERIFIED",
+            "work_item_id": "wi-1"
+          },
+          {
+            "attempt": {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "agy",
+              "effort": "high",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "done"
+            },
+            "next": "hstack merge <run-1> --sha <commit-3>",
+            "pr_url": "https://github.com/acme/widgets/pull/42",
+            "repo_busy": false,
+            "repo_id": "widgets",
+            "review": "cross-vendor",
+            "run_id": "<run-1>",
+            "state": "PR_OPENED",
+            "work_item_id": "wi-1"
+          }
+        ]
+      },
+      "stderr": ""
+    },
+    "each": [
+      {
+        "args": ["status","<run-1>","--json"],
+        "exit": 0,
+        "stdout": {
+          "attempts": [
+            {
+              "age_s": null,
+              "attempt_id": 1,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": "<commit-2>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "done",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-3>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "done",
+              "verdict": "PASS"
+            }
+          ],
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": null,
+          "branch_name": "hstack/wi-1-<run-1:8>",
+          "fix_rounds_used": 0,
+          "head_sha": "<commit-3>",
+          "next": "hstack merge <run-1> --sha <commit-3>",
+          "override_sha": null,
+          "pending_action": null,
+          "pr_draft_title": null,
+          "pr_url": "https://github.com/acme/widgets/pull/42",
+          "repo_busy": false,
+          "repo_id": "widgets",
+          "review": "cross-vendor",
+          "run_id": "<run-1>",
+          "state": "PR_OPENED",
+          "work_item_id": "wi-1"
+        },
+        "stderr": ""
+      },
+      {
+        "args": ["status","<run-2>","--json"],
+        "exit": 0,
+        "stdout": {
+          "attempts": [
+            {
+              "age_s": null,
+              "attempt_id": 1,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": "<commit-4>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "done",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 2,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": "<commit-6>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "done",
+              "verdict": null
+            },
+            {
+              "age_s": null,
+              "attempt_id": 3,
+              "driver": "agy",
+              "effort": "high",
+              "head_sha": "<commit-7>",
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "gemini-4-neon",
+              "role": "verifier",
+              "status": "done",
+              "verdict": "PASS"
+            }
+          ],
           "base_branch": "main",
           "base_sha": "<commit-1>",
           "block_reason": null,
           "branch_name": "hstack/wi-1-<run-2:8>",
-          "builder_vendor": "anthropic",
-          "clone_path": "<home>/work/<run-2>",
           "fix_rounds_used": 1,
           "head_sha": "<commit-7>",
+          "next": "hstack publish <run-2> --sha <commit-7>",
           "override_sha": null,
           "pending_action": null,
-          "pr_number": null,
+          "pr_draft_title": "Greet the whole world",
           "pr_url": null,
+          "repo_busy": false,
           "repo_id": "widgets",
-          "spec_path": "<root>/specs/wi-1.md",
-          "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
+          "review": "cross-vendor",
+          "run_id": "<run-2>",
           "state": "VERIFIED",
-          "updated_at": "<time>",
-          "verifier_vendor": "google",
           "work_item_id": "wi-1"
-        }
-      ]
-    }
-  ],
-  "steps": [
+        },
+        "stderr": ""
+      }
+    ]
+  },
+  "forge": {
+    "calls": [
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "push",
+          "--porcelain",
+          "--no-verify",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "<commit-3>:refs/heads/hstack/wi-1-<run-1:8>"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": [
+          "pr",
+          "create",
+          "--repo=acme/widgets",
+          "--base=main",
+          "--head=hstack/wi-1-<run-1:8>",
+          "--title=Greet the whole world",
+          "--body-file=<tmp>/..."
+        ],
+        "body": [
+          "## Why",
+          "",
+          "The greeting in src/app.txt is too short.",
+          "Users expect the whole world to be greeted.",
+          "",
+          "## What changed",
+          "",
+          "hStack run `<run-1>` committed `<commit-3>` on `hstack/wi-1-<run-1:8>` from `<commit-1>` after 0 fix rounds.",
+          "",
+          "## Scope",
+          "",
+          "Work item `wi-1` in `widgets`, against `main`.",
+          "",
+          "## Verification",
+          "",
+          "- Tier 1 PASS, run in a sandboxed depth-1 checkout of `<commit-3>`.",
+          "- Holdout set `greets` passed at `<commit-3>` (sha256 `d6a3b4707317`).",
+          "- Tier 3 cross-vendor review (google): PASS at `<commit-3>`, 0 findings."
+        ],
+        "config_folders": [false,false],
+        "program": "gh",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      }
+    ],
+    "prs": [
+      {
+        "base": "main",
+        "branch": "hstack/wi-1-<run-1:8>",
+        "head": "<commit-3>",
+        "isCrossRepository": false,
+        "number": 42,
+        "state": "OPEN",
+        "url": "https://github.com/acme/widgets/pull/42"
+      }
+    ]
+  },
+  "branches": {
+    "github": ["refs/heads/hstack/wi-1-<run-1:8> <commit-3>","refs/heads/main <commit-1>"],
+    "mirror": ["refs/heads/hstack/wi-1-<run-1:8> <commit-3>","refs/heads/hstack/wi-1-<run-2:8> <commit-7>"]
+  },
+  "left": {
+    "tmp": [],
+    "home": ["deps-cache","holdouts","ledger.db","locks","mirrors","repos","runs","work"],
+    "runs": ["<run-1>","<run-2>"],
+    "cache": [".promote.lock","<cache>","_npm-cache"]
+  },
+  "notes": {},
+  "commits": [
     {
-      "args": ["run","<root>/specs/wi-1.md"],
-      "exit": 0,
-      "stderr": "",
-      "stdout": [
-        "run         <run-1>",
-        "state       VERIFIED",
-        "review      cross-vendor",
-        "work item   wi-1 in widgets",
-        "base        main @ <commit-1>",
-        "branch      hstack/wi-1-<run-1:8>",
-        "head_sha    <commit-3>",
-        "fix rounds  0",
-        "holdout     greets is not proven, because it has no reference patch",
-        "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-2>",
-        "   2 verifier gemini-4-neon high done PASS at <commit-3>",
-        "pr draft    Greet the whole world",
-        "next        hstack publish <run-1> --sha <commit-3>"
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b",
+      "parents": [],
+      "author": "Owner <owner@example.invalid>",
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
       ]
     },
     {
-      "args": ["publish","<run-1>","--sha","<commit-3>"],
-      "exit": 0,
-      "stderr": "",
-      "stdout": "opened PR #42 https://github.com/acme/widgets/pull/42 at <commit-3>"
+      "tree": "dbdea2166c54e2f64e49dbb73d6b5b2fd6094bab",
+      "parents": ["<commit-1>"],
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Greet the whole world","","hStack run <run-1>, work item wi-1, round 1."],
+      "changes": ["M\tsrc/app.txt","A\tsrc/new.txt"]
     },
     {
-      "args": ["run","<root>/specs/wi-1.md"],
-      "exit": 0,
-      "stderr": "",
-      "stdout": [
-        "run         <run-2>",
-        "state       VERIFIED",
-        "review      cross-vendor",
-        "work item   wi-1 in widgets",
-        "base        main @ <commit-1>",
-        "branch      hstack/wi-1-<run-2:8>",
-        "head_sha    <commit-7>",
-        "fix rounds  1",
-        "attempts",
-        "   1 builder  claude-opus-5-6 high done at <commit-4>",
-        "   2 builder  claude-opus-5-6 high done at <commit-6>",
-        "   3 verifier gemini-4-neon high done PASS at <commit-7>",
-        "pr draft    Greet the whole world",
-        "next        hstack publish <run-2> --sha <commit-7>"
-      ]
+      "tree": "df98705f0a5cfdfc7b9a18467ced79127868acf4",
+      "parents": ["<commit-2>"],
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Format the change","","hStack run <run-1>, work item wi-1, round 1."],
+      "changes": ["M\tsrc/app.txt"]
+    },
+    {
+      "tree": "69ba244c16da2a224e7fdd9fb3c14dd2e855e221",
+      "parents": ["<commit-1>"],
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Greet the whole world","","hStack run <run-2>, work item wi-1, round 1."],
+      "changes": ["M\tsrc/app.txt"]
+    },
+    {
+      "tree": "6a77833e0ecbaedf518245bb4bdf11ef82c661a9",
+      "parents": ["<commit-4>"],
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Format the change","","hStack run <run-2>, work item wi-1, round 1."],
+      "changes": ["M\tsrc/app.txt"]
+    },
+    {
+      "tree": "ca4508204ad1e5a59b34fe9348a4f2c5cc7400de",
+      "parents": ["<commit-5>"],
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Greet the whole world","","hStack run <run-2>, work item wi-1, round 2."],
+      "changes": ["M\tsrc/app.txt"]
+    },
+    {
+      "tree": "1ef4122bd425e46a47cc805e0421333a9dc467bd",
+      "parents": ["<commit-6>"],
+      "author": "hStack Control Plane <hstack-control-plane@local>",
+      "committer": "hStack Control Plane <hstack-control-plane@local>",
+      "message": ["Format the change","","hStack run <run-2>, work item wi-1, round 2."],
+      "changes": ["M\tsrc/app.txt"]
     }
   ]
 }

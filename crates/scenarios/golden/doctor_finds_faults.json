@@ -1,23 +1,169 @@
 {
-  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":null},
-  "commits": [
+  "steps": [
     {
-      "author": "Owner <owner@example.invalid>",
-      "changes": [
-        "A\t.gitignore",
-        "A\tREADME.md",
-        "A\tconfig/settings.yml",
-        "A\tpackage-lock.json",
-        "A\tpackage.json",
-        "A\tsrc/app.txt",
-        "A\ttests/existing.test.txt"
+      "args": ["doctor","--repo","widgets"],
+      "exit": 1,
+      "stdout": [
+        "PASS  repo:widgets                  <root>/owner",
+        "PASS  claude                        2.1.400 (Claude Code)",
+        "PASS  agy                           agy 1.7.0",
+        "FAIL  agy_quota:gemini-4-neon-high  weekly at 0%, resets soon",
+        "PASS  forge:octo                    token readable",
+        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
+        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
+        "doctor: FAIL"
       ],
-      "committer": "Owner <owner@example.invalid>",
-      "message": "base",
-      "parents": [],
-      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+      "stderr": ""
+    },
+    {
+      "args": ["doctor","--repo","widgets"],
+      "exit": 1,
+      "stdout": [
+        "PASS  repo:widgets                  <root>/owner",
+        "PASS  claude                        2.1.400 (Claude Code)",
+        "PASS  agy                           agy 1.7.0",
+        "FAIL  agy_quota:gemini-4-neon-high  agy usage exited 1",
+        "PASS  forge:octo                    token readable",
+        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
+        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
+        "doctor: FAIL"
+      ],
+      "stderr": ""
+    },
+    {
+      "args": ["doctor","--repo","widgets"],
+      "exit": 1,
+      "stdout": [
+        "PASS  repo:widgets                  <root>/owner",
+        "PASS  claude                        2.1.400 (Claude Code)",
+        "FAIL  agy                           exited 1: agy 1.7.0",
+        "PASS  agy_quota:gemini-4-neon-high  ok",
+        "PASS  forge:octo                    token readable",
+        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
+        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
+        "doctor: FAIL"
+      ],
+      "stderr": ""
+    },
+    {
+      "args": ["doctor"],
+      "exit": 1,
+      "stdout": [
+        "PASS  repo:widgets                  <root>/owner",
+        "FAIL  claude                        exited 3: 2.1.400 (Claude Code)",
+        "PASS  agy                           agy 1.7.0",
+        "PASS  agy_quota:gemini-4-neon-high  ok",
+        "FAIL  forge:octo                    `gh auth token --user octo` failed with exit 1: no token=[REDACTED] for octo",
+        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
+        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
+        "doctor: FAIL"
+      ],
+      "stderr": ""
+    },
+    {
+      "args": ["doctor"],
+      "exit": 1,
+      "stdout": [
+        "PASS  repo:widgets                  <root>/owner",
+        "FAIL  agy_model:widgets:verifier    model 'gemini-4-neon-low' carries effort 'low', not 'high'",
+        "PASS  claude                        2.1.400 (Claude Code)",
+        "PASS  agy                           agy 1.7.0",
+        "PASS  forge:octo                    token readable",
+        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
+        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
+        "doctor: FAIL"
+      ],
+      "stderr": ""
+    },
+    {
+      "args": ["doctor"],
+      "exit": 1,
+      "stdout": [
+        "PASS  repo:widgets                  <root>/owner",
+        "FAIL  agy_model:widgets:verifier    model 'gemini-high' names an effort but no model family",
+        "PASS  claude                        2.1.400 (Claude Code)",
+        "PASS  agy                           agy 1.7.0",
+        "PASS  forge:octo                    token readable",
+        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
+        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
+        "doctor: FAIL"
+      ],
+      "stderr": ""
+    },
+    {
+      "args": ["doctor","--repo","widgets"],
+      "exit": 1,
+      "stdout": [
+        "FAIL  repo:widgets                  toolchain_path /opt/a:/opt/b must not contain ':'",
+        "PASS  claude                        2.1.400 (Claude Code)",
+        "PASS  agy                           agy 1.7.0",
+        "PASS  agy_quota:gemini-4-neon-high  ok",
+        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
+        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
+        "doctor: FAIL"
+      ],
+      "stderr": ""
+    },
+    {
+      "args": ["doctor"],
+      "exit": 1,
+      "stdout": [
+        "FAIL  repo:broken                   <home>/repos/broken.toml: repo con...#77a8b383b9febc95",
+        "PASS  repo:widgets                  <root>/owner",
+        "PASS  claude                        2.1.400 (Claude Code)",
+        "PASS  agy                           agy 1.7.0",
+        "PASS  agy_quota:gemini-4-neon-high  ok",
+        "PASS  forge:octo                    token readable",
+        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
+        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
+        "doctor: FAIL"
+      ],
+      "stderr": ""
+    },
+    {
+      "args": ["doctor","--repo","missing"],
+      "exit": 1,
+      "stdout": [
+        "FAIL  repo:missing                  <home>/repos/missing.toml: cannot read repo config: <detail>",
+        "PASS  claude                        2.1.400 (Claude Code)",
+        "PASS  agy                           agy 1.7.0",
+        "PASS  agy_quota:gemini-4-neon-high  ok",
+        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
+        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
+        "doctor: FAIL"
+      ],
+      "stderr": ""
+    },
+    {
+      "args": ["doctor"],
+      "exit": 1,
+      "stdout": [
+        "FAIL  repos                         no *.toml repo configs under <home>/repos",
+        "PASS  claude                        2.1.400 (Claude Code)",
+        "PASS  agy                           agy 1.7.0",
+        "PASS  agy_quota:gemini-4-neon-high  ok",
+        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
+        "FAIL  sqlite_ledger                 ledger <home>/ledger.db: file is not a database",
+        "doctor: FAIL"
+      ],
+      "stderr": ""
+    },
+    {
+      "args": ["--home","/no/such/home","doctor"],
+      "exit": 1,
+      "stdout": [
+        "FAIL  repos                         no *.toml repo configs under /no/such/home/repos",
+        "PASS  claude                        2.1.400 (Claude Code)",
+        "PASS  agy                           agy 1.7.0",
+        "PASS  agy_quota:gemini-4-neon-high  ok",
+        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
+        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
+        "doctor: FAIL"
+      ],
+      "stderr": ""
     }
   ],
+  "runs": [],
   "forge": {
     "calls": [
       {
@@ -65,170 +211,24 @@
     ],
     "prs": []
   },
-  "left": {"cache":[],"home":[],"runs":[],"tmp":[]},
+  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":null},
+  "left": {"tmp":[],"home":[],"runs":[],"cache":[]},
   "notes": {},
-  "runs": [],
-  "steps": [
+  "commits": [
     {
-      "args": ["doctor","--repo","widgets"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "PASS  repo:widgets                  <root>/owner",
-        "PASS  claude                        2.1.400 (Claude Code)",
-        "PASS  agy                           agy 1.7.0",
-        "FAIL  agy_quota:gemini-4-neon-high  weekly at 0%, resets soon",
-        "PASS  forge:octo                    token readable",
-        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
-        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
-        "doctor: FAIL"
-      ]
-    },
-    {
-      "args": ["doctor","--repo","widgets"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "PASS  repo:widgets                  <root>/owner",
-        "PASS  claude                        2.1.400 (Claude Code)",
-        "PASS  agy                           agy 1.7.0",
-        "FAIL  agy_quota:gemini-4-neon-high  agy usage exited 1",
-        "PASS  forge:octo                    token readable",
-        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
-        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
-        "doctor: FAIL"
-      ]
-    },
-    {
-      "args": ["doctor","--repo","widgets"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "PASS  repo:widgets                  <root>/owner",
-        "PASS  claude                        2.1.400 (Claude Code)",
-        "FAIL  agy                           exited 1: agy 1.7.0",
-        "PASS  agy_quota:gemini-4-neon-high  ok",
-        "PASS  forge:octo                    token readable",
-        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
-        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
-        "doctor: FAIL"
-      ]
-    },
-    {
-      "args": ["doctor"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "PASS  repo:widgets                  <root>/owner",
-        "FAIL  claude                        exited 3: 2.1.400 (Claude Code)",
-        "PASS  agy                           agy 1.7.0",
-        "PASS  agy_quota:gemini-4-neon-high  ok",
-        "FAIL  forge:octo                    `gh auth token --user octo` failed with exit 1: no token=[REDACTED] for octo",
-        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
-        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
-        "doctor: FAIL"
-      ]
-    },
-    {
-      "args": ["doctor"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "PASS  repo:widgets                  <root>/owner",
-        "FAIL  agy_model:widgets:verifier    model 'gemini-4-neon-low' carries effort 'low', not 'high'",
-        "PASS  claude                        2.1.400 (Claude Code)",
-        "PASS  agy                           agy 1.7.0",
-        "PASS  forge:octo                    token readable",
-        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
-        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
-        "doctor: FAIL"
-      ]
-    },
-    {
-      "args": ["doctor"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "PASS  repo:widgets                  <root>/owner",
-        "FAIL  agy_model:widgets:verifier    model 'gemini-high' names an effort but no model family",
-        "PASS  claude                        2.1.400 (Claude Code)",
-        "PASS  agy                           agy 1.7.0",
-        "PASS  forge:octo                    token readable",
-        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
-        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
-        "doctor: FAIL"
-      ]
-    },
-    {
-      "args": ["doctor","--repo","widgets"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "FAIL  repo:widgets                  toolchain_path /opt/a:/opt/b must not contain ':'",
-        "PASS  claude                        2.1.400 (Claude Code)",
-        "PASS  agy                           agy 1.7.0",
-        "PASS  agy_quota:gemini-4-neon-high  ok",
-        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
-        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
-        "doctor: FAIL"
-      ]
-    },
-    {
-      "args": ["doctor"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "FAIL  repo:broken                   <home>/repos/broken.toml: repo con...#77a8b383b9febc95",
-        "PASS  repo:widgets                  <root>/owner",
-        "PASS  claude                        2.1.400 (Claude Code)",
-        "PASS  agy                           agy 1.7.0",
-        "PASS  agy_quota:gemini-4-neon-high  ok",
-        "PASS  forge:octo                    token readable",
-        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
-        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
-        "doctor: FAIL"
-      ]
-    },
-    {
-      "args": ["doctor","--repo","missing"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "FAIL  repo:missing                  <home>/repos/missing.toml: cannot read repo config: <detail>",
-        "PASS  claude                        2.1.400 (Claude Code)",
-        "PASS  agy                           agy 1.7.0",
-        "PASS  agy_quota:gemini-4-neon-high  ok",
-        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
-        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
-        "doctor: FAIL"
-      ]
-    },
-    {
-      "args": ["doctor"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "FAIL  repos                         no *.toml repo configs under <home>/repos",
-        "PASS  claude                        2.1.400 (Claude Code)",
-        "PASS  agy                           agy 1.7.0",
-        "PASS  agy_quota:gemini-4-neon-high  ok",
-        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
-        "FAIL  sqlite_ledger                 ledger <home>/ledger.db: file is not a database",
-        "doctor: FAIL"
-      ]
-    },
-    {
-      "args": ["--home","/no/such/home","doctor"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "FAIL  repos                         no *.toml repo configs under /no/such/home/repos",
-        "PASS  claude                        2.1.400 (Claude Code)",
-        "PASS  agy                           agy 1.7.0",
-        "PASS  agy_quota:gemini-4-neon-high  ok",
-        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
-        "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
-        "doctor: FAIL"
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b",
+      "parents": [],
+      "author": "Owner <owner@example.invalid>",
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
       ]
     }
   ]

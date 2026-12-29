@@ -1,23 +1,13 @@
 {
-  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":null},
-  "commits": [
+  "steps": [
     {
-      "author": "Owner <owner@example.invalid>",
-      "changes": [
-        "A\t.gitignore",
-        "A\tREADME.md",
-        "A\tconfig/settings.yml",
-        "A\tpackage-lock.json",
-        "A\tpackage.json",
-        "A\tsrc/app.txt",
-        "A\ttests/existing.test.txt"
-      ],
-      "committer": "Owner <owner@example.invalid>",
-      "message": "base",
-      "parents": [],
-      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+      "args": ["ingest","gh","widgets","7"],
+      "exit": 0,
+      "stdout": "<home>/specs/widgets/gh-7-greet-the-whole-world.md",
+      "stderr": ""
     }
   ],
+  "runs": [],
   "forge": {
     "calls": [
       {
@@ -371,7 +361,8 @@
     ],
     "prs": []
   },
-  "left": {"cache":[],"home":["repos","specs"],"runs":[],"tmp":[]},
+  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":null},
+  "left": {"tmp":[],"home":["repos","specs"],"runs":[],"cache":[]},
   "notes": {
     "a body that is too long": "hstack: issue #7 body is 80000 UTF-8 bytes, exceeding the 65536 byte limit",
     "a body with a NUL byte": "hstack: issue #7 body contains a NUL byte",
@@ -404,13 +395,22 @@
     "nobody is trusted": "hstack: issue #7 author 'octo' is not in trusted_authors",
     "the address of another repo": "hstack: issue #7 html_url 'https://github.com/acme/gadgets/issues/7' does not match acme/widgets#7"
   },
-  "runs": [],
-  "steps": [
+  "commits": [
     {
-      "args": ["ingest","gh","widgets","7"],
-      "exit": 0,
-      "stderr": "",
-      "stdout": "<home>/specs/widgets/gh-7-greet-the-whole-world.md"
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b",
+      "parents": [],
+      "author": "Owner <owner@example.invalid>",
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ]
     }
   ]
 }

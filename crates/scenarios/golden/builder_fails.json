@@ -1,279 +1,114 @@
 {
-  "board": {
-    "all": {
-      "args": ["status","--json"],
-      "exit": 0,
-      "stderr": "",
-      "stdout": {"events_cursor":12,"generated_at":"<time>","runs":[]}
+  "steps": [
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 1,
+      "stdout": [
+        "run         <run-1>",
+        "state       FAILED_WORKER",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-1:8>",
+        "head_sha    -",
+        "fix rounds  0",
+        "blocker     builder left no diff",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at None",
+        "next        this run is final. Read the blocker and the last builder a...#a619cf2321794e89"
+      ],
+      "stderr": ""
     },
-    "each": [
-      {
-        "args": ["status","<run-1>","--json"],
-        "exit": 0,
-        "stderr": "",
-        "stdout": {
-          "attempts": [
-            {
-              "age_s": null,
-              "attempt_id": 1,
-              "driver": "claude",
-              "effort": "high",
-              "head_sha": null,
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "claude-opus-5-6",
-              "role": "builder",
-              "status": "done",
-              "verdict": null
-            }
-          ],
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 1,
+      "stdout": [
+        "run         <run-2>",
+        "state       FAILED_WORKER",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-2:8>",
+        "head_sha    -",
+        "fix rounds  0",
+        "blocker     builder left no diff",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high done at None",
+        "next        this run is final. Read the blocker and the last builder a...#14b096c7a1bdf93c"
+      ],
+      "stderr": ""
+    },
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 1,
+      "stdout": [
+        "run         <run-3>",
+        "state       FAILED_WORKER",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-3:8>",
+        "head_sha    -",
+        "fix rounds  0",
+        "blocker     builder failed: claude exited 139 without one result object: Segmentation fault core dumped",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high failed at None",
+        "next        this run is final. Read the blocker and the last builder a...#2a7532b1c02bc2df"
+      ],
+      "stderr": ""
+    },
+    {
+      "args": ["run","<root>/specs/wi-1.md"],
+      "exit": 1,
+      "stdout": [
+        "run         <run-4>",
+        "state       FAILED_WORKER",
+        "review      cross-vendor",
+        "work item   wi-1 in widgets",
+        "base        main @ <commit-1>",
+        "branch      hstack/wi-1-<run-4:8>",
+        "head_sha    -",
+        "fix rounds  0",
+        "blocker     builder failed: claude failed (exit 1, subtype success): The model stopped.",
+        "attempts",
+        "   1 builder  claude-opus-5-6 high failed at None",
+        "next        this run is final. Read the blocker and the last builder a...#a860a7a8e57bdc12"
+      ],
+      "stderr": ""
+    },
+    {
+      "args": ["resume","<run-4>"],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "hstack: run <run-4> is in non-resumable state FAILED_WORKER"
+    }
+  ],
+  "runs": [
+    {
+      "record": [
+        {
+          "allow_same_vendor_verifier": 0,
           "base_branch": "main",
           "base_sha": "<commit-1>",
           "block_reason": "builder left no diff",
           "branch_name": "hstack/wi-1-<run-1:8>",
+          "builder_vendor": "anthropic",
+          "clone_path": "<home>/work/<run-1>",
+          "work_item_id": "wi-1",
           "fix_rounds_used": 0,
           "head_sha": null,
-          "next": "this run is final. Read the blocker and the last builder attempt in <home>/runs/<run-1>/attempts/. Fix the cause, then hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
-          "pr_draft_title": null,
+          "pr_number": null,
           "pr_url": null,
-          "repo_busy": false,
           "repo_id": "widgets",
-          "review": "cross-vendor",
-          "run_id": "<run-1>",
+          "spec_path": "<root>/specs/wi-1.md",
+          "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
           "state": "FAILED_WORKER",
-          "work_item_id": "wi-1"
+          "updated_at": "<time>",
+          "verifier_vendor": "google"
         }
-      },
-      {
-        "args": ["status","<run-2>","--json"],
-        "exit": 0,
-        "stderr": "",
-        "stdout": {
-          "attempts": [
-            {
-              "age_s": null,
-              "attempt_id": 1,
-              "driver": "claude",
-              "effort": "high",
-              "head_sha": null,
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "claude-opus-5-6",
-              "role": "builder",
-              "status": "done",
-              "verdict": null
-            }
-          ],
-          "base_branch": "main",
-          "base_sha": "<commit-1>",
-          "block_reason": "builder left no diff",
-          "branch_name": "hstack/wi-1-<run-2:8>",
-          "fix_rounds_used": 0,
-          "head_sha": null,
-          "next": "this run is final. Read the blocker and the last builder attempt in <home>/runs/<run-2>/attempts/. Fix the cause, then hstack run <root>/specs/wi-1.md",
-          "override_sha": null,
-          "pending_action": null,
-          "pr_draft_title": null,
-          "pr_url": null,
-          "repo_busy": false,
-          "repo_id": "widgets",
-          "review": "cross-vendor",
-          "run_id": "<run-2>",
-          "state": "FAILED_WORKER",
-          "work_item_id": "wi-1"
-        }
-      },
-      {
-        "args": ["status","<run-3>","--json"],
-        "exit": 0,
-        "stderr": "",
-        "stdout": {
-          "attempts": [
-            {
-              "age_s": null,
-              "attempt_id": 1,
-              "driver": "claude",
-              "effort": "high",
-              "head_sha": null,
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "claude-opus-5-6",
-              "role": "builder",
-              "status": "failed",
-              "verdict": null
-            }
-          ],
-          "base_branch": "main",
-          "base_sha": "<commit-1>",
-          "block_reason": "builder failed: claude exited 139 without one result object: Segmentation fault core dumped",
-          "branch_name": "hstack/wi-1-<run-3:8>",
-          "fix_rounds_used": 0,
-          "head_sha": null,
-          "next": "this run is final. Read the blocker and the last builder attempt in <home>/runs/<run-3>/attempts/. Fix the cause, then hstack run <root>/specs/wi-1.md",
-          "override_sha": null,
-          "pending_action": null,
-          "pr_draft_title": null,
-          "pr_url": null,
-          "repo_busy": false,
-          "repo_id": "widgets",
-          "review": "cross-vendor",
-          "run_id": "<run-3>",
-          "state": "FAILED_WORKER",
-          "work_item_id": "wi-1"
-        }
-      },
-      {
-        "args": ["status","<run-4>","--json"],
-        "exit": 0,
-        "stderr": "",
-        "stdout": {
-          "attempts": [
-            {
-              "age_s": null,
-              "attempt_id": 1,
-              "driver": "claude",
-              "effort": "high",
-              "head_sha": null,
-              "heartbeat_at": "<time>",
-              "last_activity": null,
-              "liveness": null,
-              "model": "claude-opus-5-6",
-              "role": "builder",
-              "status": "failed",
-              "verdict": null
-            }
-          ],
-          "base_branch": "main",
-          "base_sha": "<commit-1>",
-          "block_reason": "builder failed: claude failed (exit 1, subtype success): The model stopped.",
-          "branch_name": "hstack/wi-1-<run-4:8>",
-          "fix_rounds_used": 0,
-          "head_sha": null,
-          "next": "this run is final. Read the blocker and the last builder attempt in <home>/runs/<run-4>/attempts/. Fix the cause, then hstack run <root>/specs/wi-1.md",
-          "override_sha": null,
-          "pending_action": null,
-          "pr_draft_title": null,
-          "pr_url": null,
-          "repo_busy": false,
-          "repo_id": "widgets",
-          "review": "cross-vendor",
-          "run_id": "<run-4>",
-          "state": "FAILED_WORKER",
-          "work_item_id": "wi-1"
-        }
-      }
-    ]
-  },
-  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":[]},
-  "commits": [
-    {
-      "author": "Owner <owner@example.invalid>",
-      "changes": [
-        "A\t.gitignore",
-        "A\tREADME.md",
-        "A\tconfig/settings.yml",
-        "A\tpackage-lock.json",
-        "A\tpackage.json",
-        "A\tsrc/app.txt",
-        "A\ttests/existing.test.txt"
       ],
-      "committer": "Owner <owner@example.invalid>",
-      "message": "base",
-      "parents": [],
-      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
-    }
-  ],
-  "forge": {
-    "calls": [
-      {
-        "args": ["auth","token","--user","octo"],
-        "config_folders": [true,true],
-        "program": "gh",
-        "token": "none"
-      },
-      {
-        "args": [
-          "fetch",
-          "-q",
-          "--no-tags",
-          "--",
-          "https://github.com/acme/widgets.git",
-          "+refs/heads/main:refs/remotes/origin/main"
-        ],
-        "program": "git",
-        "token": "forge"
-      },
-      {
-        "args": ["auth","token","--user","octo"],
-        "config_folders": [true,true],
-        "program": "gh",
-        "token": "none"
-      },
-      {
-        "args": [
-          "fetch",
-          "-q",
-          "--no-tags",
-          "--",
-          "https://github.com/acme/widgets.git",
-          "+refs/heads/main:refs/remotes/origin/main"
-        ],
-        "program": "git",
-        "token": "forge"
-      },
-      {
-        "args": ["auth","token","--user","octo"],
-        "config_folders": [true,true],
-        "program": "gh",
-        "token": "none"
-      },
-      {
-        "args": [
-          "fetch",
-          "-q",
-          "--no-tags",
-          "--",
-          "https://github.com/acme/widgets.git",
-          "+refs/heads/main:refs/remotes/origin/main"
-        ],
-        "program": "git",
-        "token": "forge"
-      },
-      {
-        "args": ["auth","token","--user","octo"],
-        "config_folders": [true,true],
-        "program": "gh",
-        "token": "none"
-      },
-      {
-        "args": [
-          "fetch",
-          "-q",
-          "--no-tags",
-          "--",
-          "https://github.com/acme/widgets.git",
-          "+refs/heads/main:refs/remotes/origin/main"
-        ],
-        "program": "git",
-        "token": "forge"
-      }
-    ],
-    "prs": []
-  },
-  "left": {
-    "cache": [".promote.lock","<cache>","_npm-cache"],
-    "home": ["deps-cache","ledger.db","locks","mirrors","repos","runs","work"],
-    "runs": ["<run-1>","<run-2>","<run-3>","<run-4>"],
-    "tmp": []
-  },
-  "notes": {},
-  "runs": [
-    {
       "attempts": [
         {
           "artifact_dir": "<home>/runs/<run-1>/attempts/builder-1",
@@ -295,31 +130,30 @@
           "verdict": null
         }
       ],
-      "clone": {"edits":[],"head":"<commit-1>"},
       "events": [
         {
+          "to_state": "BASELINE_CHECKING",
           "detail": {},
           "event_id": 1,
           "from_state": "INTAKE",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "BASELINE_CHECKING"
+          "kind": "transition"
         },
         {
+          "to_state": "EXECUTING",
           "detail": {},
           "event_id": 2,
           "from_state": "BASELINE_CHECKING",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "EXECUTING"
+          "kind": "transition"
         },
         {
+          "to_state": "FAILED_WORKER",
           "detail": {"denials":[],"reason":"builder left no diff","status":"done"},
           "event_id": 3,
           "from_state": "EXECUTING",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "FAILED_WORKER"
+          "kind": "transition"
         }
       ],
       "files": {
@@ -414,15 +248,19 @@
         },
         "attempts/builder-1/worker.sb": "<cage>"
       },
+      "clone": {"head":"<commit-1>","edits":[]}
+    },
+    {
       "record": [
         {
           "allow_same_vendor_verifier": 0,
           "base_branch": "main",
           "base_sha": "<commit-1>",
           "block_reason": "builder left no diff",
-          "branch_name": "hstack/wi-1-<run-1:8>",
+          "branch_name": "hstack/wi-1-<run-2:8>",
           "builder_vendor": "anthropic",
-          "clone_path": "<home>/work/<run-1>",
+          "clone_path": "<home>/work/<run-2>",
+          "work_item_id": "wi-1",
           "fix_rounds_used": 0,
           "head_sha": null,
           "override_sha": null,
@@ -434,12 +272,9 @@
           "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
           "state": "FAILED_WORKER",
           "updated_at": "<time>",
-          "verifier_vendor": "google",
-          "work_item_id": "wi-1"
+          "verifier_vendor": "google"
         }
-      ]
-    },
-    {
+      ],
       "attempts": [
         {
           "artifact_dir": "<home>/runs/<run-2>/attempts/builder-1",
@@ -461,31 +296,30 @@
           "verdict": null
         }
       ],
-      "clone": {"edits":[],"head":"<commit-1>"},
       "events": [
         {
+          "to_state": "BASELINE_CHECKING",
           "detail": {},
           "event_id": 1,
           "from_state": "INTAKE",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "BASELINE_CHECKING"
+          "kind": "transition"
         },
         {
+          "to_state": "EXECUTING",
           "detail": {},
           "event_id": 2,
           "from_state": "BASELINE_CHECKING",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "EXECUTING"
+          "kind": "transition"
         },
         {
+          "to_state": "FAILED_WORKER",
           "detail": {"denials":[],"reason":"builder left no diff","status":"done"},
           "event_id": 3,
           "from_state": "EXECUTING",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "FAILED_WORKER"
+          "kind": "transition"
         }
       ],
       "files": {
@@ -556,15 +390,19 @@
         },
         "attempts/builder-1/worker.sb": "<cage>"
       },
+      "clone": {"head":"<commit-1>","edits":[]}
+    },
+    {
       "record": [
         {
           "allow_same_vendor_verifier": 0,
           "base_branch": "main",
           "base_sha": "<commit-1>",
-          "block_reason": "builder left no diff",
-          "branch_name": "hstack/wi-1-<run-2:8>",
+          "block_reason": "builder failed: claude exited 139 without one result object: Segmentation fault core dumped",
+          "branch_name": "hstack/wi-1-<run-3:8>",
           "builder_vendor": "anthropic",
-          "clone_path": "<home>/work/<run-2>",
+          "clone_path": "<home>/work/<run-3>",
+          "work_item_id": "wi-1",
           "fix_rounds_used": 0,
           "head_sha": null,
           "override_sha": null,
@@ -576,12 +414,9 @@
           "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
           "state": "FAILED_WORKER",
           "updated_at": "<time>",
-          "verifier_vendor": "google",
-          "work_item_id": "wi-1"
+          "verifier_vendor": "google"
         }
-      ]
-    },
-    {
+      ],
       "attempts": [
         {
           "artifact_dir": "<home>/runs/<run-3>/attempts/builder-1",
@@ -603,25 +438,25 @@
           "verdict": null
         }
       ],
-      "clone": {"edits":[" M src/app.txt"],"head":"<commit-1>"},
       "events": [
         {
+          "to_state": "BASELINE_CHECKING",
           "detail": {},
           "event_id": 1,
           "from_state": "INTAKE",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "BASELINE_CHECKING"
+          "kind": "transition"
         },
         {
+          "to_state": "EXECUTING",
           "detail": {},
           "event_id": 2,
           "from_state": "BASELINE_CHECKING",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "EXECUTING"
+          "kind": "transition"
         },
         {
+          "to_state": "FAILED_WORKER",
           "detail": {
             "denials": [],
             "reason": "builder failed: claude exited 139 without one result object: Segmentation fault core dumped",
@@ -630,8 +465,7 @@
           "event_id": 3,
           "from_state": "EXECUTING",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "FAILED_WORKER"
+          "kind": "transition"
         }
       ],
       "files": {
@@ -692,15 +526,19 @@
         },
         "attempts/builder-1/worker.sb": "<cage>"
       },
+      "clone": {"head":"<commit-1>","edits":[" M src/app.txt"]}
+    },
+    {
       "record": [
         {
           "allow_same_vendor_verifier": 0,
           "base_branch": "main",
           "base_sha": "<commit-1>",
-          "block_reason": "builder failed: claude exited 139 without one result object: Segmentation fault core dumped",
-          "branch_name": "hstack/wi-1-<run-3:8>",
+          "block_reason": "builder failed: claude failed (exit 1, subtype success): The model stopped.",
+          "branch_name": "hstack/wi-1-<run-4:8>",
           "builder_vendor": "anthropic",
-          "clone_path": "<home>/work/<run-3>",
+          "clone_path": "<home>/work/<run-4>",
+          "work_item_id": "wi-1",
           "fix_rounds_used": 0,
           "head_sha": null,
           "override_sha": null,
@@ -712,12 +550,9 @@
           "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
           "state": "FAILED_WORKER",
           "updated_at": "<time>",
-          "verifier_vendor": "google",
-          "work_item_id": "wi-1"
+          "verifier_vendor": "google"
         }
-      ]
-    },
-    {
+      ],
       "attempts": [
         {
           "artifact_dir": "<home>/runs/<run-4>/attempts/builder-1",
@@ -739,25 +574,25 @@
           "verdict": null
         }
       ],
-      "clone": {"edits":[" M src/app.txt"],"head":"<commit-1>"},
       "events": [
         {
+          "to_state": "BASELINE_CHECKING",
           "detail": {},
           "event_id": 1,
           "from_state": "INTAKE",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "BASELINE_CHECKING"
+          "kind": "transition"
         },
         {
+          "to_state": "EXECUTING",
           "detail": {},
           "event_id": 2,
           "from_state": "BASELINE_CHECKING",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "EXECUTING"
+          "kind": "transition"
         },
         {
+          "to_state": "FAILED_WORKER",
           "detail": {
             "denials": [],
             "reason": "builder failed: claude failed (exit 1, subtype success): The model stopped.",
@@ -766,8 +601,7 @@
           "event_id": 3,
           "from_state": "EXECUTING",
           "head_sha": null,
-          "kind": "transition",
-          "to_state": "FAILED_WORKER"
+          "kind": "transition"
         }
       ],
       "files": {
@@ -838,114 +672,280 @@
         },
         "attempts/builder-1/worker.sb": "<cage>"
       },
-      "record": [
-        {
-          "allow_same_vendor_verifier": 0,
+      "clone": {"head":"<commit-1>","edits":[" M src/app.txt"]}
+    }
+  ],
+  "board": {
+    "all": {
+      "args": ["status","--json"],
+      "exit": 0,
+      "stdout": {"events_cursor":12,"generated_at":"<time>","runs":[]},
+      "stderr": ""
+    },
+    "each": [
+      {
+        "args": ["status","<run-1>","--json"],
+        "exit": 0,
+        "stdout": {
+          "attempts": [
+            {
+              "age_s": null,
+              "attempt_id": 1,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": null,
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "done",
+              "verdict": null
+            }
+          ],
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": "builder left no diff",
+          "branch_name": "hstack/wi-1-<run-1:8>",
+          "fix_rounds_used": 0,
+          "head_sha": null,
+          "next": "this run is final. Read the blocker and the last builder attempt in <home>/runs/<run-1>/attempts/. Fix the cause, then hstack run <root>/specs/wi-1.md",
+          "override_sha": null,
+          "pending_action": null,
+          "pr_draft_title": null,
+          "pr_url": null,
+          "repo_busy": false,
+          "repo_id": "widgets",
+          "review": "cross-vendor",
+          "run_id": "<run-1>",
+          "state": "FAILED_WORKER",
+          "work_item_id": "wi-1"
+        },
+        "stderr": ""
+      },
+      {
+        "args": ["status","<run-2>","--json"],
+        "exit": 0,
+        "stdout": {
+          "attempts": [
+            {
+              "age_s": null,
+              "attempt_id": 1,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": null,
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "done",
+              "verdict": null
+            }
+          ],
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": "builder left no diff",
+          "branch_name": "hstack/wi-1-<run-2:8>",
+          "fix_rounds_used": 0,
+          "head_sha": null,
+          "next": "this run is final. Read the blocker and the last builder attempt in <home>/runs/<run-2>/attempts/. Fix the cause, then hstack run <root>/specs/wi-1.md",
+          "override_sha": null,
+          "pending_action": null,
+          "pr_draft_title": null,
+          "pr_url": null,
+          "repo_busy": false,
+          "repo_id": "widgets",
+          "review": "cross-vendor",
+          "run_id": "<run-2>",
+          "state": "FAILED_WORKER",
+          "work_item_id": "wi-1"
+        },
+        "stderr": ""
+      },
+      {
+        "args": ["status","<run-3>","--json"],
+        "exit": 0,
+        "stdout": {
+          "attempts": [
+            {
+              "age_s": null,
+              "attempt_id": 1,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": null,
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "failed",
+              "verdict": null
+            }
+          ],
+          "base_branch": "main",
+          "base_sha": "<commit-1>",
+          "block_reason": "builder failed: claude exited 139 without one result object: Segmentation fault core dumped",
+          "branch_name": "hstack/wi-1-<run-3:8>",
+          "fix_rounds_used": 0,
+          "head_sha": null,
+          "next": "this run is final. Read the blocker and the last builder attempt in <home>/runs/<run-3>/attempts/. Fix the cause, then hstack run <root>/specs/wi-1.md",
+          "override_sha": null,
+          "pending_action": null,
+          "pr_draft_title": null,
+          "pr_url": null,
+          "repo_busy": false,
+          "repo_id": "widgets",
+          "review": "cross-vendor",
+          "run_id": "<run-3>",
+          "state": "FAILED_WORKER",
+          "work_item_id": "wi-1"
+        },
+        "stderr": ""
+      },
+      {
+        "args": ["status","<run-4>","--json"],
+        "exit": 0,
+        "stdout": {
+          "attempts": [
+            {
+              "age_s": null,
+              "attempt_id": 1,
+              "driver": "claude",
+              "effort": "high",
+              "head_sha": null,
+              "heartbeat_at": "<time>",
+              "last_activity": null,
+              "liveness": null,
+              "model": "claude-opus-5-6",
+              "role": "builder",
+              "status": "failed",
+              "verdict": null
+            }
+          ],
           "base_branch": "main",
           "base_sha": "<commit-1>",
           "block_reason": "builder failed: claude failed (exit 1, subtype success): The model stopped.",
           "branch_name": "hstack/wi-1-<run-4:8>",
-          "builder_vendor": "anthropic",
-          "clone_path": "<home>/work/<run-4>",
           "fix_rounds_used": 0,
           "head_sha": null,
+          "next": "this run is final. Read the blocker and the last builder attempt in <home>/runs/<run-4>/attempts/. Fix the cause, then hstack run <root>/specs/wi-1.md",
           "override_sha": null,
           "pending_action": null,
-          "pr_number": null,
+          "pr_draft_title": null,
           "pr_url": null,
+          "repo_busy": false,
           "repo_id": "widgets",
-          "spec_path": "<root>/specs/wi-1.md",
-          "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
+          "review": "cross-vendor",
+          "run_id": "<run-4>",
           "state": "FAILED_WORKER",
-          "updated_at": "<time>",
-          "verifier_vendor": "google",
           "work_item_id": "wi-1"
-        }
-      ]
-    }
-  ],
-  "steps": [
+        },
+        "stderr": ""
+      }
+    ]
+  },
+  "forge": {
+    "calls": [
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      },
+      {
+        "args": ["auth","token","--user","octo"],
+        "config_folders": [true,true],
+        "program": "gh",
+        "token": "none"
+      },
+      {
+        "args": [
+          "fetch",
+          "-q",
+          "--no-tags",
+          "--",
+          "https://github.com/acme/widgets.git",
+          "+refs/heads/main:refs/remotes/origin/main"
+        ],
+        "program": "git",
+        "token": "forge"
+      }
+    ],
+    "prs": []
+  },
+  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":[]},
+  "left": {
+    "tmp": [],
+    "home": ["deps-cache","ledger.db","locks","mirrors","repos","runs","work"],
+    "runs": ["<run-1>","<run-2>","<run-3>","<run-4>"],
+    "cache": [".promote.lock","<cache>","_npm-cache"]
+  },
+  "notes": {},
+  "commits": [
     {
-      "args": ["run","<root>/specs/wi-1.md"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "run         <run-1>",
-        "state       FAILED_WORKER",
-        "review      cross-vendor",
-        "work item   wi-1 in widgets",
-        "base        main @ <commit-1>",
-        "branch      hstack/wi-1-<run-1:8>",
-        "head_sha    -",
-        "fix rounds  0",
-        "blocker     builder left no diff",
-        "attempts",
-        "   1 builder  claude-opus-5-6 high done at None",
-        "next        this run is final. Read the blocker and the last builder a...#a619cf2321794e89"
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b",
+      "parents": [],
+      "author": "Owner <owner@example.invalid>",
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
       ]
-    },
-    {
-      "args": ["run","<root>/specs/wi-1.md"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "run         <run-2>",
-        "state       FAILED_WORKER",
-        "review      cross-vendor",
-        "work item   wi-1 in widgets",
-        "base        main @ <commit-1>",
-        "branch      hstack/wi-1-<run-2:8>",
-        "head_sha    -",
-        "fix rounds  0",
-        "blocker     builder left no diff",
-        "attempts",
-        "   1 builder  claude-opus-5-6 high done at None",
-        "next        this run is final. Read the blocker and the last builder a...#14b096c7a1bdf93c"
-      ]
-    },
-    {
-      "args": ["run","<root>/specs/wi-1.md"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "run         <run-3>",
-        "state       FAILED_WORKER",
-        "review      cross-vendor",
-        "work item   wi-1 in widgets",
-        "base        main @ <commit-1>",
-        "branch      hstack/wi-1-<run-3:8>",
-        "head_sha    -",
-        "fix rounds  0",
-        "blocker     builder failed: claude exited 139 without one result object: Segmentation fault core dumped",
-        "attempts",
-        "   1 builder  claude-opus-5-6 high failed at None",
-        "next        this run is final. Read the blocker and the last builder a...#2a7532b1c02bc2df"
-      ]
-    },
-    {
-      "args": ["run","<root>/specs/wi-1.md"],
-      "exit": 1,
-      "stderr": "",
-      "stdout": [
-        "run         <run-4>",
-        "state       FAILED_WORKER",
-        "review      cross-vendor",
-        "work item   wi-1 in widgets",
-        "base        main @ <commit-1>",
-        "branch      hstack/wi-1-<run-4:8>",
-        "head_sha    -",
-        "fix rounds  0",
-        "blocker     builder failed: claude failed (exit 1, subtype success): The model stopped.",
-        "attempts",
-        "   1 builder  claude-opus-5-6 high failed at None",
-        "next        this run is final. Read the blocker and the last builder a...#a860a7a8e57bdc12"
-      ]
-    },
-    {
-      "args": ["resume","<run-4>"],
-      "exit": 1,
-      "stderr": "hstack: run <run-4> is in non-resumable state FAILED_WORKER",
-      "stdout": ""
     }
   ]
 }

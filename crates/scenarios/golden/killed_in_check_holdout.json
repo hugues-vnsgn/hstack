@@ -1,23 +1,14 @@
 {
-  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":[]},
-  "commits": [
+  "steps": [
+    {"args":["check-holdout","widgets","greets"],"exit":"signal 9","stdout":"","stderr":""},
     {
-      "author": "Owner <owner@example.invalid>",
-      "changes": [
-        "A\t.gitignore",
-        "A\tREADME.md",
-        "A\tconfig/settings.yml",
-        "A\tpackage-lock.json",
-        "A\tpackage.json",
-        "A\tsrc/app.txt",
-        "A\ttests/existing.test.txt"
-      ],
-      "committer": "Owner <owner@example.invalid>",
-      "message": "base",
-      "parents": [],
-      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b"
+      "args": ["check-holdout","widgets","greets"],
+      "exit": 0,
+      "stdout": ["base: red","reference: green"],
+      "stderr": ""
     }
   ],
+  "runs": [],
   "forge": {
     "calls": [
       {
@@ -59,21 +50,30 @@
     ],
     "prs": []
   },
+  "branches": {"github":["refs/heads/main <commit-1>"],"mirror":[]},
   "left": {
-    "cache": [".promote.lock","<cache>","_npm-cache"],
+    "tmp": [],
     "home": ["deps-cache","holdouts","locks","mirrors","repos","runs"],
     "runs": [],
-    "tmp": []
+    "cache": [".promote.lock","<cache>","_npm-cache"]
   },
   "notes": {},
-  "runs": [],
-  "steps": [
-    {"args":["check-holdout","widgets","greets"],"exit":"signal 9","stderr":"","stdout":""},
+  "commits": [
     {
-      "args": ["check-holdout","widgets","greets"],
-      "exit": 0,
-      "stderr": "",
-      "stdout": ["base: red","reference: green"]
+      "tree": "b66db44ffc4207e6714d5ec9cb2da36c83f3816b",
+      "parents": [],
+      "author": "Owner <owner@example.invalid>",
+      "committer": "Owner <owner@example.invalid>",
+      "message": "base",
+      "changes": [
+        "A\t.gitignore",
+        "A\tREADME.md",
+        "A\tconfig/settings.yml",
+        "A\tpackage-lock.json",
+        "A\tpackage.json",
+        "A\tsrc/app.txt",
+        "A\ttests/existing.test.txt"
+      ]
     }
   ]
 }
