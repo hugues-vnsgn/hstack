@@ -105,6 +105,7 @@ fn run_all(chosen: &[&Scenario], hstack: PathBuf, stand_in: &str, golden: &Path)
         Ok(jobs) => jobs
             .parse()
             .context("HSTACK_SCENARIO_JOBS is not a number")?,
+        Err(_) if cfg!(target_os = "macos") => 1,
         Err(_) => std::thread::available_parallelism().map_or(1, |cores| cores.get().div_ceil(2)),
     };
     let temp = std::env::temp_dir().canonicalize()?;
