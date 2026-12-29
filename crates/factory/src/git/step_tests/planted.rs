@@ -5,8 +5,9 @@ use std::fs;
 use std::path::Path;
 
 use crate::git::testing::*;
-use crate::git::{Git, Mirror};
-use crate::os::testing::{make_link, write_program};
+use crate::git::{Git, GitError, Mirror, WorkerClone};
+use crate::os::testing::{make_link, set_mode, write_program};
+use crate::scratch::Scratch;
 use crate::types::CommitId;
 
 /// Something that makes Git run a program.
@@ -370,6 +371,117 @@ fn start_with_submodule(world: &World) -> (Mirror, CommitId) {
     world.fetch()
 }
 
+/// Leaves something in a clone.
+type Plant = Box<dyn Fn(&Path)>;
+
+/// The path because of which hStack neither commits nor saves the edits.
+fn refused_path(clone: &WorkerClone<'_>, base: &CommitId, scratch: &Scratch) -> String {
+    let planted = |refused| match refused {
+        Err(GitError::Planted(planted)) => planted.path,
+        other => panic!("{other:?}"),
+    };
+    let committed = planted(clone.commit(base, "feat: a"));
+    assert_eq!(planted(clone.save_edits(base, "half", scratch)), committed);
+    let branches = git(clone.mirror.path(), &["for-each-ref", "refs/heads/"]);
+    assert_eq!(branches, "", "{committed}");
+    committed
+}
+
+#[test]
+fn nothing_with_the_name_of_a_git_folder_stays_in_a_clone() {
+    let world = World::new();
+    let (mirror, base) = world.fetch();
+    let path = world.clone_path();
+    let clone = clone_of(&mirror, &path);
+    let scratch = world.scratch();
+    write(&world.root, "outside/.git/config", "");
+    let folder = |at: &'static str| move |clone: &Path| write(clone, &format!("{at}/config"), "");
+    let file = |at: &'static str| move |clone: &Path| write(clone, at, "gitdir: elsewhere\n");
+    let link = |at: &'static str| {
+        move |clone: &Path| {
+            fs::create_dir_all(clone.join(at).parent().unwrap()).unwrap();
+            make_link(Path::new("leads/nowhere"), &clone.join(at));
+        }
+    };
+    let closed = |mode| {
+        move |clone: &Path| {
+            write(clone, "src/closed/.git/config", "");
+            set_mode(&clone.join("src/closed"), mode);
+        }
+    };
+    let plants: [(&str, Plant); 12] = [
+        ("src/.git", Box::new(folder("src/.git"))),
+        ("src/.git", Box::new(file("src/.git"))),
+        ("src/.git", Box::new(link("src/.git"))),
+        ("src/.GIT", Box::new(folder("src/.GIT"))),
+        ("src/.gIt", Box::new(file("src/.gIt"))),
+        ("a/b/c/.Git", Box::new(link("a/b/c/.Git"))),
+        // Git ignores this folder, and still finds a repository from inside it.
+        (
+            "node_modules/x/.git",
+            Box::new(folder("node_modules/x/.git")),
+        ),
+        ("src/closed", Box::new(closed(0))),
+        ("src/closed", Box::new(closed(0o300))),
+        // The names in this one can be read.
+        ("src/closed/.git", Box::new(closed(0o400))),
+        (
+            "a/[REDACTED]/.git",
+            Box::new(folder(concat!(
+                "a/ghp",
+                "_abcdefghijklmnopqrstuvwxyz0123456789/.git"
+            ))),
+        ),
+        // Where the disk does not tell the names apart, this is the one that Git uses.
+        (
+            ".GIT",
+            Box::new(|clone| {
+                fs::rename(clone.join(".git"), clone.join(".GIT")).unwrap();
+            }),
+        ),
+    ];
+    for (expected, plant) in &plants {
+        clone.reset(&base).unwrap();
+        write(&path, "src/app.ts", "export const a = 2;\n");
+        plant(&path);
+        assert_eq!(refused_path(&clone, &base, &scratch), *expected);
+    }
+
+    clone.reset(&base).unwrap();
+    for name in [
+        ".github/x.yml",
+        "src/.gitignore",
+        "x.git/config",
+        "git/config",
+        ".git2/config",
+    ] {
+        write(&path, name, "x\n");
+    }
+    make_link(&world.root.join("outside"), &path.join("leads-outside"));
+    clone.save_edits(&base, "half", &scratch).unwrap().unwrap();
+    clone.commit(&base, "feat: a").unwrap().unwrap();
+}
+
+#[test]
+fn a_repo_with_a_submodule_can_be_worked_on() {
+    let world = World::new();
+    let (mirror, base) = start_with_submodule(&world);
+    let path = world.clone_path();
+    let clone = clone_of(&mirror, &path);
+    clone.create(&base).unwrap();
+    assert_eq!(names_in(&path.join("lib")), Vec::<String>::new());
+    write(&path, "src/app.ts", "export const a = 2;\n");
+    let scratch = world.scratch();
+    let saved = clone.save_edits(&base, "half", &scratch).unwrap().unwrap();
+    clone.restore_edits(&base, &saved, &scratch).unwrap();
+    let head = clone.commit(&base, "feat: a").unwrap().unwrap();
+    for commit in [saved, head] {
+        let changed = mirror.changed_files(&base, &commit).unwrap();
+        let changed: Vec<_> = changed.into_iter().map(|change| change.path).collect();
+        assert_eq!(changed, paths(&["src/app.ts"]));
+    }
+}
+
 #[test]
 fn a_repository_in_a_submodule_does_not_run() {
     let world = World::new();
@@ -379,10 +491,8 @@ fn a_repository_in_a_submodule_does_not_run() {
     let path = world.clone_path();
     clone_of(&mirror, &path).create(&base).unwrap();
     plant_in_submodule(&world, &path, &program);
-    clone_of(&mirror, &path)
-        .save_edits(&base, "half", &scratch)
-        .unwrap()
-        .unwrap();
+    let refused = refused_path(&clone_of(&mirror, &path), &base, &scratch);
+    assert_eq!(refused, "lib/.git");
     assert!(!ran.exists());
 
     let checkout = world.root.join("checkout");
