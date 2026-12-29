@@ -149,7 +149,7 @@ The model returns a category, a finding, one missing fact, a route and evidence.
 - **Marker.** It is the last line: `[benny:bug]`, `[benny:performance]`, or `[benny:other]` for a feature request or a question.
 - **Ticket.** The answer is yes only for a bug or a performance problem that the source confirms, with no route to another team, no missing fact and no open ticket about it.
 - **Ticket line.** Only `benny.py` writes it, above the marker. It is `No ticket was filed for this report.`, or `Ticket: <added when it is filed>` when the ticket decision is yes. `post` puts the link there. If an open ticket is about the same problem, the line links that ticket. If another sentence of the reply says something else about a ticket, believe this line.
-- **Reply.** If the finding or the question holds a marker, a link, a mention or a claim such as "we filed a ticket", `benny.py` replaces it with a fixed sentence. If only the two together hold one, it replaces both. The notes say why.
+- **Reply.** If the finding or the question holds a marker, a link, a mention or a claim such as "we filed a ticket", `benny.py` replaces it with a fixed sentence. If only the two together hold one, it replaces both. The notes say why. The check misses a link without `https://` whose ending is rare.
 
 The claims come from a short list of English phrases, about what a person did or will do and about tickets, issues, bugs and reports. It misses some claims, and now and then it drops an honest sentence. A bare name such as `linear.app` passes too, and `post` sends it as plain text. Read the reply before you use it.
 

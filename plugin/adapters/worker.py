@@ -255,11 +255,17 @@ def omp_access(access: str) -> list:
 
 def omp_closed_paths(cwd: Path) -> list:
     """Everything beside the way from the root to cwd. omp closes named paths, and has no setting for an open one."""
+    def target(entry: Path) -> Path:
+        try:
+            return entry.resolve()
+        except RuntimeError:  # A link that leads to itself, up to Python 3.12.
+            return entry
+
     way = [cwd, *cwd.parents]
     beside = (entry for folder in cwd.parents for entry in folder.iterdir() if entry not in way)
     # omp follows a closed link, so a link to the way or into cwd would close a part of the project.
     return sorted(str(entry) for entry in beside
-                  if (target := entry.resolve()) not in way and not target.is_relative_to(cwd))
+                  if target(entry) not in way and not target(entry).is_relative_to(cwd))
 
 
 def omp_start(job: Job) -> str:
