@@ -604,19 +604,24 @@ impl<'a> Flow<'a> {
         self.sent == self.held.len()
     }
 
-    /// What this direction waits for.
-    fn next(&self) -> Option<PollFd<'a>> {
-        match (self.has_ended, self.is_delivered()) {
-            (true, _) => None,
-            (_, true) => Some(PollFd::from_borrowed_fd(self.from, PollFlags::IN)),
-            (_, false) => Some(PollFd::from_borrowed_fd(self.to, PollFlags::OUT)),
-        }
+    /// What this direction waits for. The system also tells that `to` is gone, without being asked, so
+    /// `to` is always among it.
+    fn next(&self) -> impl Iterator<Item = PollFd<'a>> {
+        let (from, to) = match (self.has_ended, self.is_delivered()) {
+            (true, _) => (None, None),
+            (_, true) => (Some(PollFlags::IN), Some(PollFlags::empty())),
+            (_, false) => (None, Some(PollFlags::OUT)),
+        };
+        let from = from.map(|flags| PollFd::from_borrowed_fd(self.from, flags));
+        let to = to.map(|flags| PollFd::from_borrowed_fd(self.to, flags));
+        from.into_iter().chain(to)
     }
 
     fn move_on(&mut self) {
         match self.try_move() {
-            Ok(true) | Err(Errno::AGAIN | Errno::INTR) => {}
-            Ok(false) | Err(_) => {
+            Ok(true) | Err(Errno::INTR) => {}
+            Err(Errno::AGAIN) if !is_gone(self.to) => {}
+            _ => {
                 self.has_ended = true;
                 let _ = shutdown(self.to, Shutdown::Write);
             }
@@ -637,10 +642,19 @@ impl<'a> Flow<'a> {
     }
 }
 
-/// Moves bytes both ways until both directions have ended. One that ends leaves the other alone.
+/// Whether nobody will ever read again what is written to this socket. A side that only has nothing
+/// more to say is not gone. With TCP the two look the same until something is written.
+fn is_gone(socket: BorrowedFd<'_>) -> bool {
+    let mut socket = [PollFd::from_borrowed_fd(socket, PollFlags::empty())];
+    // It waits for nothing, so it gives only that the other side is gone or an error.
+    poll(&mut socket, Some(&Timespec::default())).is_ok_and(|count| count > 0)
+}
+
+/// Moves bytes both ways until both directions have ended. One that has no more bytes leaves the
+/// other alone.
 fn relay(mut flows: [Flow<'_>; 2], closing: &Closing, idle: Duration) {
     while flows.iter().any(|flow| !flow.has_ended) {
-        let next = flows.iter().filter_map(Flow::next);
+        let next = flows.iter().flat_map(Flow::next);
         if closing.wait(next, Instant::now() + idle).is_err() {
             return;
         }

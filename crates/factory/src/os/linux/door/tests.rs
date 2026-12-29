@@ -433,12 +433,16 @@ fn a_request_without_an_end_is_refused() {
     assert_eq!(rig.log(), lines);
 }
 
-#[test]
-fn two_hundred_connections_work_at_once() {
-    // All ends of all connections are in this program, 6 files for each.
+/// All ends of all connections of a test are in this program, up to 6 files for each.
+fn allow_many_files() {
     let mut files = getrlimit(Resource::Nofile);
     files.current = files.maximum.map(|most| most.min(4096)).or(Some(4096));
     setrlimit(Resource::Nofile, files).unwrap();
+}
+
+#[test]
+fn two_hundred_connections_work_at_once() {
+    allow_many_files();
     let rig = Rig::new(echo_at_the_end);
     let inside = inside(&rig);
     let mut clients: Vec<TcpStream> = (0..200)
@@ -750,6 +754,69 @@ fn the_log_is_never_opened_through_a_link() {
     fs::write(&elsewhere, "text").unwrap();
     assert!(Door::open(folder.path()).is_err());
     assert_eq!(fs::read(&elsewhere).unwrap(), b"text");
+}
+
+/// The worker keeps its end open after the answer. Before, each of these took a place for half an
+/// hour.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_connection_whose_other_side_is_gone_ends_and_leaves_its_place() {
+    allow_many_files();
+    let rig = Rig::new(echo_at_the_end);
+    let inside = inside(&rig);
+    let refused = || {
+        let mut client = TcpStream::connect(inside).unwrap();
+        client.set_read_timeout(Some(PATIENCE)).unwrap();
+        let request = connect_to("far.test:80");
+        client.write_all(request.as_bytes()).unwrap();
+        assert_eq!(status(&mut client), 403);
+        client
+    };
+    let kept: Vec<TcpStream> = (0..LIMITS.connections).map(|_| refused()).collect();
+    let next = refused();
+    drop((kept, next));
+
+    // Here the worker goes, and the other computer says nothing more.
+    let limits = Limits {
+        connections: 1,
+        ..LIMITS
+    };
+    let silent = |_server: TcpStream| thread::sleep(PATIENCE * 2);
+    let rig = Rig::with(silent, limits, look_up);
+    for _ in 0..2 {
+        assert_eq!(rig.ask_for("far.test:443"), 200);
+    }
+}
+
+/// What the server below was told after it had said its last word.
+static HEARD: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+
+#[test]
+fn a_side_that_only_stops_to_talk_still_hears_the_rest() {
+    let rig = Rig::new(|mut server| {
+        server.write_all(b"bye").unwrap();
+        server.shutdown(std::net::Shutdown::Write).unwrap();
+        let mut heard = Vec::new();
+        server.read_to_end(&mut heard).unwrap();
+        *HEARD.lock().unwrap() = heard;
+    });
+    let mut client = TcpStream::connect(inside(&rig)).unwrap();
+    client
+        .write_all(connect_to("far.test:443").as_bytes())
+        .unwrap();
+    assert_eq!(status(&mut client), 200);
+    assert_eq!(end_of(&mut client), b"bye");
+    let sent = numbers(200_000);
+    for part in sent.chunks(100_000) {
+        client.write_all(part).unwrap();
+        thread::sleep(Duration::from_millis(10));
+    }
+    drop(client);
+    let started = Instant::now();
+    while HEARD.lock().unwrap().is_empty() && started.elapsed() < PATIENCE {
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert!(*HEARD.lock().unwrap() == sent, "a part did not arrive");
 }
 
 #[cfg(target_os = "linux")]
