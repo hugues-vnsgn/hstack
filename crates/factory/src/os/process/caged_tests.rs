@@ -379,6 +379,41 @@ fn the_record_of_a_caged_program_names_the_process_that_leads_the_group() {
     }
 }
 
+/// hStack looks for planted Git folders and takes the diff right after a program. So nothing may
+/// still write then. `HSTACK_TEST_TURNS=200` repeats that more often.
+#[test]
+fn nothing_writes_any_more_once_a_caged_program_is_over() {
+    const WRITERS: &str = "for n in 1 2 3 4; do
+        setsid sh -c 'while :; do echo x; done >> $0' $n > /dev/null 2>&1 &
+        sh -c 'while :; do echo x; done >> $0' own$n > /dev/null 2>&1 &
+    done
+    while ! [ -s 1 ] || ! [ -s own4 ]; do sleep 0.01; done";
+    let turns = std::env::var("HSTACK_TEST_TURNS").map_or(10, |text| text.parse().unwrap());
+    let room = Room::new();
+    let work = room.at("work");
+    let sizes = || -> Vec<u64> {
+        let files = fs::read_dir(&work).unwrap().flatten();
+        files.map(|file| file.metadata().unwrap().len()).collect()
+    };
+    let cages = room.both();
+    let mut late = 0;
+    for turn in 0..turns {
+        let mut command = room.shell(WRITERS);
+        if turn / 2 % 2 == 1 {
+            command = room.shell(&format!("{WRITERS}; sleep 60"));
+            command.timeout = Duration::from_millis(200);
+        }
+        run_caged(&command, &cages[turn % 2], None).unwrap();
+        let then = sizes();
+        thread::sleep(Duration::from_millis(100));
+        late += usize::from(then != sizes());
+        for file in fs::read_dir(&work).unwrap().flatten() {
+            fs::remove_file(file.path()).unwrap();
+        }
+    }
+    assert_eq!(late, 0, "of {turns} programs");
+}
+
 /// `--die-with-parent` of `bwrap` follows the thread that started it, not the program.
 #[test]
 fn the_thread_that_waits_starts_the_cage() {

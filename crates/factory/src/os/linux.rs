@@ -124,7 +124,7 @@ impl Confinement for Ready {
         let bwrap = unix::start_session(&wrapper, command, |start| pass_on(start, passed_on))?;
         Ok(Box::new(Caged {
             bwrap,
-            _alive: alive,
+            alive: Some(alive),
             words: listen(words),
             stdout: Some(stdout),
             stderr: Some(stderr),
@@ -217,11 +217,14 @@ fn listen(words: PipeReader) -> Receiver<Word> {
     all
 }
 
+/// How long a cage gets to end by itself before it is killed.
+const END_LIMIT: Duration = Duration::from_secs(2);
+
 /// A program in its cage.
 struct Caged {
     bwrap: Session,
     /// The inner hStack ends the cage as soon as this is closed.
-    _alive: PipeWriter,
+    alive: Option<PipeWriter>,
     words: Receiver<Word>,
     stdout: Option<PipeReader>,
     stderr: Option<PipeReader>,
@@ -287,6 +290,17 @@ impl Child for Caged {
     }
 
     fn stop_all(&mut self) {
+        // The inner hStack ends now. `bwrap` ends by itself only after it, and the kernel lets it go
+        // only once nothing of the cage is left. A kill would give no such order.
+        if self.alive.take().is_some() {
+            let _ = self.bwrap.wait(END_LIMIT);
+        }
         self.bwrap.stop_all();
+    }
+}
+
+impl Drop for Caged {
+    fn drop(&mut self) {
+        self.stop_all();
     }
 }
