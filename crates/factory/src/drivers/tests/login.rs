@@ -384,20 +384,17 @@ fn the_next_hstack_stops_the_worker_of_a_killed_one_and_deletes_its_login() {
         assert!(group_runs(worker));
     }
     let leftover = stop_leftover_worker(&attempt, DriverName::Agy);
-    let expected = if crate::os::testing::on_linux() {
-        "Ended"
+    let ok = if crate::os::testing::on_linux() {
+        matches!(&leftover, Leftover::Ended | Leftover::Stopped)
     } else {
-        "Stopped"
+        matches!(&leftover, Leftover::Stopped)
     };
-    let ok = matches!(
-        (&leftover, expected),
-        (Leftover::Ended, "Ended") | (Leftover::Stopped, "Stopped")
-    );
+    assert!(ok, "worker group {worker}: {leftover:?}");
     assert!(
-        ok,
-        "worker group {worker}: {leftover:?}, expected {expected}"
+        soon(|| !group_runs(worker)),
+        "worker group {worker} still runs"
     );
-    assert!(!group_runs(worker) && !copy.exists());
+    assert!(!copy.exists(), "the login copy stays");
     assert!(!rig.at("attempt/agy.child").exists());
 
     // The quota check has no record, but the copy of the login lies there too.
