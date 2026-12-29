@@ -699,6 +699,7 @@ def test_a_deleted_parent_gets_nothing(desk: Desk, how: str) -> None:
         (LINK.replace("https", "http"), "--permalink takes"),
         (LINK.replace("slack.com", "slack.com.evil.example"), "--permalink takes"),
         (LINK[:-1], "--permalink takes"),
+        ("", "--permalink takes"),
         (LINK.replace("acme.slack.com", "acme.slack.com@evil.example"), "--permalink takes"),
     ],
 )
@@ -905,6 +906,30 @@ def test_a_ticket_is_closed_when_another_run_answers_the_thread_first(desk: Desk
     assert desk.status().startswith("undone")
     assert [issue["state"] for issue in desk.issues()] == ["CLOSED"]
     assert not desk.slack.posts()
+
+
+@pytest.mark.parametrize(("after", "state"), [("", "OPEN"), ("7", "CLOSED")])
+@pytest.mark.parametrize("stopped", ["ticketed", "reply_intended"])
+def test_a_ticket_that_the_reply_of_another_run_links_stays_open(
+    desk: Desk, stopped: str, after: str, state: str
+) -> None:
+    desk.judge()
+    if stopped == "ticketed":
+        desk.slack.faults = {"conversations.replies": ["", "500"]}
+    else:
+        desk.slack.always = {"chat.postMessage": "429"}
+    assert desk.post().code == 1
+    assert desk.status().startswith(stopped)
+    desk.slack.faults, desk.slack.always = {}, {}
+    [issue] = desk.issues()
+    sent = len(desk.slack.posts())
+    desk.slack.say(f"Known.\n\nTicket: <{issue['url']}{after}>\n\n[benny:bug]", **BOT)
+    for _ in range(2):
+        done = desk.post()
+        assert done.code == (1 if after else 0)
+        assert after or ("Another run" in done.out and "posted nothing" in done.out)
+    assert [issue["state"] for issue in desk.issues()] == [state]
+    assert len(desk.slack.posts()) == sent
 
 
 def test_the_reply_of_another_run_is_not_taken_for_one_that_never_arrived(desk: Desk) -> None:
@@ -1308,6 +1333,15 @@ def test_a_machine_file_that_others_can_change_is_refused(desk: Desk, place: str
     (file if place == "file" else file.parent).chmod(0o777)
     done = desk.on("triage")
     assert done.code == 2 and "other users of this machine can write to" in done.err
+    assert desk.slack.calls == []
+
+
+def test_a_machine_file_of_another_user_is_refused(desk: Desk) -> None:
+    file = desk.machine()
+    file.unlink()
+    file.symlink_to("/etc/hosts")  # It belongs to root, and only root can write to it.
+    done = desk.on("triage")
+    assert done.code == 2 and "belongs to another user" in done.err
     assert desk.slack.calls == []
 
 

@@ -66,7 +66,7 @@ Do not stop at compilation or tests. The after result must come from a running p
 
 | Verdict | When |
 |---|---|
-| `confirmed` | The baseline reproduces twice, every attempt on the patched build ends in the correct state, and a reader confirmed both halves. If the baseline also had correct attempts, give both counts. |
+| `confirmed` | The baseline reproduces twice, every attempt on the patched build ends in the correct state, and a reader confirmed both halves. If the baseline also had correct attempts, give both counts. For a merged fix, this says that the bug is gone on the default branch today. Tell the user that a later commit may be the one that fixed it. |
 | `insufficient` | The baseline reproduces twice, and the patched build still shows the symptom or another wrong state. For a merged fix, say that a later commit may have broken it again. |
 | `inconclusive` | The baseline is blocked or does not reproduce, the patched app cannot run or may not, the budget ends before enough attempts, or the evidence does not show the discriminating state. State which half could not be measured. |
 

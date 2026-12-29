@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 import json
+import re
 import time
 
 import benny_slack
@@ -20,6 +21,7 @@ from benny_tracker import GhUnclear
 SETTLE_S = 60  # A slow request can still land this long after its intent.
 MAX_AGE_S = 24 * 3600
 ADDED_LATER = "<added when it is filed>"
+BY_ANOTHER_RUN = "Another run's reply links the ticket of this report"
 
 
 class Gone(Unfinished):
@@ -28,6 +30,15 @@ class Gone(Unfinished):
 
 class Answered(Unfinished):
     """The thread holds a verdict that this report did not send, such as one from a second state folder."""
+
+    def __init__(self, verdicts: list[dict]) -> None:
+        super().__init__("The thread already has a verdict of benny")
+        self.verdicts = verdicts
+
+    def linking(self, url: str) -> str:
+        """The ts of the verdict that links the ticket at url, or nothing."""
+        link = re.compile(re.escape(url) + r"(?!\d)")
+        return next((message["ts"] for message in self.verdicts if url and link.search(message["text"])), "")
 
 
 class TooEarly(Unfinished):
@@ -143,8 +154,8 @@ class Posting:
         def look() -> dict | None:
             if self.report.certain:  # The own reply never arrived, so a verdict there is another run's.
                 return None
-            ts = self.slack.verdict_in(self.slack.thread(self.place))
-            return {"reply_ts": ts, "reason": earlier} if ts else None
+            found = self.slack.verdicts_in(self.slack.thread(self.place))
+            return {"reply_ts": found[0]["ts"], "reason": earlier} if found else None
 
         try:
             self.write(Write(
@@ -155,7 +166,11 @@ class Posting:
             # A verdict that arrives while the own reply is still unclear can be that reply. The next run looks.
             if self.report.state == State.JUDGED or isinstance(error, Answered) and not self.report.certain:
                 raise
-            self.report = self.store.move(self.report, State.UNDO_INTENDED, certain=1, reason=str(error))
+            ts = error.linking(self.report.ticket_url) if isinstance(error, Answered) else ""
+            if ts:
+                self.report = self.store.move(self.report, State.REPLIED, certain=1, reply_ts=ts, reason=BY_ANOTHER_RUN)
+            else:
+                self.report = self.store.move(self.report, State.UNDO_INTENDED, certain=1, reason=str(error))
 
     def undo(self) -> None:
         url = self.report.ticket_url
@@ -218,8 +233,9 @@ def read_unanswered(slack: Slack, place: Place) -> Thread:
     thread = slack.thread(place)
     if thread.gone:
         raise Gone("The first message of the thread is gone")
-    if slack.verdict_in(thread):
-        raise Answered("The thread already has a verdict of benny")
+    verdicts = slack.verdicts_in(thread)
+    if verdicts:
+        raise Answered(verdicts)
     return thread
 
 

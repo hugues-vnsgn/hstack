@@ -37,7 +37,7 @@ class State(StrEnum):
 MOVES = {
     State.JUDGED: {State.JUDGED, State.TICKET_INTENDED, State.REPLY_INTENDED},
     State.TICKET_INTENDED: {State.TICKET_INTENDED, State.TICKETED, State.JUDGED},
-    State.TICKETED: {State.REPLY_INTENDED, State.UNDO_INTENDED},
+    State.TICKETED: {State.REPLY_INTENDED, State.REPLIED, State.UNDO_INTENDED},  # Another run can reply.
     State.REPLY_INTENDED: {State.REPLY_INTENDED, State.REPLIED, State.UNDO_INTENDED},
     State.UNDO_INTENDED: {State.UNDO_INTENDED, State.UNDONE},
     State.UNDONE: {State.JUDGED},

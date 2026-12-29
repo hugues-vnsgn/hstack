@@ -174,10 +174,10 @@ class Slack:
     def is_ours(self, message: dict) -> bool:
         return message.get("bot_id") == self.bot_id or message.get("user") == self.user_id
 
-    def verdict_in(self, thread: Thread) -> str:
-        """The ts of our own verdict, or nothing. A person who quotes a marker does not count."""
-        return next((message["ts"] for message in thread.messages
-                     if self.is_ours(message) and MARKER_START in message.get("text", "")), "")
+    def verdicts_in(self, thread: Thread) -> list[dict]:
+        """The messages with a verdict of benny. A person who quotes a marker does not count."""
+        return [message for message in thread.messages
+                if self.is_ours(message) and MARKER_START in message.get("text", "")]
 
     def reply(self, channel: str, thread_ts: str, text: str, link: str) -> str:
         """Post text in the thread, and return its ts. Of the whole text, only link becomes a link."""
