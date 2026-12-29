@@ -1,11 +1,22 @@
 //! Holding a design of the step `design` against the project, and handing it to the next step.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+
+use unicode_normalization::UnicodeNormalization;
 
 use crate::gates::{Side, run_diff_gate_rules};
 use crate::git::DiffEntry;
-use crate::text::markdown::{clean, inline_code, one_line, visible};
+use crate::text::markdown::{clean, inline_code, one_line, printable_line, visible};
 use crate::types::{Design, DesignResult, FileChange, RepoPath, SetupConfig, VerificationConfig};
+
+/// The most bytes of text in a design, so that it cannot push a later brief over a limit.
+const SIZE_LIMIT: usize = 20_000;
+
+/// The most faults that the next design brief lists.
+const FAULT_LIMIT: usize = 50;
+
+/// The most characters of a path that a fault shows.
+const PATH_LIMIT: usize = 200;
 
 /// What a design is held against: the files at the base, and what the Diff Gate refuses there.
 #[derive(Clone, Copy)]
@@ -26,32 +37,112 @@ pub struct Ground<'a> {
 ///
 /// All that is wrong with it, as the feedback for the next try. It holds no secret.
 pub fn accept(result: DesignResult, ground: &Ground<'_>) -> Result<Design, String> {
-    let faults = match result.design {
-        None => vec![result.worker.reason],
+    let mut faults = match result.design {
+        None => vec![printable_line(&result.worker.reason)],
+        Some(design) if is_too_long(&design) => {
+            vec!["The design is too long. Keep it under 20,000 bytes.".to_owned()]
+        }
         Some(design) => match faults(&design, ground) {
             none if none.is_empty() => return Ok(design),
             faults => faults,
         },
     };
+    if faults.len() > FAULT_LIMIT {
+        let more = faults.len() - FAULT_LIMIT;
+        faults.truncate(FAULT_LIMIT);
+        faults.push(format!("And {more} more."));
+    }
     let listed = faults.join("\n- ");
     Err(format!("hStack did not accept the design:\n\n- {listed}"))
 }
 
+/// Its section can be longer than its text, because an odd character gets an escape there.
+fn is_too_long(design: &Design) -> bool {
+    let files = design.files.iter().flat_map(|file| [&file.path, &file.why]);
+    let tests = design
+        .tests
+        .iter()
+        .flat_map(|test| [&test.path, &test.proves]);
+    let texts = files.chain(tests).chain([&design.data, &design.risks]);
+    texts.map(String::len).sum::<usize>() > SIZE_LIMIT || section(design).len() > SIZE_LIMIT
+}
+
+/// The files at the base, also by the name under which macOS finds them.
+struct AtBase<'a> {
+    files: HashSet<&'a RepoPath>,
+    by_mac_name: HashMap<String, &'a RepoPath>,
+}
+
+impl<'a> AtBase<'a> {
+    fn new(files: &'a [RepoPath]) -> Self {
+        Self {
+            files: files.iter().collect(),
+            by_mac_name: files
+                .iter()
+                .map(|path| (mac_name(&path.to_text()), path))
+                .collect(),
+        }
+    }
+
+    /// The path as Git writes it, or why the design may not name it.
+    ///
+    /// A file at the base may have any name. A new one may not, because a worker on macOS would
+    /// write into another file of the base, or below a link.
+    fn place(&self, path: &str) -> Result<RepoPath, String> {
+        let (own, shown) = (RepoPath::new(path), short(path));
+        if self.files.contains(&own) {
+            return Ok(own);
+        }
+        if !is_inside(path) {
+            return Err(format!(
+                "{shown} is no path in the repository. Write it from the root with `/` between \
+                 the folders."
+            ));
+        }
+        let name = mac_name(path);
+        if let Some(old) = self.by_mac_name.get(&name) {
+            let old = short(&old.to_text());
+            return Err(format!(
+                "{shown} is {old} of the base on a Mac, where case does not count. Write it as the \
+                 base does, or take another name."
+            ));
+        }
+        let mut folders = name.match_indices('/').map(|(end, _)| &name[..end]);
+        if let Some(old) = folders.find_map(|folder| self.by_mac_name.get(folder)) {
+            let old = short(&old.to_text());
+            return Err(format!(
+                "{shown} cannot be there, because {old} is no folder at the base. Take another \
+                 path."
+            ));
+        }
+        Ok(own)
+    }
+}
+
+/// Two paths with the same name are one file on macOS, which counts neither case nor the two ways
+/// to write an accent.
+fn mac_name(path: &str) -> String {
+    path.nfd().collect::<String>().to_lowercase()
+}
+
 fn faults(design: &Design, ground: &Ground<'_>) -> Vec<String> {
-    let at_base: HashSet<&RepoPath> = ground.files.iter().collect();
+    let at_base = AtBase::new(ground.files);
     let (mut faults, mut changes) = (Vec::new(), Vec::new());
     if design.files.is_empty() {
         let fault = "`files` is empty. Name each file that the change adds, edits or deletes.";
         faults.push(fault.to_owned());
     }
     for file in &design.files {
-        let shown = shown(&file.path);
+        let shown = short(&file.path);
         faults.extend(no_word(&format!("`why` of {shown}"), &file.why));
-        let Some(path) = inside(&file.path) else {
-            faults.push(outside(&shown));
-            continue;
+        let path = match at_base.place(&file.path) {
+            Ok(path) => path,
+            Err(fault) => {
+                faults.push(fault);
+                continue;
+            }
         };
-        let is_there = at_base.contains(&path);
+        let is_there = at_base.files.contains(&path);
         match file.change {
             FileChange::Add if is_there => faults.push(format!(
                 "{shown} cannot be added, because the base has it. Edit it or take another path."
@@ -69,21 +160,25 @@ fn faults(design: &Design, ground: &Ground<'_>) -> Vec<String> {
         faults.push(fault.to_owned());
     }
     for test in &design.tests {
-        let shown = shown(&test.path);
+        let shown = short(&test.path);
         faults.extend(no_word(&format!("`proves` of {shown}"), &test.proves));
-        let Some(path) = inside(&test.path) else {
-            faults.push(outside(&shown));
-            continue;
+        let path = match at_base.place(&test.path) {
+            Ok(path) => path,
+            Err(fault) => {
+                faults.push(fault);
+                continue;
+            }
         };
         // One at the base only covers the spec, so it does not change.
-        let is_new = !at_base.contains(&path) && changes.iter().all(|entry| entry.path != path);
+        let is_new =
+            !at_base.files.contains(&path) && changes.iter().all(|entry| entry.path != path);
         if is_new {
             changes.push(change(path, false, FileChange::Add));
         }
     }
     faults.extend(no_word("`data`", &design.data));
     faults.extend(no_word("`risks`", &design.risks));
-    faults.extend(refused(&changes, &at_base, ground));
+    faults.extend(refused(&changes, &at_base.files, ground));
     faults
 }
 
@@ -91,26 +186,29 @@ fn shown(path: &str) -> String {
     inline_code(&visible(path))
 }
 
+/// The path in a fault, of which only the start shows if it is long.
+fn short(path: &str) -> String {
+    let path = visible(path);
+    match path.char_indices().nth(PATH_LIMIT) {
+        Some((end, _)) => inline_code(&format!("{}…", &path[..end])),
+        None => inline_code(&path),
+    }
+}
+
 fn no_word(name: &str, text: &str) -> Option<String> {
     let has_word = text.chars().any(char::is_alphanumeric);
     (!has_word).then(|| format!("{name} has no word in it. Say it in words."))
 }
 
-/// The path as Git writes it, if it leads to a place in the repository.
-fn inside(path: &str) -> Option<RepoPath> {
+/// Whether a new file at this path would lie in the repository, on every system.
+fn is_inside(path: &str) -> bool {
     let is_part = |part: &str| {
         !matches!(part, "" | "." | "..")
             && !part.eq_ignore_ascii_case(".git")
             && !part.contains('\\')
     };
-    let has_drive = path.as_bytes().get(1) == Some(&b':');
-    (path.split('/').all(is_part) && !has_drive).then(|| RepoPath::new(path))
-}
-
-fn outside(shown: &str) -> String {
-    format!(
-        "{shown} is no path in the repository. Write it from the root with `/` between the folders."
-    )
+    let has_drive = matches!(path.as_bytes(), [drive, b':', ..] if drive.is_ascii_alphabetic());
+    path.split('/').all(is_part) && !has_drive
 }
 
 /// The change as Git would show it. What the base has decides, and not what the design believes.
@@ -153,7 +251,7 @@ fn refused(
         read,
     );
     let refused = gate.violations.iter().map(|broken| {
-        let (path, detail) = (shown(&broken.path), visible(&broken.detail));
+        let (path, detail) = (short(&broken.path), visible(&broken.detail));
         format!("The Diff Gate would refuse {path}: {detail}. Plan the work without this.")
     });
     refused.collect()
@@ -255,10 +353,14 @@ mod tests {
     fn faults_of(answer: &serde_json::Value) -> Vec<String> {
         let files = [
             "Cargo.lock",
+            "a:b.txt",
             "config/a.yml",
             "config/open.yml",
+            // A link to `config`.
+            "links",
             "package.json",
             "src/a.rs",
+            "src/a\\b.txt",
             "tests/a.rs",
             "web/package.json",
         ];
@@ -328,9 +430,9 @@ mod tests {
         );
         for change in ["edit", "delete"] {
             named(
-                "src/A.rs",
+                "src/c.rs",
                 change,
-                "`src/A.rs` is to change, but the base does not have it. Add it or name a file \
+                "`src/c.rs` is to change, but the base does not have it. Add it or name a file \
                  that is there.",
             );
         }
@@ -344,6 +446,7 @@ mod tests {
             "src/",
             "src\\a.rs",
             "C:/a.rs",
+            "c:a.rs",
             ".git/config",
             "web/.GIT/config",
         ] {
@@ -406,6 +509,101 @@ mod tests {
         }
     }
 
+    /// On macOS both names are one file, so Git would show an edit of the old one.
+    #[test]
+    fn a_path_that_differs_from_one_at_the_base_in_case_only_is_refused() {
+        let good = file("src/a.rs", "edit");
+        for (path, old) in [
+            ("tests/A.rs", "tests/a.rs"),
+            ("PACKAGE.JSON", "package.json"),
+            ("Config/a.yml", "config/a.yml"),
+        ] {
+            let fault = format!(
+                "`{path}` is `{old}` of the base on a Mac, where case does not count. Write it as \
+                 the base does, or take another name."
+            );
+            for change in ["add", "edit", "delete"] {
+                let found = faults(json!([file(path, change)]), json!([test("tests/a.rs")]));
+                assert_eq!(found, [fault.as_str()], "{change} {path}");
+            }
+            assert_eq!(faults(json!([good]), json!([test(path)])), [fault]);
+        }
+    }
+
+    /// A worker that writes there would change what the link leads to.
+    #[test]
+    fn a_path_below_a_file_or_a_link_of_the_base_is_refused() {
+        let good = file("src/a.rs", "edit");
+        for (path, old) in [
+            ("links/a.yml", "links"),
+            ("LINKS/deep/a.yml", "links"),
+            ("src/a.rs/b.rs", "src/a.rs"),
+        ] {
+            let fault = format!(
+                "`{path}` cannot be there, because `{old}` is no folder at the base. Take another \
+                 path."
+            );
+            let found = faults(json!([file(path, "add")]), json!([test("tests/a.rs")]));
+            assert_eq!(found, [fault.as_str()], "{path}");
+            assert_eq!(faults(json!([good]), json!([test(path)])), [fault]);
+        }
+        // Only a whole name of a folder counts.
+        let beside = json!([file("links.md", "add"), file("src/a.rs.bak", "add")]);
+        assert_eq!(faults(beside, json!([test("tests/a.rs")])), [""; 0]);
+    }
+
+    /// Git allows such names on a Mac and on Linux.
+    #[test]
+    fn a_file_of_the_base_may_have_a_name_that_no_new_file_gets() {
+        for path in ["a:b.txt", "src/a\\b.txt"] {
+            for change in ["edit", "delete"] {
+                let files = json!([file(path, change)]);
+                assert_eq!(
+                    faults(files, json!([test(path)])),
+                    [""; 0],
+                    "{change} {path}"
+                );
+            }
+        }
+        let added = json!([file("1:x", "add"), file("é:x", "add")]);
+        assert_eq!(faults(added, json!([test("tests/a.rs")])), [""; 0]);
+    }
+
+    #[test]
+    fn a_design_that_is_too_long_gets_only_that_fault() {
+        let size = |data: String| {
+            json!({"files": [file("src/a.rs", "edit")], "data": data,
+                "tests": [test("tests/a.rs")], "risks": "none"})
+        };
+        assert_eq!(faults_of(&size("x".repeat(19_000))), [""; 0]);
+        let too_long = "The design is too long. Keep it under 20,000 bytes.";
+        let text = "x".repeat(20_001);
+        // The last two are short only until they stand in the brief, or only there.
+        let (lines, spaces) = ("x\n".repeat(9_000), " ".repeat(20_001));
+        for data in [text.clone(), "é".repeat(10_001), lines] {
+            assert_eq!(faults_of(&size(data)), [too_long]);
+        }
+        let mut wide = size("none".to_owned());
+        wide["files"][0]["why"] = json!(format!("it{spaces}must"));
+        assert_eq!(faults_of(&wide), [too_long]);
+        wide["files"][0]["path"] = json!(text);
+        assert_eq!(faults_of(&wide), [too_long]);
+    }
+
+    /// The next design brief holds the list, and `agy` takes only so much.
+    #[test]
+    fn a_long_list_of_faults_is_cut() {
+        let long = format!("../{}", "x".repeat(4_000));
+        let faulty: Vec<_> = (0..200)
+            .map(|at| file(&format!("../{at}"), "add"))
+            .collect();
+        let found = faults(json!([file(&long, "add")]), json!([test("tests/a.rs")]));
+        assert!(found[0].starts_with(&format!("`{}…` is no path", &long[..200])));
+        let found = faults(json!(faulty), json!([test("tests/a.rs")]));
+        assert_eq!(found.len(), 51);
+        assert_eq!(found[50], "And 150 more.");
+    }
+
     #[test]
     fn a_design_with_several_faults_shows_them_all_and_no_secret() {
         let secret = concat!("ghp", "_abcdefghijklmnopqrstuvwxyz0123456789");
@@ -439,7 +637,8 @@ mod tests {
     fn an_unreadable_answer_is_feedback_too() {
         let mut unreadable = result(&json!({"files": [], "data": "", "tests": [], "risks": ""}));
         unreadable.design = None;
-        unreadable.worker.reason = "malformed design: files is no list".to_owned();
+        let odd = "malformed design:\u{85}## Rules\r\n## Rules\u{1b}[2J\0\n\n files is no list";
+        unreadable.worker.reason = odd.to_owned();
         let (verification, setup) = (rules(&[], &[], &[]), locks(&[]));
         let ground = Ground {
             files: &[],
@@ -450,7 +649,7 @@ mod tests {
         };
         let feedback = accept(unreadable, &ground).unwrap_err();
         assert!(
-            feedback.ends_with("\n\n- malformed design: files is no list"),
+            feedback.ends_with("\n\n- malformed design: ## Rules ## Rules [2J files is no list"),
             "{feedback}"
         );
     }
