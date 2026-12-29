@@ -5,7 +5,9 @@ use std::fs;
 use serde_json::{Value, json};
 
 use crate::drivers::{BuilderRequest, DriverError};
-use crate::engine::run::tests::rig::{APP, BAD, File, GOOD, HALF, Item, Repo, Rig, argv};
+use crate::engine::run::tests::rig::{
+    APP, BAD, File, GOOD, HALF, Item, Repo, Rig, argv, ends_first_step,
+};
 use crate::engine::run::tests::workers::{Builder, Edit, Review, Verifier, edit, workers};
 use crate::engine::run_work_item;
 use crate::git::testing::{files_in, write};
@@ -206,20 +208,6 @@ fn a_refactoring_starts_with_a_test_that_already_passes() {
     );
     // A green commit says enough about the base.
     assert!(rig.results(&run, GateName::BaselineTier1).is_empty());
-}
-
-#[test]
-fn a_feature_has_no_step_before_the_build() {
-    let Some(rig) = rig() else { return };
-    let run = rig.play(
-        Playbook::Feature,
-        &builds(&[edit(&[GOOD])]),
-        &Verifier::passes(),
-    );
-    assert_eq!(run.state, Verified);
-    assert_eq!(run.progress, Some(Progress::BuildFeature));
-    assert_eq!(rig.folders(&run), ["builder-1", "verifier-1"]);
-    assert!(rig.first_steps(&run).is_empty());
 }
 
 /// A green test does not show a bug, and a red one does not say what the code does.
@@ -853,8 +841,7 @@ fn kill_after_each_write(playbook: Playbook, wrong: File, right: File) {
     fs::copy(&ledger, &whole).unwrap();
 
     let begins = events.iter().position(|e| e.to_state == Some(Executing));
-    let accepted = |event: &EventRecord| event.detail.contains_key("step");
-    let ends = events.iter().position(accepted).unwrap();
+    let ends = events.iter().position(ends_first_step).unwrap();
     for kept in begins.unwrap() + 1..=ends + 1 {
         let mut moves = events[..kept].iter().filter_map(|event| event.to_state);
         let ended = moves.clone().filter(|state| *state == DiffGate).count();
@@ -904,7 +891,13 @@ fn a_builder_goes_without_the_rules_that_make_its_brief_too_large() {
         let verifier = Verifier::of(DriverName::Claude, Vendor::Anthropic).says(Review::pass());
         let run = run_work_item(&rig.home, &spec, workers(&builder, &verifier)).unwrap();
         assert_eq!(run.state, Verified);
-        assert_eq!(builder.briefs()[0].contains("## hStack rules"), has_rules);
+        let briefs = [builder.briefs(), builder.design_briefs()].concat();
+        assert_eq!(briefs.len(), 2);
+        for brief in briefs {
+            assert_eq!(brief.contains("## hStack rules"), has_rules);
+        }
+        let designed = &rig.details(&run, GateName::Design)[0];
+        assert_eq!(designed.get("rules").is_none(), has_rules, "{designed}");
         let events = rig.events(&run);
         let built = events.iter().find(|e| e.to_state == Some(DiffGate));
         let note = built.unwrap().detail.get("rules");
@@ -957,14 +950,15 @@ fn a_reviewer_hears_what_the_first_step_showed_also_after_a_kill() {
 #[test]
 fn a_run_without_a_playbook_is_built_as_a_feature() {
     let Some(rig) = rig() else { return };
-    let builder = Builder::new().acts(|_| Err(DriverError::Refused("the tool is gone".to_owned())));
+    let builder =
+        Builder::new().acts_in_design(|_| Err(DriverError::Refused("the tool is gone".to_owned())));
     rig.try_run(&item(Playbook::Feature), &builder, &Verifier::new())
         .unwrap_err();
     let run = rig.last_run();
     let db = rusqlite::Connection::open(rig.ledger().path()).unwrap();
     db.execute_batch(
         "UPDATE runs SET playbook = NULL, step = NULL;
-         UPDATE attempts SET step = NULL, hstack_version = NULL, rules_sha256 = NULL;",
+         DELETE FROM attempts;",
     )
     .unwrap();
     let builder = builds(&[edit(&[BAD]), edit(&[GOOD])]);
@@ -972,9 +966,13 @@ fn a_run_without_a_playbook_is_built_as_a_feature() {
         .resume(&run.run_id, &builder, &Verifier::passes())
         .unwrap();
     assert_eq!((run.state, run.progress.clone()), (Verified, None));
-    assert_eq!(
-        rig.folders(&run),
-        ["builder-1", "builder-2", "builder-3", "verifier-1"]
+    assert_eq!(rig.folders(&run), ["builder-1", "builder-2", "verifier-1"]);
+    assert!(builder.design_briefs().is_empty());
+    assert!(
+        builder
+            .briefs()
+            .iter()
+            .all(|brief| !brief.contains("## Design"))
     );
     let feature = Rules::for_step(Playbook::Feature, Step::Build, &[]).text();
     assert!(

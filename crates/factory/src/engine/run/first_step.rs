@@ -56,7 +56,7 @@ impl Work<'_> {
         let clean = self.mirror.take_back(base, head, &message)?;
         let feedback = history::step_feedback(head, &summary, &clean);
         let failure = "Step test changed more than new test files";
-        let next = self.fix_round_from(Some(&clean), feedback, failure, "")?;
+        let next = self.fix_round_from(Some(&clean), None, feedback, failure, "")?;
         if next.state == RunState::Executing {
             self.go_on_from(&clean)?;
         }

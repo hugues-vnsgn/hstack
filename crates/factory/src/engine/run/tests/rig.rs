@@ -329,7 +329,14 @@ sandbox_allow = {sandbox_allow}
         self.ledger().runs().unwrap().remove(0)
     }
 
+    /// The attempts without those of the step `design`, with which each feature begins.
     pub(super) fn attempts(&self, run: &RunRecord) -> Vec<AttemptRecord> {
+        let mut attempts = self.all_attempts(run);
+        attempts.retain(|attempt| attempt.step != Some(Step::Design));
+        attempts
+    }
+
+    pub(super) fn all_attempts(&self, run: &RunRecord) -> Vec<AttemptRecord> {
         self.ledger().attempts(&run.run_id).unwrap()
     }
 
@@ -381,7 +388,16 @@ sandbox_allow = {sandbox_allow}
 
     /// Makes the ledger what it was before the event and the attempt with these numbers, as if a
     /// kill had come then. The event after which the run was in another state decides the rest.
+    ///
+    /// The attempts of the step `design` do not count. They stay if the step had ended.
     pub(super) fn rewind(&self, run: &RunRecord, events: usize, attempts: usize) {
+        let has_design = self.events(run)[..events].iter().any(ends_first_step);
+        let designs = self.all_attempts(run).len() - self.attempts(run).len();
+        self.cut(run, events, attempts + if has_design { designs } else { 0 });
+    }
+
+    /// As [`Rig::rewind`], but each attempt counts.
+    pub(super) fn cut(&self, run: &RunRecord, events: usize, attempts: usize) {
         let kept = &self.events(run)[..events];
         let moved = kept.iter().rev().find(|event| event.to_state.is_some());
         let moved = moved.expect("the run has begun");
@@ -399,17 +415,13 @@ sandbox_allow = {sandbox_allow}
         let db = rusqlite::Connection::open(self.ledger().path()).unwrap();
         db.execute_batch(&changes).unwrap();
         let playbook = run.progress.as_ref().map(Progress::playbook);
-        // Only the end of a first step has one.
-        let built_on = kept
-            .iter()
-            .find(|event| event.detail.contains_key("step"))
-            .and_then(|event| event.head_sha.clone());
-        let step = match playbook {
-            Some(playbook) if playbook != Playbook::Feature && built_on.is_none() => {
-                Some(playbook.first_step())
-            }
-            playbook => playbook.map(|_| Step::Build),
-        };
+        let build = kept.iter().find(|event| ends_first_step(event));
+        let step = playbook.map(|playbook| match build {
+            Some(_) => Step::Build,
+            None => playbook.first_step(),
+        });
+        // A design makes no commit.
+        let built_on = build.and_then(|event| event.head_sha.as_ref());
         let changed = db.execute(
             "UPDATE runs SET state = ?2, head_sha = ?3, fix_rounds_used = ?4, block_reason = NULL,
                 step = ?5, step_sha = ?6 WHERE run_id = ?1",
@@ -419,7 +431,7 @@ sandbox_allow = {sandbox_allow}
                 moved.head_sha.as_ref().map(CommitId::as_str),
                 i64::try_from(rounds.count()).unwrap(),
                 step.map(Step::as_str),
-                built_on.as_ref().map(CommitId::as_str),
+                built_on.map(CommitId::as_str),
             ],
         );
         assert_eq!(changed.unwrap(), 1);
@@ -446,6 +458,11 @@ sandbox_allow = {sandbox_allow}
         found.sort();
         found
     }
+}
+
+/// Whether the run moved to the step `build` with this event.
+pub(super) fn ends_first_step(event: &EventRecord) -> bool {
+    event.detail.get("step") == Some(&json!(Step::Build))
 }
 
 /// Text without the characters that can hide a secret from a search, and without their names in

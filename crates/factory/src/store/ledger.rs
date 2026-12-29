@@ -91,6 +91,9 @@ pub struct Transition {
     pub pr: Option<PrLink>,
     /// The build that follows the first step of the playbook, once that step is accepted.
     pub progress: Option<Progress>,
+    /// What a gate said that led to this step. Its event comes right before that of the step, in the
+    /// same write.
+    pub gate: Option<GateResult>,
     /// Why the run stops there. It replaces the old reason, also if it is `None`.
     pub block_reason: Option<String>,
     /// What the event says beside the reason.
@@ -108,10 +111,18 @@ impl Transition {
             override_sha: None,
             pr: None,
             progress: None,
+            gate: None,
             block_reason: None,
             detail: Detail::new(),
         }
     }
+}
+
+/// A `gate_result` event and the commit that it is about.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GateResult {
+    pub head_sha: Option<CommitId>,
+    pub detail: Detail,
 }
 
 /// The pull request of a run.
@@ -283,7 +294,15 @@ impl Ledger {
                 to: step.to,
                 block_reason: step.block_reason,
             };
-            Ok(vec![move_run(run, next, step.detail, now)])
+            let gate = step.gate.map(|gate| NewEvent {
+                kind: EventKind::GateResult,
+                head_sha: gate.head_sha,
+                from: None,
+                to: None,
+                detail: gate.detail,
+            });
+            let moved = move_run(run, next, step.detail, now);
+            Ok(gate.into_iter().chain([moved]).collect())
         })
     }
 

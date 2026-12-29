@@ -3,9 +3,11 @@ use std::fs;
 
 use serde_json::json;
 
-use crate::drivers::DriverError;
+use crate::drivers::{BuilderRequest, DriverError};
 use crate::engine::run::tests::rig::{GOOD, Item, Repo, Rig, SECRET};
-use crate::engine::run::tests::workers::{Builder, Review, Verifier, edit, workers};
+use crate::engine::run::tests::workers::{
+    Builder, Review, Verifier, a_design, edit, plan, workers,
+};
 use crate::engine::{EngineError, run_work_item};
 use crate::types::{
     AttemptRole, AttemptStatus, DriverName, GateName, RunRecord, RunState, Vendor, WorkerBeat,
@@ -59,7 +61,11 @@ fn a_beat_lands_on_the_running_attempt_of_its_worker() {
         pid,
         last_activity: activity.map(str::to_owned),
     };
-    let builder = Builder::new().acts(|request| {
+    let design = |request: &BuilderRequest<'_>| {
+        request.on_beat.unwrap()(&beat(10, Some("Read src/app.txt")));
+        Ok(plan(&a_design()).give(request))
+    };
+    let builder = Builder::new().acts_in_design(design).acts(|request| {
         request.on_beat.unwrap()(&beat(11, Some("Edit src/app.txt")));
         Ok(edit(&[GOOD]).make(request))
     });
@@ -77,6 +83,7 @@ fn a_beat_lands_on_the_running_attempt_of_its_worker() {
     assert_eq!(
         seen,
         [
+            (Some(10), Some("Read src/app.txt".to_owned())),
             (Some(11), Some("Edit src/app.txt".to_owned())),
             (Some(22), None)
         ]

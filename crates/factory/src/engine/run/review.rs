@@ -1,6 +1,3 @@
-use std::fs;
-use std::path::Path;
-
 use serde_json::{Value, json};
 
 use crate::draft::{DraftInput, unchecked_text};
@@ -9,7 +6,7 @@ use crate::engine::briefs::{FirstStep, VerifierBrief, review_feedback};
 use crate::engine::run::build::Renewal;
 use crate::engine::run::{Work, fields, history};
 use crate::engine::{EngineError, refused};
-use crate::os::fs::{FolderState, FsError};
+use crate::os::fs::FolderState;
 use crate::rules::Rules;
 use crate::store::Transition;
 use crate::text::redact::redact_secrets;
@@ -125,20 +122,11 @@ impl Work<'_> {
         }
         let role = AttemptRole::Verifier;
         let result = self.attempt(role, Some(head), &artifact_dir, |on_beat, ending| {
-            let folder = self.scratch.temp_folder("hstack-t3-")?;
-            let checkout = folder.path().join("checkout");
-            let cwd = if reads_checkout {
-                self.mirror.checkout(head, &checkout, None)?;
-                // The verifier gets the files of one commit and no history to look things up in.
-                delete_git_data(&checkout)?;
-                &checkout
-            } else {
-                folder.path()
-            };
-            let before = FolderState::of(cwd)?;
+            let room = self.reading_room(config.driver(), head)?;
+            let before = FolderState::of(&room.cwd)?;
             let result = self.verifier.run_verifier(&VerifierRequest {
                 brief: &brief,
-                cwd,
+                cwd: &room.cwd,
                 model: config.model(),
                 effort: config.effort(),
                 timeout: self.repo.budgets.max_worker_timeout(),
@@ -146,8 +134,8 @@ impl Work<'_> {
                 on_beat: Some(on_beat),
                 read_only_dirs,
             })?;
-            let changed = before.changed_in(&FolderState::of(cwd)?);
-            drop(folder);
+            let changed = before.changed_in(&FolderState::of(&room.cwd)?);
+            drop(room);
             let result = refuse_unsound(without_unknown_rules(result, sent), &changed);
             if result.end.verdict().is_some() {
                 let reason = redact_secrets(&result.reason);
@@ -311,9 +299,4 @@ fn refuse_unsound(result: VerifierResult, changed: &[String]) -> VerifierResult 
         return failed(reason, result);
     }
     result
-}
-
-fn delete_git_data(checkout: &Path) -> Result<(), FsError> {
-    let git = checkout.join(".git");
-    fs::remove_dir_all(&git).map_err(|source| FsError::new(git, source))
 }

@@ -183,7 +183,7 @@ fn answer(call: &str, with: &Value) -> Result<Value, String> {
     let shown = match call {
         "builder_brief" => BuilderBrief {
             spec: &spec(with),
-            task: Task::BuildFeature,
+            task: Task::BuildFeature { design: None },
             feedback: optional_str(with, "feedback"),
             base_failures: &base_failures(with),
             refused_tools: &each(with, "refused_tools", owned),
@@ -197,7 +197,11 @@ fn answer(call: &str, with: &Value) -> Result<Value, String> {
         }
         .text()
         // 0.3.1 knew no steps. The section stands behind the spec, whose text can be anything.
-        .replacen(&format!("{}\n\n", Task::BuildFeature.text()), "", 1),
+        .replacen(
+            &format!("{}\n\n", Task::BuildFeature { design: None }.text()),
+            "",
+            1,
+        ),
         "verifier_brief" => VerifierBrief {
             spec: &spec(with),
             diff: arg_str(with, "diff"),

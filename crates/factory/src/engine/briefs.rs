@@ -7,14 +7,15 @@ use std::path::PathBuf;
 
 use crate::draft::{finding_line, unchecked_line};
 use crate::drivers::takes_brief;
+use crate::engine::design::section;
 use crate::git::DiffEntry;
 use crate::pystr;
 use crate::rules::Rules;
 use crate::text::markdown::{fenced, inline_code, one_line, printable_line, visible};
 use crate::text::redact::{redact_command, redact_secrets};
 use crate::types::{
-    AllowedBaseFailure, CommitId, DriverName, RepoPath, ReviewKind, SetupConfig, UncheckedRule,
-    VerificationConfig, VerifierFinding, WorkItemSpec,
+    AllowedBaseFailure, CommitId, Design, DriverName, RepoPath, ReviewKind, SetupConfig,
+    UncheckedRule, VerificationConfig, VerifierFinding, WorkItemSpec,
 };
 
 /// The most unfinished files that a brief names.
@@ -75,8 +76,8 @@ breaks none of them. Only these names count:";
 /// What a builder has to do in its step of the playbook.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Task<'a> {
-    /// The whole change of a feature.
-    BuildFeature,
+    /// The whole change of a feature. A run from before 0.12.0 has no design.
+    BuildFeature { design: Option<&'a Design> },
     /// A test that fails because of the bug. Its files may only match `test_paths`.
     ShowBug { test_paths: &'a [String] },
     /// The change that turns the `locked` tests of the first step green.
@@ -105,7 +106,7 @@ const LOCKED: &str = "\
 These files are locked. A commit that edits, renames or deletes one of them ends the run:";
 
 impl Task<'_> {
-    /// The section of the brief, with its heading.
+    /// The section of the brief, with its heading, and that with the design.
     pub fn text(&self) -> String {
         let quoted = |patterns: &[String]| {
             let quoted: Vec<String> = patterns.iter().map(|path| inline_code(path)).collect();
@@ -119,10 +120,13 @@ impl Task<'_> {
             shown.join("\n")
         };
         let parts = match self {
-            Self::BuildFeature => vec![
-                "This is the step `build` of a feature. Make the change that the spec asks for."
-                    .to_owned(),
-            ],
+            Self::BuildFeature { design } => {
+                let task = "This is the step `build` of a feature. Make the change that the spec \
+                            asks for.";
+                let mut parts = vec![task.to_owned()];
+                parts.extend(design.map(section));
+                parts
+            }
             Self::ShowBug { test_paths } => vec![
                 "This is the step `test` of a bug fix. Add a test that shows the bug. Do not fix \
                  the bug, because a later step does."
@@ -627,7 +631,7 @@ mod tests {
         let spec = a_spec();
         let builder = BuilderBrief {
             spec: &spec,
-            task: Task::BuildFeature,
+            task: Task::BuildFeature { design: None },
             feedback: Some("\n Tier 1 failed. \n"),
             base_failures: &[],
             refused_tools: &[],
@@ -683,7 +687,7 @@ mod tests {
         let rules = Rules::for_step(Playbook::BugFix, Step::Build, &[Language::Rust]);
         let builder = BuilderBrief {
             spec: &spec,
-            task: Task::BuildFeature,
+            task: Task::BuildFeature { design: None },
             feedback: Some("Tier 1 failed."),
             base_failures: &[],
             refused_tools: &[],

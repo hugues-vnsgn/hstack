@@ -3,11 +3,11 @@ use unicode_properties::{GeneralCategoryGroup, UnicodeGeneralCategory};
 
 use crate::draft::title;
 use crate::drivers::{BuilderRequest, renew_claude_login, takes_brief};
+use crate::engine::EngineError;
 use crate::engine::briefs::{BuilderBrief, Task};
 use crate::engine::run::history;
 use crate::engine::run::review::RULES_LEFT_OUT;
 use crate::engine::run::{Work, fields, unless_stopped, worker_tools};
-use crate::engine::{EngineError, refused};
 use crate::gates::LockedTests;
 use crate::git::DiffEntry;
 use crate::pystr::is_space;
@@ -15,8 +15,8 @@ use crate::rules::Rules;
 use crate::store::Transition;
 use crate::text::markdown::{one_line, visible};
 use crate::types::{
-    AttemptRole, BuilderEnd, CommitId, EventRecord, GateName, Playbook, Progress, RunRecord,
-    RunState,
+    AttemptRole, BuilderEnd, BuilderResult, CommitId, Design, Detail, EventRecord, GateName,
+    Playbook, Progress, RunRecord, RunState,
 };
 
 /// What came of one start of a builder.
@@ -51,9 +51,13 @@ impl Work<'_> {
         let read_only_dirs = drivers.read_only_dirs_for(drivers.builder().driver());
         let unfinished = self.bring_back_edits(&events)?;
         let locked = self.locked_tests()?;
+        let design = match &run.progress {
+            Some(Progress::BuildFeature) => Some(history::accepted_design(&events, run)?),
+            _ => None,
+        };
         let plain = BuilderBrief {
             spec: self.spec,
-            task: self.task(locked.as_ref())?,
+            task: self.task(design.as_ref(), locked.as_ref()),
             feedback: self.feedback.as_deref(),
             base_failures: &self.base_failures,
             refused_tools: &refused,
@@ -126,20 +130,13 @@ impl Work<'_> {
             }
             Renewal::Counts(note) => note,
         };
-        let status = result.end.status();
-        let mut detail = fields(json!({"status": status, "denials": result.denials}));
-        if !has_rules {
-            detail.insert("rules".to_owned(), json!(RULES_LEFT_OUT));
-        }
+        let detail = worker_detail(&result, has_rules);
         let step = match built {
             Built::Committed(head) => Transition {
                 head_sha: Some(head),
                 ..Transition::to(RunState::DiffGate)
             },
-            Built::Stopped(state) => Transition {
-                block_reason: Some(format!("builder {status}: {}{note}", result.reason)),
-                ..Transition::to(state)
-            },
+            Built::Stopped(state) => stopped(state, &result, &note),
             Built::Nothing { refused } => self.nothing_built(&refused)?,
             Built::TryAgain => unreachable!("it returned above"),
         };
@@ -147,23 +144,19 @@ impl Work<'_> {
     }
 
     /// What the builder of the next attempt has to do.
-    fn task<'b>(&'b self, locked: Option<&'b LockedTests>) -> Result<Task<'b>, EngineError> {
+    fn task<'b>(&'b self, design: Option<&'b Design>, locked: Option<&'b LockedTests>) -> Task<'b> {
         let test_paths = &self.repo.verification.test_paths;
         let locked = locked.map_or(&[][..], LockedTests::files);
-        Ok(match &self.record.progress {
-            None | Some(Progress::BuildFeature) => Task::BuildFeature,
+        match &self.record.progress {
+            None | Some(Progress::BuildFeature) => Task::BuildFeature { design },
             Some(Progress::First(Playbook::BugFix)) => Task::ShowBug { test_paths },
             Some(Progress::First(Playbook::Refactoring)) => Task::ShowBehavior { test_paths },
             Some(Progress::BuildBugFix { .. }) => Task::FixBug { locked },
             Some(Progress::BuildRefactoring { .. }) => Task::Refactor { locked },
             Some(Progress::First(Playbook::Feature)) => {
-                let run_id = &self.record.run_id;
-                return refused(format!(
-                    "run {run_id} is in step design, which this hstack does not have; run `hstack \
-                     close {run_id}` and start a new run"
-                ));
+                unreachable!("the step design has a brief of its own")
             }
-        })
+        }
     }
 
     /// Ends a run whose builder changed nothing.
@@ -299,7 +292,7 @@ impl Work<'_> {
 }
 
 /// Where the run goes if the builder did not finish its work.
-fn stop_state(end: BuilderEnd) -> Option<RunState> {
+pub(super) fn stop_state(end: BuilderEnd) -> Option<RunState> {
     match end {
         BuilderEnd::Done => None,
         BuilderEnd::QuotaExhausted | BuilderEnd::LoginRefused => {
@@ -308,6 +301,24 @@ fn stop_state(end: BuilderEnd) -> Option<RunState> {
         BuilderEnd::BudgetExceeded | BuilderEnd::TimedOut => Some(RunState::BlockedCircuitBreaker),
         BuilderEnd::Failed => Some(RunState::FailedWorker),
     }
+}
+
+/// The end of a run, or its pause, for a worker that did not finish. `note` ends its reason.
+pub(super) fn stopped(state: RunState, worker: &BuilderResult, note: &str) -> Transition {
+    let status = worker.end.status();
+    Transition {
+        block_reason: Some(format!("builder {status}: {}{note}", worker.reason)),
+        ..Transition::to(state)
+    }
+}
+
+/// What the event after a worker says about it.
+pub(super) fn worker_detail(worker: &BuilderResult, has_rules: bool) -> Detail {
+    let mut detail = fields(json!({"status": worker.end.status(), "denials": worker.denials}));
+    if !has_rules {
+        detail.insert("rules".to_owned(), json!(RULES_LEFT_OUT));
+    }
+    detail
 }
 
 /// The name at the start of a refused call, without the call itself, which can hold a secret.

@@ -18,7 +18,7 @@ pub(crate) mod testing;
 use std::path::{Path, PathBuf};
 
 pub use ledger::{
-    Ledger, NewAttempt, NextState, PrLink, SafeOutputEnd, SafeOutputOutcome, Transition,
+    GateResult, Ledger, NewAttempt, NextState, PrLink, SafeOutputEnd, SafeOutputOutcome, Transition,
 };
 pub use lock::RepoLock;
 pub use schema::SCHEMA_VERSION;

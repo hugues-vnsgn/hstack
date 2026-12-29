@@ -29,6 +29,7 @@ fn a_stopped_builder_is_never_committed() {
                 RunState::Intake,
                 RunState::BaselineChecking,
                 RunState::Executing,
+                RunState::Executing,
                 state
             ]
         );
