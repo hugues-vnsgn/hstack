@@ -235,12 +235,14 @@ fn repo_config(root: &Path, home: &HstackHome) -> RepoConfig {
         verification: VerificationConfig {
             tier1_commands: vec![],
             protected_paths: vec![],
+            test_paths: vec![],
             protected_existing_paths: vec![],
             protected_package_json_keys: vec![],
             sandbox_allow: vec![],
             format_commands: vec![],
         },
         trusted_authors: TrustedAuthors::ForgeAccount,
+        skills: None,
     }
 }
 

@@ -296,12 +296,14 @@ mod tests {
             verification: VerificationConfig {
                 tier1_commands: vec![],
                 protected_paths: vec![],
+                test_paths: vec![],
                 protected_existing_paths: vec![],
                 protected_package_json_keys: vec![],
                 sandbox_allow: vec![],
                 format_commands: vec![],
             },
             trusted_authors: TrustedAuthors::ForgeAccount,
+            skills: None,
         }
     }
 
@@ -775,6 +777,7 @@ mod tests {
         let verification = VerificationConfig {
             tier1_commands: Vec::new(),
             protected_paths: vec!["tests/**".to_owned()],
+            test_paths: Vec::new(),
             protected_existing_paths: vec!["tests/**".to_owned()],
             protected_package_json_keys: Vec::new(),
             sandbox_allow: Vec::new(),
@@ -894,6 +897,7 @@ mod tests {
         let verification = VerificationConfig {
             tier1_commands: Vec::new(),
             protected_paths: Vec::new(),
+            test_paths: Vec::new(),
             protected_existing_paths: Vec::new(),
             protected_package_json_keys: vec!["scripts".to_owned()],
             sandbox_allow: Vec::new(),

@@ -16,9 +16,9 @@ use std::path::{Component, Path, PathBuf};
 
 pub use holdout::{HOLDOUT_KEYS, load_holdout_set};
 pub use repo::{
-    BUDGETS_KEYS, DRIVERS_KEYS, DRIVERS_OPTIONAL_KEYS, INTAKE_KEYS, OPTIONAL_TOP_KEYS, SETUP_KEYS,
-    SETUP_OPTIONAL_KEYS, TOP_KEYS, VERIFICATION_KEYS, VERIFICATION_OPTIONAL_KEYS, load_repo_config,
-    resolve_repo_config,
+    BUDGETS_KEYS, DEFAULT_TEST_PATHS, DRIVERS_KEYS, DRIVERS_OPTIONAL_KEYS, INTAKE_KEYS,
+    OPTIONAL_TOP_KEYS, SETUP_KEYS, SETUP_OPTIONAL_KEYS, TOP_KEYS, VERIFICATION_KEYS,
+    VERIFICATION_OPTIONAL_KEYS, load_repo_config, resolve_repo_config,
 };
 pub use spec::{SPEC_KEYS, load_spec_and_repo, load_work_item_spec, parse_work_item_spec};
 

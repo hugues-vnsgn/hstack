@@ -10,8 +10,8 @@ use crate::os::fs::{is_same_file, resolve};
 use crate::pystr::{is_printable, is_space, repr};
 use crate::types::{
     AttemptRole, BudgetsConfig, DriverName, DriversConfig, EffortLevel, EnvTemplates, HstackHome,
-    RepoConfig, SandboxAllow, SetupConfig, Slug, TIER1_ENV_KEYS, TrustedAuthors, TypesError,
-    VerificationConfig, WorkerConfig,
+    Language, RepoConfig, SandboxAllow, SetupConfig, Slug, TIER1_ENV_KEYS, TrustedAuthors,
+    TypesError, VerificationConfig, WorkerConfig,
 };
 
 pub const TOP_KEYS: &[&str] = &[
@@ -25,7 +25,7 @@ pub const TOP_KEYS: &[&str] = &[
     "setup",
     "verification",
 ];
-pub const OPTIONAL_TOP_KEYS: &[&str] = &["intake"];
+pub const OPTIONAL_TOP_KEYS: &[&str] = &["intake", "skills"];
 pub const INTAKE_KEYS: &[&str] = &["trusted_authors"];
 pub const DRIVERS_KEYS: &[&str] = &[
     "builder_driver",
@@ -54,7 +54,20 @@ pub const VERIFICATION_KEYS: &[&str] = &[
     "protected_package_json_keys",
     "sandbox_allow",
 ];
-pub const VERIFICATION_OPTIONAL_KEYS: &[&str] = &["format_commands"];
+pub const VERIFICATION_OPTIONAL_KEYS: &[&str] = &["format_commands", "test_paths"];
+/// Patterns of test files that a work item may add in its test step.
+pub const DEFAULT_TEST_PATHS: &[&str] = &[
+    "**/tests/**",
+    "**/test/**",
+    "**/__tests__/**",
+    "**/spec/**",
+    "**/*.test.*",
+    "**/*_test.*",
+    "**/*.spec.*",
+    "**/test_*.*",
+    "**/*Test.*",
+    "**/*Tests.*",
+];
 const VALID_DRIVERS: &[&str] = &["claude", "agy"];
 const VALID_EFFORTS: &[&str] = &["low", "medium", "high", "xhigh"];
 const ENV_UNSAFE: &[char] = &['{', '}', '/', '$', '`', '~', '\\'];
@@ -106,6 +119,7 @@ fn validate_repo_config(data: &toml::Table, hstack_home: &Path) -> Result<RepoCo
     let setup = parse_setup(data)?;
     let verification = parse_verification(data)?;
     let trusted_authors = parse_trusted_authors(data)?;
+    let skills = parse_skills(data)?;
     Ok(RepoConfig {
         repo_id,
         repo_path,
@@ -117,6 +131,7 @@ fn validate_repo_config(data: &toml::Table, hstack_home: &Path) -> Result<RepoCo
         setup,
         verification,
         trusted_authors,
+        skills,
     })
 }
 
@@ -523,6 +538,19 @@ fn parse_verification(data: &toml::Table) -> Result<VerificationConfig, String> 
         "protected_paths",
         as_relative_path,
     )?;
+    let test_paths = match table.get("test_paths") {
+        Some(value) => {
+            let paths = as_list(value, "test_paths", as_relative_path)?;
+            if paths.is_empty() {
+                return Err("test_paths must list at least one pattern".to_string());
+            }
+            paths
+        }
+        None => DEFAULT_TEST_PATHS
+            .iter()
+            .map(|pattern| (*pattern).to_owned())
+            .collect(),
+    };
     let protected_existing_paths = as_list(
         required(table, "protected_existing_paths"),
         "protected_existing_paths",
@@ -545,6 +573,7 @@ fn parse_verification(data: &toml::Table) -> Result<VerificationConfig, String> 
     Ok(VerificationConfig {
         tier1_commands,
         protected_paths,
+        test_paths,
         protected_existing_paths,
         protected_package_json_keys,
         sandbox_allow,

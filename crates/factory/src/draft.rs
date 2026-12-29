@@ -305,6 +305,7 @@ mod tests {
             repo_id: "widgets".parse().unwrap(),
             title: title.to_owned(),
             base_branch: "main".to_owned(),
+            playbook: crate::types::Playbook::Feature,
             allowed_protected_paths: vec![],
             body: body.to_owned(),
             spec_path: "/specs/wi-1.md".into(),

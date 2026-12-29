@@ -5,9 +5,12 @@ use tempfile::TempDir;
 
 use crate::config::holdout::{load_holdout_set_at, relative_name};
 use crate::config::repo::read_only_dir_with_home;
-use crate::config::{hstack_home, load_repo_config, resolve_home, resolve_repo_config};
+use crate::config::{
+    hstack_home, load_repo_config, parse_work_item_spec, resolve_home, resolve_repo_config,
+};
+use crate::gates::repo_path_matches;
 use crate::os::testing::{another_hstack, make_link, no_text};
-use crate::types::{HstackHome, Slug};
+use crate::types::{HstackHome, Language, Playbook, RepoPath, Slug};
 
 fn slug(text: &str) -> Slug {
     text.parse().expect("a slug")
