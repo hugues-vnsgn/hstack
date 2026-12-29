@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use serde_json::{Value, json};
 
+use crate::claude_login;
 use crate::config::{Spec, toml, usual_config};
 use crate::ledger;
 
@@ -293,9 +294,9 @@ impl World {
         self.set_claude(&json!({"attempts": attempts}))
     }
 
-    /// Write the whole login file of `claude`.
+    /// Write the whole login of `claude`.
     pub fn set_claude(&self, state: &Value) -> Result<()> {
-        put(&self.user_home().join(".claude.json"), &state.to_string())
+        claude_login::write(&self.user_home(), state)
     }
 
     /// Say what each `agy` attempt does.

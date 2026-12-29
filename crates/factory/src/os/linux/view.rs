@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::ffi::{OsStr, OsString};
 use std::path::{Component, Path, PathBuf};
 
+use crate::os::Unsupported;
 use crate::os::cage::{
     Access, Cage, CageError, CheckCage, Login, WorkerCage, check_path, refuse_home_inside,
 };
@@ -163,15 +164,10 @@ impl<C: Computer> Sights<'_, C> {
         self.all_if_there(cage.read_files.iter().chain(&cage.programs))?;
         match &cage.login {
             Login::OwnHome => self.show(&cage.home, Sight::ReadWrite)?,
-            Login::UserHome { read, locks } => {
-                self.show(&cage.home, Sight::Empty)?;
-                self.all_if_there(&read.iter().map(|name| home.join(name)).collect::<Vec<_>>())?;
-                for lock in locks.iter().map(|name| home.join(name)) {
-                    if self.computer.exists(&lock) {
-                        self.show(&lock, Sight::ReadWrite)?;
-                    }
-                }
-                home.clone()
+            Login::UserHome { .. } => {
+                return Err(CageError::Unsupported(Unsupported {
+                    what: "a worker that uses the password store of the system",
+                }));
             }
         };
         let tmp = self.show(&cage.tmp, Sight::ReadWrite)?;

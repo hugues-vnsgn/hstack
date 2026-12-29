@@ -4,6 +4,7 @@ use std::fs::File;
 use std::io::Write;
 use std::process::{Child, ExitStatus};
 
+use super::claude_login::{CLAUDE_LOGIN_FILE, log_in, with_a_file};
 use super::whole_requests::compare;
 use super::*;
 use crate::os::process::is_running;
@@ -25,6 +26,19 @@ fn review_while(rig: &Rig, act: impl Fn()) {
     assert_eq!(result["verdict"], "PASS", "{result}");
 }
 
+/// A folder and everything in it, with the rights of each. A folder comes before what it holds.
+pub(super) fn all_below(folder: &Path) -> Vec<(PathBuf, u32)> {
+    let (mut found, mut left) = (Vec::new(), vec![folder.to_owned()]);
+    while let Some(path) = left.pop() {
+        found.push((path.clone(), mode_of(&path)));
+        if path.is_dir() {
+            let entries = fs::read_dir(path).unwrap();
+            left.extend(entries.map(|entry| entry.unwrap().path()));
+        }
+    }
+    found
+}
+
 fn users_login(rig: &Rig) -> String {
     rig.read(&format!("home/{LOGIN}"))
 }
@@ -37,19 +51,9 @@ fn agy_works_in_a_new_home_that_holds_only_a_copy_of_the_login() {
     let rig = Rig::new();
     rig.write("attempt/home/stale/transcript.jsonl", "a hidden test\n");
     rig.write("home/.gemini/antigravity-cli/brain/notes", "private\n");
-    let mut seen = RefCell::new(Vec::new());
+    let seen = RefCell::new(Vec::new());
     review_while(&rig, || {
-        let mut left = vec![rig.at("attempt/home")];
-        while let Some(path) = left.pop() {
-            seen.borrow_mut().push((path.clone(), mode_of(&path)));
-            if path.is_dir() {
-                left.extend(
-                    fs::read_dir(path)
-                        .unwrap()
-                        .map(|entry| entry.unwrap().path()),
-                );
-            }
-        }
+        *seen.borrow_mut() = all_below(&rig.at("attempt/home"));
         assert_eq!(rig.read(&format!("attempt/home/{LOGIN}")), OLD_LOGIN);
     });
     let home = rig.at("attempt/home");
@@ -59,7 +63,7 @@ fn agy_works_in_a_new_home_that_holds_only_a_copy_of_the_login() {
         (home.join(".gemini/antigravity-cli"), 0o700),
         (home.join(LOGIN), 0o600),
     ];
-    assert_eq!(seen.get_mut(), &expected);
+    assert_eq!(*seen.borrow(), expected);
     assert!(!home.exists());
     assert_eq!(users_login(&rig), OLD_LOGIN);
 }
@@ -282,18 +286,22 @@ fn the_copy_of_the_login_goes_away_however_the_attempt_ends() {
     assert!(!copy.exists());
 }
 
-/// An hStack that lets `agy` work, for the tests below. It must end because someone stops it.
+/// An hStack that lets a tool work, for the tests below. It must end because someone stops it.
 #[test]
 #[ignore = "another test starts it as a process of its own"]
 fn works_until_someone_stops_it() {
-    if let Some(root) = env::var_os("HSTACK_TEST_RIG") {
+    if let (Some(root), Ok(tool)) = (env::var_os("HSTACK_TEST_RIG"), env::var("HSTACK_TEST_TOOL")) {
         let rig = Rig {
             _folder: None,
             root: root.into(),
             recorded: None,
         };
         stop::listen().unwrap();
-        let error = rig.builder(DriverName::Agy).run(&|_| ()).unwrap_err();
+        let task = match tool.parse().unwrap() {
+            DriverName::Agy => rig.builder(DriverName::Agy),
+            DriverName::Claude => with_a_file(rig.builder(DriverName::Claude)),
+        };
+        let error = task.run(&|_| ()).unwrap_err();
         assert_eq!(
             Stopped::cause_of(&error),
             Some(Stopped(StopSignal::Terminate))
@@ -302,15 +310,24 @@ fn works_until_someone_stops_it() {
 }
 
 /// Starts the test above, and ends it with a signal while the tool holds in this act.
-fn stop_during(rig: &Rig, act: &str, signal: Signal) -> ExitStatus {
+pub(super) fn stop_during(rig: &Rig, driver: DriverName, act: &str, signal: Signal) -> ExitStatus {
     rig.reset();
+    if driver == DriverName::Claude {
+        log_in(rig);
+    }
     rig.stage(&format!("{act}.holds"), "");
     rig.stage(&format!("{act}.new-login"), NEW_LOGIN);
     let mut hstack = another_hstack(module_path!(), "works_until_someone_stops_it");
-    let mut hstack: Child = hstack.env("HSTACK_TEST_RIG", &rig.root).spawn().unwrap();
+    hstack.env("HSTACK_TEST_RIG", &rig.root);
+    hstack.env("HSTACK_TEST_TOOL", driver.as_str());
+    let mut hstack: Child = hstack.spawn().unwrap();
     let held = rig.at(&format!("attempt/tmp/stage/{act}.held"));
     let is_held = soon(|| held.exists());
-    assert!(!is_held || rig.at("attempt/home").join(LOGIN).exists());
+    let login = match driver {
+        DriverName::Agy => LOGIN,
+        DriverName::Claude => CLAUDE_LOGIN_FILE,
+    };
+    assert!(!is_held || rig.at("attempt/home").join(login).exists());
     send(signal, &hstack);
     let status = hstack.wait().unwrap();
     assert!(is_held);
@@ -324,7 +341,7 @@ fn the_copy_of_the_login_goes_away_when_hstack_is_stopped() {
     }
     let rig = Rig::new();
     for act in ["usage", "run"] {
-        let status = stop_during(&rig, act, Signal::TERM);
+        let status = stop_during(&rig, DriverName::Agy, act, Signal::TERM);
         assert!(status.success(), "{act}: {status}");
         assert!(!rig.at("attempt/home").exists(), "{act}");
         assert_eq!(users_login(&rig), NEW_LOGIN, "{act}");
@@ -346,7 +363,7 @@ fn the_next_hstack_stops_the_worker_of_a_killed_one_and_deletes_its_login() {
     }
     let rig = Rig::new();
     let (attempt, copy) = (rig.at("attempt"), rig.at("attempt/home"));
-    stop_during(&rig, "run", Signal::KILL);
+    stop_during(&rig, DriverName::Agy, "run", Signal::KILL);
     let worker = number_in(&rig.at("attempt/tmp/stage/run.pid"));
     assert!(group_runs(worker) && copy.join(LOGIN).exists());
     let leftover = stop_leftover_worker(&attempt, DriverName::Agy);

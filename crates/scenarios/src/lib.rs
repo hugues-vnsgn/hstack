@@ -5,6 +5,8 @@
 //! person, a chat, GitHub and the disk can see afterwards with a recorded answer in `golden/`.
 #![forbid(unsafe_code)]
 
+pub mod claude_login;
+
 mod compare;
 mod config;
 mod ledger;

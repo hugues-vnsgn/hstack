@@ -18,8 +18,8 @@ use std::time::Duration;
 use rustix::process::getuid;
 
 use crate::os::cage::{
-    Access, Cage, CageError, CheckCage, Login, Probe, ReadyCage, WorkerCage, check_path,
-    refuse_home_inside,
+    Access, Cage, CageError, CheckCage, Login, LoginStore, Probe, ReadyCage, WorkerCage,
+    check_path, refuse_home_inside,
 };
 use crate::os::fs::{FsError, resolve, temporary_folder, write_atomic};
 use crate::os::process::{
@@ -39,6 +39,7 @@ pub(super) struct Seatbelt;
 impl Cages for Seatbelt {
     const UNSAFE_IN_PATHS: &'static [char] = &['"', '\\', '\n', '\r', '\0'];
     const IS_SUPPORTED: bool = true;
+    const CLAUDE_LOGIN: LoginStore = LoginStore::Passwords;
 
     /// Writes the profile to `rules_file` with the extension `sb`. The same rules give the same
     /// text as in 0.3.1.
