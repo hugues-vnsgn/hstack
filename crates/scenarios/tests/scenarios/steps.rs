@@ -219,7 +219,7 @@ fn bug_fix_build_deletes_locked_test(world: &mut World) -> Result<()> {
 fn bug_fix_red_base(world: &mut World) -> Result<()> {
     install_test_repo(world, None)?;
     world.config["verification"]["tier1_commands"] = json!([["sh", "-c", "exit 1"]]);
-    world.write_config()?;
+    world.claude(json!({"test-1": test_edit("hello world\n")}))?;
     let run = world
         .run_spec_to(&playbook_spec("bug-fix"), "BLOCKED_BASELINE")
         .context("a red base did not block the bug-fix run")?;
@@ -230,9 +230,15 @@ fn bug_fix_red_base(world: &mut World) -> Result<()> {
     );
     ensure!(
         status["step"] == "test",
-        "a bug-fix run before its first step does not show step test: {status}"
+        "a bug-fix run that stops in its first step does not show step test: {status}"
     );
-    ensure_attempts(world, &run, "test", 0)?;
+    ensure!(
+        status["fix_rounds_used"] == 0,
+        "the red base used {} fix rounds, expected 0",
+        status["fix_rounds_used"]
+    );
+    // The base is checked after the builder, as for a feature.
+    ensure_attempts(world, &run, "test", 1)?;
     Ok(())
 }
 
@@ -476,11 +482,11 @@ fn feature_design_write_ignored(world: &mut World) -> Result<()> {
     Ok(())
 }
 
-/// Run a spec and kill hStack while its first attempt waits for `prefix`.
+/// Run a spec and kill hStack while the first worker of `step` waits.
 fn kill_first_step(
     world: &mut World,
     spec: &Spec,
-    prefix: &str,
+    step: &str,
 ) -> Result<(Run, factory_scenarios::Held)> {
     world.write_config()?;
     let path = world.write_spec(spec)?;
@@ -488,16 +494,17 @@ fn kill_first_step(
     let run = world.newest_run()?;
     ensure!(
         run.state == "EXECUTING",
-        "killed in the {prefix} step, but the run is {}",
+        "killed in the {step} step, but the run is {}",
         run.state
     );
     let status = status_json(world, &run)?;
     ensure!(
-        status["step"] == prefix,
-        "killed in the {prefix} step, but status shows step {}",
+        status["step"] == step,
+        "killed in the {step} step, but status shows step {}",
         status["step"]
     );
-    ensure_attempts(world, &run, prefix, 1)?;
+    let folder = if step == "build" { "builder" } else { step };
+    ensure_attempts(world, &run, folder, 1)?;
     Ok((run, held))
 }
 
