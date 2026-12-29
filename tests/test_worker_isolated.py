@@ -96,7 +96,8 @@ def test_an_isolated_agy_job_joins_no_server_and_leaves_its_folder_for_nothing(
     rig: WorkerRig,
 ) -> None:
     rig.run(rig.job("antigravity", isolated=True), agy_result())
-    flags = options(rig.calls()[0]["argv"])
+    [call] = rig.calls()
+    flags = options(call["argv"])
     name = flags["--agent"]
     assert name and re.fullmatch(r"hstack-reader-[0-9a-f]{8}", name)
     assert json.loads(flags.pop("--settings") or "") == {
@@ -106,7 +107,7 @@ def test_an_isolated_agy_job_joins_no_server_and_leaves_its_folder_for_nothing(
         },
     }
     assert flags == {
-        "-p": BRIEF,
+        "--input-format": "stream-json",
         "--model": "gemini-4-hydrogen-low",
         "--output-format": "stream-json",
         "--json-schema": str(rig.schema),
@@ -117,6 +118,10 @@ def test_an_isolated_agy_job_joins_no_server_and_leaves_its_folder_for_nothing(
         "--add-dir": str(rig.out_dir / "job-1.agent"),
         "--agent": name,
     }
+    # Every user of the machine can read an argument in the process list.
+    assert not [arg for arg in call["argv"] if BRIEF.strip() in arg]
+    [line] = call["stdin"].splitlines()
+    assert json.loads(line) == {"event": "user", "message": {"content": BRIEF}}
     agent = (rig.out_dir / f"job-1.agent/.agents/agents/{name}.md").read_text(encoding="utf-8")
     assert f"\nname: {name}\n" in agent
     assert "\ntools: [read_file, finish]\n" in agent
@@ -141,6 +146,13 @@ def test_an_isolated_agy_job_that_did_more_than_read_fails_and_names_the_step(
     assert status["state"] == "failed"
     assert status["reason"].startswith(f"an isolated job used {named}; ")
     assert rig.run(rig.job("antigravity"), agy_stream(READ, step))["state"] == "done"
+
+
+def test_an_isolated_agy_job_takes_a_brief_that_no_argument_could_hold(rig: WorkerRig) -> None:
+    rig.brief.write_text("x" * 200_000, encoding="utf-8")
+    assert rig.run(rig.job("antigravity", isolated=True), agy_result())["state"] == "done"
+    [call] = rig.calls()
+    assert json.loads(call["stdin"])["message"]["content"] == "x" * 200_000
 
 
 def test_an_isolated_agy_job_that_only_read_and_answered_is_done(rig: WorkerRig) -> None:

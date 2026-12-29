@@ -33,7 +33,7 @@ Load mobile guidance only for an explicitly selected mobile task: Swift/iOS, Kot
 - Only `setup-hstack` can be invoked by a model. The user can type the others.
 - On Claude Code, never call the Skill tool for the others. If the host refuses one, still read its file. The user turns them off by disabling the plugin.
 
-**`setup-hstack` and every skill from elsewhere** go only through the host's native mechanism. Codex has no Skill tool: select the enabled entry in its catalog and read the complete SKILL.md.
+**`setup-hstack` and every skill from elsewhere** go only through the host's native mechanism. Where there is no Skill tool, read the enabled entry's complete SKILL.md from the host's skills list.
 
 - If the skill is unavailable, disabled, denied or unknown, hold the step that needs it. Never read the file instead, even when a skill tells you to.
 - If only the user can start a skill, give the exact command and wait.

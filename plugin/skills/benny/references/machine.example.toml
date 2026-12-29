@@ -1,0 +1,24 @@
+# What benny may do with Slack and tickets on this machine. Copy it to ~/.hstack/benny/<project.name>.toml.
+# It never goes in the repository. benny.py reads it, never writes it, and refuses an unknown key.
+schema_version = 1
+
+[slack]
+# In a browser, the address of the channel is https://app.slack.com/client/<team_id>/<channel_id>.
+team_id = "T0000000000"
+channel_id = "C0000000000"
+# The command that prints the bot token. Never write the token itself here.
+token_command = ["security", "find-generic-password", "-s", "benny-slack", "-w"]
+
+# Optional. With it, benny reads the open issues of this GitHub repository through gh.
+# [tracker]
+# repo = "owner/name"
+# A ticket quotes the Slack report, so benny files none in a public repository unless this is true.
+# public_ok = false
+
+[allow]
+# Only these models may receive reports from Slack. Their vendors see the text.
+models = ["claude-opus-5-6"]
+# Off: `post` shows what it would do, and writes nothing.
+slack_reply = false
+# Off: no ticket is filed, and the reply says so.
+tracker_write = false
