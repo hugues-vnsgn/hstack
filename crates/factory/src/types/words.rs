@@ -94,6 +94,48 @@ words! {
 }
 
 words! {
+    /// The hStack playbook that a run follows.
+    Playbook, "playbook" {
+        Feature = "feature",
+        BugFix = "bug-fix",
+        Refactoring = "refactoring",
+    }
+}
+
+impl Playbook {
+    /// The step before [`Step::Build`], which ends every playbook.
+    pub const fn first_step(self) -> Step {
+        match self {
+            Self::Feature => Step::Design,
+            Self::BugFix | Self::Refactoring => Step::Test,
+        }
+    }
+}
+
+words! {
+    /// What a builder does in one part of a run.
+    Step, "step" {
+        /// Read the code and answer with a plan. It changes nothing.
+        Design = "design",
+        /// Add tests and nothing else.
+        Test = "test",
+        /// Make the change.
+        Build = "build",
+    }
+}
+
+words! {
+    /// A language for which hStack has rules.
+    Language, "skill" {
+        Rust = "rust",
+        TypeScript = "typescript",
+        Kotlin = "kotlin",
+        Swift = "swift",
+        Sql = "sql",
+    }
+}
+
+words! {
     AttemptRole, "attempt role" {
         Builder = "builder",
         Verifier = "verifier",
