@@ -30,12 +30,17 @@ impl Work<'_> {
     ) -> Result<Option<RunRecord>, EngineError> {
         let base = &self.record.base_sha;
         let test_paths = &self.repo.verification.test_paths;
+        let links = self.mirror.links(head)?;
         let is_new_test = |change: &DiffEntry| {
-            change.status == "A" && repo_path_matches(&change.path, test_paths)
+            change.status == "A"
+                && repo_path_matches(&change.path, test_paths)
+                && !links.contains(&change.path)
         };
         let changes = self.mirror.changed_files(base, head)?;
         let others = changes.iter().filter(|change| !is_new_test(change));
-        let others: Vec<String> = others.map(shown).collect();
+        let others: Vec<String> = others
+            .map(|change| shown(change, links.contains(&change.path)))
+            .collect();
         if others.is_empty() {
             return Ok(None);
         }
@@ -69,6 +74,7 @@ impl Work<'_> {
             // hStack was killed right after it wrote this down.
             Some(known) => known,
             None => {
+                // The repo config can have got another command since the check before the builder.
                 if playbook == Playbook::BugFix
                     && let Some(blocked) = self.check_base_for(&[])?
                 {
@@ -175,8 +181,9 @@ fn judge(playbook: Playbook, tests: &HeadCheck) -> StepCheck {
 }
 
 /// A file as a line of the feedback.
-fn shown(change: &DiffEntry) -> String {
+fn shown(change: &DiffEntry, is_link: bool) -> String {
     let what = match change.status.as_str() {
+        "A" if is_link => "added as a link",
         "A" => "added",
         "D" => "deleted",
         _ => "edited",

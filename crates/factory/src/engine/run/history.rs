@@ -176,6 +176,12 @@ pub(in crate::engine) fn last_step_check(
     })
 }
 
+/// Whether the last check of the base passed. `None` if there was none.
+pub(in crate::engine) fn last_base_check(events: &[EventRecord], base: &CommitId) -> Option<bool> {
+    let last = results(events, GateName::BaselineTier1, Some(base)).next_back()?;
+    Some(last.passed() == Some(true))
+}
+
 /// Whether one check of the base that passed ran all `needed` commands. `configured` are all of
 /// the repo.
 pub(in crate::engine) fn base_already_passed(

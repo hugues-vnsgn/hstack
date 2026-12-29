@@ -4,7 +4,7 @@ use std::fs;
 
 use serde_json::{Value, json};
 
-use crate::drivers::DriverError;
+use crate::drivers::{BuilderRequest, DriverError};
 use crate::engine::run::tests::rig::{APP, BAD, File, GOOD, HALF, Item, Repo, Rig, argv};
 use crate::engine::run::tests::workers::{Builder, Edit, Review, Verifier, edit, workers};
 use crate::engine::run_work_item;
@@ -358,6 +358,30 @@ fn a_first_step_that_changes_more_than_new_tests_starts_again_from_the_base() {
     assert_eq!(rig.attempts(&run)[2].head_sha, run.head_sha);
 }
 
+/// What it shows is the text of another file, which any later step may change.
+#[cfg(unix)]
+#[test]
+fn a_link_is_no_test() {
+    let Some(rig) = rig() else { return };
+    let links = |request: &BuilderRequest<'_>| {
+        std::os::unix::fs::symlink("../src/app.txt", request.cwd.join("tests/link.test.sh"))
+            .unwrap();
+        Ok(edit(&[WANTS_WORLD]).make(request))
+    };
+    let builder = Builder::new()
+        .acts(links)
+        .edits(edit(&[WANTS_WORLD]))
+        .edits(edit(&[GOOD]));
+    let run = rig.play(Playbook::BugFix, &builder, &Verifier::passes());
+    assert_eq!((run.state, run.fix_rounds_used), (Verified, 1));
+    let brief = &builder.briefs()[1];
+    assert!(
+        brief.contains("\n- tests/link.test.sh was added as a link\n"),
+        "{brief}"
+    );
+    assert!(!brief.contains("tests/world.test.sh"), "{brief}");
+}
+
 #[test]
 fn the_repo_config_says_where_tests_are() {
     let Some(rig) = rig() else { return };
@@ -400,17 +424,89 @@ fn a_red_base_blocks_the_run_and_uses_no_fix_round() {
     let Some(rig) = rig() else { return };
     // Only the second command is red there.
     rig.push_upstream(NO_TEST);
-    for (playbook, test) in [
-        (Playbook::BugFix, WANTS_WORLD),
-        (Playbook::Refactoring, WANTS_HELLO),
+    for (playbook, builder, path) in [
+        // hStack looks before a builder costs something.
+        (
+            Playbook::BugFix,
+            Builder::new(),
+            &[Intake, BaselineChecking, BlockedBaseline][..],
+        ),
+        (
+            Playbook::Refactoring,
+            builds(&[edit(&[WANTS_HELLO])]),
+            &[
+                Intake,
+                BaselineChecking,
+                Executing,
+                DiffGate,
+                Tier1Checking,
+                BlockedBaseline,
+            ],
+        ),
     ] {
-        let run = rig.play(playbook, &builds(&[edit(&[test])]), &Verifier::new());
+        let run = rig.play(playbook, &builder, &Verifier::new());
         assert_eq!((run.state, run.fix_rounds_used), (BlockedBaseline, 0));
         let reason = format!("Tier 1 is red on {}", run.base_sha);
         assert_eq!(run.block_reason, Some(reason));
         assert!(rig.first_steps(&run).is_empty());
-        assert_eq!(rig.path(&run)[4..], [Tier1Checking, BlockedBaseline]);
+        assert_eq!(rig.path(&run), path);
     }
+}
+
+/// A kill came between the result of the base check and the next state of the run.
+#[test]
+fn a_base_check_on_record_does_not_run_again() {
+    let Some(rig) = rig() else { return };
+    let green = rig.play(
+        Playbook::BugFix,
+        &builds(&[edit(&[]).ends(BuilderEnd::Failed)]),
+        &Verifier::new(),
+    );
+    rig.push_upstream(NO_TEST);
+    let red = rig.play(Playbook::BugFix, &Builder::new(), &Verifier::new());
+    for (run, state) in [(green, FailedWorker), (red, BlockedBaseline)] {
+        assert_eq!(run.state, state);
+        let events = rig.events(&run);
+        let mut gates = events.iter().map(EventRecord::gate);
+        let checked = gates.position(|gate| gate == Some(GateName::BaselineTier1));
+        rig.rewind(&run, checked.unwrap() + 1, 0);
+        assert_eq!(
+            rig.ledger().run(&run.run_id).unwrap().state,
+            BaselineChecking
+        );
+        let builder = match state {
+            FailedWorker => builds(&[edit(&[]).ends(BuilderEnd::Failed)]),
+            _ => Builder::new(),
+        };
+        let again = rig.resume(&run.run_id, &builder, &Verifier::new()).unwrap();
+        assert_eq!(
+            (again.state, &again.block_reason),
+            (state, &run.block_reason)
+        );
+        assert_eq!(rig.results(&run, GateName::BaselineTier1).len(), 1);
+    }
+}
+
+/// The briefs show how such a command failed, also those of a later process.
+#[test]
+fn a_base_check_on_record_keeps_the_failures_that_the_spec_allows() {
+    let Some(rig) = rig() else { return };
+    rig.push_upstream(LINT);
+    rig.push_upstream(BAD_LINT);
+    rig.configure(&with_lint());
+    let fails = || builds(&[edit(&[]).ends(BuilderEnd::Failed)]);
+    let builder = fails();
+    let item = lint_may_fail(Playbook::BugFix);
+    let run = rig.try_run(&item, &builder, &Verifier::new()).unwrap();
+    let events = rig.events(&run);
+    let mut gates = events.iter().map(EventRecord::gate);
+    let checked = gates.position(|gate| gate == Some(GateName::BaselineTier1));
+    rig.rewind(&run, checked.unwrap() + 1, 0);
+    let later = fails();
+    rig.resume(&run.run_id, &later, &Verifier::new()).unwrap();
+    assert!(builder.briefs()[0].contains("### `sh lint.sh`"));
+    assert_eq!(builder.briefs(), later.briefs());
+    assert_eq!(rig.results(&run, GateName::BaselineTier1).len(), 1);
 }
 
 /// The whole base has to be green, also behind the command that shows the bug.
@@ -422,11 +518,7 @@ fn a_bug_fix_checks_every_command_on_the_base() {
         tier1: vec![argv(&["sh", "run-tests.sh"]), argv(&["sh", "later.sh"])],
         ..Repo::default()
     });
-    let run = rig.play(
-        Playbook::BugFix,
-        &builds(&[edit(&[WANTS_WORLD])]),
-        &Verifier::new(),
-    );
+    let run = rig.play(Playbook::BugFix, &Builder::new(), &Verifier::new());
     assert_eq!(run.state, BlockedBaseline);
     let base = rig.details(&run, GateName::BaselineTier1);
     assert_eq!(base.len(), 1);
