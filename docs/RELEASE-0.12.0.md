@@ -41,7 +41,9 @@ describes each step and what to do when one stops.
 ## Before you update
 
 - **Finish or stop your runs first.** The ledger moves to version 5. `hstack` refuses the move while a
-  run is not finished, names the run, and changes nothing. A run in `VERIFIED` or `PR_OPENED` can stay.
+  run is not finished, names the run, and changes nothing. A run that `hstack resume` could still
+  continue, such as one in `BLOCKED_BUILDER_QUOTA`, counts as not finished. A run in `VERIFIED` or
+  `PR_OPENED` can stay.
 - **The way back needs the old ledger.** 0.11.1 and 0.3.1 cannot read version 5. hStack keeps a copy
   of the old ledger beside the new one. Runs from after the update are not in it.
 - **Your specs and configs need no change.** A spec without the new keys works as a feature.
@@ -67,14 +69,15 @@ For the skills, use the commands in [Get hStack](https://github.com/hugues-vnsgn
 
 ## What it costs
 
-Measured on 2026-12-29 on one small Rust project, against 0.11.1. `claude` built and reviewed, and each
-item ran once. All eight items passed on both versions without a fix round.
+Measured on 2026-12-29 on one small Rust project, against 0.11.1. `claude` built and reviewed. The project
+has eight work items: five features, two bug fixes and one refactoring. The features ran twice on 0.12.0, with and without a
+design. Every run passed without a fix round, on both versions.
 
 | Kind of run | Items | Cost against 0.11.1 | Time against 0.11.1 |
 |---|---|---|---|
-| Feature, the default | 5 | 1.11 times | 1.13 times |
-| Feature with `design: true` | 5 | 1.46 times | 1.55 times |
-| Bug fix and refactoring | 3 | 1.54 times | 1.81 times |
+| Feature, the default | 5 features | 1.11 times | 1.13 times |
+| Feature with `design: true` | the same 5 | 1.46 times | 1.55 times |
+| Bug fix and refactoring | the other 3 | 1.54 times | 1.81 times |
 
 The design saved no fix round in this test, so it is a choice and not the default.
 
