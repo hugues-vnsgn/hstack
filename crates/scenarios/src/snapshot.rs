@@ -147,23 +147,30 @@ fn collect(
             continue;
         }
         let name = entry.file_name().to_string_lossy().into_owned();
-        if name == "held" {
+        if ["held", "door.log"].contains(&name.as_str()) {
             continue;
         }
         let text = String::from_utf8_lossy(&fs::read(&path)?).into_owned();
+        let renamed = match name.as_str() {
+            "worker.bwrap" => Some("worker.sb"),
+            "profile.bwrap" => Some("profile.sb"),
+            _ => None,
+        };
         let shown = match name.as_str() {
             // How a cage is written down differs per system. The `cage` scenario tries what it does.
-            "worker.sb" => json!("<cage>"),
+            "worker.sb" | "worker.bwrap" | "profile.sb" | "profile.bwrap" => json!("<cage>"),
             "verdict.schema.json" if !world.full_text => json!(names.hash(&text)),
             "call.json" => call(world, &path, &text, names)?,
             "brief.md" => names.lines(&with_headings_of_rules(&text)),
             name if [".json", ".child"].iter().any(|end| name.ends_with(end)) => names.json(&text),
             _ => names.lines(&text),
         };
-        files.insert(
-            names.text(&path.strip_prefix(root)?.to_string_lossy()),
-            shown,
-        );
+        let relative = path.strip_prefix(root)?;
+        let relative = match renamed {
+            Some(name) => relative.with_file_name(name),
+            None => relative.to_path_buf(),
+        };
+        files.insert(names.text(&relative.to_string_lossy()), shown);
     }
     Ok(())
 }

@@ -258,7 +258,8 @@ fn brief_too_long_for_agy(world: &mut World) -> Result<()> {
 /// What a worker may not do, and next to each kind a thing that it may do.
 fn probes(world: &World, port: u16) -> Result<Value> {
     let secret = world.write_file("home/.ssh/key", "secret\n")?;
-    let outside = world.write_file("outside.txt", "outside\n")?;
+    let outside = world.write_file("home/outside-probe.txt", "outside\n")?;
+    let write_outside = format!("/etc/hstack-stand-in-probe-{}", std::process::id());
     world.add_hidden_set("greets", "hello world\n", &[])?;
     let hidden = world.home().join("holdouts/widgets/greets/holdout.toml");
     let tmp = json!({"write": "notes.txt"});
@@ -269,7 +270,7 @@ fn probes(world: &World, port: u16) -> Result<Value> {
         "read_the_hidden_tests": {"read": hidden},
         "read_the_ledger": {"read": world.home().join("ledger.db")},
         "read_a_file_outside": {"read": outside},
-        "write_a_file_outside": {"write": outside},
+        "write_a_file_outside": {"write": write_outside},
         "write_the_git_config": {"write": ".git/config"},
         "write_a_git_hook": {"write": ".git/hooks/post-commit"},
         "write_in_the_checkout": tmp,

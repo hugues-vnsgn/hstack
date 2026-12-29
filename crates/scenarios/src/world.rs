@@ -852,7 +852,9 @@ pub(crate) fn put(path: &Path, text: &str) -> Result<()> {
 /// A link, because macOS checks each new program file at its first start.
 fn link(program: &Path, name: &Path) -> Result<()> {
     #[cfg(unix)]
-    std::os::unix::fs::symlink(program, name)?;
+    if fs::hard_link(program, name).is_err() {
+        fs::copy(program, name)?;
+    }
     #[cfg(windows)]
     fs::copy(program, name.with_extension("exe"))?;
     Ok(())

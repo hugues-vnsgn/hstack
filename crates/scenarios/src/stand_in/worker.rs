@@ -20,7 +20,19 @@ const AGY_LOGIN: &str = ".gemini/antigravity-cli/antigravity-oauth-token";
 const QUOTA_GROUPS: [&str; 2] = ["Gemini Models", "Claude and GPT models"];
 
 pub fn added_by_the_system(name: &str) -> bool {
-    matches!(name, "PWD" | "OLDPWD" | "SHLVL" | "_") || name.starts_with("__CF")
+    matches!(
+        name,
+        "PWD"
+            | "OLDPWD"
+            | "SHLVL"
+            | "_"
+            | "HTTPS_PROXY"
+            | "HTTP_PROXY"
+            | "https_proxy"
+            | "http_proxy"
+            | "NO_PROXY"
+            | "no_proxy"
+    ) || name.starts_with("__CF")
 }
 
 fn env_path(name: &str) -> Result<PathBuf> {
