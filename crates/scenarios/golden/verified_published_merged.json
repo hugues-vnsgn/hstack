@@ -255,13 +255,22 @@
           "        last_activity IS NULL",
           "        OR (length(last_activity) <= 200 AND instr(last_activity, char(0)) = 0)",
           "    ),",
+          "    step TEXT CHECK (step IN ('design', 'test', 'build')),",
+          "    hstack_version TEXT CHECK (hstack_version IS NULL OR (trim(hstack_version, char(9, 10, 11, 12, 13, 32)) != '' AND instr(hstack_version, char(0)) = 0)),",
+          "    rules_sha256 TEXT CHECK (",
+          "        rules_sha256 IS NULL",
+          "        OR (length(rules_sha256) = 64 AND rules_sha256 NOT GLOB '*[^0-9a-f]*'",
+          "            AND instr(rules_sha256, char(0)) = 0)",
+          "    ),",
+          "    CHECK ((hstack_version IS NULL) = (rules_sha256 IS NULL)),",
+          "    CHECK ((step IS NOT NULL) = (role = 'builder' AND hstack_version IS NOT NULL)),",
           "    CHECK ((driver = 'claude' AND vendor = 'anthropic') OR (driver = 'agy' AND vendor IN ('anthropic', 'google'))),",
           "    CHECK ((status = 'running') = (finished_at IS NULL))",
           ") STRICT"
         ],
         "tbl_name": "attempts",
         "type": "table",
-        "user_version": 4
+        "user_version": 5
       },
       {
         "journal_mode": "wal",
@@ -282,7 +291,7 @@
         ],
         "tbl_name": "events",
         "type": "table",
-        "user_version": 4
+        "user_version": 5
       },
       {
         "journal_mode": "wal",
@@ -290,7 +299,7 @@
         "sql": "CREATE UNIQUE INDEX idx_attempts_run_id ON attempts (run_id, attempt_id)",
         "tbl_name": "attempts",
         "type": "index",
-        "user_version": 4
+        "user_version": 5
       },
       {
         "journal_mode": "wal",
@@ -298,7 +307,7 @@
         "sql": "CREATE UNIQUE INDEX idx_events_run_id ON events (run_id, event_id)",
         "tbl_name": "events",
         "type": "index",
-        "user_version": 4
+        "user_version": 5
       },
       {
         "journal_mode": "wal",
@@ -306,7 +315,7 @@
         "sql": "CREATE UNIQUE INDEX idx_one_verdict_per_sha ON attempts (run_id, head_sha) WHERE role = 'verifier' AND verdict IS NOT NULL",
         "tbl_name": "attempts",
         "type": "index",
-        "user_version": 4
+        "user_version": 5
       },
       {
         "journal_mode": "wal",
@@ -314,7 +323,7 @@
         "sql": "CREATE INDEX idx_runs_created_at ON runs (created_at DESC, run_id DESC)",
         "tbl_name": "runs",
         "type": "index",
-        "user_version": 4
+        "user_version": 5
       },
       {
         "journal_mode": "wal",
@@ -352,12 +361,21 @@
           "    created_at TEXT NOT NULL CHECK ((trim(created_at, char(9, 10, 11, 12, 13, 32)) != '' AND instr(created_at, char(0)) = 0)),",
           "    updated_at TEXT NOT NULL CHECK ((trim(updated_at, char(9, 10, 11, 12, 13, 32)) != '' AND instr(updated_at, char(0)) = 0)),",
           "    allow_same_vendor_verifier INTEGER NOT NULL DEFAULT 0",
-          "        CHECK (allow_same_vendor_verifier IN (0, 1))",
+          "        CHECK (allow_same_vendor_verifier IN (0, 1)),",
+          "    playbook TEXT CHECK (playbook IN ('feature', 'bug-fix', 'refactoring')),",
+          "    step TEXT CHECK (step IN ('design', 'test', 'build')),",
+          "    step_sha TEXT CHECK (step_sha IS NULL OR (trim(step_sha, char(9, 10, 11, 12, 13, 32)) != '' AND instr(step_sha, char(0)) = 0)),",
+          "    CHECK ((playbook IS NULL) = (step IS NULL)),",
+          "    CHECK (CASE",
+          "        WHEN playbook IS NULL THEN step_sha IS NULL",
+          "        WHEN playbook = 'feature' THEN step != 'test' AND step_sha IS NULL",
+          "        ELSE step != 'design' AND (step = 'build') = (step_sha IS NOT NULL)",
+          "    END)",
           ") STRICT"
         ],
         "tbl_name": "runs",
         "type": "table",
-        "user_version": 4
+        "user_version": 5
       },
       {
         "journal_mode": "wal",
@@ -365,7 +383,7 @@
         "sql": null,
         "tbl_name": "runs",
         "type": "index",
-        "user_version": 4
+        "user_version": 5
       },
       {
         "journal_mode": "wal",
@@ -380,7 +398,7 @@
         ],
         "tbl_name": "attempts",
         "type": "trigger",
-        "user_version": 4
+        "user_version": 5
       },
       {
         "journal_mode": "wal",
@@ -395,7 +413,7 @@
         ],
         "tbl_name": "attempts",
         "type": "trigger",
-        "user_version": 4
+        "user_version": 5
       },
       {
         "journal_mode": "wal",
@@ -411,7 +429,7 @@
         ],
         "tbl_name": "runs",
         "type": "trigger",
-        "user_version": 4
+        "user_version": 5
       }
     ]
   },
@@ -428,12 +446,15 @@
           "finished_at": "<time>",
           "head_sha": "<commit-2>",
           "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
           "last_activity": null,
           "model": "claude-opus-5-6",
           "pid": "<number>",
           "role": "builder",
+          "rules_sha256": "<checksum>",
           "started_at": "<time>",
           "status": "done",
+          "step": "build",
           "vendor": "anthropic",
           "verdict": null
         },
@@ -447,12 +468,15 @@
           "finished_at": "<time>",
           "head_sha": "<commit-2>",
           "heartbeat_at": "<time>",
+          "hstack_version": "<version>",
           "last_activity": null,
           "model": "gemini-4-neon",
           "pid": "<number>",
           "role": "verifier",
+          "rules_sha256": "<checksum>",
           "started_at": "<time>",
           "status": "done",
+          "step": null,
           "vendor": "google",
           "verdict": "PASS"
         }
@@ -897,12 +921,15 @@
           "head_sha": "<commit-2>",
           "override_sha": null,
           "pending_action": null,
+          "playbook": "feature",
           "pr_number": 42,
           "pr_url": "https://github.com/acme/widgets/pull/42",
           "repo_id": "widgets",
           "spec_path": "<root>/specs/wi-1.md",
           "spec_sha256": "715573b150a9e1a396759faa513d17033b4e0bca97eaee76c7390532118494a2",
           "state": "MERGED",
+          "step": "build",
+          "step_sha": null,
           "updated_at": "<time>",
           "verifier_vendor": "google",
           "work_item_id": "wi-1"
