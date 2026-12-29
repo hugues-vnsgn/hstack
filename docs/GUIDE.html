@@ -303,8 +303,8 @@ details{font:14px system-ui;margin-top:12px;color:#222}details pre{background:#f
 <li>The builder broke a Diff Gate rule, including changing a test that the first step of a bug fix or refactoring locked.</li>
 <li>A bug fix, or a spec with <code>allowed_failing_base_commands</code>, tests the unchanged code before any worker starts. A red base stops in <code>BLOCKED_BASELINE</code>.</li>
 <li>In another run, a red head checks the unchanged code before a fix round. If that base is red, the run stops and the head uses no fix round.</li>
-<li>A first step that cannot get an accepted design or a fitting test within <code>max_fix_rounds</code> stops in <code>BLOCKED_CIRCUIT_BREAKER</code>.</li>
 </ul>
+<p>A first step uses fix rounds too. If it gets no accepted design or no fitting test within <code>max_fix_rounds</code>, the run stops in <code>BLOCKED_CIRCUIT_BREAKER</code>.</p>
 <h2 id="together">How the two parts work together</h2>
 <p>The <strong>Factory run</strong> playbook in <code>hugues-mode</code> joins them. A chat agent does the thinking around the factory, and the factory does the building and checking.</p>
 <div class="tw"><table>
@@ -1861,7 +1861,7 @@ uv tool install &quot;git+https://github.com/hugues-vnsgn/hstack@factory-v0.3.1&
 <tr>
 <td><code>BLOCKED_BUILDER_QUOTA</code></td>
 <td>The builder or the worker of the step <code>design</code> hit its usage limit, or the <code>claude</code> login was refused</td>
-<td>Wait for the quota or <a href="#renew">renew the login</a>. Then run <code>hstack resume &lt;run_id&gt;</code>. The next worker starts with the saved edits</td>
+<td>Wait for the quota or <a href="#renew">renew the login</a>. Then run <code>hstack resume &lt;run_id&gt;</code>. The next builder starts with the saved edits, and a design starts again</td>
 </tr>
 <tr>
 <td><code>BLOCKED_VERIFIER_UNAVAILABLE</code></td>
