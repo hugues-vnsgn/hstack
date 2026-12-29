@@ -26,7 +26,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 pub use activity::Activity;
-pub use agy::{AgyDriver, AgyQuota, agy_model_id, check_agy_quota, read_quota};
+pub use agy::{AGY_BRIEF_LIMIT, AgyDriver, AgyQuota, agy_model_id, check_agy_quota, read_quota};
 pub use claude::{ClaudeDriver, renew_claude_login};
 pub use design::read_design;
 
