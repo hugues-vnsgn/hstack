@@ -78,7 +78,7 @@ def private_folders() -> list[str]:
     return [str(Path.home()), *(folder for folder in tools if folder)]
 
 
-def build_environment(checkout: Path) -> dict[str, str]:
+def build_environment(checkout: Path, target: str) -> dict[str, str]:
     """The environment of the build. No path of this computer may end up in a public file."""
     environment = {
         name: value
@@ -87,8 +87,15 @@ def build_environment(checkout: Path) -> dict[str, str]:
         and not name.startswith(("CARGO_BUILD_", "CARGO_PROFILE_"))
     }
     pairs = [*(f"{folder}=/home" for folder in private_folders()), f"{checkout}=/hstack"]
-    environment["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(f"--remap-path-prefix={p}" for p in pairs)
-    environment["CFLAGS"] = " ".join(f"-ffile-prefix-map={pair}" for pair in pairs)
+    rust = [f"--remap-path-prefix={pair}" for pair in pairs]
+    c = [f"-ffile-prefix-map={pair}" for pair in pairs]
+    if target == LINUX["aarch64"]:
+        # pcre2-sys leaves out the JIT of PCRE2 here, because it needs `__clear_cache` of libgcc.
+        # Without it, the patterns that hide secrets give up on long texts that a Mac finishes.
+        rust.append("-Clink-arg=-lgcc")
+        c.append("-DSUPPORT_JIT=1")
+    environment["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(rust)
+    environment["CFLAGS"] = " ".join(c)
     return environment
 
 
@@ -100,7 +107,7 @@ def build(checkout: Path, target: str, archive: Path, unpacked: Path) -> Path:
     """Builds the program for a target, packs it, and gives the program from the packed file."""
     cargo = ["rustup", "run", RUST, "cargo"]
     package = ["--locked", "--package", "hstack-factory", "--bin", "hstack", "--target", target]
-    environment = build_environment(checkout)
+    environment = build_environment(checkout, target)
     run(*cargo, "build", "--release", *package, cwd=checkout, env=environment)
     built = checkout / "target" / target / "release"
     licenses = run(
@@ -264,8 +271,8 @@ def pack(folder: str) -> None:
         raise Stop("Pack the Linux files on Linux with an x64 or arm64 processor.")
     checkout, dist = Path(__file__).resolve().parents[1], Path(folder).resolve()
     target = LINUX[platform.machine()]
-    cargo = tomllib.loads((checkout / "Cargo.toml").read_text(encoding="utf-8"))
-    version = cargo["workspace"]["package"]["version"]
+    manifest = tomllib.loads((checkout / "Cargo.toml").read_text(encoding="utf-8"))
+    version = manifest["workspace"]["package"]["version"]
     dist.mkdir()
     archive = dist / archive_name(version, target)
     with tempfile.TemporaryDirectory(prefix="hstack-pack-") as scratch:
@@ -274,6 +281,10 @@ def pack(folder: str) -> None:
         check_version(program, version)
         check_linux_program(program.read_bytes(), target, version, private_folders())
         run_scenarios(checkout, program)
+    # What hides secrets must be as good as in the other builds of the program.
+    tests = ["--package", "hstack-factory", "--test", "text_speed", "--test", "text_parity"]
+    cargo = ["rustup", "run", RUST, "cargo", "test", "--locked", "--target", target]
+    print(run(*cargo, *tests, cwd=checkout, env=build_environment(checkout, target)))
     print(f"Packed and tested {archive}")
 
 

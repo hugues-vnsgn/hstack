@@ -691,7 +691,7 @@ Workers never get `CLAUDE_CONFIG_DIR`. In a shell that sets it, a plain `claude`
 
 The skills and the factory have one version and one release, `v<version>`. A maintainer makes it on a Mac with Apple silicon, with `gh` logged in and Rust 1.100.0 installed through `rustup`. The Mac file is built there. GitHub's machines build the two Linux files. No workflow at GitHub can release.
 
-1. Merge everything and wait until the run of [Linux tests](../.github/workflows/linux.yml) on `main` is green. Its job `pack` runs `scripts/release.py pack` on an x64 and on an arm64 machine. That builds a static program, packs it, unpacks it again, and runs every scenario with it in the real cage. Only then does the run keep the file, as an artifact named after the target and the commit. A run of a pull request keeps none.
+1. Merge everything and wait until the run of [Linux tests](../.github/workflows/linux.yml) on `main` is green. Its job `pack` runs `scripts/release.py pack` on an x64 and on an arm64 machine. That builds a static program, packs it, unpacks it again, and runs every scenario with it in the real cage. Then it runs the tests of the code that hides secrets with a static build. Only then does the run keep the file, as an artifact named after the target and the commit. A run of a pull request keeps none.
 2. `python3 scripts/release.py draft <version>` makes a fresh clone of `main` from GitHub and stops at the first thing that is wrong:
    - **The source.** It runs `scripts/release_check.py`: the version fields of `Cargo.toml` and of the plugin and marketplace manifests must equal the version, `docs/RELEASE-<version>.md` must not be empty, and `origin` must not have the tag yet.
    - **The Linux files.** They come from the run for exactly this commit, started by a push to `main` of this repository. If that run is missing, still going or not green, `draft` says so and stops. It compares each download with GitHub's checksum and each file with the checksum from the run. The program must be static, for the right processor and of this version, and it must not hold the home folder of the build machine. All this is reading. Nothing from GitHub runs on the Mac.
@@ -702,12 +702,16 @@ The skills and the factory have one version and one release, `v<version>`. A mai
 
 If `draft` stops, nothing is public. If the upload itself broke, an incomplete draft can be on GitHub. `draft` refuses a version that already has a draft or a release, so delete the old draft on GitHub first. GitHub deletes the Linux files of a run after 90 days. Then start that run again. The Mac program comes from the maintainer's Mac, so nobody else can prove how it was built. A build at GitHub with attestations is planned for the time when others install hStack.
 
-**The Linux program is static.** It holds the C library musl and needs none of the system, so one file runs on every distribution. The cage still needs `bubblewrap`. Two things differ from a build with glibc:
+**The Linux program is static.** It holds the C library musl and needs none of the system, so one file runs on every distribution. The cage still needs `bubblewrap`. Three things differ from a build with glibc:
 
 - **Users.** Without `HOME` or `USER`, hStack asks for the user's entry. musl reads `/etc/passwd` and asks `nscd`, and nothing else. A user from a directory service such as LDAP has to set both variables, as every login does.
 - **Names of computers.** musl reads `/etc/hosts` and asks the DNS servers in `/etc/resolv.conf`. It does not read `/etc/nsswitch.conf`, so it finds no `.local` name through Avahi.
 
-No difference in speed was measurable. On 2026-12-29 on Ubuntu 24.04 arm64 in a virtual machine that others used too, with 20 samples each: `hstack status` took 2.2 ms with both, and the scenario `bug_fix_red_base` 299 ms with musl and 291 ms with glibc.
+- **Words of the system.** musl words a few errors in its own way, such as "Symbolic link loop" for "Too many levels of symbolic links".
+
+For arm64, `release.py` also switches on the compiler for patterns (JIT) inside PCRE2, which `pcre2-sys` leaves out there. Without it, the code that hides secrets gave up on long texts. So `pack` runs the tests of that code with the static build too.
+
+Speed, measured on 2026-12-29 on Ubuntu 24.04 arm64 in a virtual machine that others used too, as medians of 20 samples each: `hstack status` took 1.4 ms with musl and with glibc. The scenario `bug_fix_red_base` took 184 ms with musl and 190 ms with glibc, less than the spread. The tests in `text_speed.rs`, which only hide secrets in long texts, took 1.73 s with musl and 1.45 s with glibc.
 
 Up to 0.11.1, a workflow at GitHub built and published the release. GitHub often had no free Mac for it. On 2026-12-28, the workflow before that one released `v0.10.0`, for the skills alone. The Python program had its last release, `factory-v0.3.1`, on 2026-12-25.
 
