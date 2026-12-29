@@ -43,7 +43,7 @@ impl Rig {
                 log.lock().unwrap().push(address);
                 match address.to_string().as_str() {
                     // Nothing listens on port 1.
-                    "203.0.113.99" => SocketAddr::new(there.ip(), 1),
+                    "203.0.113.99" | "2001:db8::99" => SocketAddr::new(there.ip(), 1),
                     _ => there,
                 }
             }),
@@ -352,6 +352,25 @@ fn the_door_connects_only_to_an_address_that_it_checked() {
 }
 
 #[test]
+fn a_name_with_many_addresses_costs_only_a_few_tries_in_each_family() {
+    let rig = Rig::with(echo_at_the_end, LIMITS, |host| {
+        let (mut found, last) = match host {
+            "many.test" => (vec!["203.0.113.99"; 40], None),
+            // A computer that has no way to the other ones by IPv6 still finds the one by IPv4.
+            _ => (vec!["2001:db8::99"; 40], Some(FAR)),
+        };
+        found.extend(last);
+        Ok(addresses(&found))
+    });
+    assert_eq!(rig.ask_for("many.test:443"), 502);
+    let tries = rig.reached().len();
+    assert!((2..=5).contains(&tries), "{tries}");
+    assert_eq!(rig.ask_for("ipv6-first.test:443"), 200);
+    assert_eq!(rig.reached().len(), tries * 2 + 1);
+    assert_eq!(rig.reached().last().unwrap(), FAR);
+}
+
+#[test]
 fn a_request_may_come_in_pieces_and_with_more_behind_it() {
     let rig = Rig::new(echo_at_the_end);
     let mut client = rig.connect();
@@ -532,16 +551,21 @@ fn a_computer_that_does_not_answer_is_given_up() {
     let _queue: Vec<_> = (0..8)
         .map(|_| TcpStream::connect_timeout(&there, QUICK / 10))
         .collect();
+    let tried = Arc::new(AtomicUsize::new(0));
     let open = |opening| {
         let folder = tempfile::tempdir().unwrap();
+        let tried = Arc::clone(&tried);
         let world = World {
             look_up: Box::new(|host| {
                 if host == "slow.test" {
                     thread::sleep(QUICK * 3);
                 }
-                Ok(addresses(&[FAR]))
+                Ok(addresses(&[FAR; 3]))
             }),
-            route: Box::new(move |_| there),
+            route: Box::new(move |_| {
+                tried.fetch_add(1, Ordering::Relaxed);
+                there
+            }),
         };
         let limits = Limits { opening, ..LIMITS };
         let door = Door::open_to(folder.path(), world, limits).unwrap();
@@ -557,6 +581,8 @@ fn a_computer_that_does_not_answer_is_given_up() {
             .unwrap();
         assert_eq!(status(&mut client), 502, "{host}");
         assert!((QUICK..QUICK * 2).contains(&started.elapsed()), "{host}");
+        // Once the time is up, no other address gets its turn.
+        assert_eq!(tried.load(Ordering::Relaxed), 1, "{host}");
     }
     let log = fs::read_to_string(folder.path().join("door.log")).unwrap();
     assert!(
@@ -577,6 +603,7 @@ fn a_computer_that_does_not_answer_is_given_up() {
     let started = Instant::now();
     drop(door);
     assert!(started.elapsed() < Duration::from_secs(1));
+    assert_eq!(tried.load(Ordering::Relaxed), 2);
 }
 
 #[test]

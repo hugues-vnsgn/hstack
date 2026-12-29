@@ -63,6 +63,10 @@ const LIMITS: Limits = Limits {
 
 /// How long one address may take to answer before the next one gets its turn.
 const ANSWER: Duration = Duration::from_secs(10);
+/// How many addresses of each family one request may try. Three that stay silent use up the 30 seconds
+/// for opening. A name server that a worker chose could list thousands, and each would get a packet.
+/// The families count apart, so that a computer without a way out by IPv6 comes to the IPv4 ones.
+const TRIES: usize = 3;
 /// The bytes of a request.
 const LONGEST_REQUEST: usize = 16 << 10;
 /// The bytes that one direction of a connection holds.
@@ -340,6 +344,8 @@ enum Refusal {
     NoAnswer(&'static str),
 }
 
+const CLOSED: &str = "the door closed";
+
 impl Refusal {
     fn because(reason: &str) -> Self {
         Self::Forbidden(reason.to_owned())
@@ -436,7 +442,19 @@ impl Outside {
         }
         let deadline = Instant::now() + self.limits.opening;
         let mut last = Refusal::NoAnswer("no address found");
+        let mut left = [TRIES; 2];
         for address in self.find(host, deadline, place)? {
+            let left = &mut left[usize::from(address.is_ipv6())];
+            if *left == 0 {
+                continue;
+            }
+            *left -= 1;
+            if Instant::now() >= deadline {
+                break;
+            }
+            if self.closing.pause(Duration::ZERO).is_err() {
+                return Err(Refusal::NoAnswer(CLOSED));
+            }
             if let Some(reason) = forbidden(address) {
                 last = Refusal::Forbidden(reason);
                 continue;
@@ -469,7 +487,7 @@ impl Outside {
                 }
                 Err(RecvTimeoutError::Timeout) => {
                     if self.closing.pause(Duration::ZERO).is_err() {
-                        return Err(Refusal::NoAnswer("the door closed"));
+                        return Err(Refusal::NoAnswer(CLOSED));
                     }
                 }
             }
