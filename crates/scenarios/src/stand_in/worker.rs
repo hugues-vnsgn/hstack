@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result, bail};
+use factory_scenarios::claude_login::{self, Reader};
 use serde_json::{Map, Value, json};
 
 use crate::hold::hold;
@@ -152,16 +153,22 @@ fn work(step: &Value) -> Result<()> {
 }
 
 pub fn claude(args: &[String]) -> Result<u8> {
-    let login = env_path("HOME")?.join(".claude.json");
-    let mut state = read_json(&login)?;
+    let home = env_path("HOME")?;
+    let is_worker = args.iter().any(|arg| arg == "--output-format");
+    let reader = if is_worker {
+        Reader::Worker
+    } else {
+        Reader::User
+    };
+    let mut state = claude_login::read(&home, reader)?;
     if args.first().is_some_and(|arg| arg == "--version") {
         println!("2.1.400 (Claude Code)");
         return exit_code(&state["version"]);
     }
     let mut stdin = String::new();
     std::io::stdin().read_to_string(&mut stdin)?;
-    if !args.iter().any(|arg| arg == "--output-format") {
-        return renew(args, &stdin, &login, &mut state);
+    if !is_worker {
+        return renew(args, &stdin, &home, &mut state);
     }
     record(args, &stdin)?;
     let name = attempt()?;
@@ -258,19 +265,19 @@ fn verdict(step: &Value) -> Value {
 }
 
 /// The one `claude` that runs outside the cage. Only it can save a new login.
-fn renew(args: &[String], stdin: &str, login: &Path, state: &mut Value) -> Result<u8> {
-    let log = env_path("HOME")?.join("renewals.jsonl");
+fn renew(args: &[String], stdin: &str, home: &Path, state: &mut Value) -> Result<u8> {
+    let log = home.join("renewals.jsonl");
     let mut log = fs::OpenOptions::new().append(true).create(true).open(log)?;
     writeln!(log, "{}", call(args, stdin)?)?;
     if state["renewal"] == "waits" {
-        hold(&env_path("HOME")?, None)?;
+        hold(home, None)?;
     }
     if state["renewal"] == "fails" {
         println!("Not logged in. Please run /login");
         return Ok(1);
     }
     state["login"] = json!("ok");
-    fs::write(login, serde_json::to_vec(state)?)?;
+    claude_login::write(home, state)?;
     println!("ok");
     Ok(0)
 }

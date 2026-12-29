@@ -4,6 +4,7 @@
 //! what it leaves on the disk and what becomes of the login.
 
 mod answers;
+mod claude_login;
 mod design;
 mod login;
 mod requests;
@@ -22,6 +23,7 @@ use sha2::{Digest, Sha256};
 use tempfile::{TempDir, tempdir};
 
 use super::*;
+use crate::os::cage::CLAUDE_LOGIN;
 use crate::os::testing::{Recorded, has_cage, make_link, with_names};
 use crate::text::json;
 
@@ -88,6 +90,7 @@ struct Task {
     cwd: PathBuf,
     toolchain: PathBuf,
     home: PathBuf,
+    claude_login: LoginStore,
     attempt: PathBuf,
 }
 
@@ -180,6 +183,7 @@ impl Rig {
         WorkerTools {
             toolchain: self.at("toolchain"),
             user_home: self.at("home"),
+            claude_login: CLAUDE_LOGIN,
         }
     }
 
@@ -202,6 +206,7 @@ impl Rig {
             cwd: self.at("clone"),
             toolchain: self.at("toolchain"),
             home: self.at("home"),
+            claude_login: CLAUDE_LOGIN,
             attempt: self.at("attempt"),
         }
     }
@@ -229,6 +234,7 @@ impl Task {
         let tools = WorkerTools {
             toolchain: self.toolchain.clone(),
             user_home: self.home.clone(),
+            claude_login: self.claude_login,
         };
         let timeout = Duration::from_secs(self.timeout_s);
         let request = BuilderRequest {

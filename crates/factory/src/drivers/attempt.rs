@@ -75,23 +75,14 @@ impl<'a> Attempt<'a> {
     }
 
     /// Finds the tool and writes the rules of its cage to the folder.
-    pub(super) fn confine(&self, sight: Sight<'_>) -> Result<CagedTool, DriverError> {
+    pub(super) fn confine(&self, login: Login, sight: Sight<'_>) -> Result<CagedTool, DriverError> {
         let program = find_tool(self.driver, &self.env)?;
-        let home = self.path_in_env("HOME");
         let cage = WorkerCage {
             workspace: sight.cwd.to_owned(),
             workspace_access: sight.cwd_access,
             tmp: self.path_in_env("TMPDIR"),
-            login: match self.driver {
-                DriverName::Claude => Login::UserHome {
-                    read: vec![home.join(".claude.json")],
-                    locks: [".oauth_refresh.lock", ".storage-write.lock"]
-                        .map(|name| home.join(".claude").join(name))
-                        .to_vec(),
-                },
-                DriverName::Agy => Login::OwnHome,
-            },
-            home,
+            home: self.path_in_env("HOME"),
+            login,
             programs: vec![program.clone()],
             read_files: sight.read_files,
             read_dirs: sight.read_dirs.to_vec(),
@@ -100,7 +91,7 @@ impl<'a> Attempt<'a> {
         Ok(CagedTool { program, cage })
     }
 
-    fn path_in_env(&self, name: &str) -> PathBuf {
+    pub(super) fn path_in_env(&self, name: &str) -> PathBuf {
         self.env.get(name).map(PathBuf::from).unwrap_or_default()
     }
 

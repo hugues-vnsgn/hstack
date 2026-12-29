@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::os::Unsupported;
-use crate::os::cage::{Cage, CageError, Probe};
+use crate::os::cage::{Cage, CageError, LoginStore, Probe};
 use crate::os::fs::FsError;
 use crate::os::process::{Command, SystemTools};
 use crate::os::stop::StopSignal;
@@ -155,6 +155,8 @@ pub(super) trait Cages {
     /// Characters of a path that could change the meaning of the rules.
     const UNSAFE_IN_PATHS: &'static [char] = &['\0'];
     const IS_SUPPORTED: bool = false;
+    /// See [`crate::os::cage::CLAUDE_LOGIN`].
+    const CLAUDE_LOGIN: LoginStore = LoginStore::File;
 
     /// Turns the rules into what this system enforces, and writes its form of them to
     /// `rules_file` plus its own extension.

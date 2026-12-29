@@ -65,8 +65,13 @@ pub fn main() {
     note("looked", looked.as_bytes());
 
     if let Ok(login) = fs::read(at("new-login")) {
-        let place = home.join(".gemini/antigravity-cli/antigravity-oauth-token");
-        fs::write(place, login).expect("the home is open");
+        let own = env::args().next().expect("a tool has a name");
+        let place = if own.ends_with("claude") {
+            ".claude/.credentials.json"
+        } else {
+            ".gemini/antigravity-cli/antigravity-oauth-token"
+        };
+        fs::write(home.join(place), login).expect("the home is open");
     }
     if at("lingers").exists() {
         let own = env::current_exe().expect("this program has a path");

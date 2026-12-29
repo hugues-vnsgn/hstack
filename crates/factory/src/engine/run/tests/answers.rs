@@ -18,6 +18,7 @@ use crate::engine::run::tests::rig::{APP, BAD, File, GOOD, HALF, Item, Repo, Rig
 use crate::engine::run::tests::workers::a_design;
 use crate::engine::run_work_item;
 use crate::git::testing::write;
+use crate::os::cage::CLAUDE_LOGIN;
 use crate::os::testing::make_link;
 use crate::types::{
     AttemptRole, BuilderResult, DesignResult, DriverName, RunRecord, RunState, Vendor,
@@ -130,6 +131,7 @@ fn run(rig: &Rig, built_by: DriverName, builds: &[Said], reviews: &[Said]) -> Ru
     let tools = WorkerTools {
         toolchain: rig.toolchain(),
         user_home,
+        claude_login: CLAUDE_LOGIN,
     };
     let builder = make_builder_driver(built_by, Vendor::Anthropic, tools.clone()).unwrap();
     let verifier = make_verifier_driver(DriverName::Agy, Vendor::Google, tools).unwrap();

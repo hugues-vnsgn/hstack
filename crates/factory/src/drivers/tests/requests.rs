@@ -4,7 +4,7 @@ use std::thread;
 
 use super::*;
 use crate::drivers::attempt::{Attempt, Sight};
-use crate::os::cage::Access;
+use crate::os::cage::{Access, Login};
 use crate::os::testing::another_hstack;
 use crate::os::user;
 
@@ -142,7 +142,9 @@ fn a_tool_that_is_missing_is_a_reason() {
             read_files: Vec::new(),
             read_dirs: &[],
         };
-        let tried = attempt.or_reason(attempt.confine(sight)).unwrap();
+        let tried = attempt
+            .or_reason(attempt.confine(Login::OwnHome, sight))
+            .unwrap();
         reasons.push(tried.err().unwrap());
     }
     let recorded = Recorded::of("drivers/missing_tools");
