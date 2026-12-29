@@ -18,6 +18,7 @@ def record(root: Path, name: str, args: list[str], stdin: str) -> None:
             key: os.environ.get(key)
             for key in ("HINDSIGHT_DISABLE_HOOKS", "HSTACK_WORKER", "RIG_MARK")
         },
+        "env_names": sorted(os.environ),
     }
     with (root / "calls.jsonl").open("a", encoding="utf-8") as log:
         log.write(json.dumps(entry) + "\n")

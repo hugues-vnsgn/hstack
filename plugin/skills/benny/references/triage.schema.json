@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "summary", "category", "clearly_broken", "finding", "missing_fact", "route", "evidence"],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["done", "blocked"],
+      "description": "done when you have a category, blocked when you could not read the project"
+    },
+    "summary": {
+      "type": "string",
+      "description": "What you checked, with hypotheses labeled as hypotheses. The reporter never sees it."
+    },
+    "category": {
+      "type": "string",
+      "enum": ["bug", "performance", "feature", "question"]
+    },
+    "clearly_broken": {
+      "type": "boolean",
+      "description": "true only when the source confirms that intended behavior is violated"
+    },
+    "finding": {
+      "type": "string",
+      "description": "One or two sentences for the reporter, about the software only"
+    },
+    "missing_fact": {
+      "type": "string",
+      "description": "One question for the reporter, or empty"
+    },
+    "route": {
+      "type": "string",
+      "description": "The name of one listed route, or empty"
+    },
+    "evidence": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Facts from the project, each as file:line and what it shows"
+    }
+  }
+}
