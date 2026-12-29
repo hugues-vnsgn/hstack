@@ -586,6 +586,25 @@ fn as_sandbox_allow(value: &toml::Value, where_: &str) -> Result<SandboxAllow, S
     as_choice(value, &allowed, where_)
 }
 
+fn parse_skills(data: &toml::Table) -> Result<Option<Vec<Language>>, String> {
+    let Some(value) = data.get("skills") else {
+        return Ok(None);
+    };
+    let allowed: Vec<&str> = Language::ALL
+        .iter()
+        .map(|language| language.as_str())
+        .collect();
+    let skills = as_list(value, "skills", |item, where_| {
+        as_choice(item, &allowed, where_)
+    })?;
+    for (index, skill) in skills.iter().enumerate() {
+        if skills[..index].contains(skill) {
+            return Err("skills must not repeat a language".to_string());
+        }
+    }
+    Ok(Some(skills))
+}
+
 fn parse_trusted_authors(data: &toml::Table) -> Result<TrustedAuthors, String> {
     if !data.contains_key("intake") {
         return Ok(TrustedAuthors::ForgeAccount);
