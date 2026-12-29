@@ -134,6 +134,17 @@ fn a_worker_sees_what_it_needs_and_changes_only_its_own_folders() {
 }
 
 #[test]
+fn a_worker_whose_file_does_not_exist_gets_no_view() {
+    let mut cage = worker();
+    cage.read_files = vec!["/home/u/form.json".into()];
+    let refused = refusal(Cage::Worker(cage), &Made::ubuntu(&["/opt/claude"], &[]));
+    assert_eq!(
+        refused,
+        "/home/u/form.json does not exist, but the worker has to read it"
+    );
+}
+
+#[test]
 fn a_program_is_shown_under_the_path_that_is_started_with_every_link_on_the_way() {
     let mut cage = worker();
     cage.programs = vec!["/home/u/bin/claude".into()];

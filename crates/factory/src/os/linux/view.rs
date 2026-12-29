@@ -161,7 +161,16 @@ impl<C: Computer> Sights<'_, C> {
         }
         let home = self.real(&cage.home)?;
         let read_dirs = self.all_if_there(&cage.read_dirs)?;
-        self.all_if_there(cage.read_files.iter().chain(&cage.programs))?;
+        for file in &cage.read_files {
+            if !self.computer.exists(file) {
+                let file = file.display();
+                return Err(CageError::System(format!(
+                    "{file} does not exist, but the worker has to read it"
+                )));
+            }
+            self.show(file, Sight::ReadOnly)?;
+        }
+        self.all_if_there(&cage.programs)?;
         match &cage.login {
             Login::OwnHome => self.show(&cage.home, Sight::ReadWrite)?,
             Login::UserHome { .. } => {

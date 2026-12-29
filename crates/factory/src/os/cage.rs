@@ -45,7 +45,8 @@ pub struct WorkerCage {
     /// the worker from starting a file that it can read or made itself. That one is in the same
     /// cage.
     pub programs: Vec<PathBuf>,
-    /// Files elsewhere that it may read.
+    /// Files elsewhere that it may read. They must exist before [`Cage::ready`], because on Linux it
+    /// refuses one that does not.
     pub read_files: Vec<PathBuf>,
     /// Folders elsewhere that it may read, with everything in them.
     pub read_dirs: Vec<PathBuf>,
