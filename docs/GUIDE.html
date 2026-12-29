@@ -686,7 +686,7 @@ playbook: bug-fix
 `greet(&quot;Ada &quot;)` returns `Hello, Ada !`. It must return `Hello, Ada!`.
 Spaces before and after the name are left out. Spaces inside the name stay.
 </code></pre>
-<p>The bug must be real. If the new test passes on today's code, the test step is refused and the run ends without a fix.</p>
+<p>The bug must be real. If the new test passes on today's code, hStack asks another builder for a better test. When the fix rounds are used up, the run stops without a fix.</p>
 <p>A short refactoring spec:</p>
 <pre><code class="language-markdown">---
 id: wi-003-main-function
@@ -2021,7 +2021,7 @@ hstack resume &lt;run_id&gt;
 <li><strong>The base branch can change in the seconds before a merge.</strong> <code>hstack merge</code> checks the base branch before the checks and again after the merge, but <code>gh pr merge</code> cannot name the branch. If somebody changes it between those checks, the commit can land in the other branch and the run ends <code>BLOCKED_PR_DRIFTED</code> instead of <code>MERGED</code>.</li>
 <li><strong>A real merge queue and a pull request from a real fork are unobserved live.</strong> Tests with stand-ins cover both. If GitHub accepts a merge and still shows the pull request open after about 5 seconds, <code>hstack merge</code> exits with 1 and says <code>has not merged it yet</code>; the run stays <code>PR_OPENED</code>, and <code>hstack resume &lt;run_id&gt;</code> records <code>MERGED</code> later.</li>
 <li><strong>A changed <code>origin</code> stops a merge.</strong> <code>hstack merge</code> and <code>hstack resume</code> refuse until <code>origin</code> names the repository of the pull request. After a rename on GitHub, set <code>origin</code> to the new name and run the command again.</li>
-<li><strong>Not seen live with 0.12.0:</strong> a refused design, a test step that was refused, a stop at a real usage limit in a new step, a large project, and any language other than Rust and JavaScript. Stand-in tests cover most of these. Among the older gaps are <code>hstack override-verifier</code> and a repo with Gradle; <a href="https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/docs/FACTORY.md#known-limits">Known limits</a> has the full list.</li>
+<li><strong>Not seen live with 0.12.0:</strong> a refused design, a test step that was refused, a large project, and any language other than Rust and JavaScript. Stand-in tests cover most of these. Among the older gaps are a stop at a real usage limit in any step, <code>hstack override-verifier</code> and a repo with Gradle; <a href="https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/docs/FACTORY.md#known-limits">Known limits</a> has the full list.</li>
 <li><strong>A red check of any kind counts as proof of a bug,</strong> also a red lint. Only the review sees whether the test failed for the right reason.</li>
 </ul>
 <h2 id="next">Where to look next</h2>
