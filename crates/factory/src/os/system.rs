@@ -166,6 +166,9 @@ pub(super) trait Cages {
         Err(CageError::Unsupported(NO_CAGE))
     }
 
+    /// See [`crate::os::cage::clear_leftover`].
+    fn clear_leftover(_folder: &Path) {}
+
     /// See [`crate::os::cage::check`].
     fn check() -> DoctorCheck {
         DoctorCheck {

@@ -31,7 +31,7 @@ pub use agy::{AgyDriver, AgyQuota, agy_model_id, check_agy_quota, read_quota};
 pub use claude::{ClaudeDriver, renew_claude_login};
 pub use design::read_design;
 
-use crate::os::cage::{CageError, LoginStore};
+use crate::os::cage::{self, CageError, LoginStore};
 use crate::os::fs::{FsError, resolve};
 use crate::os::process::{
     Env, Leftover, NameCheck, PathEntryError, ProcessError, SystemTools, search_path, stop_leftover,
@@ -239,11 +239,12 @@ pub fn worker_env(tmp: &Path, first: &[&Path], user_home: &Path) -> Result<Env, 
 }
 
 /// Stops the worker that a killed hStack left running in this attempt, and deletes the copy of its
-/// login.
+/// login and what its cage left.
 pub fn stop_leftover_worker(artifact_dir: &Path, driver: DriverName) -> Leftover {
     let record = artifact_dir.join(attempt::child_record(driver));
     let leftover = stop_leftover(&record, NameCheck::MustMatch);
     home::remove_home(&artifact_dir.join(home::HOME));
+    cage::clear_leftover(artifact_dir);
     leftover
 }
 

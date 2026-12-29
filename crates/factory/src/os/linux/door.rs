@@ -14,13 +14,13 @@
 #[path = "door/tests.rs"]
 mod tests;
 
-use std::fs::{self, File, OpenOptions, Permissions};
+use std::fs::{File, OpenOptions};
 use std::io::{self, PipeReader, PipeWriter, Write};
 use std::net::{
     IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs, UdpSocket,
 };
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -33,6 +33,7 @@ use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::{Errno, ioctl_fionbio, read, write};
 use rustix::net::{AddressFamily, Shutdown, SocketFlags, SocketType, shutdown, socket_with};
 
+use crate::os::fs::{create_private_folder, remove_folder};
 use crate::types::Timestamp;
 
 const HTTPS: u16 = 443;
@@ -76,6 +77,11 @@ const PAUSE: Duration = Duration::from_millis(20);
 /// Enough for the look-up of a name, which is the deepest that a thread goes.
 const STACK: usize = 512 << 10;
 
+/// The folder of the socket, in the folder of the attempt. Nobody but the user of hStack can open it,
+/// so no other user of this computer reaches the socket at any moment.
+pub(super) const FOLDER: &str = "door";
+const SOCKET: &str = "door.sock";
+
 /// The outer end. Dropping it closes the door and ends every connection.
 pub(super) struct Door {
     socket: PathBuf,
@@ -85,8 +91,8 @@ pub(super) struct Door {
 }
 
 impl Door {
-    /// Makes the socket in `folder` and answers on it. `door.log` there gets a line for each
-    /// request.
+    /// Makes the socket in a folder of its own in `folder` and answers on it. `door.log` in `folder`
+    /// gets a line for each request.
     pub(super) fn open(folder: &Path) -> io::Result<Self> {
         Self::open_to(folder, World::real(), LIMITS)
     }
@@ -97,8 +103,12 @@ impl Door {
 
     fn open_to(folder: &Path, world: World, limits: Limits) -> io::Result<Self> {
         let log = Log::open(&folder.join("door.log"), limits.log)?;
-        let socket = folder.join("door.sock");
-        let listener = listen(folder, &socket)?;
+        let folder = folder.join(FOLDER);
+        // A killed hStack can leave one.
+        remove_folder(&folder);
+        create_private_folder(&folder).map_err(|error| error.source)?;
+        let socket = folder.join(SOCKET);
+        let listener = listen(&folder, &socket)?;
         let (closing, open) = io::pipe()?;
         let outside = Outside {
             world: Arc::new(world),
@@ -129,7 +139,9 @@ impl Drop for Door {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
-        let _ = fs::remove_file(&self.socket);
+        if let Some(folder) = self.socket.parent() {
+            remove_folder(folder);
+        }
     }
 }
 
@@ -178,21 +190,15 @@ fn thread() -> thread::Builder {
 }
 
 fn listen(folder: &Path, socket: &Path) -> io::Result<UnixListener> {
-    // A killed hStack can leave one.
-    match fs::remove_file(socket) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-        _ => {}
-    }
     let listener = match UnixListener::bind(socket) {
         // The path is longer than 107 bytes. Linux has a short name for each open folder.
         Err(error) if error.kind() == io::ErrorKind::InvalidInput => {
             let folder = File::open(folder)?;
-            let short = format!("/proc/self/fd/{}/door.sock", folder.as_raw_fd());
+            let short = format!("/proc/self/fd/{}/{SOCKET}", folder.as_raw_fd());
             UnixListener::bind(short)
         }
         bound => bound,
     }?;
-    fs::set_permissions(socket, Permissions::from_mode(0o600))?;
     listener.set_nonblocking(true)?;
     Ok(listener)
 }
@@ -659,7 +665,12 @@ const LINE: usize = 160;
 
 impl Log {
     fn open(path: &Path, limit: usize) -> io::Result<Self> {
-        let file = OpenOptions::new().append(true).create(true).open(path)?;
+        let file = OpenOptions::new()
+            .append(true)
+            .create(true)
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW)
+            .open(path)?;
         let written = usize::try_from(file.metadata()?.len()).unwrap_or(usize::MAX);
         let left = Some(limit.saturating_sub(written));
         Ok(Self(Mutex::new(Paper { file, left })))

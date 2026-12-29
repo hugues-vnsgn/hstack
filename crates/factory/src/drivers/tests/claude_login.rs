@@ -247,4 +247,9 @@ fn the_copy_for_claude_goes_away_however_the_attempt_ends() {
     let leftover = stop_leftover_worker(&rig.at("attempt"), DriverName::Claude);
     assert!(!matches!(leftover, Leftover::StillRuns(_)), "{leftover:?}");
     is_gone("hStack was killed");
+    // The way out of its cage, where a cage has one. `door.log` stays as evidence.
+    let names = fs::read_dir(rig.at("attempt")).unwrap();
+    let names = names.map(|entry| entry.unwrap().file_name().into_string().unwrap());
+    let doors: Vec<String> = names.filter(|name| name.starts_with("door")).collect();
+    assert!(doors.iter().all(|name| name == "door.log"), "{doors:?}");
 }

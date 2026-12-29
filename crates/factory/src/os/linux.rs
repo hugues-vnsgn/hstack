@@ -30,7 +30,7 @@ use inside::{Files, Word};
 use view::{DOOR, OWN_PROGRAM, ThisComputer, View, view};
 
 use crate::os::cage::{Cage, CageError};
-use crate::os::fs::{FsError, resolve, write_atomic};
+use crate::os::fs::{FsError, remove_folder, resolve, write_atomic};
 use crate::os::process::Command;
 use crate::os::system::{Cages, Child, Confinement};
 use crate::os::unix::{self, Session};
@@ -67,6 +67,11 @@ impl Cages for Bubblewrap {
         let rules = rules.expect("a checked path is text") + "\n";
         write_atomic(&rules_file.with_extension("bwrap"), rules.as_bytes())?;
         Ok(Box::new(Ready { view, door }))
+    }
+
+    /// The outer end of a door that hStack did not close.
+    fn clear_leftover(folder: &Path) {
+        remove_folder(&folder.join(door::FOLDER));
     }
 
     fn check() -> DoctorCheck {

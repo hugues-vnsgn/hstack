@@ -1,4 +1,6 @@
+use std::fs::{self, Permissions};
 use std::io::Read;
+use std::os::unix::fs::PermissionsExt;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rustix::process::{Resource, getrlimit, setrlimit};
@@ -717,11 +719,37 @@ fn a_log_that_takes_no_line_shuts_the_door_too() {
 #[test]
 fn a_killed_door_leaves_nothing_in_the_way() {
     let folder = tempfile::tempdir().unwrap();
-    drop(UnixListener::bind(folder.path().join("door.sock")).unwrap());
+    // As a killed hStack does it, this says no word to its door.
+    let killed = std::mem::ManuallyDrop::new(Door::open(folder.path()).unwrap());
     let door = Door::open(folder.path()).unwrap();
-    let mode = fs::metadata(door.socket()).unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o600);
+    assert_eq!(door.socket(), killed.socket());
     UnixStream::connect(door.socket()).unwrap();
+}
+
+#[test]
+fn nobody_else_reaches_the_socket_or_reads_the_log() {
+    let folder = tempfile::tempdir().unwrap();
+    let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    fs::set_permissions(folder.path(), Permissions::from_mode(0o755)).unwrap();
+    let door = Door::open(folder.path()).unwrap();
+    let own = door.socket().parent().unwrap().to_owned();
+    assert_eq!(own.parent(), Some(folder.path()));
+    assert_eq!(mode(&own), 0o700);
+    assert_eq!(mode(&folder.path().join("door.log")), 0o600);
+    drop(door);
+    assert!(!own.exists());
+}
+
+#[test]
+fn the_log_is_never_opened_through_a_link() {
+    let folder = tempfile::tempdir().unwrap();
+    let (elsewhere, log) = (folder.path().join("a"), folder.path().join("door.log"));
+    std::os::unix::fs::symlink(&elsewhere, &log).unwrap();
+    assert!(Door::open(folder.path()).is_err());
+    assert!(!elsewhere.exists());
+    fs::write(&elsewhere, "text").unwrap();
+    assert!(Door::open(folder.path()).is_err());
+    assert_eq!(fs::read(&elsewhere).unwrap(), b"text");
 }
 
 #[cfg(target_os = "linux")]
@@ -731,10 +759,10 @@ fn the_door_opens_in_a_folder_with_a_long_name() {
     let long = folder.path().join("a".repeat(120));
     fs::create_dir(&long).unwrap();
     let door = Door::open(&long).unwrap();
-    assert_eq!(door.socket(), long.join("door.sock"));
+    let below = door.socket().strip_prefix(&long).unwrap();
     let short = folder.path().join("s");
     std::os::unix::fs::symlink(&long, &short).unwrap();
-    UnixStream::connect(short.join("door.sock")).unwrap();
+    UnixStream::connect(short.join(below)).unwrap();
 }
 
 /// How many threads of a door and how many open files this program has.
