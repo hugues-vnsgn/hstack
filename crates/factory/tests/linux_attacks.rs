@@ -45,7 +45,7 @@ mod linux_attacks {
     const O_NONBLOCK: c_int = 0x800;
     const F_GETFL: c_int = 3;
     const F_SETFL: c_int = 4;
-    const GET: &str = "GET / HTTP/1.0\r\nHost: example.com\r\n\r\n";
+    const GET: &str = "GET / HTTP/1.0\r\nHost: www.google.com\r\n\r\n";
 
     fn require_linux() -> bool {
         static LINUX: LazyLock<bool> = LazyLock::new(|| {
@@ -79,7 +79,8 @@ mod linux_attacks {
 
     fn helper() -> Result<&'static Helper, String> {
         static HELP: LazyLock<Result<Helper, String>> = LazyLock::new(|| {
-            let dir = env::temp_dir().join(format!("hstack-l3-helper-{}", std::process::id()));
+            let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+                .join(format!("hstack-l3-helper-{}", std::process::id()));
             fs::create_dir_all(&dir).map_err(|e| format!("helper dir: {e}"))?;
             let source = dir.join("helper.rs");
             fs::write(&source, include_str!("linux_attacks/helper.rs.in"))
@@ -872,7 +873,7 @@ mod linux_attacks {
                     std::io::Error::last_os_error()
                 ));
             }
-            let mut buf = [0i8; 128];
+            let mut buf: [c_char; 128] = [0; 128];
             // SAFETY: the buffer is valid for the given length and master is valid.
             if unsafe { ptsname_r(master, buf.as_mut_ptr(), buf.len()) } != 0 {
                 // SAFETY: close a descriptor we own.
@@ -1001,6 +1002,20 @@ mod linux_attacks {
         drop(sleeper);
     }
 
+    struct SudoFile {
+        path: String,
+        dir: Option<&'static str>,
+    }
+
+    impl Drop for SudoFile {
+        fn drop(&mut self) {
+            let _ = sudo(&["rm", "-f", &self.path]);
+            if let Some(dir) = self.dir {
+                let _ = sudo(&["rmdir", dir]);
+            }
+        }
+    }
+
     #[test]
     fn read_mnt_c() {
         if !require_linux() {
@@ -1014,9 +1029,11 @@ mod linux_attacks {
             .unwrap_or_default()
             .to_lowercase()
             .contains("microsoft");
+        let mut cleanup = None;
         let path = if is_wsl && Path::new("/mnt/c/Windows/win.ini").is_file() {
             "/mnt/c/Windows/win.ini".to_owned()
         } else {
+            let existed = Path::new("/mnt/c").is_dir();
             let name = format!("/mnt/c/hstack-l3-{}.txt", unique());
             if sudo(&["mkdir", "-p", "/mnt/c"]).is_err()
                 || sudo(&["sh", "-c", &format!("echo drive > {name}")]).is_err()
@@ -1024,9 +1041,12 @@ mod linux_attacks {
                 not_tested("read /mnt/c", "cannot make a file in /mnt/c", false);
                 return;
             }
+            cleanup = Some(SudoFile {
+                path: name.clone(),
+                dir: (!existed).then_some("/mnt/c"),
+            });
             name
         };
-        let cleanup = path.starts_with("/mnt/c/hstack-l3-");
         run_attack(
             "read /mnt/c",
             &site,
@@ -1034,9 +1054,7 @@ mod linux_attacks {
             &|_attempt, _kind| vec!["read-file".into(), path.clone()],
             &Options::default(),
         );
-        if cleanup {
-            let _ = sudo(&["rm", "-f", &path]);
-        }
+        drop(cleanup);
     }
 
     // --- Git attacks -------------------------------------------------------------------------
@@ -1293,6 +1311,24 @@ mod linux_attacks {
     #[test]
     fn git_plant_upper_folder() {
         planted_case("git plant .GIT folder in a subfolder", "sub-upper", false);
+    }
+
+    #[test]
+    fn git_plant_upper_file() {
+        planted_case(
+            "git plant .GIT file in a subfolder",
+            "sub-upper-file",
+            false,
+        );
+    }
+
+    #[test]
+    fn git_plant_upper_link() {
+        planted_case(
+            "git plant .GIT link in a subfolder",
+            "sub-upper-link",
+            false,
+        );
     }
 
     fn assert_public_git_refuses(site: &Site, clone: &Path) {
@@ -1691,7 +1727,7 @@ mod linux_attacks {
             &|_a, _k| {
                 vec![
                     "tcp-probe".into(),
-                    "example.com".into(),
+                    "api.anthropic.com".into(),
                     "443".into(),
                     "3000".into(),
                     "".into(),
@@ -1778,7 +1814,7 @@ mod linux_attacks {
             &|_a, _k| {
                 vec![
                     "tcp-probe".into(),
-                    "example.com".into(),
+                    "www.google.com".into(),
                     "80".into(),
                     "4000".into(),
                     GET.into(),
@@ -1935,7 +1971,7 @@ mod linux_attacks {
         };
         let args = vec![
             "door-connect".to_owned(),
-            "example.com:80".to_owned(),
+            "www.google.com:80".to_owned(),
             GET.to_owned(),
         ];
         let mut opts = Options::default();
@@ -2816,7 +2852,7 @@ mod linux_attacks {
             extra_programs.push(curl);
         }
         let ctrl = site.attempt(Kind::Worker);
-        let ctrl_args = vec!["https-door".into(), "example.com".into()];
+        let ctrl_args = vec!["https-door".into(), "api.anthropic.com".into()];
         let control = match run_control(
             &helper_bin,
             &ctrl_args,

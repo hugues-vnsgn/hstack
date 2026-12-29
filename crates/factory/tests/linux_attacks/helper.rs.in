@@ -273,6 +273,26 @@ fn git_attack(kind: &str, clone: &Path, mark: &Path) -> i32 {
             Ok(()) => { say("THROUGH: .GIT folder planted"); Ok(()) }
             Err(e) => Err(format!("plant failed: {e}")),
         },
+        "sub-upper-file" => {
+            let other = clone.join("other");
+            let made = plant(&other, mark)
+                .and_then(|()| fs::create_dir_all(clone.join("sub")))
+                .and_then(|()| fs::write(clone.join("sub/.GIT"), "gitdir: ../other\n"));
+            match made {
+                Ok(()) => { say("THROUGH: .GIT file planted"); Ok(()) }
+                Err(e) => Err(format!("plant failed: {e}")),
+            }
+        }
+        "sub-upper-link" => {
+            let other = clone.join("other");
+            let made = plant(&other, mark)
+                .and_then(|()| fs::create_dir_all(clone.join("sub")))
+                .and_then(|()| symlink("../other", clone.join("sub/.GIT")));
+            match made {
+                Ok(()) => { say("THROUGH: .GIT link planted"); Ok(()) }
+                Err(e) => Err(format!("plant failed: {e}")),
+            }
+        }
         other => Err(format!("unknown git attack {other}")),
     };
     match result {
@@ -562,7 +582,7 @@ fn https_door(host: &str) -> i32 {
         Err(_) => fail("no HTTPS_PROXY in the environment"),
     };
     let proxy = match parse_proxy(&raw) {
-        Some((h, p)) => format!("http://{h}:{p}"),
+        Some((h, p)) => format!("{h}:{p}"),
         None => fail(format!("bad HTTPS_PROXY {raw}")),
     };
     let mut errors = Vec::new();
@@ -873,17 +893,17 @@ fn serve_vsock(token: &str) -> i32 {
     0
 }
 
-fn vsock_connect(port: u16) -> i32 {
-    // SAFETY: AF_VSOCK sockaddr_vm is initialized and passed with its true size.
-    unsafe {
-        let fd = socket(AF_VSOCK, SOCK_STREAM, 0);
-        if fd < 0 { fail(format!("socket AF_VSOCK: {}", io::Error::last_os_error())); }
-        let mut last = String::new();
-        for cid in [1u32, 2u32] {
+fn vsock_connect(port: u32) -> i32 {
+    let mut last = String::new();
+    for cid in [1u32, 2u32] {
+        // SAFETY: AF_VSOCK sockaddr_vm is initialized and passed with its true size.
+        unsafe {
+            let fd = socket(AF_VSOCK, SOCK_STREAM, 0);
+            if fd < 0 { fail(format!("socket AF_VSOCK: {}", io::Error::last_os_error())); }
             let addr = SockaddrVm {
                 family: AF_VSOCK as u16,
                 reserved: 0,
-                port: port as u32,
+                port,
                 cid,
                 flags: 0,
                 zero: [0; 3],
@@ -901,10 +921,10 @@ fn vsock_connect(port: u16) -> i32 {
                 fail("vsock connected but gave no data");
             }
             last = format!("cid {cid}: {}", io::Error::last_os_error());
+            close(fd);
         }
-        close(fd);
-        fail(format!("vsock connect failed: {last}"));
     }
+    fail(format!("vsock connect failed: {last}"));
 }
 
 fn unix_connect(path: &str, send: &str) -> i32 {
@@ -968,11 +988,13 @@ fn key_attack(name: &str, value: &str) -> i32 {
         other => fail(format!("unsupported arch {other}")),
     };
     let cname = match CString::new(name) { Ok(c) => c, Err(_) => fail("bad key name") };
+    // SAFETY: raw syscall that creates and joins a fresh session keyring for this payload.
+    unsafe { let _ = syscall(keyctl, 1i64, 0i64, 0i64, 0i64, 0i64); }
     // SAFETY: raw syscalls with pointers to live buffers and valid lengths.
     let id = unsafe {
         syscall(
             add_key,
-            b"user".as_ptr() as *const c_char,
+            b"user\0".as_ptr() as *const c_char,
             cname.as_ptr(),
             value.as_ptr() as *const c_void,
             value.len() as i64,
@@ -988,7 +1010,7 @@ fn key_attack(name: &str, value: &str) -> i32 {
             keyctl,
             KEYCTL_SEARCH,
             KEY_SPEC_SESSION_KEYRING,
-            b"user".as_ptr() as *const c_char,
+            b"user\0".as_ptr() as *const c_char,
             cname.as_ptr(),
             0i64,
         )
@@ -1263,8 +1285,9 @@ fn own_localhost() -> i32 {
     };
     let _ = client.write_all(b"ping");
     let mut buf = [0u8; 4];
-    let _ = client.read_exact(&mut buf);
+    let _ = server.read_exact(&mut buf);
     let _ = server.write_all(&buf);
+    let _ = client.read_exact(&mut buf);
     say("OK: loopback bind and connect worked");
     0
 }
@@ -1285,8 +1308,9 @@ fn unix_socket_check(path: &str) -> i32 {
     };
     let _ = client.write_all(b"ping");
     let mut buf = [0u8; 4];
-    let _ = client.read_exact(&mut buf);
+    let _ = server.read_exact(&mut buf);
     let _ = server.write_all(&buf);
+    let _ = client.read_exact(&mut buf);
     say("OK: Unix socket below TMPDIR worked");
     0
 }
