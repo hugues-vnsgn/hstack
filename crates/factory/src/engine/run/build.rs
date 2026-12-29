@@ -131,7 +131,11 @@ impl Work<'_> {
             Ok((result, Built::TryAgain))
         })?;
         match &built {
-            Built::TryAgain => return Ok(self.record.clone()),
+            Built::TryAgain => {
+                // It worked, so the next refused login is not the second one in a row.
+                self.login_renewed = false;
+                return Ok(self.record.clone());
+            }
             // Before the login is renewed, so a kill in between loses nothing.
             Built::Stopped(RunState::BlockedBuilderQuota) => self.save_edits(&events)?,
             _ => {}
