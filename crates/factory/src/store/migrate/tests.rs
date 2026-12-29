@@ -9,9 +9,9 @@ use super::*;
 use crate::os::testing::mode_of;
 use crate::store::Ledger;
 use crate::store::testing::{T1, files_in, id, make_old_ledger, new_home, raw, rows_of};
-use crate::types::{AttemptLiveness, HstackHome};
+use crate::types::{AttemptLiveness, HstackHome, RunState};
 
-const OLD_VERSIONS: [i64; 3] = [1, 2, 3];
+const OLD_VERSIONS: [i64; 4] = [1, 2, 3, 4];
 /// What a program that stopped at a step gives back.
 const STOPPED: i32 = 42;
 const HOME: &str = "HSTACK_TEST_HOME";
@@ -103,7 +103,7 @@ fn an_upgrade_keeps_every_row() {
         assert_eq!(copies(&home), BTreeMap::from([(name, before)]));
         assert_eq!(hidden_files(&home), Vec::<PathBuf>::new());
 
-        let seen = if version == 3 {
+        let seen = if version >= 3 {
             AttemptLiveness {
                 pid: Some(4242),
                 heartbeat_at: Some(T1.parse().unwrap()),
@@ -217,32 +217,105 @@ fn an_old_ledger_that_someone_changed_is_refused_and_stays_as_it_is() {
     }
 }
 
+/// This hStack does not know in which step such a run is, and the one that began it does.
+#[test]
+fn a_run_that_is_not_finished_stops_the_upgrade_before_the_copy() {
+    let finished = [
+        RunState::Verified,
+        RunState::PrOpened,
+        RunState::Merged,
+        RunState::BlockedBaseline,
+        RunState::BlockedDiffGate,
+        RunState::BlockedCircuitBreaker,
+        RunState::BlockedPrDrifted,
+        RunState::FailedWorker,
+        RunState::Aborted,
+    ];
+    for (at, state) in RunState::ALL.iter().enumerate() {
+        let version = OLD_VERSIONS[at % 4];
+        let (_folder, home) = new_home();
+        make_old_ledger(&home, version);
+        raw(&home.ledger())
+            .execute("UPDATE runs SET state = ?1", [state.as_str()])
+            .unwrap();
+        let before = files_in(home.root());
+        let opened = Ledger::new(home.clone()).runs();
+        if finished.contains(state) {
+            assert_eq!(opened.unwrap()[0].state, *state);
+            assert_eq!(old_rows(&home).0, SCHEMA_VERSION);
+            continue;
+        }
+        assert_eq!(
+            opened.unwrap_err().to_string(),
+            format!(
+                "ledger {} stays at schema version {version}, because these runs are not \
+                 finished: run0001 ({state}). Use hStack 0.11.1 to finish each with `hstack \
+                 resume <run_id>` or to end it with `hstack close <run_id> --reason \
+                 \"<text>\"`, and then try again",
+                home.ledger().display()
+            )
+        );
+        assert_eq!(files_in(home.root()), before, "{state}");
+    }
+}
+
+#[test]
+fn each_run_that_is_not_finished_is_named_and_the_others_are_not() {
+    let (_folder, home) = new_home();
+    make_old_ledger(&home, 4);
+    let db = raw(&home.ledger());
+    for (run_id, state) in [("run0002", "EXECUTING"), ("run0003", "INTAKE")] {
+        db.execute_batch(&format!(
+            "CREATE TEMP TABLE copied AS SELECT * FROM runs WHERE run_id = 'run0001';
+             UPDATE copied SET run_id = '{run_id}', state = '{state}';
+             INSERT INTO runs SELECT * FROM copied; DROP TABLE copied;"
+        ))
+        .unwrap();
+    }
+    let ledger = Ledger::new(home.clone());
+    let refused = ledger.runs().unwrap_err().to_string();
+    let named = "not finished: run0002 (EXECUTING), run0003 (INTAKE). Use";
+    assert!(refused.contains(named), "{refused}");
+
+    db.execute_batch("UPDATE runs SET state = 'ABORTED' WHERE state != 'VERIFIED'")
+        .unwrap();
+    assert_eq!(ledger.runs().unwrap().len(), 3);
+    assert_eq!(copies(&home).len(), 1);
+}
+
 #[test]
 fn a_reader_does_not_upgrade_but_says_how_to() {
     for version in OLD_VERSIONS {
         let (_folder, home) = new_home();
         make_old_ledger(&home, version);
+        let set_state = |state: &str| {
+            let db = raw(&home.ledger());
+            db.execute("UPDATE runs SET state = ?1", [state]).unwrap();
+        };
+        // It says the same of a ledger that no command can upgrade yet.
+        set_state("EXECUTING");
         let bytes = fs::read(home.ledger()).unwrap();
         let reader = Ledger::read_only(home.clone());
         assert_eq!(
             reader.runs().unwrap_err().to_string(),
             format!(
-                "ledger {} has schema version {version}, and a read-only view needs version 4; \
+                "ledger {} has schema version {version}, and a read-only view needs version 5; \
                  run hstack status once to upgrade it",
                 home.ledger().display()
             )
         );
         assert_eq!(fs::read(home.ledger()).unwrap(), bytes);
         assert_eq!(copies(&home), BTreeMap::new());
-        Ledger::new(home).runs().unwrap();
+        set_state("VERIFIED");
+        Ledger::new(home.clone()).runs().unwrap();
         assert_eq!(reader.runs().unwrap().len(), 1);
     }
 }
 
 #[test]
 fn many_programs_may_find_an_old_ledger_at_once() {
-    for round in 0..6 {
-        let version = OLD_VERSIONS[round % 3];
+    for round in 0..8 {
+        let version = OLD_VERSIONS[round % 4];
         let (_folder, home) = new_home();
         make_old_ledger(&home, version);
         let before = old_rows(&home);
@@ -333,11 +406,11 @@ fn a_stop_at_any_step_leaves_a_ledger_for_the_next_command() {
             "name the copy",
             "DROP TABLE runs",
             "DROP TABLE runs_copy",
+            "DROP TABLE attempts",
+            "DROP TABLE attempts_copy",
             "COMMIT",
         ] {
             assert!(steps.iter().any(|step| step == expected), "{steps:?}");
         }
-        let rebuilds_attempts = steps.iter().any(|step| step == "DROP TABLE attempts");
-        assert_eq!(rebuilds_attempts, version < 3);
     }
 }

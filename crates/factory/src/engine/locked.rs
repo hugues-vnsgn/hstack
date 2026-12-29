@@ -141,7 +141,8 @@ mod tests {
     use crate::scratch::Prefix;
     use crate::store::NewAttempt;
     use crate::types::{
-        AttemptRole, EffortLevel, PendingAction, RunState, Vendor, Verdict, WorkerConfig,
+        AttemptRole, EffortLevel, PendingAction, RulesStamp, RunState, Vendor, Verdict,
+        WorkerConfig,
     };
 
     fn ledger_with_run(state: RunState) -> (TempDir, HstackHome, RunId) {
@@ -171,6 +172,7 @@ mod tests {
             created_at: now.clone(),
             updated_at: now,
             allow_same_vendor_verifier: false,
+            progress: None,
         };
         Ledger::new(home.clone()).create_run(&run).unwrap();
         (folder, home, run.run_id)
@@ -288,6 +290,7 @@ mod tests {
                 worker: worker.as_ref().unwrap(),
                 head_sha: run.head_sha.as_ref(),
                 artifact_dir: &artifacts,
+                rules: &RulesStamp::of_this_hstack(&"0".repeat(64)),
             };
             ledger.start_attempt(&attempt).unwrap()
         };

@@ -72,7 +72,7 @@ fn read_run(path: &Path, run_id: &RunId) -> Result<JsonRun, StoreError> {
     // The first versions knew no such choice.
     run.entry("allow_same_vendor_verifier")
         .or_insert(false.into());
-    let run = rows::parse_run(run.into(), &place_of_run)?;
+    let run = rows::parse_run(run.into(), rows::RUN_COLUMNS_IN_JSON, &place_of_run)?;
     if run.run_id != *run_id {
         return refused(format!("holds run '{}', not '{run_id}'", run.run_id));
     }
@@ -81,7 +81,7 @@ fn read_run(path: &Path, run_id: &RunId) -> Result<JsonRun, StoreError> {
     let mut judged = HashSet::new();
     for (number, raw) in (1..).zip(array_in(part("attempts"), &format!("{place}: attempts"))?) {
         let place = format!("{place}: attempts[{}]", number - 1);
-        let attempt = rows::parse_attempt(raw, &run, &place)?;
+        let attempt = rows::parse_attempt(raw, rows::ATTEMPT_COLUMNS_IN_JSON, &run, &place)?;
         if attempt.attempt_id != number || attempt.run_id != *run_id {
             return refused(format!(
                 "attempt {number} is not attempt {number} of run {run_id}"

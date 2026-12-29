@@ -1332,6 +1332,7 @@ mod tests {
                 created_at: stamp.clone(),
                 updated_at: stamp,
                 allow_same_vendor_verifier: false,
+                progress: None,
             };
             let hider = PathHider::for_folders(
                 Path::new("/home/owner"),

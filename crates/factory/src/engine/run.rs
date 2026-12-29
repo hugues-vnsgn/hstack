@@ -39,8 +39,8 @@ use crate::text::private_paths::PathHider;
 use crate::text::redact::redact_command;
 use crate::types::{
     AllowedBaseFailure, AttemptRole, CommitId, Detail, EventKind, EventRecord, GateName,
-    HoldoutPin, HstackHome, RepoConfig, RunId, RunRecord, RunState, Timestamp, WorkItemSpec,
-    WorkerConfig,
+    HoldoutPin, HstackHome, Progress, RepoConfig, RunId, RunRecord, RunState, Timestamp,
+    WorkItemSpec, WorkerConfig,
 };
 
 /// Starts a run for a spec and works on it until it is VERIFIED or blocked.
@@ -122,6 +122,8 @@ fn new_run(
         created_at: now.clone(),
         updated_at: now,
         allow_same_vendor_verifier: repo.drivers.allows_same_vendor_verifier(),
+        // The first steps are not built yet, so each run begins with the build.
+        progress: Some(Progress::BuildFeature),
         run_id,
     })
 }

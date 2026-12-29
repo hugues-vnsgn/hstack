@@ -85,6 +85,7 @@ fn run(with: &Value) -> RunRecord {
         created_at: Timestamp::now(),
         updated_at: Timestamp::now(),
         allow_same_vendor_verifier: arg(run, "allow_same_vendor_verifier") == true,
+        progress: None,
     }
 }
 

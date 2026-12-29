@@ -14,7 +14,7 @@ mod of_0_3_1;
 mod rows;
 mod schema;
 #[cfg(test)]
-mod testing;
+pub(crate) mod testing;
 
 use std::path::{Path, PathBuf};
 

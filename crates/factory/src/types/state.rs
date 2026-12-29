@@ -71,6 +71,29 @@ impl RunState {
         self.next().contains(&to)
     }
 
+    /// Whether a builder, a check or a review is still to come before the run is verified.
+    pub const fn is_unfinished(self) -> bool {
+        match self {
+            Self::Intake
+            | Self::BaselineChecking
+            | Self::Executing
+            | Self::DiffGate
+            | Self::Tier1Checking
+            | Self::Tier3Reviewing
+            | Self::BlockedBuilderQuota
+            | Self::BlockedVerifierUnavailable => true,
+            Self::Verified
+            | Self::PrOpened
+            | Self::Merged
+            | Self::BlockedBaseline
+            | Self::BlockedDiffGate
+            | Self::BlockedCircuitBreaker
+            | Self::BlockedPrDrifted
+            | Self::FailedWorker
+            | Self::Aborted => false,
+        }
+    }
+
     /// Whether a run in this state never moves again.
     pub const fn is_final(self) -> bool {
         self.next().is_empty()

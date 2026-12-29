@@ -463,7 +463,7 @@ pub(crate) mod fixture {
     use crate::store::{Ledger, NewAttempt};
     use crate::types::{
         AttemptOutcome, AttemptRecord, AttemptRole, CommitId, Detail, DriverName, EffortLevel,
-        EndStatus, RunId, RunRecord, RunState, Timestamp, Vendor, Verdict, WorkerBeat,
+        EndStatus, RulesStamp, RunId, RunRecord, RunState, Timestamp, Vendor, Verdict, WorkerBeat,
         WorkerConfig,
     };
 
@@ -527,6 +527,7 @@ pub(crate) mod fixture {
             created_at: at(T0),
             updated_at: at(T0),
             allow_same_vendor_verifier: false,
+            progress: None,
         }
     }
 
@@ -563,6 +564,7 @@ pub(crate) mod fixture {
                 worker: &worker,
                 head_sha: None,
                 artifact_dir: Path::new("/runs/attempts/1"),
+                rules: &RulesStamp::of_this_hstack(&"0".repeat(64)),
             })
             .unwrap()
     }
@@ -617,6 +619,7 @@ pub(crate) mod fixture {
                 worker: &worker,
                 head_sha: head_arg,
                 artifact_dir: Path::new("/runs/attempts/1"),
+                rules: &RulesStamp::of_this_hstack(&"0".repeat(64)),
             })
             .unwrap();
         ledger
