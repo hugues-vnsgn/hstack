@@ -150,6 +150,10 @@ impl Names {
                 "$1$2<seconds> ",
             ),
             (Regex::new(r"\bprocess group \d+")?, "process group <pid>"),
+            (
+                Regex::new(r"hStack [0-9A-Za-z.+-]+ \([0-9a-f]{12}\)")?,
+                "hStack <version> (<checksum>)",
+            ),
         ];
         for wording in LIBRARY_WORDING {
             patterns.push((Regex::new(wording)?, "$1<detail>"));

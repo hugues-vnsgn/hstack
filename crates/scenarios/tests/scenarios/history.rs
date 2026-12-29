@@ -89,8 +89,8 @@ fn old_ledger_v4_open_refused(world: &mut World) -> Result<()> {
         done.stderr
     );
     ensure!(
-        done.stderr.contains("old version"),
-        "the refusal does not speak of the old version:\n{}",
+        done.stderr.contains("Use hStack 0.11.1 to finish each"),
+        "the refusal does not name the version to finish the run with:\n{}",
         done.stderr
     );
     let after = fs::read(world.ledger()).context("cannot read the ledger after refusal")?;
