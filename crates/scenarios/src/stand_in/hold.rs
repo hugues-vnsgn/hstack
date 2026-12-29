@@ -26,8 +26,16 @@ pub fn hold(folder: &Path, keep: Option<&Path>) -> Result<()> {
 
 /// Wait if the scenario armed `step`.
 pub fn hold_if_armed(root: &Path, step: &str, folder: &Path) -> Result<()> {
-    if root.join("hold").join(step).exists() {
-        hold(folder, Some(&root.join("keep").join(step)))?;
+    let armed =
+        root.join("hold").join(step).exists() || root.join("toolchain/hold").join(step).exists();
+    if !armed {
+        return Ok(());
     }
+    let keep = if root.join("keep").join(step).exists() {
+        root.join("keep").join(step)
+    } else {
+        root.join("toolchain/keep").join(step)
+    };
+    hold(folder, Some(&keep))?;
     Ok(())
 }

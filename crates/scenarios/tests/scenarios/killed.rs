@@ -90,8 +90,10 @@ fn killed_in(
     }
     // From now on a step fails if it starts beside one that waits.
     let alone = world.write_file("keep/alone", "")?;
+    let hidden = world.write_file("toolchain/keep/alone", "")?;
     let run = world.then(i32::from(after == "BLOCKED_BASELINE"), verb, &run, after)?;
     std::fs::remove_file(alone)?;
+    std::fs::remove_file(hidden)?;
     held.check_stopped()?;
     world.release(step)?;
     Ok(run)

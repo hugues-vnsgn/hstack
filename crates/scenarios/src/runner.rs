@@ -75,7 +75,12 @@ fn report(error: &anyhow::Error) -> ExitCode {
 fn unused(scenarios: &[Scenario], golden: &Path) -> Result<Vec<String>> {
     let known: BTreeSet<String> = scenarios
         .iter()
-        .map(|one| format!("{}.json", one.name))
+        .flat_map(|one| {
+            [
+                format!("{}.json", one.name),
+                format!("{}.linux.json", one.name),
+            ]
+        })
         .collect();
     let mut found = Vec::new();
     for entry in fs::read_dir(golden)? {
@@ -167,7 +172,13 @@ fn play(one: &Scenario, settings: &Settings) -> Result<()> {
         Ok(got) => got?,
         Err(_) => bail!("the scenario panicked"),
     };
-    let path = settings.golden.join(format!("{}.json", one.name));
+    let name = format!("{}.json", one.name);
+    let linux = format!("{}.linux.json", one.name);
+    let path = if cfg!(target_os = "linux") && settings.golden.join(&linux).is_file() {
+        settings.golden.join(linux)
+    } else {
+        settings.golden.join(name)
+    };
     if settings.bless {
         // The order of the keys depends on the features that the build gives `serde_json`.
         got.sort_all_objects();

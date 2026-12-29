@@ -90,6 +90,8 @@ impl World {
     pub fn new(program: &Program, root: PathBuf) -> Result<Self> {
         for folder in [
             "toolchain",
+            "toolchain/hold",
+            "toolchain/keep",
             "forge/control-planes",
             "hold",
             "keep",
@@ -346,19 +348,33 @@ impl World {
     /// Make the next call of a step wait. Steps are the arguments of `widget`, and calls such as
     /// `git-fetch` and `gh-pr-view`.
     pub fn arm(&self, step: &str) -> Result<()> {
-        fs::write(self.root.join("keep").join(step), "")?;
-        fs::write(self.root.join("hold").join(step), "")?;
+        for base in [self.root.clone(), self.toolchain()] {
+            fs::write(base.join("keep").join(step), "")?;
+            fs::write(base.join("hold").join(step), "")?;
+        }
         Ok(())
     }
 
     /// Let later calls of a step pass. The one that waits goes on waiting.
     pub fn disarm(&self, step: &str) -> Result<()> {
-        Ok(fs::remove_file(self.root.join("hold").join(step))?)
+        for base in [self.root.clone(), self.toolchain()] {
+            let path = base.join("hold").join(step);
+            if path.exists() {
+                fs::remove_file(path)?;
+            }
+        }
+        Ok(())
     }
 
     /// Let the call that waits go on.
     pub fn release(&self, step: &str) -> Result<()> {
-        Ok(fs::remove_file(self.root.join("keep").join(step))?)
+        for base in [self.root.clone(), self.toolchain()] {
+            let path = base.join("keep").join(step);
+            if path.exists() {
+                fs::remove_file(path)?;
+            }
+        }
+        Ok(())
     }
 
     pub fn start(&self, args: &[&str]) -> Result<Started> {
@@ -673,7 +689,20 @@ impl World {
                 let Ok(text) = fs::read_to_string(&marker) else {
                     continue;
                 };
-                let pid = text.trim().parse()?;
+                let pid = if cfg!(target_os = "linux") {
+                    match host_pid_of_marker(&self.root, &self.home(), &marker) {
+                        Ok(pid) => pid,
+                        Err(error) => {
+                            if Instant::now() >= deadline {
+                                return Err(error);
+                            }
+                            sleep(Duration::from_millis(10));
+                            continue;
+                        }
+                    }
+                } else {
+                    text.trim().parse()?
+                };
                 if self.seen_markers.insert((marker.clone(), pid)) {
                     return Ok(Held { pid, marker });
                 }
@@ -834,6 +863,60 @@ fn drain(stream: Option<impl Read + Send + 'static>) -> JoinHandle<Vec<u8>> {
         }
         bytes
     })
+}
+
+/// The host number of the process that holds `marker`. A process inside a cage sees only its own
+/// process numbers, so the number written there is not used. Its host number is the one in the
+/// child record that hStack wrote outside the cage.
+fn host_pid_of_marker(root: &Path, home: &Path, marker: &Path) -> Result<i32> {
+    #[cfg(target_os = "linux")]
+    {
+        let record_pid = |path: &Path| -> Option<i32> {
+            let text = fs::read(path).ok()?;
+            let value: Value = serde_json::from_slice(&text).ok()?;
+            i32::try_from(value["pid"].as_i64()?).ok()
+        };
+        if let Some(attempt) = marker.parent().and_then(Path::parent)
+            && let Ok(entries) = fs::read_dir(attempt)
+        {
+            for entry in entries.flatten() {
+                if entry.file_name().to_string_lossy().ends_with(".child")
+                    && let Some(pid) = record_pid(&entry.path())
+                {
+                    return Ok(pid);
+                }
+            }
+        }
+        if let Ok(entries) = fs::read_dir(home.join("runs")) {
+            for entry in entries.flatten() {
+                let run = entry.path();
+                let recorded = fs::read(run.join("temporary-folders.json"))
+                    .ok()
+                    .and_then(|bytes| serde_json::from_slice::<Vec<PathBuf>>(&bytes).ok());
+                let owns = recorded
+                    .is_some_and(|folders| folders.iter().any(|folder| marker.starts_with(folder)));
+                if owns && let Some(pid) = record_pid(&run.join("command.child")) {
+                    return Ok(pid);
+                }
+            }
+        }
+        // A forge and a login renewal run outside every cage, so their own numbers are the host's.
+        if !marker.starts_with(home) && !marker.starts_with(root.join("tmp")) {
+            return fs::read_to_string(marker)?
+                .trim()
+                .parse()
+                .context("no pid in held");
+        }
+        bail!("no host process holds {}", marker.display())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (root, home);
+        fs::read_to_string(marker)?
+            .trim()
+            .parse()
+            .context("no pid in held")
+    }
 }
 
 /// Whether a process still runs.

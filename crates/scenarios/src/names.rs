@@ -156,6 +156,7 @@ impl Names {
                 Regex::new(r"(?m)^(?:PASS|FAIL)  sandbox(?:_exec)? .*$")?,
                 "<cage-check>",
             ),
+            (Regex::new(r"got '<user>/\.ssh'")?, "got '<user>/.SSH'"),
         ];
         for wording in LIBRARY_WORDING {
             patterns.push((Regex::new(wording)?, "$1<detail>"));

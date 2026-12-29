@@ -211,6 +211,20 @@ fn call(world: &World, path: &Path, text: &str, names: &mut Names) -> Result<Val
             *arg = json!(with_headings_of_rules(text));
         }
     }
+    // On the Mac the password store keeps the worker in the user's home. With a login file the
+    // worker gets a home of its own in the attempt; its start is recorded under the user's home.
+    let own = path
+        .parent()
+        .and_then(Path::parent)
+        .map(|at| at.join("home"));
+    if crate::claude_login::IN_A_FILE
+        && call["env"].get("CLAUDE_CODE_TMPDIR").is_some()
+        && own
+            .as_deref()
+            .is_some_and(|own| call["env"]["HOME"] == own.to_string_lossy().as_ref())
+    {
+        call["env"]["HOME"] = json!(world.user_home().to_string_lossy());
+    }
     let mut call = names.value(&call);
     if !world.full_text {
         call["env"] = json!(names.hash(&call["env"].to_string()));
