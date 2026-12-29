@@ -278,7 +278,14 @@ fn a_fault_of_git_while_a_design_is_checked_is_no_fault_of_the_design() {
         Ok(plan(&design).give(request))
     });
     let error = rig
-        .try_run(&Item::default(), &builder, &Verifier::new())
+        .try_run(
+            &Item {
+                design: true,
+                ..Item::default()
+            },
+            &builder,
+            &Verifier::new(),
+        )
         .unwrap_err();
     let run = rig.last_run();
     let (base, run_id) = (&run.base_sha, &run.run_id);
@@ -448,6 +455,7 @@ fn a_red_base_that_the_brief_needs_costs_no_design() {
     });
     let listed = |allowed: &[&str]| Item {
         allowed_failing_base_commands: argv(allowed),
+        design: true,
         ..Item::default()
     };
     let builder = Builder::new();

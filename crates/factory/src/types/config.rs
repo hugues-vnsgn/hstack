@@ -336,6 +336,8 @@ pub struct WorkItemSpec {
     pub title: String,
     pub base_branch: String,
     pub playbook: Playbook,
+    /// Whether a feature begins with the step `design`.
+    pub design: bool,
     pub allowed_protected_paths: Vec<String>,
     pub body: String,
     pub spec_path: PathBuf,

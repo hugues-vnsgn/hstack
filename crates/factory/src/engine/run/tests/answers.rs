@@ -148,7 +148,15 @@ fn run(rig: &Rig, built_by: DriverName, builds: &[Said], reviews: &[Said]) -> Ru
             plan: RefCell::new(reviews.to_vec().into()),
         }),
     };
-    run_work_item(&rig.home, &rig.spec(&Item::default()), workers).unwrap()
+    run_work_item(
+        &rig.home,
+        &rig.spec(&Item {
+            design: true,
+            ..Item::default()
+        }),
+        workers,
+    )
+    .unwrap()
 }
 
 /// The result of a `claude` that did its work, with other fields.

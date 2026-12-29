@@ -52,7 +52,21 @@ impl Work<'_> {
         let unfinished = self.bring_back_edits(&events)?;
         let locked = self.locked_tests()?;
         let design = match &run.progress {
-            Some(Progress::BuildFeature) => Some(history::accepted_design(&events, run)?),
+            Some(Progress::BuildFeature) => {
+                let began = events
+                    .iter()
+                    .any(|event| event.gate() == Some(GateName::Design))
+                    || self
+                        .ledger
+                        .attempts(&run.run_id)?
+                        .iter()
+                        .any(|attempt| attempt.step == Some(Step::Design));
+                if began {
+                    Some(history::accepted_design(&events, run)?)
+                } else {
+                    None
+                }
+            }
             _ => None,
         };
         let plain = BuilderBrief {
