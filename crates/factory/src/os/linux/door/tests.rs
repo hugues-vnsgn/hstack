@@ -7,6 +7,8 @@ use rustix::process::{Resource, getrlimit, setrlimit};
 use tempfile::TempDir;
 
 use super::*;
+#[cfg(target_os = "linux")]
+use crate::os::testing::soon;
 
 const QUICK: Duration = Duration::from_millis(300);
 /// Longer than anything here may take.
@@ -918,8 +920,9 @@ fn count_threads_and_files() {
             client
         })
         .collect();
+    // The thread that looked a name up leaves a moment after its answer.
+    assert!(soon(|| in_use().0 == 101), "{:?}", in_use());
     let during = in_use();
-    assert_eq!(during.0, 101);
     assert!(during.1 >= before.1 + 300, "{during:?}");
     assert_eq!(inheritable(), inherited);
     let started = Instant::now();
