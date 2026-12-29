@@ -47,8 +47,7 @@ Paths on the left start at `automations/benny/`, those on the right at `plugin/s
 | `skills/triage-issue-reports/references/routing.example.md` | `references/routing.example.toml` |
 | `skills/setup-benny/SKILL.md`, `FOR_AGENTS.md` | `references/setup.md` |
 | `templates/configuration.example.yaml` | `references/config.example.toml`, with only the keys that the script reads |
-| `skills/reproduce-and-fix-issues/SKILL.md` | `references/reproduce.md` |
-| `skills/reproduce-and-fix-issues/references/verify-existing-fix.md` and `control-adapter.md` | The same names in `references/` |
+| `skills/reproduce-and-fix-issues/`, except its feature map | Left out for now |
 | `skills/reproduce-and-fix-issues/references/feature-map.example.md` | `plugin/skills/create-verification-skill/`, whose skill keeps a feature map |
 | `templates/*-automation-prompt.md`, `README.md` | Left out, because Cursor starts nothing here |
 
