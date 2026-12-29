@@ -78,8 +78,13 @@ impl Recorded {
         if let Some(new) = &self.new {
             self.left.borrow_mut().pop_front();
             new.borrow_mut().push(ours.clone());
-        } else if let Some(difference) = difference(ours, &self.next()) {
-            panic!("{about}: {difference}");
+        } else {
+            let expected = self.next();
+            if let Some(difference) =
+                difference(&with_cage_names(ours), &with_cage_names(&expected))
+            {
+                panic!("{about}: {difference}");
+            }
         }
     }
 }
@@ -335,8 +340,18 @@ pub(crate) fn make_link(target: &Path, link: &Path) {
 /// The file is written aside and moved into place, so a process starting the old one never sees
 /// it half written or held open for writing.
 pub(crate) fn write_program(path: &Path, script: &str) {
-    fs::write(path, script).expect("the folder takes a file");
-    set_mode(path, 0o755);
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let temp = path.with_file_name(format!(
+        ".{}.{}.{}.tmp",
+        path.file_name()
+            .and_then(OsStr::to_str)
+            .unwrap_or("program"),
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::write(&temp, script).expect("the folder takes a file");
+    set_mode(&temp, 0o755);
+    fs::rename(&temp, path).expect("the folder takes the program");
 }
 
 pub(crate) fn set_mode(path: &Path, mode: u32) {

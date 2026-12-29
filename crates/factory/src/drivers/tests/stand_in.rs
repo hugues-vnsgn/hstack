@@ -6,6 +6,7 @@
 //! begins with `usage` for `agy usage` and with `run` for all else.
 
 use std::io::{self, Read, Write};
+use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::{Command, exit};
 use std::time::{Duration, Instant};

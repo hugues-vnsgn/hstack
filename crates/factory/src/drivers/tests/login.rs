@@ -266,8 +266,11 @@ fn the_copy_of_the_login_goes_away_however_the_attempt_ends() {
     assert_eq!(users_login(&rig), NEW_LOGIN);
     assert_eq!(rig.read("attempt/raw.json"), "half an ans");
     assert!(!rig.at("attempt/agy.child").exists());
-    let child = number_in(&rig.at("attempt/tmp/stage/run.child"));
-    assert!(soon(|| !is_running(child)));
+    let worker = *worker.borrow();
+    assert!(
+        soon(|| !group_runs(worker)),
+        "worker group {worker} still runs"
+    );
 
     rig.reset();
     let nowhere = Task {
@@ -381,7 +384,19 @@ fn the_next_hstack_stops_the_worker_of_a_killed_one_and_deletes_its_login() {
         assert!(group_runs(worker));
     }
     let leftover = stop_leftover_worker(&attempt, DriverName::Agy);
-    assert!(matches!(leftover, Leftover::Stopped), "{leftover:?}");
+    let expected = if cfg!(target_os = "linux") {
+        "Ended"
+    } else {
+        "Stopped"
+    };
+    let ok = matches!(
+        (&leftover, expected),
+        (Leftover::Ended, "Ended") | (Leftover::Stopped, "Stopped")
+    );
+    assert!(
+        ok,
+        "worker group {worker}: {leftover:?}, expected {expected}"
+    );
     assert!(!group_runs(worker) && !copy.exists());
     assert!(!rig.at("attempt/agy.child").exists());
 

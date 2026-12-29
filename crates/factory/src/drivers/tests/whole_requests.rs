@@ -67,6 +67,13 @@ fn said(rig: &Rig, mut heard: Value) -> Value {
             "beat {pid}, record {recorded}"
         );
         assert!(record["started"].take().is_f64());
+        record["cli"] = json!("<cage>");
+        #[cfg(not(target_os = "linux"))]
+        {
+            // Without it the cage has started, but not the tool in it.
+            let is_it = !rig.has_started("run") || rig.seen("run.pid").parse().ok() == pid.as_u64();
+            assert!(is_it, "{pid}");
+        }
     }
     heard["beats"] = beats;
     heard["records"] = records;
@@ -104,8 +111,33 @@ fn left(rig: &Rig, evidence: &Evidence) -> Value {
         } else if name.ends_with(".env") {
             // The name of the user is another one elsewhere, and macOS adds a variable.
             let own = format!("USER={}", user::name().unwrap());
-            let words = text.split('\0').filter(|word| !word.starts_with("__CF"));
-            let words = words.map(|word| if *word == own { "USER=$USER" } else { word });
+            let own_home = format!("HOME={}", rig.at("attempt/home").display());
+            let user_home = format!("HOME={}", rig.at("home").display());
+            let claude = text
+                .split('\0')
+                .any(|word| word.contains("CLAUDE_CODE_TMPDIR="));
+            let words = text.split('\0').filter(|word| {
+                !word.starts_with("__CF")
+                    && ![
+                        "HTTP_PROXY=",
+                        "HTTPS_PROXY=",
+                        "http_proxy=",
+                        "https_proxy=",
+                        "NO_PROXY=",
+                        "no_proxy=",
+                    ]
+                    .iter()
+                    .any(|prefix| word.starts_with(prefix))
+            });
+            let words = words.map(|word| {
+                if *word == own {
+                    "USER=$USER"
+                } else if claude && *word == own_home {
+                    user_home.as_str()
+                } else {
+                    word
+                }
+            });
             words.collect::<Vec<_>>().join("\0")
         } else {
             text.clone()
@@ -115,7 +147,10 @@ fn left(rig: &Rig, evidence: &Evidence) -> Value {
         if length > 5_000 {
             let hash = Sha256::digest(text.as_str().unwrap());
             let hash: String = hash.iter().map(|byte| format!("{byte:02x}")).collect();
-            return (name.clone(), json!({"$sha256": hash, "characters": length}));
+            return (
+                name.to_owned(),
+                json!({"$sha256": hash, "characters": length}),
+            );
         }
         (name.to_owned(), text)
     });
@@ -140,7 +175,16 @@ fn files(evidence: &Evidence) -> Vec<&str> {
     let names = evidence
         .keys()
         .filter_map(|name| name.strip_prefix("attempt/"));
-    names.filter(|name| !name.starts_with("tmp")).collect()
+    names
+        .map(|name| {
+            if name == "worker.bwrap" {
+                "worker.sb"
+            } else {
+                name
+            }
+        })
+        .filter(|name| !name.starts_with("tmp"))
+        .collect()
 }
 
 fn words(evidence: &Evidence, name: &str) -> Vec<String> {
@@ -375,6 +419,22 @@ fn every_start_of_a_tool_is_in_its_cage() {
     ];
     let agy = [rig.builder(DriverName::Agy), rig.verifier(DriverName::Agy)];
     // An `agy` that verifies starts in an empty folder, so it may write there.
+    let (claude_builder, claude_verifier, agy_builder, agy_verifier) = if cfg!(target_os = "linux")
+    {
+        (
+            "open closed closed closed open open open ",
+            "open closed closed closed closed open open ",
+            "open closed closed closed open open open ",
+            "open open closed closed open open open ",
+        )
+    } else {
+        (
+            "open closed open closed open closed open ",
+            "open closed open closed closed closed open ",
+            "open closed closed closed open closed open ",
+            "open open closed closed open closed open ",
+        )
+    };
     for (task, looked) in [
         (&claude[0], claude_builder),
         (&claude[1], claude_verifier),
