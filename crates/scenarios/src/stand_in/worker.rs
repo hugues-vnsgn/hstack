@@ -160,7 +160,8 @@ pub fn claude(args: &[String]) -> Result<u8> {
         return renew(args, &stdin, &login, &mut state);
     }
     record(args, &stdin)?;
-    let step = &state["attempts"][attempt()?.as_str()];
+    let name = attempt()?;
+    let step = &state["attempts"][name.as_str()];
     if let Some(tool) = text(step, "tool") {
         let input = json!({"file_path": std::env::current_dir()?.join("src/app.txt")});
         let block = json!({"type": "tool_use", "name": tool, "input": input});
@@ -170,7 +171,10 @@ pub fn claude(args: &[String]) -> Result<u8> {
         );
     }
     let review = args.iter().any(|arg| arg == "--restricted");
-    work(&if review {
+    let design = is_design(&name);
+    let test_step = is_test(&name);
+    let read_only = review || design;
+    work(&if read_only || test_step {
         step.clone()
     } else {
         merge(usual_edit(), step)
@@ -185,7 +189,11 @@ pub fn claude(args: &[String]) -> Result<u8> {
         "total_cost_usd": 0.25, "num_turns": 4, "session_id": "claude-session",
         "permission_denials": [], "api_error_status": null,
     });
-    if review {
+    if design {
+        let said = design_answer(step);
+        answer["result"] = json!(serde_json::to_string(&said)?);
+        answer["structured_output"] = said;
+    } else if review {
         answer["structured_output"] = verdict(step);
     }
     if state["login"] == "ended" || step["login"] == "ended" {
@@ -201,6 +209,41 @@ pub fn claude(args: &[String]) -> Result<u8> {
 
 fn usual_edit() -> Value {
     json!({"edits": {"src/app.txt": "hello world\n"}})
+}
+
+fn is_design(name: &str) -> bool {
+    name.starts_with("design")
+}
+
+fn is_test(name: &str) -> bool {
+    name.starts_with("test")
+}
+
+fn is_build(name: &str) -> bool {
+    name.starts_with("builder") || name.starts_with("build")
+}
+
+fn default_design() -> Value {
+    json!({
+        "files": [{
+            "path": "src/design.txt",
+            "change": "add",
+            "why": "Add the planned behavior."
+        }],
+        "data": "No new types, tables or messages.",
+        "tests": [{
+            "path": "tests/design.test.txt",
+            "proves": "Checks the planned behavior."
+        }],
+        "risks": "none"
+    })
+}
+
+fn design_answer(step: &Value) -> Value {
+    match step.get("design") {
+        Some(value) if !value.is_null() => value.clone(),
+        _ => default_design(),
+    }
 }
 
 fn verdict(step: &Value) -> Value {
@@ -243,7 +286,10 @@ pub fn agy(args: &[String]) -> Result<u8> {
     record(args, "")?;
     let name = attempt()?;
     let step = &state["attempts"][name.as_str()];
-    let builds = name.starts_with("builder");
+    let design = is_design(&name);
+    let builder = is_build(&name);
+    let test_step = is_test(&name);
+    let builds = builder || test_step;
     if !builds {
         let plan = json!({"expanded_commands": [{"name": "plan", "type": "system"}]});
         let init = if step["init"].is_null() {
@@ -253,7 +299,7 @@ pub fn agy(args: &[String]) -> Result<u8> {
         };
         println!("{}", json!({"event": "init", "init": init}));
     }
-    work(&if builds {
+    work(&if builder {
         merge(usual_edit(), step)
     } else {
         step.clone()
@@ -269,7 +315,9 @@ pub fn agy(args: &[String]) -> Result<u8> {
         return exit_code(step);
     }
     let mut answer = json!({"status": "SUCCESS", "num_turns": 3, "denied_actions": []});
-    if !builds {
+    if design {
+        answer["structured_output"] = design_answer(step);
+    } else if !builds {
         answer["structured_output"] = verdict(step);
     }
     let answer = merge(answer, &step["result"]);
