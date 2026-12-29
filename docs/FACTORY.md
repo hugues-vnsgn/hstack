@@ -12,7 +12,8 @@ Up to 0.3.1 the factory was a Python program. The Rust program has the same comm
 - **Observed.** On 2026-12-29 with 0.11.0, a change to a private Rust server with PostgreSQL went from its spec to the merge in 48 minutes, with a hidden test set and no fix round. `claude` built and reviewed it.
 - **Observed.** On 2026-12-29 with a build of 0.11.1 on the real GitHub: `hstack merge` refused a pull request whose base branch somebody had changed, and one in a renamed repository until `origin` had the new name. `hstack resume` worked once the base branch was set back, and the merge worked once `origin` was right.
 - **Observed.** On 2026-12-29 with a build of 0.12.0 on the real GitHub: a feature with a design, a bug fix and a refactoring went from the spec to the merge in a private test repository. `agy` built the first and the third and `claude` reviewed them, and the bug fix had the roles the other way round. A real ledger with ten finished runs moved from version 4 to 5, and every stored value stayed the same.
-- **Unobserved.** A fix round with real workers, a real usage limit, a repo with Gradle, a real merge queue, a pull request of a real fork, and `hstack override-verifier`. Tests with stand-ins for the workers and for `gh` cover most of this.
+- **Observed.** On 2026-12-29 with the released 0.12.0, a bug fix in a private test repository. `agy` wrote the test and the fix. `claude` refused the fix for a real fault, a second `agy` builder repaired it, and the run was merged after one fix round.
+- **Unobserved.** A real usage limit, a repo with Gradle, a real merge queue, a pull request of a real fork, and `hstack override-verifier`. Tests with stand-ins for the workers and for `gh` cover most of this.
 
 ## Requirements
 
@@ -657,7 +658,8 @@ Workers never get `CLAUDE_CONFIG_DIR`. In a shell that sets it, a plain `claude`
 - **No warning in advance.** `hstack doctor` does not check when the login ends. `claude auth status --json` has a field `loginExpiresAt`, but it is not this end. On 2026-12-23 it lay 23 days after the last save, and the login before that one was refused about 8 hours after its save.
 - **Observed.** On 2026-12-22 (claude 2.1.354) and 2026-12-23 (claude 2.1.356) on macOS, a `claude` builder stopped with `oauth_refresh_store_refused`. On 2026-12-23 a renewal by hand saved a new login, and the next builder got past its first turn.
 - **Observed.** On 2026-12-24 (claude 2.1.357, macOS), a login ran out while a `claude` builder worked. The builder stopped with `no_credential` after 432 s. The Control Plane renewed the login in 4 s and started a second builder, and the run reached `VERIFIED` without help. That version did not save edits yet, so the second builder started from nothing, and the first one's 7 minutes and $1.61 were lost.
-- **Unobserved.** The same for a `claude` verifier, and a second refusal just after a renewal. Tests cover both with a stand-in CLI.
+- **Observed.** On 2026-12-29 (claude 2.1.358, macOS) with 0.12.0, a login ran out before a `claude` verifier. The verifier stopped after 4 s, the Control Plane renewed the login in 3 s, and a second verifier gave the verdict.
+- **Unobserved.** A second refusal just after a renewal. Tests cover it with a stand-in CLI.
 
 ## Releasing
 
