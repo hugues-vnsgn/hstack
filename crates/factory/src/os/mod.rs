@@ -24,6 +24,8 @@ pub mod user;
 
 mod system;
 
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(any(test, not(target_os = "macos")))]
