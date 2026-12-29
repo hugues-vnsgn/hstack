@@ -689,12 +689,25 @@ Workers never get `CLAUDE_CONFIG_DIR`. In a shell that sets it, a plain `claude`
 
 ## Releasing
 
-The skills and the factory have one version and one release, `v<version>`. A maintainer makes it on a Mac with Apple silicon, with `gh` logged in and Rust 1.100.0 installed through `rustup`. No workflow at GitHub can release.
+The skills and the factory have one version and one release, `v<version>`. A maintainer makes it on a Mac with Apple silicon, with `gh` logged in and Rust 1.100.0 installed through `rustup`. The Mac file is built there. GitHub's machines build the two Linux files. No workflow at GitHub can release.
 
-1. `python3 scripts/release.py draft <version>` makes a fresh clone of `main` from GitHub. There it runs `scripts/release_check.py`: the version fields of `Cargo.toml` and of the plugin and marketplace manifests must equal the version, `docs/RELEASE-<version>.md` must not be empty, and `origin` must not have the tag yet. It builds `hstack`, packs it with its license, the licenses of the libraries inside it, and a checksum, and unpacks it again. The unpacked program must print the version, run on macOS 11, need no library from outside macOS, and hold no path of the maintainer's home folder or Rust folders. Every scenario runs against it. Then the same packed file goes into a draft release. A draft is visible to the maintainers only, and has no tag.
-2. `python3 scripts/release.py publish <version>` downloads the draft, compares its files with their checksums, and makes it public as GitHub's latest. GitHub then creates the tag on the commit that the program was built from.
+1. Merge everything and wait until the run of [Linux tests](../.github/workflows/linux.yml) on `main` is green. Its job `pack` runs `scripts/release.py pack` on an x64 and on an arm64 machine. That builds a static program, packs it, unpacks it again, and runs every scenario with it in the real cage. Only then does the run keep the file, as an artifact named after the target and the commit. A run of a pull request keeps none.
+2. `python3 scripts/release.py draft <version>` makes a fresh clone of `main` from GitHub and stops at the first thing that is wrong:
+   - **The source.** It runs `scripts/release_check.py`: the version fields of `Cargo.toml` and of the plugin and marketplace manifests must equal the version, `docs/RELEASE-<version>.md` must not be empty, and `origin` must not have the tag yet.
+   - **The Linux files.** They come from the run for exactly this commit, started by a push to `main` of this repository. If that run is missing, still going or not green, `draft` says so and stops. It compares each download with GitHub's checksum and each file with the checksum from the run. The program must be static, for the right processor and of this version, and it must not hold the home folder of the build machine. All this is reading. Nothing from GitHub runs on the Mac.
+   - **The Mac file.** It builds `hstack`, packs it, and unpacks it again. The unpacked program must print the version, run on macOS 11, need no library from outside macOS, and hold no path of the maintainer's home folder or Rust folders. Every scenario runs against it.
 
-If `draft` stops, nothing is public. If the upload itself broke, an incomplete draft can be on GitHub. `draft` refuses a version that already has a draft or a release, so delete the old draft on GitHub first. The program comes from the maintainer's Mac, so nobody else can prove how it was built. A build at GitHub with attestations is planned for the time when others install hStack.
+   Then the three packed files go into a draft release with one `SHA256SUMS`. Each holds the program, its license, and the licenses of the libraries inside it. A draft is visible to the maintainers only, and has no tag.
+3. `python3 scripts/release.py publish <version>` downloads the draft, compares its files with their checksums, and makes it public as GitHub's latest. GitHub then creates the tag on the commit that the program was built from.
+
+If `draft` stops, nothing is public. If the upload itself broke, an incomplete draft can be on GitHub. `draft` refuses a version that already has a draft or a release, so delete the old draft on GitHub first. GitHub deletes the Linux files of a run after 90 days. Then start that run again. The Mac program comes from the maintainer's Mac, so nobody else can prove how it was built. A build at GitHub with attestations is planned for the time when others install hStack.
+
+**The Linux program is static.** It holds the C library musl and needs none of the system, so one file runs on every distribution. The cage still needs `bubblewrap`. Two things differ from a build with glibc:
+
+- **Users.** Without `HOME` or `USER`, hStack asks for the user's entry. musl reads `/etc/passwd` and asks `nscd`, and nothing else. A user from a directory service such as LDAP has to set both variables, as every login does.
+- **Names of computers.** musl reads `/etc/hosts` and asks the DNS servers in `/etc/resolv.conf`. It does not read `/etc/nsswitch.conf`, so it finds no `.local` name through Avahi.
+
+No difference in speed was measurable. On 2026-12-29 on Ubuntu 24.04 arm64 in a virtual machine that others used too, with 20 samples each: `hstack status` took 2.2 ms with both, and the scenario `bug_fix_red_base` 299 ms with musl and 291 ms with glibc.
 
 Up to 0.11.1, a workflow at GitHub built and published the release. GitHub often had no free Mac for it. On 2026-12-28, the workflow before that one released `v0.10.0`, for the skills alone. The Python program had its last release, `factory-v0.3.1`, on 2026-12-25.
 
