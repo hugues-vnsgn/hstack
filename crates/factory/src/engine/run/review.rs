@@ -79,6 +79,7 @@ impl Work<'_> {
             reads_checkout,
             read_only_dirs,
             rules: None,
+            first_step: None,
         };
         let (role, brief) = (AttemptRole::Verifier, brief.text());
         self.attempt(role, Some(head), &artifact_dir, |on_beat, ending| {

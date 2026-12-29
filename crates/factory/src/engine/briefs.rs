@@ -1,5 +1,5 @@
-//! What hStack tells a worker. The words are part of the behavior, so all but the hStack rules are
-//! those of 0.3.1.
+//! What hStack tells a worker. The words are part of the behavior, so all but those about the hStack
+//! rules and the playbooks are those of 0.3.1.
 //!
 //! A brief is a list of paragraphs with an empty line between two of them.
 
@@ -44,6 +44,14 @@ Go through the rules of the spec. Two rules that contradict each other are a blo
 When you cannot decide a rule from what you can read, for example because it depends on the source of a dependency, add the rule to `unchecked`. Never pass it silently. It is not a finding, and the verdict covers only what you could check.
 `concerns` is `secrets` for passwords, tokens and keys, `permissions` for who may see or do what, `money` for prices, payments and balances, and `personal-data` for data about a person. Use `other` only when none of these fits.
 List only a rule that this diff could break, and no rule that a passing Tier 1 test already decides. An empty `unchecked` list is the normal answer."#;
+
+const HOW_TO_NAME_A_RULE: &str = "\
+A finding that breaks one of these rules names it in `rule`. Use `blocking` only when the break can \
+cause a wrong result, a security hole or a change that the next developer cannot maintain. A \
+matter of taste is `non-blocking`.
+
+`rule` is one more field of the finding, as in `\"rule\": \"<name>\"`. Leave it out if the finding \
+breaks none of them. Only these names count:";
 
 /// The brief of a builder.
 #[derive(Debug, Clone, Copy)]
@@ -126,6 +134,38 @@ pub struct VerifierBrief<'a> {
     pub read_only_dirs: &'a [PathBuf],
     /// The hStack rules for the review.
     pub rules: Option<&'a Rules>,
+    /// What the first step of the playbook showed, if it wrote tests.
+    pub first_step: Option<FirstStep<'a>>,
+}
+
+/// What the tests of a run showed before the change itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FirstStep<'a> {
+    /// The new test of a bug fix failed, and Tier 1 said this about it.
+    FailingTest { tier1_summary: &'a str },
+    /// The tests of a refactoring passed.
+    PassingTests,
+}
+
+impl FirstStep<'_> {
+    fn paragraphs(self) -> Vec<String> {
+        match self {
+            Self::FailingTest { tier1_summary } => vec![
+                "## The failing test".to_owned(),
+                "This run began with a test that must fail because of the bug. Return FAIL with a \
+                 blocking finding if it failed for another reason, such as a compile error or a \
+                 missing file. Before the fix, Tier 1 said:"
+                    .to_owned(),
+                fenced(pystr::strip(tier1_summary), "text"),
+            ],
+            Self::PassingTests => vec![
+                "## Refactoring".to_owned(),
+                "This change is a refactoring, so the behavior must stay the same. The tests of \
+                 the first step passed before the change."
+                    .to_owned(),
+            ],
+        }
+    }
 }
 
 impl VerifierBrief<'_> {
@@ -146,7 +186,15 @@ impl VerifierBrief<'_> {
             ),
             HOW_TO_JUDGE.to_owned(),
         ];
-        parts.extend(self.rules.map(Rules::text));
+        if let Some(rules) = self.rules {
+            let names: Vec<String> = rules.names().map(|name| format!("`{name}`")).collect();
+            parts.extend([
+                rules.text(),
+                "### The name of a broken rule".to_owned(),
+                HOW_TO_NAME_A_RULE.to_owned(),
+                names.join(", "),
+            ]);
+        }
         parts.extend(read_only_folders(self.read_only_dirs));
         parts.extend([
             format!("## Spec: {}", spec.title),
@@ -156,6 +204,9 @@ impl VerifierBrief<'_> {
         parts.extend([
             "## Tier 1 summary".to_owned(),
             fenced(pystr::strip(self.tier1_summary), "text"),
+        ]);
+        parts.extend(self.first_step.into_iter().flat_map(FirstStep::paragraphs));
+        parts.extend([
             format!("## Diff at {head}"),
             fenced(self.diff.trim_end_matches('\n'), "diff"),
         ]);
@@ -325,10 +376,26 @@ mod tests {
             reads_checkout: false,
             read_only_dirs: &[],
             rules: None,
+            first_step: None,
         };
         let brief = verifier.text();
         assert!(brief.contains("```text\nTier 1 PASS\n```\n"));
         assert!(brief.ends_with("```diff\n+hello \n+\t\n```\n"));
+    }
+
+    fn a_review<'a>(spec: &'a WorkItemSpec, head: &'a CommitId) -> VerifierBrief<'a> {
+        VerifierBrief {
+            spec,
+            diff: "+hello",
+            tier1_summary: "Tier 1 PASS",
+            head,
+            base_failures: &[],
+            review: ReviewKind::CrossVendor,
+            reads_checkout: false,
+            read_only_dirs: &[],
+            rules: None,
+            first_step: None,
+        }
     }
 
     /// The headings of a brief that begin a section.
@@ -382,6 +449,7 @@ mod tests {
             reads_checkout: true,
             read_only_dirs: &folders,
             rules: Some(&rules),
+            first_step: None,
         };
         let brief = verifier.text();
         assert_eq!(
@@ -398,7 +466,75 @@ mod tests {
             rules: None,
             ..verifier
         };
-        let section = format!("{}\n\n", rules.text());
-        assert_eq!(without.text(), brief.replace(&section, ""));
+        let (start, rest) = brief.split_once("## hStack rules").unwrap();
+        let (_, end) = rest.split_once("## Read-only folders").unwrap();
+        assert_eq!(without.text(), format!("{start}## Read-only folders{end}"));
+    }
+
+    #[test]
+    fn a_reviewer_reads_the_rules_and_how_to_name_a_broken_one() {
+        let spec = a_spec();
+        let head = "b".repeat(40).parse().unwrap();
+        let rules = Rules::for_review(Playbook::Refactoring, &[Language::Rust]);
+        let brief = VerifierBrief {
+            rules: Some(&rules),
+            ..a_review(&spec, &head)
+        }
+        .text();
+        let (_, told) = brief.split_once(&rules.text()).unwrap();
+        let (told, _) = told.split_once("\n\n## Spec: Greet").unwrap();
+        assert!(told.contains(
+            "A finding that breaks one of these rules names it in `rule`. Use `blocking` only when \
+             the break can cause a wrong result, a security hole or a change that the next \
+             developer cannot maintain. A matter of taste is `non-blocking`."
+        ));
+        // `rust: errors` stands nowhere in the text of the rules.
+        for name in ["model-the-domain", "rust: errors", "rust: api shape"] {
+            assert!(told.contains(&format!("`{name}`")), "{name}: {told}");
+        }
+        for name in ["rust", "fix-root-causes", "sql: sets"] {
+            assert!(!told.contains(&format!("`{name}`")), "{name}: {told}");
+        }
+    }
+
+    #[test]
+    fn a_reviewer_reads_what_the_first_step_of_the_playbook_showed() {
+        let spec = a_spec();
+        let head = "b".repeat(40).parse().unwrap();
+        let review = a_review(&spec, &head);
+        assert_eq!(
+            sections(&review.text()),
+            [
+                "## Spec: Greet",
+                "## Tier 1 summary",
+                &format!("## Diff at {head}")
+            ]
+        );
+        let after = |first_step| {
+            let brief = VerifierBrief {
+                first_step: Some(first_step),
+                ..review
+            }
+            .text();
+            let (start, rest) = brief.split_once("```text\nTier 1 PASS\n```\n\n").unwrap();
+            let (told, end) = rest.split_once("## Diff at").unwrap();
+            let without = format!("{start}```text\nTier 1 PASS\n```\n\n## Diff at{end}");
+            assert_eq!(without, review.text());
+            told.to_owned()
+        };
+        assert_eq!(
+            after(FirstStep::FailingTest {
+                tier1_summary: "\nTier 1 FAIL\n1 test failed\n"
+            }),
+            "## The failing test\n\nThis run began with a test that must fail because of the bug. \
+             Return FAIL with a blocking finding if it failed for another reason, such as a compile \
+             error or a missing file. Before the fix, Tier 1 said:\n\n```text\nTier 1 FAIL\n1 test \
+             failed\n```\n\n"
+        );
+        assert_eq!(
+            after(FirstStep::PassingTests),
+            "## Refactoring\n\nThis change is a refactoring, so the behavior must stay the same. \
+             The tests of the first step passed before the change.\n\n"
+        );
     }
 }

@@ -203,6 +203,7 @@ fn answer(call: &str, with: &Value) -> Result<Value, String> {
             reads_checkout: arg(with, "reads_checkout") == true,
             read_only_dirs: &read_only_dirs,
             rules: None,
+            first_step: None,
         }
         .text(),
         "review_feedback" => review_feedback(
