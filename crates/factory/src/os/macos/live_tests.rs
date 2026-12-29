@@ -208,6 +208,8 @@ impl Check {
             checkout: checkout.to_owned(),
             tmp: resolve(tmp.path()),
             hidden_home: crate::os::user::home().unwrap(),
+            read_dirs: Vec::new(),
+            home_links: Vec::new(),
             allow: allow.to_vec(),
         };
         let rules = check_profile(&cage, user_temporary_folder).unwrap();

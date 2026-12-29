@@ -98,6 +98,8 @@ impl Layout {
             checkout: self.at("owner/.hstack/work/run-1"),
             tmp: self.at("tmp"),
             hidden_home: self.at("owner"),
+            read_dirs: Vec::new(),
+            home_links: Vec::new(),
             allow: allow.to_vec(),
         }
     }
@@ -463,6 +465,8 @@ fn tier1_cage_dispatch(_call: &str, args: &Value) -> Result<Value, String> {
         checkout: PathBuf::from(support::arg_str(args, "checkout")),
         tmp: PathBuf::from(support::arg_str(args, "tmp")),
         hidden_home: PathBuf::from(support::arg_str(args, "home")),
+        read_dirs: Vec::new(),
+        home_links: Vec::new(),
         allow,
     };
     check_profile(&cage, || Ok(user_temp.clone()))

@@ -212,6 +212,8 @@ impl<'a> CheckRoom<'a> {
             checkout: checkout.clone(),
             tmp,
             hidden_home,
+            read_dirs: Vec::new(),
+            home_links: Vec::new(),
             allow: allow.to_vec(),
         };
         let cage = Cage::Check(cage).ready(&folder.join("profile"))?;

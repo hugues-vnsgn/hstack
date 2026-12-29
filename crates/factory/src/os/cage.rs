@@ -75,8 +75,9 @@ pub enum Login {
 
 /// The rules for a command of a repo: Tier 1, a formatter or a hidden test.
 ///
-/// It may start any program and read everything outside `hidden_home`. It may write only below
-/// `checkout` and `tmp`, and it has no network. `allow` adds what the repo config asks for.
+/// It may start any program. On macOS it reads everything outside `hidden_home`, on Linux only the
+/// programs and settings of the system and what this names. It may write only below `checkout` and
+/// `tmp`, and it has no network. `allow` adds what the repo config asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckCage {
     pub checkout: PathBuf,
@@ -84,7 +85,22 @@ pub struct CheckCage {
     /// The user's home folder. The command can read nothing in it but `checkout` and `tmp`, if they
     /// lie there. Neither of them may hold it.
     pub hidden_home: PathBuf,
+    /// Folders elsewhere that it may read, with everything in them. None of them may hold
+    /// `hidden_home`.
+    pub read_dirs: Vec<PathBuf>,
+    /// The same folders under the names that the user wrote below the home folder. Each becomes a
+    /// link in the command's own home, which is `home` in `tmp`.
+    pub home_links: Vec<HomeLink>,
     pub allow: Vec<SandboxAllow>,
+}
+
+/// A link in the own home of a command, so that a tool finds its folder there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HomeLink {
+    /// Where it lies below the home, such as `.rustup`.
+    pub name: PathBuf,
+    /// The real folder.
+    pub target: PathBuf,
 }
 
 /// Rules that this system enforces on every program that [`super::process::run_caged`] starts under

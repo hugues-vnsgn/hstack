@@ -24,6 +24,8 @@ pub mod user;
 
 mod system;
 
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(any(test, not(target_os = "macos")))]
@@ -92,6 +94,8 @@ mod tests {
             checkout: "a".into(),
             tmp: "b".into(),
             hidden_home: "c".into(),
+            read_dirs: Vec::new(),
+            home_links: Vec::new(),
             allow: vec![],
         });
         let text = format!(

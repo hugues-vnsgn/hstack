@@ -475,6 +475,8 @@ fn check_cage(
         checkout: checkout.clone(),
         tmp,
         hidden_home: home,
+        read_dirs: Vec::new(),
+        home_links: Vec::new(),
         allow: Vec::new(),
     });
     let cage = cage
