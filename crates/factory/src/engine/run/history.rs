@@ -288,15 +288,17 @@ pub(in crate::engine) fn step_feedback(
     summary: &str,
     start: &CommitId,
 ) -> String {
-    let said = fenced(summary, "text");
-    let mut feedback = format!("The step `{}` failed on `{failed}`.\n\n{said}", Step::Test);
-    if failed != start {
-        feedback.push_str(
-            "\n\nhStack took that commit back, so the checkout has the files of the base again. Add \
-             the tests again, and nothing else.",
-        );
-    }
-    feedback
+    let next = if failed == start {
+        "The files that it added are in your checkout. You may change them."
+    } else {
+        "hStack took that commit back, so the checkout has the files of the base again. Add the \
+         tests again, and nothing else."
+    };
+    format!(
+        "The step `{}` failed on `{failed}`.\n\n{}\n\n{next}",
+        Step::Test,
+        fenced(summary, "text")
+    )
 }
 
 /// It names neither the set nor what it printed, because the builder must not learn how it is

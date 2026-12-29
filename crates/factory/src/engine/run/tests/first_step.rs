@@ -274,6 +274,9 @@ fn a_test_that_does_not_show_what_it_must_goes_back_to_its_builder() {
         );
         assert!(briefs[1].contains(&failed), "{}", briefs[1]);
         assert!(briefs[1].contains(said), "{}", briefs[1]);
+        // Else the rules of the step would forbid the repair.
+        let own_files = "The files that it added are in your checkout. You may change them.";
+        assert!(briefs[1].contains(own_files), "{}", briefs[1]);
         // The build is a new step, so it does not hear of the rounds before it.
         assert!(!briefs[2].contains("## Fix round"), "{}", briefs[2]);
         assert!(briefs[3].contains("Tier 1 failed on `"), "{}", briefs[3]);
@@ -304,9 +307,11 @@ fn wrong_again(test: &str, round: usize) -> &'static str {
 fn a_first_step_that_changes_more_than_new_tests_starts_again_from_the_base() {
     let Some(rig) = rig() else { return };
     rig.push_upstream(("src/gone.txt", "gone\n"));
+    rig.push_upstream(("src/kept.test.sh", "true\n"));
     // Upper and lower case count, so this is no file of the pattern `**/*Test.*`.
     let contest: File = ("src/contest.rs", "contest\n");
-    let first = edit(&[WANTS_WORLD, GOOD, contest]).deletes("src/gone.txt");
+    let weaker: File = ("src/kept.test.sh", "\n");
+    let first = edit(&[WANTS_WORLD, GOOD, contest, weaker]).deletes("src/gone.txt");
     let found = std::cell::RefCell::default();
     let builder = Builder::new()
         .edits(first)
@@ -328,10 +333,15 @@ fn a_first_step_that_changes_more_than_new_tests_starts_again_from_the_base() {
         "src/app.txt was edited",
         "src/contest.rs was added",
         "src/gone.txt was deleted",
+        "src/kept.test.sh was edited",
     ] {
         assert!(brief.contains(named), "{named}: {brief}");
     }
     let feedback = brief.split_once("## Fix round").unwrap().1;
+    assert!(
+        feedback.contains("hStack took that commit back") && !feedback.contains("You may change"),
+        "{feedback}"
+    );
     assert!(!feedback.contains("tests/world.test.sh"), "{feedback}");
     // Tier 1 never ran on it.
     assert_eq!(rig.results(&run, GateName::HeadTier1).len(), 2);
@@ -558,6 +568,13 @@ fn the_formatter_leaves_a_locked_test_alone() {
     assert_eq!(format[0]["files"], json!([WANTS_WORLD.0]));
     assert_eq!(format[1]["files"], json!([APP]));
     assert_eq!(format[1]["left_out"], json!([WANTS_WORLD.0]));
+    // The owner can do nothing about that in the config.
+    let said = format[1]["summary"].as_str().unwrap();
+    assert!(
+        said.contains("may not change the tests of the first step")
+            && !said.contains("config fault"),
+        "{said}"
+    );
     // The first step ends with what the formatter made.
     let step_sha = run.progress.as_ref().unwrap().step_sha();
     assert_eq!(rig.first_steps(&run), [(step_sha.cloned(), true)]);
@@ -875,15 +892,25 @@ fn a_run_without_a_playbook_is_built_as_a_feature() {
     );
 }
 
+/// Whether a builder's brief has these rules and no more. Those of another language would follow.
+fn has_rules(brief: &str, rules: &str) -> bool {
+    let after = brief.split_once(rules).map(|(_, after)| after);
+    after.is_some_and(|after| !after.contains("\n### "))
+}
+
 #[test]
 fn each_builder_gets_the_rules_of_its_step_and_of_the_languages_of_the_project() {
     let Some(rig) = rig() else { return };
     rig.push_upstream(("src/lib.rs", "\n"));
     let edits = [edit(&[WANTS_WORLD]), edit(&[GOOD, ("src/new.sql", "\n")])];
     let briefs = |languages: &[Language]| {
-        let builder = builds(&edits);
-        let run = rig.play(Playbook::BugFix, &builder, &Verifier::passes());
+        let (builder, verifier) = (builds(&edits), Verifier::passes());
+        let run = rig.play(Playbook::BugFix, &builder, &verifier);
         assert_eq!(run.state, Verified);
+        // The change adds the first SQL file, which does not count.
+        let expected = Rules::for_review(Playbook::BugFix, languages).text();
+        let expected = format!("{expected}\n\n### The name of a broken rule\n");
+        assert!(verifier.briefs()[0].contains(&expected));
         for attempt in rig.attempts(&run) {
             let expected = RulesStamp::of_this_hstack(&rules::checksum());
             assert_eq!(attempt.rules, Some(expected));
@@ -891,7 +918,7 @@ fn each_builder_gets_the_rules_of_its_step_and_of_the_languages_of_the_project()
         let steps = [Step::Test, Step::Build];
         for (brief, step) in builder.briefs().iter().zip(steps) {
             let expected = Rules::for_step(Playbook::BugFix, step, languages).text();
-            assert!(brief.contains(&expected), "{step}: {brief}");
+            assert!(has_rules(brief, &expected), "{step}: {brief}");
         }
     };
     briefs(&[Language::Rust]);
