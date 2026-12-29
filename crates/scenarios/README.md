@@ -29,4 +29,5 @@ run in the real cage, so they read their plan from the login file, which the cag
 
 Recorded answers show `<run-1>`, `<commit-1>`, `<time>`, `<version>` and `<home>` in the place of
 what differs between two starts. A line of more than 160 characters is cut and ends with a hash of
-the whole line, except in scenarios that set `full_text`.
+the whole line, except in scenarios that set `full_text`. Of the hStack rules in a brief they show
+only the headings, so that an edit of a skill changes no answer.

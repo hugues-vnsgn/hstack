@@ -26,7 +26,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 pub use activity::Activity;
-pub use agy::{AGY_BRIEF_LIMIT, AgyDriver, AgyQuota, agy_model_id, check_agy_quota, read_quota};
+pub use agy::{AgyDriver, AgyQuota, agy_model_id, check_agy_quota, read_quota};
 pub use claude::{ClaudeDriver, renew_claude_login};
 pub use design::read_design;
 
@@ -195,6 +195,14 @@ pub fn make_verifier_driver(
     })
 }
 
+/// Whether the tool can take a brief of this size.
+pub fn takes_brief(driver: DriverName, brief: &str) -> bool {
+    match driver {
+        DriverName::Claude => true,
+        DriverName::Agy => brief.len() <= agy::BRIEF_LIMIT,
+    }
+}
+
 /// All variables that a worker gets. `first` are the folders before `.local/bin` on its `PATH`.
 ///
 /// `hstack doctor` starts both tools with the same variables, to find what a worker would find.
@@ -294,6 +302,7 @@ fn verdict_schema() -> Value {
                         "path": {"type": "string"},
                         "line": {"type": ["integer", "null"]},
                         "message": {"type": "string"},
+                        "rule": {"type": ["string", "null"]},
                     },
                 },
             },

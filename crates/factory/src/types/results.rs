@@ -244,6 +244,9 @@ pub struct VerifierFinding {
     pub path: String,
     pub message: String,
     pub line: Option<i64>,
+    /// The name of the hStack rule that the change breaks, if it is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rule: Option<String>,
 }
 
 /// A rule of the spec that the verifier could not decide.
@@ -446,6 +449,7 @@ mod tests {
                 path: "src/app.txt".to_owned(),
                 message: "wrong".to_owned(),
                 line: None,
+                rule: None,
             }],
             reason: "claude verdict FAIL".to_owned(),
             duration_s: 2.0,

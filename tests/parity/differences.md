@@ -1,6 +1,6 @@
 # Allowed differences
 
-The Rust factory may differ from the Python factory 0.3.1 in thirty-two places. Anything else is a fault.
+The Rust factory may differ from the Python factory 0.3.1 in thirty-three places. Anything else is a fault.
 
 1. **The wording of `--help` and of usage errors.** The commands, the flags and the exit codes stay the same. `hstack help` and `hstack -V` work too.
 2. **The version line.** `hstack --version` names the Rust release.
@@ -34,3 +34,4 @@ The Rust factory may differ from the Python factory 0.3.1 in thirty-two places. 
 30. **A merge that ends at the first look at the pull request.** Rust notes the failure in the ledger with the action `pr_view`, as it does for the checks with `pr_checks`. Python notes only the second.
 31. **The three new keys of 0.12.0.** Rust accepts `playbook` in a spec, `test_paths` in `[verification]` and `skills` at the top level of a repo config. Python 0.3.1 refuses them as unknown keys. The keys do not change a run yet.
 32. **The version of the ledger.** Rust writes version 5, which holds the playbook and the step of a run and the rules of an attempt. It upgrades a ledger of 0.3.1 and keeps a copy, but refuses while a run in it is not finished. Python reads version 4 only and refuses version 5.
+33. **The review by the hStack rules.** The brief of a verifier holds these rules, and a finding may name the one that a change breaks in `rule`. Python takes such an answer for malformed. `hstack status <run_id>` lists what the last review of the head found, and so do the commands that end with the same text, such as `hstack run`. Python does not show it.

@@ -36,7 +36,7 @@ const LOGIN: [&str; 3] = [".gemini", "antigravity-cli", "antigravity-oauth-token
 const LOGIN_LIMIT: usize = 65_536;
 
 /// `agy` gets the brief as an argument, which can hold only so many bytes.
-pub const AGY_BRIEF_LIMIT: usize = 128_000;
+pub(super) const BRIEF_LIMIT: usize = 128_000;
 
 /// How long `agy` may take to tell its quota.
 const QUOTA_LIMIT: Duration = Duration::from_secs(30);
@@ -328,9 +328,9 @@ fn print_timeout(timeout: Duration) -> String {
 /// Why `agy` cannot take such a brief as an argument.
 fn unfit(what: &str, brief: &str) -> Option<String> {
     let size = brief.len();
-    if size > AGY_BRIEF_LIMIT {
+    if size > BRIEF_LIMIT {
         Some(format!(
-            "{what} is {size} bytes, over the {AGY_BRIEF_LIMIT}-byte agy argv cap"
+            "{what} is {size} bytes, over the {BRIEF_LIMIT}-byte agy argv cap"
         ))
     } else if brief.contains('\0') {
         Some(format!(

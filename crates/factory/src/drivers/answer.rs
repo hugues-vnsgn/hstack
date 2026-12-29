@@ -283,13 +283,14 @@ impl Judgement {
 
 fn finding(item: &Value) -> Result<VerifierFinding, String> {
     const NEEDED: [&str; 3] = ["severity", "path", "message"];
+    const OPTIONAL: [&str; 2] = ["line", "rule"];
     let fields = item
         .as_object()
         .filter(|fields| NEEDED.iter().all(|name| fields.contains_key(*name)))
         .ok_or("lacks severity, path or message")?;
     let mut unknown: Vec<&String> = fields
         .keys()
-        .filter(|name| *name != "line" && !NEEDED.contains(&name.as_str()))
+        .filter(|name| !NEEDED.contains(&name.as_str()) && !OPTIONAL.contains(&name.as_str()))
         .collect();
     if !unknown.is_empty() {
         unknown.sort();
@@ -306,11 +307,16 @@ fn finding(item: &Value) -> Result<VerifierFinding, String> {
     if !line.is_null() && line.as_i64().is_none() {
         return Err(format!("line {} is not an integer", repr(line)));
     }
+    let rule = field(Some(fields), "rule");
+    if !rule.is_null() && !rule.is_string() {
+        return Err("rule must be a string".to_owned());
+    }
     Ok(VerifierFinding {
         severity,
         path: path.clone(),
         message: message.clone(),
         line: line.as_i64(),
+        rule: rule.as_str().map(str::to_owned),
     })
 }
 

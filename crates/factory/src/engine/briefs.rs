@@ -1,18 +1,19 @@
-//! What hStack tells a worker. The words are part of the behavior, so all but the hStack rules are
-//! those of 0.3.1.
+//! What hStack tells a worker. The words are part of the behavior, so all but those about the hStack
+//! rules and the playbooks are those of 0.3.1.
 //!
 //! A brief is a list of paragraphs with an empty line between two of them.
 
 use std::path::PathBuf;
 
 use crate::draft::{finding_line, unchecked_line};
+use crate::drivers::takes_brief;
 use crate::git::DiffEntry;
 use crate::pystr;
 use crate::rules::Rules;
 use crate::text::markdown::{fenced, inline_code, one_line, visible};
 use crate::text::redact::redact_secrets;
 use crate::types::{
-    AllowedBaseFailure, CommitId, RepoPath, ReviewKind, SetupConfig, UncheckedRule,
+    AllowedBaseFailure, CommitId, DriverName, RepoPath, ReviewKind, SetupConfig, UncheckedRule,
     VerificationConfig, VerifierFinding, WorkItemSpec,
 };
 
@@ -58,6 +59,14 @@ const HOW_TO_DESIGN: &str = r#"Answer with JSON only: {"files": [{"path": "<file
 `files` names each file that the change adds, edits or deletes, and there is at least one. A file to edit or delete is at the base, and one to add is not. A renamed file is one to delete and one to add.
 `tests` names each test that proves the spec, and there is at least one. If the spec needs no new test, name the existing one that covers it. If you do not change it, leave it out of `files`.
 Write each path from the root of the repository, with `/` between the folders. No text may be empty."#;
+
+const HOW_TO_NAME_A_RULE: &str = "\
+A finding that breaks one of these rules names it in `rule`. Use `blocking` only when the break can \
+cause a wrong result, a security hole or a change that the next developer cannot maintain. A \
+matter of taste is `non-blocking`.
+
+`rule` is one more field of the finding, as in `\"rule\": \"<name>\"`. Leave it out if the finding \
+breaks none of them. Only these names count:";
 
 /// The brief of a builder.
 #[derive(Debug, Clone, Copy)]
@@ -130,9 +139,11 @@ impl BuilderBrief<'_> {
 pub enum DesignSight<'a> {
     /// It starts in the files of the base.
     Checkout { read_only_dirs: &'a [PathBuf] },
-    /// It can open no file, so the brief names those at the base, as many as fit. A tool takes a
-    /// brief of at most `limit` bytes.
-    Names { files: &'a [RepoPath], limit: usize },
+    /// It can open no file, so the brief names those at the base, as many as this tool takes.
+    Names {
+        files: &'a [RepoPath],
+        driver: DriverName,
+    },
 }
 
 /// The brief of the step `design`.
@@ -185,11 +196,10 @@ impl DesignBrief<'_> {
                 pystr::strip(feedback).to_owned(),
             ]);
         }
-        if let DesignSight::Names { files, limit } = self.sight {
-            let room = limit.saturating_sub(paragraphs(&parts).len());
-            parts.extend(names_at_base(files, room));
+        match self.sight {
+            DesignSight::Checkout { .. } => paragraphs(&parts),
+            DesignSight::Names { files, driver } => with_names_at_base(&parts, files, driver),
         }
-        paragraphs(&parts)
     }
 
     /// What the change may not touch, as the Diff Gate will judge it.
@@ -232,32 +242,30 @@ fn codes(texts: &[String]) -> String {
     quoted.join(", ")
 }
 
-/// The names of the files at the base, in at most `room` bytes. If not all fit, those nearest to the
-/// root come first, because they show best how a project is built.
-fn names_at_base(files: &[RepoPath], room: usize) -> Vec<String> {
-    // The heading, the sentences and the fence need less than this.
-    const FRAME: usize = 400;
+/// The brief with the names of the files at the base behind it. If the tool does not take them all,
+/// those nearest to the root come first, because they show best how a project is built.
+fn with_names_at_base(brief: &[String], files: &[RepoPath], driver: DriverName) -> String {
     let mut names: Vec<String> = files.iter().map(|path| visible(&path.to_text())).collect();
-    let (room, all) = (room.saturating_sub(FRAME), names.len());
-    let mut size: usize = names.iter().map(|name| name.len() + 1).sum();
-    let mut note = "These are all files at the base.".to_owned();
-    if size > room {
-        names.sort_by_key(|name| name.matches('/').count());
-        while size > room {
-            let Some(name) = names.pop() else { break };
-            size -= name.len() + 1;
-        }
-        note = format!(
-            "The base has {all} files. These {} are nearest to its root. The rest did not fit, so \
-             a file that you miss here can still be there.",
-            names.len()
-        );
+    let with = |names: &[String], note: &str| {
+        let names = fenced(&names.join("\n"), "text");
+        let section = ["## Files at the base", note, &names].map(str::to_owned);
+        paragraphs(&[brief, &section].concat())
+    };
+    let whole = with(&names, "These are all files at the base.");
+    if takes_brief(driver, &whole) {
+        return whole;
     }
-    vec![
-        "## Files at the base".to_owned(),
-        note,
-        fenced(&names.join("\n"), "text"),
-    ]
+    names.sort_by_key(|name| name.matches('/').count());
+    let all = names.len();
+    let first = |count: usize| {
+        let note = format!(
+            "The base has {all} files. These {count} are nearest to its root. The rest did not \
+             fit, so a file that you miss here can still be there."
+        );
+        with(&names[..count], &note)
+    };
+    let counts: Vec<usize> = (1..all).collect();
+    first(counts.partition_point(|&count| takes_brief(driver, &first(count))))
 }
 
 /// The brief of a verifier.
@@ -275,6 +283,38 @@ pub struct VerifierBrief<'a> {
     pub read_only_dirs: &'a [PathBuf],
     /// The hStack rules for the review.
     pub rules: Option<&'a Rules>,
+    /// What the first step of the playbook showed, if it wrote tests.
+    pub first_step: Option<FirstStep<'a>>,
+}
+
+/// What the tests of a run showed before the change itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FirstStep<'a> {
+    /// The new test of a bug fix failed, and Tier 1 said this about it.
+    FailingTest { tier1_summary: &'a str },
+    /// The tests of a refactoring passed.
+    PassingTests,
+}
+
+impl FirstStep<'_> {
+    fn paragraphs(self) -> Vec<String> {
+        match self {
+            Self::FailingTest { tier1_summary } => vec![
+                "## The failing test".to_owned(),
+                "This run began with a test that must fail because of the bug. Return FAIL with a \
+                 blocking finding if it failed for another reason, such as a compile error or a \
+                 missing file. Before the fix, Tier 1 said:"
+                    .to_owned(),
+                fenced(pystr::strip(tier1_summary), "text"),
+            ],
+            Self::PassingTests => vec![
+                "## Refactoring".to_owned(),
+                "This change is a refactoring, so the behavior must stay the same. The tests of \
+                 the first step passed before the change."
+                    .to_owned(),
+            ],
+        }
+    }
 }
 
 impl VerifierBrief<'_> {
@@ -295,7 +335,15 @@ impl VerifierBrief<'_> {
             ),
             HOW_TO_JUDGE.to_owned(),
         ];
-        parts.extend(self.rules.map(Rules::text));
+        if let Some(rules) = self.rules {
+            let names: Vec<String> = rules.names().map(|name| format!("`{name}`")).collect();
+            parts.extend([
+                rules.text(),
+                "### The name of a broken rule".to_owned(),
+                HOW_TO_NAME_A_RULE.to_owned(),
+                names.join(", "),
+            ]);
+        }
         parts.extend(read_only_folders(self.read_only_dirs));
         parts.extend([
             format!("## Spec: {}", spec.title),
@@ -305,6 +353,9 @@ impl VerifierBrief<'_> {
         parts.extend([
             "## Tier 1 summary".to_owned(),
             fenced(pystr::strip(self.tier1_summary), "text"),
+        ]);
+        parts.extend(self.first_step.into_iter().flat_map(FirstStep::paragraphs));
+        parts.extend([
             format!("## Diff at {head}"),
             fenced(self.diff.trim_end_matches('\n'), "diff"),
         ]);
@@ -475,10 +526,26 @@ mod tests {
             reads_checkout: false,
             read_only_dirs: &[],
             rules: None,
+            first_step: None,
         };
         let brief = verifier.text();
         assert!(brief.contains("```text\nTier 1 PASS\n```\n"));
         assert!(brief.ends_with("```diff\n+hello \n+\t\n```\n"));
+    }
+
+    fn a_review<'a>(spec: &'a WorkItemSpec, head: &'a CommitId) -> VerifierBrief<'a> {
+        VerifierBrief {
+            spec,
+            diff: "+hello",
+            tier1_summary: "Tier 1 PASS",
+            head,
+            base_failures: &[],
+            review: ReviewKind::CrossVendor,
+            reads_checkout: false,
+            read_only_dirs: &[],
+            rules: None,
+            first_step: None,
+        }
     }
 
     /// The headings of a brief that begin a section.
@@ -532,6 +599,7 @@ mod tests {
             reads_checkout: true,
             read_only_dirs: &folders,
             rules: Some(&rules),
+            first_step: None,
         };
         let brief = verifier.text();
         assert_eq!(
@@ -548,8 +616,76 @@ mod tests {
             rules: None,
             ..verifier
         };
-        let section = format!("{}\n\n", rules.text());
-        assert_eq!(without.text(), brief.replace(&section, ""));
+        let (start, rest) = brief.split_once("## hStack rules").unwrap();
+        let (_, end) = rest.split_once("## Read-only folders").unwrap();
+        assert_eq!(without.text(), format!("{start}## Read-only folders{end}"));
+    }
+
+    #[test]
+    fn a_reviewer_reads_the_rules_and_how_to_name_a_broken_one() {
+        let spec = a_spec();
+        let head = "b".repeat(40).parse().unwrap();
+        let rules = Rules::for_review(Playbook::Refactoring, &[Language::Rust]);
+        let brief = VerifierBrief {
+            rules: Some(&rules),
+            ..a_review(&spec, &head)
+        }
+        .text();
+        let (_, told) = brief.split_once(&rules.text()).unwrap();
+        let (told, _) = told.split_once("\n\n## Spec: Greet").unwrap();
+        assert!(told.contains(
+            "A finding that breaks one of these rules names it in `rule`. Use `blocking` only when \
+             the break can cause a wrong result, a security hole or a change that the next \
+             developer cannot maintain. A matter of taste is `non-blocking`."
+        ));
+        // `rust: errors` stands nowhere in the text of the rules.
+        for name in ["model-the-domain", "rust: errors", "rust: api shape"] {
+            assert!(told.contains(&format!("`{name}`")), "{name}: {told}");
+        }
+        for name in ["rust", "fix-root-causes", "sql: sets"] {
+            assert!(!told.contains(&format!("`{name}`")), "{name}: {told}");
+        }
+    }
+
+    #[test]
+    fn a_reviewer_reads_what_the_first_step_of_the_playbook_showed() {
+        let spec = a_spec();
+        let head = "b".repeat(40).parse().unwrap();
+        let review = a_review(&spec, &head);
+        assert_eq!(
+            sections(&review.text()),
+            [
+                "## Spec: Greet",
+                "## Tier 1 summary",
+                &format!("## Diff at {head}")
+            ]
+        );
+        let after = |first_step| {
+            let brief = VerifierBrief {
+                first_step: Some(first_step),
+                ..review
+            }
+            .text();
+            let (start, rest) = brief.split_once("```text\nTier 1 PASS\n```\n\n").unwrap();
+            let (told, end) = rest.split_once("## Diff at").unwrap();
+            let without = format!("{start}```text\nTier 1 PASS\n```\n\n## Diff at{end}");
+            assert_eq!(without, review.text());
+            told.to_owned()
+        };
+        assert_eq!(
+            after(FirstStep::FailingTest {
+                tier1_summary: "\nTier 1 FAIL\n1 test failed\n"
+            }),
+            "## The failing test\n\nThis run began with a test that must fail because of the bug. \
+             Return FAIL with a blocking finding if it failed for another reason, such as a compile \
+             error or a missing file. Before the fix, Tier 1 said:\n\n```text\nTier 1 FAIL\n1 test \
+             failed\n```\n\n"
+        );
+        assert_eq!(
+            after(FirstStep::PassingTests),
+            "## Refactoring\n\nThis change is a refactoring, so the behavior must stay the same. \
+             The tests of the first step passed before the change.\n\n"
+        );
     }
 
     fn closed() -> (VerificationConfig, SetupConfig) {
@@ -628,10 +764,13 @@ mod tests {
     fn a_worker_that_opens_no_file_gets_the_names_that_fit() {
         let spec = a_spec();
         let (verification, setup) = closed();
-        let brief = |files: &[RepoPath], limit| {
+        let brief = |spec: &WorkItemSpec, files: &[RepoPath]| {
             DesignBrief {
-                spec: &spec,
-                sight: DesignSight::Names { files, limit },
+                spec,
+                sight: DesignSight::Names {
+                    files,
+                    driver: DriverName::Agy,
+                },
                 base_failures: &[],
                 verification: &verification,
                 setup: &setup,
@@ -641,7 +780,7 @@ mod tests {
             .text()
         };
         let few = ["a/deep/é.rs", "z.rs", "new\nline `` token=abc"].map(RepoPath::new);
-        let text = brief(&few, 128_000);
+        let text = brief(&spec, &few);
         assert!(text.contains("You cannot open any file"), "{text}");
         let listed = "## Files at the base\n\nThese are all files at the base.\n\n\
             ```text\na/deep/é.rs\nz.rs\nnew\\nline `` token=[REDACTED]\n```\n";
@@ -651,13 +790,19 @@ mod tests {
             .map(|at| RepoPath::new(format!("a/deep/folder/file-{at}.rs")))
             .collect();
         many.push(RepoPath::new("z.rs"));
-        let text = brief(&many, 128_000);
-        assert!((127_000..=128_000).contains(&text.len()), "{}", text.len());
+        let text = brief(&spec, &many);
+        assert!((127_900..=128_000).contains(&text.len()), "{}", text.len());
         assert!(text.contains("The base has 20001 files. These "));
         assert!(text.contains("```text\nz.rs\na/deep/folder/file-0.rs\n"));
         let listed = text.lines().filter(|line| line.ends_with(".rs")).count();
         assert!(text.contains(&format!("These {listed} are nearest")));
-        // Without any room left the driver says that the brief is too long.
-        assert!(brief(&many, 10).ends_with("```text\n\n```\n"));
+        // Such a brief is too long without any name, and the driver says so.
+        let long = WorkItemSpec {
+            body: "-".repeat(128_000),
+            ..a_spec()
+        };
+        let text = brief(&long, &many);
+        assert!(text.ends_with("```text\n\n```\n"));
+        assert!(!takes_brief(DriverName::Agy, &text));
     }
 }
