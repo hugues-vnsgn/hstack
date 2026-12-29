@@ -10,8 +10,8 @@ use std::time::Duration;
 use serde::Serialize;
 
 use crate::types::{
-    AttemptRole, DriverName, EffortLevel, GithubLogin, HoldoutColor, IssueUrl, ModelName,
-    ReviewKind, SandboxAllow, Slug, TypesError, Vendor,
+    AttemptRole, DriverName, EffortLevel, GithubLogin, HoldoutColor, IssueUrl, Language, ModelName,
+    Playbook, ReviewKind, SandboxAllow, Slug, TypesError, Vendor,
 };
 
 /// The variables that hStack itself sets for a Tier 1 command. `[setup] env` cannot name one.
@@ -279,6 +279,8 @@ pub struct VerificationConfig {
     pub tier1_commands: Vec<Argv>,
     /// Patterns of paths that only a spec can open.
     pub protected_paths: Vec<String>,
+    /// Patterns of test paths that a work item may add in its test step.
+    pub test_paths: Vec<String>,
     /// Patterns of paths that a change may add but not edit or remove.
     pub protected_existing_paths: Vec<String>,
     pub protected_package_json_keys: Vec<String>,
@@ -302,6 +304,8 @@ pub struct RepoConfig {
     pub setup: SetupConfig,
     pub verification: VerificationConfig,
     pub trusted_authors: TrustedAuthors,
+    /// The language skills to use instead of detecting them; `None` detects, `Some([])` uses none.
+    pub skills: Option<Vec<Language>>,
 }
 
 impl RepoConfig {
@@ -331,6 +335,7 @@ pub struct WorkItemSpec {
     pub repo_id: Slug,
     pub title: String,
     pub base_branch: String,
+    pub playbook: Playbook,
     pub allowed_protected_paths: Vec<String>,
     pub body: String,
     pub spec_path: PathBuf,
@@ -576,12 +581,14 @@ mod tests {
             verification: VerificationConfig {
                 tier1_commands: vec![],
                 protected_paths: vec![],
+                test_paths: vec![],
                 protected_existing_paths: vec![],
                 protected_package_json_keys: vec![],
                 sandbox_allow: vec![],
                 format_commands: vec![],
             },
             trusted_authors: TrustedAuthors::ForgeAccount,
+            skills: None,
         };
         assert!(repo.trusts("octo"));
         assert!(!repo.trusts("Acme"));

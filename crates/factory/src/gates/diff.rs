@@ -310,6 +310,7 @@ mod tests {
         let verification = VerificationConfig {
             tier1_commands: Vec::new(),
             protected_paths: Vec::new(),
+            test_paths: Vec::new(),
             protected_existing_paths: Vec::new(),
             protected_package_json_keys: vec!["bin".to_owned()],
             sandbox_allow: Vec::new(),
@@ -345,6 +346,7 @@ mod tests {
         let verification = VerificationConfig {
             tier1_commands: Vec::new(),
             protected_paths: Vec::new(),
+            test_paths: Vec::new(),
             protected_existing_paths: Vec::new(),
             protected_package_json_keys: vec!["scripts".to_owned()],
             sandbox_allow: Vec::new(),

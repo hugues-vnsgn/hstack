@@ -5,9 +5,12 @@ use tempfile::TempDir;
 
 use crate::config::holdout::{load_holdout_set_at, relative_name};
 use crate::config::repo::read_only_dir_with_home;
-use crate::config::{hstack_home, load_repo_config, resolve_home, resolve_repo_config};
+use crate::config::{
+    hstack_home, load_repo_config, parse_work_item_spec, resolve_home, resolve_repo_config,
+};
+use crate::gates::repo_path_matches;
 use crate::os::testing::{another_hstack, make_link, no_text};
-use crate::types::{HstackHome, Slug};
+use crate::types::{HstackHome, Language, Playbook, RepoPath, Slug};
 
 fn slug(text: &str) -> Slug {
     text.parse().expect("a slug")
@@ -324,4 +327,184 @@ fn hstack_home_given_and_resolve_home_follow_the_path_rules() {
     let link = root.join("link");
     make_link(&real, &link);
     assert_eq!(resolve_home(&link).root(), crate::os::fs::resolve(&real));
+}
+
+fn repo_config_text(root: &Path, top: &str, verification: &str) -> String {
+    let quote = |path: PathBuf| serde_json::to_string(&path.to_string_lossy()).expect("quoted");
+    format!(
+        "repo_id = \"widgets\"\nrepo_path = {}\ndefault_base_branch = \"main\"\n\
+forge_account = \"octo\"\ntoolchain_path = {}\n{top}\n\
+[drivers]\nbuilder_driver = \"claude\"\nbuilder_model = \"claude-opus-5-5\"\n\
+builder_effort = \"high\"\nverifier_driver = \"agy\"\nverifier_model = \"gemini-4-neon\"\n\
+verifier_effort = \"high\"\n\n[budgets]\nmax_fix_rounds = 2\nmax_builder_turns = 30\n\
+max_builder_budget_usd = 5.0\nmax_worker_timeout_s = 600\n\n[setup]\n\
+deps_cache_dir = {}\nlockfiles = [\"package-lock.json\"]\ninstall_commands = [[\"npm\", \"ci\"]]\n\n\
+[verification]\ntier1_commands = [[\"npm\", \"test\"]]\nprotected_paths = []\n\
+protected_existing_paths = []\nprotected_package_json_keys = []\nsandbox_allow = []\n{verification}",
+        quote(root.join("repo")),
+        quote(root.join("tools")),
+        quote(root.join("deps")),
+    )
+}
+
+fn load_config(
+    root: &Path,
+    top: &str,
+    verification: &str,
+) -> Result<crate::types::RepoConfig, String> {
+    let path = root.join("widgets.toml");
+    write(&path, &repo_config_text(root, top, verification));
+    load_repo_config(&path, &HstackHome::new(root.join("home"))).map_err(|error| error.to_string())
+}
+
+#[test]
+fn test_paths_have_their_default_patterns_and_each_one_matches_its_own_paths() {
+    let (_folder, root) = canonical_tempdir();
+    let config = load_config(&root, "", "").expect("the old config is accepted");
+    assert!(config.skills.is_none());
+    assert_eq!(
+        config.verification.test_paths,
+        [
+            "**/tests/**",
+            "**/test/**",
+            "**/__tests__/**",
+            "**/spec/**",
+            "**/*.test.*",
+            "**/*_test.*",
+            "**/*.spec.*",
+            "**/test_*.*",
+            "**/*Test.*",
+            "**/*Tests.*",
+        ]
+    );
+    let path = |text: &str| RepoPath::new(text.as_bytes().to_vec());
+    for (pattern, good, close) in [
+        ("**/tests/**", "tests/login.rs", "src/tests.rs"),
+        ("**/test/**", "src/test/app.rs", "src/test.rs"),
+        (
+            "**/__tests__/**",
+            "src/__tests__/app.ts",
+            "src/__tests__.ts",
+        ),
+        ("**/spec/**", "spec/app.rb", "src/spec.rb"),
+        ("**/*.test.*", "src/app.test.ts", "src/contest.ts"),
+        ("**/*_test.*", "src/app_test.rs", "src/contest.rs"),
+        ("**/*.spec.*", "src/app.spec.ts", "src/inspect.ts"),
+        ("**/test_*.*", "src/test_app.py", "src/latest_news.py"),
+        ("**/*Test.*", "src/AppTest.java", "src/contest.rs"),
+        ("**/*Tests.*", "src/AppTests.java", "src/contests.rs"),
+    ] {
+        let one = [pattern.to_owned()];
+        assert!(
+            repo_path_matches(&path(good), &one),
+            "{pattern} must match {good}"
+        );
+        assert!(
+            !repo_path_matches(&path(close), &one),
+            "{pattern} must leave out {close}"
+        );
+    }
+    for close in ["src/contest.rs", "src/latest_news.py"] {
+        assert!(
+            !repo_path_matches(&path(close), &config.verification.test_paths),
+            "the defaults must leave out {close}"
+        );
+    }
+}
+
+#[test]
+fn skills_and_test_paths_are_read_and_bad_values_are_refused() {
+    let (_folder, root) = canonical_tempdir();
+    let config = load_config(
+        &root,
+        "skills = [\"rust\", \"typescript\", \"kotlin\", \"swift\", \"sql\"]",
+        "test_paths = [\"tests/**\", \"**/*_test.rs\"]\n",
+    )
+    .expect("explicit values are accepted");
+    assert_eq!(
+        config.skills,
+        Some(vec![
+            Language::Rust,
+            Language::TypeScript,
+            Language::Kotlin,
+            Language::Swift,
+            Language::Sql,
+        ])
+    );
+    assert_eq!(config.verification.test_paths, ["tests/**", "**/*_test.rs"]);
+    let config = load_config(&root, "skills = []", "").expect("no language is allowed");
+    assert_eq!(config.skills, Some(Vec::new()));
+
+    for (top, verification, expected) in [
+        ("skills = [\"python\"]", "", "skills[0] must be one of"),
+        (
+            "skills = [\"rust\", \"rust\"]",
+            "",
+            "skills must not repeat a language",
+        ),
+        ("skills = \"rust\"", "", "skills must be a list"),
+        (
+            "",
+            "test_paths = []\n",
+            "test_paths must list at least one pattern",
+        ),
+        (
+            "",
+            "test_paths = [\".\"]\n",
+            "test_paths[0] must be a repository-relative path",
+        ),
+        (
+            "",
+            "test_paths = [\" config\"]\n",
+            "test_paths[0] must be a repository-relative path",
+        ),
+        (
+            "",
+            "test_paths = [\"/tests/**\"]\n",
+            "test_paths[0] must be a repository-relative path",
+        ),
+        (
+            "",
+            "test_paths = \"tests/**\"\n",
+            "test_paths must be a list",
+        ),
+    ] {
+        let error = load_config(&root, top, verification).expect_err(expected);
+        assert!(error.contains(expected), "{error:?} lacks {expected:?}");
+        if top.starts_with("skills = [\"python\"]") {
+            for word in Language::ALL.iter().map(|language| language.as_str()) {
+                assert!(error.contains(word), "{error:?} lacks {word}");
+            }
+        }
+    }
+}
+
+#[test]
+fn playbook_defaults_to_feature_and_a_wrong_word_names_the_place_and_choices() {
+    let path = Path::new("/specs/wi-1.md");
+    let spec = |playbook: &str| {
+        format!(
+            "---\nid: wi-1\nrepo: widgets\ntitle: Greet\nbase_branch: main\n\
+{playbook}---\nBecause.\n"
+        )
+    };
+    let old = parse_work_item_spec(spec("").as_bytes(), path, None).expect("old spec");
+    assert_eq!(old.playbook, Playbook::Feature);
+    for (word, expected) in [
+        ("feature", Playbook::Feature),
+        ("bug-fix", Playbook::BugFix),
+        ("refactoring", Playbook::Refactoring),
+    ] {
+        let line = format!("playbook: {word}\n");
+        let parsed = parse_work_item_spec(spec(&line).as_bytes(), path, None).expect("playbook");
+        assert_eq!(parsed.playbook, expected);
+    }
+    let error = parse_work_item_spec(spec("playbook: ship-it\n").as_bytes(), path, None)
+        .expect_err("an unknown playbook is refused")
+        .to_string();
+    assert!(error.contains("/specs/wi-1.md:6"), "{error}");
+    for allowed in ["feature", "bug-fix", "refactoring"] {
+        assert!(error.contains(allowed), "{error}");
+    }
+    assert!(error.contains("'ship-it'"), "{error}");
 }

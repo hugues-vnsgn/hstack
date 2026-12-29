@@ -1231,12 +1231,14 @@ mod tests {
             verification: VerificationConfig {
                 tier1_commands: Vec::new(),
                 protected_paths: Vec::new(),
+                test_paths: Vec::new(),
                 protected_existing_paths: Vec::new(),
                 protected_package_json_keys: Vec::new(),
                 sandbox_allow: Vec::new(),
                 format_commands: Vec::new(),
             },
             trusted_authors: TrustedAuthors::Listed(vec!["octo".parse().unwrap()]),
+            skills: None,
         }
     }
 

@@ -2,7 +2,7 @@
 
 The hStack AI Software Factory is a Rust program, `hstack`, that turns a Markdown work item spec into a verified, human-approved pull request and squash merge. Its source is in `crates/factory/`. The hStack skills ship from `plugin/` in the same repository and in the same release. [Get hStack](../README.md#get-hstack) installs both.
 
-Up to 0.3.1 the factory was a Python program. The Rust program has the same commands and flags, and reads the same home folder, repo configs and ledger. [Allowed differences](../tests/parity/differences.md) lists the 30 places where it does something else.
+Up to 0.3.1 the factory was a Python program. The Rust program has the same commands and flags, and reads the same home folder, repo configs and ledger. [Allowed differences](../tests/parity/differences.md) lists the 31 places where it does something else.
 
 **Which program was observed.** This guide marks what somebody saw happen with **Observed**. Unless such a note names 0.11.0 or 0.11.1, it is about the Python program, 0.3.1 or older. With the Rust program:
 
@@ -110,7 +110,16 @@ You can also use `builder_driver = "claude"` with an `anthropic` model (`claude-
 
 An optional `[intake]` table sets `trusted_authors = [...]` to the GitHub logins allowed for `hstack ingest gh`. When `[intake]` is absent, the trusted set defaults to `[forge_account]`.
 
-Write a work item spec Markdown file with YAML frontmatter. Required keys are `id`, `repo`, and `title`. Optional keys are `base_branch`, `allowed_protected_paths`, `allowed_failing_base_commands`, `source`, and `holdouts`.
+<!-- phase 3 -->
+The optional top-level `skills` list names the language skills to use instead of the ones detected in the files: `rust`, `typescript`, `kotlin`, `swift` or `sql`. Without it, hStack detects the languages. An empty list means no language skill, and a repeated or unknown name is refused. Example: `skills = ["rust", "typescript"]`. The run does not use this key yet.
+
+<!-- phase 3 -->
+`test_paths` in `[verification]` is an optional list of path patterns in the form of `protected_paths`, naming the test files that a test step may add. Without it, the list is `**/tests/**`, `**/test/**`, `**/__tests__/**`, `**/spec/**`, `**/*.test.*`, `**/*_test.*`, `**/*.spec.*`, `**/test_*.*`, `**/*Test.*` and `**/*Tests.*`; an empty list is refused. Example: `test_paths = ["**/tests/**", "src/**/*_test.rs"]`. The run does not use this key yet.
+
+Write a work item spec Markdown file with YAML frontmatter. Required keys are `id`, `repo`, and `title`. Optional keys are `base_branch`, `playbook`, `allowed_protected_paths`, `allowed_failing_base_commands`, `source`, and `holdouts`.
+
+<!-- phase 3 -->
+`playbook` is optional and names the playbook: `feature`, `bug-fix` or `refactoring`. Without it, the playbook is `feature`; any other word is refused. Example: `playbook: bug-fix`. The run does not use this key yet.
 
 ```markdown
 ---
