@@ -12,7 +12,7 @@ use crate::git::testing::{files_in, write};
 use crate::rules::{self, Rules};
 use crate::types::{
     BuilderEnd, CommitId, DriverName, EventRecord, GateName, Language, Playbook, Progress,
-    RulesStamp, RunRecord, RunState, Step, Vendor,
+    RulesStamp, RunRecord, RunState, Step, Vendor, VerifierEnd,
 };
 
 /// Runs every test of the repository. One fails if it ends with another code than 0.
@@ -799,6 +799,47 @@ fn a_builder_goes_without_the_rules_that_make_its_brief_too_large() {
         let built = events.iter().find(|e| e.to_state == Some(DiffGate));
         let note = built.unwrap().detail.get("rules");
         assert_eq!(note.is_none(), has_rules, "{note:?}");
+    }
+}
+
+/// The reviewer has to see why the test failed, also if another hStack asks for the review.
+#[test]
+fn a_reviewer_hears_what_the_first_step_showed_also_after_a_kill() {
+    let Some(rig) = rig() else { return };
+    rig.push_upstream(("src/lib.rs", "\n"));
+    rig.configure(&Repo {
+        more: "skills = [\"swift\"]",
+        ..repo()
+    });
+    for (playbook, test, heading, said) in [
+        (
+            Playbook::BugFix,
+            WANTS_WORLD,
+            "## The failing test",
+            "tests/world.test.sh failed",
+        ),
+        (
+            Playbook::Refactoring,
+            WANTS_HELLO,
+            "## Refactoring",
+            "The tests of the first step passed",
+        ),
+    ] {
+        let builder = builds(&[edit(&[test]), edit(&[GOOD])]);
+        let verifier = Verifier::new()
+            .says(Review::of(VerifierEnd::TimedOut))
+            .says(Review::pass());
+        let blocked = rig.play(playbook, &builder, &verifier);
+        assert_eq!(blocked.state, RunState::BlockedVerifierUnavailable);
+        let run = rig.resume(&blocked.run_id, &Builder::new(), &verifier);
+        assert_eq!(run.unwrap().state, Verified);
+        let briefs = verifier.briefs();
+        assert_eq!(briefs[0], briefs[1]);
+        let (_, told) = briefs[0].split_once(heading).unwrap();
+        let (told, _) = told.split_once("## Diff at").unwrap();
+        assert!(told.contains(said), "{told}");
+        let rules = Rules::for_review(playbook, &[Language::Swift]).text();
+        assert!(briefs[0].contains(&rules), "{}", briefs[0]);
     }
 }
 

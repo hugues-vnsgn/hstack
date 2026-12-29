@@ -5,18 +5,18 @@ use serde_json::{Value, json};
 
 use crate::draft::{DraftInput, unchecked_text};
 use crate::drivers::{VerifierRequest, takes_brief};
-use crate::engine::EngineError;
-use crate::engine::briefs::{VerifierBrief, review_feedback};
+use crate::engine::briefs::{FirstStep, VerifierBrief, review_feedback};
 use crate::engine::run::build::Renewal;
 use crate::engine::run::{Work, fields, history};
+use crate::engine::{EngineError, refused};
 use crate::os::fs::{FolderState, FsError};
-use crate::rules::{Rules, languages_of};
+use crate::rules::Rules;
 use crate::store::Transition;
 use crate::text::redact::redact_secrets;
 use crate::types::{
-    AttemptRecord, AttemptRole, CommitId, Concern, DriverName, GateName, Playbook, ReviewKind,
-    RunRecord, RunState, Severity, UncheckedRule, Verdict, VerifierEnd, VerifierFinding,
-    VerifierResult,
+    AttemptRecord, AttemptRole, CommitId, Concern, DriverName, GateName, Playbook, Progress,
+    ReviewKind, RunRecord, RunState, Severity, UncheckedRule, Verdict, VerifierEnd,
+    VerifierFinding, VerifierResult,
 };
 
 const REVIEW_FAILED: &str = "Tier 3 review is FAIL";
@@ -66,10 +66,19 @@ impl Work<'_> {
         }
     }
 
-    /// The hStack rules by which the verifier judges.
-    fn review_rules(&self) -> Result<Rules, EngineError> {
-        let files = self.mirror.files(&self.record.base_sha)?;
-        Ok(Rules::for_review(Playbook::Feature, &languages_of(&files)))
+    /// What Tier 1 said about the test of a bug fix, or about those of a refactoring.
+    fn first_step_summary(&self) -> Result<Option<String>, EngineError> {
+        let progress = self.record.progress.as_ref();
+        let Some(step_sha) = progress.and_then(Progress::step_sha) else {
+            return Ok(None);
+        };
+        match history::last_step_check(&self.events()?, step_sha) {
+            Some(check) => Ok(Some(check.summary)),
+            None => refused(format!(
+                "run {} has no recorded first_step event for {step_sha}",
+                self.record.run_id
+            )),
+        }
     }
 
     /// Starts a verifier on the head. Its verdict is in the ledger before the attempt ends.
@@ -82,7 +91,12 @@ impl Work<'_> {
         let config = drivers.verifier();
         let reads_checkout = config.driver() == DriverName::Claude;
         let read_only_dirs = drivers.read_only_dirs_for(config.driver());
-        let rules = self.review_rules()?;
+        let rules = Rules::for_review(self.playbook(), &self.languages()?);
+        let shown = self.first_step_summary()?;
+        let first_step = shown.as_deref().map(|tier1_summary| match self.playbook() {
+            Playbook::BugFix => FirstStep::FailingTest { tier1_summary },
+            Playbook::Feature | Playbook::Refactoring => FirstStep::PassingTests,
+        });
         let plain = VerifierBrief {
             spec: self.spec,
             diff: &diff,
@@ -93,7 +107,7 @@ impl Work<'_> {
             reads_checkout,
             read_only_dirs,
             rules: None,
-            first_step: None,
+            first_step,
         };
         let with_rules = VerifierBrief {
             rules: Some(&rules),
