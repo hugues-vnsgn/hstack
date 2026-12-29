@@ -42,6 +42,23 @@ def tag_commit(tag: str) -> str | None:
     return refs.splitlines()[-1].split()[0] if refs else None
 
 
+def refuse_second_release(tag: str) -> None:
+    """GitHub allows two drafts with one tag, and publish could then take the wrong one."""
+    listed = run(
+        "gh", "release", "list", "--repo", REPO, "--limit", "1000", "--json", "tagName,isDraft"
+    )
+    for release in json.loads(listed):
+        if release["tagName"] == tag:
+            kind = "a draft. Delete it on GitHub first" if release["isDraft"] else "public already"
+            raise Stop(f"{tag} is {kind}.")
+
+
+def private_folders() -> list[str]:
+    """The folders of this computer whose paths the compiler can write into the program."""
+    tools = [os.environ.get(name) for name in ("CARGO_HOME", "RUSTUP_HOME")]
+    return [str(Path.home()), *(folder for folder in tools if folder)]
+
+
 def build_environment(checkout: Path) -> dict[str, str]:
     """The environment of the build. No path of this computer may end up in a public file."""
     environment = {
@@ -50,7 +67,7 @@ def build_environment(checkout: Path) -> dict[str, str]:
         if name not in {"CARGO_TARGET_DIR", "MACOSX_DEPLOYMENT_TARGET", "RUSTC_WRAPPER"}
         and not name.startswith(("CARGO_BUILD_", "CARGO_PROFILE_"))
     }
-    pairs = [f"{Path.home()}=/home", f"{checkout}=/hstack"]
+    pairs = [*(f"{folder}=/home" for folder in private_folders()), f"{checkout}=/hstack"]
     environment["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(f"--remap-path-prefix={p}" for p in pairs)
     environment["CFLAGS"] = " ".join(f"-ffile-prefix-map={pair}" for pair in pairs)
     return environment
@@ -66,8 +83,10 @@ def check_program(program: Path, version: str) -> None:
     foreign = [name for name in libraries if not name.startswith(("/usr/lib/", "/System/"))]
     if foreign or not libraries:
         raise Stop(f"The program needs a library that macOS does not bring: {foreign}")
-    if str(Path.home()).encode() in program.read_bytes():
-        raise Stop("The program holds the path of your home folder.")
+    content = program.read_bytes()
+    for folder in private_folders():
+        if folder.encode() in content:
+            raise Stop(f"The program holds the path {folder}.")
 
 
 def checksums(folder: Path) -> str:
@@ -77,6 +96,7 @@ def checksums(folder: Path) -> str:
 
 
 def draft(version: str) -> None:
+    refuse_second_release(f"v{version}")
     if (sys.platform, platform.machine()) != ("darwin", "arm64"):
         raise Stop("Build the release on a Mac with Apple silicon.")
     folder = Path(tempfile.mkdtemp(prefix="hstack-release-")).resolve()

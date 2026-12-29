@@ -407,7 +407,8 @@ refactoring          test -> build -> review
 Each of these states is final. Fix the cause and start a new run with `hstack run <spec.md>`. After a usage limit, a refused login or a kill, `hstack resume <run_id>` goes on in the step where the run stood.
 
 - **Cost.** A feature with `design: true` starts one worker more than up to 0.11.1, and no more runs of Tier 1; without it, a feature starts as up to 0.11.1 did. A bug fix or a refactoring runs Tier 1 once more, and a bug fix runs it on the base too.
-- **Unobserved.** A run of any playbook with its first step and live workers. Tests cover all three with stand-ins for the workers, also with a kill after each write of the first step.
+- **Observed.** On 2026-12-29 with a build of 0.12.0, one run of each playbook with live workers, from the spec to the merge. The feature had a design.
+- **Unobserved.** A refused design, a refused test step and a kill in a first step with live workers. Tests cover them with stand-ins for the workers.
 
 ## Holdout suites
 
@@ -662,10 +663,10 @@ Workers never get `CLAUDE_CONFIG_DIR`. In a shell that sets it, a plain `claude`
 
 The skills and the factory have one version and one release, `v<version>`. A maintainer makes it on a Mac with Apple silicon, with `gh` logged in and Rust 1.100.0 installed through `rustup`. No workflow at GitHub can release.
 
-1. `python3 scripts/release.py draft <version>` makes a fresh clone of `main` from GitHub. There it runs `scripts/release_check.py`: the version fields of `Cargo.toml` and of the plugin and marketplace manifests must equal the version, `docs/RELEASE-<version>.md` must not be empty, and `origin` must not have the tag yet. It builds `hstack`, packs it with its license, the licenses of the libraries inside it, and a checksum, and unpacks it again. The unpacked program must print the version, run on macOS 11, need no library from outside macOS, and hold no path of the maintainer's home folder. Every scenario runs against it. Then the same packed file goes into a draft release. A draft is visible to the maintainers only, and has no tag.
+1. `python3 scripts/release.py draft <version>` makes a fresh clone of `main` from GitHub. There it runs `scripts/release_check.py`: the version fields of `Cargo.toml` and of the plugin and marketplace manifests must equal the version, `docs/RELEASE-<version>.md` must not be empty, and `origin` must not have the tag yet. It builds `hstack`, packs it with its license, the licenses of the libraries inside it, and a checksum, and unpacks it again. The unpacked program must print the version, run on macOS 11, need no library from outside macOS, and hold no path of the maintainer's home folder or Rust folders. Every scenario runs against it. Then the same packed file goes into a draft release. A draft is visible to the maintainers only, and has no tag.
 2. `python3 scripts/release.py publish <version>` downloads the draft, compares its files with their checksums, and makes it public as GitHub's latest. GitHub then creates the tag on the commit that the program was built from.
 
-If `draft` stops, nothing is on GitHub. To replace a draft, delete it on GitHub first. The program comes from the maintainer's Mac, so nobody else can prove how it was built. A build at GitHub with attestations is planned for the time when others install hStack.
+If `draft` stops, nothing is public. If the upload itself broke, an incomplete draft can be on GitHub. `draft` refuses a version that already has a draft or a release, so delete the old draft on GitHub first. The program comes from the maintainer's Mac, so nobody else can prove how it was built. A build at GitHub with attestations is planned for the time when others install hStack.
 
 Up to 0.11.1, a workflow at GitHub built and published the release. GitHub often had no free Mac for it. On 2026-12-28, the workflow before that one released `v0.10.0`, for the skills alone. The Python program had its last release, `factory-v0.3.1`, on 2026-12-25.
 

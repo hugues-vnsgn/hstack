@@ -18,6 +18,7 @@ GH = """#!/bin/sh
 echo "gh $*" >> "$FAKE/calls"
 case "$2" in
   view) cat "$FAKE/release.json" ;;
+  list) cat "$FAKE/releases.json" ;;
   download) cp "$FAKE/assets/"* "$7" ;;
   edit) cp "$FAKE/tag-after" "$FAKE/tag" ;;
 esac
@@ -48,15 +49,20 @@ class GitHub:
     def release(self, *, is_draft: bool) -> None:
         text = json.dumps({"isDraft": is_draft, "targetCommitish": COMMIT})
         (self.folder / "release.json").write_text(text, encoding="utf-8")
+        text = json.dumps([{"tagName": "v9.9.9", "isDraft": is_draft}])
+        (self.folder / "releases.json").write_text(text, encoding="utf-8")
 
     def tag(self, file: str, commit: str) -> None:
         (self.folder / file).write_text(f"{commit}\trefs/tags/v9.9.9\n", encoding="utf-8")
 
     def publish(self) -> tuple[int, str, bool]:
         """The exit code, what it says, and whether the release is public now."""
+        return self.step("publish")
+
+    def step(self, name: str) -> tuple[int, str, bool]:
         path = f"{self.folder / 'bin'}{os.pathsep}{os.environ['PATH']}"
         done = subprocess.run(
-            [sys.executable, ROOT / "scripts/release.py", "publish", "9.9.9"],
+            [sys.executable, ROOT / "scripts/release.py", name, "9.9.9"],
             env={**os.environ, "PATH": path, "FAKE": str(self.folder)},
             capture_output=True,
             text=True,
@@ -69,6 +75,19 @@ class GitHub:
 @pytest.fixture
 def github(tmp_path: Path) -> GitHub:
     return GitHub(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("is_draft", "reason"), [(True, "Delete it on GitHub first"), (False, "is public already")]
+)
+def test_a_second_draft_for_one_version_is_refused(
+    github: GitHub, is_draft: bool, reason: str
+) -> None:
+    github.release(is_draft=is_draft)
+    code, said, _ = github.step("draft")
+    assert code == 1
+    assert reason in said
+    assert "release create" not in (github.folder / "calls").read_text(encoding="utf-8")
 
 
 def test_a_checked_draft_becomes_public_on_its_commit(github: GitHub) -> None:
