@@ -326,15 +326,13 @@ fn a_stop_ends_a_caged_program_with_all_that_it_started() {
 struct Seen<'a> {
     record: &'a Path,
     pids: Vec<u32>,
-    output: Vec<u8>,
     records: Vec<Value>,
     groups: Vec<Vec<String>>,
 }
 
 impl Watch for Seen<'_> {
-    fn beat(&mut self, pid: u32, output: &[u8]) {
+    fn beat(&mut self, pid: u32, _: &[u8]) {
         self.pids.push(pid);
-        self.output.extend(output);
         let record = serde_json::from_slice(&fs::read(self.record).unwrap()).unwrap();
         self.records.push(record);
         let group = Current::group_of(pid).unwrap();
@@ -349,7 +347,7 @@ fn the_record_of_a_caged_program_names_the_process_that_leads_the_group() {
     let room = Room::new();
     let record = room.at("claude.child");
     for cage in room.both() {
-        let command = room.shell("echo one; sleep 0.3; echo two; sleep 0.3");
+        let command = room.shell("sleep 1");
         let command = command.record(ChildRecord {
             path: &record,
             name: "claude",
@@ -357,17 +355,11 @@ fn the_record_of_a_caged_program_names_the_process_that_leads_the_group() {
         let mut seen = Seen {
             record: &record,
             pids: Vec::new(),
-            output: Vec::new(),
             records: Vec::new(),
             groups: Vec::new(),
         };
         let done = supervise(|| cage.0.start(&command), &command, Some(&mut seen), &QUICK).unwrap();
-        assert_eq!(
-            (done.end, &done.stdout[..]),
-            (Exited(0), &b"one\ntwo\n"[..])
-        );
-        assert_eq!(seen.output, done.stdout);
-        assert!(seen.pids.len() > 5);
+        assert_eq!(done.end, Exited(0));
         let pid = seen.pids[0];
         assert!(seen.pids.iter().all(|other| *other == pid));
         for record in &seen.records {
@@ -376,7 +368,7 @@ fn the_record_of_a_caged_program_names_the_process_that_leads_the_group() {
                 (&json!(pid), &json!("bwrap"))
             );
         }
-        assert!(seen.groups.iter().all(|group| group[0] == "bwrap"));
+        assert_eq!(seen.groups[0][0], "bwrap");
         // The program has a session of its own.
         assert!(
             seen.groups

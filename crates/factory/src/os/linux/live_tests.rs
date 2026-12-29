@@ -221,6 +221,49 @@ fn a_program_behind_two_links_starts() {
     }
 }
 
+/// With the real door, and with a real server on the internet that `curl` checks the certificate of.
+#[test]
+fn a_worker_reaches_port_443_through_the_door_and_no_other_port() {
+    const SITE: &str = "github.com";
+    let place = Place::new();
+    let mut worker = place.worker();
+    worker.programs = vec!["/usr/bin/curl".into()];
+    let worker = place.ready(Cage::Worker(worker));
+    let work = place.at("work");
+    let ask = |args: &[&str], cage: Option<&ReadyCage>| {
+        let format = "%{http_connect} %{http_code} %{ssl_verify_result} %{exitcode}";
+        let command = Command::new("/usr/bin/curl", &place.env, LIMIT)
+            .args(["-sS", "-m", "20", "-o", "/dev/null", "-w", format])
+            .args(args)
+            .cwd(&work);
+        let done = match cage {
+            Some(cage) => run_caged(&command, cage, None),
+            None => run(&command),
+        };
+        String::from_utf8(done.unwrap().stdout).unwrap()
+    };
+    let (secure, plain) = (format!("https://{SITE}/"), format!("http://{SITE}/"));
+    if ask(&[&secure], None) != "000 200 0 0" || ask(&[&plain], None) != "000 301 0 0" {
+        crate::os::testing::not_run("it needs curl and the internet");
+        return;
+    }
+    assert_eq!(ask(&[&secure], Some(&worker)), "200 200 0 0");
+    // `-p` asks for a way to port 80, as for port 443.
+    assert_eq!(ask(&["-p", &plain], Some(&worker)), "403 000 0 56");
+    // Without the door there is no way, not even to the name.
+    assert_eq!(
+        ask(&["--noproxy", "*", &secure], Some(&worker)),
+        "000 000 0 6"
+    );
+    let log = fs::read_to_string(place.at("door.log")).unwrap();
+    let lines: Vec<&str> = log
+        .lines()
+        .map(|line| line.split_once(' ').unwrap().1)
+        .collect();
+    let expected = [format!("{SITE} open"), format!("{SITE} refused: port 80")];
+    assert_eq!(lines, expected);
+}
+
 #[test]
 fn a_check_reads_a_tool_folder_by_its_path_and_by_its_link_and_never_changes_it() {
     let place = Place::new();
@@ -293,6 +336,29 @@ fn process_1_shows_a_program_nothing_and_gives_it_no_open_file() {
             assert!(said.err.contains("ermission denied") || look.starts_with("readlink"));
         }
         assert_eq!(place.shell(OPEN_FILES, Some(&cage)).out, "");
+    }
+}
+
+/// What the filter refuses is tested in `filter.rs`. This is about its place around the program.
+#[test]
+fn each_program_runs_under_the_filter() {
+    let place = Place::new();
+    let look = "while read name count; do [ $name != Seccomp_filters: ] || echo $count; done \
+        < /proc/self/status";
+    let outside: u32 = place.shell(look, None).out.trim().parse().unwrap();
+    for cage in place.both() {
+        let inside = place.shell(look, Some(&cage)).out;
+        assert_eq!(inside.trim().parse(), Ok(outside + 1), "{inside}");
+    }
+    let vsock = "python3 -c 'import socket; socket.socket(socket.AF_VSOCK)'";
+    if place.shell(vsock, None).is_ok() {
+        let said = place.shell(vsock, Some(&place.ready(Cage::Check(place.check()))));
+        assert!(
+            said.err.contains("Address family not supported"),
+            "{said:?}"
+        );
+    } else {
+        crate::os::testing::not_run("the part about vsock, which this computer does not have");
     }
 }
 
