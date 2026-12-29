@@ -175,8 +175,8 @@ fn delete(folder: &std::path::Path, name: &[u8]) {
 #[test]
 fn a_formatter_gets_none_of_what_the_checks_may_do() {
     let Some(rig) = Rig::new() else { return };
-    if !cfg!(target_os = "macos") {
-        crate::os::testing::not_run("a check has its own /tmp on Linux");
+    if !crate::os::testing::on_macos() {
+        crate::os::testing::not_run("a check has its own temporary folder on Linux");
         return;
     }
     let leave = format!(": > {SHARED_TMP}/hstack-rig-$$ && rm {SHARED_TMP}/hstack-rig-$$");

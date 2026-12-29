@@ -68,8 +68,7 @@ fn said(rig: &Rig, mut heard: Value) -> Value {
         );
         assert!(record["started"].take().is_f64());
         record["cli"] = json!("<cage>");
-        #[cfg(not(target_os = "linux"))]
-        {
+        if !crate::os::testing::on_linux() {
             // Without it the cage has started, but not the tool in it.
             let is_it = !rig.has_started("run") || rig.seen("run.pid").parse().ok() == pid.as_u64();
             assert!(is_it, "{pid}");
@@ -266,7 +265,7 @@ fn claude_gets_the_same_and_leaves_the_same() {
         "USER",
     ];
     assert_eq!(variables(&evidence, "run.env"), inherited_by_none);
-    if cfg!(target_os = "macos") {
+    if crate::os::testing::on_macos() {
         let rules = &evidence["attempt/worker.sb"];
         let grant = format!("(allow file-read* (subpath \"{}\"))", crates.display());
         assert!(rules.contains(&grant), "{rules}");
@@ -379,7 +378,7 @@ fn agy_gets_the_same_and_leaves_the_same() {
             serde_json::from_str::<Value>(schema).unwrap(),
             verdict_schema()
         );
-        if cfg!(target_os = "macos") {
+        if crate::os::testing::on_macos() {
             let rules = &evidence["attempt/worker.sb"];
             for name in ["verdict.schema.json", "brief.md"] {
                 let path = rig.at("attempt").join(name);
@@ -419,22 +418,22 @@ fn every_start_of_a_tool_is_in_its_cage() {
     ];
     let agy = [rig.builder(DriverName::Agy), rig.verifier(DriverName::Agy)];
     // An `agy` that verifies starts in an empty folder, so it may write there.
-    let (claude_builder, claude_verifier, agy_builder, agy_verifier) = if cfg!(target_os = "linux")
-    {
-        (
-            "open closed closed closed open open open ",
-            "open closed closed closed closed open open ",
-            "open closed closed closed open open open ",
-            "open open closed closed open open open ",
-        )
-    } else {
-        (
-            "open closed open closed open closed open ",
-            "open closed open closed closed closed open ",
-            "open closed closed closed open closed open ",
-            "open open closed closed open closed open ",
-        )
-    };
+    let (claude_builder, claude_verifier, agy_builder, agy_verifier) =
+        if crate::os::testing::on_linux() {
+            (
+                "open closed closed closed open open open ",
+                "open closed closed closed closed open open ",
+                "open closed closed closed open open open ",
+                "open open closed closed open open open ",
+            )
+        } else {
+            (
+                "open closed open closed open closed open ",
+                "open closed open closed closed closed open ",
+                "open closed closed closed open closed open ",
+                "open open closed closed open closed open ",
+            )
+        };
     for (task, looked) in [
         (&claude[0], claude_builder),
         (&claude[1], claude_verifier),
@@ -627,7 +626,7 @@ fn a_worker_that_cannot_start_is_a_failed_attempt() {
                     // Its home is not in the way there, and this folder would hold the attempt.
                     continue;
                 }
-                if !cfg!(target_os = "macos") && cwd == &quoted {
+                if !crate::os::testing::on_macos() && cwd == &quoted {
                     if let Some(recorded) = &rig.recorded {
                         recorded.skip_next();
                     }

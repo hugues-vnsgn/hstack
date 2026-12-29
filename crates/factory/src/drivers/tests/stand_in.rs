@@ -6,7 +6,6 @@
 //! begins with `usage` for `agy usage` and with `run` for all else.
 
 use std::io::{self, Read, Write};
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::{Command, exit};
 use std::time::{Duration, Instant};
@@ -26,11 +25,15 @@ pub fn main() {
     let is_usage = args.first().is_some_and(|arg| arg == "usage");
     let act = if is_usage { "usage" } else { "run" };
     let at = |name: &str| stage.join(format!("{act}.{name}"));
+    let template = fs::metadata(stage.join("usage.stdout"))
+        .ok()
+        .map(|known| known.permissions());
     let note = |name: &str, text: &[u8]| {
         let path = at(name);
         fs::write(&path, text).expect("the stage is open");
-        #[cfg(unix)]
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).expect("the stage is open");
+        if let Some(permissions) = &template {
+            let _ = fs::set_permissions(&path, permissions.clone());
+        }
     };
 
     let mut stdin = Vec::new();
@@ -63,8 +66,9 @@ pub fn main() {
         .lines()
     {
         looked += if fs::write(path, "w").is_ok() {
-            #[cfg(unix)]
-            let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o644));
+            if let Some(permissions) = &template {
+                let _ = fs::set_permissions(path, permissions.clone());
+            }
             "open "
         } else {
             "closed "

@@ -380,11 +380,11 @@ fn the_next_hstack_stops_the_worker_of_a_killed_one_and_deletes_its_login() {
     let (attempt, copy) = (rig.at("attempt"), rig.at("attempt/home"));
     let (_, worker) = stop_during(&rig, DriverName::Agy, "run", Signal::KILL);
     assert!(copy.join(LOGIN).exists());
-    if !cfg!(target_os = "linux") {
+    if !crate::os::testing::on_linux() {
         assert!(group_runs(worker));
     }
     let leftover = stop_leftover_worker(&attempt, DriverName::Agy);
-    let expected = if cfg!(target_os = "linux") {
+    let expected = if crate::os::testing::on_linux() {
         "Ended"
     } else {
         "Stopped"

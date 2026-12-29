@@ -614,7 +614,7 @@ mod tests {
         if !crate::os::testing::has_cage() {
             return;
         }
-        if !cfg!(target_os = "macos") {
+        if !crate::os::testing::on_macos() {
             crate::os::testing::not_run("the sandbox profile is macOS's");
             return;
         }
@@ -698,7 +698,7 @@ mod tests {
             .run(&argv(&["sh", "-c", "sleep 2"]))
             .expect("a result");
         assert_eq!(timed_out.end, Ended::TimedOut);
-        let slack = if cfg!(target_os = "linux") {
+        let slack = if crate::os::testing::on_linux() {
             std::time::Duration::from_millis(3500)
         } else {
             std::time::Duration::from_millis(1900)
@@ -733,7 +733,7 @@ mod tests {
                 let mut seen = false;
                 while Instant::now() < deadline {
                     let text = std::fs::read_to_string(&record).ok();
-                    let wanted = if cfg!(target_os = "linux") {
+                    let wanted = if crate::os::testing::on_linux() {
                         "\"cli\":\"bwrap\""
                     } else {
                         "\"cli\":\"sh\""

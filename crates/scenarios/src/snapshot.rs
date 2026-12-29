@@ -152,7 +152,7 @@ fn collect(
             if in_attempt && entry.file_name() == "door" {
                 continue;
             }
-            collect(world, &root, &path, names, files)?;
+            collect(world, root, &path, names, files)?;
             continue;
         }
         let name = entry.file_name().to_string_lossy().into_owned();

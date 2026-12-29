@@ -106,7 +106,7 @@ fn a_design_starts_as_a_review_does_but_with_the_limits_of_a_builder() {
     let (design, designer) = start(&rig, &task("designer", agy), &a_design());
     let named = |text: &String| text.replace("design.schema.json", "verdict.schema.json");
     let sorted = |text: &str| {
-        if cfg!(target_os = "linux") {
+        if crate::os::testing::on_linux() {
             let mut lines: Vec<&str> = text.lines().collect();
             lines.sort_unstable();
             lines.join("\n")

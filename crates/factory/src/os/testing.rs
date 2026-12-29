@@ -13,6 +13,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+/// Whether this computer is the one named. A test outside `os` asks here.
+pub(crate) fn on_linux() -> bool {
+    cfg!(target_os = "linux")
+}
+
+pub(crate) fn on_macos() -> bool {
+    cfg!(target_os = "macos")
+}
+
 pub(crate) use rustix::process::Signal;
 use rustix::process::{Pid, getuid, kill_process, kill_process_group, test_kill_process_group};
 use serde_json::{Value, json};

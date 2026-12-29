@@ -176,7 +176,7 @@ fn a_worker_beats_with_its_last_tool_and_the_quota_check_does_not_beat() {
         })
         .unwrap();
         let seen = beats.into_inner();
-        let pid = if cfg!(target_os = "linux") {
+        let pid = if crate::os::testing::on_linux() {
             seen.first().expect("a beat").pid
         } else {
             rig.seen("run.pid").parse().unwrap()

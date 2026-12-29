@@ -130,7 +130,7 @@ def build(checkout: Path, target: str, archive: Path, unpacked: Path) -> Path:
     return unpacked / "hstack"
 
 
-+def run_scenarios(checkout: Path, program: Path, cage_must_work: bool = False) -> None:
+def run_scenarios(checkout: Path, program: Path, cage_must_work: bool = False) -> None:
     cargo = ["rustup", "run", RUST, "cargo", "test", "--locked"]
     tests = ["--package", "factory-scenarios", "--test", "scenarios"]
     env = {**os.environ, "HSTACK_BIN": str(program)}
