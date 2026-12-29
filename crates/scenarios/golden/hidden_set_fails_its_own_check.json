@@ -30,7 +30,7 @@
           "review": "cross-vendor",
           "run_id": "<run-1>",
           "state": "BLOCKED_BASELINE",
-          "step": "design",
+          "step": "build",
           "step_sha": null,
           "work_item_id": "wi-1"
         }
@@ -58,7 +58,7 @@
           "review": "cross-vendor",
           "run_id": "<run-2>",
           "state": "BLOCKED_BASELINE",
-          "step": "design",
+          "step": "build",
           "step_sha": null,
           "work_item_id": "wi-1"
         }
@@ -211,7 +211,7 @@
           "spec_path": "<root>/specs/wi-1.md",
           "spec_sha256": "7d70196ab7203406f0eb5916f79ac88e441e3f4119ce5ac9f4c816c745770079",
           "state": "BLOCKED_BASELINE",
-          "step": "design",
+          "step": "build",
           "step_sha": null,
           "updated_at": "<time>",
           "verifier_vendor": "google",
@@ -280,7 +280,7 @@
           "spec_path": "<root>/specs/wi-1.md",
           "spec_sha256": "2278f560b57a00cf301b1780c0882d51229bcd59e933824726bbacb709b75ab8",
           "state": "BLOCKED_BASELINE",
-          "step": "design",
+          "step": "build",
           "step_sha": null,
           "updated_at": "<time>",
           "verifier_vendor": "google",
@@ -297,7 +297,7 @@
       "stdout": [
         "run         <run-1>",
         "state       BLOCKED_BASELINE",
-        "  playbook: feature, step design",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",
@@ -315,7 +315,7 @@
       "stdout": [
         "run         <run-2>",
         "state       BLOCKED_BASELINE",
-        "  playbook: feature, step design",
+        "  playbook: feature, step build",
         "review      cross-vendor",
         "work item   wi-1 in widgets",
         "base        main @ <commit-1>",

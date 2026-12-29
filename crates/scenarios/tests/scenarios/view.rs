@@ -4,7 +4,9 @@ use anyhow::{Context, Result, ensure};
 use factory_scenarios::{Scenario, Spec, World};
 use serde_json::Value;
 
-use crate::steps_support::{install_test_repo, mcp_board, mcp_detail, playbook_spec, status_text};
+use crate::steps_support::{
+    feature_design_spec, install_test_repo, mcp_board, mcp_detail, status_text,
+};
 
 pub const ALL: &[Scenario] = &[Scenario {
     name: "status_and_mcp_show_playbook_step_and_rules",
@@ -40,7 +42,7 @@ fn status_and_mcp(world: &mut World) -> Result<()> {
     world.claude(serde_json::json!({}))?;
     world.agy(serde_json::json!({}))?;
     let feature = world
-        .run_spec_to(&playbook_spec("feature"), "VERIFIED")
+        .run_spec_to(&feature_design_spec(), "VERIFIED")
         .context("the feature run did not reach VERIFIED")?;
 
     let text = status_text(world, &feature)?;

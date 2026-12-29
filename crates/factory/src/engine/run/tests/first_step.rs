@@ -52,6 +52,7 @@ fn rig() -> Option<Rig> {
 fn item(playbook: Playbook) -> Item {
     Item {
         playbook,
+        design: playbook == Playbook::Feature,
         ..Item::default()
     }
 }
@@ -930,7 +931,10 @@ fn a_builder_goes_without_the_rules_that_make_its_brief_too_large() {
         verifier: (DriverName::Claude, "claude-opus-5-6"),
         ..repo()
     });
-    let spec = rig.spec(&Item::default());
+    let spec = rig.spec(&Item {
+        design: true,
+        ..Item::default()
+    });
     let text = fs::read_to_string(&spec).unwrap();
     // The last one is too large anyway, so the rules are not why.
     for (more, has_rules, noted) in [

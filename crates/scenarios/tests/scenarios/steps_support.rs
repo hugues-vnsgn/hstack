@@ -10,6 +10,12 @@ pub(crate) fn playbook_spec(playbook: &str) -> Spec {
     Spec::with(&format!("playbook: {playbook}"))
 }
 
+pub(crate) fn feature_design_spec() -> Spec {
+    let mut spec = playbook_spec("feature");
+    spec.front.push("design: true".into());
+    spec
+}
+
 pub(crate) fn app_edit(text: &str) -> Value {
     json!({"edits": {"src/app.txt": text}})
 }

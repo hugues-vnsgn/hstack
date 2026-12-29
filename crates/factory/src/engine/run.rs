@@ -126,7 +126,10 @@ fn new_run(
         created_at: now.clone(),
         updated_at: now,
         allow_same_vendor_verifier: repo.drivers.allows_same_vendor_verifier(),
-        progress: Some(Progress::First(spec.playbook)),
+        progress: Some(match (spec.playbook, spec.design) {
+            (Playbook::Feature, false) => Progress::BuildFeature,
+            (playbook, _) => Progress::First(playbook),
+        }),
         run_id,
     })
 }

@@ -315,6 +315,7 @@ mod tests {
             title: title.to_owned(),
             base_branch: "main".to_owned(),
             playbook: crate::types::Playbook::Feature,
+            design: false,
             allowed_protected_paths: vec![],
             body: body.to_owned(),
             spec_path: "/specs/wi-1.md".into(),

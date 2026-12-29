@@ -51,6 +51,68 @@ impl Rig {
 }
 
 #[test]
+fn a_feature_without_design_builds_without_a_design_worker() {
+    let Some(rig) = Rig::new() else { return };
+    let item = Item {
+        design: false,
+        ..Item::default()
+    };
+    let (builder, verifier) = (good(), Verifier::passes());
+    let run = rig.try_run(&item, &builder, &verifier).unwrap();
+    assert_eq!(run.state, Verified, "{:?}", run.block_reason);
+    assert_eq!(run.progress, Some(Progress::BuildFeature));
+    assert_eq!(
+        rig.path(&run),
+        [
+            Intake,
+            BaselineChecking,
+            Executing,
+            DiffGate,
+            Tier1Checking,
+            Tier3Reviewing,
+            Verified
+        ]
+    );
+    assert_eq!(rig.all_folders(&run), ["builder-1", "verifier-1"]);
+    assert!(builder.design_briefs().is_empty());
+    assert!(rig.details(&run, GateName::Design).is_empty());
+    assert!(
+        !builder.briefs()[0].contains("## Design"),
+        "{}",
+        builder.briefs()[0]
+    );
+}
+
+#[test]
+fn resume_after_a_kill_without_design_starts_no_design_worker() {
+    let Some(rig) = Rig::new() else { return };
+    let item = Item {
+        design: false,
+        ..Item::default()
+    };
+    let done = rig.try_run(&item, &good(), &Verifier::passes()).unwrap();
+    let events = rig.events(&done);
+    let executing = events
+        .iter()
+        .position(|event| event.to_state == Some(Executing))
+        .expect("the run entered the build");
+    rig.cut(&done, executing + 1, 0);
+    let builder = good();
+    let run = rig
+        .resume(&done.run_id, &builder, &Verifier::passes())
+        .unwrap();
+    assert_eq!(run.state, Verified, "{:?}", run.block_reason);
+    assert!(builder.design_briefs().is_empty());
+    assert!(rig.details(&run, GateName::Design).is_empty());
+    assert_eq!(rig.all_folders(&run), ["builder-1", "verifier-1"]);
+    assert!(
+        !builder.briefs()[0].contains("## Design"),
+        "{}",
+        builder.briefs()[0]
+    );
+}
+
+#[test]
 fn a_feature_starts_with_a_design_from_which_the_builder_works() {
     let Some(rig) = Rig::new() else { return };
     rig.push_upstream(("src/lib.rs", "\n"));
@@ -278,7 +340,14 @@ fn a_fault_of_git_while_a_design_is_checked_is_no_fault_of_the_design() {
         Ok(plan(&design).give(request))
     });
     let error = rig
-        .try_run(&Item::default(), &builder, &Verifier::new())
+        .try_run(
+            &Item {
+                design: true,
+                ..Item::default()
+            },
+            &builder,
+            &Verifier::new(),
+        )
         .unwrap_err();
     let run = rig.last_run();
     let (base, run_id) = (&run.base_sha, &run.run_id);
@@ -448,6 +517,7 @@ fn a_red_base_that_the_brief_needs_costs_no_design() {
     });
     let listed = |allowed: &[&str]| Item {
         allowed_failing_base_commands: argv(allowed),
+        design: true,
         ..Item::default()
     };
     let builder = Builder::new();

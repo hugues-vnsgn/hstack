@@ -22,6 +22,7 @@ pub const SPEC_KEYS: &[&str] = &[
     "source",
     "holdouts",
     "playbook",
+    "design",
 ];
 const SPEC_REQUIRED: &[&str] = &["id", "repo", "title"];
 const SPEC_LIST_KEYS: &[&str] = &[
@@ -94,7 +95,7 @@ fn parse_spec_bytes(raw: &[u8], path: &Path) -> Result<ParsedSpec, ConfigError> 
         .iter()
         .map(|line| trim_end_crlf(line))
         .collect();
-    let (scalars, lists, playbook) = parse_frontmatter(&front_lines, path)?;
+    let (scalars, lists, playbook, design) = parse_frontmatter(&front_lines, path)?;
     let mut missing: Vec<&str> = SPEC_REQUIRED
         .iter()
         .copied()
@@ -116,6 +117,7 @@ fn parse_spec_bytes(raw: &[u8], path: &Path) -> Result<ParsedSpec, ConfigError> 
         lists,
         body,
         playbook,
+        design,
     })
 }
 
@@ -124,15 +126,18 @@ struct ParsedSpec {
     lists: Lists,
     body: String,
     playbook: Playbook,
+    design: bool,
 }
 
 fn parse_frontmatter(
     lines: &[&str],
     path: &Path,
-) -> Result<(Scalars, Lists, Playbook), ConfigError> {
+) -> Result<(Scalars, Lists, Playbook, bool), ConfigError> {
     let mut scalars = Scalars::new();
     let mut lists = Lists::new();
     let mut playbook = Playbook::Feature;
+    let mut design = false;
+    let mut design_line = 0;
     let mut block: Option<String> = None;
     for (index, line) in lines.iter().enumerate() {
         let number = index + 2;
@@ -193,6 +198,15 @@ fn parse_frontmatter(
             };
             playbook = parse_playbook(&parsed, path, number)?;
             scalars.insert(key.to_string(), parsed);
+        } else if key == "design" {
+            let parsed = if value.is_empty() {
+                String::new()
+            } else {
+                parse_value(&value, "", path, number)?
+            };
+            design = parse_design(&parsed, path, number)?;
+            design_line = number;
+            scalars.insert(key.to_string(), parsed);
         } else if value.is_empty() {
             return Err(line_invalid(
                 path,
@@ -204,7 +218,29 @@ fn parse_frontmatter(
             scalars.insert(key.to_string(), parsed);
         }
     }
-    Ok((scalars, lists, playbook))
+    if design && playbook != Playbook::Feature {
+        return Err(line_invalid(
+            path,
+            design_line,
+            format!(
+                "design is only for playbook feature, and this spec has playbook {}",
+                playbook.as_str()
+            ),
+        ));
+    }
+    Ok((scalars, lists, playbook, design))
+}
+
+fn parse_design(text: &str, path: &Path, line: usize) -> Result<bool, ConfigError> {
+    match text {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        _ => Err(line_invalid(
+            path,
+            line,
+            format!("design must be true or false, got {}", repr(text)),
+        )),
+    }
 }
 
 fn parse_playbook(text: &str, path: &Path, line: usize) -> Result<Playbook, ConfigError> {
@@ -443,6 +479,7 @@ fn build_spec(
         .clone();
     let base_branch = token_text(base_branch, "base_branch").map_err(|err| invalid(path, err))?;
     let playbook = parsed.playbook;
+    let design = parsed.design;
     let mut allowed_protected_paths = Vec::new();
     if let Some(items) = parsed.lists.get("allowed_protected_paths") {
         for item in items {
@@ -480,6 +517,7 @@ fn build_spec(
         title,
         base_branch,
         playbook,
+        design,
         allowed_protected_paths,
         body: parsed.body.clone(),
         spec_path: path.to_path_buf(),

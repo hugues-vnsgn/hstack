@@ -105,6 +105,7 @@ pub(super) fn argv(words: &[&str]) -> Vec<String> {
 pub(super) struct Item {
     pub(super) title: &'static str,
     pub(super) playbook: Playbook,
+    pub(super) design: bool,
     pub(super) allowed_failing_base_commands: Vec<String>,
     pub(super) hidden_sets: &'static [&'static str],
 }
@@ -114,6 +115,7 @@ impl Default for Item {
         Self {
             title: "Greet the whole world",
             playbook: Playbook::Feature,
+            design: false,
             allowed_failing_base_commands: Vec::new(),
             hidden_sets: &[],
         }
@@ -284,8 +286,9 @@ sandbox_allow = {sandbox_allow}
     }
 
     pub(super) fn spec(&self, item: &Item) -> PathBuf {
+        let design = if item.design { "design: true\n" } else { "" };
         let text = format!(
-            "---\nid: wi-1\nrepo: widgets\ntitle: {}\nbase_branch: main\nplaybook: {}\n\
+            "---\nid: wi-1\nrepo: widgets\ntitle: {}\nbase_branch: main\nplaybook: {}\n{design}\
              allowed_protected_paths: []\nallowed_failing_base_commands: {}\nholdouts: {}\n---\n\
              {BODY}",
             item.title,
@@ -308,7 +311,11 @@ sandbox_allow = {sandbox_allow}
     }
 
     pub(super) fn run(&self, builder: &Builder<'_>, verifier: &Verifier<'_>) -> RunRecord {
-        self.try_run(&Item::default(), builder, verifier).unwrap()
+        let designed = Item {
+            design: true,
+            ..Item::default()
+        };
+        self.try_run(&designed, builder, verifier).unwrap()
     }
 
     pub(super) fn resume(
@@ -411,6 +418,14 @@ sandbox_allow = {sandbox_allow}
                 id = run.run_id
             )
         };
+        let designed = self
+            .events(run)
+            .iter()
+            .any(|event| event.gate() == Some(GateName::Design))
+            || self
+                .all_attempts(run)
+                .iter()
+                .any(|attempt| attempt.step == Some(Step::Design));
         let changes = [first("events", events), first("attempts", attempts)].concat();
         let db = rusqlite::Connection::open(self.ledger().path()).unwrap();
         db.execute_batch(&changes).unwrap();
@@ -418,6 +433,7 @@ sandbox_allow = {sandbox_allow}
         let build = kept.iter().find(|event| ends_first_step(event));
         let step = playbook.map(|playbook| match build {
             Some(_) => Step::Build,
+            None if playbook == Playbook::Feature && !designed => Step::Build,
             None => playbook.first_step(),
         });
         // A design makes no commit.
