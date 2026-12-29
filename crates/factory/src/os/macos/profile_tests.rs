@@ -300,6 +300,36 @@ fn a_worker_cage_is_refused_as_in_0_3_1() {
 }
 
 #[test]
+fn folders_that_a_check_may_read_add_one_rule_and_the_folders_above_them() {
+    let layout = Layout::new();
+    let mut cage = layout.check(&[]);
+    let without = check_profile(&cage, user_temporary_folder).unwrap();
+    cage.read_dirs = vec![layout.at("cargo/registry"), "/opt/homebrew/bin".into()];
+    let with = check_profile(&cage, user_temporary_folder).unwrap();
+    let added: Vec<&str> = with
+        .lines()
+        .filter(|line| !without.lines().any(|known| known == *line))
+        .collect();
+    let owner = resolve(&layout.at("owner"));
+    let owner = owner.display();
+    assert_eq!(
+        added,
+        [
+            format!("(allow file-read-metadata (literal \"{owner}/.cargo\"))"),
+            format!(
+                "(allow file-read* (subpath \"{owner}/.cargo/registry\") \
+                 (subpath \"/opt/homebrew/bin\"))"
+            ),
+        ]
+    );
+    assert_eq!(with.lines().count(), without.lines().count() + 2);
+
+    cage.read_dirs = vec![layout.at("owner link/..")];
+    let refused = check_profile(&cage, user_temporary_folder).unwrap_err();
+    assert!(matches!(refused, CageError::ExposesHome { .. }));
+}
+
+#[test]
 fn a_check_profile_equals_that_of_0_3_1() {
     let layout = Layout::new();
     let user_tmp = Path::new("/private/var/folders/a+b/us[er]1/T (x)");

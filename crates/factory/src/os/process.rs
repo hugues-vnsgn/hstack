@@ -7,6 +7,7 @@
 //!
 //! One gap is as wide as in 0.3.1. On macOS and Linux the tree is a process group, and a process
 //! that moves to a session of its own is no part of it. It goes on, in the cage that it started in.
+//! A cage on Linux has no such gap, because the kernel ends all processes in it together.
 //!
 //! While a program runs, its [`ChildRecord`] names it on the disk. If hStack is killed, the next
 //! hStack that works on the run gives that file to [`stop_leftover`]. The record is the JSON object
@@ -77,7 +78,8 @@ pub enum Until {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChildRecord<'a> {
     pub path: &'a Path,
-    /// The name of the program file that will run, such as `claude`, without the cage around it.
+    /// The name of the program file that will run, such as `claude`, without the cage around it. If
+    /// a part of the cage leads the group, as `bwrap` does on Linux, the record names that instead.
     pub name: &'a str,
 }
 
@@ -138,7 +140,7 @@ pub struct Exit {
 /// Why there is no [`Exit`]. A program that fails or runs out of time is no error here.
 #[derive(Debug, thiserror::Error)]
 pub enum ProcessError {
-    /// The program could not start, or its record could not be written.
+    /// The program could not start, its cage did not stand, or its record could not be written.
     #[error("{0}")]
     Start(#[from] FsError),
     /// The program started, but the system does not say how it ended. It may have done its work.
@@ -216,6 +218,9 @@ fn supervise(
         let _ = fs::remove_file(record.path);
     }
     let end = waited?.map_or(Ended::TimedOut, Ended::Exited);
+    if let Some(error) = child.why_not_started() {
+        return Err(error.into());
+    }
     let limit = match (command.until, end) {
         (Until::OutputEnds, Ended::TimedOut) => DRAIN_AFTER_TIMEOUT,
         _ => DRAIN,
@@ -243,7 +248,7 @@ fn wait(
     started: Instant,
 ) -> Result<Option<i32>, ProcessError> {
     if let Some(record) = command.record {
-        record.write(child.pid())?;
+        record.write(child.pid(), child.leader().unwrap_or(record.name))?;
     }
     let mut next_beat = Duration::ZERO;
     let mut seen = 0;
@@ -338,11 +343,11 @@ fn take(kept: &Mutex<Vec<u8>>) -> Vec<u8> {
 impl ChildRecord<'_> {
     /// Until this is done, nobody can find the program of a killed hStack. So it is quick, and a
     /// power cut ends the program anyway.
-    fn write(&self, pid: u32) -> Result<(), FsError> {
+    fn write(&self, pid: u32, name: &str) -> Result<(), FsError> {
         if let Some(folder) = self.path.parent() {
             fs::create_dir_all(folder).map_err(|source| FsError::new(folder, source))?;
         }
-        let record = json!({"pid": pid, "cli": self.name, "started": seconds(SystemTime::now())});
+        let record = json!({"pid": pid, "cli": name, "started": seconds(SystemTime::now())});
         write_atomic_unsaved(self.path, format!("{record}\n").as_bytes())
     }
 
@@ -385,7 +390,7 @@ pub(super) fn ask_system(program: &str, args: &[&str]) -> io::Result<String> {
 /// Whether the name of a leftover program must fit its record too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NameCheck {
-    /// A worker keeps its name.
+    /// A worker keeps its name, and so does the cage that leads it on Linux.
     MustMatch,
     /// A command such as `sh -c "exec node"` changes its name, so its number and its start decide.
     Ignore,
@@ -548,6 +553,9 @@ pub fn search_path(first: &[&Path], system_tools: SystemTools) -> Result<OsStrin
     Ok(folders.join(separator.as_ref()))
 }
 
+#[cfg(test)]
+#[cfg(target_os = "linux")]
+mod caged_tests;
 #[cfg(test)]
 #[cfg(unix)]
 mod unix_tests;

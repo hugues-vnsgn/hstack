@@ -168,6 +168,7 @@ pub fn command_names() -> Vec<String> {
 
 /// Runs the command that the user typed and gives the exit code of the program.
 pub fn main() -> ExitCode {
+    crate::os::cage::run_if_inside();
     let args = Args::parse();
     show_notices();
     match run(args) {

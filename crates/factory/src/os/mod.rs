@@ -9,7 +9,7 @@
 //! | System | `System`: programs, files, locks, user | `Cages`: confining a program |
 //! |---|---|---|
 //! | macOS | `unix.rs` | `macos.rs`, with `sandbox-exec` |
-//! | Linux | `unix.rs` | `other.rs`, so no worker and no check starts there yet |
+//! | Linux | `unix.rs` | `linux.rs`, with `bwrap` |
 //! | Windows | `other.rs`, so nothing works there yet | `other.rs` |
 //!
 //! A call that `other.rs` gets answers with [`Unsupported`]. To add a system, write a file with its
@@ -28,7 +28,7 @@ mod system;
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
-#[cfg(any(test, not(target_os = "macos")))]
+#[cfg(any(test, not(any(target_os = "linux", target_os = "macos"))))]
 mod other;
 #[cfg(all(test, unix))]
 pub(crate) mod testing;
@@ -40,9 +40,11 @@ use other::Other as Current;
 #[cfg(unix)]
 use unix::Unix as Current;
 
+#[cfg(target_os = "linux")]
+use linux::Bubblewrap as CurrentCages;
 #[cfg(target_os = "macos")]
 use macos::Seatbelt as CurrentCages;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 use other::Other as CurrentCages;
 
 /// This system has no code for a call yet.

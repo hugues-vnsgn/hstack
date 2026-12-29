@@ -9,6 +9,7 @@ use tempfile::{TempDir, tempdir};
 
 use super::*;
 use crate::gates::CheckRoom;
+use crate::os::cage::HomeLink;
 use crate::os::fs::copy_folder;
 use crate::os::process::run;
 use crate::os::testing::{make_link, write_program};
@@ -260,6 +261,43 @@ fn a_checkout_in_the_home_folder_is_usable_and_the_rest_of_it_is_closed() {
         let said = caged.bash(&script, &check.cage.hidden_home);
         assert!(!said.is_ok() && said.out.is_empty(), "{script}");
     }
+}
+
+#[test]
+fn a_tool_folder_in_the_home_is_read_by_its_path_and_by_its_link_and_never_changed() {
+    let (_folder, root) = folder_in_home();
+    let checkout = root.join("work/tier1");
+    let mut check = Check::new(&checkout, &[]);
+    let tools = root.join("tools");
+    fs::create_dir(&tools).unwrap();
+    fs::write(tools.join("version"), "1.2.3\n").unwrap();
+    let home = check.cage.tmp.join("home");
+    let read = |check: &Check, path: &Path| {
+        let ready = Cage::Check(check.cage.clone());
+        let mut place = check.caged();
+        place.rules = ready.ready(&check.cage.tmp.join("caged")).unwrap();
+        place.bash("cat \"$1/version\"", path)
+    };
+    assert!(read(&check, &tools).is_refused());
+    check.cage.read_dirs = vec![tools.clone()];
+    check.cage.home_links = vec![HomeLink {
+        name: ".tools/own".into(),
+        target: tools.clone(),
+    }];
+    for path in [&tools, &home.join(".tools/own")] {
+        assert_eq!(read(&check, path).out, "1.2.3\n", "{}", path.display());
+    }
+    let mut place = check.caged();
+    place.rules = Cage::Check(check.cage.clone())
+        .ready(&check.cage.tmp.join("caged"))
+        .unwrap();
+    assert!(place.bash("echo x > \"$1/version\"", &tools).is_refused());
+    assert!(
+        place
+            .bash("cat \"$1/../work\"/../marker", &tools)
+            .out
+            .is_empty()
+    );
 }
 
 const HTTP: &str = "const h = require('http');
