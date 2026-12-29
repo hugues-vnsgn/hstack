@@ -187,4 +187,4 @@ The claims come from a short list of English phrases, about what a person did or
 
 Benny cannot start by itself when a report arrives, open an attachment, answer a second time in an issue or a thread, use a tracker other than GitHub Issues, or write a fix. If the user asks for one of these, say so.
 
-`triage --permalink` and `post` were tested against a stand-in for Slack and for `gh`. A post in a real issue and a run in a real workspace are unobserved.
+`triage --issue` and `post --issue` answered a real GitHub issue on macOS. The Slack commands were tested only against a stand-in for Slack and for `gh`, so a run in a real workspace is unobserved.
