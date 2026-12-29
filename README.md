@@ -74,11 +74,10 @@ To update an installed copy, clone the new tag as above, remove the marketplace,
 
 ```sh
 omp plugin marketplace remove hstack
-omp plugin marketplace add "/absolute/path/to/new-clone"
-omp plugin install hstack@hstack --force
+omp plugin marketplace add "/absolute/path/to/new-clone" && omp plugin install hstack@hstack --force
 ```
 
-Without `--force`, `omp plugin install hstack@hstack` fails with `already installed` after the remove and the new clone. Observed on 2026-12-29 with omp 19.8.15: `--force` updated the installed copy from 0.10.0 to 0.11.0.
+Keep the `&&` here too. Without `--force`, `omp plugin install hstack@hstack` fails with `already installed` after the remove and the new clone. Observed on 2026-12-29 with omp 19.8.15: `--force` updated the installed copy from 0.10.0 to 0.11.0.
 
 Then type `/skill:hugues-mode` and the task. Workers run through the `claude` CLI and `agy`, so install and log in to at least one of them. Without either, workers run on your omp session's model, and hStack holds the final review until a Claude or Gemini model can do it.
 
