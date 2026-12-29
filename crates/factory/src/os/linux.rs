@@ -217,7 +217,7 @@ fn listen(words: PipeReader) -> Receiver<Word> {
     all
 }
 
-/// How long a cage gets to end by itself before it is killed.
+/// How long a cage gets to end by itself before it is killed, and its last words to arrive.
 const END_LIMIT: Duration = Duration::from_secs(2);
 
 /// A program in its cage.
@@ -274,17 +274,28 @@ impl Child for Caged {
         Ok(self.ended)
     }
 
+    /// All of the cage is gone, so both pipes end as soon as the threads that read them have their
+    /// turn. The limit is for a program elsewhere that got hold of an end.
     fn why_not_started(&mut self) -> Option<FsError> {
-        while let Ok(word) = self.words.try_recv() {
-            self.has_started |= word == Word::Started;
+        let deadline = Instant::now() + END_LIMIT;
+        let left = || deadline.saturating_duration_since(Instant::now());
+        while !self.has_started
+            && let Ok(word) = self.words.recv_timeout(left())
+        {
+            self.has_started = word == Word::Started;
         }
         if self.has_started {
             return None;
         }
-        let mut said = Vec::new();
+        let (sender, said) = mpsc::channel();
         if let Some(stderr) = self.bwrap.take_stderr() {
-            let _ = stderr.take(4096).read_to_end(&mut said);
+            thread::spawn(move || {
+                let mut said = Vec::new();
+                let _ = stderr.take(4096).read_to_end(&mut said);
+                let _ = sender.send(said);
+            });
         }
+        let said = said.recv_timeout(left()).unwrap_or_default();
         let said = String::from_utf8_lossy(&said).trim().to_owned();
         Some(FsError::new(BWRAP, io::Error::other(NoCage { said })))
     }
