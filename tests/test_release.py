@@ -1,22 +1,34 @@
 """scripts/release.py makes a draft public only if it is the one that was built and tested."""
 
+import hashlib
+import io
 import json
 import os
+import struct
 import subprocess
 import sys
+import tarfile
+import zipfile
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from scripts.release import checksums
+from scripts.release import Stop, checksums, take_linux_files
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMIT = "a" * 40
 OTHER = "b" * 40
+X64, ARM64 = "x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"
+MAC = "aarch64-apple-darwin"
+PROCESSORS = {X64: 62, ARM64: 183}
 
-GH = """#!/bin/sh
+GH = r"""#!/bin/sh
 echo "gh $*" >> "$FAKE/calls"
 case "$2" in
+  */runs\?*) cat "$FAKE/runs.json" ;;
+  */artifacts\?*) cat "$FAKE/artifacts.json" ;;
+  */artifacts/*/zip) name=${2%/zip}; cat "$FAKE/${name##*/}.zip" ;;
   view) cat "$FAKE/release.json" ;;
   list) cat "$FAKE/releases.json" ;;
   download) cp "$FAKE/assets/"* "$7" ;;
@@ -36,7 +48,8 @@ class GitHub:
         self.folder = folder
         self.assets = folder / "assets"
         self.assets.mkdir()
-        (self.assets / "hstack-9.9.9.tar.gz").write_bytes(b"the program")
+        for target in (MAC, X64, ARM64):
+            (self.assets / f"hstack-9.9.9-{target}.tar.gz").write_bytes(target.encode())
         (self.assets / "SHA256SUMS").write_text(checksums(self.assets), encoding="utf-8")
         self.release(is_draft=True)
         self.tag("tag-after", COMMIT)
@@ -96,8 +109,9 @@ def test_a_checked_draft_becomes_public_on_its_commit(github: GitHub) -> None:
     assert f"Released v9.9.9 at {COMMIT}" in said
 
 
-def test_a_draft_whose_file_changed_stays_a_draft(github: GitHub) -> None:
-    (github.assets / "hstack-9.9.9.tar.gz").write_bytes(b"another program")
+@pytest.mark.parametrize("target", [MAC, X64, ARM64])
+def test_a_draft_whose_file_changed_stays_a_draft(github: GitHub, target: str) -> None:
+    (github.assets / f"hstack-9.9.9-{target}.tar.gz").write_bytes(b"another program")
     code, said, is_public = github.publish()
     assert (code, is_public) == (1, False)
     assert "does not match" in said
@@ -127,3 +141,179 @@ def test_a_tag_on_another_commit_is_told(github: GitHub) -> None:
     code, said, _ = github.publish()
     assert code == 1
     assert "not on" in said
+
+
+def program(target: str, *, says: str = "9.9.9", loader: bool = False, more: bytes = b"") -> bytes:
+    """The head of a Linux program with one segment, and the text that names its version."""
+    head = b"\x7fELF\x02\x01\x01".ljust(16, b"\0")
+    fields = (2, PROCESSORS[target], 1, 0x400000, 64, 0, 0, 64, 56, 1, 0, 0, 0)
+    segment = struct.pack("<II6Q", 3 if loader else 1, 5, 0, 0, 0, 0, 0, 0)
+    text = f"These rules come from hStack {says}. The project's".encode()
+    return head + struct.pack("<HHIQQQIHHHHHH", *fields) + segment + text + more
+
+
+def archive(
+    content: bytes, *, names: tuple[str, ...] = ("LICENSE", "hstack"), link: str = ""
+) -> bytes:
+    """A packed release file."""
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w:gz") as tar:
+        for name in (*names, "THIRD-PARTY-LICENSES.txt"):
+            entry = tarfile.TarInfo(name)
+            entry.mode = 0o755
+            if name == link:
+                entry.type, entry.linkname = tarfile.SYMTYPE, "/bin/sh"
+                tar.addfile(entry)
+            else:
+                data = content if name == "hstack" else b"a license"
+                entry.size = len(data)
+                tar.addfile(entry, io.BytesIO(data))
+    return packed.getvalue()
+
+
+class Linux:
+    """GitHub with one run of the Linux workflow and the artifacts of that run."""
+
+    def __init__(self, github: GitHub, dist: Path) -> None:
+        self.folder, self.dist = github.folder, dist
+        self.run: dict[str, Any] = {
+            "id": 7,
+            "status": "completed",
+            "conclusion": "success",
+            "event": "push",
+            "head_branch": "main",
+            "head_sha": COMMIT,
+            "head_repository": {"full_name": "hugues-vnsgn/hstack"},
+            "html_url": "https://github.com/run/7",
+        }
+        self.runs(self.run)
+        self.artifacts: dict[str, dict[str, Any]] = {}
+        for number, target in enumerate(PROCESSORS, start=1):
+            self.artifacts[target] = {
+                "id": number,
+                "name": f"hstack-{target}-{COMMIT}",
+                "expired": False,
+            }
+            self.upload(target, archive(program(target)))
+
+    def runs(self, *runs: dict[str, Any]) -> None:
+        text = json.dumps({"workflow_runs": runs})
+        (self.folder / "runs.json").write_text(text, encoding="utf-8")
+
+    def upload(self, target: str, packed: bytes, *, extra: str = "", sums_of: bytes = b"") -> None:
+        name = f"hstack-9.9.9-{target}.tar.gz"
+        sums = f"{hashlib.sha256(sums_of or packed).hexdigest()}  {name}\n"
+        content = io.BytesIO()
+        with zipfile.ZipFile(content, "w") as artifact:
+            artifact.writestr(name, packed)
+            artifact.writestr("SHA256SUMS", sums)
+            if extra:
+                artifact.writestr(extra, "planted")
+        self.keep(target, content.getvalue())
+
+    def keep(self, target: str, content: bytes) -> None:
+        entry = self.artifacts[target]
+        (self.folder / f"{entry['id']}.zip").write_bytes(content)
+        entry["digest"] = f"sha256:{hashlib.sha256(content).hexdigest()}"
+        self.list_artifacts()
+
+    def list_artifacts(self) -> None:
+        text = json.dumps({"artifacts": list(self.artifacts.values())})
+        (self.folder / "artifacts.json").write_text(text, encoding="utf-8")
+
+    def refused(self) -> str:
+        """Why the files are refused. Then no file of GitHub is in the release."""
+        with pytest.raises(Stop) as stop:
+            take_linux_files(COMMIT, "9.9.9", self.dist)
+        assert not list(self.dist.iterdir())
+        return str(stop.value)
+
+
+@pytest.fixture
+def linux(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Linux:
+    for name in ("github", "release", "release/dist"):
+        (tmp_path / name).mkdir()
+    fake = GitHub(tmp_path / "github")
+    monkeypatch.setenv("PATH", f"{fake.folder / 'bin'}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("FAKE", str(fake.folder))
+    return Linux(fake, tmp_path / "release/dist")
+
+
+def test_the_linux_files_come_from_the_run_of_the_commit(linux: Linux) -> None:
+    linux.runs({**linux.run, "id": 9, "head_sha": OTHER}, linux.run)
+    built = {target: archive(program(target)) for target in PROCESSORS}
+    for target, packed in built.items():
+        linux.upload(target, packed)
+    take_linux_files(COMMIT, "9.9.9", linux.dist)
+    found = {file.name: file.read_bytes() for file in linux.dist.iterdir()}
+    assert found == {f"hstack-9.9.9-{target}.tar.gz": built[target] for target in PROCESSORS}
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"status": "in_progress", "conclusion": None}, "still going"),
+        ({"conclusion": "failure"}, "ended with failure"),
+        ({"conclusion": "cancelled"}, "ended with cancelled"),
+        ({"event": "pull_request"}, "no run"),
+        ({"event": "workflow_dispatch"}, "no run"),
+        ({"head_branch": "feat/a"}, "no run"),
+        ({"head_sha": OTHER}, "no run"),
+        ({"head_repository": {"full_name": "somebody/hstack"}}, "no run"),
+        ({"head_repository": None}, "no run"),
+    ],
+)
+def test_no_other_run_gives_linux_files(linux: Linux, change: dict[str, Any], reason: str) -> None:
+    linux.runs({**linux.run, **change})
+    assert reason in linux.refused()
+    assert "zip" not in (linux.folder / "calls").read_text(encoding="utf-8")
+
+
+def test_the_newest_of_two_runs_counts(linux: Linux) -> None:
+    linux.runs(linux.run, {**linux.run, "id": 8, "conclusion": "failure"})
+    assert "ended with failure" in linux.refused()
+
+
+def test_a_linux_file_that_github_does_not_have_stops_the_release(linux: Linux) -> None:
+    linux.artifacts[ARM64]["expired"] = True
+    linux.list_artifacts()
+    assert "has no file" in linux.refused()
+
+
+def test_a_download_that_broke_is_refused(linux: Linux) -> None:
+    linux.artifacts[ARM64]["digest"] = "sha256:" + "0" * 64
+    linux.list_artifacts()
+    assert "is not what the run uploaded" in linux.refused()
+
+
+def test_a_linux_file_that_nobody_tested_is_refused(linux: Linux) -> None:
+    linux.upload(ARM64, archive(program(ARM64)), sums_of=b"the tested one")
+    assert "does not match" in linux.refused()
+
+
+@pytest.mark.parametrize("extra", ["../../planted", "/planted", "planted"])
+def test_an_artifact_with_another_file_is_refused(linux: Linux, extra: str) -> None:
+    linux.upload(ARM64, archive(program(ARM64)), extra=extra)
+    assert "holds other files" in linux.refused()
+    assert not list(linux.dist.parent.parent.rglob("planted"))
+
+
+@pytest.mark.parametrize(
+    ("packed", "reason"),
+    [
+        (archive(program(ARM64), names=("LICENSE", "hstack", "../../planted")), "other files"),
+        (archive(program(ARM64), names=("LICENSE",)), "other files"),
+        (archive(program(ARM64), link="hstack"), "other files"),
+        (archive(program(X64)), "no static program"),
+        (archive(program(ARM64, loader=True)), "no static program"),
+        (archive(b"#!/bin/sh\n"), "no static program"),
+        (archive(program(ARM64, says="9.9.8")), "is not version 9.9.9"),
+        (archive(program(ARM64, more=b"at /home/runner/work/a.rs")), "holds the path /home/runner"),
+    ],
+)
+def test_a_linux_program_that_no_user_should_get_is_refused(
+    linux: Linux, packed: bytes, reason: str
+) -> None:
+    linux.upload(ARM64, packed)
+    assert reason in linux.refused()
+    assert not list(linux.dist.parent.parent.rglob("planted"))
