@@ -17,6 +17,7 @@
 //! | [`text`] | Hiding secrets and paths, JSON and Markdown |
 //! | [`scratch`] | Temporary folders and what a killed hStack left of them |
 //! | [`config`] | Repo configs, work item specs and hidden test sets |
+//! | [`rules`] | The hStack rules for a worker, by step and language |
 //! | [`store`] | The ledger and the locks |
 //! | [`git`] | Mirrors, clones, commits and the dependency cache |
 //! | [`gates`] | The Diff Gate and Tier 1 |
@@ -48,6 +49,7 @@ pub mod git;
 pub mod mcp;
 pub mod os;
 pub mod pystr;
+pub mod rules;
 pub mod scratch;
 pub mod store;
 pub mod text;
