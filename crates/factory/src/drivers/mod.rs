@@ -15,6 +15,7 @@ mod activity;
 mod agy;
 mod attempt;
 mod claude;
+mod design;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -27,6 +28,7 @@ use serde_json::{Value, json};
 pub use activity::Activity;
 pub use agy::{AgyDriver, AgyQuota, agy_model_id, check_agy_quota, read_quota};
 pub use claude::{ClaudeDriver, renew_claude_login};
+pub use design::read_design;
 
 use crate::os::cage::CageError;
 use crate::os::fs::{FsError, resolve};
@@ -37,7 +39,8 @@ use crate::os::user;
 use crate::pystr::{self, repr};
 use crate::scratch::ScratchError;
 use crate::types::{
-    BuilderResult, Concern, DriverName, EffortLevel, ModelName, Vendor, VerifierResult, WorkerBeat,
+    BuilderResult, Concern, DesignResult, DriverName, EffortLevel, ModelName, Vendor,
+    VerifierResult, WorkerBeat,
 };
 
 /// Why a driver did not even start its tool, or could not keep the evidence.
@@ -79,7 +82,8 @@ pub type OnBeat<'a> = &'a dyn Fn(&WorkerBeat);
 #[derive(Clone, Copy)]
 pub struct BuilderRequest<'a> {
     pub brief: &'a str,
-    /// The clone of the run, the only folder that the builder may change.
+    /// The clone of the run, the only folder that the builder may change. For a design it is as in
+    /// [`VerifierRequest`].
     pub cwd: &'a Path,
     pub model: &'a ModelName,
     pub effort: EffortLevel,
@@ -126,6 +130,17 @@ pub trait BuilderDriver: WorkerDriver {
     /// If the request cannot be met, before anything starts, and if hStack must end. A tool
     /// that is missing or cannot start is a result with [`crate::types::BuilderEnd::Failed`].
     fn run_builder(&self, request: &BuilderRequest<'_>) -> Result<BuilderResult, DriverError>;
+
+    /// Lets the builder's model plan the work. It has the tools and the cage of a verifier, so it
+    /// can change nothing.
+    ///
+    /// Only an answer that has exactly the asked form counts as a design. If anything in the
+    /// folder has changed, the worker has failed. `agy` knows no limit for turns or dollars.
+    ///
+    /// # Errors
+    ///
+    /// As [`BuilderDriver::run_builder`].
+    fn run_design(&self, request: &BuilderRequest<'_>) -> Result<DesignResult, DriverError>;
 }
 
 pub trait VerifierDriver: WorkerDriver {

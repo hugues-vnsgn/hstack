@@ -12,8 +12,8 @@ use crate::engine::Workers;
 use crate::engine::run::tests::rig::File;
 use crate::git::testing::write;
 use crate::types::{
-    BuilderEnd, BuilderResult, Concern, DriverName, Severity, UncheckedRule, Vendor, Verdict,
-    VerifierEnd, VerifierFinding, VerifierResult,
+    BuilderEnd, BuilderResult, Concern, DesignResult, DriverName, Severity, UncheckedRule, Vendor,
+    Verdict, VerifierEnd, VerifierFinding, VerifierResult,
 };
 
 /// What one start of a worker does.
@@ -148,6 +148,10 @@ impl BuilderDriver for Builder<'_> {
         });
         let act = self.acts.borrow_mut().pop_front();
         act.expect("the test planned no such start of a builder")(request)
+    }
+
+    fn run_design(&self, _: &BuilderRequest<'_>) -> Result<DesignResult, DriverError> {
+        unimplemented!("no run asks for a design yet")
     }
 }
 

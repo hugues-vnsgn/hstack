@@ -8,6 +8,7 @@ use crate::drivers::answer::{
     text_if_true,
 };
 use crate::drivers::attempt::{Attempt, Sight, Start, cannot_start, find_tool, tool_env};
+use crate::drivers::design::{self, design_in, design_schema, no_design};
 use crate::drivers::{
     BuilderDriver, BuilderRequest, DriverError, VerifierDriver, VerifierRequest, WorkerDriver,
     WorkerTools, check_builder_request, check_common, check_model, verdict_schema,
@@ -19,16 +20,20 @@ use crate::scratch::Scratch;
 use crate::text::json::{self, python_text};
 use crate::text::redact::redact_secrets;
 use crate::types::{
-    BuilderEnd, BuilderResult, DriverName, Ended, Vendor, VerifierEnd, VerifierResult,
+    BuilderEnd, BuilderResult, DesignResult, DriverName, EffortLevel, Ended, ModelName, Vendor,
+    VerifierEnd, VerifierResult,
 };
 
 const BUILDER_TOOLS: &str = "Read,Edit,Write,Glob,Grep";
-const VERIFIER_TOOLS: &str = "Read,Glob,Grep";
+const READER_TOOLS: &str = "Read,Glob,Grep";
 const VERIFIER_TURNS: &str = "200";
 const NO_MCP_SERVERS: &str = r#"{"mcpServers":{}}"#;
 
 /// How long `claude` may take to save a new login.
 pub(super) const RENEWAL_LIMIT: Duration = Duration::from_secs(120);
+
+/// What `claude` calls the end of a worker whose answer never got the asked form.
+const NO_FORM: &str = "error_max_structured_output_retries";
 
 /// What `claude` calls an error that a new login can solve.
 const LOGIN_ERRORS: [&str; 3] = [
@@ -108,6 +113,32 @@ impl BuilderDriver for ClaudeDriver {
         attempt.save(&result)?;
         Ok(result)
     }
+
+    fn run_design(&self, request: &BuilderRequest<'_>) -> Result<DesignResult, DriverError> {
+        check_builder_request(request)?;
+        check_model(self, request.model)?;
+        let folder = request.artifact_dir;
+        let mut attempt = Attempt::open(DriverName::Claude, folder, request.brief, &self.tools)?;
+        design_in(request.cwd, &mut attempt, |attempt| {
+            let sight = Sight {
+                cwd: request.cwd,
+                cwd_access: Access::ReadOnly,
+                read_files: Vec::new(),
+                read_dirs: request.read_only_dirs,
+            };
+            let start = Start {
+                args: design_args(request),
+                cwd: request.cwd,
+                timeout: request.timeout,
+                stdin: Some(request.brief.as_bytes()),
+                on_beat: request.on_beat,
+            };
+            Ok(match self.work(attempt, sight, start)? {
+                Ok(output) => read_design(&output, folder),
+                Err(reason) => no_design(attempt.builder_result(BuilderEnd::Failed, &reason)),
+            })
+        })
+    }
 }
 
 impl VerifierDriver for ClaudeDriver {
@@ -172,21 +203,41 @@ fn builder_args(request: &BuilderRequest<'_>) -> Vec<String> {
 }
 
 fn verifier_args(request: &VerifierRequest<'_>) -> Vec<String> {
-    let schema = json::dump(&verdict_schema());
-    let mut args = [
+    let model = (request.model, request.effort);
+    let limits = ["--max-turns", VERIFIER_TURNS];
+    reader_args(model, &limits, &verdict_schema(), request.read_only_dirs)
+}
+
+fn design_args(request: &BuilderRequest<'_>) -> Vec<String> {
+    let model = (request.model, request.effort);
+    let turns = request.max_turns.to_string();
+    let budget = format!("{:.2}", request.max_budget_usd);
+    let limits = ["--max-turns", &turns, "--max-budget-usd", &budget];
+    reader_args(model, &limits, &design_schema(), request.read_only_dirs)
+}
+
+/// The arguments of a worker that only reads, and answers in the form of `schema`.
+fn reader_args(
+    (model, effort): (&ModelName, EffortLevel),
+    limits: &[&str],
+    schema: &Value,
+    read_only_dirs: &[PathBuf],
+) -> Vec<String> {
+    let schema = json::dump(schema);
+    let start = [
         "-p",
         "--model",
-        request.model.as_str(),
+        model.as_str(),
         "--effort",
-        request.effort.as_str(),
+        effort.as_str(),
         "--output-format",
         "stream-json",
         "--verbose",
         "--no-session-persistence",
-        "--max-turns",
-        VERIFIER_TURNS,
+    ];
+    let end = [
         "--tools",
-        VERIFIER_TOOLS,
+        READER_TOOLS,
         "--restricted",
         "--strict-mcp-config",
         "--mcp-config",
@@ -194,10 +245,10 @@ fn verifier_args(request: &VerifierRequest<'_>) -> Vec<String> {
         "--disable-slash-commands",
         "--json-schema",
         &schema,
-    ]
-    .map(str::to_owned)
-    .to_vec();
-    args.extend(folder_setting(request.read_only_dirs));
+    ];
+    let args = start.iter().chain(limits).chain(&end);
+    let mut args: Vec<String> = args.map(|arg| (*arg).to_owned()).collect();
+    args.extend(folder_setting(read_only_dirs));
     args
 }
 
@@ -340,6 +391,19 @@ fn judge(output: &Output, stream: &Stream, denials: Option<&[String]>) -> (Build
         "claude failed (exit {code}, subtype {}): {detail}",
         python_text(subtype)
     ))
+}
+
+fn read_design(output: &Output, artifact_dir: &Path) -> DesignResult {
+    let (mut worker, answer) = read(output, artifact_dir);
+    let field = |name| field(answer.as_ref(), name);
+    if worker.end == BuilderEnd::Failed && field("subtype") == NO_FORM {
+        worker.end = BuilderEnd::Done;
+    }
+    if worker.end == BuilderEnd::Done {
+        design::done(DriverName::Claude, worker, field("structured_output"))
+    } else {
+        no_design(worker)
+    }
 }
 
 pub(super) fn read_verifier(output: &Output, artifact_dir: &Path) -> VerifierResult {
