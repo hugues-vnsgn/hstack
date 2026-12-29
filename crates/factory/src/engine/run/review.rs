@@ -21,7 +21,8 @@ use crate::types::{
 
 const REVIEW_FAILED: &str = "Tier 3 review is FAIL";
 
-const RULES_LEFT_OUT: &str = "left out, the brief is too large";
+/// What an event says about the rules if only the brief without them was small enough.
+pub(super) const RULES_LEFT_OUT: &str = "left out, the brief is too large";
 
 impl Work<'_> {
     /// Lets the verifier judge the head.

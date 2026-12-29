@@ -2,24 +2,29 @@ use serde_json::json;
 
 use crate::engine::EngineError;
 use crate::engine::run::Work;
-use crate::gates::{CheckRoom, run_diff_gate};
+use crate::gates::{CheckRoom, LockedTests, run_diff_gate};
 use crate::git::Formatted;
 use crate::store::Transition;
 use crate::text::redact::replace_odd;
-use crate::types::{CommitId, DiffGateResult, GateName, RepoPath, RunRecord, RunState};
+use crate::types::{CommitId, DiffGateResult, GateName, Progress, RepoPath, RunRecord, RunState};
 
 impl Work<'_> {
     /// Holds the change of the builder against the rules, and lets the repo's formatter tidy it.
     pub(super) fn gate_change(&mut self) -> Result<RunRecord, EngineError> {
-        let head = self.head()?;
-        let gate = self.run_diff_gate(head)?;
+        let head = self.head()?.clone();
+        let gate = self.run_diff_gate(&head)?;
         if !gate.passed() {
             return self.block(RunState::BlockedDiffGate, violations(&gate));
+        }
+        if let Some(Progress::First(playbook)) = self.record.progress
+            && let Some(next) = self.refuse_more_than_tests(playbook, &head)?
+        {
+            return Ok(next);
         }
         let formatted = if self.repo.verification.format_commands.is_empty() {
             None
         } else {
-            self.format(head, &gate.changed_files)?
+            self.format(&head, &gate.changed_files)?
         };
         self.advance(Transition {
             head_sha: formatted,
@@ -27,16 +32,28 @@ impl Work<'_> {
         })
     }
 
-    fn run_diff_gate(&self, head: &CommitId) -> Result<DiffGateResult, EngineError> {
-        let gate = run_diff_gate(
+    /// Holds the whole change up to this commit against the rules. Writes nothing down.
+    pub(super) fn judge_change(&self, commit: &CommitId) -> Result<DiffGateResult, EngineError> {
+        Ok(run_diff_gate(
             self.mirror,
             &self.record.base_sha,
-            head,
+            commit,
             &self.repo.verification,
             &self.repo.setup,
             &self.spec.allowed_protected_paths,
-            None,
-        )?;
+            self.locked_tests()?.as_ref(),
+        )?)
+    }
+
+    /// Lets the clone and the branch in the mirror begin at another commit of the run.
+    pub(super) fn go_on_from(&self, commit: &CommitId) -> Result<(), EngineError> {
+        self.mirror
+            .set_branch(&self.record.branch_name, Some(commit))?;
+        Ok(self.worker_clone().reset(commit)?)
+    }
+
+    fn run_diff_gate(&self, head: &CommitId) -> Result<DiffGateResult, EngineError> {
+        let gate = self.judge_change(head)?;
         self.record_gate(
             Some(head),
             json!({
@@ -57,6 +74,13 @@ impl Work<'_> {
         changed: &[RepoPath],
     ) -> Result<Option<CommitId>, EngineError> {
         let mut faults = Vec::new();
+        let locked = self.locked_tests()?;
+        let is_locked = |path: &RepoPath| {
+            let mut tests = locked.iter().flat_map(LockedTests::files);
+            tests.any(|test| test == path)
+        };
+        let mut allowed = changed.to_vec();
+        allowed.retain(|path| !is_locked(path));
         let folder = self.check_folder(head)?;
         let commands = &self.repo.verification.format_commands;
         let room = CheckRoom::open(self.repo, folder.path(), &[], self.scratch)?;
@@ -65,7 +89,7 @@ impl Work<'_> {
             let message = format!("Format the change\n\n{}", self.commit_note());
             let checkout = folder.path().join("checkout");
             self.mirror
-                .commit_formatted(&checkout, head, changed, &message, self.scratch)?
+                .commit_formatted(&checkout, head, &allowed, &message, self.scratch)?
         } else {
             let fault = "the formatter failed, so the change stays as the builder left it";
             faults.push(fault.to_owned());
@@ -76,12 +100,22 @@ impl Work<'_> {
             }
         };
         drop(folder);
-        if !formatted.left_out.is_empty() {
-            faults.push(format!(
-                "config fault: the formatter may only rewrite files of the change, so these edits \
-                 were left out: {}",
-                replace_odd(&shown(&formatted.left_out).join(", "))
-            ));
+        let (tests, others): (Vec<_>, Vec<_>) =
+            formatted.left_out.iter().partition(|path| is_locked(path));
+        for (paths, fault) in [
+            (
+                others,
+                "config fault: the formatter may only rewrite files of the change",
+            ),
+            (
+                tests,
+                "the formatter may not change the tests of the first step",
+            ),
+        ] {
+            if !paths.is_empty() {
+                let paths = replace_odd(&shown(paths).join(", "));
+                faults.push(format!("{fault}, so these edits were left out: {paths}"));
+            }
         }
         if let Some(commit) = &formatted.commit {
             // What the formatter makes of a file must keep the rules too.
@@ -110,9 +144,7 @@ impl Work<'_> {
             json!({"files": shown(&formatted.files), "left_out": shown(&formatted.left_out)}),
         )?;
         if let Some(commit) = &formatted.commit {
-            let branch = &self.record.branch_name;
-            self.mirror.set_branch(branch, Some(commit))?;
-            self.worker_clone().reset(commit)?;
+            self.go_on_from(commit)?;
         }
         Ok(formatted.commit)
     }
@@ -134,9 +166,9 @@ pub(super) fn violations(gate: &DiffGateResult) -> String {
     replace_odd(&listed.join("; "))
 }
 
-fn shown(paths: &[RepoPath]) -> Vec<String> {
+fn shown<'a>(paths: impl IntoIterator<Item = &'a RepoPath>) -> Vec<String> {
     paths
-        .iter()
+        .into_iter()
         .map(|path| path.to_text().into_owned())
         .collect()
 }

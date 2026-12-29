@@ -2,17 +2,22 @@ use serde_json::json;
 use unicode_properties::{GeneralCategoryGroup, UnicodeGeneralCategory};
 
 use crate::draft::title;
-use crate::drivers::{BuilderRequest, renew_claude_login};
-use crate::engine::EngineError;
-use crate::engine::briefs::BuilderBrief;
+use crate::drivers::{BuilderRequest, renew_claude_login, takes_brief};
+use crate::engine::briefs::{BuilderBrief, Task};
 use crate::engine::run::history;
+use crate::engine::run::review::RULES_LEFT_OUT;
 use crate::engine::run::{Work, fields, unless_stopped, worker_tools};
-use crate::gates::run_diff_gate;
+use crate::engine::{EngineError, refused};
+use crate::gates::LockedTests;
 use crate::git::DiffEntry;
 use crate::pystr::is_space;
+use crate::rules::Rules;
 use crate::store::Transition;
 use crate::text::markdown::{one_line, visible};
-use crate::types::{AttemptRole, BuilderEnd, CommitId, EventRecord, GateName, RunRecord, RunState};
+use crate::types::{
+    AttemptRole, BuilderEnd, CommitId, EventRecord, GateName, Playbook, Progress, RunRecord,
+    RunState,
+};
 
 /// What came of one start of a builder.
 enum Built {
@@ -45,8 +50,10 @@ impl Work<'_> {
         let refused = history::refused_tools(&events, run.head_sha.as_ref());
         let read_only_dirs = drivers.read_only_dirs_for(drivers.builder().driver());
         let unfinished = self.bring_back_edits(&events)?;
-        let brief = BuilderBrief {
+        let locked = self.locked_tests()?;
+        let plain = BuilderBrief {
             spec: self.spec,
+            task: self.task(locked.as_ref())?,
             feedback: self.feedback.as_deref(),
             base_failures: &self.base_failures,
             refused_tools: &refused,
@@ -54,7 +61,16 @@ impl Work<'_> {
             unfinished: &unfinished,
             rules: None,
         };
-        let (role, brief) = (AttemptRole::Builder, brief.text());
+        let rules = Rules::for_step(self.playbook(), self.step(), &self.languages()?);
+        let with_rules = BuilderBrief {
+            rules: Some(&rules),
+            ..plain
+        };
+        let (role, mut brief) = (AttemptRole::Builder, with_rules.text());
+        let has_rules = takes_brief(drivers.builder().driver(), &brief);
+        if !has_rules {
+            brief = plain.text();
+        }
         let (result, built) = self.attempt(role, None, &artifact_dir, |on_beat, ending| {
             let clone = self.worker_clone();
             let result = self.builder.run_builder(&BuilderRequest {
@@ -74,7 +90,7 @@ impl Work<'_> {
                 return Ok((result, Built::Stopped(state)));
             }
             let message = format!("{}\n\n{}", title(self.spec), self.commit_note());
-            if let Some(head) = clone.commit(&run.base_sha, &message)? {
+            if let Some(head) = clone.commit(run.step_start(), &message)? {
                 ending.head_sha = Some(head.clone());
                 return Ok((result, Built::Committed(head)));
             }
@@ -111,7 +127,10 @@ impl Work<'_> {
             Renewal::Counts(note) => note,
         };
         let status = result.end.status();
-        let detail = fields(json!({"status": status, "denials": result.denials}));
+        let mut detail = fields(json!({"status": status, "denials": result.denials}));
+        if !has_rules {
+            detail.insert("rules".to_owned(), json!(RULES_LEFT_OUT));
+        }
         let step = match built {
             Built::Committed(head) => Transition {
                 head_sha: Some(head),
@@ -127,9 +146,29 @@ impl Work<'_> {
         self.advance(Transition { detail, ..step })
     }
 
+    /// What the builder of the next attempt has to do.
+    fn task<'b>(&'b self, locked: Option<&'b LockedTests>) -> Result<Task<'b>, EngineError> {
+        let test_paths = &self.repo.verification.test_paths;
+        let locked = locked.map_or(&[][..], LockedTests::files);
+        Ok(match &self.record.progress {
+            None | Some(Progress::BuildFeature) => Task::BuildFeature,
+            Some(Progress::First(Playbook::BugFix)) => Task::ShowBug { test_paths },
+            Some(Progress::First(Playbook::Refactoring)) => Task::ShowBehavior { test_paths },
+            Some(Progress::BuildBugFix { .. }) => Task::FixBug { locked },
+            Some(Progress::BuildRefactoring { .. }) => Task::Refactor { locked },
+            Some(Progress::First(Playbook::Feature)) => {
+                let run_id = &self.record.run_id;
+                return refused(format!(
+                    "run {run_id} is in step design, which this hstack does not have; run `hstack \
+                     close {run_id}` and start a new run"
+                ));
+            }
+        })
+    }
+
     /// Ends a run whose builder changed nothing.
     fn nothing_built(&self, refused: &[String]) -> Result<Transition, EngineError> {
-        let is_first = self.record.fix_rounds_used == 0;
+        let is_first = !self.record.is_in_fix_round();
         let mut reason = if is_first {
             "builder left no diff".to_owned()
         } else {
@@ -198,15 +237,7 @@ impl Work<'_> {
                 return Ok(Err(format!("the mirror has no commit {saved}")));
             }
             let edits = self.mirror.changed_files(clean, &saved)?;
-            let gate = run_diff_gate(
-                self.mirror,
-                &self.record.base_sha,
-                &saved,
-                &self.repo.verification,
-                &self.repo.setup,
-                &self.spec.allowed_protected_paths,
-                None,
-            )?;
+            let gate = self.judge_change(&saved)?;
             if !gate.passed() {
                 return Ok(Err(super::change::violations(&gate)));
             }

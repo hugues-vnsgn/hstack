@@ -126,7 +126,7 @@ fn go_on(locked: &LockedRun, workers: Workers<'_>) -> Result<RunRecord, EngineEr
         start_clean()?;
     }
     let feedback = match record.state {
-        RunState::Executing if record.fix_rounds_used > 0 => {
+        RunState::Executing if record.is_in_fix_round() => {
             history::last_failure_feedback(&events, &record)
         }
         _ => None,

@@ -1,8 +1,7 @@
 use serde_json::json;
 
 use crate::engine::EngineError;
-use crate::engine::run::history::{self, HeadCheck};
-use crate::engine::run::{Work, fields, unless_stopped};
+use crate::engine::run::{Work, fields, history, unless_stopped};
 use crate::gates::CheckRoom;
 use crate::pystr::shell_join;
 use crate::store::Transition;
@@ -67,11 +66,22 @@ impl Work<'_> {
         self.advance(Transition::to(RunState::Executing))
     }
 
-    /// Runs Tier 1 commands on the base. Gives the blocked run if one fails that may not.
-    pub(super) fn check_base(
+    /// Checks the base for the Tier 1 commands in `failed`, or for all if it names none, unless a
+    /// check has shown it green already. Gives the blocked run if one is red there.
+    pub(super) fn check_base_for(
         &mut self,
-        commands: &[Argv],
+        failed: &[String],
     ) -> Result<Option<RunRecord>, EngineError> {
+        // The commands are cut out of the config, which outlives this step.
+        let commands = self.base_commands_to_check(failed)?.to_vec();
+        if commands.is_empty() {
+            return Ok(None);
+        }
+        self.check_base(&commands)
+    }
+
+    /// Runs Tier 1 commands on the base. Gives the blocked run if one fails that may not.
+    fn check_base(&mut self, commands: &[Argv]) -> Result<Option<RunRecord>, EngineError> {
         let base = &self.record.base_sha;
         let allowed = &self.spec.allowed_failing_base_commands;
         let tier1 = self.run_tier1(base, commands, allowed)?;
@@ -89,11 +99,10 @@ impl Work<'_> {
         Ok(None)
     }
 
-    /// The Tier 1 commands that the base must still pass before a fix round for a red head.
-    pub(super) fn base_commands_to_check(&self, head: &HeadCheck) -> Result<&[Argv], EngineError> {
+    /// The Tier 1 commands that must run on the base to cover those in `failed`.
+    fn base_commands_to_check(&self, failed: &[String]) -> Result<&[Argv], EngineError> {
         let commands = &self.repo.verification.tier1_commands;
         let configured: Vec<String> = commands.iter().map(redact_command).collect();
-        let failed = &head.failed_commands;
         let mut needed: Vec<String> = configured
             .iter()
             .filter(|name| failed.contains(name))
