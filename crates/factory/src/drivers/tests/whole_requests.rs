@@ -193,7 +193,6 @@ fn words(evidence: &Evidence, name: &str) -> Vec<String> {
     text.split('\0').map(str::to_owned).collect()
 }
 
-/// The names of the variables that a tool got.
 fn proxy_prefix(word: &str) -> bool {
     [
         "HTTP_PROXY=",
@@ -257,6 +256,7 @@ fn check_linux_proxies(env: &str) {
     });
 }
 
+/// The names of the variables that a tool got.
 fn variables(evidence: &Evidence, name: &str) -> Vec<String> {
     let name_of = |word: &String| word.split_once('=').unwrap().0.to_owned();
     let words = words(evidence, name);
