@@ -2,8 +2,8 @@
 
 use std::fs;
 
-use anyhow::{Result, ensure};
-use factory_scenarios::{Run, Scenario, World};
+use anyhow::{Context, Result, ensure};
+use factory_scenarios::{Done, Run, Scenario, World};
 use serde_json::{Value, json};
 
 pub const ALL: &[Scenario] = &[
@@ -62,6 +62,70 @@ pub const ALL: &[Scenario] = &[
     Scenario {
         name: "pr_closed_or_merged_on_github",
         play: pr_closed_or_merged,
+    },
+    Scenario {
+        name: "base_changed_while_open",
+        play: base_changed_while_open,
+    },
+    Scenario {
+        name: "merged_into_another_base",
+        play: merged_into_another_base,
+    },
+    Scenario {
+        name: "closed_with_another_base",
+        play: closed_with_another_base,
+    },
+    Scenario {
+        name: "head_commit_drift_comes_before_base",
+        play: head_commit_drift_comes_before_base,
+    },
+    Scenario {
+        name: "only_fork_request_after_lost_create",
+        play: only_fork_request_after_lost_create,
+    },
+    Scenario {
+        name: "fork_and_own_request_pick_own",
+        play: fork_and_own_request_pick_own,
+    },
+    Scenario {
+        name: "several_own_requests_refused",
+        play: several_own_requests_refused,
+    },
+    Scenario {
+        name: "recorded_fork_request_refused",
+        play: recorded_fork_request_refused,
+    },
+    Scenario {
+        name: "merge_reads_the_view_again_after_merge",
+        play: merge_reads_the_view_again_after_merge,
+    },
+    Scenario {
+        name: "merge_queue_then_resume",
+        play: merge_queue_then_resume,
+    },
+    Scenario {
+        name: "merge_base_changed_during_merge",
+        play: merge_base_changed_during_merge,
+    },
+    Scenario {
+        name: "merge_read_after_merge_fails_then_resume",
+        play: merge_read_after_merge_fails_then_resume,
+    },
+    Scenario {
+        name: "origin_moved_to_another_repository",
+        play: origin_moved_to_another_repository,
+    },
+    Scenario {
+        name: "renamed_repository_with_updated_origin",
+        play: renamed_repository_with_updated_origin,
+    },
+    Scenario {
+        name: "repository_case_does_not_count",
+        play: repository_case_does_not_count,
+    },
+    Scenario {
+        name: "invalid_pull_request_answer_fields_refused",
+        play: invalid_pull_request_answer_fields_refused,
     },
 ];
 
@@ -416,4 +480,970 @@ fn pr_closed_or_merged(world: &mut World) -> Result<()> {
     let run = opened(world)?;
     changed_on_github(world, &run, "merge")?;
     changed_on_github(world, &run, "resume")
+}
+
+const PR_URL: &str = "https://github.com/acme/widgets/pull/42";
+const REPO: &str = "acme/widgets";
+const HEAD_FIELDS: [&str; 6] = [
+    "number",
+    "url",
+    "state",
+    "headRefOid",
+    "baseRefName",
+    "isCrossRepository",
+];
+
+fn verb_args(verb: &str, run: &Run) -> Vec<String> {
+    match verb {
+        "publish" | "merge" => vec![
+            verb.into(),
+            run.id.clone(),
+            "--sha".into(),
+            run.head().into(),
+        ],
+        "close" => vec![
+            verb.into(),
+            run.id.clone(),
+            "--reason".into(),
+            "not needed".into(),
+        ],
+        _ => vec![verb.into(), run.id.clone()],
+    }
+}
+
+fn expect_verb(world: &mut World, code: i32, verb: &str, run: &Run) -> Result<Done> {
+    let args = verb_args(verb, run);
+    let words = args.iter().map(String::as_str).collect::<Vec<_>>();
+    world.expect(code, &words)
+}
+
+fn all_calls(world: &World) -> Result<Vec<Value>> {
+    let text = fs::read_to_string(world.root().join("forge/calls.jsonl")).unwrap_or_default();
+    text.lines()
+        .map(|line| Ok(serde_json::from_str(line)?))
+        .collect()
+}
+
+fn call_mark(world: &World) -> Result<usize> {
+    Ok(all_calls(world)?.len())
+}
+
+fn gh_args(entry: &Value) -> Option<Vec<String>> {
+    if entry["program"] != "gh" {
+        return None;
+    }
+    Some(
+        entry["args"]
+            .as_array()?
+            .iter()
+            .map(|arg| arg.as_str().unwrap_or_default().to_owned())
+            .collect(),
+    )
+}
+
+fn pr_calls(world: &World, mark: usize, verb: &str) -> Result<Vec<Vec<String>>> {
+    Ok(all_calls(world)?
+        .into_iter()
+        .skip(mark)
+        .filter_map(|entry| gh_args(&entry))
+        .filter(|args| {
+            args.first().map(String::as_str) == Some("pr")
+                && args.get(1).map(String::as_str) == Some(verb)
+        })
+        .collect())
+}
+
+fn views_after_merge(world: &World, mark: usize) -> Result<Vec<Vec<String>>> {
+    let calls = all_calls(world)?.into_iter().skip(mark).collect::<Vec<_>>();
+    let merge = calls
+        .iter()
+        .position(|entry| {
+            gh_args(entry).is_some_and(|args| {
+                args.first().map(String::as_str) == Some("pr")
+                    && args.get(1).map(String::as_str) == Some("merge")
+            })
+        })
+        .context("no gh pr merge call")?;
+    Ok(calls
+        .iter()
+        .skip(merge + 1)
+        .filter_map(gh_args)
+        .filter(|args| {
+            args.first().map(String::as_str) == Some("pr")
+                && args.get(1).map(String::as_str) == Some("view")
+        })
+        .collect())
+}
+
+fn require_json_fields(args: &[String]) -> Result<()> {
+    let json = args
+        .iter()
+        .find_map(|arg| arg.strip_prefix("--json="))
+        .with_context(|| format!("gh pr call has no --json: {args:?}"))?;
+    let fields = json.split(',').collect::<Vec<_>>();
+    for needed in HEAD_FIELDS {
+        ensure!(
+            fields.contains(&needed),
+            "gh pr call {args:?} does not ask for {needed}"
+        );
+    }
+    Ok(())
+}
+
+fn require_view(world: &World, mark: usize, address: &str) -> Result<Vec<Vec<String>>> {
+    let views = pr_calls(world, mark, "view")?;
+    ensure!(!views.is_empty(), "no gh pr view call was made");
+    for args in &views {
+        ensure!(
+            args.get(2).map(String::as_str) == Some(address),
+            "gh pr view took {:?}, expected the recorded address {address}",
+            args.get(2)
+        );
+        ensure!(
+            !args.iter().any(|arg| arg.starts_with("--repo=")),
+            "gh pr view must not pass --repo: {args:?}"
+        );
+        require_json_fields(args)?;
+    }
+    Ok(views)
+}
+
+fn require_list(world: &World, mark: usize, branch: &str) -> Result<Vec<Vec<String>>> {
+    let lists = pr_calls(world, mark, "list")?;
+    ensure!(!lists.is_empty(), "no gh pr list call was made");
+    for args in &lists {
+        ensure!(
+            args.contains(&format!("--repo={REPO}")),
+            "gh pr list has no repo {REPO}: {args:?}"
+        );
+        ensure!(
+            args.contains(&format!("--head={branch}")),
+            "gh pr list does not list branch {branch}: {args:?}"
+        );
+        ensure!(
+            args.contains(&"--state=all".to_owned()),
+            "gh pr list does not ask for all states: {args:?}"
+        );
+        require_json_fields(args)?;
+    }
+    Ok(lists)
+}
+
+fn require_no_call(world: &World, mark: usize, verb: &str, label: &str) -> Result<()> {
+    let found = pr_calls(world, mark, verb)?;
+    ensure!(
+        found.is_empty(),
+        "{label}: gh pr {verb} must not be called, but was: {found:?}"
+    );
+    Ok(())
+}
+
+fn same_args(left: &[String], right: &[String]) -> bool {
+    left.len() == right.len()
+        && left.iter().zip(right).all(|(one, other)| {
+            match (one.strip_prefix("--repo="), other.strip_prefix("--repo=")) {
+                (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
+                _ => one == other,
+            }
+        })
+}
+
+fn require_merge_call(world: &World, mark: usize, head: &str, repo: &str) -> Result<()> {
+    let merges = pr_calls(world, mark, "merge")?;
+    let expected = vec![
+        "pr".to_owned(),
+        "merge".to_owned(),
+        "42".to_owned(),
+        format!("--repo={repo}"),
+        "--squash".to_owned(),
+        format!("--match-head-commit={head}"),
+    ];
+    ensure!(
+        merges.len() == 1 && same_args(&merges[0], &expected),
+        "gh pr merge changed from {expected:?}: {merges:?}"
+    );
+    Ok(())
+}
+
+fn require_checks_call(world: &World, mark: usize, repo: &str) -> Result<()> {
+    let checks = pr_calls(world, mark, "checks")?;
+    let expected = vec![
+        "pr".to_owned(),
+        "checks".to_owned(),
+        "42".to_owned(),
+        format!("--repo={repo}"),
+        "--json=name,bucket".to_owned(),
+    ];
+    ensure!(
+        checks.len() == 1 && same_args(&checks[0], &expected),
+        "gh pr checks changed from {expected:?}: {checks:?}"
+    );
+    Ok(())
+}
+
+fn run_row(world: &World, run: &Run) -> Result<Value> {
+    let query = format!("SELECT * FROM runs WHERE run_id = '{}'", run.id);
+    let rows = world.query(&world.ledger(), &query)?;
+    rows.get(0)
+        .cloned()
+        .with_context(|| format!("no run row for {}", run.id))
+}
+
+fn pending_action(world: &World, run: &Run) -> Result<Option<String>> {
+    Ok(run_row(world, run)?["pending_action"]
+        .as_str()
+        .map(str::to_owned))
+}
+
+fn block_reason(world: &World, run: &Run) -> Result<String> {
+    Ok(run_row(world, run)?["block_reason"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned())
+}
+
+fn event_count(world: &World, run: &Run) -> Result<u64> {
+    let query = format!(
+        "SELECT COUNT(*) AS n FROM events WHERE run_id = '{}'",
+        run.id
+    );
+    Ok(world.query(&world.ledger(), &query)?[0]["n"]
+        .as_u64()
+        .unwrap_or(0))
+}
+
+fn set_pr(world: &World, change: impl FnOnce(&mut Value)) -> Result<()> {
+    world.forge(|forge| {
+        if let Some(pr) = forge["prs"].get_mut(0) {
+            change(pr);
+        }
+    })
+}
+
+fn add_pr(
+    world: &World,
+    number: u64,
+    branch: &str,
+    head: &str,
+    base: &str,
+    cross_repository: bool,
+) -> Result<()> {
+    let url = format!("https://github.com/{REPO}/pull/{number}");
+    world.forge(|forge| {
+        if let Some(prs) = forge["prs"].as_array_mut() {
+            prs.push(json!({
+                "number": number, "url": url, "state": "OPEN",
+                "branch": branch, "base": base, "head": head,
+                "isCrossRepository": cross_repository
+            }));
+        }
+    })?;
+    Ok(())
+}
+
+fn state_pr(world: &World) -> Result<Value> {
+    let state: Value = serde_json::from_slice(&fs::read(world.root().join("forge/state.json"))?)?;
+    Ok(state)
+}
+
+fn assert_base_refusal(said: &str, label: &str) -> Result<()> {
+    let text = said.trim();
+    ensure!(!text.is_empty(), "{label}: no refusal text");
+    let lower = text.to_ascii_lowercase();
+    ensure!(
+        lower.contains("main") && lower.contains("release"),
+        "{label}: refusal does not name both branches main and release: {text}"
+    );
+    ensure!(
+        lower.contains("base"),
+        "{label}: refusal does not mention the base branch: {text}"
+    );
+    ensure!(
+        lower.contains("close") && (lower.contains("back") || lower.contains("restore")),
+        "{label}: refusal does not say to set the base back or close the pull request: {text}"
+    );
+    Ok(())
+}
+
+fn assert_origin_refusal(said: &str, first: &str, second: &str, label: &str) -> Result<()> {
+    let text = said.trim();
+    ensure!(!text.is_empty(), "{label}: no refusal text");
+    let lower = text.to_ascii_lowercase();
+    for repo in [first, second] {
+        ensure!(
+            lower.contains(&repo.to_ascii_lowercase()),
+            "{label}: refusal does not name repository {repo}: {text}"
+        );
+    }
+    ensure!(
+        lower.contains("origin"),
+        "{label}: refusal does not mention origin: {text}"
+    );
+    ensure!(
+        lower.contains("back") || lower.contains("restore") || lower.contains("set"),
+        "{label}: refusal does not say to set origin back: {text}"
+    );
+    Ok(())
+}
+
+fn assert_queue_refusal(said: &str, run: &Run, label: &str) -> Result<()> {
+    let text = said.trim();
+    ensure!(!text.is_empty(), "{label}: no refusal text");
+    let lower = text.to_ascii_lowercase();
+    ensure!(
+        lower.contains("not merged"),
+        "{label}: refusal does not say GitHub has not merged it: {text}"
+    );
+    ensure!(
+        text.contains(&run.id) && lower.contains("resume"),
+        "{label}: refusal does not name the resume command for {}: {text}",
+        run.id
+    );
+    Ok(())
+}
+
+fn mentions_branches(said: &str, label: &str) -> Result<()> {
+    let lower = said.to_ascii_lowercase();
+    ensure!(
+        lower.contains("main") && lower.contains("release"),
+        "{label}: text does not name both base branches main and release: {said}"
+    );
+    Ok(())
+}
+
+fn base_changed_while_open(world: &mut World) -> Result<()> {
+    let run = opened(world)?;
+    set_pr(world, |pr| pr["base"] = json!("release"))?;
+
+    let mark = call_mark(world)?;
+    let merge = expect_verb(world, 1, "merge", &run)?;
+    ensure!(
+        world.run(&run.id)?.state == "PR_OPENED",
+        "merge on another base left the run {}",
+        world.run(&run.id)?.state
+    );
+    ensure!(
+        pending_action(world, &run)?.is_none(),
+        "merge on another base left a pending action"
+    );
+    assert_base_refusal(&merge.stderr, "merge")?;
+    require_view(world, mark, PR_URL)?;
+    require_no_call(world, mark, "checks", "merge on another base")?;
+    require_no_call(world, mark, "merge", "merge on another base")?;
+
+    let mark = call_mark(world)?;
+    let resume = expect_verb(world, 1, "resume", &run)?;
+    ensure!(
+        world.run(&run.id)?.state == "PR_OPENED",
+        "resume on another base left the run {}",
+        world.run(&run.id)?.state
+    );
+    ensure!(
+        resume.stderr.trim() == merge.stderr.trim(),
+        "merge and resume use different words:\nmerge:  {:?}\nresume: {:?}",
+        merge.stderr,
+        resume.stderr
+    );
+    assert_base_refusal(&resume.stderr, "resume")?;
+    require_view(world, mark, PR_URL)?;
+    require_no_call(world, mark, "checks", "resume on another base")?;
+    require_no_call(world, mark, "merge", "resume on another base")?;
+
+    set_pr(world, |pr| pr["base"] = json!("main"))?;
+    let mark = call_mark(world)?;
+    let merged = expect_verb(world, 0, "merge", &run)?;
+    ensure!(merged.stderr.is_empty(), "merge failed: {}", merged.stderr);
+    ensure!(
+        world.run(&run.id)?.state == "MERGED",
+        "merge after setting the base back left the run {}",
+        world.run(&run.id)?.state
+    );
+    require_view(world, mark, PR_URL)?;
+    require_merge_call(world, mark, run.head(), REPO)?;
+    Ok(())
+}
+
+fn merged_into_another_base(world: &mut World) -> Result<()> {
+    let run = opened(world)?;
+    for verb in ["merge", "resume"] {
+        let copy = world.copy_run(&run, "")?;
+        set_pr(world, |pr| {
+            pr["state"] = json!("MERGED");
+            pr["base"] = json!("release");
+            pr["head"] = json!(copy.head());
+        })?;
+        let mark = call_mark(world)?;
+        let done = expect_verb(world, 1, verb, &copy)?;
+        let after = world.run(&copy.id)?;
+        ensure!(
+            after.state == "BLOCKED_PR_DRIFTED",
+            "{verb} on a pull request merged into another base left {}",
+            after.state
+        );
+        mentions_branches(&block_reason(world, &copy)?, verb)?;
+        ensure!(!done.stderr.is_empty(), "{verb}: refusal gave no message");
+        require_view(world, mark, PR_URL)?;
+        require_no_call(world, mark, "merge", verb)?;
+        set_pr(world, |pr| {
+            pr["state"] = json!("OPEN");
+            pr["base"] = json!("main");
+            pr["head"] = json!(run.head());
+        })?;
+    }
+    Ok(())
+}
+
+fn closed_with_another_base(world: &mut World) -> Result<()> {
+    let run = opened(world)?;
+    for verb in ["merge", "resume"] {
+        let copy = world.copy_run(&run, "")?;
+        set_pr(world, |pr| {
+            pr["state"] = json!("CLOSED");
+            pr["base"] = json!("release");
+            pr["head"] = json!(copy.head());
+        })?;
+        let mark = call_mark(world)?;
+        expect_verb(world, 1, verb, &copy)?;
+        let after = world.run(&copy.id)?;
+        ensure!(
+            after.state == "ABORTED",
+            "{verb} on a closed pull request with another base left {}",
+            after.state
+        );
+        let reason = block_reason(world, &copy)?;
+        ensure!(
+            reason.to_ascii_lowercase().contains("closed"),
+            "{verb}: closed pull request has block reason {reason:?}"
+        );
+        require_view(world, mark, PR_URL)?;
+        require_no_call(world, mark, "merge", verb)?;
+        set_pr(world, |pr| {
+            pr["state"] = json!("OPEN");
+            pr["base"] = json!("main");
+            pr["head"] = json!(run.head());
+        })?;
+    }
+    Ok(())
+}
+
+fn head_commit_drift_comes_before_base(world: &mut World) -> Result<()> {
+    let run = opened(world)?;
+    for verb in ["merge", "resume"] {
+        let copy = world.copy_run(&run, "")?;
+        set_pr(world, |pr| {
+            pr["state"] = json!("CLOSED");
+            pr["base"] = json!("release");
+            pr["head"] = json!(copy.base);
+        })?;
+        let mark = call_mark(world)?;
+        expect_verb(world, 1, verb, &copy)?;
+        let after = world.run(&copy.id)?;
+        ensure!(
+            after.state == "BLOCKED_PR_DRIFTED",
+            "{verb} with another head and another base left {}",
+            after.state
+        );
+        let reason = block_reason(world, &copy)?;
+        let lower = reason.to_ascii_lowercase();
+        ensure!(
+            lower.contains("head") && lower.contains(&copy.head().to_ascii_lowercase()),
+            "{verb}: head drift was not checked first, block reason is {reason:?}"
+        );
+        require_view(world, mark, PR_URL)?;
+        require_no_call(world, mark, "merge", verb)?;
+        set_pr(world, |pr| {
+            pr["state"] = json!("OPEN");
+            pr["base"] = json!("main");
+            pr["head"] = json!(run.head());
+        })?;
+    }
+    Ok(())
+}
+
+fn only_fork_request_after_lost_create(world: &mut World) -> Result<()> {
+    let run = world.run_to("VERIFIED")?;
+    killed(world, "publish", &run, "gh pr create", "before")?;
+    let row = run_row(world, &run)?;
+    ensure!(
+        row["pending_action"] == "pr_create",
+        "after a killed pr create the pending action is {:?}",
+        row["pending_action"]
+    );
+    add_pr(world, 77, &run.branch, run.head(), "main", true)?;
+    let fork_url = format!("https://github.com/{REPO}/pull/77");
+    let mark = call_mark(world)?;
+    let done = expect_verb(world, 0, "resume", &run)?;
+    ensure!(done.stderr.is_empty(), "resume failed: {}", done.stderr);
+    let row = run_row(world, &run)?;
+    ensure!(
+        row["state"] == "PR_OPENED",
+        "resume with only a fork request left the run {}",
+        row["state"]
+    );
+    let url = row["pr_url"].as_str().unwrap_or_default().to_owned();
+    ensure!(
+        url != fork_url,
+        "resume adopted the fork's pull request {fork_url}"
+    );
+    let forge = state_pr(world)?;
+    let own = forge["prs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|pr| pr["isCrossRepository"] == false)
+        .context("resume did not create the repository's own pull request")?;
+    ensure!(
+        url == own["url"].as_str().unwrap_or_default(),
+        "run records {url}, not the own pull request {}",
+        own["url"]
+    );
+    let creates = pr_calls(world, mark, "create")?;
+    ensure!(
+        creates.len() == 1,
+        "resume did not create its own pull request after ignoring the fork: {creates:?}"
+    );
+    require_list(world, mark, &run.branch)?;
+    require_no_call(world, mark, "merge", "publish after a lost create")?;
+    Ok(())
+}
+
+fn fork_and_own_request_pick_own(world: &mut World) -> Result<()> {
+    let run = world.run_to("VERIFIED")?;
+    world.plan(json!({"gh pr create": {"lost": true}}))?;
+    let failed = expect_verb(world, 1, "publish", &run)?;
+    ensure!(
+        !failed.stderr.is_empty(),
+        "publish with a lost create answer gave no error"
+    );
+    world.plan(json!({}))?;
+    let row = run_row(world, &run)?;
+    ensure!(
+        row["state"] == "VERIFIED" && row["pending_action"] == "pr_create",
+        "after a lost pr create the run is {} with {:?}",
+        row["state"],
+        row["pending_action"]
+    );
+    let own_url = format!("https://github.com/{REPO}/pull/42");
+    add_pr(world, 77, &run.branch, run.head(), "main", true)?;
+    let fork_url = format!("https://github.com/{REPO}/pull/77");
+    let mark = call_mark(world)?;
+    let done = expect_verb(world, 0, "resume", &run)?;
+    ensure!(done.stderr.is_empty(), "resume failed: {}", done.stderr);
+    let row = run_row(world, &run)?;
+    ensure!(
+        row["state"] == "PR_OPENED",
+        "resume with a fork and own request left the run {}",
+        row["state"]
+    );
+    let url = row["pr_url"].as_str().unwrap_or_default().to_owned();
+    ensure!(
+        url == own_url && url != fork_url,
+        "resume took {url}, expected own request {own_url}"
+    );
+    require_list(world, mark, &run.branch)?;
+    require_no_call(world, mark, "create", "resume after finding own request")?;
+    require_no_call(world, mark, "merge", "resume after finding own request")?;
+    Ok(())
+}
+
+fn several_own_requests_refused(world: &mut World) -> Result<()> {
+    let run = world.run_to("VERIFIED")?;
+    killed(world, "publish", &run, "gh pr create", "before")?;
+    add_pr(world, 77, &run.branch, run.head(), "main", false)?;
+    add_pr(world, 78, &run.branch, run.head(), "main", false)?;
+    let mark = call_mark(world)?;
+    let done = expect_verb(world, 1, "resume", &run)?;
+    let row = run_row(world, &run)?;
+    ensure!(
+        row["state"] == "VERIFIED",
+        "resume with two own requests left the run {}",
+        row["state"]
+    );
+    ensure!(
+        row["pending_action"] == "pr_create",
+        "resume with two own requests changed pending action to {:?}",
+        row["pending_action"]
+    );
+    ensure!(
+        !done.stderr.is_empty(),
+        "resume with two own requests gave no refusal message"
+    );
+    require_list(world, mark, &run.branch)?;
+    require_no_call(world, mark, "create", "resume with two own requests")?;
+    require_no_call(world, mark, "merge", "resume with two own requests")?;
+    Ok(())
+}
+
+fn recorded_fork_request_refused(world: &mut World) -> Result<()> {
+    let run = opened(world)?;
+    set_pr(world, |pr| pr["isCrossRepository"] = json!(true))?;
+    for verb in ["merge", "resume"] {
+        let mark = call_mark(world)?;
+        let done = expect_verb(world, 1, verb, &run)?;
+        ensure!(!done.stderr.is_empty(), "{verb}: refusal gave no message");
+        let after = world.run(&run.id)?;
+        ensure!(
+            after.state == "PR_OPENED",
+            "{verb} on a recorded fork request left {}",
+            after.state
+        );
+        ensure!(
+            pending_action(world, &run)?.is_none(),
+            "{verb} on a recorded fork request left a pending action"
+        );
+        require_view(world, mark, PR_URL)?;
+        require_no_call(world, mark, "merge", verb)?;
+    }
+    Ok(())
+}
+
+fn merge_reads_the_view_again_after_merge(world: &mut World) -> Result<()> {
+    let run = opened(world)?;
+    let mark = call_mark(world)?;
+    let done = expect_verb(world, 0, "merge", &run)?;
+    ensure!(done.stderr.is_empty(), "merge failed: {}", done.stderr);
+    ensure!(
+        world.run(&run.id)?.state == "MERGED",
+        "merge left the run {}",
+        world.run(&run.id)?.state
+    );
+    let after_merge = views_after_merge(world, mark)?;
+    ensure!(
+        after_merge.len() == 1,
+        "after gh pr merge succeeded and the view was MERGED, hStack read the view {} times, expected 1",
+        after_merge.len()
+    );
+    require_checks_call(world, mark, REPO)?;
+    require_merge_call(world, mark, run.head(), REPO)?;
+    require_view(world, mark, PR_URL)?;
+    ensure!(
+        pending_action(world, &run)?.is_none(),
+        "merged run left a pending action"
+    );
+    Ok(())
+}
+
+fn merge_queue_then_resume(world: &mut World) -> Result<()> {
+    let run = opened(world)?;
+    let before_events = event_count(world, &run)?;
+    world.plan(json!({"gh pr merge": {"queue": true}}))?;
+    let mark = call_mark(world)?;
+    let done = expect_verb(world, 1, "merge", &run)?;
+    assert_queue_refusal(&done.stderr, &run, "merge queue")?;
+    let row = run_row(world, &run)?;
+    ensure!(
+        row["state"] == "PR_OPENED",
+        "merge handed to a queue left the run {}",
+        row["state"]
+    );
+    ensure!(
+        row["pending_action"].is_null(),
+        "merge handed to a queue left pending action {:?}",
+        row["pending_action"]
+    );
+    ensure!(
+        event_count(world, &run)? > before_events,
+        "merge handed to a queue recorded no event"
+    );
+    let polls = views_after_merge(world, mark)?;
+    ensure!(
+        polls.len() == 5,
+        "hStack read the view {} times after gh pr merge, expected 5 with a second between reads",
+        polls.len()
+    );
+    require_checks_call(world, mark, REPO)?;
+    require_merge_call(world, mark, run.head(), REPO)?;
+    require_view(world, mark, PR_URL)?;
+
+    world.plan(json!({}))?;
+    set_pr(world, |pr| {
+        pr["state"] = json!("MERGED");
+        pr["base"] = json!("main");
+        pr["head"] = json!(run.head());
+    })?;
+    let mark = call_mark(world)?;
+    let resumed = expect_verb(world, 0, "resume", &run)?;
+    ensure!(
+        resumed.stderr.is_empty(),
+        "resume failed: {}",
+        resumed.stderr
+    );
+    let after = world.run(&run.id)?;
+    ensure!(
+        after.state == "MERGED",
+        "resume after GitHub merged the queued request left {}",
+        after.state
+    );
+    ensure!(
+        pending_action(world, &run)?.is_none(),
+        "resume after a queued merge left a pending action"
+    );
+    require_view(world, mark, PR_URL)?;
+    require_no_call(world, mark, "merge", "resume after GitHub merged")?;
+    Ok(())
+}
+
+fn merge_base_changed_during_merge(world: &mut World) -> Result<()> {
+    let run = opened(world)?;
+    let mark = call_mark(world)?;
+    world.arm("gh-pr-merge")?;
+    let args = verb_args("merge", &run);
+    let words = args.iter().map(String::as_str).collect::<Vec<_>>();
+    let mut started = world.start(&words)?;
+    let _held = world.wait_held(&mut started)?;
+    world.disarm("gh-pr-merge")?;
+    set_pr(world, |pr| pr["base"] = json!("release"))?;
+    world.release("gh-pr-merge")?;
+    let done = world.finish(started)?;
+    ensure!(
+        done.exit == 1,
+        "merge whose pull request moved to another base ended with {} and not 1\n{}",
+        done.exit,
+        done.stderr
+    );
+    let after = world.run(&run.id)?;
+    ensure!(
+        after.state == "BLOCKED_PR_DRIFTED",
+        "merge whose pull request moved to another base left {}",
+        after.state
+    );
+    mentions_branches(&block_reason(world, &run)?, "merge into another base")?;
+    ensure!(
+        pending_action(world, &run)?.is_none(),
+        "merge into another base left a pending action"
+    );
+    ensure!(
+        !views_after_merge(world, mark)?.is_empty(),
+        "hStack did not read the view again after gh pr merge"
+    );
+    require_merge_call(world, mark, run.head(), REPO)?;
+    require_view(world, mark, PR_URL)?;
+    Ok(())
+}
+
+fn merge_read_after_merge_fails_then_resume(world: &mut World) -> Result<()> {
+    let run = opened(world)?;
+    let mark = call_mark(world)?;
+    world.arm("gh-pr-merge")?;
+    let args = verb_args("merge", &run);
+    let words = args.iter().map(String::as_str).collect::<Vec<_>>();
+    let mut started = world.start(&words)?;
+    let _held = world.wait_held(&mut started)?;
+    world.disarm("gh-pr-merge")?;
+    world.plan(json!({"gh pr view": {"exit": 1, "stderr": "HTTP 502\n"}}))?;
+    world.release("gh-pr-merge")?;
+    let done = world.finish(started)?;
+    ensure!(
+        done.exit == 1,
+        "merge whose read after gh pr merge failed ended with {} and not 1\n{}",
+        done.exit,
+        done.stderr
+    );
+    let row = run_row(world, &run)?;
+    ensure!(
+        row["state"] == "PR_OPENED",
+        "merge whose read after gh pr merge failed left the run {}",
+        row["state"]
+    );
+    ensure!(
+        row["pending_action"] == "pr_merge",
+        "merge whose read after gh pr merge failed left pending action {:?}",
+        row["pending_action"]
+    );
+    ensure!(
+        !views_after_merge(world, mark)?.is_empty(),
+        "hStack did not read the view after gh pr merge"
+    );
+    require_merge_call(world, mark, run.head(), REPO)?;
+    require_view(world, mark, PR_URL)?;
+
+    world.plan(json!({}))?;
+    let mark = call_mark(world)?;
+    let resumed = expect_verb(world, 0, "resume", &run)?;
+    ensure!(
+        resumed.stderr.is_empty(),
+        "resume failed: {}",
+        resumed.stderr
+    );
+    let after = world.run(&run.id)?;
+    ensure!(
+        after.state == "MERGED",
+        "resume after the failed read left the run {}",
+        after.state
+    );
+    ensure!(
+        pending_action(world, &run)?.is_none(),
+        "resume after the failed read left a pending action"
+    );
+    require_view(world, mark, PR_URL)?;
+    require_no_call(world, mark, "merge", "resume after a failed read")?;
+    Ok(())
+}
+
+fn origin_moved_to_another_repository(world: &mut World) -> Result<()> {
+    let run = opened(world)?;
+    let origin = "https://github.com/other/widgets.git";
+    world.git(&world.owner(), &["remote", "set-url", "origin", origin])?;
+    let mark = call_mark(world)?;
+    let merge = expect_verb(world, 1, "merge", &run)?;
+    ensure!(
+        world.run(&run.id)?.state == "PR_OPENED",
+        "merge after origin moved left the run {}",
+        world.run(&run.id)?.state
+    );
+    assert_origin_refusal(&merge.stderr, REPO, "other/widgets", "merge")?;
+    require_view(world, mark, PR_URL)?;
+    require_no_call(world, mark, "merge", "origin moved")?;
+
+    let mark = call_mark(world)?;
+    let resume = expect_verb(world, 1, "resume", &run)?;
+    ensure!(
+        world.run(&run.id)?.state == "PR_OPENED",
+        "resume after origin moved left the run {}",
+        world.run(&run.id)?.state
+    );
+    assert_origin_refusal(&resume.stderr, REPO, "other/widgets", "resume")?;
+    require_view(world, mark, PR_URL)?;
+    require_no_call(world, mark, "merge", "resume after origin moved")?;
+
+    world.git(
+        &world.owner(),
+        &[
+            "remote",
+            "set-url",
+            "origin",
+            &format!("https://github.com/{REPO}.git"),
+        ],
+    )?;
+    let mark = call_mark(world)?;
+    let merged = expect_verb(world, 0, "merge", &run)?;
+    ensure!(merged.stderr.is_empty(), "merge failed: {}", merged.stderr);
+    ensure!(
+        world.run(&run.id)?.state == "MERGED",
+        "merge after origin was set back left {}",
+        world.run(&run.id)?.state
+    );
+    require_merge_call(world, mark, run.head(), REPO)?;
+    require_view(world, mark, PR_URL)?;
+    Ok(())
+}
+
+fn renamed_repository_with_updated_origin(world: &mut World) -> Result<()> {
+    let run = opened(world)?;
+    let renamed_origin = "https://github.com/acme/gadgets.git";
+    let renamed_url = "https://github.com/acme/gadgets/pull/42";
+    world.git(
+        &world.owner(),
+        &["remote", "set-url", "origin", renamed_origin],
+    )?;
+    set_pr(world, |pr| pr["url"] = json!(renamed_url))?;
+
+    let mark = call_mark(world)?;
+    let resumed = expect_verb(world, 0, "resume", &run)?;
+    ensure!(
+        resumed.stderr.is_empty(),
+        "resume failed: {}",
+        resumed.stderr
+    );
+    ensure!(
+        world.run(&run.id)?.state == "PR_OPENED",
+        "resume after rename left {}",
+        world.run(&run.id)?.state
+    );
+    require_view(world, mark, PR_URL)?;
+    require_no_call(world, mark, "merge", "resume after rename")?;
+
+    let mark = call_mark(world)?;
+    let merged = expect_verb(world, 0, "merge", &run)?;
+    ensure!(merged.stderr.is_empty(), "merge failed: {}", merged.stderr);
+    ensure!(
+        world.run(&run.id)?.state == "MERGED",
+        "merge after rename left {}",
+        world.run(&run.id)?.state
+    );
+    require_view(world, mark, PR_URL)?;
+    require_checks_call(world, mark, "acme/gadgets")?;
+    require_merge_call(world, mark, run.head(), "acme/gadgets")?;
+    Ok(())
+}
+
+fn repository_case_does_not_count(world: &mut World) -> Result<()> {
+    let run = opened(world)?;
+    let origin = "https://github.com/ACME/widgets.git";
+    let mixed_url = "https://github.com/Acme/Widgets/pull/42";
+    world.git(&world.owner(), &["remote", "set-url", "origin", origin])?;
+    set_pr(world, |pr| pr["url"] = json!(mixed_url))?;
+    let mark = call_mark(world)?;
+    let merged = expect_verb(world, 0, "merge", &run)?;
+    ensure!(merged.stderr.is_empty(), "merge failed: {}", merged.stderr);
+    ensure!(
+        world.run(&run.id)?.state == "MERGED",
+        "merge with only another letter case left {}",
+        world.run(&run.id)?.state
+    );
+    require_merge_call(world, mark, run.head(), "ACME/widgets")?;
+    require_view(world, mark, PR_URL)?;
+    Ok(())
+}
+
+fn invalid_pull_request_answer_fields_refused(world: &mut World) -> Result<()> {
+    let run = opened(world)?;
+    for (field, value) in [
+        ("base", json!("")),
+        ("base", Value::Null),
+        ("isCrossRepository", json!("yes")),
+        ("isCrossRepository", Value::Null),
+    ] {
+        set_pr(world, |pr| {
+            pr["base"] = json!("main");
+            pr["isCrossRepository"] = json!(false);
+            pr[field] = value.clone();
+        })?;
+        let mark = call_mark(world)?;
+        let done = expect_verb(world, 1, "merge", &run)?;
+        ensure!(!done.stderr.is_empty(), "{field} {value}: no refusal text");
+        let after = world.run(&run.id)?;
+        ensure!(
+            after.state == "PR_OPENED",
+            "merge accepted invalid {field}={value} and left {}",
+            after.state
+        );
+        require_view(world, mark, PR_URL)?;
+        require_no_call(world, mark, "checks", "invalid pull request answer")?;
+        require_no_call(world, mark, "merge", "invalid pull request answer")?;
+    }
+    set_pr(world, |pr| {
+        pr["base"] = json!("main");
+        pr["isCrossRepository"] = json!(false);
+    })?;
+
+    let copy = world.copy_run(&run, ", state = 'VERIFIED', pending_action = 'pr_create'")?;
+    for (field, value) in [("base", json!("")), ("isCrossRepository", json!("yes"))] {
+        set_pr(world, |pr| {
+            pr["base"] = json!("main");
+            pr["isCrossRepository"] = json!(false);
+            pr[field] = value.clone();
+        })?;
+        let mark = call_mark(world)?;
+        let done = expect_verb(world, 1, "resume", &copy)?;
+        ensure!(
+            !done.stderr.is_empty(),
+            "invalid list {field}={value}: no refusal text"
+        );
+        let row = run_row(world, &copy)?;
+        ensure!(
+            row["state"] == "VERIFIED" && row["pending_action"] == "pr_create",
+            "resume accepted invalid list {field}={value}, run is {} with {:?}",
+            row["state"],
+            row["pending_action"]
+        );
+        require_list(world, mark, &run.branch)?;
+        require_no_call(world, mark, "create", "invalid list answer")?;
+        require_no_call(world, mark, "merge", "invalid list answer")?;
+    }
+    set_pr(world, |pr| {
+        pr["base"] = json!("main");
+        pr["isCrossRepository"] = json!(false);
+    })?;
+    Ok(())
 }
