@@ -106,7 +106,7 @@ The default answer is `/hugues-mode`, which runs most of the others when its ste
 | Get several attempts at one brief, merged into the best one | [`/arena`](../arena/SKILL.md) |
 | Run parallel checks over slices, or race workers | [`/swarm`](../swarm/SKILL.md) |
 | Have different models review a diff and try to break it | [`/interrogate`](../interrogate/SKILL.md) |
-| Classify a bug report from the source and see the reply, post it in the Slack thread after a yes, or reproduce the bug in the real app | [`/benny`](../benny/SKILL.md) |
+| Classify a bug report from the source and see the reply, post it in the GitHub issue or the Slack thread after a yes, or reproduce the bug in the real app | [`/benny`](../benny/SKILL.md) |
 | Fix a bug test-first when a cheap local test exists | [`/tdd`](../tdd/SKILL.md) |
 | Apply TypeScript rules to `.ts` or `.tsx` work | [`/typescript-best-practices`](../typescript-best-practices/SKILL.md) |
 | Apply Rust rules and cargo gates to `.rs` or `Cargo.toml` work | [`/rust-best-practices`](../rust-best-practices/SKILL.md) |
