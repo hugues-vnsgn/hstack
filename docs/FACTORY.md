@@ -1,4 +1,4 @@
-# hStack AI Software Factory (`0.11.0`)
+# hStack AI Software Factory (`0.11.1`)
 
 The hStack AI Software Factory is a Rust program, `hstack`, that turns a Markdown work item spec into a verified, human-approved pull request and squash merge. Its source is in `crates/factory/`. The hStack skills ship from `plugin/` in the same repository and in the same release. [Get hStack](../README.md#get-hstack) installs both.
 
@@ -13,7 +13,7 @@ Up to 0.3.1 the factory was a Python program. The Rust program has the same comm
 
 ## Requirements
 
-- A Mac with Apple silicon for the ready program. It is built for macOS 11 or newer. Live runs were on macOS 27 only. The 104 whole-run tests also pass on macOS 15 and 26 at GitHub, with stand-ins for the workers. On an Intel Mac you can try to [build it from source](#build-from-source), which is unobserved.
+- A Mac with Apple silicon for the ready program. It is built for macOS 11 or newer. Live runs were on macOS 27 only. The 104 whole-run tests of 0.11.0 also pass on macOS 15 and 26 at GitHub, with stand-ins for the workers. On an Intel Mac you can try to [build it from source](#build-from-source), which is unobserved.
 - `/usr/bin/sandbox-exec`, which macOS brings. Tier 1 and every worker CLI run in it. On Linux the program builds and its tests pass, but no worker can start, and `hstack doctor` fails the check of the sandbox. There is no program for Windows.
 - Authenticated `agy` CLI, `claude` CLI, or both. Each one can run the builder and the Tier-3 verifier.
 - Authenticated `gh` CLI, version 2.50.0 or later, for the target GitHub forge account. `hstack merge` refuses with an older one. `hstack doctor` does not check the version.
@@ -54,7 +54,7 @@ uv tool install "git+https://github.com/hugues-vnsgn/hstack@factory-v0.3.1"
 You need Rust 1.100 or newer and a C compiler, such as the one in Xcode's command line tools. Build in a checkout of the release:
 
 ```bash
-git clone --depth 1 --branch v0.11.0 https://github.com/hugues-vnsgn/hstack.git
+git clone --depth 1 --branch v0.11.1 https://github.com/hugues-vnsgn/hstack.git
 cd hstack
 cargo build --release --locked --package hstack-factory
 ```
@@ -506,7 +506,7 @@ Each process that works on a run makes its temporary folders below one `hst-*` f
 `kill -9` ends a process before it can do that. So the run writes the path of each folder to `runs/<run_id>/temporary-folders.json` before it makes the folder. The next `hstack resume`, `publish`, `override-verifier`, `merge` or `close` that accepts the run removes exactly the folders named there, even if `$TMPDIR` has changed since. It never searches by name, so it does not touch the folder of another run. If a folder cannot be removed within 10 seconds, the command prints a warning, keeps the path in the file and goes on. Before that, it stops the worker, install or test that ran at the kill with its whole process group, even if the first process of the group has ended. In that last case it can recognize the group only by a process that started before the kill or up to 12 seconds after the last sign of life of the run. If every process left in the group is younger, for example a server that a build script started a minute after the kill, the command leaves the group alone and prints a warning with its number. `hstack check-holdout` has no run, so it keeps its file in `runs/.check-holdout-<repo_id>/`, and the next `hstack check-holdout` of that repo cleans up after a killed one.
 
 - **Limit.** A process that left its process group with `setsid` is not stopped. After `kill -9`, the `claude` of a login renewal and an `agy usage` check can live until they end by themselves, because no file names them. A folder that a killed engine left before this change is in no file, so remove it by hand.
-- **Unobserved.** A cleanup after a kill during `[setup]`, Tier 1, the hidden tests or a call of `gh` in a live run. A kill during a real build and a real review was [observed with 0.11.0](#hstack-ai-software-factory-0110). Tests kill the engine during `[setup]`, Tier 1, the hidden tests, the review, `gh pr create` and `gh pr view`, with stubs for the workers, the sandbox and `gh`.
+- **Unobserved.** A cleanup after a kill during `[setup]`, Tier 1, the hidden tests or a call of `gh` in a live run. A kill during a real build and a real review was [observed with 0.11.0](#hstack-ai-software-factory-0111). Tests kill the engine during `[setup]`, Tier 1, the hidden tests, the review, `gh pr create` and `gh pr view`, with stubs for the workers, the sandbox and `gh`.
 
 ## Factory Board
 
@@ -587,7 +587,7 @@ Workers never get `CLAUDE_CONFIG_DIR`. In a shell that sets it, a plain `claude`
 The skills and the factory have one version and one release, `v<version>`. A maintainer starts `.github/workflows/release.yml` by hand on `main`, with the version as its only input. It has three jobs:
 
 1. `check` runs `scripts/release_check.py`. The version fields of `Cargo.toml` and of the plugin and marketplace manifests must equal the version, `docs/RELEASE-<version>.md` must not be empty, and `origin` must not have the tag yet.
-2. `program` builds `hstack` on a Mac with Apple silicon. It checks what `hstack --version` prints, that macOS 11 is the oldest system it is built for, and that it needs no library from outside macOS. Then it runs all 104 scenarios against that program, and packs it with its license, the licenses of the libraries inside it, and a checksum.
+2. `program` builds `hstack` on a Mac with Apple silicon. It checks what `hstack --version` prints, that macOS 11 is the oldest system it is built for, and that it needs no library from outside macOS. Then it runs all 120 scenarios against that program, and packs it with its license, the licenses of the libraries inside it, and a checksum.
 3. `release` pushes the annotated tag and publishes the release with both files, as GitHub's latest. If it fails after it pushed the tag, choose **Re-run failed jobs** on GitHub. A new run stops in `check`, because the tag exists.
 
 On any other branch, only `check` and `program` run, so you can try a release and publish nothing.

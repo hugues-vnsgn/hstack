@@ -90,7 +90,7 @@ The factory is one program for a Mac with Apple silicon. It needs no Python and 
 
 #### Requirements
 
-- A Mac with Apple silicon. The program is built for macOS 11 or newer. Live runs were on macOS 27 only. The 104 whole-run tests also pass on macOS 15 and 26 at GitHub, with stand-ins for the workers. There is no ready program for an Intel Mac, Linux or Windows. On Linux it can be built from source, but no worker can start and `hstack doctor` fails.
+- A Mac with Apple silicon. The program is built for macOS 11 or newer. Live runs were on macOS 27 only. The 104 whole-run tests of 0.11.0 also pass on macOS 15 and 26 at GitHub, with stand-ins for the workers. There is no ready program for an Intel Mac, Linux or Windows. On Linux it can be built from source, but no worker can start and `hstack doctor` fails.
 - An authenticated `agy` CLI, `claude` CLI, or both. Each one can run the builder and the verifier.
 - An authenticated `gh` CLI, version 2.50.0 or later, for the target GitHub forge account.
 
@@ -196,7 +196,7 @@ All eleven commands accept `--home <dir>` before or after the subcommand (defaul
 - `hstack publish <run_id> --sha <head_sha>` verifies preconditions, brackets `git push` and `gh pr create` with persisted `pending_action` intents, and transitions `VERIFIED -> PR_OPENED`.
 - `hstack resume <run_id>` reaps orphaned worker process groups, reconciles pending `push`, `pr_create`, or `pr_merge` actions against GitHub, reconciles `PR_OPENED` drift, merges, or closes, and resumes eligible blocked or crashed runs.
 - `hstack override-verifier <run_id> --sha <head_sha> --reason <text>` is the owner's command. A builder or coding agent never runs it. It records a single-line human override when a run is `BLOCKED_VERIFIER_UNAVAILABLE`, verifies pinned `spec_sha256`, writes an override PR draft, and transitions the run to `VERIFIED`.
-- `hstack merge <run_id> --sha <head_sha>` requires `PR_OPENED`, a passing Tier-3 verdict or matching `override_sha`, matching live `headRefOid`, and at least one check with none of them cancelled, failed or pending, then runs `gh pr merge --squash --match-head-commit=<head_sha>`.
+- `hstack merge <run_id> --sha <head_sha>` requires `PR_OPENED`, a passing Tier-3 verdict or matching `override_sha`, matching live `headRefOid`, the run's own pull request in its base branch, and at least one check with none of them cancelled, failed or pending, then runs `gh pr merge --squash --match-head-commit=<head_sha>` and records `MERGED` only when GitHub shows it merged.
 - `hstack close <run_id> --reason "<text>"` ends a run that the owner will not publish. An agent runs it only on the owner's go-ahead. It moves the run to `ABORTED`, which takes the run off the Factory Board, and deletes nothing.
 - `hstack ingest gh <repo_id> <issue_number> [--refresh]` fetches one GitHub issue from the configured repo's `origin`, checks the intake trust gate, writes a work item spec under `<hstack_home>/specs/<repo_id>/`, and prints its path.
 - `hstack check-holdout <repo_id> <name> [--base-branch <branch>]` runs a holdout set on the base, alone and with each reference patch, to [prove that the set can pass](docs/FACTORY.md#prove-that-a-set-can-pass). It starts no worker and records no run.
@@ -220,7 +220,7 @@ See [docs/FACTORY.md](docs/FACTORY.md) for the full operator guide.
 ./scripts/check-all.sh
 ```
 
-`check-all.sh` needs `uv` and Rust 1.100 or newer. For the Rust program in `crates/` it runs `scripts/check_os_rule.py`, `cargo fmt`, `cargo clippy` and `cargo test`. On macOS the last one also runs the 104 [scenarios](crates/scenarios/README.md) against the program. For the skills and the scripts it runs `scripts/check_whitespace.py`, `ruff check tests`, `mypy --strict tests`, and `pytest tests` on up to six cores at once.
+`check-all.sh` needs `uv` and Rust 1.100 or newer. For the Rust program in `crates/` it runs `scripts/check_os_rule.py`, `cargo fmt`, `cargo clippy` and `cargo test`. On macOS the last one also runs the 120 [scenarios](crates/scenarios/README.md) against the program. For the skills and the scripts it runs `scripts/check_whitespace.py`, `ruff check tests`, `mypy --strict tests`, and `pytest tests` on up to six cores at once.
 
 ## License
 
