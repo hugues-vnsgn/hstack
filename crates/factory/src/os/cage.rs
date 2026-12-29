@@ -66,7 +66,7 @@ pub enum Login {
     OwnHome,
     /// `home` is the user's. The worker may use the password store of the system, and open Unix
     /// sockets below `tmp`. Of the home folder it gets only what is named here and what the
-    /// password store itself needs.
+    /// password store itself needs. A cage on Linux has no such login.
     UserHome {
         /// Files in the home folder that it may read.
         read: Vec<PathBuf>,

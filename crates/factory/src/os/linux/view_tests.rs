@@ -172,36 +172,17 @@ fn a_program_is_shown_under_the_path_that_is_started_with_every_link_on_the_way(
 }
 
 #[test]
-fn a_worker_with_the_home_of_its_user_sees_only_what_is_named_there() {
+fn no_worker_gets_the_home_of_its_user() {
     let mut cage = worker();
     cage.home = "/home/u".into();
     cage.login = Login::UserHome {
-        read: vec!["/home/u/.claude.json".into(), "/home/u/.gone".into()],
-        locks: vec![
-            "/home/u/.claude/a.lock".into(),
-            "/home/u/.claude/b.lock".into(),
-        ],
+        read: vec!["/home/u/.claude.json".into()],
+        locks: Vec::new(),
     };
-    let there = [
-        "/opt/claude",
-        "/home/u/.claude.json",
-        "/home/u/.claude/a.lock",
-    ];
-    let shown = text(Cage::Worker(cage), None, &Made::ubuntu(&there, &[]));
-    let in_home: Vec<&str> = shown
-        .lines()
-        .filter(|line| line.contains("/home/u"))
-        .collect();
+    let refused = refusal(Cage::Worker(cage), &Made::ubuntu(&["/opt/claude"], &[]));
     assert_eq!(
-        in_home,
-        [
-            "--tmpfs /home/u",
-            "--bind /home/u/.claude/a.lock /home/u/.claude/a.lock",
-            "--ro-bind /home/u/.claude.json /home/u/.claude.json",
-            "--bind /home/u/.hstack/runs/r/a/tmp /home/u/.hstack/runs/r/a/tmp",
-            "--bind /home/u/.hstack/work/r /home/u/.hstack/work/r",
-            "--remount-ro /home/u",
-        ]
+        refused,
+        "a worker that uses the password store of the system is not supported on linux yet"
     );
 }
 
