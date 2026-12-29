@@ -1,8 +1,8 @@
 //! Git, always without the owner's config and hooks.
 //!
-//! From `factory/clone.py`. hStack keeps a bare copy of each repo, the [`Mirror`]. A builder works
-//! in a [`WorkerClone`] that has no remote, and every check runs in a fresh checkout. A worker can
-//! write to neither the mirror nor the owner's own checkout.
+//! hStack keeps a bare copy of each repo, the [`Mirror`]. A builder works in a [`WorkerClone`] that
+//! has no remote, and every check runs in a fresh checkout. A worker can write to neither the
+//! mirror nor the owner's own checkout.
 //!
 //! Each step starts the same `git` commands in the same order as 0.3.1. Git gets only a few
 //! variables, no home folder and no system or user config. A step that works on files which a

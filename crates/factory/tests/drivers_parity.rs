@@ -1,4 +1,4 @@
-//! Asks the code that reads the answers of `claude` and `agy` each case that the Python factory has
+//! Asks the code that reads the answers of `claude` and `agy` each case that hStack 0.3.1 has
 //! answered. See `tests/parity`.
 
 use std::path::Path;

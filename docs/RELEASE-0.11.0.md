@@ -80,8 +80,8 @@ also says how to build the program from source.
 ## Update the skills
 
 Pin every host to the tag. A host that follows `main` gets changes that no release has
-checked. These are the commands that installed 0.10.0, with the new tag. With `v0.11.0`
-they are unobserved until the tag exists.
+checked. These commands were observed with `v0.11.0` on 2026-12-29 for Claude Code, Codex and
+omp. For Google Antigravity they were observed with 0.10.0.
 
 ### Claude Code
 

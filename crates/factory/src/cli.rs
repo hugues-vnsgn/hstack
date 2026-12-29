@@ -1,14 +1,13 @@
 //! The `hstack` program: what the user types, and what it prints.
 //!
-//! From `factory/cli.py`. A command that worked exits 0. One that did not, or whose run stopped in
-//! a blocked state, exits 1. A wrong command line exits 2, and a signal gives the exit code that a
-//! shell expects.
+//! A command that worked exits 0. One that did not, or whose run stopped in a blocked state, exits
+//! 1. A wrong command line exits 2, and a signal gives the exit code that a shell expects.
 
 use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory as _, Parser, Subcommand};
 
 use crate::config::{ConfigError, resolve_home};
 use crate::engine::{
@@ -158,6 +157,13 @@ enum CliError {
     System(#[from] std::io::Error),
     #[error("{0}")]
     Stopped(#[from] Stopped),
+}
+
+/// The names of all commands, for a check that the scenarios reach each one.
+pub fn command_names() -> Vec<String> {
+    let known = Args::command();
+    let names = known.get_subcommands().map(|one| one.get_name().to_owned());
+    names.collect()
 }
 
 /// Runs the command that the user typed and gives the exit code of the program.

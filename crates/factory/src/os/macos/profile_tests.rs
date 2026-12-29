@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use tempfile::{TempDir, tempdir};
 
 use super::*;
-use crate::os::testing::{ask_python, make_link};
+use crate::os::testing::{Recorded, make_link, portable, with_names};
 
 #[path = "../../../tests/support/mod.rs"]
 mod support;
@@ -32,8 +32,11 @@ struct Layout {
 impl Layout {
     fn new() -> Self {
         let folder = tempdir().unwrap();
+        let real = resolve(folder.path());
+        fs::create_dir(real.join("real")).unwrap();
+        make_link(Path::new("real"), &real.join("link"));
         let layout = Self {
-            root: folder.path().to_owned(),
+            root: real.join("link"),
             _folder: folder,
         };
         for folder in [
@@ -107,77 +110,75 @@ fn shown(profile: Result<String, CageError>) -> Value {
     }
 }
 
-const WRITE_WITH_PYTHON: &str = "import json, sys
-from pathlib import Path
-from factory.gates import build_sandbox_profile
-from factory.sandbox import build_worker_profile
-def paths(names):
-    return [Path(name) for name in names]
-def write(case):
-    if 'cli' in case:
-        return build_worker_profile(case['cli'], workspace_dir=Path(case['workspace']),
-            tmp_dir=Path(case['tmp']), home_dir=Path(case['home']),
-            binaries=paths(case['programs']), read_files=paths(case['read_files']),
-            read_dirs=paths(case['read_dirs']), read_only_workspace=case['read_only'])
-    return build_sandbox_profile(Path(case['checkout']), Path(case['tmp']),
-        tuple(case['allow']), home_dir=Path(case['home']),
-        darwin_temp_dir=Path(case['user_tmp']) if case['user_tmp'] else None)
-answers = []
-for case in json.load(open(json.loads(sys.argv[1]))):
-    try:
-        answers.append({'text': write(case)})
-    except ValueError as error:
-        answers.append({'error': str(error)})
-print(json.dumps(answers))";
-
-/// Compares with 0.3.1. Gives how many cases both wrote a profile for, and how many both refused.
-fn compare(cases: Vec<(Value, Value)>) -> (usize, usize) {
-    let folder = tempdir().unwrap();
-    let file = folder.path().join("cases.json");
-    let (questions, answers): (Vec<Value>, Vec<Value>) = cases.into_iter().unzip();
-    fs::write(&file, json!(questions).to_string()).unwrap();
-    let expected = ask_python(WRITE_WITH_PYTHON, &json!(file));
-    let expected = expected.as_array().unwrap();
-    assert_eq!(expected.len(), answers.len());
-    for ((question, answer), expected) in questions.iter().zip(&answers).zip(expected) {
-        assert_eq!(answer, expected, "{question}");
-    }
+/// Compares with 0.3.1. Gives how many cases got a profile, and how many a refusal.
+#[track_caller]
+fn compare(test: &str, layout: &Layout, answers: &[Value]) -> (usize, usize) {
+    let must_list = test == "worker";
+    Recorded::of(&format!("profiles/{test}")).check(test, &by_line(layout, answers, must_list));
     let written = answers.iter().filter(|answer| answer["text"].is_string());
     let written = written.count();
     (written, answers.len() - written)
 }
 
-fn ask_worker(cage: &WorkerCage) -> (Value, Value) {
-    let question = json!({
-        "cli": if cage.login == Login::OwnHome { "agy" } else { "claude" },
-        "workspace": cage.workspace,
-        "tmp": cage.tmp,
-        "home": cage.home,
-        "programs": cage.programs,
-        "read_files": cage.read_files,
-        "read_dirs": cage.read_dirs,
-        "read_only": cage.workspace_access == Access::ReadOnly,
-    });
-    (question, shown(worker_profile(cage)))
+/// Each line of the profiles once, and for each profile the numbers of its lines. A refusal has
+/// one line.
+fn by_line(layout: &Layout, answers: &[Value], must_list: bool) -> Value {
+    let real = resolve(&layout.root);
+    let user_tmp = resolve(&user_temporary_folder().unwrap());
+    let user_tmp_text = user_tmp.to_str().unwrap().to_owned();
+    let user_tmp_regex = escape_for_regex(quotable(&user_tmp).unwrap());
+    let names = [
+        (real.to_str().unwrap().to_owned(), "$ROOT/real"),
+        (layout.root.to_str().unwrap().to_owned(), "$ROOT/link"),
+        (user_tmp_regex, "$USER_TMP"),
+        (user_tmp_text, "$USER_TMP"),
+    ];
+    let names: Vec<(&str, &str)> = names
+        .iter()
+        .map(|(from, to)| (from.as_str(), *to))
+        .collect();
+    let mut lines: Vec<String> = Vec::new();
+    let mut number_of = |line: &str| {
+        let known = lines.iter().position(|known| known == line);
+        known.unwrap_or_else(|| {
+            lines.push(line.to_owned());
+            lines.len() - 1
+        })
+    };
+    let mut profiles = Vec::new();
+    for answer in answers {
+        let shown = |text: &Value| {
+            let text = portable(text.as_str().unwrap(), &[&real], must_list);
+            with_names(&json!(text), &names)
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let numbers: Vec<usize> = match answer.get("error") {
+            Some(error) => vec![number_of(&format!("refused: {}", shown(error)))],
+            None => shown(&answer["text"])
+                .split('\n')
+                .map(&mut number_of)
+                .collect(),
+        };
+        profiles.push(numbers);
+    }
+    json!({"lines": lines, "profiles": profiles})
 }
 
-fn ask_check(cage: &CheckCage, user_tmp: Option<&Path>) -> (Value, Value) {
-    let question = json!({
-        "checkout": cage.checkout,
-        "tmp": cage.tmp,
-        "home": cage.hidden_home,
-        "allow": cage.allow,
-        "user_tmp": user_tmp,
-    });
-    let answer = match user_tmp {
+fn ask_worker(cage: &WorkerCage) -> Value {
+    shown(worker_profile(cage))
+}
+
+fn ask_check(cage: &CheckCage, user_tmp: Option<&Path>) -> Value {
+    shown(match user_tmp {
         Some(folder) => check_profile(cage, || Ok(folder.to_owned())),
         None => check_profile(cage, user_temporary_folder),
-    };
-    (question, shown(answer))
+    })
 }
 
 #[test]
-fn a_worker_profile_equals_that_of_python() {
+fn a_worker_profile_equals_that_of_0_3_1() {
     let layout = Layout::new();
     let at = |name: &str| layout.at(name);
     let workspaces = [
@@ -209,7 +210,7 @@ fn a_worker_profile_equals_that_of_python() {
         vec![],
         vec![at("cargo/registry/src/axum-0.8.1"), at("tmp"), at("tmp")],
     ];
-    let mut cases = Vec::new();
+    let mut answers = Vec::new();
     for mut cage in layout.workers() {
         let homes = [cage.home.clone(), at("owner link")];
         for workspace in &workspaces {
@@ -227,7 +228,7 @@ fn a_worker_profile_equals_that_of_python() {
                                 if cage.login != Login::OwnHome {
                                     cage.login = user_home(home);
                                 }
-                                cases.push(ask_worker(&cage));
+                                answers.push(ask_worker(&cage));
                             }
                         }
                     }
@@ -235,7 +236,7 @@ fn a_worker_profile_equals_that_of_python() {
             }
         }
     }
-    assert_eq!(compare(cases), (384, 0));
+    assert_eq!(compare("worker", &layout, &answers), (384, 0));
 }
 
 #[test]
@@ -256,14 +257,14 @@ fn no_rule_of_a_worker_holds_for_every_path() {
 }
 
 #[test]
-fn a_worker_cage_is_refused_as_in_python() {
+fn a_worker_cage_is_refused_as_in_0_3_1() {
     let layout = Layout::new();
-    let mut cases = Vec::new();
+    let mut answers = Vec::new();
     for cage in layout.workers() {
         let mut add = |change: &dyn Fn(&mut WorkerCage)| {
             let mut changed = cage.clone();
             change(&mut changed);
-            cases.push(ask_worker(&changed));
+            answers.push(ask_worker(&changed));
         };
         for bad in [
             "q\"uote",
@@ -293,25 +294,25 @@ fn a_worker_cage_is_refused_as_in_python() {
         }
         add(&|cage| cage.programs.clear());
     }
-    assert_eq!(compare(cases), (0, 98));
+    assert_eq!(compare("worker_refused", &layout, &answers), (0, 98));
 }
 
 #[test]
-fn a_check_profile_equals_that_of_python() {
+fn a_check_profile_equals_that_of_0_3_1() {
     let layout = Layout::new();
     let user_tmp = Path::new("/private/var/folders/a+b/us[er]1/T (x)");
-    let mut cases = Vec::new();
+    let mut answers = Vec::new();
     // Each choice of the six rules that a repo can ask for.
     for choice in 0..1 << SandboxAllow::ALL.len() {
         let entries = SandboxAllow::ALL.iter().enumerate();
         let chosen = entries.filter(|(number, _)| choice >> number & 1 == 1);
         let allow: Vec<SandboxAllow> = chosen.map(|(_, entry)| *entry).collect();
-        cases.push(ask_check(&layout.check(&allow), Some(user_tmp)));
+        answers.push(ask_check(&layout.check(&allow), Some(user_tmp)));
     }
     let all = layout.check(SandboxAllow::ALL);
     let mut asks_macos = all.clone();
     asks_macos.hidden_home = "/Users/nobody at all".into();
-    cases.push(ask_check(&asks_macos, None));
+    answers.push(ask_check(&asks_macos, None));
     for (checkout, tmp) in [
         ("clone link", "tmp"),
         ("clone link/../run 1 (x) it's; ü $HOME #|", "owner/.hstack"),
@@ -321,22 +322,22 @@ fn a_check_profile_equals_that_of_python() {
         let mut cage = all.clone();
         cage.checkout = layout.at(checkout);
         cage.tmp = layout.at(tmp);
-        cases.push(ask_check(&cage, Some(user_tmp)));
+        answers.push(ask_check(&cage, Some(user_tmp)));
         cage.hidden_home = layout.at("owner link");
-        cases.push(ask_check(&cage, Some(user_tmp)));
+        answers.push(ask_check(&cage, Some(user_tmp)));
     }
-    assert_eq!(compare(cases), (64 + 1 + 8, 0));
+    assert_eq!(compare("check", &layout, &answers), (64 + 1 + 8, 0));
 }
 
 #[test]
-fn a_check_cage_is_refused_as_in_python() {
+fn a_check_cage_is_refused_as_in_0_3_1() {
     let layout = Layout::new();
     let user_tmp = Path::new("/private/var/folders/ab/user1/T");
-    let mut cases = Vec::new();
+    let mut answers = Vec::new();
     let mut add = |change: &dyn Fn(&mut CheckCage), user_tmp: &Path| {
         let mut cage = layout.check(SandboxAllow::ALL);
         change(&mut cage);
-        cases.push(ask_check(&cage, Some(user_tmp)));
+        answers.push(ask_check(&cage, Some(user_tmp)));
     };
     for bad in [
         "q\"uote",
@@ -358,23 +359,10 @@ fn a_check_cage_is_refused_as_in_python() {
         add(&|_| (), &holds_home);
     }
     add(&|_| (), &layout.at("owner/T"));
-    assert_eq!(compare(cases), (0, 33));
+    assert_eq!(compare("check_refused", &layout, &answers), (0, 33));
 }
 
-/// The text without what differs on each computer: where the layout lies, and the user's number.
-fn portable(profile: &str, root: &Path) -> String {
-    let mut text = profile.to_owned();
-    for folder in above(root).filter_map(Path::to_str) {
-        if !SYSTEM_METADATA.contains(&folder) {
-            text = text.replace(&format!(" (literal \"{folder}\")"), "");
-        }
-    }
-    let user = format!("messages/{}\"", getuid().as_raw());
-    text.replace(root.to_str().unwrap(), "{root}")
-        .replace(&user, "messages/{user}\"")
-}
-
-/// Both profiles as text to read. Without the Python program, this is what keeps them as they are.
+/// Both profiles as text to read.
 #[test]
 fn the_profiles_are_these() {
     let mut layout = Layout::new();
@@ -392,8 +380,12 @@ fn the_profiles_are_these() {
         include_str!("profiles/user_home.sb"),
         include_str!("profiles/check.sb"),
     ];
-    for (profile, expected) in profiles.into_iter().zip(expected) {
-        assert_eq!(portable(&profile.unwrap(), &layout.root), expected);
+    for (index, (profile, expected)) in profiles.into_iter().zip(expected).enumerate() {
+        let text = portable(&profile.unwrap(), &[&layout.root], index < 2);
+        assert_eq!(
+            text.replace(layout.root.to_str().unwrap(), "{root}"),
+            expected
+        );
     }
 }
 

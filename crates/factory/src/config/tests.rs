@@ -6,7 +6,7 @@ use tempfile::TempDir;
 use crate::config::holdout::{load_holdout_set_at, relative_name};
 use crate::config::repo::read_only_dir_with_home;
 use crate::config::{hstack_home, load_repo_config, resolve_home, resolve_repo_config};
-use crate::os::testing::{another_hstack, make_link, python};
+use crate::os::testing::{another_hstack, make_link, no_text};
 use crate::types::{HstackHome, Slug};
 
 fn slug(text: &str) -> Slug {
@@ -24,11 +24,6 @@ fn write(file: &Path, text: &str) {
         fs::create_dir_all(parent).expect("a folder");
     }
     fs::write(file, text).expect("a file");
-}
-
-fn python_creates(script: &str, folder: &Path) {
-    let status = python(script).arg(folder).status().expect("Python starts");
-    assert!(status.success(), "the Python script wrote the entry");
 }
 
 fn assert_no_eight_piece(file_text: &str, shown: &str) {
@@ -149,10 +144,7 @@ fn an_unset_home_does_not_panic() {
 #[test]
 fn non_utf8_hstack_home_is_kept() {
     let (_folder, root) = canonical_tempdir();
-    python_creates(
-        "import os, sys; os.symlink(b'bad\\xff', os.path.join(sys.argv[1], 'link'))",
-        &root,
-    );
+    make_link(Path::new(&no_text("bad?")), &root.join("link"));
     let target = fs::read_link(root.join("link")).expect("the link target");
     assert!(target.to_str().is_none());
     assert_eq!(
@@ -164,10 +156,7 @@ fn non_utf8_hstack_home_is_kept() {
 #[test]
 fn non_utf8_file_in_files_is_refused_even_when_a_lossy_name_is_named() {
     let (_folder, root) = canonical_tempdir();
-    python_creates(
-        "import os, sys; os.symlink(b'bad\\xff', os.path.join(sys.argv[1], 'link'))",
-        &root,
-    );
+    make_link(Path::new(&no_text("bad?")), &root.join("link"));
     let target = fs::read_link(root.join("link")).expect("the link target");
     let name = relative_name(target.as_os_str());
     assert_ne!(name, "bad\u{fffd}");
@@ -180,14 +169,9 @@ fn non_utf8_file_in_files_is_refused_even_when_a_lossy_name_is_named() {
         &repo.join("holdout.toml"),
         "files = [\"a\u{fffd}.sh\"]\ncommands = [[\"sh\", \"a.sh\"]]\n",
     );
-    let status = python(
-        "import os, sys; open(os.path.join(os.fsencode(sys.argv[1]), b'a\\xff.sh'), 'wb').write(b'x')",
-    )
-    .arg(repo.join("files"))
-    .stderr(std::process::Stdio::null())
-    .status()
-    .expect("Python starts");
-    if status.success() {
+    // macOS refuses such a name.
+    let is_made = fs::write(repo.join("files").join(no_text("a?.sh")), "x").is_ok();
+    if is_made {
         let error = load_holdout_set_at(
             &HstackHome::new(home.clone()),
             &home,

@@ -297,7 +297,13 @@ fn saved_edits_are_on_no_branch_and_come_back() {
     write(&path, "node_modules/x.js", "ignored\n");
     let mut left = files_in(&path);
 
+    world.record_calls();
     let saved = clone.save_edits(&base, "half", &scratch).unwrap().unwrap();
+    // hStack reads what Git says there, so Git must say it in English.
+    let calls = world.take_calls().into_iter();
+    let mut calls = calls.filter(|call| call.env.contains_key("GIT_INDEX_FILE"));
+    assert!(calls.clone().count() > 2);
+    assert!(calls.all(|call| call.env["LC_ALL"] == "C"));
     assert_eq!(
         git(
             mirror.path(),

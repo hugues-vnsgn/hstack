@@ -8,7 +8,7 @@ use tempfile::{TempDir, tempdir};
 use super::*;
 use crate::os::testing::{
     EndsGroup, Signal, another_hstack as start_another_hstack, group_runs, make_link, number_in,
-    python, send, soon, write_program,
+    send, soon, write_program,
 };
 use crate::types::Ended::{Exited, TimedOut};
 
@@ -588,57 +588,6 @@ fn a_child_that_started_long_after_its_ended_leader_is_still_stopped() {
     );
     assert!(matches!(left, Leftover::Stopped));
     killed.assert_gone();
-}
-
-/// `ps` shows a program that is just ending under another name, and then nobody knows it.
-fn wait_for_its_end(leader: u32, script: &str) {
-    if script == LATE_CHILD {
-        assert!(dies(leader));
-    }
-}
-
-const PYTHON_HSTACK: &str = "import sys
-from pathlib import Path
-from factory import drivers
-drivers.HEARTBEAT_S = 0.05
-folder = Path(sys.argv[1])
-script = (folder / 'script').read_text()
-drivers._run_process(['/bin/sh', '-c', script, 'sh', str(folder / 'child')], cwd=folder,
-    env={'PATH': '/usr/bin:/bin'}, timeout_s=60, record=(folder / 'record', 'sh'),
-    on_beat=lambda beat: None)";
-
-#[test]
-fn hstack_stops_what_a_killed_0_3_1_left() {
-    for script in [&format!("{WITH_CHILD}; wait"), LATE_CHILD] {
-        let folder = Folder::new();
-        fs::write(folder.at("script"), script).unwrap();
-        let hstack = python(PYTHON_HSTACK).arg(folder.0.path()).spawn().unwrap();
-        let killed = Killed::after(hstack, folder);
-        wait_for_its_end(killed.group.0, script);
-        let left = stop_leftover(&killed.folder.at("record"), NameCheck::MustMatch);
-        assert!(matches!(left, Leftover::Stopped));
-        killed.assert_gone();
-    }
-}
-
-#[test]
-fn python_0_3_1_stops_what_a_killed_hstack_left() {
-    for script in [&format!("{WITH_CHILD}; wait"), LATE_CHILD] {
-        let folder = Folder::new();
-        let hstack = hstack_that_runs(&folder, script).spawn().unwrap();
-        let killed = Killed::after(hstack, folder);
-        wait_for_its_end(killed.group.0, script);
-        let reap = "import sys; from pathlib import Path; \
-            from factory.drivers import reap_orphan_child; \
-            print(reap_orphan_child(Path(sys.argv[1])))";
-        let done = python(reap)
-            .arg(killed.folder.at("record"))
-            .output()
-            .unwrap();
-        let said = String::from_utf8(done.stdout).unwrap();
-        assert!(said.starts_with("stopped its leftover sh (pid "), "{said}");
-        killed.assert_gone();
-    }
 }
 
 /// A `sleep` in a group of its own, and a record that names it.

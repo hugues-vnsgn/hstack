@@ -1,12 +1,10 @@
 //! Hiding secrets, before a text reaches the ledger, a file, a screen or GitHub.
 //!
-//! From `factory/drivers.py` up to `redact_command`. A secret becomes `[REDACTED]`. Every text that
-//! a worker, a command or GitHub wrote goes through here, and so does each error message that the
-//! command line prints.
+//! A secret becomes `[REDACTED]`. Every text that a worker, a command or GitHub wrote goes through
+//! here, and so does each error message that the command line prints.
 //!
-//! The patterns are those of 0.3.1, so that both programs hide the same. Where PCRE2 would need
-//! memory for each character, a loop is possessive here. It then matches the same, because it could
-//! never have given a character back.
+//! The patterns are those of 0.3.1. Where PCRE2 would need memory for each character, a loop is
+//! possessive here. It then matches the same, because it could never have given a character back.
 //!
 //! A place in a text is a number of bytes.
 

@@ -1,0 +1,1 @@
+{"passed":false,"changed_files":["tests/a.test.ts"],"violations":[{"path":"tests/a.test.ts","status":"M","rule":"protected_path","detail":"path is protected"},{"path":"tests/a.test.ts","status":"M","rule":"protected_existing_path","detail":"existing file is protected"}]}

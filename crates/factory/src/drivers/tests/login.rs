@@ -4,13 +4,12 @@ use std::fs::File;
 use std::io::Write;
 use std::process::{Child, ExitStatus};
 
-use super::against_python::compare;
+use super::whole_requests::compare;
 use super::*;
 use crate::os::process::is_running;
 use crate::os::stop::{self, StopSignal, Stopped};
 use crate::os::testing::{
-    Signal, another_hstack, ask_python, group_runs, mode_of, number_in, python, send, set_mode,
-    soon,
+    Signal, another_hstack, group_runs, mode_of, number_in, send, set_mode, soon,
 };
 use crate::scratch::Scratch;
 
@@ -70,7 +69,7 @@ fn a_login_that_agy_renews_goes_back_to_the_user() {
     if !has_cage() {
         return;
     }
-    let rig = Rig::new();
+    let rig = Rig::recorded("a_login_that_agy_renews_goes_back_to_the_user");
     let owner = rig.at("home").join(LOGIN);
     let renews = |act: &'static str| {
         move |rig: &Rig| {
@@ -211,7 +210,7 @@ fn a_new_login_that_cannot_be_saved_does_not_cost_the_result() {
 
 #[test]
 fn agy_does_not_start_without_a_login() {
-    let rig = Rig::new();
+    let rig = Rig::recorded("agy_does_not_start_without_a_login");
     let owner = rig.at("home").join(LOGIN);
     let logs_out = |_: &Rig| fs::remove_file(&owner).unwrap();
     let empties = |_: &Rig| fs::write(&owner, "").unwrap();
@@ -291,6 +290,7 @@ fn works_until_someone_stops_it() {
         let rig = Rig {
             _folder: None,
             root: root.into(),
+            recorded: None,
         };
         stop::listen().unwrap();
         let error = rig.builder(DriverName::Agy).run(&|_| ()).unwrap_err();
@@ -361,31 +361,11 @@ fn the_next_hstack_stops_the_worker_of_a_killed_one_and_deletes_its_login() {
     assert!(!copy.exists());
 }
 
-const RENEW_WITH_PYTHON: &str = "import json, sys
-from pathlib import Path
-from factory import drivers
-toolchain, limit = json.loads(sys.argv[1])
-drivers.LOGIN_RENEWAL_TIMEOUT_S = limit
-print(json.dumps(drivers.renew_claude_login(Path(toolchain))))";
-
 #[test]
 fn a_renewal_runs_with_the_login_of_the_user_in_an_empty_folder_of_its_own() {
-    let rig = Rig::new();
+    let rig =
+        Rig::recorded("a_renewal_runs_with_the_login_of_the_user_in_an_empty_folder_of_its_own");
     let stage = |name: &str| format!("home/stage/run.{name}");
-    let renew_here = || {
-        let scratch = Scratch::unrecorded();
-        json!(claude::renew_within(Duration::from_secs(2), &rig.tools(), &scratch).unwrap())
-    };
-    let renew_with_python = || {
-        let given = json!([rig.at("toolchain"), 2.0]);
-        let mut python = python(RENEW_WITH_PYTHON);
-        let done = python
-            .arg(given.to_string())
-            .env("HOME", rig.at("home"))
-            .output()
-            .unwrap();
-        serde_json::from_slice::<Value>(&done.stdout).unwrap()
-    };
     let told = format!("Not logged in. {SECRET}\n");
     for (orders, end) in [
         (&[("stdout", "ok")][..], None),
@@ -395,23 +375,30 @@ fn a_renewal_runs_with_the_login_of_the_user_in_an_empty_folder_of_its_own() {
         ),
         (&[("holds", "")], Some("claude did not exit within 2s")),
     ] {
-        let run = |renew: &dyn Fn() -> Value| {
-            rig.reset();
-            rig.write("home/stage/here", "");
-            for (name, text) in orders {
-                rig.write(&stage(name), text);
-            }
-            let answer = renew();
-            let cwd = rig.read(&stage("cwd"));
-            assert!(!Path::new(&cwd).exists(), "its folder is gone");
-            assert!(!Path::new(&cwd).starts_with(&rig.root));
-            assert_eq!(rig.read(&stage("entries")), "0");
-            let seen = ["args", "env", "stdin"].map(|name| rig.read(&stage(name)));
-            (answer, seen.map(|text| text.replace(&cwd, "<its folder>")))
-        };
-        let (expected, here) = (run(&renew_with_python), run(&renew_here));
-        assert_eq!(here, expected);
-        let (answer, [_, env, _]) = here;
+        rig.reset();
+        rig.write("home/stage/here", "");
+        for (name, text) in orders {
+            rig.write(&stage(name), text);
+        }
+        let scratch = Scratch::unrecorded();
+        let limit = Duration::from_secs(2);
+        let answer = json!(claude::renew_within(limit, &rig.tools(), &scratch).unwrap());
+        let cwd = rig.read(&stage("cwd"));
+        assert!(!Path::new(&cwd).exists(), "its folder is gone");
+        assert!(!Path::new(&cwd).starts_with(&rig.root));
+        assert_eq!(rig.read(&stage("entries")), "0");
+        let [args, env, stdin] = ["args", "env", "stdin"]
+            .map(|name| rig.read(&stage(name)).replace(&cwd, "<its folder>"));
+        // macOS adds a variable to each program, and the user has another name elsewhere.
+        let own = format!("USER={}", crate::os::user::name().unwrap());
+        let own_env: Vec<&str> = env
+            .split('\0')
+            .filter(|line| !line.starts_with("__CF"))
+            .map(|line| if line == own { "USER=$USER" } else { line })
+            .collect();
+        let shown = json!({"answer": answer, "args": args, "env": own_env, "stdin": stdin});
+        let recorded = rig.recorded.as_ref().unwrap();
+        recorded.check("a renewal", &rig.plain(&shown));
         assert_eq!(
             answer.as_str().map(|text| text.starts_with(end.unwrap())),
             end.map(|_| true)
@@ -423,9 +410,5 @@ fn a_renewal_runs_with_the_login_of_the_user_in_an_empty_folder_of_its_own() {
         assert!(env.contains(&format!("HOME={}", rig.at("home").display())));
     }
     // Nobody waits for more than two minutes.
-    let limit = ask_python(
-        "import json; from factory import drivers; print(json.dumps(drivers.LOGIN_RENEWAL_TIMEOUT_S))",
-        &json!(null),
-    );
-    assert_eq!(json!(claude::RENEWAL_LIMIT.as_secs_f64()), limit);
+    assert_eq!(claude::RENEWAL_LIMIT, Duration::from_secs(120));
 }

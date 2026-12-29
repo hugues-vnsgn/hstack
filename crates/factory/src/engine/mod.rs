@@ -1,8 +1,7 @@
 //! What a run does, step by step, and what the owner can do with it.
 //!
-//! From `factory/engine.py`. A run is a chain of states in the ledger. Each step reads the state,
-//! does its work and writes the next one. So a kill costs one step at most, and `hstack resume`
-//! goes on from the ledger.
+//! A run is a chain of states in the ledger. Each step reads the state, does its work and writes
+//! the next one. So a kill costs one step at most, and `hstack resume` goes on from the ledger.
 //!
 //! Every function here opens the ledger, takes the lock of the repo and gives the run as it is at
 //! the end. That a run stopped in a blocked state is an answer and no error.

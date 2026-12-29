@@ -1,8 +1,7 @@
 //! Hiding the paths of this computer, before a text goes to GitHub.
 //!
-//! From `factory/private_paths.py`. A path below a home folder, a temporary folder or the hStack
-//! home becomes `[path]`. A pattern such as `src/**/*.ts`, a web address and a path inside a repo
-//! stay.
+//! A path below a home folder, a temporary folder or the hStack home becomes `[path]`. A pattern
+//! such as `src/**/*.ts`, a web address and a path inside a repo stay.
 
 use std::path::{Path, PathBuf};
 

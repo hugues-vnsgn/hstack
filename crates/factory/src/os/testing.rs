@@ -1,16 +1,19 @@
 //! What the tests of other modules need from the system, so that they stay free of its calls.
 
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::Write;
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant};
 
 pub(crate) use rustix::process::Signal;
-use rustix::process::{Pid, kill_process, kill_process_group, test_kill_process_group};
+use rustix::process::{Pid, getuid, kill_process, kill_process_group, test_kill_process_group};
 use serde_json::Value;
 
 use crate::os::unix::group_id;
@@ -18,40 +21,175 @@ use crate::os::unix::group_id;
 /// A folder that a check can write to only if its repo allows it.
 pub(crate) const SHARED_TMP: &str = "/private/tmp";
 
-/// A call of Python with the `factory` package of 0.3.1, which is the reference of this crate.
+/// The answers of 0.3.1 to the questions of one test, in their order.
 ///
-/// `script` finds the further arguments in `sys.argv[1:]`.
-pub(crate) fn python(script: &str) -> Command {
-    static PROGRAM: OnceLock<PathBuf> = OnceLock::new();
-    let program = PROGRAM.get_or_init(|| {
-        let own = std::env::current_exe().expect("a test has a program");
-        // An environment of its own, because `check-all.sh` keeps the tools for Python in another.
-        let environment = own.ancestors().nth(3).expect("cargo has a target folder");
-        let done = Command::new("uv")
-            .args(["run", "--locked", "--no-dev", "python", "-c"])
-            .arg("import factory, sys; print(sys.executable)")
-            .current_dir(env!("CARGO_MANIFEST_DIR"))
-            .env("UV_PROJECT_ENVIRONMENT", environment.join("python-0.3.1"))
-            .output()
-            .expect("uv starts");
-        let complaint = String::from_utf8_lossy(&done.stderr);
-        assert!(done.status.success(), "{complaint}");
-        String::from_utf8_lossy(&done.stdout).trim().into()
-    });
-    let mut command = Command::new(program);
-    command.args(["-B", "-c", script]);
-    command
+/// They lie in `tests/recorded`, one on each line. `HSTACK_BLESS=1` writes what the factory answers
+/// now in their place. Read the diff then, because each change in it is one that users get.
+pub(crate) struct Recorded {
+    file: PathBuf,
+    left: RefCell<VecDeque<Value>>,
+    /// What replaces the file, if it is to be written again.
+    new: Option<RefCell<Vec<Value>>>,
 }
 
-/// What a script for [`python`] prints as JSON when it gets `given` as JSON.
-pub(crate) fn ask_python(script: &str, given: &Value) -> Value {
-    let done = python(script)
-        .arg(given.to_string())
-        .output()
-        .expect("Python starts");
-    let complaint = String::from_utf8_lossy(&done.stderr);
-    assert!(done.status.success(), "{complaint}");
-    serde_json::from_slice(&done.stdout).expect("the script prints JSON")
+impl Recorded {
+    pub(crate) fn of(name: &str) -> Self {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recorded");
+        let file = folder.join(format!("{name}.jsonl"));
+        let lines = fs::read_to_string(&file);
+        let lines = lines.unwrap_or_else(|error| panic!("{}: {error}", file.display()));
+        let read = |line| serde_json::from_str(line).expect("a line is JSON");
+        Self {
+            file,
+            left: RefCell::new(lines.lines().map(read).collect()),
+            new: std::env::var_os("HSTACK_BLESS")
+                .is_some_and(|value| value == "1")
+                .then(RefCell::default),
+        }
+    }
+
+    /// The next answer, for a test that begins with something that 0.3.1 wrote.
+    #[track_caller]
+    pub(crate) fn next(&self) -> Value {
+        let Some(answer) = self.left.borrow_mut().pop_front() else {
+            panic!("no answer is left in {}", self.file.display());
+        };
+        if let Some(new) = &self.new {
+            new.borrow_mut().push(answer.clone());
+        }
+        answer
+    }
+
+    /// Compares `ours` with the next answer.
+    #[track_caller]
+    pub(crate) fn check(&self, about: &str, ours: &Value) {
+        if let Some(new) = &self.new {
+            self.left.borrow_mut().pop_front();
+            new.borrow_mut().push(ours.clone());
+        } else if let Some(difference) = difference(ours, &self.next()) {
+            panic!("{about}: {difference}");
+        }
+    }
+}
+
+impl Drop for Recorded {
+    fn drop(&mut self) {
+        if thread::panicking() {
+            return;
+        }
+        if let Some(new) = &mut self.new {
+            let answers = new.get_mut().iter();
+            let lines: String = answers.map(|answer| format!("{answer}\n")).collect();
+            fs::write(&self.file, lines).expect("the folder is there");
+        } else {
+            let left = self.left.get_mut().len();
+            assert_eq!(left, 0, "answers left in {}", self.file.display());
+        }
+    }
+}
+
+/// Where two values begin to differ.
+fn difference(ours: &Value, expected: &Value) -> Option<String> {
+    let inside = |at: String, pair: (Option<&Value>, Option<&Value>)| match pair {
+        (Some(ours), Some(expected)) => {
+            difference(ours, expected).map(|found| format!("{at} {found}"))
+        }
+        (ours, expected) => Some(format!("{at}\n    ours {ours:?}\n recorded {expected:?}")),
+    };
+    match (ours, expected) {
+        _ if ours == expected => None,
+        (Value::Object(one), Value::Object(other)) => {
+            let mut names = one.keys().chain(other.keys());
+            names.find_map(|name| inside(name.clone(), (one.get(name), other.get(name))))
+        }
+        (Value::Array(one), Value::Array(other)) => (0..one.len().max(other.len()))
+            .find_map(|at| inside(format!("[{at}]"), (one.get(at), other.get(at)))),
+        _ => Some(format!("\n    ours {ours}\n recorded {expected}")),
+    }
+}
+
+/// The value with a name in the place of each text that differs between two runs or computers.
+pub(crate) fn with_names(value: &Value, names: &[(&str, &str)]) -> Value {
+    let named = |text: &str| {
+        names
+            .iter()
+            .fold(text.to_owned(), |text, (from, to)| text.replace(from, to))
+    };
+    match value {
+        Value::String(text) => named(text).into(),
+        Value::Array(items) => items.iter().map(|item| with_names(item, names)).collect(),
+        Value::Object(fields) => fields
+            .iter()
+            .map(|(name, value)| (named(name), with_names(value, names)))
+            .collect(),
+        other => other.clone(),
+    }
+}
+
+/// A profile without what differs on each computer: the folders above `folders`, and the user's
+/// number. With `must_list`, each folder above must be named by the profile's
+/// `(allow file-read-metadata ...)` rule, and nowhere else.
+pub(crate) fn portable(profile: &str, folders: &[&Path], must_list: bool) -> String {
+    portable_checked(profile, folders, must_list).unwrap_or_else(|problem| panic!("{problem}"))
+}
+
+fn portable_checked(profile: &str, folders: &[&Path], must_list: bool) -> Result<String, String> {
+    #[cfg(target_os = "macos")]
+    use crate::os::macos::SYSTEM_METADATA;
+    #[cfg(not(target_os = "macos"))]
+    const SYSTEM_METADATA: [&str; 0] = [];
+
+    let mut above: Vec<String> = Vec::new();
+    for folder in folders {
+        for ancestor in folder.ancestors().skip(1).filter_map(Path::to_str) {
+            if !SYSTEM_METADATA.contains(&ancestor) && !above.iter().any(|known| known == ancestor)
+            {
+                above.push(ancestor.to_owned());
+            }
+        }
+    }
+    let literal = |ancestor: &str| format!(" (literal \"{ancestor}\")");
+    let is_metadata = |line: &str| line.starts_with("(allow file-read-metadata ");
+    let mut lines: Vec<String> = profile.split_inclusive('\n').map(str::to_owned).collect();
+    if must_list {
+        for ancestor in &above {
+            let wanted = literal(ancestor);
+            if !lines
+                .iter()
+                .any(|line| is_metadata(line) && line.contains(&wanted))
+            {
+                return Err(format!(
+                    "no file-read-metadata rule for ancestor {ancestor:?} in:\n{profile}"
+                ));
+            }
+            if lines
+                .iter()
+                .any(|line| !is_metadata(line) && line.contains(&wanted))
+            {
+                return Err(format!(
+                    "ancestor {ancestor:?} leaked outside file-read-metadata in:\n{profile}"
+                ));
+            }
+        }
+    }
+    for line in &mut lines {
+        if is_metadata(line) {
+            for ancestor in &above {
+                *line = line.replace(&literal(ancestor), "");
+            }
+        }
+    }
+    let mut text = lines.concat();
+    let user = format!("messages/{}\"", getuid().as_raw());
+    text = text.replace(&user, "messages/{user}\"");
+    Ok(text)
+}
+
+/// `text` with a byte in the place of each `?` that is no UTF-8.
+pub(crate) fn no_text(text: &str) -> OsString {
+    let odd = |byte| if byte == b'?' { 0xff } else { byte };
+    let bytes: Vec<u8> = text.bytes().map(odd).collect();
+    OsStr::from_bytes(&bytes).to_owned()
 }
 
 /// Starts one test of this program as a process of its own, to stand in for an hStack that someone
@@ -145,7 +283,47 @@ pub(crate) fn mode_of(path: &Path) -> u32 {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+
+    #[test]
+    fn portable_hides_ancestors_only_in_the_metadata_rule_that_must_list_them() {
+        let folder = Path::new("/some/root/work");
+        let metadata = "(allow file-read-metadata (literal \"/\") (literal \"/some\") (literal \"/some/root\"))\n";
+        let rest = "(allow file-read* (literal \"/usr/bin/security\"))\n";
+        let good = format!("{metadata}{rest}");
+        let normalized = portable_checked(&good, &[folder], true).unwrap();
+        assert!(!normalized.contains("(literal \"/some\")"));
+        assert!(!normalized.contains("(literal \"/some/root\")"));
+        assert!(normalized.contains(rest.trim_end()));
+
+        let leaked = format!(
+            "{metadata}(allow file-read* (literal \"/usr/bin/security\") (literal \"/some/root\"))\n"
+        );
+        let error = portable_checked(&leaked, &[folder], true).unwrap_err();
+        assert!(error.contains("leaked"), "{error}");
+
+        let missing = "(allow file-read-metadata (literal \"/some\"))\n";
+        let error = portable_checked(missing, &[folder], true).unwrap_err();
+        assert!(error.contains("no file-read-metadata rule"), "{error}");
+    }
+
+    #[test]
+    fn a_difference_names_its_place() {
+        let one = json!({"a": [1, {"b": "x"}], "c": null});
+        assert_eq!(difference(&one, &one.clone()), None);
+        for (other, place) in [
+            (json!({"a": [1, {"b": "y"}], "c": null}), "a [1] b"),
+            (json!({"a": [1], "c": null}), "a [1]"),
+            (json!({"a": [1, {"b": "x"}]}), "c"),
+            (json!({"a": [1, {"b": "x"}], "c": null, "d": 1}), "d"),
+        ] {
+            for found in [difference(&one, &other), difference(&other, &one)] {
+                assert!(found.unwrap().starts_with(place), "{place}");
+            }
+        }
+    }
 
     #[test]
     fn a_test_can_link_and_start_what_it_writes() {

@@ -1,8 +1,7 @@
 //! The cage of macOS: `sandbox-exec` with a profile that refuses all it does not name.
 //!
-//! The two profiles are those of `build_worker_profile` in `factory/sandbox.py` and
-//! `build_sandbox_profile` in `factory/gates.py`, byte for byte. In a profile the last rule that
-//! matches counts.
+//! The two profiles are those of 0.3.1, byte for byte. In a profile the last rule that matches
+//! counts.
 
 #[cfg(test)]
 mod live_tests;
@@ -143,7 +142,7 @@ const SYSTEM_READ: [&str; 7] = [
     "/dev",
     "/opt/homebrew",
 ];
-const SYSTEM_METADATA: [&str; 10] = [
+pub(super) const SYSTEM_METADATA: [&str; 10] = [
     "/",
     "/private",
     "/private/tmp",

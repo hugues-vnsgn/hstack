@@ -1,8 +1,8 @@
 //! GitHub, through `gh` and `git push`. Nothing else in hStack changes something on GitHub.
 //!
-//! From `factory/safe_output.py`. A write goes out only for a commit that a run has verified, and
-//! only after the checks here. The engine notes it in the ledger before it begins and when it
-//! ends, so [`ForgeError::Unknown`] tells it that only GitHub knows how it ended.
+//! A write goes out only for a commit that a run has verified, and only after the checks here. The
+//! engine notes it in the ledger before it begins and when it ends, so [`ForgeError::Unknown`]
+//! tells it that only GitHub knows how it ended.
 
 mod github;
 pub mod ingest;

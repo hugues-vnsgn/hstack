@@ -1,7 +1,6 @@
 //! Starting `claude` and `agy` as builder or verifier, and reading what they answer.
 //!
-//! From `factory/drivers.py` after `redact_command`. The engine knows only the traits, so a test
-//! can pass a worker of its own.
+//! The engine knows only the traits, so a test can pass a worker of its own.
 //!
 //! A driver starts its tool through [`crate::os::process::run_caged`] with a
 //! [`crate::os::cage::WorkerCage`]. In the folder of the attempt it leaves the evidence, all

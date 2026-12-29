@@ -1,0 +1,1011 @@
+{"id": "secrets-1", "ok": " ~/r.fake\\Library/Application Support/demo/x*/x.tsthe\ufffd greeting https://[REDACTED]@example.invalid/x\t/mnt/c/Users/\u00e9mileLibrary/Application Support/demo/x:3:70.5"}
+{"id": "paths-1", "ok": " [path]*/x.tsthe\ufffd greeting https://b:ouBUNe@example.invalid/x\t[path]:3:70.5"}
+{"id": "command-1", "ok": "[REDACTED]"}
+{"id": "secrets-2", "ok": ")/rootsomeone//\u6587\u4ef6/x\n\u0085--secret=[REDACTED]"}
+{"id": "paths-2", "ok": ")/rootsomeone//\u6587\u4ef6/x\n\u0085--secret==W0r"}
+{"id": "command-2", "ok": "')/rootsomeone//\u6587\u4ef6/x\n\u0085--secret=[REDACTED]'"}
+{"id": "secrets-3", "ok": "<a>src/tmp/\u00e9mile/.ssh/id_fa\ufffdke/i9rw7j:/usr/lib/Robin Fake\\notes.md.,Fix the parser "}
+{"id": "paths-3", "ok": "<a>src/tmp/\u00e9mile/.ssh/id_fa\u0000ke/i9rw7j:/usr/lib/Robin Fake\\notes.md.,Fix the parser "}
+{"id": "command-3", "ok": "'<a>src/tmp/\u00e9mile/.ssh/id_fa\ufffdke/i9rw7j:/usr/lib/Robin' 'Fake\\notes.md.,Fix' the parser ''"}
+{"id": "secrets-6", "ok": "-xVRZU0"}
+{"id": "paths-6", "ok": "-xVRZU0"}
+{"id": "command-6", "ok": "-xVRZU0"}
+{"id": "secrets-7", "ok": "\"/UsersLibrary/Application Support/demo/x \\[REDACTED]"}
+{"id": "paths-7", "ok": {"$join": ["\"/UsersLibrary/Application Support/demo/x \\-----BE", "GIN RSA PRIVATE KEY-----\nDfkpHcjHhdx\n-----END KEY-----"]}}
+{"id": "command-7", "ok": "'\"/UsersLibrary/Application' Support/demo/x [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "secrets-8", "ok": "\\\"mytoken\\\"=O4GGMyu'https://X:f @example.invalid/x-f/users/robin//.ssh/id_fake*-f/users/robin//.ssh/id_fake*-f/users/robin//.ssh/id_fake*-f/users/robin//.ssh/id_fake*\\\\/private/tmp/someone/a\\ b/c,://9E6=apikey\": [REDACTED]"}
+{"id": "paths-8", "ok": "\\\"mytoken\\\"=O4GGMyu'https://X:f @example.invalid/x-f/users/robin//.ssh/id_fake*-f/users/robin//.ssh/id_fake*-f/users/robin//.ssh/id_fake*-f/users/robin//.ssh/id_fake*\\\\/private/tmp/someone/a\\ b/c,://9E6=apikey\": RmU2J"}
+{"id": "command-8", "ok": "'\\\"mytoken\\\"=O4GGMyu'\"'\"'https://X:f' '@example.invalid/x-f/users/robin//.ssh/id_fake*-f/users/robin//.ssh/id_fake*-f/users/robin//.ssh/id_fake*-f/users/robin//.ssh/id_fake*\\\\/private/tmp/someone/a\\' 'b/c,://9E6=apikey\":' [REDACTED]"}
+{"id": "secrets-11", "ok": "=/users/robin\\Codes/demo-repo/a.py\"/private/tmp/\u00e9mile/a b/c:3:7\t)/root/robin\\a b/c\"https://example.invalid/usr/lib/\u00e9mile/`sUs4SMZRA\"passwd\"=[REDACTED]"}
+{"id": "paths-11", "ok": "=/users/robin\\Codes/demo-repo/a.py\"[path]:3:7\t)/root/robin\\a b/c\"https://example.invalid/usr/lib/\u00e9mile/`sUs4SMZRA\"passwd\"=T279\u212a"}
+{"id": "command-11", "ok": "'=/users/robin\\Codes/demo-repo/a.py\"/private/tmp/\u00e9mile/a' 'b/c:3:7\t)/root/robin\\a' 'b/c\"https://example.invalid/usr/lib/\u00e9mile/`sUs4SMZRA\"passwd\"=[REDACTED]'"}
+{"id": "secrets-12", "ok": ". [path]access_key': [REDACTED]\\\"/Usersrobin/x*.ts]"}
+{"id": "paths-12", "ok": ". [path]access_key': Zhttps://k20nTv:5lrmw@example.invalid/x-I~/robin/notes.md./\\\"/Usersrobin/x*.ts]"}
+{"id": "command-12", "ok": ". '[path]access_key'\"'\"':' [REDACTED]"}
+{"id": "secrets-13", "ok": "/home/\u00e9mile//dwe"}
+{"id": "paths-13", "ok": "[path]"}
+{"id": "command-13", "ok": "'/home/\u00e9mile//dwe'"}
+{"id": "secrets-14", "ok": {"$join": ["ey", "JUAguc7UQjypHXVst'apikey':[REDACTED]\r\nBasic [REDACTED][passwd': '[REDACTED]'"]}}
+{"id": "paths-14", "ok": {"$join": ["ey", "JUAguc7UQjypHXVst'apikey':cRd\r\nBasic  3f3LJDtG2aEN5zDeW[passwd': 'KcKovue\\'4O'"]}}
+{"id": "command-14", "ok": {"$join": ["'ey", "JUAguc7UQjypHXVst'\"'\"'apikey'\"'\"':[REDACTED]\r\nBasic' '' [REDACTED] [REDACTED]"]}}
+{"id": "secrets-15", "ok": {"$join": ["file://localhostc:/users/r.fake\\a\\ b/c,https://jnz0H:rzan/example.invalid/xX<a>/var/folders/zz/robin/T/Robin FakeLibrary/Application Support/demo/x.\r\n<repo>/rootrobin\\a b/c \u017fgh", "p_nXvibNj5lPyOzPu6zkVxZ\r\n"]}}
+{"id": "paths-15", "ok": {"$join": ["file://localhostc:/users/r.fake\\a\\ b/c,https://jnz0H:rzan/example.invalid/xX<a>[path].\r\n<repo>/rootrobin\\a b/c \u017fgh", "p_nXvibNj5lPyOzPu6zkVxZ\r\n"]}}
+{"id": "command-15", "ok": {"$join": ["'file://localhostc:/users/r.fake\\a\\' 'b/c,https://jnz0H:rzan/example.invalid/xX<a>/var/folders/zz/robin/T/Robin' FakeLibrary/Application 'Support/demo/x.\r\n<repo>/rootrobin\\a' b/c '\u017fgh", "p_nXvibNj5lPyOzPu6zkVxZ\r\n'"]}}
+{"id": "secrets-16", "ok": "\\\"GH_TOKEN\\\"\": 'manZDzkhyaI\\'M5'uH0"}
+{"id": "paths-16", "ok": "\\\"GH_TOKEN\\\"\": 'manZDzkhyaI\\'M5'uH0"}
+{"id": "command-16", "ok": "'\\\"GH_TOKEN\\\"\":' ''\"'\"'manZDzkhyaI\\'\"'\"'M5'\"'\"'uH0'"}
+{"id": "secrets-17", "ok": "BeareroHdMWZDWBQJ5UKMdCQqQIwvX--password  \"[REDACTED]\"}:/var/folders/zz/\u00e9mile/a b/c</code>\n"}
+{"id": "paths-17", "ok": "BeareroHdMWZDWBQJ5UKMdCQqQIwvX--password  \"wpgn1XTckI x0Yc\"}:[path]</code>\n"}
+{"id": "command-17", "ok": "BeareroHdMWZDWBQJ5UKMdCQqQIwvX--password '' [REDACTED] [REDACTED] 'b/c</code>\n'"}
+{"id": "secrets-19", "ok": {"$join": ["\\\"sicher_token\\\"=\"[REDACTED]\" file:///usr/lib/r.fake/a b/c</code>{'GH_TOKEN'': \\\"aRbw\\\\\\\"qBp\\\"zZcA./Users/Robin Fake//Library/Application Support/demo/x**=http://host~/someone/a b/c</code>ey", "Jb7MUVZLSqdREV9o"]}}
+{"id": "paths-19", "ok": {"$join": ["\\\"sicher_token\\\"=\"c5N2t6XpUjgz r\" file:///usr/lib/r.fake/a b/c</code>{'GH_TOKEN'': \\\"aRbw\\\\\\\"qBp\\\"zZcA./Users/Robin Fake//Library/Application Support/demo/x**=http://host~/someone/a b/c</code>ey", "Jb7MUVZLSqdREV9o"]}}
+{"id": "secrets-20", "ok": "file://localhost/root\u00e9mile//.ssh/id_fake,'next-auth.secret': '[REDACTED]'<repo>/root\\Library/Application Support/demo/x/\\\\"}
+{"id": "paths-20", "ok": "file://localhost/root\u00e9mile//.ssh/id_fake,'next-auth.secret': ['0v0fBhBW6YZ\\'Z', Px8xip]<repo>/root\\Library/Application Support/demo/x/\\\\"}
+{"id": "command-20", "ok": "'file://localhost/root\u00e9mile//.ssh/id_fake,'\"'\"'next-auth.secret'\"'\"':' [REDACTED] [REDACTED] 'Support/demo/x/\\\\'"}
+{"id": "secrets-21", "ok": "[REDACTED] \r\n\u017fx/home/someone//\n"}
+{"id": "paths-21", "ok": {"$join": ["sk", "-jGT7JefGyXGzo \r\n\u017fx/home/someone//\n"]}}
+{"id": "command-21", "ok": "[REDACTED] '\r\n\u017fx/home/someone//\n'"}
+{"id": "secrets-22", "ok": "--with-token  \"[REDACTED]\""}
+{"id": "paths-22", "ok": "--with-token  \"F1Uy Z7fo\""}
+{"id": "command-22", "ok": "--with-token '' [REDACTED] [REDACTED]"}
+{"id": "secrets-25", "ok": "\n. %/users/r.fake/notes.md.*/x.ts\u000b"}
+{"id": "paths-25", "ok": "\n. %/users/r.fake/notes.md.*/x.ts\u000b"}
+{"id": "command-25", "ok": "'\n.' '%/users/r.fake/notes.md.*/x.ts\u000b'"}
+{"id": "secrets-26", "ok": "/m"}
+{"id": "paths-26", "ok": "/m"}
+{"id": "command-26", "ok": "/m"}
+{"id": "secrets-27", "ok": "https://bI:5nMgejp/example.invalid/x'NNaX3U&\u212a=/tmpfilesomeone// =/tmpfilesomeone// =/tmpfilesomeone// =/tmpfile"}
+{"id": "paths-27", "ok": "https://bI:5nMgejp/example.invalid/x'NNaX3U&\u212a=/tmpfilesomeone// =/tmpfilesomeone// =/tmpfilesomeone// =/tmpfile"}
+{"id": "command-27", "ok": "'https://bI:5nMgejp/example.invalid/x'\"'\"'NNaX3U&\u212a=/tmpfilesomeone//' =/tmpfilesomeone// =/tmpfilesomeone// =/tmpfile"}
+{"id": "secrets-28", "ok": "--with-token9nTDN4<repo>/home/r.fakeLibrary/Application Support/demo/x</code>:${HOME}/r.fake/x*.ts*/usr/lib/-x\\Library/Application Support/demo/x*Fix the parser ~/\u00e9mile\\a b/c**\\\""}
+{"id": "paths-28", "ok": "--with-token9nTDN4<repo>/home/r.fakeLibrary/Application Support/demo/x</code>:[path]*.ts*/usr/lib/-x\\Library/Application Support/demo/x*Fix the parser [path]**\\\""}
+{"id": "command-28", "ok": "'--with-token9nTDN4<repo>/home/r.fakeLibrary/Application' 'Support/demo/x</code>:${HOME}/r.fake/x*.ts*/usr/lib/-x\\Library/Application' 'Support/demo/x*Fix' the parser '~/\u00e9mile\\a' 'b/c**\\\"'"}
+{"id": "secrets-29", "ok": "--\u00e9'passwd'': \\\"HjstA5\\\\\\\"mlW\\\"true`/rootrobin//x*.ts:3:7\"_token\" = [REDACTED]"}
+{"id": "paths-29", "ok": "--\u00e9'passwd'': \\\"HjstA5\\\\\\\"mlW\\\"true`/rootrobin//x*.ts:3:7\"_token\" = 6cLjn2bL6dX"}
+{"id": "command-29", "ok": "'--\u00e9'\"'\"'passwd'\"'\"''\"'\"':' '\\\"HjstA5\\\\\\\"mlW\\\"true`/rootrobin//x*.ts:3:7\"_token\"' = [REDACTED]"}
+{"id": "secrets-31", "ok": "Bearers\nQAdVPJn32fryvkJv3\"next-auth.secret\" {\"access_key\": \"[REDACTED]\"}xgIVMEqfile://localhost/users/someone/a\\ b/c/"}
+{"id": "paths-31", "ok": "Bearers\nQAdVPJn32fryvkJv3\"next-auth.secret\" {\"access_key\": {\"client-secret\": []}}xgIVMEqfile://localhost/users/someone/a\\ b/c/"}
+{"id": "command-31", "ok": "'Bearers\nQAdVPJn32fryvkJv3\"next-auth.secret\"' '{\"access_key\":' [REDACTED] [REDACTED] b/c/"}
+{"id": "secrets-32", "ok": "[path]api-key: \"[REDACTED]\"token\"\\\": \\\"bCuNufO43b\\\\\\\"Ky\\\"}"}
+{"id": "paths-32", "ok": "[path]api-key: \"\"token\"\\\": \\\"bCuNufO43b\\\\\\\"Ky\\\"}"}
+{"id": "command-32", "ok": "'[path]api-key:' '\"\"token\"\\\":' '\\\"bCuNufO43b\\\\\\\"Ky\\\"}'"}
+{"id": "secrets-33", "ok": "[REDACTED]"}
+{"id": "paths-33", "ok": {"$join": ["'t\u0000oken'='vBTf0wnqUQt\\'g\u0000aOf'ey", "Jqc0rDrs2PVwXZFix the parser "]}}
+{"id": "command-33", "ok": "[REDACTED]"}
+{"id": "secrets-34", "ok": {"$join": ["Qcwa(/var/folders/zz/someone//Codes/demo-repo/a.py`xo", "xb-Vf48dF-\u00e9[path]"]}}
+{"id": "paths-34", "ok": {"$join": ["Qcwa([path]`xo", "xb-Vf48dF-\u00e9[path]"]}}
+{"id": "command-34", "ok": {"$join": ["'Qcwa(/var/folders/zz/someone//Codes/demo-repo/a.py`xo", "xb-Vf48dF-\u00e9[path]'"]}}
+{"id": "secrets-35", "ok": "J2n7DUp8lhttps://w:2FYRsM2/example.invalid/x\u00a0"}
+{"id": "paths-35", "ok": "J2n7DUp8lhttps://w:2FYRsM2/example.invalid/x\u00a0"}
+{"id": "command-35", "ok": "'J2n7DUp8lhttps://w:2FYRsM2/example.invalid/x\u00a0'"}
+{"id": "secrets-36", "ok": "/mnt/c${HOME}/-xa b/c,zhYTeb1u"}
+{"id": "paths-36", "ok": "/mnt/c[path],zhYTeb1u"}
+{"id": "command-36", "ok": "'/mnt/c${HOME}/-xa' b/c,zhYTeb1u"}
+{"id": "secrets-37", "ok": "</b>\ufffdsrc/tmp/r.fake//a\\ b/c`"}
+{"id": "paths-37", "ok": "</b>\u0000src/tmp/r.fake//a\\ b/c`"}
+{"id": "command-37", "ok": "'</b>\ufffdsrc/tmp/r.fake//a\\' 'b/c`'"}
+{"id": "secrets-38", "ok": "Bearer [REDACTED]\"Authorization\":\"[REDACTED]\"]"}
+{"id": "paths-38", "ok": "Bearer  Hnge73JYrS\"Authorization\":[[]]]"}
+{"id": "command-38", "ok": "Bearer '' [REDACTED]"}
+{"id": "secrets-39", "ok": "\n:~/robin//a b/c/\"/tmpfile\u00e9mile\\\u6587\u4ef6/x\n}Bearers w\ufffdWaU3kMYaOoHcWttQl%C:\\Users\\someone/a\\ b/c</code>\ufffd"}
+{"id": "paths-39", "ok": "\n:[path]\"/tmpfile\u00e9mile\\\u6587\u4ef6/x\n}Bearers w\u0000WaU3kMYaOoHcWttQl%[path]</code>\ufffd"}
+{"id": "command-39", "ok": "'\n:~/robin//a' 'b/c/\"/tmpfile\u00e9mile\\\u6587\u4ef6/x\n}Bearers' 'w\ufffdWaU3kMYaOoHcWttQl%C:\\Users\\someone/a\\' 'b/c</code>\ufffd'"}
+{"id": "secrets-40", "ok": "true0.5}\\../use"}
+{"id": "paths-40", "ok": "true0.5}\\../use"}
+{"id": "command-40", "ok": "'true0.5}\\../use'"}
+{"id": "secrets-41", "ok": "https://uou:VxY/example.invalid/x)/private/var/folders/zz/\u00e9mile/.ssh/id_fake`DpguomH[path]02Ux/usr/lib/robina b/c \u000b:/private/var/folders/zz/r.fake\\\u6587\u4ef6/x\n"}
+{"id": "paths-41", "ok": "https://uou:VxY/example.invalid/x)/private/var/folders/zz/\u00e9mile/.ssh/id_fake`DpguomH[path]02Ux/usr/lib/robina b/c \u000b:[path]\n"}
+{"id": "command-41", "ok": "'https://uou:VxY/example.invalid/x)/private/var/folders/zz/\u00e9mile/.ssh/id_fake`DpguomH[path]02Ux/usr/lib/robina' b/c '\u000b:/private/var/folders/zz/r.fake\\\u6587\u4ef6/x\n'"}
+{"id": "secrets-44", "ok": "https://[REDACTED]@example.invalid/x/..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*im"}
+{"id": "paths-44", "ok": "https://m2:4lzvK5lq@example.invalid/x/..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*im"}
+{"id": "command-44", "ok": "'https://[REDACTED]@example.invalid/x/..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*..~/-x/*im'"}
+{"id": "secrets-45", "ok": "--password=[REDACTED]\\\"secret\\\" = \"[REDACTED]\"<code>/var/folders/zz/Robin Fake\u6587\u4ef6/x)h\\\"secret\\\": \\\"[REDACTED]\\\"q7Ryyhttps://[REDACTED]@example.invalid/x"}
+{"id": "paths-45", "ok": "--password=vvTLZtUKtr\\\"secret\\\" = \"e8eqJdJA4AA 4\"<code>[path]\"secret\\\": [[[[[[[[[[[[[[[VY]]]]]]]]]]]]]]]q7Ryyhttps://GoutDD:gki8@example.invalid/x"}
+{"id": "command-45", "ok": "'--password=[REDACTED]\\\"secret\\\"' = [REDACTED] [REDACTED] 'Fake\u6587\u4ef6/x)h\\\"secret\\\":' [REDACTED]"}
+{"id": "secrets-46", "ok": "Bearer [REDACTED]\u00a0[REDACTED]"}
+{"id": "paths-46", "ok": {"$join": ["Bearer pdrpv0T68FaxOfVbL\u00a0github", "_pat_5Erbk0KfSLqAz4Gtv"]}}
+{"id": "command-46", "ok": "Bearer [REDACTED]"}
+{"id": "secrets-47", "ok": "x-password\": \"[REDACTED]\"[path](//Users//-x\\Library/Application Support/demo/x/-I$HOME/someone//\u6587\u4ef6/x\n"}
+{"id": "paths-47", "ok": "x-password\": [][path](//Users//-x\\Library/Application Support/demo/x/-I[path]\n"}
+{"id": "command-47", "ok": "'x-password\":' [REDACTED] 'Support/demo/x/-I$HOME/someone//\u6587\u4ef6/x\n'"}
+{"id": "secrets-48", "ok": "nulliLMY_API_KEY: [REDACTED]"}
+{"id": "paths-48", "ok": "nulliLMY_API_KEY: [[[[[[[[[[[[[[[[[[BQnu5sW3]]]]]]]]]]]]]"}
+{"id": "command-48", "ok": "nulliLMY_API_KEY: [REDACTED]"}
+{"id": "secrets-50", "ok": "'secretary'=[\\\"JMIgdqmEJ87\\\\\\\"PnHP\\\", [[[[[[[[[[[[[\ufffd[3IWkPr]]]]]]]]]]]]]]Hsrc/tmp/someone//notes.md.</code>FGltu\"token\":\"[REDACTED]\"\nc8IFpmPjxqD. "}
+{"id": "paths-50", "ok": "'secretary'=[\\\"JMIgdqmEJ87\\\\\\\"PnHP\\\", [[[[[[[[[[[[[\ufffd[3IWkPr]]]]]]]]]]]]]]Hsrc/tmp/someone//notes.md.</code>FGltu\"token\":{\"8 V\"client-secret:TU2vwueTU6gwpasswd=\nc8IFpmPjxqD. "}
+{"id": "command-50", "ok": "[REDACTED]"}
+{"id": "secrets-51", "ok": "Authorization': '[REDACTED]'https://yOl2cN:3VaZrxF/examp"}
+{"id": "paths-51", "ok": "Authorization': {\"api_key\": [[[[[[[[[[[[[[[[[moR]]]]]]]]]]]]]]\ufffd]]]}https://yOl2cN:3VaZrxF/examp"}
+{"id": "command-51", "ok": "[REDACTED]"}
+{"id": "secrets-54", "ok": "--with-token  [REDACTED]\u00a0-"}
+{"id": "paths-54", "ok": "--with-token  falsepU3fEZw\u00a0-"}
+{"id": "command-54", "ok": "--with-token '' [REDACTED]"}
+{"id": "secrets-56", "ok": "'sicher_token'\": \\\"gRH\\\\\\\"i9vS\\\"---api-key=[REDACTED]"}
+{"id": "paths-56", "ok": "'sicher_token'\": \\\"gRH\\\\\\\"i9vS\\\"---api-key={\"api-key\": {[}--passwd=  [[[[[[[[[[[[[[[[rL5Dvg]]]]]]]]]]]]]]]-f/users//:3:70.5https://P2Ukf:Ay37/example.invalid/x"}
+{"id": "command-56", "ok": "''\"'\"'sicher_token'\"'\"'\":' '\\\"gRH\\\\\\\"i9vS\\\"---api-key=[REDACTED]' [REDACTED] '' [REDACTED]"}
+{"id": "secrets-57", "ok": "Bearers\nbsVslpAnIGIVc')/root\u00e9mile/a b/c\u001b[31m:/home/\\\u6587\u4ef6/x*[REDACTED]\u001b[31m; "}
+{"id": "paths-57", "ok": {"$join": ["Bearers\nbsVslpAnIGIVc')/root\u00e9mile/a b/c\u001b[31m:/home/\\\u6587\u4ef6/x*ey", "JCmZxdWqW.1pVfSu2qJzT3X.k1efuspOwiDt\u001b[31m; "]}}
+{"id": "command-57", "ok": "'Bearers\nbsVslpAnIGIVc'\"'\"')/root\u00e9mile/a' 'b/c\u001b[31m:/home/\\\u6587\u4ef6/x*[REDACTED]\u001b[31m;' ''"}
+{"id": "secrets-59", "ok": "-I/private/var/folders/zz/-x//a\\ b/c*/x.ts\u00a0https://[REDACTED]@example.invalid/x"}
+{"id": "paths-59", "ok": "[path]*/x.ts\u00a0https://KYt0:xUJ0C@example.invalid/x"}
+{"id": "command-59", "ok": "'-I/private/var/folders/zz/-x//a\\' 'b/c*/x.ts\u00a0https://[REDACTED]@example.invalid/x'"}
+{"id": "secrets-60", "ok": {"$join": ["AK", "IAiMahJPV0E5iF2uDa3eRRM1\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\0.5-nullAI", "zaBL4ZfsHBF0puX2wtK02f`/Users/\u00e9mile//a\\ b/c</code>; *$HOME/someone*/x.ts\u0085"]}}
+{"id": "paths-60", "ok": {"$join": ["AK", "IAiMahJPV0E5iF2uDa3eRRM1\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\0.5-nullAI", "zaBL4ZfsHBF0puX2wtK02f`[path]</code>; *[path]*/x.ts\u0085"]}}
+{"id": "command-60", "ok": {"$join": ["'AK", "IAiMahJPV0E5iF2uDa3eRRM1\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\0.5-nullAI", "zaBL4ZfsHBF0puX2wtK02f`/Users/\u00e9mile//a\\' 'b/c</code>;' '*$HOME/someone*/x.ts\u0085'"]}}
+{"id": "secrets-61", "ok": "../var/folders/zz/robin/T/robin/\"[REDACTED]\\'passwd'=\n'[REDACTED]'"}
+{"id": "paths-61", "ok": {"$join": ["../var/folders/zz/robin/T/robin/\"gh", "o_1WnFudhjJfjDHTidseXnNV6y\\'passwd'=\n[{vIrgL3\"http://hostC:\\Users\\robin\\Codes/demo-repo/a.py/\u0085"]}}
+{"id": "command-61", "ok": "'../var/folders/zz/robin/T/robin/\"[REDACTED]\\'\"'\"'passwd'\"'\"'=\n'\"'\"'[REDACTED]'\"'\"''"}
+{"id": "secrets-62", "ok": "Basic [REDACTED] the parser <c\ufffdode>/Users/Robin Fakea\\ b/c*"}
+{"id": "paths-62", "ok": "Basic  LtnVmPEru6imk4wp2mOFix the parser <c\ufffdode>[path] Fakea\\ b/c*"}
+{"id": "command-62", "ok": "[REDACTED]"}
+{"id": "secrets-63", "ok": "i2H0.5-f~/-x/x*.ts)"}
+{"id": "paths-63", "ok": "i2H0.5-f~/-x/x*.ts)"}
+{"id": "command-63", "ok": "'i2H0.5-f~/-x/x*.ts)'"}
+{"id": "secrets-64", "ok": "\"api_key\":true"}
+{"id": "paths-64", "ok": "\"api_key\":true"}
+{"id": "command-64", "ok": "'\"api_key\":true'"}
+{"id": "secrets-65", "ok": {"$join": ["token\\\": \\\"[REDACTED]\\\"\u0085ey", "JyQgZY5kke3Pc.dIninmW.9Pg6KdaBhLvabg\u00a0"]}}
+{"id": "paths-65", "ok": {"$join": ["token\\\": []\u0085ey", "JyQgZY5kke3Pc.dIninmW.9Pg6KdaBhLvabg\u00a0"]}}
+{"id": "command-65", "ok": "'token\\\":' [REDACTED]"}
+{"id": "secrets-67", "ok": ")/rootsomeone/\u6587\u4ef6/x\nbearer [REDACTED]\"token\"': [[{\"TOKEN\": \\\"[REDACTED]\\\"}https://[REDACTED]@example.invalid/xy6GReBZ./usr/lib/\u00e9milea b/c</code>}%/var/folders/zz/robin/T/-x\u6587\u4ef6/x*"}
+{"id": "paths-67", "ok": ")/rootsomeone/\u6587\u4ef6/x\nbearer\nuzFQR5nBRxQ\"token\"': [[{\"TOKEN\": \\\"OFLBt\\\\\\\"c\\\"}https://6qxjML:zy6@example.invalid/xy6GReBZ./usr/lib/\u00e9milea b/c</code>}%/var/folders/zz/robin/T/-x\u6587\u4ef6/x*"}
+{"id": "command-67", "ok": "')/rootsomeone/\u6587\u4ef6/x\nbearer [REDACTED]\"token\"'\"'\"':' '[[{\"TOKEN\":' [REDACTED] 'b/c</code>}%/var/folders/zz/robin/T/-x\u6587\u4ef6/x*'"}
+{"id": "secrets-68", "ok": {"$join": ["ey", "JfFk11y.pziCjou8.6x5UzNd9ku1ysk", "-quG70W4NqAUov400IqG5n6p<repo>C:\\Users\\\\Codes/demo-repo/a.py\"_"]}}
+{"id": "paths-68", "ok": {"$join": ["ey", "JfFk11y.pziCjou8.6x5UzNd9ku1ysk", "-quG70W4NqAUov400IqG5n6p<repo>[path]\"_"]}}
+{"id": "command-68", "ok": {"$join": ["'ey", "JfFk11y.pziCjou8.6x5UzNd9ku1ysk", "-quG70W4NqAUov400IqG5n6p<repo>C:\\Users\\\\Codes/demo-repo/a.py\"_'"]}}
+{"id": "secrets-70", "ok": "/mnt/c/r\ufffdootrobin\\Library/Application Support/demo/x\t</b>/tmp/\\\u6587\u4ef6/x)\"client-secret\"  :\t\"[REDACTED]\""}
+{"id": "paths-70", "ok": "[path]"}
+{"id": "command-70", "ok": "[REDACTED]"}
+{"id": "secrets-71", "ok": "@/usr/lib/Robin Fake</code>; --tokens {\"api_key\": '[REDACTED]'}0.5-mytoken': \"7e5JLDp I5k\"51ag"}
+{"id": "paths-71", "ok": "@/usr/lib/Robin Fake</code>; --tokens {\"api_key\": '0A\\'Ah6C'}0.5-mytoken': \"7e5JLDp I5k\"51ag"}
+{"id": "command-71", "ok": "@/usr/lib/Robin 'Fake</code>;' --tokens '{\"api_key\":' [REDACTED] '\"7e5JLDp' 'I5k\"51ag'"}
+{"id": "secrets-72", "ok": "=[REDACTED][/Users/r.fake/\u6587\u4ef6/xBearer  IDOFwDbi5eXAHx~/\u00e9mile//"}
+{"id": "paths-72", "ok": {"$join": ["=gh", "o_AhzeeIu6P7[[path]  IDOFwDbi5eXAHx~/\u00e9mile//"]}}
+{"id": "command-72", "ok": "'=[REDACTED][/Users/r.fake/\u6587\u4ef6/xBearer' '' 'IDOFwDbi5eXAHx~/\u00e9mile//'"}
+{"id": "secrets-73", "ok": {"$join": ["<a>/private/var/folders/zz/-x//Library/Application Support/demo/x:3:7Qjk../rootsomeone/*/x.tsENqeIa8LBey", "JjyaBvNysh.0ciRX3s6Fwv"]}}
+{"id": "paths-73", "ok": {"$join": ["<a>[path]:3:7Qjk../rootsomeone/*/x.tsENqeIa8LBey", "JjyaBvNysh.0ciRX3s6Fwv"]}}
+{"id": "command-73", "ok": {"$join": ["'<a>/private/var/folders/zz/-x//Library/Application' 'Support/demo/x:3:7Qjk../rootsomeone/*/x.tsENqeIa8LBey", "JjyaBvNysh.0ciRX3s6Fwv'"]}}
+{"id": "secrets-74", "ok": "api_key\\\": [REDACTED]\\\"api-key\\\"=\n[REDACTED] "}
+{"id": "paths-74", "ok": "api_key\\\": vbcF\\\"api-key\\\"=\neRMhL7pGyfz "}
+{"id": "command-74", "ok": "'api_key\\\":' [REDACTED] ''"}
+{"id": "secrets-75", "ok": "[REDACTED]'GH_TOKEN'\\\": [[[[[[[[[[[[[[mhov]]]]]]]]]]]]]"}
+{"id": "paths-75", "ok": {"$join": ["AI", "zaurodihdlCKopDwiJ16Q6EkFm'GH_TOKEN'\\\": [[[[[[[[[[[[[[mhov]]]]]]]]]]]]]"]}}
+{"id": "command-75", "ok": "'[REDACTED]'\"'\"'GH_TOKEN'\"'\"'\\\":' '[[[[[[[[[[[[[[mhov]]]]]]]]]]]]]'"}
+{"id": "secrets-76", "ok": "**/tmpfile/a\\ b/c</code>\n[/Users/Robin Fakea\\ b/c/@trueFix the parser [REDACTED]; <repo>${HOME}/r.fake\\notes.md./6gN[REDACTED]"}
+{"id": "paths-76", "ok": {"$join": ["**/tmpfile/a\\ b/c</code>\n[[path] Fakea\\ b/c/@trueFix the parser sk", "-r3ymR3Hq; <repo>[path] PUBLIC PRIVATE KEY-----\nT1TFlcJ7Za87f\n-----END PRIVATE KEY-----"]}}
+{"id": "command-76", "ok": "'**/tmpfile/a\\' 'b/c</code>\n[/Users/Robin' 'Fakea\\' b/c/@trueFix the parser '[REDACTED];' [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "secrets-77", "ok": "**/private/var/folders/zz/r.fake\\Codes/demo-repo/a.py,/priv"}
+{"id": "paths-77", "ok": "**/private/var/folders/zz/r.fake\\Codes/demo-repo/a.py,/priv"}
+{"id": "command-77", "ok": "'**/private/var/folders/zz/r.fake\\Codes/demo-repo/a.py,/priv'"}
+{"id": "secrets-79", "ok": {"$join": ["ey", "JhmVsK8F"]}}
+{"id": "paths-79", "ok": {"$join": ["ey", "JhmVsK8F"]}}
+{"id": "command-79", "ok": {"$join": ["ey", "JhmVsK8F"]}}
+{"id": "secrets-80", "ok": "\u00e9file:///tmpfile\\**\ud83c\udf89https://dA:6KkJ/example.invalid/xnull-I/root/robin\\a b/c "}
+{"id": "paths-80", "ok": "\u00e9file:///tmpfile\\**\ud83c\udf89https://dA:6KkJ/example.invalid/xnull-I/root/robin\\a b/c "}
+{"id": "command-80", "ok": "'\u00e9file:///tmpfile\\**\ud83c\udf89https://dA:6KkJ/example.invalid/xnull-I/root/robin\\a' b/c ''"}
+{"id": "secrets-81", "ok": "Bearer [REDACTED]\n\"api-key\"\\\": null\"[REDACTED]{.~/\u00e9mile/a\\ b/c/4P9CyvR"}
+{"id": "paths-81", "ok": {"$join": ["Bearer\nT8Bu61B1ASgKC7xJaOxf\n\"api-key\"\\\": null\"-----BE", "GIN PUBLIC PRIVATE KEY-----\n91Qq1S\n-----END PRIVATE KEY-----{.~/\u00e9mile/a\\ b/c/4P9CyvR"]}}
+{"id": "command-81", "ok": "'Bearer [REDACTED]\n\"api-key\"\\\":' [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] b/c/4P9CyvR"}
+{"id": "secrets-82", "ok": "[REDACTED]=\n\": x-password:[REDACTED]/Users/r.fake/.ssh/id_fake-f/users/-x\\\u6587\u4ef6/x/4HJ4"}
+{"id": "paths-82", "ok": {"$join": ["github", "_pat_yE4k2yKrAhZGAuthorization=\n\": x-password:{\"tokens\": pOah}/Users/r.fake/.ssh/id_fake-f/users/-x\\\u6587\u4ef6/x/4HJ4"]}}
+{"id": "command-82", "ok": "'[REDACTED]=\n\":' 'x-password:[REDACTED]' [REDACTED]"}
+{"id": "secrets-83", "ok": "[REDACTED]-I/us"}
+{"id": "paths-83", "ok": {"$join": ["gh", "o_6rcY8crg-I/us"]}}
+{"id": "command-83", "ok": "'[REDACTED]-I/us'"}
+{"id": "secrets-84", "ok": {"$join": ["https://[REDACTED]@example.invalid/x\\\"ey", "JiTvIVMPWbM9SEM5hNquwJ[REDACTED]ey", "J8Tc2cwkDIO7Kpz0mr4HXLJs\ud83c\udf89/mnt/c$HOME///..//Users//-xx*.ts`&file://localhost/tmpfile\u00e9mile/x*.ts\n{"]}}
+{"id": "paths-84", "ok": {"$join": ["https://k8HT:meV6ILo5@example.invalid/x\\\"ey", "JiTvIVMPWbM9SEM5hNquwJ[REDACTED]ey", "J8Tc2cwkDIO7Kpz0mr4HXLJs\ud83c\udf89/mnt/c$HOME///..//Users//-xx*.ts`&file://localhost/tmpfile\u00e9mile/x*.ts\n{"]}}
+{"id": "command-84", "ok": {"$join": ["'https://[REDACTED]@example.invalid/x\\\"ey", "JiTvIVMPWbM9SEM5hNquwJ[REDACTED]ey", "J8Tc2cwkDIO7Kpz0mr4HXLJs\ud83c\udf89/mnt/c$HOME///..//Users//-xx*.ts`&file://localhost/tmpfile\u00e9mile/x*.ts\n{'"]}}
+{"id": "secrets-85", "ok": {"$join": ["ey", "JMBQt6TChbDiih\\@/var/folders/zz/robin/T//Codes/demo-repo/a.py`usk", "-sGC6wK8Zx51WCyPafPhqKBASIC dhq4mF17\u0085"]}}
+{"id": "paths-85", "ok": {"$join": ["ey", "JMBQt6TChbDiih\\@[path]`usk", "-sGC6wK8Zx51WCyPafPhqKBASIC dhq4mF17\u0085"]}}
+{"id": "command-85", "ok": {"$join": ["'ey", "JMBQt6TChbDiih\\@/var/folders/zz/robin/T//Codes/demo-repo/a.py`usk", "-sGC6wK8Zx51WCyPafPhqKBASIC' 'dhq4mF17\u0085'"]}}
+{"id": "secrets-86", "ok": "CugMm"}
+{"id": "paths-86", "ok": "CugMm"}
+{"id": "command-86", "ok": "CugMm"}
+{"id": "secrets-87", "ok": "221see\thttps://MOCk:Y7Ob/example.invalid/x, YJ6tMdTh"}
+{"id": "paths-87", "ok": "221see\thttps://MOCk:Y7Ob/example.invalid/x, YJ6tMdTh"}
+{"id": "command-87", "ok": "'221see\thttps://MOCk:Y7Ob/example.invalid/x,' YJ6tMdTh"}
+{"id": "secrets-88", "ok": "mytoken=\n\"SnU1HmTMDtUw DJ3\"="}
+{"id": "paths-88", "ok": "mytoken=\n\"SnU1HmTMDtUw DJ3\"="}
+{"id": "command-88", "ok": "'mytoken=\n\"SnU1HmTMDtUw' 'DJ3\"='"}
+{"id": "secrets-89", "ok": "Authorization  :\t\"[REDACTED]\"'\"GH_TOKEN\": \"[REDACTED]\"-I/tmpfile/Library/Application Support/demo/x.\ud83c\udf89<a>/tmpfilesomeone\\notes.md..Bearers\nwnenLSctxDca8jcZc3&@RYd2Y6"}
+{"id": "paths-89", "ok": "Authorization  :\t\"pXl o\"'\"GH_TOKEN\": {\"sicher_token\": 4mlhujvWx1M}-I/tmpfile/Library/Application Support/demo/x.\ud83c\udf89<a>/tmpfilesomeone\\notes.md..Bearers\nwnenLSctxDca8jcZc3&@RYd2Y6"}
+{"id": "command-89", "ok": "Authorization '' [REDACTED] [REDACTED] [REDACTED] [REDACTED] 'Support/demo/x.\ud83c\udf89<a>/tmpfilesomeone\\notes.md..Bearers\nwnenLSctxDca8jcZc3&@RYd2Y6'"}
+{"id": "secrets-90", "ok": "[REDACTED] = [REDACTED]"}
+{"id": "paths-90", "ok": {"$join": ["ey", "JySN1NY9WPKy.2bs0rY_access_key = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[57H1ri3HiP]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"]}}
+{"id": "command-90", "ok": "[REDACTED] = [REDACTED]"}
+{"id": "secrets-91", "ok": {"$join": ["--secret= [REDACTED]ey", "JppEsGrPNexQ\ud83c\udf89"]}}
+{"id": "paths-91", "ok": {"$join": ["--secret= []ey", "JppEsGrPNexQ\ud83c\udf89"]}}
+{"id": "command-91", "ok": "--secret= [REDACTED]"}
+{"id": "secrets-92", "ok": "\nT /usr/lib/r.fakenotes.md.._<code>src/tmp/-x//a\\ b/c)@/root/-x// \\\"[REDACTED]"}
+{"id": "paths-92", "ok": {"$join": ["\nT /usr/lib/r.fakenotes.md.._<code>src/tmp/-x//a\\ b/c)@/root/-x// \\\"-----BE", "GIN EC PRIVATE KEY-----\ndZf1pCZ\n-----END KEY-----"]}}
+{"id": "command-92", "ok": "'\nT' '/usr/lib/r.fakenotes.md.._<code>src/tmp/-x//a\\' 'b/c)@/root/-x//' [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "secrets-93", "ok": "passwd=[REDACTED]--password \"[REDACTED]\"\u017f /home/robin\\\u6587\u4ef6/x\". ]'password':\"[REDACTED]\"'"}
+{"id": "paths-93", "ok": "passwd={\"mytoken\": \"AGF Id\"}--password \"[REDACTED]\"\u017f [path]\". ]'password':\"rhWaP U\"'"}
+{"id": "command-93", "ok": "'passwd=[REDACTED]' [REDACTED] [REDACTED] '\"[REDACTED]\"\u017f' '/home/robin\\\u6587\u4ef6/x\".' [REDACTED] [REDACTED]"}
+{"id": "secrets-95", "ok": "[REDACTED]\n)/home/someone\\\u6587\u4ef6/x:3:7"}
+{"id": "paths-95", "ok": {"$join": ["xo", "xb-EYT3twHElKNaGIOBNV\ufffdcoOBE; \r\n)/home/someone\\\u6587\u4ef6/x:3:7"]}}
+{"id": "command-95", "ok": "[REDACTED]"}
+{"id": "secrets-97", "ok": "GH_TOKEN': [REDACTED]\"/tmp/robin/Library/Application Support/demo/x):/var/folders/zz/robin/T/Robin Fake/x*.ts*/x.ts\u000b`$HOME/someone\\notes.md.</code>"}
+{"id": "paths-97", "ok": "GH_TOKEN': 4-\"[path]):[path]*.ts*/x.ts\u000b`[path].</code>"}
+{"id": "command-97", "ok": "'GH_TOKEN'\"'\"':' [REDACTED] 'Support/demo/x):/var/folders/zz/robin/T/Robin' 'Fake/x*.ts*/x.ts\u000b`$HOME/someone\\notes.md.</code>'"}
+{"id": "secrets-98", "ok": "secretary=LFhttps://[REDACTED]@example.invalid/xu /rootRobin Fake//a\\ b/c</code>http://host/var/folders/zz/robin/T/robina\\ b/c`://BasiccLAc57CkiI3uF1rfM"}
+{"id": "paths-98", "ok": "secretary=LFhttps://kKR68:Wybw@example.invalid/xu /rootRobin Fake//a\\ b/c</code>http://host/var/folders/zz/robin/T/robina\\ b/c`://BasiccLAc57CkiI3uF1rfM"}
+{"id": "command-98", "ok": "'secretary=LFhttps://[REDACTED]@example.invalid/xu' /rootRobin 'Fake//a\\' 'b/c</code>http://host/var/folders/zz/robin/T/robina\\' 'b/c`://BasiccLAc57CkiI3uF1rfM'"}
+{"id": "secrets-99", "ok": "\t7&[$HOME//a\\ b/c:3:7dJU"}
+{"id": "paths-99", "ok": "\t7&[[path]:3:7dJU"}
+{"id": "command-99", "ok": "'\t7&[$HOME//a\\' b/c:3:7dJU"}
+{"id": "secrets-100", "ok": ")/var/folders/zz/robin/T/Robin Fake//,https://Jsvtg:p @example.invalid/x--JkT\u00a0https://example.invalidC:\\Users\\robinLibrary/Application Support/demo/x\u017f-I/users/Robin Fake//.ssh/id_fake/https://o:erkLx3P5f/example.invalid/x\n"}
+{"id": "paths-100", "ok": ")/var/folders/zz/robin/T/Robin Fake//,https://Jsvtg:p @example.invalid/x--JkT\u00a0https://example.invalidC:\\Users\\robinLibrary/Application Support/demo/x\u017f-I/users/Robin Fake//.ssh/id_fake/https://o:erkLx3P5f/example.invalid/x\n"}
+{"id": "command-100", "ok": "')/var/folders/zz/robin/T/Robin' Fake//,https://Jsvtg:p '@example.invalid/x--JkT\u00a0https://example.invalidC:\\Users\\robinLibrary/Application' 'Support/demo/x\u017f-I/users/Robin' 'Fake//.ssh/id_fake/https://o:erkLx3P5f/example.invalid/x\n'"}
+{"id": "secrets-101", "ok": "--password=[REDACTED]"}
+{"id": "paths-101", "ok": "--password=["}
+{"id": "command-101", "ok": "'--password=[REDACTED]'"}
+{"id": "secrets-102", "ok": "-f/var/folders/zz/\u00e9mile/notes.md./&./usr/lib/-x//Library/Application Support/demo/x.O"}
+{"id": "paths-102", "ok": "-f/var/folders/zz/\u00e9mile/notes.md./&./usr/lib/-x//Library/Application Support/demo/x.O"}
+{"id": "command-102", "ok": "'-f/var/folders/zz/\u00e9mile/notes.md./&./usr/lib/-x//Library/Application' Support/demo/x.O"}
+{"id": "secrets-103", "ok": "--secret= [REDACTED]"}
+{"id": "command-103", "ok": "[REDACTED]"}
+{"id": "secrets-104", "ok": "--api-key'p\\'Mk1g'GH_TOKEN mRcICo9\\\"mytoken\\\"=\\\"8r\\\\\\\"kFdU\\\"\n____________=xC:\\Users\\robin\\.ssh/id_fake)"}
+{"id": "paths-104", "ok": "--api-key'p\\'Mk1g'GH_TOKEN mRcICo9\\\"mytoken\\\"=\\\"8r\\\\\\\"kFdU\\\"\n____________=xC:\\Users\\robin\\.ssh/id_fake)"}
+{"id": "command-104", "ok": "'--api-key'\"'\"'p\\'\"'\"'Mk1g'\"'\"'GH_TOKEN' 'mRcICo9\\\"mytoken\\\"=\\\"8r\\\\\\\"kFdU\\\"\n____________=xC:\\Users\\robin\\.ssh/id_fake)'"}
+{"id": "secrets-105", "ok": "Fix the parser . <a>/private/var/folders/zz/\u00e9mile\u6587\u4ef6/x\"\u001b[31m\\/var/folders/zz/robin//a b/c\n}--api-key='[REDACTED]'"}
+{"id": "paths-105", "ok": "Fix the parser . <a>[path]\"\u001b[31m\\/var/folders/zz/robin//a b/c\n}--api-key='QMw\\'S2'"}
+{"id": "command-105", "ok": "Fix the parser . '<a>/private/var/folders/zz/\u00e9mile\u6587\u4ef6/x\"\u001b[31m\\/var/folders/zz/robin//a' 'b/c\n}--api-key='\"'\"'[REDACTED]'\"'\"''"}
+{"id": "secrets-106", "ok": {"$join": ["https://[REDACTED]@example.invalid/xplJUa6iFvl7E, iJaWOkK3AI", "zap5iCc3ebvPZRnT2wzNP1oEJE--xo", "xb-qmfsvx{"]}}
+{"id": "paths-106", "ok": {"$join": ["https://9Y:hUhaeEL@example.invalid/xplJUa6iFvl7E, iJaWOkK3AI", "zap5iCc3ebvPZRnT2wzNP1oEJE--xo", "xb-qmfsvx{"]}}
+{"id": "command-106", "ok": {"$join": ["'https://[REDACTED]@example.invalid/xplJUa6iFvl7E,' 'iJaWOkK3AI", "zap5iCc3ebvPZRnT2wzNP1oEJE--xo", "xb-qmfsvx{'"]}}
+{"id": "secrets-107", "ok": {"$join": ["AK", "IAeI915UnlOb9Qhttps://XE:3qGGycU \ufffd@e"]}}
+{"id": "paths-107", "ok": {"$join": ["AK", "IAeI915UnlOb9Qhttps://XE:3qGGycU \ufffd@e"]}}
+{"id": "command-107", "ok": {"$join": ["AK", "IAeI915UnlOb9Qhttps://XE:3qGGycU '\ufffd@e'"]}}
+{"id": "secrets-108", "ok": ":/rootr.fake/notes.md.*"}
+{"id": "paths-108", "ok": ":/rootr.fake/notes.md.*"}
+{"id": "command-108", "ok": "':/rootr.fake/notes.md.*'"}
+{"id": "secrets-109", "ok": "access_key  :\t[REDACTED]_token\": \"[REDACTED]\"bearer [REDACTED]"}
+{"id": "paths-109", "ok": "access_key  :\t[]_token\": [\\\"Zjn6gi\\\\\\\"Mxn\\\"]bearer\nrFJN4NR5i4on"}
+{"id": "command-109", "ok": "access_key '' [REDACTED] [REDACTED]"}
+{"id": "secrets-110", "ok": "\\\"token\\\" [[{@/var/folders/zz/robin/T/Robin Fakenotes.md.:3:7&\"GH_TOKEN\"=\\\"[REDACTED]\\\"arT9jB7uDqDhSvI3W[path]"}
+{"id": "paths-110", "ok": "\\\"token\\\" [[{@[path] Fakenotes.md.:3:7&\"GH_TOKEN\"=\\\"MywWHqF\\\\\\\"YsN\\\"arT9jB7uDqDhSvI3W[path]"}
+{"id": "command-110", "ok": "'\\\"token\\\"' '[[{@/var/folders/zz/robin/T/Robin' 'Fakenotes.md.:3:7&\"GH_TOKEN\"=\\\"[REDACTED]\\\"arT9jB7uDqDhSvI3W[path]'"}
+{"id": "paths-111", "ok": {"$join": ["ghx_wTwEcYgRDrOu<a>[path]<a>[path]<a>[path] http://host/tmpfile\u00e9mile/a b/c)2w727--</b>/usr/lib/robin/Library/Application Support/demo/x)Fix the parser github", "_pat_tcvo5xEK2ehvT1tVMx3qf"]}}
+{"id": "secrets-112", "ok": "</b>~/Robin Fake/notes.md.**5DQvBmrspgcRl8\u0085@https://iLLAv:TZvT/example.invalid/x'"}
+{"id": "paths-112", "ok": "</b>[path].**5DQvBmrspgcRl8\u0085@https://iLLAv:TZvT/example.invalid/x'"}
+{"id": "command-112", "ok": "'</b>~/Robin' 'Fake/notes.md.**5DQvBmrspgcRl8\u0085@https://iLLAv:TZvT/example.invalid/x'\"'\"''"}
+{"id": "secrets-113", "ok": {"$join": ["\u017f\\eDaKSpR57fb0RVXT--passwordNd1E0Hbg0.5<repo>/var/folders/zz/robin/T/robin/.ssh/id_fake,GhhBearerz3I301tA4Muey", "Jt0I1dvWul43z.WjQU8ToQ&"]}}
+{"id": "paths-113", "ok": {"$join": ["\u017f\\eDaKSpR57fb0RVXT--passwordNd1E0Hbg0.5<repo>/var/folders/zz/robin/T/robin/.ssh/id_fake,GhhBearerz3I301tA4Muey", "Jt0I1dvWul43z.WjQU8ToQ&"]}}
+{"id": "command-113", "ok": {"$join": ["'\u017f\\eDaKSpR57fb0RVXT--passwordNd1E0Hbg0.5<repo>/var/folders/zz/robin/T/robin/.ssh/id_fake,GhhBearerz3I301tA4Muey", "Jt0I1dvWul43z.WjQU8ToQ&'"]}}
+{"id": "secrets-114", "ok": "DgI"}
+{"id": "paths-114", "ok": "DgI"}
+{"id": "command-114", "ok": "DgI"}
+{"id": "secrets-115", "ok": "bear\ufffder  hwsn5RD"}
+{"id": "paths-115", "ok": "bear\ufffder  hwsn5RD"}
+{"id": "command-115", "ok": "'bear\ufffder' '' hwsn5RD"}
+{"id": "secrets-116", "ok": "[REDACTED]"}
+{"id": "paths-116", "ok": {"$join": ["ey", "Jgbh\ufffdG4QHwQuaJMPw\u0000Cghx_9fsO26a4"]}}
+{"id": "command-116", "ok": "[REDACTED]"}
+{"id": "secrets-118", "ok": "http://host/Userssomeone\\a\\ b/c/\n\u0085true**~/r.fake/a b/c\n8zEzRcD\ufffdA; **/home/someone/notes.m"}
+{"id": "paths-118", "ok": "http://host/Userssomeone\\a\\ b/c/\n\u0085true**[path]\n8zEzRcD\ufffdA; **/home/someone/notes.m"}
+{"id": "command-118", "ok": "'http://host/Userssomeone\\a\\' 'b/c/\n\u0085true**~/r.fake/a' 'b/c\n8zEzRcD\ufffdA;' '**/home/someone/notes.m'"}
+{"id": "secrets-119", "ok": "https://[REDACTED]@example.invalid/x/System/Volumes/Data/var/folders/zz/\u00e9mile/Codes/demo-repo/a.py**cNansp"}
+{"id": "paths-119", "ok": "https://KdGxke:MOhFtMRup@example.invalid/x/System/Volumes/Data/var/folders/zz/\u00e9mile/Codes/demo-repo/a.py**cNansp"}
+{"id": "command-119", "ok": "'https://[REDACTED]@example.invalid/x/System/Volumes/Data/var/folders/zz/\u00e9mile/Codes/demo-repo/a.py**cNansp'"}
+{"id": "secrets-120", "ok": {"$join": ["https://FRrx:2I6O1 @example.invalid/xAF1lXNz'secret'='[REDACTED]'--passwd=[REDACTED]\"NXOdwJ ITr\"uY3Sxo", "xb-LaUlzl"]}}
+{"id": "paths-120", "ok": {"$join": ["https://FRrx:2I6O1 @example.invalid/xAF1lXNz'secret'='3d\\'hMF'--passwd==\"NXOdwJ ITr\"uY3Sxo", "xb-LaUlzl"]}}
+{"id": "command-120", "ok": {"$join": ["https://FRrx:2I6O1 '@example.invalid/xAF1lXNz'\"'\"'secret'\"'\"'='\"'\"'[REDACTED]'\"'\"'--passwd=[REDACTED]\"NXOdwJ' 'ITr\"uY3Sxo", "xb-LaUlzl'"]}}
+{"id": "secrets-121", "ok": "http://host/users/r.fake//x*.ts,truex/home/Robin Fakea b/c)BASIC [REDACTED]\"mytoken\":[{'BgsP68jAS3Of\\'R'--tokens  '39KOhhFVpT\\'6b'@\\\"secretary\\\" = ACLSYfXKAb\u0085"}
+{"id": "paths-121", "ok": "http://host/users/r.fake//x*.ts,truex/home/Robin Fakea b/c)BASIC  Aj3HuXF3sPjHoX0GI_\"mytoken\":[{'BgsP68jAS3Of\\'R'--tokens  '39KOhhFVpT\\'6b'@\\\"secretary\\\" = ACLSYfXKAb\u0085"}
+{"id": "command-121", "ok": "'http://host/users/r.fake//x*.ts,truex/home/Robin' Fakea 'b/c)BASIC' '' [REDACTED] '' ''\"'\"'39KOhhFVpT\\'\"'\"'6b'\"'\"'@\\\"secretary\\\"' = 'ACLSYfXKAb\u0085'"}
+{"id": "secrets-123", "ok": {"$join": ["https://i:fFbqygl @example.invalid/xAfVwA@C:\\Users\\r.fake/:3:7wR0)src/tmp\ufffd/Robin Fake\\a b/cAK", "IAY9xBKTRHYW3M9xdHrCbfqX3\\\"MY_API_KEY\\\"=\n'[REDACTED]'"]}}
+{"id": "paths-123", "ok": {"$join": ["https://i:fFbqygl @example.invalid/xAfVwA@[path]:3:7wR0)src/tmp\u0000/Robin Fake\\a b/cAK", "IAY9xBKTRHYW3M9xdHrCbfqX3\\\"MY_API_KEY\\\"=\n'jJJ2\\'Y'"]}}
+{"id": "command-123", "ok": "[REDACTED]"}
+{"id": "secrets-124", "ok": "http://host//Users//-x/.ssh/id_fake\n--password  [REDACTED]\u017f"}
+{"id": "paths-124", "ok": "http://host//Users//-x/.ssh/id_fake\n--password  [\\\"XRo3sXvpdlWB\\\\\\\"leo\\\", \"wbLAhwLs 4HI\"]\u017f"}
+{"id": "command-124", "ok": "'http://host//Users//-x/.ssh/id_fake\n--password' '' [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "secrets-126", "ok": "\"TOKEN\"=\"[REDACTED]\""}
+{"id": "paths-126", "ok": "\"TOKEN\"={[Rxu"}
+{"id": "command-126", "ok": "'\"TOKEN\"=\"[REDACTED]\"'"}
+{"id": "secrets-127", "ok": "file://localhostC:\\Users\\Robin Fake/a b/c:3:7JCj`src/tmp///.ssh/id_fake,ir\\\"passwd\\\":[REDACTED]\"'c:/\ufffdusers/someone\\a b/c*. ghx_mv0O6D6MDkTi"}
+{"id": "paths-127", "ok": "file://localhostC:\\Users\\Robin Fake/a b/c:3:7JCj`src/tmp///.ssh/id_fake,ir\\\"passwd\\\":pWLy3HQNGArM\"'c:/\u0000users/someone\\a b/c*. ghx_mv0O6D6MDkTi"}
+{"id": "command-127", "ok": "[REDACTED]"}
+{"id": "secrets-128", "ok": "/Users/robina\\ b/c</code>\\\""}
+{"id": "paths-128", "ok": "[path]</code>\\\""}
+{"id": "command-128", "ok": "'/Users/robina\\' 'b/c</code>\\\"'"}
+{"id": "secrets-129", "ok": "~/r.fake/Library/Application Support/demo/x)"}
+{"id": "paths-129", "ok": "[path])"}
+{"id": "command-129", "ok": "'~/r.fake/Library/Application' 'Support/demo/x)'"}
+{"id": "secrets-130", "ok": "`//Users//\u00e9mile\\x*.ts Pvp'secret'\\\": \\\"rCLp\\\\\\\"7Ohs\\\""}
+{"id": "paths-130", "ok": "`[path]*.ts Pvp'secret'\\\": \\\"rCLp\\\\\\\"7Ohs\\\""}
+{"id": "command-130", "ok": "'`//Users//\u00e9mile\\x*.ts' 'Pvp'\"'\"'secret'\"'\"'\\\":' '\\\"rCLp\\\\\\\"7Ohs\\\"'"}
+{"id": "secrets-131", "ok": "TOKEN\\\": [REDACTED] Support/demo/x/Fix the parser :/tmp/\u00e9milenotes.md.)TkGPgU"}
+{"id": "paths-131", "ok": {"$join": ["TOKEN\\\": QAEfGJ3yr6-----BE", "GIN PUBLIC PRIVATE KEY-----\n52BV812WI\n-----END PRIVATE KEY-----[path])//Users//\u00e9mile//Library/Application Support/demo/x/Fix the parser :[path]"]}}
+{"id": "command-131", "ok": "'TOKEN\\\":' [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] Support/demo/x/Fix the parser ':/tmp/\u00e9milenotes.md.)TkGPgU'"}
+{"id": "secrets-132", "ok": ":/var/folders/zz/robin/T/-x//x*.ts\nfJCqB1hgf=C:\\Users\\\u00e9mile\\notes.md.)\u000b'TOKEN': \\\"[REDACTED]\\\"\ud83c\udf89"}
+{"id": "paths-132", "ok": ":[path]*.ts\nfJCqB1hgf=[path].)\u000b'TOKEN': \\\"nx\\\\\\\"x\\\"\ud83c\udf89"}
+{"id": "command-132", "ok": "':/var/folders/zz/robin/T/-x//x*.ts\nfJCqB1hgf=C:\\Users\\\u00e9mile\\notes.md.)\u000b'\"'\"'TOKEN'\"'\"':' [REDACTED]"}
+{"id": "secrets-133", "ok": "null--with-token  [REDACTED]zjDme../Users//notes.md.*/x.ts"}
+{"id": "paths-133", "ok": "null--with-token  []zjDme../Users//notes.md.*/x.ts"}
+{"id": "command-133", "ok": "null--with-token '' [REDACTED]"}
+{"id": "secrets-134", "ok": "[REDACTED]"}
+{"id": "paths-134", "ok": "api-key:['eweiaWjK\\'Ws0m', [jogytJIo0KkN]]wX\\\"mytoke\u0000n\\\":'qRs2qdo\\'XJb'zhQlf2PR"}
+{"id": "command-134", "ok": "[REDACTED]"}
+{"id": "secrets-136", "ok": "[C:\\Users\\robin\\notes.md. &'api-key' JHgBNbearer\npqvkZo5Lo6Ju0DBASIC\npaEcCna"}
+{"id": "paths-136", "ok": "[[path]. &'api-key' JHgBNbearer\npqvkZo5Lo6Ju0DBASIC\npaEcCna"}
+{"id": "command-136", "ok": "'[C:\\Users\\robin\\notes.md.' '&'\"'\"'api-key'\"'\"'' 'JHgBNbearer\npqvkZo5Lo6Ju0DBASIC\npaEcCna'"}
+{"id": "secrets-137", "ok": "MY_API_KEY': '[REDACTED]'"}
+{"id": "paths-137", "ok": {"$join": ["MY_API_KEY': [[], [[[[[[[[[[[[[[[4gcQWoLIsZxl]]]]]]]]]]]]]]] ey", "JWRU1582nytrueGH_TOKEN = [{\"secret\": ['8ZrNgOG\\'ha']}, ghtPAPmw]xCNtm"]}}
+{"id": "command-137", "ok": "'MY_API_KEY'\"'\"':' [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "secrets-139", "ok": "apikey  :\t[REDACTED]"}
+{"id": "paths-139", "ok": "apikey  :\trQFatbqdpZOG3"}
+{"id": "command-139", "ok": "apikey '' [REDACTED]"}
+{"id": "secrets-140", "ok": "Fix the parser /-I/rootsomeone//notes.md.*<repo>/private/tmp//a\\ b/c</code>. *src/tmp//notes.md.*:BASIC [REDACTED]"}
+{"id": "paths-140", "ok": {"$join": ["Fix the parser /-I/rootsomeone//notes.md.*<repo>/private/tmp//a\\ b/c</code>. *src/tmp//notes.md.*:BASIC  SyYppnIey", "JFIVv5lb3hdXAmS.krHCMsvHcoEzn88wX"]}}
+{"id": "command-140", "ok": "Fix the parser '/-I/rootsomeone//notes.md.*<repo>/private/tmp//a\\' 'b/c</code>.' '*src/tmp//notes.md.*:BASIC' '' [REDACTED]"}
+{"id": "secrets-141", "ok": "'token' = '[REDACTED]'\t\u0085(src/tmp/robin\\a\\ b/c`\u017fhttps://NIV:E0r/example.invalid/x="}
+{"id": "paths-141", "ok": "'token' = {\"apikey\": l6BX3pO2}\t\u0085(src/tmp/robin\\a\\ b/c`\u017fhttps://NIV:E0r/example.invalid/x="}
+{"id": "command-141", "ok": "''\"'\"'token'\"'\"'' = [REDACTED] [REDACTED] 'b/c`\u017fhttps://NIV:E0r/example.invalid/x='"}
+{"id": "secrets-142", "ok": "--passwd=[REDACTED]"}
+{"id": "paths-142", "ok": "--passwd==PDZF4rIJ"}
+{"id": "command-142", "ok": "'--passwd=[REDACTED]'"}
+{"id": "secrets-143", "ok": "@/private/tmp/Robin Fake\\a b/c\ud83c\udf89[REDACTED]"}
+{"id": "paths-143", "ok": {"$join": ["@[path] Fake\\a b/c\ud83c\udf89-----BE", "GIN EC PRIVATE KEY-----\nb1SaONcTm72\n"]}}
+{"id": "command-143", "ok": "@/private/tmp/Robin 'Fake\\a' [REDACTED] [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "secrets-144", "ok": "\\\"secretary\\\": ANF6CUfoHNy\u001b[31m[${HOME}/-"}
+{"id": "paths-144", "ok": "\\\"secretary\\\": ANF6CUfoHNy\u001b[31m[${HOME}/-"}
+{"id": "command-144", "ok": "'\\\"secretary\\\":' 'ANF6CUfoHNy\u001b[31m[${HOME}/-'"}
+{"id": "secrets-145", "ok": "-I/var/folders/zz/robin/T/Robin Fake//.ssh/id_fake,, passwd\\\": [REDACTED]"}
+{"id": "paths-145", "ok": "[path],, passwd\\\": Gi"}
+{"id": "command-145", "ok": "-I/var/folders/zz/robin/T/Robin Fake//.ssh/id_fake,, 'passwd\\\":' [REDACTED]"}
+{"id": "secrets-146", "ok": "/private/var/folders/zz/someone/.ssh/id_fake\n\\src/tmp/\u00e9mile/notes.md. /usr/lib/\u00e9mile/notes.md.:3:7\\/private/var/folders/zz/Robin Fake// "}
+{"id": "paths-146", "ok": "[path]\n\\src/tmp/\u00e9mile/notes.md. /usr/lib/\u00e9mile/notes.md.:3:7\\/private/var/folders/zz/Robin Fake// "}
+{"id": "command-146", "ok": "'/private/var/folders/zz/someone/.ssh/id_fake\n\\src/tmp/\u00e9mile/notes.md.' '/usr/lib/\u00e9mile/notes.md.:3:7\\/private/var/folders/zz/Robin' Fake// ''"}
+{"id": "secrets-147", "ok": {"$join": [" /private/tmp/robin.ssh/id_fake//\u000bthe greeting XTey", "JwxVS9yAw9.fspZjqHAt4IvXn.YNpIC8A, , truehttps://example.invalid/tmp/-x/\"\u000b"]}}
+{"id": "paths-147", "ok": {"$join": [" [path]\u000bthe greeting XTey", "JwxVS9yAw9.fspZjqHAt4IvXn.YNpIC8A, , truehttps://example.invalid/tmp/-x/\"\u000b"]}}
+{"id": "command-147", "ok": {"$join": ["'' '/private/tmp/robin.ssh/id_fake//\u000bthe' greeting XTey", "JwxVS9yAw9.fspZjqHAt4IvXn.YNpIC8A, , 'truehttps://example.invalid/tmp/-x/\"\u000b'"]}}
+{"id": "secrets-148", "ok": "*/users"}
+{"id": "paths-148", "ok": "*/users"}
+{"id": "command-148", "ok": "'*/users'"}
+{"id": "secrets-149", "ok": {"$join": ["https://[REDACTED]@example.invalid/x://bearer [REDACTED]{file://localhost//Users//Robin Fake/.ssh/id_fake\n\"_token\"': \"4lNE z\"\u00e9ey", "JThsHZJmmJlb3LJ.tNWR8ePoB12yW"]}}
+{"id": "paths-149", "ok": {"$join": ["https://KiS:y@example.invalid/x://bearer dtHbdGFkIsG{[path]\n\"_token\"': \"4lNE z\"\u00e9ey", "JThsHZJmmJlb3LJ.tNWR8ePoB12yW"]}}
+{"id": "command-149", "ok": {"$join": ["'https://[REDACTED]@example.invalid/x://bearer' [REDACTED] 'Fake/.ssh/id_fake\n\"_token\"'\"'\"':' '\"4lNE' 'z\"\u00e9ey", "JThsHZJmmJlb3LJ.tNWR8ePoB12yW'"]}}
+{"id": "secrets-150", "ok": {"$join": ["ey", "JOEtgJfLzUQESlppLas"]}}
+{"id": "paths-150", "ok": {"$join": ["ey", "JOEtgJfLzUQESlppLas"]}}
+{"id": "command-150", "ok": {"$join": ["ey", "JOEtgJfLzUQESlppLas"]}}
+{"id": "secrets-151", "ok": "Bearers  aDbpa0RpDaLakF8JgDh</b>${HOME}/robin/a\\ b/c\u0085"}
+{"id": "paths-151", "ok": "Bearers  aDbpa0RpDaLakF8JgDh</b>[path]\u0085"}
+{"id": "command-151", "ok": "Bearers '' 'aDbpa0RpDaLakF8JgDh</b>${HOME}/robin/a\\' 'b/c\u0085'"}
+{"id": "secrets-152", "ok": "]\u2028--secret=[REDACTED]"}
+{"id": "paths-152", "ok": "]\u2028--secret==f1MN6MdBM="}
+{"id": "command-152", "ok": "']\u2028--secret=[REDACTED]'"}
+{"id": "secrets-153", "ok": "@/home/someone\\.ssh/id_fake.\\\"MY_API_KEY\\\" []secretary\\\": TYAotr58Qthe greeting "}
+{"id": "paths-153", "ok": "@/home/someone\\.ssh/id_fake.\\\"MY_API_KEY\\\" []secretary\\\": TYAotr58Qthe greeting "}
+{"id": "command-153", "ok": "'@/home/someone\\.ssh/id_fake.\\\"MY_API_KEY\\\"' '[]secretary\\\":' TYAotr58Qthe greeting ''"}
+{"id": "secrets-154", "ok": "*~/-x/.ssh/id_fake,/System/Volumes/Data/var/folders/zz/\u00e9mile//\"\\\"TOKEN\\\"=\n'[REDACTED]'ghx_MPJrSnStMBTNY6JhXaL"}
+{"id": "paths-154", "ok": "*[path],[path]\"\\\"TOKEN\\\"=\n'8\\'ds'ghx_MPJrSnStMBTNY6JhXaL"}
+{"id": "command-154", "ok": "'*~/-x/.ssh/id_fake,/System/Volumes/Data/var/folders/zz/\u00e9mile//\"\\\"TOKEN\\\"=\n'\"'\"'[REDACTED]'\"'\"'ghx_MPJrSnStMBTNY6JhXaL'"}
+{"id": "secrets-155", "ok": "next-auth.secret  :\t\\\"[REDACTED]\\\"next-auth.secret=\n\\\"[REDACTED]\\\", '/private/tmp/robin\\Codes/demo-repo/a.py '//Users//someone//a\\ b/c)\tbearer [REDACTED]:/UsersRobin FakeCodes/demo-repo/a.py*/x.ts[path]"}
+{"id": "paths-155", "ok": "next-auth.secret  :\t\\\"r2tz\\\\\\\"smpJ\\\"next-auth.secret=\n\\\"DdovaBveq6DH\\\\\\\"Q6\\\", '[path] '[path])\tbearer  zqWw7y0uj:/UsersRobin FakeCodes/demo-repo/a.py*/x.ts[path]"}
+{"id": "command-155", "ok": "next-auth.secret '' [REDACTED] ''\"'\"'/private/tmp/robin\\Codes/demo-repo/a.py' ''\"'\"'//Users//someone//a\\' 'b/c)\tbearer' '' [REDACTED] 'FakeCodes/demo-repo/a.py*/x.ts[path]'"}
+{"id": "secrets-156", "ok": {"$join": ["https://example.invalid/users/r.fakea b/c,. /root//a\\ b/c,@ey", "J4DKcJQql. --password{[\\\"y4NLq\\\\\\\"Ks\\\"\r\n"]}}
+{"id": "paths-156", "ok": {"$join": ["https://example.invalid/users/r.fakea b/c,. [path],@ey", "J4DKcJQql. --password{[\\\"y4NLq\\\\\\\"Ks\\\"\r\n"]}}
+{"id": "command-156", "ok": {"$join": ["https://example.invalid/users/r.fakea b/c,. '/root//a\\' b/c,@ey", "J4DKcJQql. '--password{[\\\"y4NLq\\\\\\\"Ks\\\"\r\n'"]}}
+{"id": "secrets-157", "ok": "file://localhost/Users/Robin Fake/Codes/demo-repo/a.py*/x.tsKxE6PUOJX/private/var/folders/zz/-x//x*.ts/\u001b[31m --tokens=\"GLqZRtLflTZl Z\""}
+{"id": "paths-157", "ok": "[path]*/x.tsKxE6PUOJX/private/var/folders/zz/-x//x*.ts/\u001b[31m --tokens=\"GLqZRtLflTZl Z\""}
+{"id": "command-157", "ok": "file://localhost/Users/Robin 'Fake/Codes/demo-repo/a.py*/x.tsKxE6PUOJX/private/var/folders/zz/-x//x*.ts/\u001b[31m' '--tokens=\"GLqZRtLflTZl' 'Z\"'"}
+{"id": "secrets-158", "ok": "'${HOME}/Robin Fakenotes.md./p7RNXB3GH_TOKEN  :\t[REDACTED] Fake//.ssh/id_fake\n\\/Usersrobin//`\\\"sicher_token\\\" {\"MY_API_KEY\": [REDACTED]"}
+{"id": "paths-158", "ok": {"$join": ["'[path]  :\txfAsk", "-V5vIj0R)/usr/lib/Robin Fake//.ssh/id_fake\n\\/Usersrobin//`\\\"sicher_token\\\" {\"MY_API_KEY\": sxqKwoLxx}true"]}}
+{"id": "command-158", "ok": "''\"'\"'${HOME}/Robin' Fakenotes.md./p7RNXB3GH_TOKEN '' [REDACTED] 'Fake//.ssh/id_fake\n\\/Usersrobin//`\\\"sicher_token\\\"' '{\"MY_API_KEY\":' [REDACTED]"}
+{"id": "secrets-162", "ok": "\"TOKEN\"': {[5kO--cCmjJ\ud83c\udf89"}
+{"id": "paths-162", "ok": "\"TOKEN\"': {[5kO--cCmjJ\ud83c\udf89"}
+{"id": "command-162", "ok": "'\"TOKEN\"'\"'\"':' '{[5kO--cCmjJ\ud83c\udf89'"}
+{"id": "secrets-163", "ok": {"$join": ["ey", "JwsopY3.VWncLNzIbKhttps://example.invalid/private/tmp/-x\\.ssh/id_fake</code>tokens=\"Z ymy\"louA1m2xUgB77next-auth.secret = [REDACTED]"]}}
+{"id": "paths-163", "ok": {"$join": ["ey", "JwsopY3.VWncLNzIbKhttps://example.invalid/private/tmp/-x\\.ssh/id_fake</code>tokens=\"Z ymy\"louA1m2xUgB77next-auth.secret = [[[[[[[[[[[[[[[[x]]]]]]]]]]]]]]]0.5"]}}
+{"id": "command-163", "ok": {"$join": ["'ey", "JwsopY3.VWncLNzIbKhttps://example.invalid/private/tmp/-x\\.ssh/id_fake</code>tokens=\"Z' 'ymy\"louA1m2xUgB77next-auth.secret' = [REDACTED]"]}}
+{"id": "secrets-164", "ok": "'/rootsomeone\\\u6587\u4ef6/x\""}
+{"id": "paths-164", "ok": "'/rootsomeone\\\u6587\u4ef6/x\""}
+{"id": "command-164", "ok": "''\"'\"'/rootsomeone\\\u6587\u4ef6/x\"'"}
+{"id": "secrets-166", "ok": "*/private/tmp/robin//x*.ts:3:7'=/home/\u00e9mile/</code>7KUkGLOG\\\"token\\\"\\\": \"lJ2D gPU4\"\\--tokens={\"tokens\": \"8 B\"}"}
+{"id": "paths-166", "ok": "*/private/tmp/robin//x*.ts:3:7'=[path]</code>7KUkGLOG\\\"token\\\"\\\": \"lJ2D gPU4\"\\--tokens={\"tokens\": \"8 B\"}"}
+{"id": "command-166", "ok": "'*/private/tmp/robin//x*.ts:3:7'\"'\"'=/home/\u00e9mile/</code>7KUkGLOG\\\"token\\\"\\\":' '\"lJ2D' 'gPU4\"\\--tokens={\"tokens\":' '\"8' 'B\"}'"}
+{"id": "secrets-168", "ok": "0vdB6EgaDhCZYpassword = {[[[[[[[[[[[[[[[[[gHcoAQsQMNh]]]]]]]]]]]]]]]]; *C:\\Users\\//*\"Bearers\nbB0luFdNebBearers  CMjHI88o8iS5XX[REDACTED])src/tmp/someone/\u6587\u4ef6/x\n\\"}
+{"id": "paths-168", "ok": "0vdB6EgaDhCZYpassword = {[[[[[[[[[[[[[[[[[gHcoAQsQMNh]]]]]]]]]]]]]]]]; *C:\\Users\\//*\"Bearers\nbB0luFdNebBearers  CMjHI88o8iS5XX[REDACTED])src/tmp/someone/\u6587\u4ef6/x\n\\"}
+{"id": "command-168", "ok": "0vdB6EgaDhCZYpassword = '{[[[[[[[[[[[[[[[[[gHcoAQsQMNh]]]]]]]]]]]]]]]];' '*C:\\Users\\//*\"Bearers\nbB0luFdNebBearers' '' 'CMjHI88o8iS5XX[REDACTED])src/tmp/someone/\u6587\u4ef6/x\n\\'"}
+{"id": "secrets-169", "ok": "passwd  :\t\\\"@"}
+{"id": "paths-169", "ok": "passwd  :\t\\\"@"}
+{"id": "command-169", "ok": "passwd '' ':\t\\\"@'"}
+{"id": "secrets-170", "ok": "${HOME}/r.fake//x*.ts )/Usersrobin/x*.ts</code>[REDACTED]"}
+{"id": "paths-170", "ok": {"$join": ["[path]*.ts )/Usersrobin/x*.ts</code>-----BE", "GIN RSA PRIVATE KEY-----\nhBFSdHUsqW12jVIQD\n-----END KEY-----oeSLBrS3dfile://localhost[path]**, "]}}
+{"id": "command-170", "ok": "'${HOME}/r.fake//x*.ts' [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] ''"}
+{"id": "secrets-171", "ok": "&'apikey':'[REDACTED]'"}
+{"id": "paths-171", "ok": "&'apikey':[{"}
+{"id": "command-171", "ok": "'&'\"'\"'apikey'\"'\"':'\"'\"'[REDACTED]'\"'\"''"}
+{"id": "secrets-172", "ok": "<a>/home/someonenotes.md.\nC:\\Users\\robinx*.ts\n[../var/folders/zz/robin/T/robin\ufffd/.ssh/id_fake &"}
+{"id": "paths-172", "ok": "<a>[path].\n[path]*.ts\n[../var/folders/zz/robin/T/robin\u0000/.ssh/id_fake &"}
+{"id": "command-172", "ok": "'<a>/home/someonenotes.md.\nC:\\Users\\robinx*.ts\n[../var/folders/zz/robin/T/robin\ufffd/.ssh/id_fake' '&'"}
+{"id": "secrets-174", "ok": "cSfaSP2H8eoD[REDACTED]\n"}
+{"id": "paths-174", "ok": {"$join": ["cSfaSP2H8eoD-----BE", "GIN RSA PRIVATE KEY-----\ndI2bIc003YHo0KlRItW\n-----END PRIVATE KEY-----\n"]}}
+{"id": "command-174", "ok": "[REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "secrets-175", "ok": "%/UsersRobin Fake/notes.md.\"oAb3ld{Bearer [REDACTED]\ufffd{[GXYipuztx0..C:\\Users\\/a b/c ii6bTa"}
+{"id": "paths-175", "ok": "%/UsersRobin Fake/notes.md.\"oAb3ld{Bearer  TqGiwtkjbBeQ2Qu6QQG6--secret==\u0000{[GXYipuztx0..[path] ii6bTa"}
+{"id": "command-175", "ok": "[REDACTED]"}
+{"id": "secrets-176", "ok": ", /"}
+{"id": "paths-176", "ok": ", /"}
+{"id": "command-176", "ok": ", /"}
+{"id": "secrets-179", "ok": "BASIC [REDACTED]\nnmSxiCE@c:/users/r.fake/\u6587\u4ef6/x.--tokensAPurpP1Ma@"}
+{"id": "paths-179", "ok": {"$join": ["BASIC  pCODzRVusk", "-YLgnylNDGpaPJbearer\nnmSxiCE@[path]"]}}
+{"id": "command-179", "ok": "BASIC '' [REDACTED]"}
+{"id": "secrets-180", "ok": "https://[REDACTED]@example.invalid/x/System/Volumes/Data/usr/lib/Robin Fake\\x*.ts\n2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ"}
+{"id": "paths-180", "ok": "https://0:X4cDbgGi@example.invalid/x/System/Volumes/Data/usr/lib/Robin Fake\\x*.ts\n2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ"}
+{"id": "command-180", "ok": "'https://[REDACTED]@example.invalid/x/System/Volumes/Data/usr/lib/Robin' 'Fake\\x*.ts\n2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ2GZ'"}
+{"id": "secrets-181", "ok": "Bearers  Sn7nwMapikey=\n[[[[[[[[[[[[[[[[[[[IutMh]]]]]]]]]]]]]]]]]]]\u0085-fC:\\Users\\r.fake/.ssh/id_fake*/x.tsKYqDR3u"}
+{"id": "paths-181", "ok": "Bearers  Sn7nwMapikey=\n[[[[[[[[[[[[[[[[[[[IutMh]]]]]]]]]]]]]]]]]]]\u0085-fC:\\Users\\r.fake/.ssh/id_fake*/x.tsKYqDR3u"}
+{"id": "command-181", "ok": "Bearers '' 'Sn7nwMapikey=\n[[[[[[[[[[[[[[[[[[[IutMh]]]]]]]]]]]]]]]]]]]\u0085-fC:\\Users\\r.fake/.ssh/id_fake*/x.tsKYqDR3u'"}
+{"id": "secrets-182", "ok": "BearersDtrawG1, true--token=\"[REDACTED]\"2y1vWL<code>/var/folders/zz/robin/T/\\Library/Application Support/demo/x</code>KXgOh[path]P8MbsRM"}
+{"id": "paths-182", "ok": "BearersDtrawG1, true--token=\"hyI blqA\"2y1vWL<code>[path]</code>KXgOh[path]P8MbsRM"}
+{"id": "command-182", "ok": "BearersDtrawG1, [REDACTED] [REDACTED] 'Support/demo/x</code>KXgOh[path]P8MbsRM'"}
+{"id": "secrets-183", "ok": "**c:/users/r.fake//a b/c)"}
+{"id": "paths-183", "ok": "**[path])"}
+{"id": "command-183", "ok": "'**c:/users/r.fake//a' 'b/c)'"}
+{"id": "secrets-185", "ok": "/private/var/folders/zz//Library/Application Support/demo/x/Fix the parser /mnt/c~/r.fake/.ssh/id_fake:3:7S"}
+{"id": "paths-185", "ok": "[path] the parser /mnt/c~/r.fake/.ssh/id_fake:3:7S"}
+{"id": "command-185", "ok": "/private/var/folders/zz//Library/Application Support/demo/x/Fix the parser '/mnt/c~/r.fake/.ssh/id_fake:3:7S'"}
+{"id": "secrets-186", "ok": "_token:[REDACTED]"}
+{"id": "paths-186", "ok": "_token:[[[[[[[[[[[[[[[b41KTg"}
+{"id": "command-186", "ok": "'_token:[REDACTED]'"}
+{"id": "secrets-188", "ok": ":~/robin/notes.md.</code>SbGJzXWnd\"C:\\Users\\someone/,Q1r68G'Authorization' = '[REDACTED]'Z/System/Volumes/Data/users/someone//a\\ b/c`</b>~/robin\\Library/Application Support/demo/x\n"}
+{"id": "paths-188", "ok": ":[path].</code>SbGJzXWnd\"[path],Q1r68G'Authorization' = {\"_token\": 'c6\\'w'}Z/System/Volumes/Data/users/someone//a\\ b/c`</b>[path]\n"}
+{"id": "command-188", "ok": "':~/robin/notes.md.</code>SbGJzXWnd\"C:\\Users\\someone/,Q1r68G'\"'\"'Authorization'\"'\"'' = [REDACTED] [REDACTED] 'b/c`</b>~/robin\\Library/Application' 'Support/demo/x\n'"}
+{"id": "secrets-189", "ok": {"$join": ["https://[REDACTED]@example.invalid/xPgswknQgh", "o_AoBK30PhyfC5L0aa"]}}
+{"id": "paths-189", "ok": {"$join": ["https://so4:R2Jdf@example.invalid/xPgswknQgh", "o_AoBK30PhyfC5L0aa"]}}
+{"id": "command-189", "ok": {"$join": ["'https://[REDACTED]@example.invalid/xPgswknQgh", "o_AoBK30PhyfC5L0aa'"]}}
+{"id": "secrets-190", "ok": "file://localhostC:\\Users\\\u00e9mile/\u6587\u4ef6/x)/"}
+{"id": "paths-190", "ok": "file://localhostC:\\Users\\\u00e9mile/\u6587\u4ef6/x)/"}
+{"id": "command-190", "ok": "'file://localhostC:\\Users\\\u00e9mile/\u6587\u4ef6/x)/'"}
+{"id": "secrets-193", "ok": "/https://[REDACTED]@example.invalid/x} /private/var/folders/zz/-x//a b/c:3:7true"}
+{"id": "paths-193", "ok": "/https://0:N2LnxXsi@example.invalid/x} [path]:3:7true"}
+{"id": "command-193", "ok": "'/https://[REDACTED]@example.invalid/x}' /private/var/folders/zz/-x//a b/c:3:7true"}
+{"id": "secrets-194", "ok": " c:/users/robin/a\\ b/cnd%$HOME//a\\ b/c\n(/Usersr.fake//Library/Application Support/demo/x\"x/root-x/a b/c*@/home/-x//a b/c\n"}
+{"id": "paths-194", "ok": " [path]\n(/Usersr.fake//Library/Application Support/demo/x\"x/root-x/a b/c*@/home/-x//a b/c\n"}
+{"id": "command-194", "ok": "'' 'c:/users/robin/a\\' 'b/cnd%$HOME//a\\' 'b/c\n(/Usersr.fake//Library/Application' 'Support/demo/x\"x/root-x/a' 'b/c*@/home/-x//a' 'b/c\n'"}
+{"id": "secrets-196", "ok": " /home/robin/.ssh/id_fake/"}
+{"id": "paths-196", "ok": " [path]"}
+{"id": "command-196", "ok": "'' /home/robin/.ssh/id_fake/"}
+{"id": "secrets-197", "ok": "api_key': '[REDACTED]'--secret=  \\\"[REDACTED]\\\", https://[REDACTED]@example.invalid/x4Edgbmtzj\\\"secret\\\"': {\"client-secret\": [REDACTED]'/Users/\\--tokens  {[\u00e9"}
+{"id": "paths-197", "ok": "api_key': {\"api_key\": \\\"XzpeYcMbhu\\\\\\\"CJM\\\"}--secret=  \\\"guN73JuC\\\\\\\"L9\\\", https://lhBWc:6@example.invalid/x4Edgbmtzj\\\"secret\\\"': {\"client-secret\": wgIq5frp}--'/Users/\\--tokens  {[\u00e9"}
+{"id": "command-197", "ok": "'api_key'\"'\"':' [REDACTED] [REDACTED] '' [REDACTED] 'https://[REDACTED]@example.invalid/x4Edgbmtzj\\\"secret\\\"'\"'\"':' '{\"client-secret\":' [REDACTED] '' '{[\u00e9'"}
+{"id": "secrets-199", "ok": "0.5; [REDACTED]\\/root/\u00e9mile\u6587\u4ef6/x./https://d:31qCwx/example.inval"}
+{"id": "paths-199", "ok": {"$join": ["0.5; xo", "xb-j8KogFQpf4Bsy3k6AJZI\\/root/\u00e9mile\u6587\u4ef6/x./https://d:31qCwx/example.inval"]}}
+{"id": "command-199", "ok": "'0.5;' '[REDACTED]\\/root/\u00e9mile\u6587\u4ef6/x./https://d:31qCwx/example.inval'"}
+{"id": "secrets-200", "ok": "{\u00e9"}
+{"id": "paths-200", "ok": "{\u00e9"}
+{"id": "command-200", "ok": "'{\u00e9'"}
+{"id": "secrets-201", "ok": "[REDACTED]"}
+{"id": "paths-201", "ok": {"$join": ["gh", "o_J4pFchcbMRl6Js5FZAI", "zaMtJ14HI7SrghBL7z2PSSobk"]}}
+{"id": "command-201", "ok": "[REDACTED]"}
+{"id": "secrets-202", "ok": {"$join": ["AK", "IAf6OK2g6gJ0Bearer  SxPvhH<a>/root"]}}
+{"id": "paths-202", "ok": {"$join": ["AK", "IAf6OK2g6gJ0Bearer  SxPvhH<a>[path]"]}}
+{"id": "command-202", "ok": {"$join": ["AK", "IAf6OK2g6gJ0Bearer '' 'SxPvhH<a>/root'"]}}
+{"id": "secrets-203", "ok": {"$join": ["token: [REDACTED]\u2028xo", "xb-"]}}
+{"id": "paths-203", "ok": {"$join": ["token: [REDACTED]\u2028xo", "xb-"]}}
+{"id": "command-203", "ok": {"$join": ["token: '[REDACTED]\u2028xo", "xb-'"]}}
+{"id": "secrets-204", "ok": "--api-key=[REDACTED]"}
+{"id": "secrets-206", "ok": "-f/var/folders/zz/robin/T/\u00e9mile\\), "}
+{"id": "paths-206", "ok": "-f/var/folders/zz/robin/T/\u00e9mile\\), "}
+{"id": "command-206", "ok": "'-f/var/folders/zz/robin/T/\u00e9mile\\),' ''"}
+{"id": "secrets-208", "ok": " C:\\Users\\r.fake/a b/c\u017f\ud83c\udf89, null-:HNnsEJau\u001b[31m:"}
+{"id": "paths-208", "ok": " [path], null-:HNnsEJau\u001b[31m:"}
+{"id": "command-208", "ok": "'' 'C:\\Users\\r.fake/a' 'b/c\u017f\ud83c\udf89,' 'null-:HNnsEJau\u001b[31m:'"}
+{"id": "secrets-209", "ok": ", <repo>/home///a\\ b/c)5Ep7jc\ufffdUqq:/var/folders/zz/robin/T/-x/Codes/de"}
+{"id": "paths-209", "ok": ", <repo>/home///a\\ b/c)5Ep7jc\u0000Uqq:[path]"}
+{"id": "command-209", "ok": ", '<repo>/home///a\\' 'b/c)5Ep7jc\ufffdUqq:/var/folders/zz/robin/T/-x/Codes/de'"}
+{"id": "secrets-210", "ok": "ghx_ZOXGz1uaTHKIVAjHj/mnt/c/var/folders/zz/Robin Fake/x*.ts`\u2028"}
+{"id": "paths-210", "ok": "ghx_ZOXGz1uaTHKIVAjHj/mnt/c/var/folders/zz/Robin Fake/x*.ts`\u2028"}
+{"id": "command-210", "ok": "ghx_ZOXGz1uaTHKIVAjHj/mnt/c/var/folders/zz/Robin 'Fake/x*.ts`\u2028'"}
+{"id": "secrets-212", "ok": "x/var/folders/zz/robin/a\\ b/c*/x.ts"}
+{"id": "paths-212", "ok": "x/var/folders/zz/robin/a\\ b/c*/x.ts"}
+{"id": "command-212", "ok": "'x/var/folders/zz/robin/a\\' 'b/c*/x.ts'"}
+{"id": "secrets-213", "ok": " /Userssomeone\\Codes"}
+{"id": "paths-213", "ok": " /Userssomeone\\Codes"}
+{"id": "command-213", "ok": "'' '/Userssomeone\\Codes'"}
+{"id": "secrets-214", "ok": " --with-token  '[REDACTED]'phke9kQat\u00e9\"src/tmp/\u00e9mile/notes.md.)&'x-password'='[REDACTED]'ITUIO-Ic:/users/someone/Codes/demo-repo/a.py,"}
+{"id": "paths-214", "ok": " --with-token  'm2YlEoTbnse\\'bSWG'phke9kQat\u00e9\"src/tmp/\u00e9mile/notes.md.)&'x-password'=[]ITUIO-Ic:/users/someone/Codes/demo-repo/a.py,"}
+{"id": "command-214", "ok": "'' --with-token '' [REDACTED]"}
+{"id": "secrets-215", "ok": {"$join": ["https://[REDACTED]@example.invalid/x\u00851XbLM[${HOME}/Robin Fake//a\\ b/c \\\\\"token\"\\\": \\\"WyWUb57x\\\\\\\"6\\\"qXwbcqey", "Js6JppcJBBuphnW}<repo>/root/\u00e9mile/Codes/demo-repo/a.py/LFY"]}}
+{"id": "paths-215", "ok": {"$join": ["https://yfLzX:CXsvUnqQ@example.invalid/x\u00851XbLM[[path] \\\\\"token\"\\\": \\\"WyWUb57x\\\\\\\"6\\\"qXwbcqey", "Js6JppcJBBuphnW}<repo>/root/\u00e9mile/Codes/demo-repo/a.py/LFY"]}}
+{"id": "command-215", "ok": {"$join": ["'https://[REDACTED]@example.invalid/x\u00851XbLM[${HOME}/Robin' 'Fake//a\\' b/c '\\\\\"token\"\\\":' '\\\"WyWUb57x\\\\\\\"6\\\"qXwbcqey", "Js6JppcJBBuphnW}<repo>/root/\u00e9mile/Codes/demo-repo/a.py/LFY'"]}}
+{"id": "secrets-216", "ok": "oy\n/mnt/c/Users\u00e9mile*/x.ts"}
+{"id": "paths-216", "ok": "oy\n/mnt/c/Users\u00e9mile*/x.ts"}
+{"id": "command-216", "ok": "'oy\n/mnt/c/Users\u00e9mile*/x.ts'"}
+{"id": "secrets-217", "ok": "https://[REDACTED]@example.invalid/x"}
+{"id": "paths-217", "ok": "https://y:g@example.invalid/x"}
+{"id": "command-217", "ok": "'https://[REDACTED]@example.invalid/x'"}
+{"id": "secrets-219", "ok": "client-secret\\\": '[REDACTED]'V7f9dLli:w6DK0Authorization otj4yq\ud83c\udf89\\\"b88Co..$HOME/someone/a b/c</code>"}
+{"id": "paths-219", "ok": "client-secret\\\": 'qTxKDXysx4\\'e'V7f9dLli:w6DK0Authorization otj4yq\ud83c\udf89\\\"b88Co..[path]</code>"}
+{"id": "command-219", "ok": "'client-secret\\\":' [REDACTED] 'otj4yq\ud83c\udf89\\\"b88Co..$HOME/someone/a' 'b/c</code>'"}
+{"id": "secrets-220", "ok": "\u0085\t<a>/tmp/Robin"}
+{"id": "paths-220", "ok": "\u0085\t<a>[path]"}
+{"id": "command-220", "ok": "'\u0085\t<a>/tmp/Robin'"}
+{"id": "secrets-221", "ok": "'secretary': KTgBBpd[ /rootrobin\\x*.ts**\u0085"}
+{"id": "paths-221", "ok": "'secretary': KTgBBpd[ /rootrobin\\x*.ts**\u0085"}
+{"id": "command-221", "ok": "''\"'\"'secretary'\"'\"':' 'KTgBBpd[' '/rootrobin\\x*.ts**\u0085'"}
+{"id": "secrets-222", "ok": "\"apikey\"\\\": \\\"A\\\\\\\"7J93\\\"\"password\"  :\t\"[REDACTED]\"\"apikey\"=\n[REDACTED]"}
+{"id": "paths-222", "ok": "\"apikey\"\\\": \\\"A\\\\\\\"7J93\\\"\"password\"  :\t[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[lQOvsvFEcXT]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\"apikey\"=\nERHWEeuh[REDACTED]"}
+{"id": "command-222", "ok": "'\"apikey\"\\\":' '\\\"A\\\\\\\"7J93\\\"\"password\"' '' [REDACTED]"}
+{"id": "secrets-223", "ok": "client-secret=[REDACTED] [REDACTED] Support/demo/x \\\"access_key\\\" = '"}
+{"id": "paths-223", "ok": "client-secret=XUvQXX*/private/tmp/-x/\u6587\u4ef6/x*BASIC 0Dw5cllEGnxoG/mnt/c/private/tmp/Library/Application Support/demo/x \\\"access_key\\\" = '"}
+{"id": "command-223", "ok": "'client-secret=[REDACTED]' [REDACTED] Support/demo/x '\\\"access_key\\\"' = ''\"'\"''"}
+{"id": "secrets-224", "ok": "-I/tmp/someone\\eYtzgwhttps://[REDACTED]@example.invalid/x/System/Volumes/Data/private/tmp/-x//Library/Application Support/demo/x:3:7WK5M3H"}
+{"id": "paths-224", "ok": "[path]://uzmQBX:IKE3p@example.invalid/x/System/Volumes/Data/private/tmp/-x//Library/Application Support/demo/x:3:7WK5M3H"}
+{"id": "command-224", "ok": "'-I/tmp/someone\\eYtzgwhttps://[REDACTED]@example.invalid/x/System/Volumes/Data/private/tmp/-x//Library/Application' Support/demo/x:3:7WK5M3H"}
+{"id": "secrets-225", "ok": "\\$HOME/someone,6rg"}
+{"id": "paths-225", "ok": "\\[path],6rg"}
+{"id": "command-225", "ok": "'\\$HOME/someone,6rg'"}
+{"id": "secrets-226", "ok": "client-secret\\\": [REDACTED]"}
+{"id": "paths-226", "ok": "client-secret\\\": umveAKRy8xftrue-------------------------"}
+{"id": "command-226", "ok": "'client-secret\\\":' [REDACTED]"}
+{"id": "secrets-227", "ok": "\\\"client-secret\\\"=\"[REDACTED]\"--Fix the parser ]https://[REDACTED]@example.invalid/x=[REDACTED]<a>/home/robin/Library/Application Support/demo/x/[tokens: NWhRSCfG\u212a"}
+{"id": "paths-227", "ok": {"$join": ["\\\"client-secret\\\"=\"TsVtCV6qaFx nWm\"--Fix the parser ]https://XtFIM:udDM2TlRw@example.invalid/x=gh", "p_d5bttiajyOBL<a>[path]: NWhRSCfG\u212a"]}}
+{"id": "command-227", "ok": "[REDACTED] [REDACTED] the parser ']https://[REDACTED]@example.invalid/x=[REDACTED]<a>/home/robin/Library/Application' 'Support/demo/x/[tokens:' 'NWhRSCfG\u212a'"}
+{"id": "secrets-228", "ok": " /private/tmp/\\a b/c,&'/home/Robin Fake/.ssh/id_fake</code>uLGYVdTn. <code>/tmpfileRobin Fake\\/jI'Authorization' \\\"pSba5ROOGA9M\\\\\\\"hHf7\\\"[path]"}
+{"id": "paths-228", "ok": " /private/tmp/\\a b/c,&'[path]</code>uLGYVdTn. <code>/tmpfileRobin Fake\\/jI'Authorization' \\\"pSba5ROOGA9M\\\\\\\"hHf7\\\"[path]"}
+{"id": "command-228", "ok": "'' '/private/tmp/\\a' 'b/c,&'\"'\"'/home/Robin' 'Fake/.ssh/id_fake</code>uLGYVdTn.' '<code>/tmpfileRobin' 'Fake\\/jI'\"'\"'Authorization'\"'\"'' '\\\"pSba5ROOGA9M\\\\\\\"hHf7\\\"[path]'"}
+{"id": "secrets-229", "ok": "\"\\\\''x-password'\\\": wa4Fbea"}
+{"id": "paths-229", "ok": "\"\\\\''x-password'\\\": wa4Fbea"}
+{"id": "command-229", "ok": "'\"\\\\'\"'\"''\"'\"'x-password'\"'\"'\\\":' wa4Fbea"}
+{"id": "secrets-230", "ok": ", , , , , , , , , , , , , , , , , , , , , , , *src/tmp/Robin Fakea\\ b/c/-f/var/folders/zz/-x/\u6587\u4ef6/x\"\ud83c\udf89[src/tmp/robin\\\u6587\u4ef6/x</code>'<code>/tmp/-xCodes/demo-repo/a.py\"t8Vvf=8"}
+{"id": "paths-230", "ok": ", , , , , , , , , , , , , , , , , , , , , , , *src/tmp/Robin Fakea\\ b/c/-f/var/folders/zz/-x/\u6587\u4ef6/x\"\ud83c\udf89[src/tmp/robin\\\u6587\u4ef6/x</code>'<code>[path]\"t8Vvf=8"}
+{"id": "command-230", "ok": ", , , , , , , , , , , , , , , , , , , , , , , '*src/tmp/Robin' 'Fakea\\' 'b/c/-f/var/folders/zz/-x/\u6587\u4ef6/x\"\ud83c\udf89[src/tmp/robin\\\u6587\u4ef6/x</code>'\"'\"'<code>/tmp/-xCodes/demo-repo/a.py\"t8Vvf=8'"}
+{"id": "secrets-231", "ok": "<a>/rootr.fake/Library/A"}
+{"id": "paths-231", "ok": "<a>/rootr.fake/Library/A"}
+{"id": "command-231", "ok": "'<a>/rootr.fake/Library/A'"}
+{"id": "secrets-232", "ok": "/private/var"}
+{"id": "paths-232", "ok": "/private/var"}
+{"id": "command-232", "ok": "/private/var"}
+{"id": "secrets-233", "ok": "secret=[REDACTED] \", \\\"Tfhttps://example.invalid//Users//r.fakeCodes/demo-repo/a.py\n[REDACTED]%$HOME/robinnotes.md.**./home/robin/\u6587\u4ef6/x:3:7[REDACTED]"}
+{"id": "paths-233", "ok": "secret=true1client-secret \", \\\"Tfhttps://example.invalid//Users//r.fakeCodes/demo-repo/a.py\n[REDACTED]%[path].**./home/robin/\u6587\u4ef6/x:3:7[REDACTED]"}
+{"id": "command-233", "ok": "'secret=[REDACTED]' '\",' '\\\"Tfhttps://example.invalid//Users//r.fakeCodes/demo-repo/a.py\n[REDACTED]%$HOME/robinnotes.md.**./home/robin/\u6587\u4ef6/x:3:7[REDACTED]'"}
+{"id": "secrets-234", "ok": "client-secret = [REDACTED]"}
+{"id": "paths-234", "ok": "client-secret = {\"secret\": [{{[, {\\\"}sWLaZAy*/rootRobin Fake/.ssh/id_fakeAzSUbosjv\"token\"\\\": {\"GH_TOKEN\": 'dZ0wjw\\'h'}/"}
+{"id": "command-234", "ok": "client-secret = [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "secrets-235", "ok": "/mnt/c/usr/lib/\u00e9mile/a\\ b/c,vF0ZH /root/a b/c,[path]"}
+{"id": "paths-235", "ok": "/mnt/c/usr/lib/\u00e9mile/a\\ b/c,vF0ZH [path],[path]"}
+{"id": "command-235", "ok": "'/mnt/c/usr/lib/\u00e9mile/a\\' b/c,vF0ZH /root/a 'b/c,[path]'"}
+{"id": "secrets-237", "ok": "'true5YpmCFix the parser 0.5}"}
+{"id": "paths-237", "ok": "'true5YpmCFix the parser 0.5}"}
+{"id": "command-237", "ok": "''\"'\"'true5YpmCFix' the parser '0.5}'"}
+{"id": "secrets-238", "ok": "ghx_mpIcOzf[REDACTED]PW7oxhFNK"}
+{"id": "paths-238", "ok": "ghx_mpIcOzf[REDACTED]PW7oxhFNK"}
+{"id": "command-238", "ok": "'ghx_mpIcOzf[REDACTED]PW7oxhFNK'"}
+{"id": "secrets-240", "ok": "[REDACTED]"}
+{"id": "paths-240", "ok": {"$join": ["sk", "-JWzGEyfvY4mEL"]}}
+{"id": "command-240", "ok": "[REDACTED]"}
+{"id": "secrets-241", "ok": ")/private/var/folders/zz/r.fakex*.ts</code>./usr/lib/\u00e9mile/Library/Application Support/demo/x\nYkabYnext-auth.secret {\"next-auth.secret\": \\\"[REDACTED]\\\"}*/Users/someone/a\\ b/c,"}
+{"id": "paths-241", "ok": ")/private/var/folders/zz/r.fakex*.ts</code>./usr/lib/\u00e9mile/Library/Application Support/demo/x\nYkabYnext-auth.secret {\"next-auth.secret\": \\\"DS9ubY6VNI\\\\\\\"p\\\"}*/Users/someone/a\\ b/c,"}
+{"id": "command-241", "ok": "')/private/var/folders/zz/r.fakex*.ts</code>./usr/lib/\u00e9mile/Library/Application' 'Support/demo/x\nYkabYnext-auth.secret' '{\"next-auth.secret\":' [REDACTED] b/c,"}
+{"id": "secrets-242", "ok": "\ufffdBASIC nRlgNoW:c:/users/Robin Fake/Library/Application Support/demo/x [[REDACTED]"}
+{"id": "paths-242", "ok": {"$join": ["\ufffdBASIC nRlgNoW:[path] [xo", "xb-kJGVGGIIz"]}}
+{"id": "command-242", "ok": "[REDACTED]"}
+{"id": "secrets-243", "ok": "https://[REDACTED]@example.invalid/x"}
+{"id": "paths-243", "ok": "https://Yv:TnnI@example.invalid/x"}
+{"id": "command-243", "ok": "'https://[REDACTED]@example.invalid/x'"}
+{"id": "secrets-244", "ok": "(/rootr.fake//.ssh/id_fake [path]\\\"j%/usr/lib/\\</code>x/usr/lib/robinnote"}
+{"id": "paths-244", "ok": "(/rootr.fake//.ssh/id_fake [path]\\\"j%/usr/lib/\\</code>x/usr/lib/robinnote"}
+{"id": "command-244", "ok": "'(/rootr.fake//.ssh/id_fake' '[path]\\\"j%/usr/lib/\\</code>x/usr/lib/robinnote'"}
+{"id": "secrets-245", "ok": "\\\"GH_TOKEN\\\" = \\\"[REDACTED]\\\""}
+{"id": "secrets-246", "ok": "=true--password  [REDACTED]\u0085\r\n"}
+{"id": "paths-246", "ok": "=true--password  tje3qNZwSSP[REDACTED]\u0085\r\n"}
+{"id": "command-246", "ok": "=true--password '' [REDACTED]"}
+{"id": "secrets-247", "ok": "\\\"client-secret\\\"': {\"tokens\"\ufffd: WcEvzWTq}"}
+{"id": "paths-247", "ok": "\\\"client-secret\\\"': {\"tokens\"\u0000: WcEvzWTq}"}
+{"id": "command-247", "ok": "'\\\"client-secret\\\"'\"'\"':' '{\"tokens\"\ufffd:' 'WcEvzWTq}'"}
+{"id": "secrets-248", "ok": {"$join": ["AK", "IAq1vxdyFHSXGQdN"]}}
+{"id": "paths-248", "ok": {"$join": ["AK", "IAq1vxdyFHSXGQdN"]}}
+{"id": "command-248", "ok": {"$join": ["AK", "IAq1vxdyFHSXGQdN"]}}
+{"id": "secrets-249", "ok": "_token\": '[REDACTED]'=//Users//robin/a b/c)\ud83c\udf89BearersWEtRnDnYfseAqdLok0Fl1BASIC JJjqSXg16K:///mnt/c$HOME/someone//x*.ts\""}
+{"id": "paths-249", "ok": "_token\": 'v6k\\'V'=[path] JJjqSXg16K:///mnt/c[path]*.ts\""}
+{"id": "command-249", "ok": "'_token\":' [REDACTED] 'b/c)\ud83c\udf89BearersWEtRnDnYfseAqdLok0Fl1BASIC' 'JJjqSXg16K:///mnt/c$HOME/someone//x*.ts\"'"}
+{"id": "secrets-250", "ok": "./tmp/\u00e9mile//\u6587\u4ef6/x</code></b>/home/\u00e9mile/notes.md.</code>\ud83c\udf89"}
+{"id": "paths-250", "ok": "./tmp/\u00e9mile//\u6587\u4ef6/x</code></b>[path].</code>\ud83c\udf89"}
+{"id": "command-250", "ok": "'./tmp/\u00e9mile//\u6587\u4ef6/x</code></b>/home/\u00e9mile/notes.md.</code>\ud83c\udf89'"}
+{"id": "secrets-251", "ok": "\"gZrk-I//Users//r.fake/`"}
+{"id": "paths-251", "ok": "\"gZrk-I//Users//r.fake/`"}
+{"id": "command-251", "ok": "'\"gZrk-I//Users//r.fake/`'"}
+{"id": "secrets-252", "ok": "./private/var/folders/zz/\u00e9mile/x*.ts."}
+{"id": "paths-252", "ok": "./private/var/folders/zz/\u00e9mile/x*.ts."}
+{"id": "command-252", "ok": "'./private/var/folders/zz/\u00e9mile/x*.ts.'"}
+{"id": "secrets-253", "ok": "\"mytoken\" = \\\"SdG\\\\\\\"SrZ\\\"://"}
+{"id": "paths-253", "ok": "\"mytoken\" = \\\"SdG\\\\\\\"SrZ\\\"://"}
+{"id": "command-253", "ok": "'\"mytoken\"' = '\\\"SdG\\\\\\\"SrZ\\\"://'"}
+{"id": "secrets-254", "ok": "-I$HOME/\ufffdrobin\\a b/c</code>[https://[REDACTED]@example.invalid/x\u0085*C:\\Users\\someone/notes.md..UpPLlkahttps://L:uiuA\ufffdHiwmn @example.invalid/x_-f/home/Robin Fake/x*.ts*\u017fvtB5"}
+{"id": "paths-254", "ok": "-I$HOME/\u0000robin\\a b/c</code>[https://eTcy:vv3HTg@example.invalid/x\u0085*[path]://L:uiuA\u0000Hiwmn @example.invalid/x_-f/home/Robin Fake/x*.ts*\u017fvtB5"}
+{"id": "command-254", "ok": "[REDACTED]"}
+{"id": "secrets-255", "ok": "\\\"secret\\\"=\n\\\"[REDACTED]\\\"[REDACTED]/tmpfiler.fake/\u6587\u4ef6/x*/x.tsvnaMTTjhttps://example.invalid/var/folders/zz/\\notes.md. \\\"://{"}
+{"id": "paths-255", "ok": {"$join": ["\\\"secret\\\"=\n{\"api_key\": \"FM70y Hk3c\"}AI", "zaYVZcjNzHtkQE7qaYIv-I/tmpfiler.fake/\u6587\u4ef6/x*/x.tsvnaMTTjhttps://example.invalid/var/folders/zz/\\notes.md. \\\"://{"]}}
+{"id": "command-255", "ok": "'\\\"secret\\\"=\n\\\"[REDACTED]\\\"' [REDACTED] [REDACTED] '\\\"://{'"}
+{"id": "secrets-256", "ok": "[REDACTED]"}
+{"id": "paths-256", "ok": "Authorizatio\ufffdn=\nm0lye53-f/root-x/Codes/demo-repo/a.py:3:7&"}
+{"id": "command-256", "ok": "[REDACTED]"}
+{"id": "secrets-257", "ok": "file://localhost/var/folders/zz/robin/T///.ssh/id_fake.VJphttps://[REDACTED]@example.invalid/xfile:///home/r.fake//a\\ b/c*/x.ts\u000bc:/users/-x\\a\\ b/c**\u000b"}
+{"id": "paths-257", "ok": "[path]://X9AqM:u24UQD@example.invalid/xfile:///home/r.fake//a\\ b/c*/x.ts\u000bc:/users/-x\\a\\ b/c**\u000b"}
+{"id": "command-257", "ok": "'file://localhost/var/folders/zz/robin/T///.ssh/id_fake.VJphttps://[REDACTED]@example.invalid/xfile:///home/r.fake//a\\' 'b/c*/x.ts\u000bc:/users/-x\\a\\' 'b/c**\u000b'"}
+{"id": "secrets-258", "ok": "</b>/tmp/robin\\.ssh/id_fake,[REDACTED]\\ --password '[REDACTED]'2P9fFKocFix the parser [REDACTED]x~/\u00e9milea b/c:3:7"}
+{"id": "paths-258", "ok": {"$join": ["</b>[path],ey", "JeDZ2lgcyWr1U.P5Zb2yztMvt3A9\\ --password 'xA0d7wtOm4\\'K'2P9fFKocFix the parser [REDACTED]x~/\u00e9milea b/c:3:7"]}}
+{"id": "command-258", "ok": "'</b>/tmp/robin\\.ssh/id_fake,[REDACTED]\\' --password [REDACTED] the parser '[REDACTED]x~/\u00e9milea' b/c:3:7"}
+{"id": "secrets-259", "ok": "[REDACTED]"}
+{"id": "paths-259", "ok": {"$join": ["-----BE", "GIN PUBL\u0000IC PRIVATE KEY-----\n5c2AXAu\n----tokens=wZmZAhEYQjdI7'cl"]}}
+{"id": "command-259", "ok": "[REDACTED]"}
+{"id": "secrets-260", "ok": "bearerVctbgktwu7sARUt"}
+{"id": "paths-260", "ok": "bearerVctbgktwu7sARUt"}
+{"id": "command-260", "ok": "bearerVctbgktwu7sARUt"}
+{"id": "secrets-261", "ok": "0.5["}
+{"id": "paths-261", "ok": "0.5["}
+{"id": "command-261", "ok": "'0.5['"}
+{"id": "secrets-263", "ok": "**/private/tmp///Codes/demo-repo/a.py**0.5.C:\\Users\\someone//a\\ b/c`x/Users/someone/.ssh/id_fake\\\""}
+{"id": "paths-263", "ok": "**/private/tmp///Codes/demo-repo/a.py**0.5.[path]`x/Users/someone/.ssh/id_fake\\\""}
+{"id": "command-263", "ok": "'**/private/tmp///Codes/demo-repo/a.py**0.5.C:\\Users\\someone//a\\' 'b/c`x/Users/someone/.ssh/id_fake\\\"'"}
+{"id": "secrets-264", "ok": "[REDACTED].c:/users/Robin Fake\\a b/c,46U4JIj"}
+{"id": "paths-264", "ok": {"$join": ["gh", "p_mQv9lq3LiIQ7nNyGQz2UvYWawVJ6xlg.[path] Fake\\a b/c,46U4JIj"]}}
+{"id": "command-264", "ok": "'[REDACTED].c:/users/Robin' 'Fake\\a' b/c,46U4JIj"}
+{"id": "secrets-265", "ok": "s"}
+{"id": "paths-265", "ok": "s"}
+{"id": "command-265", "ok": "s"}
+{"id": "secrets-268", "ok": "..src/tmp/r.fake.ssh/id_fake.apikey: [REDACTED]"}
+{"id": "paths-268", "ok": "..src/tmp/r.fake.ssh/id_fake.apikey: [['z77\\'1gVo', \\\"i\\\\\\\"Q\\\"\u00a0\"secret\"\": '\"MY_API_KEY\" = '7xG1q5MX\\'bG'\\\"apikey\\\":2n7Nwvx54ThZ8intVs"}
+{"id": "command-268", "ok": "..src/tmp/r.fake.ssh/id_fake.apikey: [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "secrets-269", "ok": "V--password  '[REDACTED]'--password  '[REDACTED]'--password  '[REDACTED]'--password  '[REDACTED]'--password  '[REDACTED]'\r\nhttps://[REDACTED]@example.invalid/x="}
+{"id": "paths-269", "ok": "V--password  'PB5S8WY9NCu\\'N'--password  'PB5S8WY9NCu\\'N'--password  'PB5S8WY9NCu\\'N'--password  'PB5S8WY9NCu\\'N'--password  'PB5S8WY9NCu\\'N'\r\nhttps://8oP7wO:bZ@example.invalid/x="}
+{"id": "command-269", "ok": "V--password '' [REDACTED] '' [REDACTED] '' [REDACTED] '' [REDACTED] '' [REDACTED]"}
+{"id": "secrets-270", "ok": {"$join": ["m http://host/root-x/a b/c)KyrsspJ2X:/rootrobin//Library/Application Support/demo/x  /usr/lib/-x\\notes.md.:3:7api_key=V8IirS3WJOkAK", "IADJPqD4joCvCUQvwK87. "]}}
+{"id": "paths-270", "ok": {"$join": ["m http://host/root-x/a b/c)KyrsspJ2X:/rootrobin//Library/Application Support/demo/x  /usr/lib/-x\\notes.md.:3:7api_key=V8IirS3WJOkAK", "IADJPqD4joCvCUQvwK87. "]}}
+{"id": "command-270", "ok": {"$join": ["m http://host/root-x/a 'b/c)KyrsspJ2X:/rootrobin//Library/Application' Support/demo/x '' '/usr/lib/-x\\notes.md.:3:7api_key=V8IirS3WJOkAK", "IADJPqD4joCvCUQvwK87.' ''"]}}
+{"id": "secrets-271", "ok": {"$join": ["\\\\AK", "IAw8p7pGTT2QAHNzyIq5wK\"'secretary' '"]}}
+{"id": "paths-271", "ok": {"$join": ["\\\\AK", "IAw8p7pGTT2QAHNzyIq5wK\"'secretary' '"]}}
+{"id": "command-271", "ok": {"$join": ["'\\\\AK", "IAw8p7pGTT2QAHNzyIq5wK\"'\"'\"'secretary'\"'\"'' ''\"'\"''"]}}
+{"id": "secrets-272", "ok": "/mnt/c/private/tmp/Robin Fake//Codes/demo-repo/a.py.-I/tmp/\u00e9mile\\x*.ts,ooLazErb(/home/robin/a\\ b/c:3:7'YfY https://rC:U9RC/example.invalid/x\t\\\""}
+{"id": "paths-272", "ok": "[path]*.ts,ooLazErb([path]:3:7'YfY https://rC:U9RC/example.invalid/x\t\\\""}
+{"id": "command-272", "ok": "/mnt/c/private/tmp/Robin 'Fake//Codes/demo-repo/a.py.-I/tmp/\u00e9mile\\x*.ts,ooLazErb(/home/robin/a\\' 'b/c:3:7'\"'\"'YfY' 'https://rC:U9RC/example.invalid/x\t\\\"'"}
+{"id": "secrets-273", "ok": ")/var/folders/zz/robin/T/someonenotes.md.</code>SxLC"}
+{"id": "paths-273", "ok": ")/var/folders/zz/robin/T/someonenotes.md.</code>SxLC"}
+{"id": "command-273", "ok": "')/var/folders/zz/robin/T/someonenotes.md.</code>SxLC'"}
+{"id": "secrets-274", "ok": "https://example.invalid/Users-x/Codes/demo-repo/a.py.the greeting file://localhost/private/tmp/-x/\u6587\u4ef6/x*/x.tsthe greeting "}
+{"id": "paths-274", "ok": "https://example.invalid/Users-x/Codes/demo-repo/a.py.the greeting [path]*/x.tsthe greeting "}
+{"id": "command-274", "ok": "https://example.invalid/Users-x/Codes/demo-repo/a.py.the greeting 'file://localhost/private/tmp/-x/\u6587\u4ef6/x*/x.tsthe' greeting ''"}
+{"id": "secrets-275", "ok": {"$join": ["ey", "JOPMpVbd7a\u00e9VeDutD'${HOME}/-x/.ssh/id_fake,../var/folders/zz/robin/T/-xLibrary/Application Support/demo/x "]}}
+{"id": "paths-275", "ok": {"$join": ["ey", "JOPMpVbd7a\u00e9VeDutD'[path],../var/folders/zz/robin/T/-xLibrary/Application Support/demo/x "]}}
+{"id": "command-275", "ok": {"$join": ["'ey", "JOPMpVbd7a\u00e9VeDutD'\"'\"'${HOME}/-x/.ssh/id_fake,../var/folders/zz/robin/T/-xLibrary/Application' Support/demo/x ''"]}}
+{"id": "secrets-276", "ok": {"$join": ["ey", "JbY6y7shSYca4UZHvjuCQ..$HOME/r.fake//Userssomeone\\notes.md../mnt/cC:\\Users\\robin/.ssh/id_fake\nY-I/users/robina\\ b/c,"]}}
+{"id": "paths-276", "ok": {"$join": ["ey", "JbY6y7shSYca4UZHvjuCQ..[path]:\\Users\\robin/.ssh/id_fake\nY-I/users/robina\\ b/c,"]}}
+{"id": "command-276", "ok": {"$join": ["'ey", "JbY6y7shSYca4UZHvjuCQ..$HOME/r.fake//Userssomeone\\notes.md../mnt/cC:\\Users\\robin/.ssh/id_fake\nY-I/users/robina\\' b/c,"]}}
+{"id": "secrets-277", "ok": "\"client-secret\"='[REDACTED]'\\\"</b>/var/folders/zz/Robin Fake/notes.md./\u00e9--password\"7A c\"m"}
+{"id": "paths-277", "ok": "\"client-secret\"='WFqMdTetf\\'ZGG'\\\"</b>[path]\"7A c\"m"}
+{"id": "command-277", "ok": "'\"client-secret\"='\"'\"'[REDACTED]'\"'\"'\\\"</b>/var/folders/zz/Robin' 'Fake/notes.md./\u00e9--password\"7A' 'c\"m'"}
+{"id": "secrets-278", "ok": "mytoken [\\\"gGnSYB\\\\\\\"xU\\\"]://*$HOME/r.fake/a b/c*[REDACTED]*/private/tmp/-x\\notes.md.\"\"/private/tmp/\u00e9mile/a b/c."}
+{"id": "paths-278", "ok": {"$join": ["mytoken [\\\"gGnSYB\\\\\\\"xU\\\"]://*[path]*gh", "p_hSxXbHwqugcMkgn*/private/tmp/-x\\notes.md.\"\"[path]."]}}
+{"id": "command-278", "ok": "mytoken '[\\\"gGnSYB\\\\\\\"xU\\\"]://*$HOME/r.fake/a' 'b/c*[REDACTED]*/private/tmp/-x\\notes.md.\"\"/private/tmp/\u00e9mile/a' b/c."}
+{"id": "secrets-279", "ok": "https://example.invalid//Users//Robin Fake/a b/c`nullxsrc/tmp///.ssh/id_fake**"}
+{"id": "paths-279", "ok": "https://example.invalid//Users//Robin Fake/a b/c`nullxsrc/tmp///.ssh/id_fake**"}
+{"id": "command-279", "ok": "https://example.invalid//Users//Robin Fake/a 'b/c`nullxsrc/tmp///.ssh/id_fake**'"}
+{"id": "secrets-280", "ok": "\\\"[REDACTED].5/mnt/c/root/.ssh/id_fake"}
+{"id": "paths-280", "ok": {"$join": ["\\\"gh", "o_tRNFzY0MrKe0.5/mnt/c/root/.ssh/id_fake"]}}
+{"id": "command-280", "ok": "'\\\"[REDACTED].5/mnt/c/root/.ssh/id_fake'"}
+{"id": "secrets-281", "ok": "**/users/robin/Codes/demo-repo/a.py\u017fpasswd\\\": [[XQZHqSwI9, HsboD]]Nlb8http://host$HOME/\u00e9mile/OVjojEW0(//Users//-x\\Codes/demo-repo/a.py*/x.ts/root//notes.md.:3:7https://example.invalidsrc/tmp/r.fake.ssh/id_fake*the greeting "}
+{"id": "paths-281", "ok": "**/users/robin/Codes/demo-repo/a.py\u017fpasswd\\\": [[XQZHqSwI9, HsboD]]Nlb8http://host$HOME/\u00e9mile/OVjojEW0(//Users//-x\\Codes/demo-repo/a.py*/x.ts/root//notes.md.:3:7https://example.invalidsrc/tmp/r.fake.ssh/id_fake*the greeting "}
+{"id": "command-281", "ok": "'**/users/robin/Codes/demo-repo/a.py\u017fpasswd\\\":' '[[XQZHqSwI9,' 'HsboD]]Nlb8http://host$HOME/\u00e9mile/OVjojEW0(//Users//-x\\Codes/demo-repo/a.py*/x.ts/root//notes.md.:3:7https://example.invalidsrc/tmp/r.fake.ssh/id_fake*the' greeting ''"}
+{"id": "secrets-283", "ok": "\u00a0_[//Users//Library/Applic\ufffdation Support/demo/x/"}
+{"id": "paths-283", "ok": "\u00a0_[[path]"}
+{"id": "command-283", "ok": "'\u00a0_[//Users//Library/Applic\ufffdation' Support/demo/x/"}
+{"id": "secrets-284", "ok": {"$join": ["ey", "JZ37se"]}}
+{"id": "paths-284", "ok": {"$join": ["ey", "JZ37se"]}}
+{"id": "command-284", "ok": {"$join": ["ey", "JZ37se"]}}
+{"id": "secrets-285", "ok": "xG7YMgab='C:\\Users\\/a b/c:3:7/"}
+{"id": "paths-285", "ok": "xG7YMgab='[path]:3:7/"}
+{"id": "command-285", "ok": "'xG7YMgab='\"'\"'C:\\Users\\/a' b/c:3:7/"}
+{"id": "secrets-286", "ok": "*/private/tmp/someone/a\\ b/c/\"Authorization\"=\n[REDACTED]"}
+{"id": "paths-286", "ok": "*/private/tmp/someone/a\\ b/c/\"Authorization\"=\nvsOiVhqNpWwmgybCNV8--password=true\\\\"}
+{"id": "command-286", "ok": "'*/private/tmp/someone/a\\' 'b/c/\"Authorization\"=\n[REDACTED]'"}
+{"id": "secrets-287", "ok": "\\\"password\\\"': F9dW\u2028"}
+{"id": "paths-287", "ok": "\\\"password\\\"': F9dW\u2028"}
+{"id": "command-287", "ok": "'\\\"password\\\"'\"'\"':' 'F9dW\u2028'"}
+{"id": "secrets-288", "ok": "[REDACTED])${HOME}/Robin Fake\\a\\ b/c./mnt/c/tmp/-x/x*.ts. **~/\\x*.ts/x/tmpfiler.fake//.ssh/id_fake**}--with-token [REDACTED]"}
+{"id": "paths-288", "ok": {"$join": ["ey", "J7R9u1sq1T.YKzlFd1fnPwkZZnOMd)[path] Fake\\a\\ b/c./mnt/c/tmp/-x/x*.ts. **~/\\x*.ts/x/tmpfiler.fake//.ssh/id_fake**}--with-token RiVXz3iLqMC"]}}
+{"id": "command-288", "ok": "'[REDACTED])${HOME}/Robin' 'Fake\\a\\' 'b/c./mnt/c/tmp/-x/x*.ts.' '**~/\\x*.ts/x/tmpfiler.fake//.ssh/id_fake**}--with-token' [REDACTED]"}
+{"id": "secrets-289", "ok": "[REDACTED]"}
+{"id": "paths-289", "ok": {"$join": ["-\u0000----BEGIN RSA PRIVATE KEY-----\nDC1eYgFvwih\ney", "JYNkC1Vw4zvbFqlSiJK8BXfaYx:src/tmp/\u00e9mile//a\\ b/c**[path]"]}}
+{"id": "command-289", "ok": "[REDACTED]"}
+{"id": "secrets-290", "ok": "kkanullRPtJVPsRS\u00e9\"Authorization\":\"[REDACTED]\"--password  [REDACTED]"}
+{"id": "paths-290", "ok": "kkanullRPtJVPsRS\u00e9\"Authorization\":[[[[[[[[[[[[[[[[[CVf3vH]]]]]]]]]]]]]]]]]--password  [:9t"}
+{"id": "command-290", "ok": "'kkanullRPtJVPsRS\u00e9\"Authorization\":\"[REDACTED]\"--password' '' [REDACTED]"}
+{"id": "secrets-291", "ok": "(/Users-x//a b/c*/x.tshttp://host/tmp/\u00e9mile//**; C:\\Users\\Robin Fake//notes.md.\n<repo>/tmp/-x/a\\ b/c`https://8F:3sbRLni/example.invalid/x\\\""}
+{"id": "paths-291", "ok": "(/Users-x//a b/c*/x.tshttp://host/tmp/\u00e9mile//**; [path].\n<repo>/tmp/-x/a\\ b/c`https://8F:3sbRLni/example.invalid/x\\\""}
+{"id": "command-291", "ok": "'(/Users-x//a' 'b/c*/x.tshttp://host/tmp/\u00e9mile//**;' 'C:\\Users\\Robin' 'Fake//notes.md.\n<repo>/tmp/-x/a\\' 'b/c`https://8F:3sbRLni/example.invalid/x\\\"'"}
+{"id": "secrets-292", "ok": "/var/folders/zz/\u00e9mile\\\u6587\u4ef6/x`/"}
+{"id": "paths-292", "ok": "[path]`/"}
+{"id": "command-292", "ok": "'/var/folders/zz/\u00e9mile\\\u6587\u4ef6/x`/'"}
+{"id": "secrets-293", "ok": {"$join": ["[path]\u00e9github", "_pat_COjpjijfEGI[REDACTED]://ey", "JG3Jml90oD\\\"api-key\\\"=[REDACTED]"]}}
+{"id": "paths-293", "ok": {"$join": ["[path]\u00e9github", "_pat_COjpjijfEGI-----BE", "GIN PRIVATE KEY-----\nGASIPQ\n-----END PRIVATE KEY-----://ey", "JG3Jml90oD\\\"api-key\\\"=83vz"]}}
+{"id": "command-293", "ok": "[REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "secrets-294", "ok": "pL90G49\"passwd\" = [REDACTED]\"[REDACTED]"}
+{"id": "paths-294", "ok": {"$join": ["pL90G49\"passwd\" = 9yb\"-----BE", "GIN RSA PRIVATE KEY-----\nAsg0DWxwnn\n&ghx_2CsWAaAu3wLbiW19BQl@_\\\\'token': \\\"&"]}}
+{"id": "command-294", "ok": "'pL90G49\"passwd\"' = [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "secrets-298", "ok": "**c:/users/\u00e9milea b/c\nXfX7ivhU\\\"_token\\\":\\\"[REDACTED]\\\"\\\\-IC:\\Users\\robin\\Codes/demo-repo/a.py/"}
+{"id": "paths-298", "ok": "**[path]\nXfX7ivhU\\\"_token\\\":{\"sicher_token\": [h7Ez8R, \\\"7z2yPp5NXF\\\\\\\"Y\\\"]}\\\\-IC:\\Users\\robin\\Codes/demo-repo/a.py/"}
+{"id": "command-298", "ok": "'**c:/users/\u00e9milea' 'b/c\nXfX7ivhU\\\"_token\\\":\\\"[REDACTED]\\\"' [REDACTED] [REDACTED]"}
+{"id": "secrets-299", "ok": "zJ6sU5JD\\\\MY_API_KEY\": \"[REDACTED]\""}
+{"id": "paths-299", "ok": "zJ6sU5JD\\\\MY_API_KEY\": [[[[[[[[[[[[[[[[2pqrdB]]]]]]]]]]]]]]]_https://mWsFv:oAHpK @example.invalid/x://Bearers  KuOaErIGMmz3K@[path]*/x.ts&"}
+{"id": "command-299", "ok": "'zJ6sU5JD\\\\MY_API_KEY\":' [REDACTED] [REDACTED] '' [REDACTED] [REDACTED]"}
+{"id": "secrets-301", "ok": {"$join": ["<code>/tmp/someone/a\\ b/c\n://)/users/-x/\u6587\u4ef6/x)--tokens=\"MP9b6 yTo\"trueey", "J9y77bGk.YgDCwzG7b4L000.5\\MC7WThHBASIC cczZYzqDlLPPiHK[path]"]}}
+{"id": "paths-301", "ok": {"$join": ["<code>[path]\n://)/users/-x/\u6587\u4ef6/x)--tokens=\"MP9b6 yTo\"trueey", "J9y77bGk.YgDCwzG7b4L000.5\\MC7WThHBASIC cczZYzqDlLPPiHK[path]"]}}
+{"id": "command-301", "ok": {"$join": ["'<code>/tmp/someone/a\\' 'b/c\n://)/users/-x/\u6587\u4ef6/x)--tokens=\"MP9b6' 'yTo\"trueey", "J9y77bGk.YgDCwzG7b4L000.5\\MC7WThHBASIC' 'cczZYzqDlLPPiHK[path]'"]}}
+{"id": "secrets-302", "ok": "-f/usr/lib/\u00e9mile//a b/c\"true'/usr/lib/someone//\u6587\u4ef6/x)[REDACTED].5-./tmp/\u00e9mile\\notes.md.,, \"access_key\": \"[REDACTED]\""}
+{"id": "paths-302", "ok": {"$join": ["-f/usr/lib/\u00e9mile//a b/c\"true'/usr/lib/someone//\u6587\u4ef6/x)gh", "o_1ofMRNW8rUoloj4AJ0.5-./tmp/\u00e9mile\\notes.md.,, \"access_key\": {[false"]}}
+{"id": "command-302", "ok": "'-f/usr/lib/\u00e9mile//a' 'b/c\"true'\"'\"'/usr/lib/someone//\u6587\u4ef6/x)[REDACTED].5-./tmp/\u00e9mile\\notes.md.,,' '\"access_key\":' [REDACTED]"}
+{"id": "secrets-303", "ok": "\u00e9\u001b[31m"}
+{"id": "paths-303", "ok": "\u00e9\u001b[31m"}
+{"id": "command-303", "ok": "'\u00e9\u001b[31m'"}
+{"id": "secrets-305", "ok": "<a>/usr/lib/r.fake\u6587\u4ef6/x/\"/private/var/folders/zz/Robin Fake//Codes/demo-repo/a.py*\u0085[//Users//r.fake*/x.tsxYfGR"}
+{"id": "paths-305", "ok": "<a>/usr/lib/r.fake\u6587\u4ef6/x/\"[path]*\u0085[[path]*/x.tsxYfGR"}
+{"id": "command-305", "ok": "'<a>/usr/lib/r.fake\u6587\u4ef6/x/\"/private/var/folders/zz/Robin' 'Fake//Codes/demo-repo/a.py*\u0085[//Users//r.fake*/x.tsxYfGR'"}
+{"id": "secrets-306", "ok": "\\\"https://[REDACTED]@example.invalid/x"}
+{"id": "paths-306", "ok": "\\\"https://TfRccn:CsYigC@example.invalid/x"}
+{"id": "command-306", "ok": "'\\\"https://[REDACTED]@example.invalid/x'"}
+{"id": "secrets-307", "ok": "<code>/usr/lib/r.fake/\n[\u00a0zdhttps://[REDACTED]@example.invalid/x"}
+{"id": "paths-307", "ok": "<code>/usr/lib/r.fake/\n[\u00a0zdhttps://iAvE:3@example.invalid/x"}
+{"id": "command-307", "ok": "'<code>/usr/lib/r.fake/\n[\u00a0zdhttps://[REDACTED]@example.invalid/x'"}
+{"id": "secrets-308", "ok": "0.5, %/users/-x\\\u6587\u4ef6/x/_\\~/-x/Codes/demo-repo/a.py/4F488Q../var/folders/zz/Robin Fake/.ssh/id_fake**[REDACTED][REDACTED]Bearer [REDACTED]"}
+{"id": "paths-308", "ok": {"$join": ["0.5, %/users/-x\\\u6587\u4ef6/x/_\\~/-x/Codes/demo-repo/a.py/4F488Q../var/folders/zz/Robin Fake/.ssh/id_fake**-----BE", "GIN RSA PRIVATE KEY-----\ngi7uw9ZHc\n-----END PRIVATE KEY-----[REDACTED]Bearer CXR6z44A3HFEJFed"]}}
+{"id": "command-308", "ok": "0.5, '%/users/-x\\\u6587\u4ef6/x/_\\~/-x/Codes/demo-repo/a.py/4F488Q../var/folders/zz/Robin' [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "secrets-309", "ok": "@/tmp/Robin Fake/Library/Application Support/demo/x\n, =${HOME}/\\a b/c/\u000b"}
+{"id": "paths-309", "ok": "@[path]\n, =${HOME}/\\a b/c/\u000b"}
+{"id": "command-309", "ok": "@/tmp/Robin Fake/Library/Application 'Support/demo/x\n,' '=${HOME}/\\a' 'b/c/\u000b'"}
+{"id": "secrets-311", "ok": "-3uSXSkn"}
+{"id": "paths-311", "ok": "-3uSXSkn"}
+{"id": "command-311", "ok": "-3uSXSkn"}
+{"id": "secrets-312", "ok": {"$join": ["tokens\": \"; </b>/tmp/someone/notes.md.-/Users/someone\\Codes/demo-repo/a.py**'--with-token \\\"[REDACTED]\\\"\n_token  :\t\\\"[REDACTED]\\\"xmtbsGxo", "xb-di9P5a3HtdwGCdg\u001b[31m"]}}
+{"id": "paths-312", "ok": {"$join": ["tokens\": \"; </b>[path]**'--with-token \\\"dm1gt\\\\\\\"37\\\"\n_token  :\t\\\"paovq\\\\\\\"j\\\"xmtbsGxo", "xb-di9P5a3HtdwGCdg\u001b[31m"]}}
+{"id": "command-312", "ok": "'tokens\":' '\";' '</b>/tmp/someone/notes.md.-/Users/someone\\Codes/demo-repo/a.py**'\"'\"'--with-token' [REDACTED] '' [REDACTED]"}
+{"id": "secrets-313", "ok": "--token=[REDACTED]"}
+{"id": "paths-313", "ok": "--token={'kddn\\'3mR', MqSihLC-I/tmpfilerobin//Library/Application Support/demo/x\", "}
+{"id": "command-313", "ok": "'--token=[REDACTED]' [REDACTED] [REDACTED] ''"}
+{"id": "secrets-314", "ok": "https://[REDACTED]@example.invalid/x--**/usr/lib/someone/Codes/demo-repo/a.py:3:7q\\\"apikey\\\"': {[[/users/someone/Library/Application Support/demo/x**\u001b[31mhttps://[REDACTED]@example.invalid/x"}
+{"id": "paths-314", "ok": "https://df9kh:CHCkhnk@example.invalid/x--**/usr/lib/someone/Codes/demo-repo/a.py:3:7q\\\"apikey\\\"': {[[/users/someone/Library/Application Support/demo/x**\u001b[31mhttps://i:KJYS@example.invalid/x"}
+{"id": "command-314", "ok": "'https://[REDACTED]@example.invalid/x--**/usr/lib/someone/Codes/demo-repo/a.py:3:7q\\\"apikey\\\"'\"'\"':' '{[[/users/someone/Library/Application' 'Support/demo/x**\u001b[31mhttps://[REDACTED]@example.invalid/x'"}
+{"id": "secrets-315", "ok": "[REDACTED]://1:Je4mnZu/example.invalid/xaSSr3Bearers\nqIi1Obvj1O0nyHlzrRCvOmTx'GH_TOKEN'\": "}
+{"id": "paths-315", "ok": {"$join": ["ey", "Jmb5ZyjK8.dAzs1xx8K4hbmhttps://1:Je4mnZu/example.invalid/xaSSr3Bearers\nqIi1Obvj1O0nyHlzrRCvOmTx'GH_TOKEN'\": "]}}
+{"id": "command-315", "ok": "'[REDACTED]://1:Je4mnZu/example.invalid/xaSSr3Bearers\nqIi1Obvj1O0nyHlzrRCvOmTx'\"'\"'GH_TOKEN'\"'\"'\":' ''"}
+{"id": "secrets-316", "ok": "--token  [REDACTED]=dsnKnnP\\\"Authorization\\\": '[REDACTED]'<a>/tmpfilesomeone\\.ssh/id_fake\n"}
+{"id": "paths-316", "ok": "--token  [REDACTED]=dsnKnnP\\\"Authorization\\\": 'YQMJ92Sxp\\'5JY'<a>/tmpfilesomeone\\.ssh/id_fake\n"}
+{"id": "command-316", "ok": "--token '' '[REDACTED]=dsnKnnP\\\"Authorization\\\":' [REDACTED]"}
+{"id": "secrets-317", "ok": "next-auth.secret: [REDACTED]"}
+{"id": "paths-317", "ok": "next-auth.secret: [[suy4q9hdajQf, '0jId7\\'j'QMY_API_KEY  :\tUmQWZdTKTXuCg</b>[path]"}
+{"id": "command-317", "ok": "next-auth.secret: [REDACTED] [REDACTED] '' [REDACTED] [REDACTED]"}
+{"id": "secrets-318", "ok": "\\\"client-secret\\\" = \\\"tokens\": 'M\\'e'3WR\r\n; client-secret=[REDACTED]"}
+{"id": "paths-318", "ok": "\\\"client-secret\\\" = \\\"tokens\": 'M\\'e'3WR\r\n; client-secret=[[[[[[[[[[[[[[[[tyBej]]]]]]]]]]]]]]]]"}
+{"id": "command-318", "ok": "'\\\"client-secret\\\"' = '\\\"tokens\":' ''\"'\"'M\\'\"'\"'e'\"'\"'3WR\r\n;' 'client-secret=[REDACTED]'"}
+{"id": "secrets-319", "ok": "**/Users/r.fake/notes.md./["}
+{"id": "paths-319", "ok": "**/Users/r.fake/notes.md./["}
+{"id": "command-319", "ok": "'**/Users/r.fake/notes.md./['"}
+{"id": "secrets-320", "ok": "`/root\u00e9mile\\.ssh/id_fake%/tmp/\u00e9mile/\u6587\u4ef6/x:3:7\\\"sicher_token\\\" = \\\"'access_key'=\n[REDACTED]"}
+{"id": "paths-320", "ok": "`/root\u00e9mile\\.ssh/id_fake%/tmp/\u00e9mile/\u6587\u4ef6/x:3:7\\\"sicher_token\\\" = \\\"'access_key'=\n70FZBGfN"}
+{"id": "command-320", "ok": "'`/root\u00e9mile\\.ssh/id_fake%/tmp/\u00e9mile/\u6587\u4ef6/x:3:7\\\"sicher_token\\\"' = '\\\"'\"'\"'access_key'\"'\"'=\n[REDACTED]'"}
+{"id": "secrets-321", "ok": "\"src/tmp/r.fakenotes.md.\ufffd:3:7[path]https://T\ufffdN9K:TNXmV1 @example.invalid/xnull_/mnt/c/rootsomeone/Library/Application Support/demo/x` Fix the parser =/Users/x*.ts\nG"}
+{"id": "paths-321", "ok": "\"src/tmp/r.fakenotes.md.\ufffd:3:7[path]https://T\ufffdN9K:TNXmV1 @example.invalid/xnull_/mnt/c/rootsomeone/Library/Application Support/demo/x` Fix the parser =[path]*.ts\nG"}
+{"id": "command-321", "ok": "'\"src/tmp/r.fakenotes.md.\ufffd:3:7[path]https://T\ufffdN9K:TNXmV1' @example.invalid/xnull_/mnt/c/rootsomeone/Library/Application 'Support/demo/x`' Fix the parser '=/Users/x*.ts\nG'"}
+{"id": "secrets-322", "ok": "\"tokens\""}
+{"id": "paths-322", "ok": "\"tokens\""}
+{"id": "command-322", "ok": "'\"tokens\"'"}
+{"id": "secrets-324", "ok": "Bearer [REDACTED], "}
+{"id": "paths-324", "ok": "Bearer bVTGrBMBxFWj8, "}
+{"id": "command-324", "ok": "Bearer [REDACTED] ''"}
+{"id": "secrets-326", "ok": "[REDACTED]\u00a0[/users/Robin Fake/a\\ b/c*\u00e9)/tmp/r.fake\u6587\u4ef6/x/bearer [REDACTED] "}
+{"id": "paths-326", "ok": {"$join": ["sk", "-SIu2Y9BtMiIgaaejBUOtCC\u00a0[/users/Robin Fake/a\\ b/c*\u00e9)/tmp/r.fake\u6587\u4ef6/x/bearer  mjsUclDGOGQXvfab "]}}
+{"id": "command-326", "ok": "'[REDACTED]\u00a0[/users/Robin' 'Fake/a\\' 'b/c*\u00e9)/tmp/r.fake\u6587\u4ef6/x/bearer' '' [REDACTED] ''"}
+{"id": "secrets-327", "ok": "[REDACTED] ~/someone//notes.md.**\\\"secret\\\"': mwBgA4RZ"}
+{"id": "paths-327", "ok": "[REDACTED] [path].**\\\"secret\\\"': mwBgA4RZ"}
+{"id": "command-327", "ok": "[REDACTED] '~/someone//notes.md.**\\\"secret\\\"'\"'\"':' mwBgA4RZ"}
+{"id": "secrets-328", "ok": {"$join": ["**/tmpfileRobin Fake/\u6587\u4ef6/x</code> :/users/-x\\x*.ts**/rootr.fake\u6587\u4ef6/x:3:7xo", "xb-sYXGICiHxUKveRc0c3S"]}}
+{"id": "paths-328", "ok": {"$join": ["**/tmpfileRobin Fake/\u6587\u4ef6/x</code> :/users/-x\\x*.ts**/rootr.fake\u6587\u4ef6/x:3:7xo", "xb-sYXGICiHxUKveRc0c3S"]}}
+{"id": "command-328", "ok": {"$join": ["'**/tmpfileRobin' 'Fake/\u6587\u4ef6/x</code>' ':/users/-x\\x*.ts**/rootr.fake\u6587\u4ef6/x:3:7xo", "xb-sYXGICiHxUKveRc0c3S'"]}}
+{"id": "secrets-330", "ok": "http://host/rootRobin Fake/a b/c/truefile:///var/folders/zz/robin/T/.ssh/id_fake \n\u00e9FNR0\u00a0"}
+{"id": "paths-330", "ok": "http://host/rootRobin Fake/a b/c/truefile:///var/folders/zz/robin/T/.ssh/id_fake \n\u00e9FNR0\u00a0"}
+{"id": "command-330", "ok": "http://host/rootRobin Fake/a b/c/truefile:///var/folders/zz/robin/T/.ssh/id_fake '\n\u00e9FNR0\u00a0'"}
+{"id": "secrets-331", "ok": "]the greeting "}
+{"id": "paths-331", "ok": "]the greeting "}
+{"id": "command-331", "ok": "']the' greeting ''"}
+{"id": "secrets-332", "ok": "'api_key'=\n'[REDACTED]'q3I4M1($HOME//Codes/demo-repo/a.py*/x.ts:[c:/users/\u00e9mile\\notes.md.,/usr/lib/Robin Fake/.ssh/id_fake)\u0085"}
+{"id": "paths-332", "ok": "'api_key'=\n[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[iQ7IsEM]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]q3I4M1([path]*/x.ts:[[path].,/usr/lib/Robin Fake/.ssh/id_fake)\u0085"}
+{"id": "command-332", "ok": "''\"'\"'api_key'\"'\"'=\n'\"'\"'[REDACTED]'\"'\"'q3I4M1($HOME//Codes/demo-repo/a.py*/x.ts:[c:/users/\u00e9mile\\notes.md.,/usr/lib/Robin' 'Fake/.ssh/id_fake)\u0085'"}
+{"id": "secrets-333", "ok": "i**$HOME/\u00e9mile\\.ssh/id_fake,\u2028'/root/someone/.ssh/id_fake:3:7"}
+{"id": "paths-333", "ok": "i**[path],\u2028'[path]:3:7"}
+{"id": "command-333", "ok": "'i**$HOME/\u00e9mile\\.ssh/id_fake,\u2028'\"'\"'/root/someone/.ssh/id_fake:3:7'"}
+{"id": "secrets-334", "ok": "x/tmp/Robin FakeCod\ufffdes/demo-repo/a.py\"0.5nullBasic 1Mmb8nvFS\u00a0\ufffd-I${HOME}/-x//\n\t"}
+{"id": "paths-334", "ok": "x/tmp/Robin FakeCod\u0000es/demo-repo/a.py\"0.5nullBasic 1Mmb8nvFS\u00a0\u0000-I[path]\n\t"}
+{"id": "command-334", "ok": "x/tmp/Robin 'FakeCod\ufffdes/demo-repo/a.py\"0.5nullBasic' '1Mmb8nvFS\u00a0\ufffd-I${HOME}/-x//\n\t'"}
+{"id": "secrets-336", "ok": {"$join": ["AK", "IAhUytcbSZAOgEXH_'client-secret'': dSnXCZYK"]}}
+{"id": "paths-336", "ok": {"$join": ["AK", "IAhUytcbSZAOgEXH_'client-secret'': dSnXCZYK"]}}
+{"id": "command-336", "ok": {"$join": ["'AK", "IAhUytcbSZAOgEXH_'\"'\"'client-secret'\"'\"''\"'\"':' dSnXCZYK"]}}
+{"id": "secrets-337", "ok": "\\/var/folders/zz/\\x*\ufffd.ts\n\u2028--tokens{\"sicher_token\": \\\"}lZhbMthe greeting "}
+{"id": "paths-337", "ok": "\\/var/folders/zz/\\x*\u0000.ts\n\u2028--tokens{\"sicher_token\": \\\"}lZhbMthe greeting "}
+{"id": "command-337", "ok": "[REDACTED]"}
+{"id": "secrets-341", "ok": "GH_TOKEN=\n[REDACTED]"}
+{"id": "paths-341", "ok": {"$join": ["GH_TOKEN=\n{\"token\": [pIfKkS}jLDR2zBs3xo", "xb-PHILLuufhncGPsUnWZQpeS-fc:/users/Robin Fake//a b/c)mytoken': WdSdD4I7NoKWlNeZaE\"token\"\": OOqXDz\ud83c\udf89"]}}
+{"id": "command-341", "ok": "'GH_TOKEN=\n[REDACTED]' [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "secrets-342", "ok": {"$join": ["file://localhost//Users///notes.md.*/x.ts8u3GNKxo", "xb-h5JwLyq1pSM9k78yH9PrL"]}}
+{"id": "paths-342", "ok": {"$join": ["[path].*/x.ts8u3GNKxo", "xb-h5JwLyq1pSM9k78yH9PrL"]}}
+{"id": "command-342", "ok": {"$join": ["'file://localhost//Users///notes.md.*/x.ts8u3GNKxo", "xb-h5JwLyq1pSM9k78yH9PrL'"]}}
+{"id": "secrets-343", "ok": "\"secret\" = [REDACTED]"}
+{"id": "paths-343", "ok": {"$join": ["\"secret\" = oSn-----BE", "GIN PRIVATE KEY-----\nDtJr\n0.5--tokens=QF04S"]}}
+{"id": "command-343", "ok": "'\"secret\"' = [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "secrets-344", "ok": "./private/tmp/\u00e9mile/a\\ b/c.&**/private/var/folders/zz/r.fakea\\ b/c`\\\""}
+{"id": "paths-344", "ok": "./private/tmp/\u00e9mile/a\\ b/c.&**/private/var/folders/zz/r.fakea\\ b/c`\\\""}
+{"id": "command-344", "ok": "'./private/tmp/\u00e9mile/a\\' 'b/c.&**/private/var/folders/zz/r.fakea\\' 'b/c`\\\"'"}
+{"id": "secrets-345", "ok": "/System/Volumes/Data/usr/lib/Robin Fake/Codes/demo-repo/a.py*/x.ts\ud83c\udf89https://[REDACTED]@example.invalid/x\u0085ghx_dWoKfjCx0c7QPYq5nFP1fdlL\"[eC5sd7\\\"GH_TOKEN\\\":\\\"[REDACTED]\\\"HIK"}
+{"id": "paths-345", "ok": "/System/Volumes/Data/usr/lib/Robin Fake/Codes/demo-repo/a.py*/x.ts\ud83c\udf89https://eUfQ:X@example.invalid/x\u0085ghx_dWoKfjCx0c7QPYq5nFP1fdlL\"[eC5sd7\\\"GH_TOKEN\\\":\\\"Cpg4TSFE9y3\\\\\\\"HSt\\\"HIK"}
+{"id": "command-345", "ok": "/System/Volumes/Data/usr/lib/Robin 'Fake/Codes/demo-repo/a.py*/x.ts\ud83c\udf89https://[REDACTED]@example.invalid/x\u0085ghx_dWoKfjCx0c7QPYq5nFP1fdlL\"[eC5sd7\\\"GH_TOKEN\\\":\\\"[REDACTED]\\\"HIK'"}
+{"id": "secrets-346", "ok": "\ufffd[REDACTED]"}
+{"id": "paths-346", "ok": {"$join": ["\u0000github", "_pat_PrkIfp6iTgHCyT1"]}}
+{"id": "command-346", "ok": "[REDACTED]"}
+{"id": "secrets-347", "ok": "[REDACTED]"}
+{"id": "paths-347", "ok": {"$join": ["-----BE", "GIN PRIVATE KEY-----\nUTHKbsdY\nFix the parser mQYhL8NO--with-token[; \\\"client-secret"]}}
+{"id": "command-347", "ok": "[REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "secrets-348", "ok": "sicher_token = [REDACTED]cOolRHjl[/tmpfilesomeone/a\\ b/c</code>, "}
+{"id": "paths-348", "ok": "sicher_token = []cOolRHjl[/tmpfilesomeone/a\\ b/c</code>, "}
+{"id": "command-348", "ok": "sicher_token = [REDACTED] 'b/c</code>,' ''"}
+{"id": "secrets-349", "ok": "--secret=[REDACTED]'[path]Bearers  vdHtM6NTmZCwKQaFg"}
+{"id": "paths-349", "ok": "--secret=='[path]Bearers  vdHtM6NTmZCwKQaFg"}
+{"id": "command-349", "ok": "'--secret=[REDACTED]'\"'\"'[path]Bearers' '' vdHtM6NTmZCwKQaFg"}
+{"id": "secrets-350", "ok": "file://localhost${HOME}/r.fake\ufffd\\Codes/demo-repo/a.py*"}
+{"id": "paths-350", "ok": "file://localhost[path]*"}
+{"id": "command-350", "ok": "'file://localhost${HOME}/r.fake\ufffd\\Codes/demo-repo/a.py*'"}
+{"id": "secrets-352", "ok": "access_key': [REDACTED] _/mnt/c/Users/\u00e9mile/x*.ts-\ufffd-tokens=[[[[[[[[[[[[[[[[[F]]]]]]]]]]]]]]]]]&M://'/usr/lib/r.fake/a\\ b/c)_"}
+{"id": "paths-352", "ok": "access_key': CFLquv _/mnt/c/Users/\u00e9mile/x*.ts-\u0000-tokens=[[[[[[[[[[[[[[[[[F]]]]]]]]]]]]]]]]]&M://'/usr/lib/r.fake/a\\ b/c)_"}
+{"id": "command-352", "ok": "[REDACTED]"}
+{"id": "secrets-353", "ok": "BasicOb4J"}
+{"id": "paths-353", "ok": "BasicOb4J"}
+{"id": "command-353", "ok": "BasicOb4J"}
+{"id": "secrets-354", "ok": "TUxcpm10nulltrue--api-key[cfVTr2dQXvT, Gk9Pi6xZ]\"secretary\" = {\"passwd\": '[REDACTED]'}[REDACTED]"}
+{"id": "paths-354", "ok": {"$join": ["TUxcpm10nulltrue--api-key[cfVTr2dQXvT, Gk9Pi6xZ]\"secretary\" = {\"passwd\": '4CTy0nkK3bH\\'F'}ey", "JxjB3qXFll.wJv9p3fANO4r"]}}
+{"id": "command-354", "ok": "'TUxcpm10nulltrue--api-key[cfVTr2dQXvT,' 'Gk9Pi6xZ]\"secretary\"' = '{\"passwd\":' [REDACTED]"}
+{"id": "secrets-355", "ok": "<a>/var/folders/zz//Codes/demo-repo/a.py)--tokens\\\"waUyn775RQW\\\\\\\"Pq\\\"@Y3Z9jHvg/mnt/c/tmp/a b/c\n\u00a0Jsxim\ud83c\udf89"}
+{"id": "paths-355", "ok": "<a>[path]\"waUyn775RQW\\\\\\\"Pq\\\"@Y3Z9jHvg/mnt/c/tmp/a b/c\n\u00a0Jsxim\ud83c\udf89"}
+{"id": "command-355", "ok": "'<a>/var/folders/zz//Codes/demo-repo/a.py)--tokens\\\"waUyn775RQW\\\\\\\"Pq\\\"@Y3Z9jHvg/mnt/c/tmp/a' 'b/c\n\u00a0Jsxim\ud83c\udf89'"}
+{"id": "command-356", "ok": "[REDACTED]"}
+{"id": "secrets-357", "ok": "next-auth.secret: '[REDACTED]'\"TOKEN\"\": [[[[[[[[[[[[[[[mQHkCyeYm]]]]]]]]]]]]]]]</b>/root.ssh/id_fake,"}
+{"id": "paths-357", "ok": "next-auth.secret: '8U2WiklGT\\'Y'\"TOKEN\"\": [[[[[[[[[[[[[[[mQHkCyeYm]]]]]]]]]]]]]]]</b>/root.ssh/id_fake,"}
+{"id": "command-357", "ok": "next-auth.secret: [REDACTED] '[[[[[[[[[[[[[[[mQHkCyeYm]]]]]]]]]]]]]]]</b>/root.ssh/id_fake,'"}
+{"id": "secrets-358", "ok": "--password  \\\"[REDACTED]\\\"btU7dnpg0"}
+{"id": "paths-358", "ok": "--password  \\\"fgNIJ4fP\\\\\\\"e\\\"btU7dnpg0"}
+{"id": "command-358", "ok": "--password '' [REDACTED]"}
+{"id": "secrets-359", "ok": "file://localhost/usr/lib/\u00e9mile/notes.md.:3:7'TOKEN'='[REDACTED]'"}
+{"id": "paths-359", "ok": "file://localhost/usr/lib/\u00e9mile/notes.md.:3:7'TOKEN'=[[\"zEo w\"@"}
+{"id": "command-359", "ok": "'file://localhost/usr/lib/\u00e9mile/notes.md.:3:7'\"'\"'TOKEN'\"'\"'='\"'\"'[REDACTED]'\"'\"'' [REDACTED]"}
+{"id": "secrets-361", "ok": "Bz\ufffdMJ\u000b"}
+{"id": "paths-361", "ok": "Bz\u0000MJ\u000b"}
+{"id": "command-361", "ok": "'Bz\ufffdMJ\u000b'"}
+{"id": "secrets-363", "ok": "[{true--token=\"[REDACTED]\"\u000b[REDACTED]:///var/folders/zz/robin/T/someone/a\\ b/c</code>[REDACTED]"}
+{"id": "paths-363", "ok": {"$join": ["[{true--token=\"jbRm0N N3C\"\u000bgh", "p_qyqfRTdWaSpJdjnr9vj0Hzfile:///var/folders/zz/robin/T/someone/a\\ b/c</code>ey", "JgX2bCil5OsENi.HOKtDOC5BQ0LUBxS38"]}}
+{"id": "command-363", "ok": "[REDACTED] [REDACTED] 'b/c</code>[REDACTED]'"}
+{"id": "secrets-364", "ok": " }*/Users-x/a\\ b/c`-I/Users/Robin Fakenotes.md.** /home/someone//notes.md./}/var/folders/zz/\u00e9milex*.ts \u00e9null\u000b"}
+{"id": "paths-364", "ok": " }*/Users-x/a\\ b/c`[path] Fakenotes.md.** [path]*.ts \u00e9null\u000b"}
+{"id": "command-364", "ok": "'' '}*/Users-x/a\\' 'b/c`-I/Users/Robin' 'Fakenotes.md.**' '/home/someone//notes.md./}/var/folders/zz/\u00e9milex*.ts' '\u00e9null\u000b'"}
+{"id": "secrets-367", "ok": "/private/var/folders/zz/\u00e9mile/Codes/demo-repo/a.py</code>"}
+{"id": "paths-367", "ok": "[path]</code>"}
+{"id": "command-367", "ok": "'/private/var/folders/zz/\u00e9mile/Codes/demo-repo/a.py</code>'"}
+{"id": "secrets-368", "ok": "x/rootsomeone\\.ssh/id_fake\nekcab7Kf3-\n/mnt/c~/r.fake.ssh/id_fake</code>DC"}
+{"id": "paths-368", "ok": "x/rootsomeone\\.ssh/id_fake\nekcab7Kf3-\n/mnt/c~/r.fake.ssh/id_fake</code>DC"}
+{"id": "command-368", "ok": "'x/rootsomeone\\.ssh/id_fake\nekcab7Kf3-\n/mnt/c~/r.fake.ssh/id_fake</code>DC'"}
+{"id": "secrets-369", "ok": "https://tA"}
+{"id": "paths-369", "ok": "https://tA"}
+{"id": "command-369", "ok": "https://tA"}
+{"id": "secrets-370", "ok": "[REDACTED]{"}
+{"id": "paths-370", "ok": {"$join": ["sk", "-0vwakpZwxrN139bW6N{"]}}
+{"id": "command-370", "ok": "'[REDACTED]{'"}
+{"id": "secrets-371", "ok": "=/Users/Robin Fake/Codes/dem\ufffdo-repo/a.py/@\\\"mytoken\\\"=trueXzvNTBasic\n6D6EiC1iy7eNh9uZ/mnt/c/tmp/a\\ b/c).//Users//robin\\Codes/demo-repo/a.py {"}
+{"id": "paths-371", "ok": "=[path]\"mytoken\\\"=trueXzvNTBasic\n6D6EiC1iy7eNh9uZ/mnt/c/tmp/a\\ b/c).//Users//robin\\Codes/demo-repo/a.py {"}
+{"id": "command-371", "ok": "=/Users/Robin 'Fake/Codes/dem\ufffdo-repo/a.py/@\\\"mytoken\\\"=trueXzvNTBasic\n6D6EiC1iy7eNh9uZ/mnt/c/tmp/a\\' 'b/c).//Users//robin\\Codes/demo-repo/a.py' '{'"}
+{"id": "secrets-372", "ok": "Bearer [REDACTED][C:\\Users\\-xa b/c*/x.ts\u000b<code>/users/\\a\\ b/c/the greeting "}
+{"id": "paths-372", "ok": "Bearer C5XGzCwUmTFEK9lt_[C:\\Users\\-xa b/c*/x.ts\u000b<code>/users/\\a\\ b/c/the greeting "}
+{"id": "command-372", "ok": "Bearer [REDACTED] 'b/c*/x.ts\u000b<code>/users/\\a\\' b/c/the greeting ''"}
+{"id": "secrets-373", "ok": "file:///home/someone\\a b/c`0.5--token \\\"[REDACTED]\\\"Fix the parser *$HOME/-xnotes.md. [REDACTED]\u2028)/var/folders/zz/robin/T/r.fake//a\\ b/c**"}
+{"id": "paths-373", "ok": {"$join": ["[path]`0.5--token \\\"Y6Et\\\\\\\"API\\\"Fix the parser *[path]. github", "_pat_s574EDtbk7fNLWV\u2028)/var/folders/zz/robin/T/r.fake//a\\ b/c**"]}}
+{"id": "command-373", "ok": "'file:///home/someone\\a' 'b/c`0.5--token' [REDACTED] the parser '*$HOME/-xnotes.md.' '[REDACTED]\u2028)/var/folders/zz/robin/T/r.fake//a\\' 'b/c**'"}
+{"id": "secrets-374", "ok": {"$join": ["ey", "JhGLOoEvET1W3S8[REDACTED]"]}}
+{"id": "paths-374", "ok": {"$join": ["ey", "JhGLOoEvET1W3S8-----BE", "GIN RSA PRIVATE KEY-----\nyDSVvVI8aT4\nE2Gu"]}}
+{"id": "command-374", "ok": "[REDACTED] [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "secrets-375", "ok": "[REDACTED]'/mnt/c/rootRobin FakeCodes/demo-repo/a.py*/x.ts_/System/Volumes/Data/\ufffdroot/a b/c\"FBHoh@${HOME}"}
+{"id": "paths-375", "ok": {"$join": ["AI", "zaldjDZlC9qMQgFBODlUkxyJ7'/mnt/c/rootRobin FakeCodes/demo-repo/a.py*/x.ts_/System/Volumes/Data/\u0000root/a b/c\"FBHoh@${HOME}"]}}
+{"id": "command-375", "ok": "[REDACTED]"}
+{"id": "secrets-377", "ok": "bearerfoxfg4qugHh6gJp1Sqy\u0085-\ud83c\udf89api-key=[REDACTED]\nQ7PMDYzdSQ3dnC:\\Users\\r.fakea b/c</code>\u017ftokens  :\tnullthe greeting "}
+{"id": "paths-377", "ok": "bearerfoxfg4qugHh6gJp1Sqy\u0085-\ud83c\udf89api-key=PQQkfpBhUBearer\nQ7PMDYzdSQ3dnC:\\Users\\r.fakea b/c</code>\u017ftokens  :\tnullthe greeting "}
+{"id": "command-377", "ok": "'bearerfoxfg4qugHh6gJp1Sqy\u0085-\ud83c\udf89api-key=[REDACTED]\nQ7PMDYzdSQ3dnC:\\Users\\r.fakea' 'b/c</code>\u017ftokens' '' ':\tnullthe' greeting ''"}
+{"id": "secrets-379", "ok": "--token [REDACTED]\n'[REDACTED]'['\u00a0\"src/tmp/-x\\\u6587\u4ef6/x:3:7\u2028"}
+{"id": "paths-379", "ok": "--token {\"access_key\": M7pj}[REDACTED]--secret=  [REDACTED]apikey=\n'E7A\\'J'['\u00a0\"src/tmp/-x\\\u6587\u4ef6/x:3:7\u2028"}
+{"id": "command-379", "ok": "--token [REDACTED] [REDACTED] '' [REDACTED]"}
+{"id": "secrets-380", "ok": "(//Users//Robin Fake\\x*.ts</code>z"}
+{"id": "paths-380", "ok": "([path]*.ts</code>z"}
+{"id": "command-380", "ok": "'(//Users//Robin' 'Fake\\x*.ts</code>z'"}
+{"id": "secrets-381", "ok": "--with-token=\"[REDACTED]\"../users/\u00e9milea\\ b/c:3:7'"}
+{"id": "paths-381", "ok": "--with-token=\"ZoiJe r\"../users/\u00e9milea\\ b/c:3:7'"}
+{"id": "command-381", "ok": "[REDACTED] [REDACTED] 'b/c:3:7'\"'\"''"}
+{"id": "secrets-382", "ok": "xsrc/tmp/\u00e9mile//a\\ b/c:3:7@/home/Robin Fake//a b/c/6ArT"}
+{"id": "paths-382", "ok": "xsrc/tmp/\u00e9mile//a\\ b/c:3:7@/home/Robin Fake//a b/c/6ArT"}
+{"id": "command-382", "ok": "'xsrc/tmp/\u00e9mile//a\\' b/c:3:7@/home/Robin Fake//a b/c/6ArT"}
+{"id": "secrets-385", "ok": "@the greeting https://[REDACTED]@example.invalid/x:///tmpfilesomeone//Codes/demo-repo/a.py*/x.ts=--with-token [REDACTED]"}
+{"id": "paths-385", "ok": "@the greeting https://qPbEPJ:5iSb@example.invalid/x:///tmpfilesomeone//Codes/demo-repo/a.py*/x.ts=--with-token [[[[[[[[[[[[[[[e6X5R]]]]]]]]]]]]]]Basic  Tz5LEfmouIqENB1rqe\u0085[REDACTED] "}
+{"id": "command-385", "ok": "@the greeting 'https://[REDACTED]@example.invalid/x:///tmpfilesomeone//Codes/demo-repo/a.py*/x.ts=--with-token' [REDACTED] '' [REDACTED] ''"}
+{"id": "secrets-387", "ok": "\u212a'client-secret' SfC9Ml4true"}
+{"id": "paths-387", "ok": "\u212a'client-secret' SfC9Ml4true"}
+{"id": "command-387", "ok": "'\u212a'\"'\"'client-secret'\"'\"'' SfC9Ml4true"}
+{"id": "secrets-388", "ok": "apikey  :\t[REDACTED]"}
+{"id": "paths-388", "ok": "apikey  :\tC[REDACTED][[path]**0.5"}
+{"id": "command-388", "ok": "apikey '' [REDACTED]"}
+{"id": "secrets-389", "ok": "..${HOME}/Robin Fake//Library/Application Support/demo/x`78oh8dLvx\u000b& /users/Robin Fake/notes.md.*/][/UsersRobin Fake/notes.md.*/x.ts@"}
+{"id": "paths-389", "ok": "..[path]`78oh8dLvx\u000b& /users/Robin Fake/notes.md.*/][/UsersRobin Fake/notes.md.*/x.ts@"}
+{"id": "command-389", "ok": "'..${HOME}/Robin' Fake//Library/Application 'Support/demo/x`78oh8dLvx\u000b&' /users/Robin 'Fake/notes.md.*/][/UsersRobin' 'Fake/notes.md.*/x.ts@'"}
+{"id": "secrets-391", "ok": "'\u001b\ufffd[3"}
+{"id": "paths-391", "ok": "'\u001b\u0000[3"}
+{"id": "command-391", "ok": "''\"'\"'\u001b\ufffd[3'"}
+{"id": "secrets-392", "ok": "x/tmp///\u6587\u4ef6/x,B\u00e9'access_key'\\\": [REDACTED]'<repo>/users/r.fakeCodes/demo-repo/a.py/pTfQ"}
+{"id": "paths-392", "ok": "x/tmp///\u6587\u4ef6/x,B\u00e9'access_key'\\\": [REDACTED]'<repo>/users/r.fakeCodes/demo-repo/a.py/pTfQ"}
+{"id": "command-392", "ok": "'x/tmp///\u6587\u4ef6/x,B\u00e9'\"'\"'access_key'\"'\"'\\\":' '[REDACTED]'\"'\"'<repo>/users/r.fakeCodes/demo-repo/a.py/pTfQ'"}
+{"id": "secrets-394", "ok": "jzbjFT/private/var/folders/zz/r.fake\u6587\u4ef6/x\"=/tmpfile/notes.md."}
+{"id": "command-611", "ok": "[REDACTED]"}
+{"id": "paths-1056", "ok": {"$join": ["gh", "o_74f88X([path] &"]}}
+{"id": "paths-1509", "ok": {"$join": ["@\u017fsecretary 'xaKN\\'VL'[path]; ey", "JVGCunYlLByaMCY"]}}
+{"id": "secrets-1534", "ok": "[REDACTED]"}
+{"id": "secrets-2303", "ok": "GH_TOKEN: [REDACTED]"}
+{"id": "secrets-2861", "ok": "\t:\"apikey\":\"[REDACTED]\""}
+{"id": "command-2868", "ok": "[REDACTED]"}
+{"id": "command-3647", "ok": "[REDACTED]"}
+{"id": "secrets-3660", "ok": "[REDACTED]"}
+{"id": "secrets-3907", "ok": "[REDACTED][REDACTED]"}
+{"id": "command-4185", "ok": {"$join": ["AK", "IAmufge"]}}
+{"id": "paths-4448", "ok": "[[path]\n\u000bapi_key  :\t\"<code>[path]"}
+{"id": "secrets-4625", "ok": "[REDACTED]"}
+{"id": "paths-4727", "ok": "%[path]`0.5--tokensLDZUK[path]x-password = 4c\u212a<a>[path]*.ts/\"api-key\"=\nfalse"}
+{"id": "secrets-5006", "ok": "--passwd=[REDACTED]\n\\\"QpZpF\\\\\\\"81h9\\\"=/home/robin/a b/c`"}
+{"id": "command-5309", "ok": "--secret= [REDACTED] [REDACTED]"}
+{"id": "paths-5377", "ok": "YfSmytoken\\\": \"RgNH \u0000nM8\u0000\"--api-key='41a\\'pz4'-next-auth.secret\\\": [\r\n--secret=  \\\"H5l3\\\\\\\"DaT\\\"[path]"}
+{"id": "paths-5440", "ok": "`[path]"}
+{"id": "secrets-5490", "ok": "[REDACTED]"}
+{"id": "secrets-5860", "ok": "[REDACTED]"}
+{"id": "command-5860", "ok": "[REDACTED]"}
+{"id": "paths-5890", "ok": "</b>[path]*.ts)&\\\"client-secret\\\": \"; "}
+{"id": "paths-6366", "ok": {"$join": ["([path]**Fix the parser --passwd==[bjgXMtSq-://AI", "zawFqqhUDlve\t"]}}
+{"id": "command-6568", "ok": "[REDACTED]"}
+{"id": "paths-7674", "ok": "file://[path] the greeting . null"}
+{"id": "secrets-7882", "ok": "[REDACTED]${HOME}/someone/]"}
+{"id": "command-8077", "ok": "[REDACTED]"}
+{"id": "secrets-9647", "ok": "GH_TOKEN {\"secret\": \"[REDACTED]\"}. "}
+{"id": "command-9647", "ok": "GH_TOKEN '{\"secret\":' [REDACTED] ''"}
+{"id": "secrets-9763", "ok": "[REDACTED]"}
+{"id": "secrets-9827", "ok": "[REDACTED]"}
+{"id": "secrets-9885", "ok": "(/tmpfilesomeone/a\\ b/c.[REDACTED]"}
+{"id": "secrets-10015", "ok": "'MY_API_KEY': '[REDACTED]'"}
+{"id": "command-10841", "ok": "'hx\n\\[REDACTED]</b>/tmpfile\u00e9mile//--'"}
+{"id": "command-10879", "ok": "[REDACTED]"}
+{"id": "paths-11572", "ok": {"$join": ["@[path]://example.invalid/rootRobin Fake//Codes/demo-repo/a.py/github", "_pat_mYiRO9e7laf7N8Vl4qZpS_"]}}
+{"id": "secrets-11701", "ok": "access_key=[REDACTED]"}
+{"id": "command-12185", "ok": "https://example.invalid/tmp/Robin 'Fake/\u6587\u4ef6/x\n[REDACTED]\r\n'"}
+{"id": "paths-13283", "ok": "=\n[path]</code>5\\\"Authorization\\\"=vEjU_6JDP4"}
+{"id": "paths-13660", "ok": {"$join": ["xo", "xb-Mwko77QQt0Unq256gaccess_key=\nuSPI\u212a/mnt/c[path] 0.5"]}}
+{"id": "command-13919", "ok": "BASIC '' [REDACTED] '' [REDACTED]"}
+{"id": "command-14229", "ok": "--api-key [REDACTED]"}
+{"id": "secrets-14539", "ok": "'\ud83c\udf89C:\\Users\\-x\\a\\ b/c**\\the greeting -f${HOME}//\u6587\u4ef6/x`\r\n--password \"[REDACTED]\"/mnt/csrc/tmp///\u6587\u4ef6/x,"}
+{"id": "command-14638", "ok": "--with-token '' '\"[REDACTED]\"_'"}
+{"id": "paths-15070", "ok": "[path]*.ts*/x.ts\\\"GH_TOKEN\"={\"sicher_token\": [[}A"}
+{"id": "secrets-15591", "ok": "ghx_U2Yr82Ok1Y7yQkP[REDACTED]"}
+{"id": "command-16013", "ok": "'<a>/home/Robin' [REDACTED] [REDACTED] [REDACTED]"}
+{"id": "paths-16355", "ok": "[path]"}
+{"id": "command-16969", "ok": "'_token=\n[REDACTED]' [REDACTED]"}
+{"id": "command-17078", "ok": "'%/private/tmp/r.fake/x*.ts,:_sicher_token' ''\"'\"'6\\'\"'\"'Axa'\"'\"''"}
+{"id": "secrets-17194", "ok": "[REDACTED]"}
+{"id": "command-17194", "ok": "[REDACTED]"}
+{"id": "command-17432", "ok": "[REDACTED]"}
+{"id": "secrets-17889", "ok": "--api-key [REDACTED]\\ b/c):"}
+{"id": "command-18235", "ok": "'--='\"'\"'x-password'\"'\"'='\"'\"'[REDACTED]'\"'\"'' [REDACTED] [REDACTED]"}
+{"id": "paths-18391", "ok": "<repo>[path]`qG77fupapikey': "}
+{"id": "paths-18705", "ok": "([path].</code>\u017fuO, --with-token=\"[REDACTED]\"://http://hostc:/users/robina b/c.@"}
+{"id": "paths-18742", "ok": ":[path]`\\\\"}
+{"id": "paths-18856", "ok": "..[path]\" ([path]:3:7[path]@src/tmp/r.fake/a\\ b/c\ud83c\udf89'[path]**true"}
+{"id": "paths-19046", "ok": {"$join": ["--password\"NKf8N evi\"sk", "-kNwaQAuQ<a>[path]*.ts`\r\n"]}}
+{"id": "paths-19054", "ok": "\"MY_API_KEY\"\\\": geLmQ'[path]"}
+{"id": "command-19191", "ok": "'\"client-secret\"=\"[REDACTED]\"' [REDACTED] ''"}
+{"id": "command-19511", "ok": "[REDACTED]"}

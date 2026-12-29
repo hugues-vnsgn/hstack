@@ -1,7 +1,6 @@
 //! The hiding code reads what a worker wrote, so no text may keep it busy for long.
 //!
-//! From the tests of `test_drivers.py` that count time. What the same texts become is asked in
-//! `text_parity.rs`.
+//! What the same texts become is asked in `text_parity.rs`.
 
 use std::time::{Duration, Instant};
 

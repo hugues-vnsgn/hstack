@@ -1,0 +1,7 @@
+{"found":[[3,0],3],"left":["ledger.db","ledger.db-shm","ledger.db-wal"]}
+{"found":[[5,5],3],"left":["ledger.db","ledger.db-shm","ledger.db-wal"]}
+{"found":[[5,5],3],"left":["ledger.db","ledger.db-shm","ledger.db-wal"]}
+{"found":[[3,0],3],"left":["ledger.db"]}
+{"found":"refused","left":["ledger.db"]}
+{"found":"refused","left":["ledger.db","ledger.db-shm","ledger.db-wal"]}
+{"found":[[],0],"left":[]}

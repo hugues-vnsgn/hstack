@@ -83,18 +83,15 @@ fn open(path: &Path, create: bool) -> Result<File, FsError> {
 #[cfg(test)]
 #[cfg(unix)]
 mod tests {
-    use std::io::{BufRead, BufReader};
-    use std::process::{Child, Stdio};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::thread;
     use std::time::Duration;
 
-    use serde_json::json;
     use tempfile::tempdir;
 
     use super::*;
     use crate::os::process::{Command, Env};
-    use crate::os::testing::{ask_python, make_link, mode_of, python, set_mode};
+    use crate::os::testing::{another_hstack, make_link, mode_of, set_mode, soon};
 
     /// An hStack home with the folder for locks, and the lock of the repo `widgets` in it.
     fn home() -> (tempfile::TempDir, std::path::PathBuf) {
@@ -104,23 +101,20 @@ mod tests {
         (home, path)
     }
 
-    /// A Python program that holds a lock until its input ends.
-    fn python_that_holds(take: &str, arg: &Path) -> Child {
-        let script = format!(
-            "import fcntl, sys; from pathlib import Path; from factory.store import RepoLock\n\
-             {take}\nprint('held', flush=True)\nsys.stdin.read()"
-        );
-        let mut child = python(&script)
-            .arg(arg)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .unwrap();
-        let mut line = String::new();
-        let mut out = BufReader::new(child.stdout.take().unwrap());
-        out.read_line(&mut line).unwrap();
-        assert_eq!(line, "held\n");
-        child
+    /// Holds a lock until someone kills it, or until its input ends.
+    #[test]
+    #[ignore = "another test starts it as a process of its own"]
+    fn holds_a_lock() {
+        if let Some(path) = std::env::var_os("HSTACK_TEST_LOCK") {
+            // A question of the other process takes the lock for a moment, so `take` could fail.
+            let _held = FileLock::wait(Path::new(&path)).unwrap();
+            if std::env::var_os("HSTACK_TEST_UNTIL_STDIN_ENDS").is_some() {
+                let mut line = String::new();
+                let _ = std::io::stdin().read_line(&mut line);
+            } else {
+                thread::sleep(Duration::from_secs(60));
+            }
+        }
     }
 
     #[test]
@@ -171,77 +165,67 @@ mod tests {
     }
 
     #[test]
-    fn python_respects_a_lock_of_this_program() {
-        let (home, path) = home();
-        let script = "import fcntl, json, sys; from pathlib import Path
-from factory.store import RepoLock, RepoLockedError
-home = Path(json.loads(sys.argv[1]))
-lock = RepoLock(home, 'widgets')
-busy = lock.is_busy()
-try:
-    lock.acquire()
-    taken = True
-except RepoLockedError:
-    taken = False
-with lock.path.open('a') as file:
-    try:
-        lock.release()
-        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        promotes = True
-    except BlockingIOError:
-        promotes = False
-print(json.dumps([busy, taken, promotes]))";
-        let ask = || ask_python(script, &json!(home.path()));
+    fn who_waits_gets_the_lock_when_its_holder_lets_go() {
+        let (_home, path) = home();
         let held = FileLock::take(&path).unwrap().unwrap();
-        assert_eq!(ask(), json!([true, false, false]));
-        drop(held);
-        assert_eq!(ask(), json!([false, true, true]));
-        let waited = FileLock::wait(&path).unwrap();
-        assert_eq!(ask(), json!([true, false, false]));
-        drop(waited);
+        let is_free = AtomicBool::new(false);
+        thread::scope(|scope| {
+            let waits = scope.spawn(|| {
+                let lock = FileLock::wait(&path).unwrap();
+                assert!(is_free.load(Ordering::SeqCst), "it did not wait");
+                lock
+            });
+            thread::sleep(Duration::from_millis(200));
+            is_free.store(true, Ordering::SeqCst);
+            drop(held);
+            let lock = waits.join().unwrap();
+            assert!(is_taken(&path).unwrap());
+            assert!(FileLock::take(&path).unwrap().is_none());
+            drop(lock);
+        });
+        assert!(!is_taken(&path).unwrap());
     }
 
     #[test]
-    fn this_program_respects_a_lock_of_python() {
-        let (home, path) = home();
-        for (take, arg) in [
-            (
-                "lock = RepoLock(Path(sys.argv[1]), 'widgets').acquire()",
-                home.path(),
-            ),
-            // How the dependency cache takes its lock.
-            (
-                "lock = open(sys.argv[1], 'a'); fcntl.flock(lock, fcntl.LOCK_EX)",
-                &path,
-            ),
-        ] {
-            let mut holder = python_that_holds(take, arg);
-            assert!(is_taken(&path).unwrap());
-            assert!(FileLock::take(&path).unwrap().is_none());
-            let is_free = AtomicBool::new(false);
-            thread::scope(|scope| {
-                let waits = scope.spawn(|| {
-                    let lock = FileLock::wait(&path).unwrap();
-                    assert!(is_free.load(Ordering::SeqCst), "it did not wait");
-                    lock
-                });
-                thread::sleep(Duration::from_millis(200));
-                is_free.store(true, Ordering::SeqCst);
-                drop(holder.stdin.take());
-                let lock = waits.join().unwrap();
-                assert!(is_taken(&path).unwrap());
-                drop(lock);
+    fn another_process_holds_the_lock_that_take_refuses_and_wait_waits_for() {
+        let (_home, path) = home();
+        let mut holder = another_hstack(module_path!(), "holds_a_lock");
+        let mut holder = holder
+            .env("HSTACK_TEST_LOCK", &path)
+            .env("HSTACK_TEST_UNTIL_STDIN_ENDS", "1")
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        assert!(soon(|| is_taken(&path).unwrap()));
+        assert!(
+            FileLock::take(&path).unwrap().is_none(),
+            "another process holds it"
+        );
+        let is_free = AtomicBool::new(false);
+        let lock = thread::scope(|scope| {
+            let waits = scope.spawn(|| {
+                let lock = FileLock::wait(&path).unwrap();
+                assert!(is_free.load(Ordering::SeqCst), "it did not wait");
+                lock
             });
-            assert!(holder.wait().unwrap().success());
-        }
+            thread::sleep(Duration::from_millis(200));
+            is_free.store(true, Ordering::SeqCst);
+            drop(holder.stdin.take());
+            waits.join().unwrap()
+        });
+        assert!(is_taken(&path).unwrap());
+        assert!(FileLock::take(&path).unwrap().is_none());
+        drop(lock);
+        assert!(holder.wait().unwrap().success());
+        assert!(FileLock::take(&path).unwrap().is_some());
     }
 
     #[test]
     fn a_killed_holder_frees_its_lock() {
-        let (home, path) = home();
-        let take = "lock = RepoLock(Path(sys.argv[1]), 'widgets').acquire()";
-        let mut holder = python_that_holds(take, home.path());
-        assert!(is_taken(&path).unwrap());
+        let (_home, path) = home();
+        let mut holder = another_hstack(module_path!(), "holds_a_lock");
+        let mut holder = holder.env("HSTACK_TEST_LOCK", &path).spawn().unwrap();
+        assert!(soon(|| is_taken(&path).unwrap()));
         holder.kill().unwrap();
         holder.wait().unwrap();
         assert!(FileLock::take(&path).unwrap().is_some());

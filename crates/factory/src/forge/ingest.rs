@@ -1,7 +1,7 @@
 //! Turning a GitHub issue into a work item spec.
 //!
-//! From `factory/ingest.py`. The text of an issue comes from outside, so its author must be in
-//! `trusted_authors`, and the new spec must read back as exactly the text that went in.
+//! The text of an issue comes from outside, so its author must be in `trusted_authors`, and the new
+//! spec must read back as exactly the text that went in.
 
 use std::fs;
 use std::io;

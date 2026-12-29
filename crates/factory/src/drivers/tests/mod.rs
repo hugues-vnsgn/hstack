@@ -3,12 +3,12 @@
 //! What a tool can answer is asked in `tests/drivers_parity.rs`. Here it counts what a tool gets,
 //! what it leaves on the disk and what becomes of the login.
 
-mod against_python;
 mod answers;
 mod login;
 mod requests;
 #[allow(dead_code, reason = "it is a program of its own")]
 mod stand_in;
+mod whole_requests;
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -16,13 +16,12 @@ use std::process::Command as StdCommand;
 use std::sync::OnceLock;
 use std::{env, fs};
 
-use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tempfile::{TempDir, tempdir};
 
 use super::*;
-use crate::os::testing::{has_cage, make_link};
+use crate::os::testing::{Recorded, has_cage, make_link, with_names};
 use crate::text::json;
 
 const LOGIN: &str = ".gemini/antigravity-cli/antigravity-oauth-token";
@@ -72,8 +71,8 @@ pub(crate) fn stand_in() -> &'static Path {
     })
 }
 
-/// What a test asks of a worker, for this crate and for Python.
-#[derive(Clone, Serialize)]
+/// What a test asks of a worker.
+#[derive(Clone)]
 struct Task {
     role: &'static str,
     driver: DriverName,
@@ -95,6 +94,8 @@ struct Task {
 struct Rig {
     _folder: Option<TempDir>,
     root: PathBuf,
+    /// What [`whole_requests::compare`] compares with.
+    recorded: Option<Recorded>,
 }
 
 impl Rig {
@@ -104,6 +105,7 @@ impl Rig {
         let rig = Self {
             _folder: Some(folder),
             root,
+            recorded: None,
         };
         fs::create_dir(rig.at("toolchain")).unwrap();
         for name in ["claude", "agy"] {
@@ -113,8 +115,27 @@ impl Rig {
         rig
     }
 
+    /// With the answers of 0.3.1 to the questions of this test.
+    fn recorded(test: &str) -> Self {
+        let recorded = Some(Recorded::of(&format!("drivers/{test}")));
+        Self {
+            recorded,
+            ..Self::new()
+        }
+    }
+
     fn at(&self, name: &str) -> PathBuf {
         self.root.join(name)
+    }
+
+    /// The value as it is on each computer.
+    fn plain(&self, value: &Value) -> Value {
+        let names = [
+            (stand_in(), "$STAND_IN"),
+            (&self.root, "$ROOT"),
+            (Path::new(SECRET), "$SECRET"),
+        ];
+        with_names(value, &names.map(|(from, to)| (from.to_str().unwrap(), to)))
     }
 
     /// Takes away what an earlier worker changed.
@@ -197,7 +218,7 @@ impl Rig {
     }
 }
 
-/// A result of either role as `asdict` of Python gives it.
+/// A result of either role as JSON.
 type Answer = Result<Value, DriverError>;
 
 impl Task {

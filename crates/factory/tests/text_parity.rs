@@ -1,4 +1,4 @@
-//! Asks the hiding code each case that the Python factory has answered. See `tests/parity`.
+//! Asks the hiding code each case that hStack 0.3.1 has answered. See `tests/parity`.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 
 #[cfg(test)]
 mod environment {
-    /// `ENV` in `oracle.py`.
+    /// The home and the temporary folder in the recorded cases.
     pub const HOME: &str = "/Users/robin";
     pub const TMPDIR: &str = "/var/folders/zz/robin/T/";
 }
@@ -156,7 +156,7 @@ fn compare(folder: &Path, area: &str) -> (usize, Vec<String>) {
             halves.push(id);
         } else {
             let shown: String = shown.chars().take(300).collect();
-            let both = format!("{id}\n   rust {shown:?}\n python {}", expected["ok"]);
+            let both = format!("{id}\n     ours {shown:?}\n expected {}", expected["ok"]);
             wrong.push((id, both));
         }
     }
@@ -201,15 +201,8 @@ fn hide_private_paths_answers_as_python() {
     compare_committed("hide_private_paths", 535);
 }
 
-/// `HSTACK_PARITY` names another folder with `cases` and `answers`, for more texts than these.
+/// Texts that a program put together from parts of secrets and paths.
 #[test]
-#[ignore = "needs the files that tests/parity/generate.py writes to target/parity"]
 fn generated_texts_are_hidden_as_python_hides_them() {
-    let folder = std::env::var_os("HSTACK_PARITY").map(PathBuf::from);
-    let folder = folder.unwrap_or_else(|| repository().join("target/parity"));
-    let (count, halves) = compare(&folder, "generated");
-    println!(
-        "{count} cases, {} differ in a lone surrogate alone",
-        halves.len()
-    );
+    compare_committed("generated", 1011);
 }

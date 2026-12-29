@@ -1,5 +1,5 @@
 //! Prints which commands, states, transitions, event kinds and pending actions the golden answers
-//! reached, out of all that `factory/types.py` and `factory/cli.py` name.
+//! reached, out of all that the factory knows.
 //!
 //! It ends with exit 1 if something is not reached and has no reason in `UNREACHED`, or if a
 //! reason there is out of date.
@@ -9,8 +9,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::ExitCode;
 
-use anyhow::{Context, Result, ensure};
-use regex::Regex;
+use anyhow::{Context, Result};
+use hstack_factory::cli::command_names;
+use hstack_factory::types::{EventKind, PendingAction, RunState};
 use serde_json::Value;
 
 /// What no scenario reaches, as (kind, name, reason).
@@ -40,16 +41,7 @@ fn main() -> ExitCode {
 
 fn report() -> Result<bool> {
     let scenarios = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let factory = scenarios
-        .parent()
-        .and_then(Path::parent)
-        .context("the crate lies in crates/")?
-        .join("factory");
-    let read = |name: &str| {
-        let path = factory.join(name);
-        std::fs::read_to_string(&path).with_context(|| format!("cannot read {}", path.display()))
-    };
-    let mut names = all_names(&read("types.py")?, &read("cli.py")?)?;
+    let mut names = all_names();
     let mut answers = 0;
     for entry in std::fs::read_dir(scenarios.join("golden"))? {
         let path = entry?.path();
@@ -103,52 +95,23 @@ fn print(names: &Names) -> bool {
     problems.is_empty()
 }
 
-fn all_names(types: &str, cli: &str) -> Result<Names> {
-    let mut names = Names::new();
-    let mut add = |kind: &'static str, pattern: &str, text: &str| -> Result<()> {
-        let found = capture(pattern, text)?;
-        ensure!(!found.is_empty(), "found no {kind}");
-        names.extend(
-            found
-                .into_iter()
-                .map(|name| ((kind, name), BTreeSet::new())),
-        );
-        Ok(())
-    };
-    add("command", r#"commands\.add_parser\(\s*"([a-z-]+)""#, cli)?;
-    let states = r#"(?m)^    [A-Z_0-9]+ = "([A-Z_0-9]+)"$"#;
-    add("state", states, section(types, "class RunState", "\n\n\n")?)?;
-    let quoted = r#""([a-z_]+)""#;
-    add("event kind", quoted, section(types, "EventKind = ", "\n]")?)?;
-    let actions = section(types, "PendingAction = ", "\n")?;
-    add("pending action", quoted, actions)?;
-
-    let moves = section(types, "VALID_TRANSITIONS:", "\n)\n")?;
-    let each = Regex::new(r"(?s)_S\.([A-Z_0-9]+): frozenset\((.*?)\)")?;
-    for found in each.captures_iter(moves) {
-        for to in capture(r"_S\.([A-Z_0-9]+)", &found[2])? {
-            names.insert(
-                ("transition", format!("{} -> {to}", &found[1])),
-                BTreeSet::new(),
-            );
-        }
-    }
-    Ok(names)
-}
-
-fn capture(pattern: &str, text: &str) -> Result<Vec<String>> {
-    let pattern = Regex::new(pattern)?;
-    let found = pattern.captures_iter(text).map(|one| one[1].to_owned());
-    Ok(found.collect())
-}
-
-fn section<'a>(text: &'a str, start: &str, end: &str) -> Result<&'a str> {
-    let from = text.find(start).with_context(|| format!("no {start:?}"))?;
-    let rest = &text[from..];
-    let to = rest
-        .find(end)
-        .with_context(|| format!("no end of {start:?}"))?;
-    Ok(&rest[..to])
+fn all_names() -> Names {
+    let states = RunState::ALL.iter();
+    let transitions = states.clone().flat_map(|from| {
+        let next = from.next().iter();
+        next.map(move |to| ("transition", format!("{from} -> {to}")))
+    });
+    let kinds = EventKind::ALL.iter();
+    let actions = PendingAction::ALL.iter();
+    let commands = command_names().into_iter();
+    commands
+        .map(|name| ("command", name))
+        .chain(states.map(|state| ("state", state.to_string())))
+        .chain(transitions)
+        .chain(kinds.map(|kind| ("event kind", kind.to_string())))
+        .chain(actions.map(|action| ("pending action", action.to_string())))
+        .map(|name| (name, BTreeSet::new()))
+        .collect()
 }
 
 fn reached(answer: &Value) -> Vec<(&'static str, String)> {

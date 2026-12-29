@@ -5,7 +5,7 @@ hStack ships two parts from this repository, in one release.
 - **The skills.** `plugin/` holds 67 skills and two agents for Claude Code, Codex, Cursor, Google Antigravity and omp. The `hugues-mode` skill matches each coding task to a playbook, such as Bug fix or Feature, and ends the task in evidence you can check.
 - **The factory.** `crates/factory/` is a Rust program, the `hstack` command. It turns a Markdown work item spec into a verified, human-approved pull request and squash merge.
 
-Since 0.11.0, both parts have the same version and the tag `v<version>`. Up to 0.3.1, the factory was a Python program with tags of its own, `factory-v<version>`. Its source in `factory/` takes no more changes and will be deleted.
+Since 0.11.0, both parts have the same version and the tag `v<version>`. Up to 0.3.1, the factory was a Python program with tags of its own, `factory-v<version>`. Its source is at the tag `factory-v0.3.1`.
 
 The Factory run playbook in `hugues-mode` joins the two parts. With it, a coding agent drives one factory work item from spec to merge, and the owner approves each write, publish and merge.
 
@@ -25,25 +25,25 @@ Claude Code, Google Antigravity, Orca and omp have full support. The skills of e
 
 #### Claude Code
 
-Add the pinned marketplace, then install the plugin. Observed on 2026-12-28: the host installed `hstack` 0.10.0 with 67 skills.
+Add the pinned marketplace, then install the plugin. Observed on 2026-12-29: the host installed `hstack` 0.11.0 with 67 skills.
 
 ```sh
 claude plugin marketplace add hugues-vnsgn/hstack#v0.11.0
 claude plugin install hstack@hstack
 ```
 
-If an `hstack` marketplace is already configured, run `claude plugin marketplace remove hstack` first. The remove also uninstalls the plugin, so run both commands above after it. Then restart Claude Code and start a new session. Observed on 2026-12-28 from 0.9.0 to 0.10.0, with a new session that ran a 0.10.0 skill.
+If an `hstack` marketplace is already configured, run `claude plugin marketplace remove hstack` first. The remove also uninstalls the plugin, so run both commands above after it. Then restart Claude Code and start a new session. Observed on 2026-12-29 from 0.10.0 to 0.11.0. A new session that runs an installed skill was observed with 0.10.0.
 
 #### Codex
 
-Add the pinned marketplace, then add the plugin. Observed on 2026-12-28: Codex cached `hstack` 0.10.0 with 67 skills. A Codex session that uses a 0.10.0 skill is unobserved.
+Add the pinned marketplace, then add the plugin. Observed on 2026-12-29: Codex cached `hstack` 0.11.0 with 67 skills. A Codex session that uses a skill of 0.10.0 or newer is unobserved.
 
 ```sh
 codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.11.0
 codex plugin add hstack@hstack
 ```
 
-Keep the `--ref`. A Codex marketplace entry without a ref follows `main`. If an `hstack` entry exists, run `codex plugin marketplace remove hstack` first, then both commands above. Observed on 2026-12-28 from 0.9.0 to 0.10.0.
+Keep the `--ref`. A Codex marketplace entry without a ref follows `main`. If an `hstack` entry exists, run `codex plugin marketplace remove hstack` first, then both commands above. Observed on 2026-12-29 from 0.10.0 to 0.11.0.
 
 #### Google Antigravity
 
@@ -61,7 +61,7 @@ Cursor loads hStack from the Claude Code install. Install the skills for Claude 
 
 #### omp
 
-omp (Oh My Pi) needs hStack 0.10.0 or newer. It cannot pin a marketplace to a release tag, so clone the tag and add the clone. Observed on 2026-12-28 with `v0.10.0` and omp 19.8.14, and on 19.8.15 a new session ran a 0.10.0 skill. A playbook run with an installed copy is unobserved.
+omp (Oh My Pi) needs hStack 0.10.0 or newer. It cannot pin a marketplace to a release tag, so clone the tag and add the clone. Observed on 2026-12-29 with `v0.11.0` and omp 19.8.15. A new session that ran an installed skill was observed with 0.10.0. A playbook run with an installed copy is unobserved.
 
 ```sh
 git clone --depth 1 --branch v0.11.0 https://github.com/hugues-vnsgn/hstack.git "/absolute/path/to/clone"
@@ -80,7 +80,7 @@ The factory is one program for a Mac with Apple silicon. It needs no Python and 
 
 #### Requirements
 
-- A Mac with Apple silicon. The program is built for macOS 11 or newer, and it has run on macOS 27 only. There is no ready program for an Intel Mac, Linux or Windows. On Linux it can be built from source, but no worker can start and `hstack doctor` fails.
+- A Mac with Apple silicon. The program is built for macOS 11 or newer. Live runs were on macOS 27 only. The 104 whole-run tests also pass on macOS 15 and 26 at GitHub, with stand-ins for the workers. There is no ready program for an Intel Mac, Linux or Windows. On Linux it can be built from source, but no worker can start and `hstack doctor` fails.
 - An authenticated `agy` CLI, `claude` CLI, or both. Each one can run the builder and the verifier.
 - An authenticated `gh` CLI, version 2.50.0 or later, for the target GitHub forge account.
 
@@ -106,7 +106,7 @@ curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.11.0/SHA25
 
 Do not download the program with a browser. It has no Apple developer signature and is not notarized, so macOS may block a copy that a browser saved. macOS does not mark files from `gh` or `curl` that way.
 
-To update, run the same commands with the new version. Observed on 2026-12-28 on macOS 27.2 with an archive that was built and packed by hand: the check, the unpacking and the start. The download is unobserved.
+To update, run the same commands with the new version. Observed on 2026-12-29 on macOS 27.2 with `v0.11.0`: the download with `gh` and with `curl`, the check, the unpacking, the start, and the update from 0.3.1.
 
 To build the program yourself, follow [Build from source](docs/FACTORY.md#build-from-source).
 
@@ -210,7 +210,7 @@ See [docs/FACTORY.md](docs/FACTORY.md) for the full operator guide.
 ./scripts/check-all.sh
 ```
 
-`check-all.sh` needs `uv` and Rust 1.100 or newer. For the Rust program in `crates/` it runs `scripts/check_os_rule.py`, `cargo fmt`, `cargo clippy` and `cargo test`. On macOS the last one also runs the 104 [scenarios](crates/scenarios/README.md) against the program. For the skills, the scripts and the old Python factory it runs `scripts/check_whitespace.py`, `ruff check factory tests`, `mypy --strict factory tests`, and `pytest tests` on up to six cores at once, using an external `UV_PROJECT_ENVIRONMENT`.
+`check-all.sh` needs `uv` and Rust 1.100 or newer. For the Rust program in `crates/` it runs `scripts/check_os_rule.py`, `cargo fmt`, `cargo clippy` and `cargo test`. On macOS the last one also runs the 104 [scenarios](crates/scenarios/README.md) against the program. For the skills and the scripts it runs `scripts/check_whitespace.py`, `ruff check tests`, `mypy --strict tests`, and `pytest tests` on up to six cores at once.
 
 ## License
 

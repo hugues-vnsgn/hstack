@@ -1,11 +1,11 @@
 //! The temporary folders of a run, and what a killed hStack left of them.
 //!
-//! From `factory/scratch.py`. A run keeps all its temporary folders below one, `hst-` and 8 hex
-//! digits, and writes the name of that one to `runs/<run id>/temporary-folders.json` before it
-//! makes it. So the next hStack that works on the run can delete them, even after a power cut.
+//! A run keeps all its temporary folders below one, `hst-` and 8 hex digits, and writes the name of
+//! that one to `runs/<run id>/temporary-folders.json` before it makes it. So the next hStack that
+//! works on the run can delete them, even after a power cut.
 //!
-//! 0.3.1 finds the folder of the active run in a `ContextVar`. Here whoever needs one gets a
-//! [`Scratch`], so a function without that parameter cannot leave a folder behind.
+//! Whoever needs such a folder gets a [`Scratch`], so a function without that parameter cannot
+//! leave a folder behind.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -318,8 +318,7 @@ mod tests {
     use super::*;
     use crate::os::process::{ChildRecord, Command, Env, run};
     use crate::os::testing::{
-        EndsGroup, another_hstack, ask_python, group_runs, make_link, mode_of, number_in, python,
-        set_mode, soon,
+        EndsGroup, another_hstack, group_runs, make_link, mode_of, number_in, set_mode, soon,
     };
 
     struct Home {
@@ -571,17 +570,6 @@ mod tests {
         run(&command).unwrap();
     }
 
-    const PYTHON_THAT_WORKS_ON_A_RUN: &str = "import sys
-from pathlib import Path
-from factory.gates import run_process_group
-from factory.scratch import recorded_folder, run_folder, run_scratch
-home = Path(sys.argv[1])
-script = 'sleep 60 & echo $! > child.part; mv child.part ' + str(home / 'child') + '; exec sleep 60'
-with run_scratch(home, 'run-1'), recorded_folder(home, 'hstack-holdout-') as hidden:
-    (hidden / 'hidden').write_text('x')
-    (home / 'folder').write_text(str(run_folder()))
-    run_process_group(['sh', '-c', script], run_folder(), {'PATH': '/usr/bin:/bin'}, 60)";
-
     /// Kills a process that works on a run. Gives the folders that it left, and its group.
     fn kill_at_work(home: &Home, mut worker: Child) -> (Vec<PathBuf>, EndsGroup) {
         let child = number_in(&home.at("child"));
@@ -606,37 +594,13 @@ with run_scratch(home, 'run-1'), recorded_folder(home, 'hstack-holdout-') as hid
     }
 
     #[test]
-    fn this_program_clears_what_a_killed_0_3_1_left() {
-        let home = Home::new();
-        let worker = python(PYTHON_THAT_WORKS_ON_A_RUN)
-            .arg(home.folder.path())
-            .spawn();
-        let (folders, group) = kill_at_work(&home, worker.unwrap());
-        let scratch = home.scratch();
-        assert!(matches!(scratch.clear_earlier(), Leftover::Stopped));
-        assert_nothing_left(&home, &folders, &group);
-    }
-
-    #[test]
-    fn python_0_3_1_clears_what_this_program_left_when_killed() {
+    fn the_next_hstack_clears_what_a_killed_one_left() {
         let home = Home::new();
         let worker = another_hstack(module_path!(), "works_on_a_run")
             .env("HSTACK_TEST_HOME", home.folder.path())
             .spawn();
         let (folders, group) = kill_at_work(&home, worker.unwrap());
-        let clear = "import json, sys; from pathlib import Path
-from factory.drivers import reap_orphan_child
-from factory.scratch import RunScratch
-earlier = RunScratch(Path(json.loads(sys.argv[1])), 'run-1')
-said = reap_orphan_child(earlier.child, any_name=True)
-earlier.discard_recorded()
-print(json.dumps(said))";
-        let said = ask_python(clear, &json!(home.folder.path()));
-        assert!(
-            said.as_str()
-                .unwrap()
-                .starts_with("stopped its leftover sh")
-        );
+        assert!(matches!(home.scratch().clear_earlier(), Leftover::Stopped));
         assert_nothing_left(&home, &folders, &group);
     }
 }

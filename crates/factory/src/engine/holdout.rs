@@ -261,7 +261,7 @@ mod tests {
     use crate::config::resolve_repo_config;
     use crate::git::testing::{commit_all, git, write};
     use crate::os::fs::resolve;
-    use crate::os::testing::{ask_python, has_cage, make_link, write_program};
+    use crate::os::testing::{Recorded, has_cage, make_link, write_program};
     use crate::store::StoreError;
 
     const WANTS: &str = "grep -qx \"hello world\" src/app.txt\n";
@@ -594,32 +594,25 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let mut answers = Vec::new();
         for (number, (has, files)) in CASES.iter().enumerate() {
-            let make = |by: &str| {
-                let checkout = folder.path().join(format!("{by}-{number}"));
-                fs::create_dir(&checkout).unwrap();
-                for name in *has {
-                    let (name, target) = match name.split_once(" -> ") {
-                        Some((name, target)) => (name, Some(target)),
-                        None => (*name, None),
-                    };
-                    let path = checkout.join(name);
-                    fs::create_dir_all(path.parent().unwrap()).unwrap();
-                    if let Some(target) = target {
-                        make_link(Path::new(target), &path);
-                    } else if name.ends_with('/') {
-                        fs::create_dir(path).unwrap();
-                    } else {
-                        fs::write(path, "of the commit").unwrap();
-                    }
+            let checkout = folder.path().join(number.to_string());
+            fs::create_dir(&checkout).unwrap();
+            for name in *has {
+                let (name, target) = match name.split_once(" -> ") {
+                    Some((name, target)) => (name, Some(target)),
+                    None => (*name, None),
+                };
+                let path = checkout.join(name);
+                fs::create_dir_all(path.parent().unwrap()).unwrap();
+                if let Some(target) = target {
+                    make_link(Path::new(target), &path);
+                } else if name.ends_with('/') {
+                    fs::create_dir(path).unwrap();
+                } else {
+                    fs::write(path, "of the commit").unwrap();
                 }
-                checkout
-            };
-            let _ = make("python");
-            let files: Vec<_> = files
-                .iter()
-                .map(|name| ((*name).to_owned(), b"hidden".to_vec()))
-                .collect();
-            let checkout = make("rust");
+            }
+            let hidden = |name: &&str| ((*name).to_owned(), b"hidden".to_vec());
+            let files: Vec<_> = files.iter().map(hidden).collect();
             let fits = lay_over(&checkout, &files).unwrap();
             for (name, _) in &files {
                 let is_hidden = fs::read(checkout.join(name)).is_ok_and(|text| text == b"hidden");
@@ -627,16 +620,7 @@ mod tests {
             }
             answers.push(fits);
         }
-        let expected = ask_python(
-            "import json, sys
-from pathlib import Path
-from factory.engine import _overlay
-folder, cases = json.loads(sys.argv[1])
-print(json.dumps([_overlay(Path(folder, f'python-{number}'),
-    tuple((name, b'hidden') for name in files)) for number, files in enumerate(cases)]))",
-            &json!([folder.path(), CASES.map(|(_, files)| files)]),
-        );
-        assert_eq!(json!(answers), expected);
+        Recorded::of("overlays").check("which sets fit", &json!(answers));
         let refused = answers.iter().filter(|fits| !**fits).count();
         assert_eq!((answers.len(), refused), (16, 12));
     }

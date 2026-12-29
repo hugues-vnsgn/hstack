@@ -617,24 +617,16 @@ mod tests {
 
 #[cfg(test)]
 mod comparison_tests {
-    use std::ffi::OsStr;
-    use std::io::{BufRead, BufReader};
     use std::path::Path;
-    use std::process::{Command, Stdio};
 
     use serde_json::{Value, json};
 
     use super::{CliError, json_text, list_text, show_text};
     use crate::board::fixture::*;
     use crate::config::resolve_home;
+    use crate::os::testing::{Recorded, with_names};
     use crate::store::Ledger;
     use crate::types::{EventKind, PendingAction, RunId, RunState, Timestamp, Vendor};
-
-    fn python() -> std::ffi::OsString {
-        crate::os::testing::python("pass")
-            .get_program()
-            .to_os_string()
-    }
 
     fn comparison_home() -> Fixture {
         let fixture = home();
@@ -869,52 +861,11 @@ mod comparison_tests {
             out.push(ch);
             at += ch.len_utf8();
         }
-        let rust_version = format!("\"version\": \"{}\"", env!("CARGO_PKG_VERSION"));
-        for version in [
-            rust_version.as_str(),
-            "\"version\": \"0.3.1\"",
-            "\"version\": \"unknown (not installed)\"",
-        ] {
-            out = out.replace(version, "\"version\": \"<VERSION>\"");
-        }
-        out
+        let version = format!("\"version\": \"{}\"", env!("CARGO_PKG_VERSION"));
+        out.replace(&version, "\"version\": \"<VERSION>\"")
     }
 
-    fn run_program(
-        program: &OsStr,
-        prefix: &[&str],
-        home: &Path,
-        args: &[&str],
-        stdin: Option<&[u8]>,
-    ) -> (Option<i32>, Vec<u8>, Vec<u8>) {
-        let mut command = Command::new(program);
-        command.args(prefix);
-        command.arg("--home").arg(home);
-        command.args(args);
-        command.stdin(if stdin.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        });
-        command.stdout(Stdio::piped()).stderr(Stdio::piped());
-        let mut child = command.spawn().unwrap();
-        if let Some(input) = stdin {
-            use std::io::Write;
-            let mut handle = child.stdin.take().unwrap();
-            let input = input.to_vec();
-            let writer = std::thread::spawn(move || {
-                let _ = handle.write_all(&input);
-            });
-            let output = child.wait_with_output().unwrap();
-            writer.join().unwrap();
-            (output.status.code(), output.stdout, output.stderr)
-        } else {
-            let output = child.wait_with_output().unwrap();
-            (output.status.code(), output.stdout, output.stderr)
-        }
-    }
-
-    fn rust_status(home: &Path, args: &[&str]) -> (Option<i32>, String, String) {
+    fn status(home: &Path, args: &[&str]) -> (Option<i32>, String, String) {
         let result: Result<String, CliError> = match args {
             ["status"] => {
                 let ledger = Ledger::open(resolve_home(home));
@@ -954,48 +905,40 @@ mod comparison_tests {
         }
     }
 
-    fn compare_status(python: &OsStr, home: &Path, args: &[&str]) {
-        let py = run_program(python, &["-I", "-m", "factory"], home, args, None);
-        let rs = rust_status(home, args);
-        assert_eq!(
-            py.0,
-            rs.0,
-            "{args:?} py stderr={} rs stderr={}",
-            String::from_utf8_lossy(&py.2),
-            rs.2
-        );
-        let py_out = normalize(&String::from_utf8_lossy(&py.1));
-        assert_eq!(
-            py_out,
-            normalize(&rs.1),
-            "stdout differs for {args:?}\npy stderr={:?}\nrs stderr={}",
-            String::from_utf8_lossy(&py.2),
-            rs.2
-        );
-        assert_eq!(
-            normalize(&String::from_utf8_lossy(&py.2)),
-            normalize(&rs.2),
-            "stderr differs for {args:?}"
-        );
+    /// The text without times and ages, and without the name of the folder of the test.
+    fn plain(home: &Path, text: &[u8]) -> Value {
+        let folder = home.parent().unwrap();
+        let real = folder.canonicalize().unwrap();
+        let [real, folder] = [&real, folder].map(|folder| folder.to_str().unwrap());
+        let text = normalize(&String::from_utf8_lossy(text));
+        with_names(&json!(text), &[(real, "$FOLDER"), (folder, "$FOLDER")])
+    }
+
+    #[track_caller]
+    fn compare_status(recorded: &Recorded, home: &Path, args: &[&str]) {
+        let (code, out, err) = status(home, args);
+        let [out, err] = [out, err].map(|text| plain(home, text.as_bytes()));
+        let found = json!({"code": code, "out": out, "err": err});
+        recorded.check(&format!("{args:?}"), &found);
     }
 
     #[test]
-    fn both_programs_answer_status_the_same() {
+    fn status_answers_as_in_0_3_1() {
         let fixture = comparison_home();
-        let python = python();
+        let recorded = Recorded::of("views/status");
         let home = fixture.path.as_path();
-        compare_status(&python, home, &["status"]);
-        compare_status(&python, home, &["status", "--json"]);
+        compare_status(&recorded, home, &["status"]);
+        compare_status(&recorded, home, &["status", "--json"]);
         for record in fixture.ledger.runs().unwrap() {
             let id = record.run_id.as_str();
-            compare_status(&python, home, &["status", id]);
-            compare_status(&python, home, &["status", id, "--json"]);
+            compare_status(&recorded, home, &["status", id]);
+            compare_status(&recorded, home, &["status", id, "--json"]);
         }
-        compare_status(&python, home, &["status", "ghost"]);
-        compare_status(&python, home, &["status", "ghost", "--json"]);
+        compare_status(&recorded, home, &["status", "ghost"]);
+        compare_status(&recorded, home, &["status", "ghost", "--json"]);
         let missing = fixture._folder.path().join("missing");
-        compare_status(&python, &missing, &["status"]);
-        compare_status(&python, &missing, &["status", "--json"]);
+        compare_status(&recorded, &missing, &["status"]);
+        compare_status(&recorded, &missing, &["status", "--json"]);
         assert!(!missing.exists());
     }
 
@@ -1140,14 +1083,8 @@ mod comparison_tests {
         input
     }
 
-    fn compare_mcp(python: &OsStr, home: &Path, input: &[u8]) {
-        let py = run_program(
-            python,
-            &["-I", "-m", "factory"],
-            home,
-            &["mcp"],
-            Some(input),
-        );
+    #[track_caller]
+    fn compare_mcp(recorded: &Recorded, home: &Path, input: &[u8]) {
         let mut output = Vec::new();
         let ledger = Ledger::read_only(resolve_home(home));
         crate::mcp::serve(
@@ -1157,63 +1094,17 @@ mod comparison_tests {
             &mut output,
         )
         .unwrap();
-        assert_eq!(
-            py.0,
-            Some(0),
-            "py stderr={}",
-            String::from_utf8_lossy(&py.2)
-        );
-        let py_out = normalize(&String::from_utf8_lossy(&py.1));
-        let rs_out = normalize(&String::from_utf8_lossy(&output));
-        assert_eq!(py_out, rs_out, "mcp stdout differs");
-        assert_eq!(normalize(&String::from_utf8_lossy(&py.2)), "", "py stderr");
+        recorded.check("the session", &plain(home, &output));
     }
 
     #[test]
-    fn both_programs_print_the_same_watch_table() {
+    fn the_watch_table_is_that_of_0_3_1() {
         let fixture = comparison_home();
-        let python = python();
-        let active = fixture
-            .ledger
-            .runs()
-            .unwrap()
-            .iter()
-            .filter(|run| !run.state.is_final())
-            .count();
-        let mut child = Command::new(&python)
-            .args([
-                "-I",
-                "-m",
-                "factory",
-                "--home",
-                fixture.path.to_str().unwrap(),
-                "status",
-                "--watch",
-            ])
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        let stdout = child.stdout.take().unwrap();
-        let mut reader = BufReader::new(stdout);
-        let mut frame = String::new();
-        for _ in 0..(active + 2) {
-            let mut line = String::new();
-            reader.read_line(&mut line).unwrap();
-            frame.push_str(&line);
-        }
-        let pid = child.id().to_string();
-        let status = Command::new("kill").args(["-INT", &pid]).status().unwrap();
-        assert!(status.success());
-        let output = child.wait_with_output().unwrap();
-        assert_eq!(output.status.code(), Some(0));
-        assert!(output.stderr.is_empty());
         let table = crate::cli::status::board_table(
             &crate::board::board(&fixture.ledger, &Timestamp::now(), crate::board::pid_alive)
                 .unwrap(),
         );
-        // Both programs read the clock on their own, so an age can differ by a second.
+        // An age depends on when someone looks.
         let ageless = |table: &str| {
             let is_age = |word: &str| {
                 let digits = word.strip_suffix('s').unwrap_or_default();
@@ -1223,19 +1114,17 @@ mod comparison_tests {
             let words = words.map(|word| if is_age(word) { "<AGE>" } else { word });
             normalize(&words.collect::<Vec<_>>().join(" "))
         };
-        assert_eq!(
-            ageless(&frame),
-            ageless(&format!("{table}\n")),
-            "watch table differs\npy:\n{frame}\nrs:\n{table}"
-        );
+        let recorded = Recorded::of("views/watch");
+        let ours = json!(ageless(&format!("{table}\n")));
+        recorded.check("the table", &ours);
     }
 
     #[test]
-    fn both_programs_answer_the_same_mcp_session() {
+    fn an_mcp_session_gets_the_answers_of_0_3_1() {
         let fixture = comparison_home();
-        let python = python();
+        let recorded = Recorded::of("views/mcp");
         let input = session();
-        compare_mcp(&python, &fixture.path, &input);
+        compare_mcp(&recorded, &fixture.path, &input);
         let missing = fixture._folder.path().join("mcp-missing");
         let mut input = serde_json::to_vec(&json!({
             "jsonrpc": "2.0", "id": 1, "method": "tools/call",
@@ -1243,7 +1132,7 @@ mod comparison_tests {
         }))
         .unwrap();
         input.push(b'\n');
-        compare_mcp(&python, &missing, &input);
+        compare_mcp(&recorded, &missing, &input);
         assert!(!missing.exists());
     }
 }

@@ -52,12 +52,13 @@ pub fn expand_home(path: &Path) -> io::Result<PathBuf> {
 #[cfg(unix)]
 mod tests {
     use std::fs;
+    use std::process::Command;
 
     use serde_json::{Value, json};
     use tempfile::tempdir;
 
     use super::*;
-    use crate::os::testing::{another_hstack, ask_python};
+    use crate::os::testing::{Recorded, another_hstack, with_names};
 
     /// Writes what this module says to a file, for the test below.
     #[test]
@@ -76,25 +77,17 @@ mod tests {
         }
     }
 
-    const PYTHON: &str = "
-import json, os, pwd, sys
-from pathlib import Path
-home, paths = json.loads(sys.argv[1])
-os.environ.pop('HOME', None)
-if home is not None:
-    os.environ['HOME'] = home
-def expanded(path):
-    try:
-        return str(Path(path).expanduser())
-    except RuntimeError:
-        return None
-print(json.dumps([str(Path.home()), [expanded(path) for path in paths]]))";
-
     #[test]
     fn the_user_is_found_with_and_without_variables() {
-        let own_name = "import json, os, pwd; print(json.dumps(pwd.getpwuid(os.getuid()).pw_name))";
-        let own_name = ask_python(own_name, &json!(null));
-        let own = format!("~{}/a", own_name.as_str().unwrap());
+        // The system says who runs this, and where the folders of two users are.
+        let system = |script: &str| {
+            let said = Command::new("sh").args(["-c", script]).output().unwrap();
+            String::from_utf8(said.stdout).unwrap().trim().to_owned()
+        };
+        let own_name = system("id -un");
+        let own_home = system(&format!("echo ~{own_name}"));
+        let root_home = system("echo ~root");
+        let own = format!("~{own_name}/a");
         let paths = json!([
             "~",
             "~/",
@@ -115,38 +108,37 @@ print(json.dumps([str(Path.home()), [expanded(path) for path in paths]]))";
         ]);
         let folder = tempdir().unwrap();
         let file = folder.path().join("said");
-        // 0.3.1 takes `/` for the home folder if `HOME` is empty. Then it would not protect the
-        // folder of the user.
-        for (home, as_in_python) in [
-            (Some("/h"), Some("/h")),
-            (Some("/h/"), Some("/h/")),
-            (Some("/h//x/./y/.."), Some("/h//x/./y/..")),
-            (Some("h"), Some("h")),
-            (Some(""), None),
-            (None, None),
-        ] {
+        let recorded = Recorded::of("home_folders");
+        // An empty `HOME` counts as none. 0.3.1 took `/` for the home folder then, and that would
+        // not protect the folder of the user.
+        let homes = [
+            Some("/h"),
+            Some("/h/"),
+            Some("/h//x/./y/.."),
+            Some("h"),
+            Some(""),
+            None,
+        ];
+        for home in homes {
             fs::write(&file, paths.to_string()).unwrap();
             let mut hstack = another_hstack(module_path!(), "says_who_runs_it");
             hstack.env("HSTACK_TEST_FILE", &file).env_remove("HOME");
             let status = hstack.envs(home.map(|home| ("HOME", home))).status();
             assert!(status.unwrap().success());
             let said: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
-            let expected = ask_python(PYTHON, &json!([as_in_python, paths]));
-            assert_eq!(json!([said[1], said[2]]), expected, "{home:?}");
+            let names = [(&*root_home, "$ROOT_HOME"), (&*own_home, "$OWN_HOME")];
+            let said = with_names(&json!([said[1], said[2]]), &names);
+            recorded.check(&format!("{home:?}"), &said);
         }
 
-        for (user, expected) in [
-            (Some("me"), &json!("me")),
-            (Some(""), &own_name),
-            (None, &own_name),
-        ] {
+        for (user, expected) in [(Some("me"), "me"), (Some(""), &own_name), (None, &own_name)] {
             fs::write(&file, "[]").unwrap();
             let mut hstack = another_hstack(module_path!(), "says_who_runs_it");
             hstack.env("HSTACK_TEST_FILE", &file).env_remove("USER");
             let status = hstack.envs(user.map(|user| ("USER", user))).status();
             assert!(status.unwrap().success());
             let said: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
-            assert_eq!(&said[0], expected);
+            assert_eq!(said[0], *expected);
         }
     }
 

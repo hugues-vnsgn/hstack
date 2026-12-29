@@ -1,16 +1,16 @@
 //! What hStack remembers: the ledger with every run, and the lock that one run at a time holds.
 //!
-//! From `factory/store.py`. The ledger is an SQLite file that 0.3.1 and this program share, so the
-//! schema is the same down to its text, which both programs compare. Every row is checked when it
-//! is read and before it is written.
+//! The ledger is an SQLite file that 0.3.1 can have written, so the schema is the same down to its
+//! text, which each program compares. Every row is checked when it is read and before it is
+//! written.
 
-#[cfg(test)]
-mod both_programs;
 mod file;
 mod json_import;
 mod ledger;
 mod lock;
 mod migrate;
+#[cfg(test)]
+mod of_0_3_1;
 mod rows;
 mod schema;
 #[cfg(test)]

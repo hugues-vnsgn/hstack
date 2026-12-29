@@ -7,7 +7,7 @@ use serde_json::json;
 use tempfile::{TempDir, tempdir};
 
 use super::*;
-use crate::os::testing::{ask_python, make_link, mode_of, set_mode};
+use crate::os::testing::{Recorded, make_link, mode_of, set_mode, with_names};
 
 fn names_in(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(folder)
@@ -22,16 +22,21 @@ fn make_pipe(path: &Path) {
     mkfifoat(CWD, path, Mode::from_raw_mode(0o640)).unwrap();
 }
 
-/// Checks that each path leads where Python says.
-fn assert_resolve_as_in_python(paths: &[PathBuf]) {
+/// Checks that each path leads where Python said. The recorded answers name `folder` as `$ROOT`.
+fn assert_resolve_as_in_python(test: &str, folder: &Path, paths: &[PathBuf]) {
+    let real = folder.canonicalize().unwrap();
+    let own = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .canonicalize()
+        .unwrap();
+    let above = real.parent().unwrap();
+    let names = [(&*real, "$ROOT"), (above, "$ABOVE"), (&own, "$CRATE")];
+    let names = names.map(|(from, to)| (from.to_str().unwrap(), to));
     let resolved: Vec<PathBuf> = paths.iter().map(|path| resolve(path)).collect();
-    let script = "import json, sys; from pathlib import Path; \
-        print(json.dumps([str(Path(p).resolve()) for p in json.loads(sys.argv[1])]))";
-    let expected: Vec<PathBuf> = serde_json::from_value(ask_python(script, &json!(paths))).unwrap();
-    for ((path, ours), expected) in paths.iter().zip(&resolved).zip(&expected) {
-        assert_eq!(ours, expected, "{path:?}");
-    }
-    assert_eq!(resolved.len(), expected.len());
+    let recorded = Recorded::of(&format!("paths/{test}"));
+    recorded.check(
+        &format!("{paths:#?}"),
+        &with_names(&json!(resolved), &names),
+    );
 }
 
 #[test]
@@ -80,17 +85,12 @@ fn a_path_resolves_as_in_python() {
         "circle/../near",
     ];
     let mut paths: Vec<PathBuf> = below.iter().map(|path| root.join(path)).collect();
-    let others = [
-        "",
-        "/",
-        "/..",
-        "/../tmp",
-        "src",
-        "../factory/./src",
-        "gone/..",
-    ];
+    let others = ["", "/", "/..", "src", "../factory/./src", "gone/.."];
     paths.extend(others.map(PathBuf::from));
-    assert_resolve_as_in_python(&paths);
+    assert_resolve_as_in_python("links", root, &paths);
+    // On macOS this is a link of the system.
+    let shared = Path::new("/tmp").canonicalize().unwrap();
+    assert_eq!(resolve(Path::new("/../tmp")), shared);
 }
 
 #[test]
@@ -114,7 +114,7 @@ fn a_chain_of_links_is_followed_to_its_end_however_long_it_is() {
         assert_eq!(resolve(&start), private);
         paths.extend(["", "deep", "gone", "..", "../private/deep"].map(|part| start.join(part)));
     }
-    assert_resolve_as_in_python(&paths);
+    assert_resolve_as_in_python("long_chains", &root, &paths);
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn a_circle_of_links_ends_where_python_ends() {
             );
         }
     }
-    assert_resolve_as_in_python(&paths);
+    assert_resolve_as_in_python("circles", folder.path(), &paths);
 }
 
 /// Each link names the one before it twice, so a walk that forgets where a link leads never ends.
@@ -189,7 +189,7 @@ fn links_that_lead_to_each_other_by_chance_resolve_as_in_python() {
             paths.extend(parts.map(|part| root.join(link).join(part)));
         }
     }
-    assert_resolve_as_in_python(&paths);
+    assert_resolve_as_in_python("by_chance", folder.path(), &paths);
 }
 
 #[test]
