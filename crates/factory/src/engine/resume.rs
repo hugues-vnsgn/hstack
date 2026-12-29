@@ -131,9 +131,7 @@ fn go_on(locked: &LockedRun, workers: Workers<'_>) -> Result<RunRecord, EngineEr
         RunState::Executing if record.progress == Some(Progress::First(Playbook::Feature)) => {
             history::last_design_feedback(&events, &record)
         }
-        RunState::Executing if record.is_in_fix_round() => {
-            history::last_failure_feedback(&events, &record)
-        }
+        RunState::Executing => history::fix_round_feedback(&events, &record),
         _ => None,
     };
     let tier1_summary = match &record.head_sha {

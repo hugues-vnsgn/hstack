@@ -902,9 +902,11 @@ fn check_move(
             place_in_playbook(to, progress)
         )));
     }
+    let is_next_round = rounds == Some(run.fix_rounds_used + 1);
     let is_allowed = match run.progress {
+        // hStack kept nothing of what the worker of this round did.
+        _ if (from, to) == (RunState::Executing, RunState::Executing) => is_next_round,
         Some(Progress::First(playbook)) => {
-            let is_next_round = rounds == Some(run.fix_rounds_used + 1);
             can_move_in_first_step(playbook, from, to, is_next_round)
         }
         _ => from.can_move_to(to),
@@ -935,7 +937,6 @@ fn can_move_in_first_step(
     };
     match (from, to) {
         (BaselineChecking | BlockedBuilderQuota, Executing) => true,
-        (Executing, Executing) => !makes_a_commit && is_next_round,
         (DiffGate | Tier1Checking, Executing) => makes_a_commit && is_next_round,
         (_, Executing) => false,
         (_, Tier3Reviewing | Verified | PrOpened | Merged) => false,

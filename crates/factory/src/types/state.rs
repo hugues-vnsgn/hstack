@@ -25,8 +25,8 @@ words! {
 
 impl RunState {
     /// The states that a run in this state can move to. In the first step of a playbook it has a few
-    /// others, and not the way to a review. [`Ledger::transition`](crate::store::Ledger::transition)
-    /// knows them.
+    /// others, and not the way to a review. From `EXECUTING` it can also begin its next fix round,
+    /// in each step. [`Ledger::transition`](crate::store::Ledger::transition) knows them.
     pub const fn next(self) -> &'static [Self] {
         match self {
             Self::Intake => &[Self::BaselineChecking, Self::Aborted],

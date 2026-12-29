@@ -271,6 +271,50 @@ pub(in crate::engine) fn last_design_feedback(
     text(last, "summary")
 }
 
+/// What the next builder has to know about the ones before it in its step. `None` if none failed.
+pub(in crate::engine) fn fix_round_feedback(
+    events: &[EventRecord],
+    run: &RunRecord,
+) -> Option<String> {
+    match last_refused_edits(events, run) {
+        Some(summary) => Some(refused_edits_feedback(events, run, &summary)),
+        None if run.is_in_fix_round() => last_failure_feedback(events, run),
+        None => None,
+    }
+}
+
+/// Why hStack committed nothing of the last builder that was done. `None` if it did.
+///
+/// Such a refusal is on record for the commit that the builder began with. It cannot be about that
+/// commit itself, because no builder follows one that the Diff Gate refuses.
+pub(in crate::engine) fn last_refused_edits(
+    events: &[EventRecord],
+    run: &RunRecord,
+) -> Option<String> {
+    let last = results(events, GateName::DiffGate, Some(run.clean_sha())).next_back()?;
+    (last.passed() == Some(false)).then(|| text(last, "summary").unwrap_or_default())
+}
+
+/// If the commit that the builder began with has failed a check, that stays the work to do.
+pub(in crate::engine) fn refused_edits_feedback(
+    events: &[EventRecord],
+    run: &RunRecord,
+    summary: &str,
+) -> String {
+    let refused = format!(
+        "hStack kept nothing of the last attempt, because of this path in the checkout:\n\n{}\n\n\
+         The checkout is as it was before that attempt. Do the work again, and leave no such path.",
+        fenced(summary, "text")
+    );
+    let of_commit = run
+        .is_in_fix_round()
+        .then(|| last_failure_feedback(events, run));
+    match of_commit.flatten() {
+        Some(of_commit) => format!("{of_commit}\n\n{refused}"),
+        None => refused,
+    }
+}
+
 /// Why the last check of a head failed, for the builder that goes on with the fix round.
 pub(in crate::engine) fn last_failure_feedback(
     events: &[EventRecord],
@@ -364,6 +408,11 @@ pub(in crate::engine) fn refused_tools(
 
 /// The commit with the edits that the last stopped builder of this round left, if any.
 pub(in crate::engine) fn saved_edits(events: &[EventRecord], run: &RunRecord) -> Option<String> {
+    // Two rounds can begin with the same commit.
+    let round = events
+        .iter()
+        .rposition(|event| event.detail.contains_key("fix_round"));
+    let events = &events[round.unwrap_or(0)..];
     // Only a save that was finished has a `commit`. It is null if there were no edits.
     let last = results(events, GateName::UnfinishedWork, Some(run.clean_sha()))
         .rev()

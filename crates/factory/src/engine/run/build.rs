@@ -9,14 +9,14 @@ use crate::engine::run::attempt::Fitted;
 use crate::engine::run::history;
 use crate::engine::run::{Work, fields, unless_stopped, worker_tools};
 use crate::gates::LockedTests;
-use crate::git::DiffEntry;
+use crate::git::{DiffEntry, GitError, Planted};
 use crate::pystr::is_space;
 use crate::rules::Rules;
-use crate::store::Transition;
+use crate::store::{GateResult, Transition};
 use crate::text::markdown::{one_line, visible};
 use crate::types::{
-    AttemptRole, BuilderEnd, BuilderResult, CommitId, Design, Detail, EventRecord, GateName,
-    Playbook, Progress, RunRecord, RunState, Step,
+    AttemptRole, BuilderEnd, BuilderResult, CommitId, Design, Detail, DiffViolation, EventRecord,
+    GateName, Playbook, Progress, RunRecord, RunState, Step,
 };
 
 /// What came of one start of a builder.
@@ -24,6 +24,8 @@ enum Built {
     /// It stopped before its work was done, so nothing is committed. The run goes to this state.
     Stopped(RunState),
     Committed(CommitId),
+    /// It left something that Git may not meet, so nothing is committed.
+    Refused(Planted),
     /// It changed nothing. These tools were refused in this round.
     Nothing {
         refused: Vec<String>,
@@ -100,9 +102,14 @@ impl Work<'_> {
                 return Ok((result, Built::Stopped(state)));
             }
             let message = format!("{}\n\n{}", title(self.spec), self.commit_note());
-            if let Some(head) = clone.commit(run.step_start(), &message)? {
-                ending.head_sha = Some(head.clone());
-                return Ok((result, Built::Committed(head)));
+            match clone.commit(run.step_start(), &message) {
+                Ok(Some(head)) => {
+                    ending.head_sha = Some(head.clone());
+                    return Ok((result, Built::Committed(head)));
+                }
+                Ok(None) => {}
+                Err(GitError::Planted(planted)) => return Ok((result, Built::Refused(planted))),
+                Err(error) => return Err(error.into()),
             }
             let has_tried_again = !refused.is_empty();
             let mut refused = refused;
@@ -142,6 +149,7 @@ impl Work<'_> {
                 head_sha: Some(head),
                 ..Transition::to(RunState::DiffGate)
             },
+            Built::Refused(planted) => return self.refuse_edits(&events, &planted, detail),
             Built::Stopped(state) => stopped(state, &result, &note),
             Built::Nothing { refused } => self.nothing_built(&refused)?,
             Built::TryAgain => unreachable!("it returned above"),
@@ -165,9 +173,48 @@ impl Work<'_> {
         }
     }
 
+    /// Refuses all edits of a builder as the Diff Gate refuses a commit, but the next builder may try
+    /// again. It starts from a clean clone. `events` are those from before the builder started, and
+    /// `more` goes into the event of the gate.
+    fn refuse_edits(
+        &mut self,
+        events: &[EventRecord],
+        planted: &Planted,
+        more: Detail,
+    ) -> Result<RunRecord, EngineError> {
+        let clean = self.record.clean_sha().clone();
+        let (rule, summary) = ("git_folder", planted.to_string());
+        let violation = DiffViolation {
+            path: planted.path.clone(),
+            status: String::new(),
+            rule: rule.to_owned(),
+            detail: planted.why.clone(),
+        };
+        let mut detail = fields(json!({
+            "gate": GateName::DiffGate,
+            "passed": false,
+            "changed_files": [],
+            "violations": [violation],
+            "summary": summary,
+        }));
+        detail.extend(more);
+        let gate = GateResult {
+            head_sha: Some(clean.clone()),
+            detail,
+        };
+        let feedback = history::refused_edits_feedback(events, &self.record, &summary);
+        let failure = format!("Diff Gate refused {} ({rule})", planted.path);
+        let next = self.fix_round_from(None, Some(gate), feedback, &failure, "")?;
+        // Also if the run ends here, because the owner may use Git in this folder.
+        self.worker_clone().reset(&clean)?;
+        Ok(next)
+    }
+
     /// Ends a run whose builder changed nothing.
     fn nothing_built(&self, refused: &[String]) -> Result<Transition, EngineError> {
-        let is_first = !self.record.is_in_fix_round();
+        let events = self.events()?;
+        let is_first = !self.record.is_in_fix_round()
+            && history::last_refused_edits(&events, &self.record).is_none();
         let mut reason = if is_first {
             "builder left no diff".to_owned()
         } else {
@@ -182,7 +229,7 @@ impl Work<'_> {
                 ..Transition::to(RunState::FailedWorker)
             });
         }
-        let cause = history::fix_round_cause(&self.events()?, &self.record)?;
+        let cause = history::fix_round_cause(&events, &self.record)?;
         Ok(Transition {
             block_reason: Some(format!("{reason} ({cause})")),
             ..Transition::to(RunState::BlockedCircuitBreaker)
