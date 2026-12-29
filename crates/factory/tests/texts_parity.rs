@@ -5,7 +5,7 @@ use std::path::Path;
 use std::str::FromStr;
 
 use hstack_factory::draft::{DraftInput, private_draft_text, private_spec_text};
-use hstack_factory::engine::briefs::{BuilderBrief, VerifierBrief, review_feedback};
+use hstack_factory::engine::briefs::{BuilderBrief, Task, VerifierBrief, review_feedback};
 use hstack_factory::git::DiffEntry;
 use hstack_factory::text::private_paths::PathHider;
 use hstack_factory::types::{
@@ -183,6 +183,7 @@ fn answer(call: &str, with: &Value) -> Result<Value, String> {
     let shown = match call {
         "builder_brief" => BuilderBrief {
             spec: &spec(with),
+            task: Task::BuildFeature,
             feedback: optional_str(with, "feedback"),
             base_failures: &base_failures(with),
             refused_tools: &each(with, "refused_tools", owned),
@@ -194,7 +195,9 @@ fn answer(call: &str, with: &Value) -> Result<Value, String> {
             }),
             rules: None,
         }
-        .text(),
+        .text()
+        // 0.3.1 knew no steps. The section stands behind the spec, whose text can be anything.
+        .replacen(&format!("{}\n\n", Task::BuildFeature.text()), "", 1),
         "verifier_brief" => VerifierBrief {
             spec: &spec(with),
             diff: arg_str(with, "diff"),

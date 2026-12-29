@@ -569,6 +569,18 @@ fn a_first_step_that_failed_goes_back_to_its_builder_for_one_more_fix_round() {
             ),
         ]
     );
+    // With no round left, it ends in the breaker. The Diff Gate of a build has no such end.
+    let breaks = [Transition::to(RunState::BlockedCircuitBreaker)];
+    let mut broken = Vec::new();
+    for at in places.iter().map(Some).chain([None]) {
+        if !steps_taken_at(RunState::DiffGate, at, &breaks).is_empty() {
+            broken.push(at.cloned());
+        }
+    }
+    assert_eq!(
+        broken,
+        [first(Playbook::BugFix), first(Playbook::Refactoring)]
+    );
     // From here each fix round starts, with a playbook and without one.
     for at in places.iter().map(Some).chain([None]) {
         let taken = steps_taken_at(RunState::Tier1Checking, at, &[once_more()]);

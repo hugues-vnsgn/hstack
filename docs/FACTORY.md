@@ -2,7 +2,7 @@
 
 The hStack AI Software Factory is a Rust program, `hstack`, that turns a Markdown work item spec into a verified, human-approved pull request and squash merge. Its source is in `crates/factory/`. The hStack skills ship from `plugin/` in the same repository and in the same release. [Get hStack](../README.md#get-hstack) installs both.
 
-Up to 0.3.1 the factory was a Python program. The Rust program has the same commands and flags, and reads the same home folder, repo configs and ledger. [Allowed differences](../tests/parity/differences.md) lists the 34 places where it does something else.
+Up to 0.3.1 the factory was a Python program. The Rust program has the same commands and flags, and reads the same home folder, repo configs and ledger. [Allowed differences](../tests/parity/differences.md) lists the 35 places where it does something else.
 
 **Which program was observed.** This guide marks what somebody saw happen with **Observed**. Unless such a note names 0.11.0 or 0.11.1, it is about the Python program, 0.3.1 or older. With the Rust program:
 
@@ -110,16 +110,13 @@ You can also use `builder_driver = "claude"` with an `anthropic` model (`claude-
 
 An optional `[intake]` table sets `trusted_authors = [...]` to the GitHub logins allowed for `hstack ingest gh`. When `[intake]` is absent, the trusted set defaults to `[forge_account]`.
 
-<!-- phase 3 -->
-The optional top-level `skills` list names the language skills to use instead of the ones detected in the files: `rust`, `typescript`, `kotlin`, `swift` or `sql`. Without it, hStack detects the languages. An empty list means no language skill, and a repeated or unknown name is refused. Example: `skills = ["rust", "typescript"]`. The run does not use this key yet.
+The optional top-level `skills` list names the language skills to use instead of the ones detected in the files: `rust`, `typescript`, `kotlin`, `swift` or `sql`. Without it, hStack detects the languages. An empty list means no language skill, and a repeated or unknown name is refused. Example: `skills = ["rust", "typescript"]`. Every builder and the verifier get the rules of these skills in their brief.
 
-<!-- phase 3 -->
-`test_paths` in `[verification]` is an optional list of path patterns in the form of `protected_paths`, naming the test files that a test step may add. Without it, the list is `**/tests/**`, `**/test/**`, `**/__tests__/**`, `**/spec/**`, `**/*.test.*`, `**/*_test.*`, `**/*.spec.*`, `**/test_*.*`, `**/*Test.*` and `**/*Tests.*`; an empty list is refused. Example: `test_paths = ["**/tests/**", "src/**/*_test.rs"]`. The run does not use this key yet.
+`test_paths` in `[verification]` is an optional list of path patterns in the form of `protected_paths`, naming the test files that the step `test` of a [bug fix or a refactoring](#playbooks) may add. Upper and lower case count. Without it, the list is `**/tests/**`, `**/test/**`, `**/__tests__/**`, `**/spec/**`, `**/*.test.*`, `**/*_test.*`, `**/*.spec.*`, `**/test_*.*`, `**/*Test.*` and `**/*Tests.*`; an empty list is refused. Example: `test_paths = ["**/tests/**", "src/**/*_test.rs"]`.
 
 Write a work item spec Markdown file with YAML frontmatter. Required keys are `id`, `repo`, and `title`. Optional keys are `base_branch`, `playbook`, `allowed_protected_paths`, `allowed_failing_base_commands`, `source`, and `holdouts`.
 
-<!-- phase 3 -->
-`playbook` is optional and names the playbook: `feature`, `bug-fix` or `refactoring`. Without it, the playbook is `feature`; any other word is refused. Example: `playbook: bug-fix`. The run does not use this key yet.
+`playbook` is optional and names the [playbook](#playbooks): `feature`, `bug-fix` or `refactoring`. Without it, the playbook is `feature`; any other word is refused. Example: `playbook: bug-fix`.
 
 ```markdown
 ---
@@ -157,7 +154,7 @@ format_commands = [["cargo", "fmt", "--all"]]
 
 - **When it runs.** The commands run in `DIFF_GATE`, on each builder commit that passes the diff gate. The Control Plane commits the result on top as `Format the change`. That commit is the head that Tier 1, the holdout sets and the verifier check, and the one that gets published.
 - **Where it runs.** The commands run in a throwaway checkout, under the Tier 1 profile and environment, but without the repo's `sandbox_allow` entries. So a formatter has no network, not even `localhost`. A Gradle formatter that needs `localhost` fails here.
-- **What it may change.** A formatter may only rewrite files that the change already touches. The Control Plane leaves out every other edit, and also a file of the change that the formatter deletes or replaces with a link. Such an edit is a fault in the config. The run goes on, and `hstack status <run_id>` names the files in a `formatter` line. Files that `.gitignore` covers are not reported.
+- **What it may change.** A formatter may only rewrite files that the change already touches, and in the step `build` none of the [locked tests](#playbooks). The Control Plane leaves out every other edit, and also a file of the change that the formatter deletes or replaces with a link. Such an edit is a fault in the config. The run goes on, and `hstack status <run_id>` names the files in a `formatter` line. Files that `.gitignore` covers are not reported.
 - **Diff gate again.** The formatted commit passes the diff gate too, or the run goes on with the builder's commit.
 - **A formatter that fails** changes nothing. The run goes on with the builder's commit, and Tier 1 reports the layout as before. `hstack status` shows a `formatter` line.
 - **Protect its config.** The formatter reads its config, such as `rustfmt.toml`, from the change. List that file in `protected_paths`.
@@ -239,7 +236,7 @@ The rest of the PR draft comes from the run, not from the spec: verifier finding
 
 ### Fix a red base
 
-`hstack run` starts the builder without running Tier 1 on the base. When Tier 1 is red on a head, the base check runs on `base_sha` before the fix round. It runs the Tier 1 commands in their configured order and stops after the last one that failed on the head. A red base stops the run at `BLOCKED_BASELINE`, and the red head uses no fix round. A green base starts the fix round. A red holdout set or a failed review does not check the base.
+This section is about a feature and about the step `build` of a [bug fix or a refactoring](#playbooks). `hstack run` starts the builder without running Tier 1 on the base. When Tier 1 is red on a head, the base check runs on `base_sha` before the fix round. It runs the Tier 1 commands in their configured order and stops after the last one that failed on the head. A red base stops the run at `BLOCKED_BASELINE`, and the red head uses no fix round. A green base starts the fix round. A red holdout set or a failed review does not check the base.
 
 - **Earlier commands run too.** All commands share one checkout, and a command can need what an earlier one made. If an earlier command is red on the base, the run stops, even if that command passed on the head.
 - **Later red heads.** A head that fails only commands that already passed on the base does not check it again. A head that fails a later command starts a new base check, in a fresh checkout and from the first command up to that one. This also holds for the red head after the last fix round.
@@ -347,6 +344,55 @@ sandbox_allow = ["localhost", "sysv_ipc"]
 
 Observed on 2026-12-23 on macOS with PostgreSQL 18.7 from Homebrew, under the rendered Tier 1 profile. With both entries, `initdb` passed, and the server started, answered a query and stopped. Without `sysv_ipc`, `initdb` failed at `shmget` with `Operation not permitted`, and the refused call still left one empty segment. A server killed with `kill -9` left one segment and 11 semaphore sets. In a scripted-builder run, a server from `pg_ctl start` outlived a red Tier 1 command and blocked the two fix rounds after it. A plain child was gone after a red command and after a timeout. Unobserved: a full `hstack run` on a repo whose tests start PostgreSQL.
 
+## Playbooks
+
+`playbook` in the spec says how a run works. A feature has one builder step, `build`. A bug fix and a refactoring begin with a step `test`, in which a builder writes a test and nothing else. After it, another builder makes the change in the step `build`, and it cannot change that test.
+
+```text
+feature      build -> review
+bug-fix      test -> build -> review
+refactoring  test -> build -> review
+```
+
+| | `bug-fix` | `refactoring` |
+|---|---|---|
+| Use it when | Something does the wrong thing, and a test can show it. | The code should change and what it does should not. |
+| The test must | Fail on the code as it is, because of the bug. | Pass on the code as it is. |
+| hStack checks | All Tier 1 commands pass on the base. Then at least one of them fails on the commit with the test. | All Tier 1 commands pass on the commit with the test. If one fails, hStack [checks the base](#fix-a-red-base) too. |
+| The verifier | Gets what Tier 1 said about the test, and fails the change if the test failed for another reason than the bug. | Is told that the behavior must stay the same and that the tests passed before the change. |
+
+**The step `test`**
+
+- **Only new test files.** The builder may only add files that match `test_paths`. If its commit does more, the step has failed. hStack takes the whole commit back, and the next builder starts from the files of the base with a list of what was wrong. Both commits stay in the branch until the squash merge.
+- **What the Diff Gate refuses,** such as a protected path, ends the run in `BLOCKED_DIFF_GATE` here too.
+- **A failed step uses up a fix round.** `max_fix_rounds` holds for the whole run, so the step `build` has the rounds that are left.
+- **Which command shows the bug.** Any Tier 1 command that passed on the base and fails with the test counts, also a lint. hStack cannot tell them apart, so the brief says that only the test itself may fail, and the verifier reads the output.
+- **`allowed_failing_base_commands`.** A command in this list never counts as the one that shows the bug, because it may be red without it. In a refactoring, such a command may stay red in this step if it is red on the base.
+- **Hidden sets** do not run on the commit of this step. Their own check on the base still runs before the first builder.
+
+**The step `build`**
+
+- **The files of the step `test` are locked.** A commit that edits, renames or deletes one breaks the Diff Gate rule `locked_test`. The builder may add more tests. The formatter leaves a locked file as it is.
+- **From here a run goes on like a feature.** A fix round repeats only this step.
+
+**The rules.** Each brief holds the hStack rules of its step and of the languages of the project, under `## hStack rules`. The project's `AGENTS.md` and `CLAUDE.md` win over them, and the spec wins over both. A brief for `agy` that would be too large with the rules goes without them, and the ledger notes it.
+
+**What to do when such a run stops.** The states are those of [every blocked run](#reading-a-blocked-run), and `hstack status <run_id>` shows the step. The `first_step` events in the ledger hold what hStack said about each commit of the step `test`, and so does the section `## Fix round` in the `brief.md` of the next attempt.
+
+| The blocker says | What happened | What you do |
+|---|---|---|
+| `Step test does not show the bug after 2 of 2 fix rounds` | Tier 1 stayed green with each new test. | Check that a command in `tier1_commands` finds a new file in `test_paths`. Then say in the spec how to see the bug: the input, what happens, and what should happen. |
+| `Tier 1 is red in step test after 2 of 2 fix rounds` | In a refactoring, the new tests or their layout failed on the code as it is. | Say in the spec which behavior must stay. If the code does not do that yet, the work is a bug fix or a feature. |
+| `Step test changed more than new test files after 2 of 2 fix rounds` | Each builder also changed other files. | If tests of the project live elsewhere, add the pattern to `test_paths`. If no test is possible before the code changes, use `feature`. |
+| `fix round produced no new commit (Step test ...)` | The second builder of the step had nothing to add. | As for the first part of the message in the rows above. |
+| `locked_test <path>: no later step may change a test of the first step` | The builder of the step `build` changed a test of the step `test`. | Read the test and the change with `git log -p` in the clone of the run, `<hstack_home>/work/<run_id>`. If the test is wrong, say in the spec what is right. |
+| `Tier 1 is red on <base commit>` | A command fails without the new test. For a bug fix, hStack looks at every command. | [Make the base green](#fix-a-red-base), or list the command in `allowed_failing_base_commands`. |
+
+Each of these states is final. Fix the cause and start a new run with `hstack run <spec.md>`. After a usage limit, a refused login or a kill, `hstack resume <run_id>` goes on in the step where the run stood.
+
+- **Cost.** A bug fix or a refactoring starts two builders at least, and runs Tier 1 once more. A bug fix runs it on the base too.
+- **Unobserved.** A bug fix or a refactoring with a live builder and a live verifier. Tests cover both with stand-ins for the workers, also with a kill after each write of the step `test`.
+
 ## Holdout suites
 
 A holdout set is a behavioral test suite the owner writes and no Execution Worker can read. It stops a builder from fitting its code to the tests it can see. A spec opts in with `holdouts: [<name>, ...]`, a list of lowercase slugs. Without the key, briefs, PR drafts and gate events hold no trace of holdouts. `hstack ingest gh` writes a fixed frontmatter and never sets the key.
@@ -425,7 +471,7 @@ After an item is merged, nothing runs its hidden tests any more. A later change 
 
 ## Reading a blocked run
 
-`hstack status <run_id>` prints the run's `blocker` line, its attempts and a `next` line. Each attempt writes its files to `<hstack_home>/runs/<run_id>/attempts/<role>-<n>/`, such as `brief.md`, `raw.json`, `stderr.txt` and `result.json`. `attempts.cost_usd` in the ledger holds the cost that `claude` reported for a build or a review. `agy` reports no cost, so its attempts hold null. The `next` line for each blocked or failed state names the step in the table below.
+`hstack status <run_id>` prints the run's `blocker` line, its attempts and a `next` line. Each attempt writes its files to its own folder in `<hstack_home>/runs/<run_id>/attempts/`: `builder-<n>`, `verifier-<n>`, or `test-<n>` for a builder in the step `test` of a [playbook](#playbooks). Each kind counts from 1. The folder holds files such as `brief.md`, `raw.json`, `stderr.txt` and `result.json`. `attempts.cost_usd` in the ledger holds the cost that `claude` reported for a build or a review. `agy` reports no cost, so its attempts hold null. The `next` line for each blocked or failed state names the step in the table below.
 
 Only `BLOCKED_BUILDER_QUOTA` and `BLOCKED_VERIFIER_UNAVAILABLE` have a way out. The other six states are final. They have no outgoing transition, and `hstack resume` refuses them with `run <run_id> is in non-resumable state <STATE>`. For a final state, fix the cause and start a new run of the work item with `hstack run <spec.md>`. A new run gets a new run id and a fresh clone.
 
@@ -433,8 +479,8 @@ Only `BLOCKED_BUILDER_QUOTA` and `BLOCKED_VERIFIER_UNAVAILABLE` have a way out. 
 |---|---|---|---|
 | `BLOCKED_BASELINE` | `[setup]` failed on the base, a Tier 1 command was red on `base_sha`, or a holdout set failed its check there. The builder already ran once or more, unless `[setup]` or a holdout set failed or the spec lists `allowed_failing_base_commands`. | The blocker names the base commit or the holdout set. | Final. If `[setup]` failed, fix that command. If a holdout set failed, fix the set until [`hstack check-holdout`](#prove-that-a-set-can-pass) passes. If Tier 1 was red, make it green on the base branch, or use [Fix a red base](#fix-a-red-base). Then `hstack run <spec.md>`. |
 | `BLOCKED_BUILDER_QUOTA` | The builder reported its quota exhausted or its turn blocked, or the `claude` login was refused and one renewal did not help. | The blocker and the builder attempt. | For a refused login, first [renew it by hand](#renew-the-claude-login). Then `hstack resume <run_id>`. Resume moves the run back to `EXECUTING` and starts the builder again, with [the edits of the stopped one](#unfinished-edits-of-a-stopped-builder). |
-| `BLOCKED_DIFF_GATE` | The builder's diff broke a Diff Gate rule, such as an edit to a protected path. | The blocker lists each rule and path. Read the builder attempts. | Final. Narrow the work item. For a protected-path rule, you can instead list an intended path in `allowed_protected_paths`. A lockfile change always fails. Then `hstack run <spec.md>`. |
-| `BLOCKED_CIRCUIT_BREAKER` | The builder hit its budget or timed out, a fix round made no new commit, Tier 1 or a holdout set or Tier 3 stayed red after `max_fix_rounds`, or the head shadowed a holdout path. | The blocker and every attempt. | Final. If a holdout set stayed red, [check the set](#prove-that-a-set-can-pass) first. Split or clarify the work item, or raise `[budgets]` in the repo config if the builder ran out of budget or time, then `hstack run <spec.md>`. |
+| `BLOCKED_DIFF_GATE` | The builder's diff broke a Diff Gate rule, such as an edit to a protected path. | The blocker lists each rule and path. Read the builder attempts. | Final. Narrow the work item. For a protected-path rule, you can instead list an intended path in `allowed_protected_paths`. A lockfile change always fails. For the rule `locked_test`, see [Playbooks](#playbooks). Then `hstack run <spec.md>`. |
+| `BLOCKED_CIRCUIT_BREAKER` | The builder hit its budget or timed out, a fix round made no new commit, Tier 1 or a holdout set or Tier 3 stayed red after `max_fix_rounds`, the step `test` of a [playbook](#playbooks) did not end within them, or the head shadowed a holdout path. | The blocker and every attempt. | Final. If a holdout set stayed red, [check the set](#prove-that-a-set-can-pass) first. Split or clarify the work item, or raise `[budgets]` in the repo config if the builder ran out of budget or time, then `hstack run <spec.md>`. |
 | `BLOCKED_VERIFIER_UNAVAILABLE` | The Tier 3 verifier returned no verdict, or it returned `PASS` but could not check a rule about secrets, permissions, money or personal data. | The blocker and the verifier attempt. | If the blocker names a rule, follow [A rule the verifier could not check](#a-rule-the-verifier-could-not-check). If it names a refused `claude` login, first [renew it by hand](#renew-the-claude-login). `hstack resume <run_id>` moves the run back to `TIER3_REVIEWING` and asks the verifier again. Owner only: `hstack override-verifier <run_id> --sha <head_sha> --reason "<text>"` moves the run to `VERIFIED` with a human reason. |
 | `BLOCKED_PR_DRIFTED` | `hstack merge` or `hstack resume` found that the PR head on GitHub no longer matches the run's `head_sha`, even when the PR was merged. Or the PR was merged into another branch than the run's base branch. | The blocker names both commits or both branches. The `pr` line links the PR. | Final. `hstack merge` refuses the run. Check the PR on GitHub. If it was merged into the wrong branch, nobody checked the change against that branch, so revert it there or check it by hand. For more changes, write a new work item and run it with `hstack run`. |
 | `FAILED_WORKER` | A builder attempt failed or was denied, or an attempt before any fix round left no diff. When an attempt leaves no diff after a denied tool call, the same run gives the builder one more attempt, with the same permissions, and tells it which tool was refused. If that attempt leaves no diff either, the run stops and the blocker names the tool. A fix round gets the same single retry, and stops in `BLOCKED_CIRCUIT_BREAKER`. | The blocker and the last builder attempt. | Final. Fix the cause, then `hstack run <spec.md>`. |
@@ -487,7 +533,7 @@ All eleven commands accept `--home <dir>` before or after the subcommand (defaul
 
 - `hstack ingest gh <repo_id> <issue_number> [--refresh]` resolves `<owner>/<repo>` from the configured repo's `origin` remote, fetches the issue once with `gh api`, checks the fail-closed intake trust gate (trusted author, `open` state, not a pull request, valid single-line round-trippable title, non-empty body up to 64 KiB UTF-8, and no NUL or disallowed C0 control characters), refuses a [private path](#keep-private-paths-out-of-the-spec) in the title or the first paragraph, writes `<hstack_home>/specs/<repo_id>/gh-<n>-<slug>.md` atomically, and prints the absolute spec path. Identical existing bytes exit 0 without rewriting. Changed bytes refuse unless `--refresh` is set. If the issue was retitled and `specs/<repo_id>/` already holds another `gh-<n>.md` or `gh-<n>-*.md` spec, the command names that file and refuses, even with `--refresh`. Delete the old spec first.
 - `hstack doctor [--repo <repo_id>]` checks repo configs with the folders in `read_only_dirs`, required CLIs (`claude` and/or `agy` depending on configured drivers, or both when no repo config is present), `agy` per-vendor quota groups, `gh auth token --user <forge_account>`, macOS `sandbox-exec` default-deny enforcement, and WAL SQLite ledger health.
-- `hstack run <spec.md>` runs the local pipeline (`INTAKE -> BASELINE_CHECKING -> EXECUTING -> DIFF_GATE -> TIER1_CHECKING -> TIER3_REVIEWING -> VERIFIED`) inside a fresh clone and sandboxed depth-1 checkout. `BASELINE_CHECKING` runs `[setup]`, and Tier 1 runs on the base only [when its answer matters](#fix-a-red-base). It stops locally at `VERIFIED` and never pushes.
+- `hstack run <spec.md>` runs the local pipeline (`INTAKE -> BASELINE_CHECKING -> EXECUTING -> DIFF_GATE -> TIER1_CHECKING -> TIER3_REVIEWING -> VERIFIED`) inside a fresh clone and sandboxed depth-1 checkout. `BASELINE_CHECKING` runs `[setup]`, and Tier 1 runs on the base only [when its answer matters](#fix-a-red-base). A [bug fix or a refactoring](#playbooks) goes from `EXECUTING` to `TIER1_CHECKING` once for its step `test` and once for its step `build`. It stops locally at `VERIFIED` and never pushes.
 - `hstack status [<run_id>]` lists runs newest-first or prints one run's state, playbook and step, head SHA, PR link, attempts with each builder's step, the rules version and checksum below the attempts, the findings of the last review, draft title, and next command. A run from before 0.12.0 shows no playbook, step or rules lines. `--json` and `--watch` show the [Factory Board](#factory-board) instead. Existing M1 `runs/*/status.json` files auto-import idempotently into `~/.hstack/ledger.db`.
 - `hstack publish <run_id> --sha <head_sha>` verifies preconditions, refuses a draft or a commit message that holds a [private path](#keep-private-paths-out-of-the-spec), brackets `git push` and `gh pr create` with persisted `pending_action` intents, and transitions `VERIFIED -> PR_OPENED`.
 - `hstack resume <run_id>` reaps any orphaned worker process group, stops a Tier 1 command that a dead engine left running, removes that engine's [temporary folders](#temporary-folders-of-a-run), reconciles pending `push`, `pr_create`, or `pr_merge` actions against GitHub (`git ls-remote`, `gh pr list --state=all`, `gh pr view`), reconciles `PR_OPENED` drift, merges, or closes, refuses a pull request that [`hstack merge` would not merge](#when-hstack-merge-refuses-a-pull-request), and resumes quota-blocked, verifier-unavailable, or mid-run crashed states.
@@ -621,6 +667,6 @@ Observed on 2026-12-28: the workflow before this one released `v0.10.0`, for the
 - A run asks for its pull request by the address that it recorded, so a changed `origin` cannot lead it to another request with the same number. `hstack merge` and `hstack resume` refuse until `origin` names the repository of the pull request. GitHub leads the old address of a renamed repository to the new one. On 2026-12-29 a run merged its pull request in a repository that had been renamed after the request was opened.
 - `auto_merge` (L5) is held until 20 clean L4 merges, per ADR-0001.
 - No `anti_ouroboros` toggle ships, per ADR-0007, and a repo config that sets the key is refused.
-- Guides that a run hands to a builder or verifier are deferred, and no builder or verifier brief copies skill text.
+- Guides that a run hands to a builder or verifier are deferred. The [hStack rules](#playbooks) in a brief are not guides of the project: they come from the skills of the same release.
 - Additional drivers are held by owner ruling until a run needs one.
 - Plain `hstack status` and `hstack status <run_id>` do not show liveness. An attempt shown as `running` there can belong to a worker that already exited. The [Factory Board](#factory-board) shows which.

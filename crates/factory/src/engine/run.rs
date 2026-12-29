@@ -9,6 +9,7 @@ mod baseline;
 mod build;
 mod change;
 mod check;
+mod first_step;
 pub(super) mod history;
 mod review;
 #[cfg(test)]
@@ -28,19 +29,21 @@ use crate::drivers::{
 use crate::engine::holdout::pin_sets;
 use crate::engine::{EngineError, Workers, refused};
 use crate::forge::{parse_github_repo, read_token};
+use crate::gates::LockedTests;
 use crate::git::{DepsCache, ForgeRemote, Git, Mirror, WorkerClone};
 use crate::os::fs::{FsError, resolve};
 use crate::os::stop::{self, Stopped};
 use crate::os::user;
 use crate::pystr::{lines, repr};
+use crate::rules::languages_of;
 use crate::scratch::Scratch;
 use crate::store::{Ledger, RepoLock, Transition};
 use crate::text::private_paths::PathHider;
 use crate::text::redact::redact_command;
 use crate::types::{
     AllowedBaseFailure, AttemptRole, CommitId, Detail, EventKind, EventRecord, GateName,
-    HoldoutPin, HstackHome, Progress, RepoConfig, RunId, RunRecord, RunState, Timestamp,
-    WorkItemSpec, WorkerConfig,
+    HoldoutPin, HstackHome, Language, Playbook, Progress, RepoConfig, RunId, RunRecord, RunState,
+    Step, Timestamp, WorkItemSpec, WorkerConfig,
 };
 
 /// Starts a run for a spec and works on it until it is VERIFIED or blocked.
@@ -122,8 +125,11 @@ fn new_run(
         created_at: now.clone(),
         updated_at: now,
         allow_same_vendor_verifier: repo.drivers.allows_same_vendor_verifier(),
-        // The first steps are not built yet, so each run begins with the build.
-        progress: Some(Progress::BuildFeature),
+        progress: Some(match spec.playbook {
+            // hStack has no step `design` yet.
+            Playbook::Feature => Progress::BuildFeature,
+            playbook @ (Playbook::BugFix | Playbook::Refactoring) => Progress::First(playbook),
+        }),
         run_id,
     })
 }
@@ -381,13 +387,55 @@ impl Work<'_> {
         }
     }
 
+    /// A run from before 0.12.0 follows no playbook. It works as a feature that is being built.
+    fn playbook(&self) -> Playbook {
+        let progress = self.record.progress.as_ref();
+        progress.map_or(Playbook::Feature, Progress::playbook)
+    }
+
+    fn step(&self) -> Step {
+        let progress = self.record.progress.as_ref();
+        progress.map_or(Step::Build, Progress::step)
+    }
+
+    /// The tests of the first step, once they are accepted.
+    fn locked_tests(&self) -> Result<Option<LockedTests>, EngineError> {
+        let step_sha = self.record.progress.as_ref().and_then(Progress::step_sha);
+        let tests = step_sha
+            .map(|step_sha| LockedTests::of_step(self.mirror, &self.record.base_sha, step_sha));
+        Ok(tests.transpose()?)
+    }
+
+    /// The languages whose rules the workers get: those that the repo config names, or else those
+    /// of the files at the base.
+    fn languages(&self) -> Result<Vec<Language>, EngineError> {
+        match &self.repo.skills {
+            Some(named) => Ok(named.clone()),
+            None => Ok(languages_of(&self.mirror.files(&self.record.base_sha)?)),
+        }
+    }
+
     /// Where the evidence of the next attempt goes.
     fn artifact_dir(&self, role: AttemptRole) -> Result<PathBuf, EngineError> {
         let run_id = &self.record.run_id;
+        let kind = folder_kind(role, Some(self.step()));
         let attempts = self.ledger.attempts(run_id)?;
-        let number = attempts.iter().filter(|done| done.role == role).count() + 1;
+        let done = attempts
+            .iter()
+            .map(|done| folder_kind(done.role, done.step));
+        let number = done.filter(|done| *done == kind).count() + 1;
         let attempts = self.ledger.home().run(run_id).join("attempts");
-        Ok(attempts.join(format!("{role}-{number}")))
+        Ok(attempts.join(format!("{kind}-{number}")))
+    }
+}
+
+/// The name of the folder of an attempt, without its number. A builder from before 0.12.0 has no
+/// step.
+fn folder_kind(role: AttemptRole, step: Option<Step>) -> &'static str {
+    match (role, step) {
+        (AttemptRole::Verifier, _) => "verifier",
+        (AttemptRole::Builder, Some(step @ (Step::Design | Step::Test))) => step.as_str(),
+        (AttemptRole::Builder, Some(Step::Build) | None) => "builder",
     }
 }
 

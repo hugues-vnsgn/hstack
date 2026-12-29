@@ -8,26 +8,25 @@ use crate::git::copy_cache_dirs;
 use crate::scratch::TempFolder;
 use crate::store::Transition;
 use crate::types::{
-    CommitId, GateName, HoldoutOutcome, HoldoutPin, HoldoutSet, RunRecord, RunState,
+    Argv, CommitId, GateName, HoldoutOutcome, HoldoutPin, HoldoutSet, Progress, RunRecord, RunState,
 };
 
 impl Work<'_> {
     /// Runs Tier 1 and the hidden test sets on the head.
     pub(super) fn check_head(&mut self) -> Result<RunRecord, EngineError> {
+        if let Some(Progress::First(playbook)) = self.record.progress {
+            return self.check_first_step(playbook);
+        }
         let head = self.head()?.clone();
         // A red head on record stays red, so a kill during the base check cannot buy it a second
         // try.
         let on_record = history::last_head_check(&self.events()?, &head);
         let check = match on_record.filter(|check| !check.passed) {
             Some(red) => red,
-            None => self.run_tier1_on_head(&head)?,
+            None => self.run_tier1_on_head(&head, &[])?,
         };
         if !check.passed {
-            // The commands are cut out of the config, which outlives this step.
-            let commands = self.base_commands_to_check(&check)?.to_vec();
-            if !commands.is_empty()
-                && let Some(blocked) = self.check_base(&commands)?
-            {
+            if let Some(blocked) = self.check_base_for(&check.failed_commands)? {
                 return Ok(blocked);
             }
             let feedback = history::tier1_feedback(&head, &check.summary);
@@ -58,8 +57,12 @@ impl Work<'_> {
         self.advance(Transition::to(RunState::Tier3Reviewing))
     }
 
-    fn run_tier1_on_head(&self, head: &CommitId) -> Result<HeadCheck, EngineError> {
-        let tier1 = self.run_tier1(head, &self.repo.verification.tier1_commands, &[])?;
+    pub(super) fn run_tier1_on_head(
+        &self,
+        head: &CommitId,
+        may_fail: &[Argv],
+    ) -> Result<HeadCheck, EngineError> {
+        let tier1 = self.run_tier1(head, &self.repo.verification.tier1_commands, may_fail)?;
         let passed = tier1.passed();
         let more = if passed {
             json!({})
@@ -83,6 +86,17 @@ impl Work<'_> {
         failure: &str,
         advice: &str,
     ) -> Result<RunRecord, EngineError> {
+        self.fix_round_from(None, feedback, failure, advice)
+    }
+
+    /// As [`Work::fix_round`], but the builder goes on from `start` and not from the head.
+    pub(super) fn fix_round_from(
+        &mut self,
+        start: Option<&CommitId>,
+        feedback: String,
+        failure: &str,
+        advice: &str,
+    ) -> Result<RunRecord, EngineError> {
         let (used, limit) = (
             self.record.fix_rounds_used,
             self.repo.budgets.max_fix_rounds(),
@@ -94,6 +108,7 @@ impl Work<'_> {
         self.feedback = Some(feedback);
         let round = used + 1;
         self.advance(Transition {
+            head_sha: start.cloned(),
             fix_rounds_used: Some(round),
             detail: fields(json!({"fix_round": round, "failure": failure})),
             ..Transition::to(RunState::Executing)

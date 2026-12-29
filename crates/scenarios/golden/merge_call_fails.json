@@ -539,6 +539,10 @@
           "",
           "- [ ] src/app.txt says hello world.",
           "",
+          "## Step",
+          "",
+          "This is the step `build` of a feature. Make the change that the spec asks for.",
+          "",
           "## Rules",
           "",
           "- You have no shell. Use only built-in file read, edit, write, directory listing and search tools inside this checkout; never run shell commands.",
@@ -546,7 +550,15 @@
           "- Do not change lockfiles, protected paths, existing files under `tests/` or `package.json` scripts. The Diff Gate rejects such a diff before any check runs.",
           "- Protected paths this work item may change: none.",
           "- New test files are welcome. Leave only the edits the spec needs.",
-          "- Later work items add fields and columns, and they cannot change your...#4c5ca5eeee5991e8"
+          "- Later work items add fields and columns, and they cannot change your...#4c5ca5eeee5991e8",
+          "",
+          "## hStack rules",
+          "### laziness-protocol",
+          "### boundary-discipline",
+          "### type-system-discipline",
+          "### minimize-reader-load",
+          "### make-operations-idempotent",
+          "### test-behavior-not-implementation"
         ],
         "attempts/builder-1/raw.json": {
           "api_error_status": null,

@@ -11,7 +11,7 @@ use crate::git::DiffEntry;
 use crate::pystr;
 use crate::rules::Rules;
 use crate::text::markdown::{fenced, inline_code, one_line, visible};
-use crate::text::redact::redact_secrets;
+use crate::text::redact::{redact_command, redact_secrets};
 use crate::types::{
     AllowedBaseFailure, CommitId, DriverName, RepoPath, ReviewKind, SetupConfig, UncheckedRule,
     VerificationConfig, VerifierFinding, WorkItemSpec,
@@ -34,11 +34,15 @@ inside this checkout; never run shell commands.
 - Do not change lockfiles, protected paths, existing files under `tests/` or `package.json` \
 scripts. The Diff Gate rejects such a diff before any check runs.";
 
-const RULES_AFTER_PATHS: &str = "\
-- New test files are welcome. Leave only the edits the spec needs.
+const RULES_FOR_EDITS: &str = "\
+- New test files are welcome. Leave only the edits the spec needs.";
+
+const RULES_FOR_TESTS: &str = "\
 - Later work items add fields and columns, and they cannot change your tests. Compare each field \
 that you name, and never a whole answer, a whole row or the full list of its fields. The spec wins \
 if it asks for an exact answer or names a field that must not appear.";
+
+const EVERY_COMMAND_PASSES: &str = "Every Tier 1 command must pass on the head.";
 
 const HOW_TO_JUDGE: &str = r#"Answer with JSON only: {"verdict": "PASS" or "FAIL", "findings": [{"severity": "blocking" or "non-blocking", "path": "<file>", "line": <integer or null>, "message": "<what is wrong>"}], "unchecked": [{"rule": "<the words of the spec>", "reason": "<what is missing to decide it>", "concerns": "secrets", "permissions", "money", "personal-data" or "other"}]}.
 Return FAIL with at least one blocking finding when the diff misses the spec, breaks behavior, weakens a test or opens a security hole. A PASS has no blocking finding.
@@ -68,10 +72,106 @@ matter of taste is `non-blocking`.
 `rule` is one more field of the finding, as in `\"rule\": \"<name>\"`. Leave it out if the finding \
 breaks none of them. Only these names count:";
 
+/// What a builder has to do in its step of the playbook.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Task<'a> {
+    /// The whole change of a feature.
+    BuildFeature,
+    /// A test that fails because of the bug. Its files may only match `test_paths`.
+    ShowBug { test_paths: &'a [String] },
+    /// The change that turns the `locked` tests of the first step green.
+    FixBug { locked: &'a [RepoPath] },
+    /// Tests that say what the code does before the refactoring.
+    ShowBehavior { test_paths: &'a [String] },
+    /// The refactoring, in which the `locked` tests of the first step stay green.
+    Refactor { locked: &'a [RepoPath] },
+}
+
+const TEST_FILES: &str = "\
+Your checkout may change only by new files, and the path of each one must match one of these \
+patterns. Upper and lower case count. An edit of a file that exists, or a new file elsewhere, \
+fails the step:";
+
+const TEST_MUST_RUN: &str = "\
+- The Control Plane runs the project's own checks on your commit. Put the test where the test \
+command of the project finds it.
+- It must compile and run on the code as it is, so it may use only what exists now.
+- The new files must pass the formatter and the lints of the project, because each red command \
+counts.
+- No later step can change your files. Test what the spec asks for, through an interface that the \
+change keeps.";
+
+const LOCKED: &str = "\
+These files are locked. A commit that edits, renames or deletes one of them ends the run:";
+
+impl Task<'_> {
+    /// The section of the brief, with its heading.
+    pub fn text(&self) -> String {
+        let quoted = |patterns: &[String]| {
+            let quoted: Vec<String> = patterns.iter().map(|path| inline_code(path)).collect();
+            quoted.join(", ")
+        };
+        let listed = |files: &[RepoPath]| {
+            let shown = files
+                .iter()
+                .map(|path| inline_code(&visible(&path.to_text())));
+            let shown: Vec<String> = shown.map(|path| format!("- {path}")).collect();
+            shown.join("\n")
+        };
+        let parts = match self {
+            Self::BuildFeature => vec![
+                "This is the step `build` of a feature. Make the change that the spec asks for."
+                    .to_owned(),
+            ],
+            Self::ShowBug { test_paths } => vec![
+                "This is the step `test` of a bug fix. Add a test that shows the bug. Do not fix \
+                 the bug, because a later step does."
+                    .to_owned(),
+                format!("{TEST_FILES} {}", quoted(test_paths)),
+                format!(
+                    "- The test must fail on the code as it is, for no other reason than the bug, \
+                     and pass once the bug is fixed. A reviewer reads its output.\n{TEST_MUST_RUN}"
+                ),
+            ],
+            Self::ShowBehavior { test_paths } => vec![
+                "This is the step `test` of a refactoring. Add tests that say what the code does \
+                 now where the spec wants to change it. Do not begin the refactoring, because a \
+                 later step does."
+                    .to_owned(),
+                format!("{TEST_FILES} {}", quoted(test_paths)),
+                format!(
+                    "- The tests must pass on the code as it is, and they must pass after the \
+                     refactoring too.\n{TEST_MUST_RUN}"
+                ),
+            ],
+            Self::FixBug { locked } => vec![
+                "This is the step `build` of a bug fix. Fix the cause of the bug. An earlier step \
+                 added the tests below. They fail because of the bug, and they must pass after \
+                 your change."
+                    .to_owned(),
+                format!("{LOCKED}\n\n{}", listed(locked)),
+            ],
+            Self::Refactor { locked } => vec![
+                "This is the step `build` of a refactoring. Make the change that the spec asks \
+                 for and keep the behavior as it is. An earlier step added the tests below. They \
+                 pass on the code before your change, and they must pass after it."
+                    .to_owned(),
+                format!("{LOCKED}\n\n{}", listed(locked)),
+            ],
+        };
+        format!("## Step\n\n{}", parts.join("\n\n"))
+    }
+
+    fn adds_only_tests(&self) -> bool {
+        matches!(self, Self::ShowBug { .. } | Self::ShowBehavior { .. })
+    }
+}
+
 /// The brief of a builder.
 #[derive(Debug, Clone, Copy)]
 pub struct BuilderBrief<'a> {
     pub spec: &'a WorkItemSpec,
+    pub task: Task<'a>,
     /// Why the last commit failed, in a fix round.
     pub feedback: Option<&'a str>,
     pub base_failures: &'a [AllowedBaseFailure],
@@ -95,8 +195,26 @@ impl BuilderBrief<'_> {
             ),
             "## Spec".to_owned(),
             pystr::strip(&spec.body).to_owned(),
+            self.task.text(),
         ];
-        parts.extend(red_base_checks(self.base_failures));
+        let listed = &spec.allowed_failing_base_commands;
+        if matches!(self.task, Task::ShowBug { .. }) && !listed.is_empty() {
+            let named: Vec<String> = listed
+                .iter()
+                .map(|command| inline_code(&redact_command(command)))
+                .collect();
+            parts.push(format!(
+                "The spec allows these commands to fail without your test, so they cannot show the \
+                 bug: {}",
+                named.join(", ")
+            ));
+        }
+        let of_head = if self.task.adds_only_tests() {
+            "They may stay red in this step."
+        } else {
+            EVERY_COMMAND_PASSES
+        };
+        parts.extend(red_base_checks(self.base_failures, of_head));
         parts.push("## Rules".to_owned());
         let paths = &spec.allowed_protected_paths;
         let allowed = if paths.is_empty() {
@@ -105,10 +223,15 @@ impl BuilderBrief<'_> {
             let quoted: Vec<String> = paths.iter().map(|path| format!("`{path}`")).collect();
             quoted.join(", ")
         };
-        parts.push(format!(
-            "{RULES_BEFORE_PATHS}\n- Protected paths this work item may change: {allowed}.\n\
-             {RULES_AFTER_PATHS}"
-        ));
+        let mut rules = vec![
+            RULES_BEFORE_PATHS.to_owned(),
+            format!("- Protected paths this work item may change: {allowed}."),
+        ];
+        if !self.task.adds_only_tests() {
+            rules.push(RULES_FOR_EDITS.to_owned());
+        }
+        rules.push(RULES_FOR_TESTS.to_owned());
+        parts.push(rules.join("\n"));
         parts.extend(self.rules.map(Rules::text));
         parts.extend(read_only_folders(self.read_only_dirs));
         parts.extend(unfinished_edits(self.unfinished));
@@ -181,7 +304,7 @@ impl DesignBrief<'_> {
             "## Spec".to_owned(),
             pystr::strip(&spec.body).to_owned(),
         ];
-        parts.extend(red_base_checks(self.base_failures));
+        parts.extend(red_base_checks(self.base_failures, EVERY_COMMAND_PASSES));
         parts.push("## Rules".to_owned());
         parts.push(self.closed_paths());
         parts.extend(self.rules.map(Rules::text));
@@ -349,7 +472,7 @@ impl VerifierBrief<'_> {
             format!("## Spec: {}", spec.title),
             pystr::strip(&spec.body).to_owned(),
         ]);
-        parts.extend(red_base_checks(self.base_failures));
+        parts.extend(red_base_checks(self.base_failures, EVERY_COMMAND_PASSES));
         parts.extend([
             "## Tier 1 summary".to_owned(),
             fenced(pystr::strip(self.tier1_summary), "text"),
@@ -436,7 +559,8 @@ fn unfinished_edits(edits: &[DiffEntry]) -> Vec<String> {
     ]
 }
 
-fn red_base_checks(base_failures: &[AllowedBaseFailure]) -> Vec<String> {
+/// `of_head` says what the failures mean for the commit that the brief is about.
+fn red_base_checks(base_failures: &[AllowedBaseFailure], of_head: &str) -> Vec<String> {
     let noun = match base_failures.len() {
         0 => return Vec::new(),
         1 => "command",
@@ -444,10 +568,7 @@ fn red_base_checks(base_failures: &[AllowedBaseFailure]) -> Vec<String> {
     };
     let mut parts = vec![
         "## Red base checks".to_owned(),
-        format!(
-            "The base failed the listed Tier 1 {noun} below. Every Tier 1 command must pass on the \
-             head."
-        ),
+        format!("The base failed the listed Tier 1 {noun} below. {of_head}"),
     ];
     for failure in base_failures {
         let tail = redact_secrets(&failure.output_tail);
@@ -506,6 +627,7 @@ mod tests {
         let spec = a_spec();
         let builder = BuilderBrief {
             spec: &spec,
+            task: Task::BuildFeature,
             feedback: Some("\n Tier 1 failed. \n"),
             base_failures: &[],
             refused_tools: &[],
@@ -514,7 +636,7 @@ mod tests {
             rules: None,
         };
         let brief = builder.text();
-        assert!(brief.contains("## Spec\n\nSay hello.\n\n## Rules"));
+        assert!(brief.contains("## Spec\n\nSay hello.\n\n## Step\n\n"));
         assert!(brief.ends_with("keep the rest.\n\nTier 1 failed.\n"));
         let verifier = VerifierBrief {
             spec: &spec,
@@ -561,6 +683,7 @@ mod tests {
         let rules = Rules::for_step(Playbook::BugFix, Step::Build, &[Language::Rust]);
         let builder = BuilderBrief {
             spec: &spec,
+            task: Task::BuildFeature,
             feedback: Some("Tier 1 failed."),
             base_failures: &[],
             refused_tools: &[],
@@ -573,6 +696,7 @@ mod tests {
             sections(&brief),
             [
                 "## Spec",
+                "## Step",
                 "## Rules",
                 "## hStack rules",
                 "## Read-only folders",

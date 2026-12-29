@@ -376,6 +376,7 @@ fn dispatch(call: &str, args: &Value) -> Result<Value, String> {
                 &verification,
                 &setup,
                 &allowed_protected_paths,
+                None,
             )
             .map_err(|error| error.to_string())?;
             let violations: Vec<Value> = result

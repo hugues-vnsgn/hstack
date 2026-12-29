@@ -17,8 +17,8 @@ use crate::os::fs::resolve;
 use crate::os::testing::write_program;
 use crate::store::Ledger;
 use crate::types::{
-    AttemptRecord, CommitId, DriverName, EventRecord, GateName, HstackHome, RunId, RunRecord,
-    RunState,
+    AttemptRecord, CommitId, DriverName, EventRecord, GateName, HstackHome, Playbook, Progress,
+    RunId, RunRecord, RunState, Step,
 };
 
 pub(super) const APP: &str = "src/app.txt";
@@ -63,6 +63,10 @@ pub(super) struct Repo {
     pub(super) tier1: Vec<Vec<String>>,
     pub(super) format: Vec<Vec<String>>,
     pub(super) sandbox_allow: &'static [&'static str],
+    /// More lines of `[verification]`.
+    pub(super) verification: &'static str,
+    /// More lines before the first table.
+    pub(super) more: &'static str,
 }
 
 impl Default for Repo {
@@ -77,6 +81,8 @@ impl Default for Repo {
             tier1: vec![argv(&["sh", "check.sh"])],
             format: Vec::new(),
             sandbox_allow: &[],
+            verification: "",
+            more: "",
         }
     }
 }
@@ -98,6 +104,7 @@ pub(super) fn argv(words: &[&str]) -> Vec<String> {
 /// What a test says about the work item.
 pub(super) struct Item {
     pub(super) title: &'static str,
+    pub(super) playbook: Playbook,
     pub(super) allowed_failing_base_commands: Vec<String>,
     pub(super) hidden_sets: &'static [&'static str],
 }
@@ -106,6 +113,7 @@ impl Default for Item {
     fn default() -> Self {
         Self {
             title: "Greet the whole world",
+            playbook: Playbook::Feature,
             allowed_failing_base_commands: Vec::new(),
             hidden_sets: &[],
         }
@@ -221,6 +229,7 @@ repo_path = {owner}
 default_base_branch = "main"
 forge_account = "octo"
 toolchain_path = {toolchain}
+{more}
 
 [drivers]
 builder_driver = "{}"
@@ -251,6 +260,7 @@ protected_paths = ["config/**"]
 protected_existing_paths = ["tests/**"]
 protected_package_json_keys = ["scripts"]
 sandbox_allow = {sandbox_allow}
+{verification}
 "#,
             repo.builder.0,
             repo.builder.1,
@@ -267,16 +277,19 @@ sandbox_allow = {sandbox_allow}
             tier1 = json!(repo.tier1),
             format = json!(repo.format),
             sandbox_allow = json!(repo.sandbox_allow),
+            verification = repo.verification,
+            more = repo.more,
         );
         write(self.home.root(), "repos/widgets.toml", config);
     }
 
     pub(super) fn spec(&self, item: &Item) -> PathBuf {
         let text = format!(
-            "---\nid: wi-1\nrepo: widgets\ntitle: {}\nbase_branch: main\n\
+            "---\nid: wi-1\nrepo: widgets\ntitle: {}\nbase_branch: main\nplaybook: {}\n\
              allowed_protected_paths: []\nallowed_failing_base_commands: {}\nholdouts: {}\n---\n\
              {BODY}",
             item.title,
+            item.playbook,
             json!(item.allowed_failing_base_commands),
             json!(item.hidden_sets),
         );
@@ -385,14 +398,28 @@ sandbox_allow = {sandbox_allow}
         let changes = [first("events", events), first("attempts", attempts)].concat();
         let db = rusqlite::Connection::open(self.ledger().path()).unwrap();
         db.execute_batch(&changes).unwrap();
+        let playbook = run.progress.as_ref().map(Progress::playbook);
+        // Only the end of a first step has one.
+        let built_on = kept
+            .iter()
+            .find(|event| event.detail.contains_key("step"))
+            .and_then(|event| event.head_sha.clone());
+        let step = match playbook {
+            Some(playbook) if playbook != Playbook::Feature && built_on.is_none() => {
+                Some(playbook.first_step())
+            }
+            playbook => playbook.map(|_| Step::Build),
+        };
         let changed = db.execute(
-            "UPDATE runs SET state = ?2, head_sha = ?3, fix_rounds_used = ?4, block_reason = NULL
-                WHERE run_id = ?1",
+            "UPDATE runs SET state = ?2, head_sha = ?3, fix_rounds_used = ?4, block_reason = NULL,
+                step = ?5, step_sha = ?6 WHERE run_id = ?1",
             rusqlite::params![
                 run.run_id.as_str(),
                 moved.to_state.unwrap().as_str(),
                 moved.head_sha.as_ref().map(CommitId::as_str),
                 i64::try_from(rounds.count()).unwrap(),
+                step.map(Step::as_str),
+                built_on.as_ref().map(CommitId::as_str),
             ],
         );
         assert_eq!(changed.unwrap(), 1);
