@@ -35,6 +35,7 @@ impl Work<'_> {
             &self.repo.verification,
             &self.repo.setup,
             &self.spec.allowed_protected_paths,
+            None,
         )?;
         self.record_gate(
             Some(head),

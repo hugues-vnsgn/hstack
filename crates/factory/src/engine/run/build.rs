@@ -205,6 +205,7 @@ impl Work<'_> {
                 &self.repo.verification,
                 &self.repo.setup,
                 &self.spec.allowed_protected_paths,
+                None,
             )?;
             if !gate.passed() {
                 return Ok(Err(super::change::violations(&gate)));
