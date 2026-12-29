@@ -24,7 +24,8 @@ words! {
 }
 
 impl RunState {
-    /// The states that a run in this state can move to.
+    /// The states that a run in this state can move to. The first step of a playbook adds two moves
+    /// to `EXECUTING`, which [`Ledger::transition`](crate::store::Ledger::transition) knows.
     pub const fn next(self) -> &'static [Self] {
         match self {
             Self::Intake => &[Self::BaselineChecking, Self::Aborted],

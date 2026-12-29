@@ -1,8 +1,7 @@
 //! What hStack remembers: the ledger with every run, and the lock that one run at a time holds.
 //!
-//! The ledger is an SQLite file that 0.3.1 can have written, so the schema is the same down to its
-//! text, which each program compares. Every row is checked when it is read and before it is
-//! written.
+//! The ledger is an SQLite file that an older hStack can have written. Each program compares its
+//! schema down to the text. Every row is checked when it is read and before it is written.
 
 mod file;
 mod json_import;
