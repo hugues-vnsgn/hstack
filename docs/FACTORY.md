@@ -1,4 +1,4 @@
-# hStack AI Software Factory (`0.12.0`)
+# hStack AI Software Factory (`0.13.0`)
 
 The hStack AI Software Factory is a Rust program, `hstack`, that turns a Markdown work item spec into a verified, human-approved pull request and squash merge. Its source is in `crates/factory/`. The hStack skills ship from `plugin/` in the same repository and in the same release. [Get hStack](../README.md#get-hstack) installs both.
 
@@ -17,14 +17,29 @@ Up to 0.3.1 the factory was a Python program. The Rust program has the same comm
 
 ## Requirements
 
-- A Mac with Apple silicon for the ready program. It is built for macOS 11 or newer. Live runs were on macOS 27 only. The 104 whole-run tests of 0.11.0 also pass on macOS 15 and 26 at GitHub, with stand-ins for the workers. On an Intel Mac you can try to [build it from source](#build-from-source), which is unobserved.
-- `/usr/bin/sandbox-exec`, which macOS brings. Tier 1 and every worker CLI run in it. On Linux, `/usr/bin/bwrap` from the package `bubblewrap` does that work, see [the cage on Linux](#the-cage-on-linux). There is no ready program for Linux yet. Real workers did their work there on one computer, with Ubuntu 24.04 arm64. There is no program for Windows.
+- **macOS:** a Mac with Apple silicon. It is built for macOS 11 or newer. Live runs were on macOS 27 only. The 104 whole-run tests of 0.11.0 also pass on macOS 15 and 26 at GitHub, with stand-ins for the workers. On an Intel Mac you can try to [build it from source](#build-from-source), which is unobserved.
+- **Linux:** an x86_64 or arm64 processor. The program is static and needs no C library. Only Ubuntu is tested; see [the cage on Linux](#the-cage-on-linux). Native Windows is not supported yet; WSL2 is. The cages need `/usr/bin/bwrap` from `bubblewrap`.
+- `/usr/bin/sandbox-exec`, which macOS brings, or `/usr/bin/bwrap` on Linux. Tier 1 and every worker CLI run in the cage of the system. See [the cage on Linux](#the-cage-on-linux).
 - Authenticated `agy` CLI, `claude` CLI, or both. Each one can run the builder and the Tier-3 verifier.
 - Authenticated `gh` CLI, version 2.50.0 or later, for the target GitHub forge account. `hstack merge` refuses with an older one. `hstack doctor` does not check the version.
 
 ## Install
 
-Download the program as [Install the factory](../README.md#install-the-factory) says. It is one file and needs no Python and no `uv`.
+Download the program as [Install the factory](../README.md#install-the-factory) says. On macOS the file is `hstack-0.13.0-aarch64-apple-darwin.tar.gz`. On Linux it is `hstack-0.13.0-x86_64-unknown-linux-musl.tar.gz` for x86_64 or `hstack-0.13.0-aarch64-unknown-linux-musl.tar.gz` for arm64. Check the checksum with `shasum -a 256 -c SHA256SUMS` on macOS or `sha256sum -c SHA256SUMS` on Linux. It is one file and needs no Python and no `uv`.
+
+On Linux, install the cage and log in before `hstack doctor`:
+
+```sh
+sudo apt install bubblewrap
+# Ubuntu 24.04 only. These are the three commands that hstack doctor prints:
+sudo apt install apparmor-profiles
+sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+claude auth login
+agy login --no-browser   # over SSH
+gh auth login
+hstack doctor
+```
 
 ### Update from 0.3.1
 
@@ -55,10 +70,10 @@ uv tool install "git+https://github.com/hugues-vnsgn/hstack@factory-v0.3.1"
 
 ### Build from source
 
-You need Rust 1.100 or newer and a C compiler, such as the one in Xcode's command line tools. Build in a checkout of the release:
+You need Rust 1.100 or newer and a C compiler, such as the one in Xcode's command line tools on macOS or `build-essential` on Ubuntu. Build in a checkout of the release:
 
 ```bash
-git clone --depth 1 --branch v0.12.0 https://github.com/hugues-vnsgn/hstack.git
+git clone --depth 1 --branch v0.13.0 https://github.com/hugues-vnsgn/hstack.git
 cd hstack
 cargo build --release --locked --package hstack-factory
 ```
@@ -112,7 +127,7 @@ You can also use `builder_driver = "claude"` with an `anthropic` model (`claude-
 
 An optional `[intake]` table sets `trusted_authors = [...]` to the GitHub logins allowed for `hstack ingest gh`. When `[intake]` is absent, the trusted set defaults to `[forge_account]`.
 
-The optional top-level `tool_dirs` list names folders in the home folder that hold build tools, such as `~/.rustup`. See [Name folders with build tools](#name-folders-with-build-tools-tool_dirs).
+The optional top-level `tool_dirs` list names folders that hold build tools, usually in the home folder, such as `~/.rustup`. See [Name folders with build tools](#name-folders-with-build-tools-tool_dirs).
 
 The optional top-level `skills` list names the language skills to use instead of the ones detected in the files: `rust`, `typescript`, `kotlin`, `swift` or `sql`. Without it, hStack takes each language that has at least a tenth of the source files at the base; for `sql`, one file is enough. It does not count files in `node_modules`, `vendor`, `third_party`, `dist` and `build`. An empty list means no language skill, and a repeated or unknown name is refused. Example: `skills = ["rust", "typescript"]`. The worker of the step `design`, every builder and the verifier get the rules of these skills in their brief.
 
@@ -198,15 +213,21 @@ Without the key, the config fails to load, and the error names the key:
 - **Observed.** On 2026-12-23 on macOS with claude 2.1.356, the engine ran the real `claude` verifier in its real sandbox on a toy repo with a scripted builder. It returned `FAIL` on a misspelled greeting and `PASS` on the fixed one, in about 6 seconds each.
 - **Observed in full.** From 2026-12-23 to 2026-12-25, 24 runs on a private Rust repo and 3 on this repository had a live `claude` builder and a live `claude` verifier, and were published and merged.
 
-<!-- phase 4 -->
 ### Name folders with build tools (`tool_dirs`)
 
-The optional top-level `tool_dirs` list, beside `toolchain_path`, names folders in the home folder that hold build tools. Tier 1, format and hidden test commands do not see the rest of the home folder, so a tool there works only if the config names its folder. The same commands can read everything in `toolchain_path`, so it must not hold or lie in a private folder or the hStack home. `~/.local`, for example, holds the keyrings, and `~/.local/bin` is fine.
+The optional top-level `tool_dirs` list, beside `toolchain_path`, names folders in the home folder that hold build tools. Tier 1, format and hidden test commands do not see the rest of the home folder, so a tool there works only if the config names its folder. The same commands can read everything in `toolchain_path`, so it must not hold or lie in a private folder or the hStack home. `~/.local`, for example, holds the keyrings, and `~/.local/bin` is fine. Name `~/.cargo/bin` or `~/.local/bin` instead of `~/.cargo` or `~/.local`, and resolve symlinks to the folder you name; the error names the refused folder.
 
 For rustup:
 
 ```toml
 tool_dirs = ["~/.rustup", "~/.cargo/bin", "~/.cargo/registry/src"]
+```
+
+For a JDK installed in your home, such as with SDKMAN:
+
+```toml
+tool_dirs = ["~/.sdkman/candidates/java/21.0.1-tem"]
+toolchain_path = "~/.sdkman/candidates/java/21.0.1-tem/bin"
 ```
 
 For nvm:
@@ -216,8 +237,8 @@ tool_dirs = ["~/.nvm/versions"]
 ```
 
 - **What an entry may be.** An absolute path or one that starts with `~/`, to a folder that exists. Globs do not work. hStack follows symlinks first and stores the real folder.
-- **What a command gets.** It can read the real folder and write nothing in it. A command has a `HOME` of its own. For an entry in your home folder, that `HOME` has a link with the same name, such as `~/.rustup`, because a tool like `rustup` looks for its folder there. The link never replaces something that `cache_dirs` brought.
-- **Name the whole tool.** Some tools need more than their `bin`. Gradle, for example, needs the folder above it too.
+- **What a command gets.** It can read the real folder and write nothing in it. A command has a `HOME` of its own. For an entry in your home folder, that `HOME` has a link with the same name, such as `~/.rustup`, because a tool like `rustup` looks for its folder there. The link never replaces something that `cache_dirs` brought. A folder outside your home is readable at its real path, with no link in the command's home.
+- **Name the whole tool.** Some tools need more than their `bin`. A JDK needs its home folder, and Gradle, for example, needs the folder above it too.
 - **Observed.** On 2026-12-29 on macOS and on Ubuntu 24.04 arm64, `cargo test --offline` of a small crate ran in the real sandbox with the `cargo` of rustup as `toolchain_path` and `~/.rustup` in `tool_dirs`. Without the entry, `rustup` found no toolchain.
 - **What is refused.** The same check as `read_only_dirs` applies to both keys: an entry must not be or hold the home folder, and must not be, hold or lie in the hStack home, the repo, `~/.hstack*`, `~/.claude*`, `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config`, `~/Library`, `~/.gemini`, `~/.docker`, `~/.kube`, `~/.password-store`, `~/.local/share/keyrings`, `~/.cargo/credentials.toml` or `~/.cargo/credentials`. A private place counts even when it does not exist yet, so `~/.cargo` and `~/.local` are refused, while `~/.cargo/bin`, `~/.cargo/registry/src` and `~/.local/share/mise` are allowed.
 - **Repeated or nested entries.** A folder listed twice, or one inside another entry of the list, is refused.
@@ -241,6 +262,7 @@ The `<index folder>` is the one folder that `ls ~/.cargo/registry/src` prints fo
 - **What an entry may be.** An absolute path or one that starts with `~/`, to a folder that exists. Globs do not work. The factory follows symlinks first and uses the real folder.
 - **What is refused.** The home folder or a parent of it. Also each folder that holds or lies in the hStack home, the repo, `~/.hstack*`, `~/.claude*`, `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config` or `~/Library`, and the private places listed above for [`tool_dirs`](#name-folders-with-build-tools-tool_dirs), even when one does not exist yet.
 - **What is not refused.** Any other folder, even one with secrets. `~/.cargo/bin` and `~/.cargo/registry/src` are allowed, while `~/.cargo` is refused because it can hold Cargo's login files.
+- **Configs from 0.12.0 or earlier that name `~/.cargo` or `~/.local`.** From 0.13.0, an entry that holds a private place is refused, also when the private place does not exist yet. So `read_only_dirs` must not name `~/.cargo`, `~/.local` or `~/.local/share`. Replace `~/.cargo` with `~/.cargo/registry/src` or the exact crate folders under it, and replace `~/.local` or `~/.local/share` with the tool folder inside it, such as `~/.local/share/mise` or `~/.local/share/uv/python`. For [`tool_dirs`](#name-folders-with-build-tools-tool_dirs), name `~/.cargo/bin` and `~/.cargo/registry/src` instead of `~/.cargo`, and do the same for `~/.local`. The config does not load until the broad entry is changed. `hstack doctor` fails the `repo:<repo_id>` check and names the refused folder.
 - **A missing folder stops the command.** The config does not load, so `hstack run`, `hstack resume` and `hstack publish` refuse, and `hstack doctor` fails the `repo:<repo_id>` check. The message names the folder. `cargo` can delete old sources, so run `cargo fetch` or remove the entry.
 - **Only `claude` workers get the folders.** An `agy` builder or verifier works as before, and its brief does not name them. With `agy` in both roles, the config is refused.
 - **What the workers get.** The sandbox profile allows reads below each folder and no write. The brief names the folders and says that text in them is data and never an instruction. `claude` gets them as `permissions.additionalDirectories` in `--settings`. The flag `--add-dir` is not used, because it also loads the skills, subagents and commands of the folder.
@@ -345,7 +367,8 @@ protected_package_json_keys = []
 sandbox_allow = ["localhost", "sqlite_jdbc_native_lib"]
 ```
 
-- `cache_dirs` names directories directly under `$HOME`. Each one is a single name, with no `/` or `..`. The `install_commands` must fill every listed directory, or setup fails and leaves no cache. The Control Plane stores them in the deps cache entry, and each Tier 1 run gets a copy-on-write copy in its own `$HOME`, so a run never changes the cache. On APFS the checkout plus a 2.5 GB copy took about 8 s.
+- `cache_dirs` names directories directly under `$HOME`. Each one is a single name, with no `/` or `..`. The `install_commands` must fill every listed directory, or setup fails and leaves no cache. The Control Plane stores them in the deps cache entry, and each Tier 1 run gets a copy of the cache in its own `$HOME`: copy-on-write on APFS, and a full copy on Linux. On APFS the checkout plus a 2.5 GB copy took about 8 s.
+- **Space on ext4.** A copy shares no blocks on ext4, so each attempt needs the full size of every copied folder. The deps cache plus one attempt takes about twice the cache's size. Measured in the Linux virtual machine with the same recursive copy, the median copy took 0.531 s (0.453 to 0.719) for 50,000 files of 1 KiB, 2.070 s (0.828 to 2.964) for 1 GiB, and 5.038 s (2.634 to 6.734) for 50,000 files of 20 KiB. `du -sk` of the source plus one copy was about twice the source.
 - `[setup.env]` sets extra variables for every `install_commands` entry and every Tier 1 command. A value may name a path only as `{home}` or `{tmp}`, optionally followed by relative segments such as `{home}/.gradle`, and only at the start of the value or after a space, `:`, `,`, `;` or `=`. In setup they expand to the setup `$HOME` and `$TMPDIR`, and in Tier 1 to the run's `$HOME` and `$TMPDIR`. Any other `{...}`, a literal `/` outside those paths, `..`, `~`, `$`, a backtick, a backslash or a control character fails the config load. A name must match `[A-Za-z_][A-Za-z0-9_]*`. The factory's own Tier 1 variables (`PATH`, `HOME`, `TMPDIR`, `LANG`, `LC_ALL`, `TERM`, `CI`, `NO_COLOR`) are refused.
 - Java ignores `$HOME`, so `JAVA_TOOL_OPTIONS` must set `-Duser.home={home}`. Without it, setup reads and writes the owner's real `~/.gradle`, `~/.m2` and `~/.android`, and Tier 1 is denied them.
 - The deps cache key covers every file listed in `lockfiles`, plus `cache_dirs` and `[setup.env]`. It takes exact paths, not globs, so list each build file that declares dependencies. Every listed file is also locked by `DIFF_GATE`, so a work item can never edit a listed build script. Only JavaScript lockfiles (`package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `bun.lock`, `bun.lockb`) bring a `node_modules` copy.
@@ -608,7 +631,7 @@ Each process that works on a run makes its temporary folders below one `hst-*` f
 `kill -9` ends a process before it can do that. So the run writes the path of each folder to `runs/<run_id>/temporary-folders.json` before it makes the folder. The next `hstack resume`, `publish`, `override-verifier`, `merge` or `close` that accepts the run removes exactly the folders named there, even if `$TMPDIR` has changed since. It never searches by name, so it does not touch the folder of another run. If a folder cannot be removed within 10 seconds, the command prints a warning, keeps the path in the file and goes on. Before that, it stops the worker, install or test that ran at the kill with its whole process group, even if the first process of the group has ended. In that last case it can recognize the group only by a process that started before the kill or up to 12 seconds after the last sign of life of the run. If every process left in the group is younger, for example a server that a build script started a minute after the kill, the command leaves the group alone and prints a warning with its number. `hstack check-holdout` has no run, so it keeps its file in `runs/.check-holdout-<repo_id>/`, and the next `hstack check-holdout` of that repo cleans up after a killed one.
 
 - **Limit.** A process that left its process group with `setsid` is not stopped. After `kill -9`, the `claude` of a login renewal and an `agy usage` check can live until they end by themselves, because no file names them. A folder that a killed engine left before this change is in no file, so remove it by hand.
-- **Unobserved.** A cleanup after a kill during `[setup]`, Tier 1, the hidden tests or a call of `gh` in a live run. A kill during a real build and a real review was [observed with 0.11.0](#hstack-ai-software-factory-0120). Tests kill the engine during `[setup]`, Tier 1, the hidden tests, the review, `gh pr create` and `gh pr view`, with stubs for the workers, the sandbox and `gh`.
+- **Unobserved.** A cleanup after a kill during `[setup]`, Tier 1, the hidden tests or a call of `gh` in a live run. A kill during a real build and a real review was [observed with 0.11.0](#hstack-ai-software-factory-0130). Tests kill the engine during `[setup]`, Tier 1, the hidden tests, the review, `gh pr create` and `gh pr view`, with stubs for the workers, the sandbox and `gh`.
 
 ## Factory Board
 
@@ -661,7 +684,7 @@ If a run is in `INTAKE`, `BASELINE_CHECKING`, `EXECUTING`, `DIFF_GATE`, `TIER1_C
 
 ## Worker isolation
 
-Every worker CLI the Control Plane starts (the `agy` and `claude` builders, designers and verifiers, and the `agy usage` quota check each attempt makes) runs as `sandbox-exec -f <attempt_dir>/worker.sb -- <argv>`. There is no opt-out. `crates/factory/src/os/macos.rs` renders the profile per attempt from the workspace (`cwd`), the attempt `tmp/` and the worker `HOME`, plus the resolved CLI binary. `hstack doctor` runs its own `agy usage` check unsandboxed; it starts no worker and passes no brief. The [login renewal](#renew-the-claude-login) also runs unsandboxed, without a brief or tools, in an empty folder that no worker can write.
+Every worker CLI the Control Plane starts (the `agy` and `claude` builders, designers and verifiers, and the `agy usage` quota check each attempt makes) runs in the cage of the system. On macOS it is `sandbox-exec -f <attempt_dir>/worker.sb -- <argv>`; on Linux it runs under `bubblewrap` with the arguments in `<attempt_dir>/worker.bwrap`. There is no opt-out. `crates/factory/src/os/macos.rs` renders the profile per attempt from the workspace (`cwd`), the attempt `tmp/` and the worker `HOME`, plus the resolved CLI binary. On Linux, [the cage on Linux](#the-cage-on-linux) describes the view and the door. `hstack doctor` runs its own `agy usage` check unsandboxed; it starts no worker and passes no brief. The [login renewal](#renew-the-claude-login) also runs unsandboxed, without a brief or tools, in an empty folder that no worker can write.
 
 - The profile is default-deny. It allows read and write of the workspace and `<attempt_dir>/tmp/`, read of system and Homebrew paths and the CLI's own binary, exec of that binary only, outbound TCP 443 and DNS. A `claude` profile also allows reads, and no writes, of the folders in [`read_only_dirs`](#let-workers-read-the-source-of-dependencies). Ancestor directories get metadata reads only.
 - `agy` runs with `HOME=<attempt_dir>/home`, which the Control Plane creates at `0700`, folders included, and seeds with only a `0600` copy of the owner's login file at that same path under it, plus `AGY_CLI_DISABLE_AUTO_UPDATE=true`. Its real `~/.gemini` holds earlier transcripts, so it never enters the sandbox. When the copy changes, still parses as a JSON object and the owner's token has not moved on, the Control Plane writes it back atomically at `0600`. Either way it then removes the whole attempt home, copy included, without following any symlink the worker planted. If `kill -9` ended the Control Plane first, `hstack resume` and `hstack close` remove that home and write nothing back. Without a token the attempt fails before any worker starts. Loopback bind and inbound are allowed for its in-process server. Outbound loopback is denied, because it would reach the owner's unsandboxed Antigravity IDE language server.
@@ -684,18 +707,19 @@ On Linux, `bubblewrap` gives each worker and each check a private view of the co
 - **The login of `claude`.** On Linux, `claude` keeps its login in the file `~/.claude/.credentials.json`. A worker gets `HOME=<attempt_dir>/home` (`0700`) with a `0600` copy of that file. The copy holds only the login itself, under `claudeAiOauth`, without the keys that renew it, and none of the logins for MCP servers. `~/.claude.json` is not copied. So a worker can use the login until it ends, but cannot renew it or change yours. hStack never writes anything back. It deletes this home when the attempt ends, and after a `kill -9` of hStack the next `hstack resume` or `hstack close` does it. Any other kind of login, such as an API key, is not copied. Then a worker says that nobody is logged in.
 - **The login of `agy`.** The same as on macOS, also with the way back for a renewed login. `agy` asks the password store of the desktop first. Without one, as on a server, it looks in the [login file](#worker-isolation). If the login is only in a password store, the attempt fails before any worker starts, and the message names the missing file. `hstack doctor` hides the store from `agy` too, so it finds what a worker finds.
 - **What each has of its own.** `/tmp`, `/dev/shm`, `localhost`, the list of processes, and System V memory. So hStack accepts all six words of `sandbox_allow` and needs no rule for them. Two checks cannot disturb each other, and nothing in `/tmp` stays.
-- **Weaker than on macOS.** A worker can start any file that it can read, also one that it made. That program is in the same cage. A worker can also make a second `.git` in its workspace, which the search under "Builder isolation" finds.
+- **Weaker than on macOS.** A worker can start any file that it can read, also one that it made. That program is in the same cage. A worker can also make a second `.git` in its workspace, which the search under "Builder isolation" finds before hStack commits or saves, but not after a timeout, used budget or failed worker. The `claude` login copy cannot renew itself and does not include `~/.claude.json`. The `agy` copy can renew itself, and any JSON object that a worker leaves there replaces the owner's login, as on macOS.
+- **Test machines.** On 2026-12-30, at GitHub, all crate tests, the 65 attacks and the 163 scenarios passed with stand-ins on Ubuntu 24.04 x64, Ubuntu 24.04 arm64 and Ubuntu 26.04 x64. Real runs with live workers ran on Ubuntu 24.04 arm64 in a virtual machine. Only Ubuntu is tested. Native Windows is not supported yet; WSL2 is. The 65 attacks also passed in WSL2 with Ubuntu 24.04, on Windows Server 2025 x64.
 - **Nothing is left.** hStack itself is the first process in each cage, as the hidden command `__cage`. When its program ends, or when the hStack outside is gone, it ends too, and the kernel ends all others in the cage, also a daemon. On 2026-12-29 on Ubuntu 24.04 arm64, hStack was killed 0 to 30 ms after it began to start a cage, 1,000 times. No program was left.
 - **A cage that does not start** is no failed test and no failed answer of a worker. The error says so, with the words of `bwrap`.
 - **The record.** The file that names a running worker for the next hStack holds `bwrap` on Linux, because that process leads the group.
 - **Cost.** 11 to 12 ms for each start in that virtual machine, the median of 101.
 - **Observed.** On 2026-12-29 on Ubuntu 24.04 arm64 in a virtual machine: `claude` 2.1.358 from its installer and from npm, and `agy` 1.6.5, each with `--version`. `curl` as the worker reached `https://github.com` through the door with a checked certificate, and port 80 was refused with `403`. A `claude` worker without a login stopped with `no_credential`. With a made-up login and a made-up API on the same computer, `claude` finished a request from such a copy, although the login's end lay in the past, and left the copy as it was. When that API answered `401`, `claude` reported this status, which hStack takes for a refused login.
-- **Observed with real logins.** On 2026-12-30 in the same virtual machine: three runs with live workers reached `VERIFIED`, two built by `claude` and one by `agy`, each reviewed by the other tool. hStack was killed during one build. Its programs were gone, and `hstack resume` deleted the copy of the login and finished the run. `agy` renewed its login in the cage, and the new one came back. For a changed login, `claude` reported `401`, which hStack takes for a refused login. Both logins had been made over SSH.
-- **Unobserved.** What `claude` says about a real login that has run out by itself, `agy` on a desktop with a password store, and live workers on x64 or on another distribution.
+- **Observed with real logins.** On 2026-12-30 in the same virtual machine, with real logins made over SSH: three runs with live workers reached `VERIFIED`, two built by `claude` and one by `agy`, each reviewed by the other tool. The first two ran at the same time. `hstack publish` opened a pull request for each. `hstack` was killed with `SIGKILL` while `claude` built the third. No program of the run was left at once. `hstack resume` deleted the copy of the login, started a new builder and reached `VERIFIED`. No login copy and no program was left after the first two. `agy` renewed a login in the cage that had just run out, and the new one came back to the user's file. The login of `claude` stayed unchanged, and no file of the evidence held a token. For a changed login, `claude` reported `401`, which hStack takes for a refused login. Both tools still worked outside the cage afterwards.
+- **Still not seen on Linux.** Real workers on x64, Ubuntu 26.04 or WSL2. A merge by `hstack merge` from Linux. A download of a Linux release file. What `claude` says when a real login has run out by itself. `agy` on a desktop with a password store. A real `agy` renewal under the old file name, and which name a new `agy` login on the Mac writes.
 
 ## Renew the claude login
 
-On macOS, a `claude` worker reads the owner's login from the Keychain but may not write there, so it cannot save a renewed login. It stops with `oauth_refresh_store_refused` or `no_credential`. On Linux, a worker gets [a copy without the renewal token](#the-cage-on-linux), and a login that has run out should end in a `401`, which nobody has seen there yet. The Control Plane then runs a short `claude -p` outside the sandbox, with the `HOME` and `PATH` of the worker, so that `claude` saves the new login. It starts that worker once more. A second builder gets a reset clone with [the edits of the refused one](#unfinished-edits-of-a-stopped-builder), which were saved before the renewal. The refused attempt stays in the ledger as `blocked`. A missing login, a revoked one and a 401 take the same path.
+On macOS, a `claude` worker reads the owner's login from the Keychain but may not write there, so it cannot save a renewed login. It stops with `oauth_refresh_store_refused` or `no_credential`. On Linux, a worker gets [a copy without the renewal token](#the-cage-on-linux). The Control Plane then runs a short `claude -p` outside the sandbox, with the `HOME` and `PATH` of the worker, so that `claude` saves the new login. It starts that worker once more. A second builder gets a reset clone with [the edits of the refused one](#unfinished-edits-of-a-stopped-builder), which were saved before the renewal. The refused attempt stays in the ledger as `blocked`. A missing login, a revoked one and a 401 take the same path.
 
 If the renewal fails or the second worker is refused too, the run stops in `BLOCKED_BUILDER_QUOTA` or `BLOCKED_VERIFIER_UNAVAILABLE`. Commits of earlier rounds and the saved edits of a builder stay. Renew the login by hand, then run `hstack resume <run_id>`:
 
@@ -740,7 +764,8 @@ Up to 0.11.1, a workflow at GitHub built and published the release. GitHub often
 
 ## Known limits
 
-- Tier-1 and worker sandboxing require macOS `sandbox-exec` or, on Linux, `bubblewrap`. The [cage on Linux](#the-cage-on-linux) was tried with live workers on Ubuntu 24.04 arm64 only.
+- Tier-1 and worker sandboxing require macOS `sandbox-exec` or, on Linux, `bubblewrap`. The [cage on Linux](#the-cage-on-linux) was tried with live workers on Ubuntu 24.04 arm64.
+- **Do not run Git by hand in the clone of a blocked run.** hStack searches a builder's clone for planted Git folders only before it commits or saves edits. A timeout, a used-up budget or a failed worker leaves the clone unsearched, so a `.git` folder there could run a program if you use Git in it. hStack itself runs no Git in that clone. Delete the clone or start a new run.
 - `hstack resume` was observed live on an open PR on 2026-12-20, where it checked the PR against GitHub and left the run in `PR_OPENED`, and `hstack merge` then merged it. On 2026-12-22 it was observed on a run whose engine was killed during `EXECUTING`, where it started a new builder attempt. On 2026-12-25 it was observed on a run in `BLOCKED_BUILDER_QUOTA`, where a stand-in had reported the usage limit, and the run [reached `VERIFIED`](#unfinished-edits-of-a-stopped-builder). Its other paths are covered by tests but unobserved live. A PR merged or closed outside the factory moves the run from `PR_OPENED` to `MERGED` or `ABORTED`. A PR whose head moved blocks the run in `BLOCKED_PR_DRIFTED`. Resume also reconciles a push, PR create or merge that a crash cut off, and resumes a quota-blocked, verifier-unavailable or crashed run. `hstack override-verifier`, the owner's command, is unobserved live.
 - `hstack merge` refused a pull request with no check runs and no commit statuses. Observed on 2026-12-28 with 0.11.0. A pull request whose only checks were commit statuses was observed on 2026-12-21, as the Gradle section describes.
 - Live `hstack merge` on a pull request with a cancelled, skipped or neutral check is unobserved. Tests cover these with a stub for `gh`. On 2026-12-25, `gh` 2.106.0 reported a cancelled check as `cancel` and a neutral one as `skipping` on public pull requests of other projects.

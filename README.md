@@ -28,7 +28,7 @@ Claude Code, Google Antigravity, Orca and omp have full support. The skills of e
 Add the pinned marketplace, then install the plugin. Observed on 2026-12-29: the host installed `hstack` 0.12.0 with 68 skills.
 
 ```sh
-claude plugin marketplace add hugues-vnsgn/hstack#v0.12.0
+claude plugin marketplace add hugues-vnsgn/hstack#v0.13.0
 claude plugin install hstack@hstack
 ```
 
@@ -39,7 +39,7 @@ If an `hstack` marketplace is already configured, run `claude plugin marketplace
 Add the pinned marketplace, then add the plugin. Observed on 2026-12-29: Codex cached `hstack` 0.12.0 with 68 skills. A Codex session that uses a skill of 0.10.0 or newer is unobserved.
 
 ```sh
-codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.12.0
+codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.13.0
 codex plugin add hstack@hstack
 ```
 
@@ -50,10 +50,10 @@ Keep the `--ref`. A Codex marketplace entry without a ref follows `main`. If an 
 Install the release from GitHub. Observed on 2026-12-29 with `v0.12.0`, over an installed 0.11.1. A new session then ran a skill of the installed 0.12.0.
 
 ```sh
-agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.12.0/plugin
+agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.13.0/plugin
 ```
 
-The install replaces an installed copy in place, so you do not need to uninstall it first. After the install, `agy plugin list` must show `hstack` at 0.12.0 with `Source: antigravity`. Observed on 2026-12-29 for the update from 0.11.1 to 0.12.0. To install from a checkout instead, follow [the plugin README](plugin/README.md#install).
+The install replaces an installed copy in place, so you do not need to uninstall it first. After the install, `agy plugin list` must show `hstack` at 0.13.0 with `Source: antigravity`. Observed on 2026-12-29 for the update from 0.11.1 to 0.12.0. To install from a checkout instead, follow [the plugin README](plugin/README.md#install).
 
 #### Cursor
 
@@ -64,11 +64,11 @@ Cursor loads hStack from the Claude Code install. Install the skills for Claude 
 omp (Oh My Pi) needs hStack 0.10.0 or newer. It cannot pin a marketplace to a release tag, so clone the tag and add the clone. Observed on 2026-12-29 with `v0.12.0` and omp 19.8.16. A new session read and used a skill of the installed 0.12.0. A playbook run with an installed copy is unobserved.
 
 ```sh
-git clone --depth 1 --branch v0.12.0 https://github.com/hugues-vnsgn/hstack.git "/absolute/path/to/clone"
+git clone --depth 1 --branch v0.13.0 https://github.com/hugues-vnsgn/hstack.git "/absolute/path/to/clone"
 omp plugin marketplace add "/absolute/path/to/clone" && omp plugin install hstack@hstack
 ```
 
-Keep the `&&`. If the marketplace is missing, `omp plugin install hstack@hstack` looks for the npm package `hstack`, which belongs to someone else. After the install, `omp plugin list` must show `hstack@hstack` at 0.12.0. omp copies the plugin into its own cache.
+Keep the `&&`. If the marketplace is missing, `omp plugin install hstack@hstack` looks for the npm package `hstack`, which belongs to someone else. After the install, `omp plugin list` must show `hstack@hstack` at 0.13.0. omp copies the plugin into its own cache.
 
 To update an installed copy, clone the new tag as above, remove the marketplace, add the new clone, and install with `--force`:
 
@@ -85,37 +85,88 @@ From any host except an Orca bot chat, a role can also run another vendor's mode
 
 ### Install the factory
 
-The factory is one program for a Mac with Apple silicon. It needs no Python and no `uv`. The Factory run playbook needs it.
+The factory is one program for a Mac with Apple silicon, or for Linux on x86_64 or arm64. It needs no Python and no `uv`. The Factory run playbook needs it.
 
 #### Requirements
 
-- A Mac with Apple silicon. The program is built for macOS 11 or newer. Live runs were on macOS 27 only. The 104 whole-run tests of 0.11.0 also pass on macOS 15 and 26 at GitHub, with stand-ins for the workers. There is no ready program for an Intel Mac, Linux or Windows. On Linux it can be built from source, but no worker can start and `hstack doctor` fails.
+- **macOS:** a Mac with Apple silicon. The program is built for macOS 11 or newer. Live runs were on macOS 27 only. The 104 whole-run tests of 0.11.0 also pass on macOS 15 and 26 at GitHub, with stand-ins for the workers. On an Intel Mac you can try to [build it from source](docs/FACTORY.md#build-from-source), which is unobserved.
+- **Linux:** an x86_64 or arm64 processor. The program is static and needs no C library. Only Ubuntu is tested. On 2026-12-30, at GitHub, all crate tests, the 65 attacks and the 163 scenarios passed with stand-ins on Ubuntu 24.04 x64, Ubuntu 24.04 arm64 and Ubuntu 26.04 x64. The 65 attacks also passed in WSL2 with Ubuntu 24.04, on Windows Server 2025 x64. Real runs with live workers ran on Ubuntu 24.04 arm64 in a virtual machine. Native Windows is not supported yet; WSL2 is. The cage needs `/usr/bin/bwrap` from `bubblewrap`. Still not seen: real workers on x64, Ubuntu 26.04 or WSL2; a merge by `hstack merge` from Linux; a download of a Linux release file; what `claude` says when a real login has run out by itself; and `agy` on a desktop with a password store.
 - An authenticated `agy` CLI, `claude` CLI, or both. Each one can run the builder and the verifier.
 - An authenticated `gh` CLI, version 2.50.0 or later, for the target GitHub forge account.
 
-#### Install
+#### Install on macOS
 
 If the Python version is installed, [remove it first](docs/FACTORY.md#update-from-031). Then download the program, check it, and unpack it into a folder on your `PATH`, such as `~/.local/bin`:
 
 ```bash
 cd "$(mktemp -d)"
-gh release download v0.12.0 --repo hugues-vnsgn/hstack
+gh release download v0.13.0 --repo hugues-vnsgn/hstack
 shasum -a 256 -c SHA256SUMS
 mkdir -p ~/.local/bin
-tar -xzf hstack-0.12.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack
+tar -xzf hstack-0.13.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack
 ~/.local/bin/hstack --version
 ```
 
-The last command must print `hstack 0.12.0`. Without `gh`, download both files with `curl`:
+The last command must print `hstack 0.13.0`. Without `gh`, download both files with `curl`:
 
 ```bash
-curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.12.0/hstack-0.12.0-aarch64-apple-darwin.tar.gz
-curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.12.0/SHA256SUMS
+curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/hstack-0.13.0-aarch64-apple-darwin.tar.gz
+curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/SHA256SUMS
 ```
 
 Do not download the program with a browser. It has no Apple developer signature and is not notarized, so macOS may block a copy that a browser saved. macOS does not mark files from `gh` or `curl` that way.
 
 To update, run the same commands with the new version. Observed on 2026-12-29 on macOS 27.2 with `v0.12.0`: the download with `gh` and with `curl`, the check, the unpacking, the start, and the update from 0.11.1. The update from 0.3.1 was observed with `v0.11.0`.
+
+#### Install on Linux
+
+Choose the file for your processor: `hstack-0.13.0-x86_64-unknown-linux-musl.tar.gz` for x86_64, and `hstack-0.13.0-aarch64-unknown-linux-musl.tar.gz` for arm64. If the Python version is installed, [remove it first](docs/FACTORY.md#update-from-031). Then download the files with `gh`, check them with `sha256sum`, and unpack the file for your processor into `~/.local/bin`:
+
+```sh
+case "$(uname -m)" in
+  x86_64) target=x86_64-unknown-linux-musl ;;
+  aarch64) target=aarch64-unknown-linux-musl ;;
+  *) echo "unsupported processor: $(uname -m)" >&2; exit 1 ;;
+esac
+cd "$(mktemp -d)"
+gh release download v0.13.0 --repo hugues-vnsgn/hstack
+sha256sum -c SHA256SUMS
+mkdir -p ~/.local/bin
+tar -xzf "hstack-0.13.0-$target.tar.gz" -C ~/.local/bin hstack
+~/.local/bin/hstack --version
+```
+
+The last command must print `hstack 0.13.0`. Without `gh`, set `target` with the `case` command above, download the archive for your processor and `SHA256SUMS` from the [releases page](https://github.com/hugues-vnsgn/hstack/releases), then run `grep "  hstack-0.13.0-$target.tar.gz$" SHA256SUMS | sha256sum -c -`.
+
+Next install the cage and log in. Install `bubblewrap` first:
+
+```sh
+sudo apt install bubblewrap
+```
+
+On Ubuntu 24.04, allow `bubblewrap` to make a cage. These are the three commands that `hstack doctor` prints:
+
+```sh
+sudo apt install apparmor-profiles
+sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+```
+
+Log in to `claude` or `agy`, or both, and to `gh`. Over SSH, `agy` logs in with `--no-browser`:
+
+```sh
+claude auth login
+agy login --no-browser
+gh auth login
+```
+
+Then check the setup:
+
+```sh
+hstack doctor
+```
+
+See [the cage on Linux](docs/FACTORY.md#the-cage-on-linux).
 
 To build the program yourself, follow [Build from source](docs/FACTORY.md#build-from-source).
 
@@ -188,7 +239,7 @@ hstack merge <run_id> --sha <head_sha>
 
 All eleven commands accept `--home <dir>` before or after the subcommand (default `$HSTACK_HOME` or `~/.hstack`).
 
-- `hstack doctor [--repo <repo_id>]` checks repo configs, required CLIs (`claude` and/or `agy`), `agy` quota groups, `gh auth token --user <forge_account>`, macOS `sandbox-exec`, and SQLite ledger health.
+- `hstack doctor [--repo <repo_id>]` checks repo configs, required CLIs (`claude` and/or `agy`), `agy` quota groups, `gh auth token --user <forge_account>`, the sandbox (`sandbox-exec` on macOS or `sandbox` with `bubblewrap` on Linux), and SQLite ledger health.
 - `hstack run <spec.md>` runs `INTAKE -> BASELINE_CHECKING -> EXECUTING -> DIFF_GATE -> TIER1_CHECKING -> TIER3_REVIEWING -> VERIFIED` in a fresh clone and sandboxed depth-1 checkout, then stops locally without pushing.
 - `hstack status [<run_id>]` lists runs newest-first or prints one run's state, head SHA, PR link, attempts, draft title, and next command. `--watch` and `--json` show the [Factory Board](docs/FACTORY.md#factory-board), which tells a live worker from a dead one.
 - `hstack mcp` serves the same read-only board to a chat over stdio MCP.
@@ -202,13 +253,13 @@ All eleven commands accept `--home <dir>` before or after the subcommand (defaul
 
 ## Security and isolation invariants
 
-- SQLite `STRICT` WAL ledger at `~/.hstack/ledger.db` with `SCHEMA_VERSION = 4`, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `0o600` file permissions, and an atomic, one-way migration from v1, v2 and v3 that first keeps a copy of the old ledger. [Way back after an upgrade](docs/FACTORY.md#isolation-and-safety-properties) says how to restore it.
+- SQLite `STRICT` WAL ledger at `~/.hstack/ledger.db` with `SCHEMA_VERSION = 5`, `foreign_keys = ON`, `synchronous = FULL`, `busy_timeout = 5000`, `0o600` file permissions, and an atomic, one-way migration from v1 to v4 that first keeps a copy of the old ledger. [Way back after an upgrade](docs/FACTORY.md#isolation-and-safety-properties) says how to restore it.
 - Per-repo `RepoLock` at `~/.hstack/locks/<repo_id>.lock` (`0o600`, `O_NOFOLLOW | O_CLOEXEC`, a `flock` that never waits) that fails fast on contention.
 - Cross-vendor separation enforced by the repo config, SQLite `CHECK` constraints, and insert/update triggers requiring `builder_vendor != verifier_vendor`, unless the repo sets `allow_same_vendor_verifier = true`.
 - The `agy` builder runs with `--mode accept-edits --settings '{"permissions":{"deny":["command(*)"]}}' --disable-slash-commands` so shell commands return a tool error instead of aborting the turn.
 - The `agy` verifier runs with `--mode plan` inside a fresh empty temporary directory (`cwd`) and fails closed if any `init` event omits `plan` or adds extra slash commands.
 - The `claude` verifier runs with read tools only, in a checkout of the head commit that it cannot write to.
-- Tier-1 verification runs inside a depth-1 checkout under macOS `sandbox-exec` with default-deny rules except explicitly configured `sandbox_allow` entries.
+- Tier-1 verification runs inside a depth-1 checkout under the system cage: macOS `sandbox-exec`, or `bubblewrap` on Linux. It is default-deny except explicitly configured `sandbox_allow` entries on macOS; Linux accepts the same entries and gives each check its own namespaces.
 - Git and `gh` subprocesses receive `GH_TOKEN` per subprocess with `GH_CONFIG_DIR` and `XDG_CONFIG_HOME` stripped, and secrets are redacted before truncation in logs, errors, and events.
 
 See [docs/FACTORY.md](docs/FACTORY.md) for the full operator guide.
@@ -219,7 +270,7 @@ See [docs/FACTORY.md](docs/FACTORY.md) for the full operator guide.
 ./scripts/check-all.sh
 ```
 
-`check-all.sh` needs `uv` and Rust 1.100 or newer. For the Rust program in `crates/` it runs `scripts/check_os_rule.py`, `cargo fmt`, `cargo clippy` and `cargo test`. On macOS the last one also runs the 120 [scenarios](crates/scenarios/README.md) against the program. For the skills and the scripts it runs `scripts/check_whitespace.py`, `ruff check tests`, `mypy --strict tests`, and `pytest tests` on up to six cores at once.
+`check-all.sh` needs `uv` and Rust 1.100 or newer. For the Rust program in `crates/` it runs `scripts/check_os_rule.py`, `cargo fmt`, `cargo clippy` and `cargo test`. On macOS and Linux the last one also runs the 163 [scenarios](crates/scenarios/README.md) against the program. For the skills and the scripts it runs `scripts/check_whitespace.py`, `ruff check tests`, `mypy --strict tests`, and `pytest tests` on up to six cores at once.
 
 ## License
 
