@@ -900,8 +900,9 @@ fn count_threads_and_files() {
     let mut rig = Rig::new(ends_with_its_client);
     let door = rig.door.take();
     drop(door);
+    // A thread that has done its work leaves the system a moment later.
+    assert!(soon(|| in_use().0 == 0), "{:?}", in_use());
     let (before, inherited) = (in_use(), inheritable());
-    assert_eq!(before.0, 0);
 
     let folder = rig.folder.path();
     let far = serve_far(ends_with_its_client);
