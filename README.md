@@ -99,23 +99,23 @@ The factory is one program for a Mac with Apple silicon, or for Linux on x86_64 
 If the Python version is installed, [remove it first](docs/FACTORY.md#update-from-031). Then download the program, check it, and unpack it into a folder on your `PATH`, such as `~/.local/bin`:
 
 ```bash
-cd "$(mktemp -d)"
-gh release download v0.13.0 --repo hugues-vnsgn/hstack
-shasum -a 256 -c SHA256SUMS
-mkdir -p ~/.local/bin
-tar -xzf hstack-0.13.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack
+cd "$(mktemp -d)" &&
+gh release download v0.13.0 --repo hugues-vnsgn/hstack &&
+shasum -a 256 -c SHA256SUMS &&
+mkdir -p ~/.local/bin &&
+tar -xzf hstack-0.13.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack &&
 ~/.local/bin/hstack --version
 ```
 
 The last command must print `hstack 0.13.0`. Without `gh`, download both files with `curl`, check the archive, and unpack it:
 
 ```bash
-cd "$(mktemp -d)"
-curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/hstack-0.13.0-aarch64-apple-darwin.tar.gz
-curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/SHA256SUMS
-grep "  hstack-0.13.0-aarch64-apple-darwin.tar.gz$" SHA256SUMS | shasum -a 256 -c -
-mkdir -p ~/.local/bin
-tar -xzf hstack-0.13.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack
+cd "$(mktemp -d)" &&
+curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/hstack-0.13.0-aarch64-apple-darwin.tar.gz &&
+curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/SHA256SUMS &&
+grep "  hstack-0.13.0-aarch64-apple-darwin.tar.gz$" SHA256SUMS | shasum -a 256 -c - &&
+mkdir -p ~/.local/bin &&
+tar -xzf hstack-0.13.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack &&
 ~/.local/bin/hstack --version
 ```
 
@@ -125,20 +125,16 @@ To update, run the same commands with the new version. Observed on 2026-12-29 on
 
 #### Install on Linux
 
-Choose the file for your processor: `hstack-0.13.0-x86_64-unknown-linux-musl.tar.gz` for x86_64, and `hstack-0.13.0-aarch64-unknown-linux-musl.tar.gz` for arm64. If the Python version is installed, [remove it first](docs/FACTORY.md#update-from-031). Then download the files with `curl`, check the archive for your processor with `sha256sum`, and unpack it into `~/.local/bin`:
+Choose the file for your processor: `hstack-0.13.0-x86_64-unknown-linux-musl.tar.gz` for x86_64, and `hstack-0.13.0-aarch64-unknown-linux-musl.tar.gz` for arm64. If the Python version is installed, [remove it first](docs/FACTORY.md#update-from-031). Then download the files with `curl`, check the archive for your processor with `sha256sum`, and unpack it into `~/.local/bin`. Each command runs only if the one before it worked:
 
 ```sh
-case "$(uname -m)" in
-  x86_64) target=x86_64-unknown-linux-musl ;;
-  aarch64) target=aarch64-unknown-linux-musl ;;
-  *) echo "unsupported processor: $(uname -m)" >&2; exit 1 ;;
-esac
-cd "$(mktemp -d)"
-curl -fLO "https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/hstack-0.13.0-$target.tar.gz"
-curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/SHA256SUMS
-grep "  hstack-0.13.0-$target.tar.gz$" SHA256SUMS | sha256sum -c -
-mkdir -p ~/.local/bin
-tar -xzf "hstack-0.13.0-$target.tar.gz" -C ~/.local/bin hstack
+target="$(uname -m)-unknown-linux-musl"
+cd "$(mktemp -d)" &&
+curl -fLO "https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/hstack-0.13.0-$target.tar.gz" &&
+curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/SHA256SUMS &&
+grep "  hstack-0.13.0-$target.tar.gz$" SHA256SUMS | sha256sum -c - &&
+mkdir -p ~/.local/bin &&
+tar -xzf "hstack-0.13.0-$target.tar.gz" -C ~/.local/bin hstack &&
 ~/.local/bin/hstack --version
 ```
 

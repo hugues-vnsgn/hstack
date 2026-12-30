@@ -4,7 +4,7 @@
 
 - **The ledger stays at version 5.** 0.12.0 and 0.13.0 both use ledger version 5, so an existing 0.12.0 ledger does not move and no backup is made. A ledger from 0.11.1 or older moves to version 5 as in the [0.12.0 notes](https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/docs/RELEASE-0.12.0.md); finish or stop open runs first.
 - **More folders are refused in a repo config.** `toolchain_path` now refuses the hStack home, the home folder and its parents, and every private folder ([the list and repairs](https://github.com/hugues-vnsgn/hstack/blob/v0.13.0/docs/FACTORY.md#what-toolchain_path-refuses)). For `read_only_dirs`, the list of private folders is longer: `~/.gemini`, `~/.docker`, `~/.kube`, `~/.password-store`, `~/.local/share/keyrings` and the credentials in `~/.cargo` are new. A private folder counts even if it does not exist yet, and hStack follows symlinks first. So `~/.cargo`, `~/.local` and `~/.local/share` are refused, and so is a symlink to a private place. Repair `read_only_dirs`: replace `~/.cargo` with `~/.cargo/registry/src` or the exact crate folders under it, and replace `~/.local` or `~/.local/share` with the tool folder inside it, such as `~/.local/share/mise` or `~/.local/share/uv/python`. Repair `toolchain_path` and `tool_dirs`: a parent of a private folder takes the tool folder inside it (`~/.cargo` becomes `~/.cargo/bin`, `~/.local` becomes `~/.local/bin`); a folder refused as a whole (`~/Library`, `~/.config`) has no allowed folder inside it, so the tool must live elsewhere. The config does not load, and `hstack doctor` fails `repo:<repo_id>` with the refused folder.
-- **A second `.git` stops a builder.** Before hStack commits or saves the edits of a builder, it looks through the clone for any `.git` folder, file or link except the clone's own `.git`, also in a submodule or a folder that Git ignores. A finding rejects that attempt and names the path in the next brief. A builder that had finished uses a fix round; a stopped builder saves nothing and uses no round. Do not run Git by hand in the clone of a blocked run.
+- **A second `.git` stops a builder.** Before hStack commits or saves the edits of a builder, it looks through the clone for any `.git` folder, file or link except the clone's own `.git`, also in a submodule or a folder that Git ignores. A finding rejects that attempt and names the path in the next brief. A builder that had finished uses a fix round; a stopped builder saves nothing and uses no round. Do not run Git by hand in the clone of a builder that was stopped or failed.
 - **`agy` logins made over SSH work.** hStack now picks the login file of `agy` as `agy` 1.6.5 does: `antigravity-oauth-token-unified` when the empty marker `antigravity-oauth-token-unified-session` is beside it, and `antigravity-oauth-token` otherwise. The worker home gets the same files, and a renewed login goes back only to the file it came from. `agy login --no-browser` works (seen with `agy` 1.6.5 on Linux).
 
 ## What's new
@@ -25,10 +25,11 @@
 Download the new Mac program, check it, and unpack it over the old one:
 
 ```sh
-cd "$(mktemp -d)"
-gh release download v0.13.0 --repo hugues-vnsgn/hstack
-shasum -a 256 -c SHA256SUMS
-mkdir -p ~/.local/bin && tar -xzf hstack-0.13.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack
+cd "$(mktemp -d)" &&
+gh release download v0.13.0 --repo hugues-vnsgn/hstack &&
+shasum -a 256 -c SHA256SUMS &&
+mkdir -p ~/.local/bin &&
+tar -xzf hstack-0.13.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack &&
 ~/.local/bin/hstack --version
 ~/.local/bin/hstack doctor
 ```
@@ -40,15 +41,13 @@ The `--version` command must print `hstack 0.13.0`. Do not download the program 
 Run these in order. The file is `hstack-0.13.0-x86_64-unknown-linux-musl.tar.gz` for x86_64 or `hstack-0.13.0-aarch64-unknown-linux-musl.tar.gz` for arm64. If the Python version is installed, [remove it first](https://github.com/hugues-vnsgn/hstack/blob/v0.13.0/docs/FACTORY.md#update-from-031). Then download the files with `curl`, check the archive for your processor with `sha256sum`, and unpack it into `~/.local/bin`:
 
 ```sh
-case "$(uname -m)" in
-  x86_64|aarch64) target="$(uname -m)-unknown-linux-musl" ;;
-  *) echo "unsupported processor: $(uname -m)" >&2; exit 1 ;;
-esac
-cd "$(mktemp -d)"
-curl -fLO "https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/hstack-0.13.0-$target.tar.gz"
-curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/SHA256SUMS
-grep "  hstack-0.13.0-$target.tar.gz$" SHA256SUMS | sha256sum -c -
-mkdir -p ~/.local/bin && tar -xzf "hstack-0.13.0-$target.tar.gz" -C ~/.local/bin hstack
+target="$(uname -m)-unknown-linux-musl"
+cd "$(mktemp -d)" &&
+curl -fLO "https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/hstack-0.13.0-$target.tar.gz" &&
+curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/SHA256SUMS &&
+grep "  hstack-0.13.0-$target.tar.gz$" SHA256SUMS | sha256sum -c - &&
+mkdir -p ~/.local/bin &&
+tar -xzf "hstack-0.13.0-$target.tar.gz" -C ~/.local/bin hstack &&
 ~/.local/bin/hstack --version
 ```
 The last command must print `hstack 0.13.0`. A new login session on Ubuntu finds `hstack` by its short name.
