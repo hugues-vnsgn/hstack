@@ -331,7 +331,11 @@ fn repo_config() {
         // The thirty-seventh difference.
         (
             "edge-folders-5",
-            json!({ "error": "$ROOT/widgets.toml: toolchain_path must not hold or lie in /Users/robin/.ssh, got '/'" }),
+            json!({ "error": "$ROOT/widgets.toml: toolchain_path must not hold or lie in /Users/robin/.hstack, got '/'" }),
+        ),
+        (
+            "edge-folders-11",
+            json!({ "error": "$ROOT/widgets.toml: toolchain_path must not hold or lie in /Users/robin/.hstack, got '/Users/robin'" }),
         ),
         (
             "edge-budget-max-worker-timeout-s-6",

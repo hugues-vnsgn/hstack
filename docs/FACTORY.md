@@ -201,7 +201,7 @@ Without the key, the config fails to load, and the error names the key:
 <!-- phase 4 -->
 ### Name folders with build tools (`tool_dirs`)
 
-The optional top-level `tool_dirs` list, beside `toolchain_path`, names folders in the home folder that hold build tools. Tier 1, format and hidden test commands do not see the rest of the home folder, so a tool there works only if the config names its folder. The same commands can read everything in `toolchain_path`, so it must not hold or lie in a private folder, such as `~/.local` with its keyrings.
+The optional top-level `tool_dirs` list, beside `toolchain_path`, names folders in the home folder that hold build tools. Tier 1, format and hidden test commands do not see the rest of the home folder, so a tool there works only if the config names its folder. The same commands can read everything in `toolchain_path`, so it must not hold or lie in a private folder or the hStack home. `~/.local`, for example, holds the keyrings, and `~/.local/bin` is fine.
 
 For rustup:
 

@@ -128,14 +128,9 @@ fn validate_repo_config(data: &toml::Table, hstack_home: &Path) -> Result<RepoCo
         as_token(required(data, "default_base_branch"), "default_base_branch")?;
     let toolchain_path = absolute_path(required(data, "toolchain_path"), "toolchain_path")?;
     let home = crate::os::user::home().map_err(|err| err.to_string())?;
-    refuse_private(&toolchain_path, "toolchain_path", &private_places(&home))?;
-    // A home of hStack with another name than `~/.hstack*` may hold a folder for tools.
-    if holds(&toolchain_path, &resolve(hstack_home)) {
-        return Err(format!(
-            "toolchain_path must not hold the hStack home, got {}",
-            repr(&toolchain_path.to_string_lossy())
-        ));
-    }
+    let mut places = vec![hstack_home.to_owned()];
+    places.extend(private_places(&home));
+    refuse_private(&resolve(&toolchain_path), "toolchain_path", &places)?;
     let tool_dirs = parse_tool_dirs(data, &repo_path, hstack_home)?;
     let drivers = parse_drivers(data, &repo_path, hstack_home)?;
     let budgets = parse_budgets(data)?;
@@ -330,7 +325,7 @@ pub(super) fn checked_folder_with_home(
     Ok(path)
 }
 
-/// Commands and workers can read all of a folder that the config names.
+/// Commands and workers can read all of a folder that the config names. `path` is resolved.
 fn refuse_private(path: &Path, where_: &str, places: &[PathBuf]) -> Result<(), String> {
     let near = |place: &&PathBuf| holds(path, &resolve(place)) || holds(place, path);
     match places.iter().find(near) {
@@ -344,6 +339,11 @@ fn refuse_private(path: &Path, where_: &str, places: &[PathBuf]) -> Result<(), S
 }
 
 fn holds(outer: &Path, inner: &Path) -> bool {
+    // By name for what does not exist yet, without case, because some disks have none.
+    let name = |path| PathBuf::from(resolve(path).to_string_lossy().to_lowercase());
+    if name(inner).starts_with(name(outer)) {
+        return true;
+    }
     // A private place may not exist yet, but an existing parent of `inner` can still be it.
     let mut current = Some(inner);
     while let Some(path) = current {
@@ -370,6 +370,7 @@ fn private_places(home: &Path) -> Vec<PathBuf> {
                     places.push(home.join(name));
                 }
             }
+            places.push(home.join(prefix));
         } else {
             places.push(home.join(pattern));
         }

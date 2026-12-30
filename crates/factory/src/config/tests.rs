@@ -301,7 +301,7 @@ deps_cache_dir = {}\nlockfiles = [\"package-lock.json\"]\ninstall_commands = [[\
 [verification]\ntier1_commands = [[\"npm\", \"test\"]]\nprotected_paths = []\n\
 protected_existing_paths = []\nprotected_package_json_keys = []\nsandbox_allow = []\n",
         quote(root.join("repo")),
-        quote(root.join("tools")),
+        quote("/opt/tools/bin".into()),
         quote(root.join("deps")),
     );
     write(&root.join("repos").join("widgets.toml"), &config);

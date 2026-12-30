@@ -583,6 +583,12 @@ fn tool_dirs_refusals(world: &mut World) -> Result<()> {
         both_keys(&mut missing, &user.join(folder));
         missing.push(("", "toolchain_path", json!(user.join(folder))));
     }
+    // Also a folder that is not there yet, and a way through one that is not there.
+    for folder in [".aws/bin", ".gnupg", "no-such-folder/../.docker"] {
+        missing.push(("", "toolchain_path", json!(user.join(folder))));
+    }
+    let hidden_tests = world.home().join("holdouts");
+    missing.push(("", "toolchain_path", json!(hidden_tests)));
     missing.push(("", "toolchain_path", json!(world.home())));
     missing.push(("", "toolchain_path", json!(user)));
     refuse_values(world, &missing)?;
