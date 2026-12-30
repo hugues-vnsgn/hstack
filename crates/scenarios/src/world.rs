@@ -20,7 +20,10 @@ const PATIENCE: Duration = Duration::from_secs(180);
 const PROGRAMS: [&str; 6] = ["claude", "agy", "gh", "git", "widget", "npm"];
 const GITHUB_URL: &str = "https://github.com/acme/widgets.git";
 const TOKEN: &str = "gho_StandInToken0123456789abcdefXYZ";
-const AGY_LOGIN: &str = ".gemini/antigravity-cli/antigravity-oauth-token";
+const AGY_DIR: &str = ".gemini/antigravity-cli";
+const AGY_LOGIN: &str = "antigravity-oauth-token";
+const AGY_NEW_LOGIN: &str = "antigravity-oauth-token-unified";
+const AGY_LOGIN_MARKER: &str = "antigravity-oauth-token-unified-session";
 
 /// The programs that every scenario uses.
 #[derive(Debug, Clone)]
@@ -334,9 +337,57 @@ impl World {
         self.set_agy(&json!({"attempts": attempts}))
     }
 
-    /// Write the whole login file of `agy`.
+    fn agy_path(&self, name: &str) -> PathBuf {
+        self.user_home().join(AGY_DIR).join(name)
+    }
+
+    /// Write the whole login file of `agy`, the old one only.
     pub fn set_agy(&self, state: &Value) -> Result<()> {
-        put(&self.user_home().join(AGY_LOGIN), &state.to_string())
+        remove_if_there(&self.agy_path(AGY_NEW_LOGIN))?;
+        remove_if_there(&self.agy_path(AGY_LOGIN_MARKER))?;
+        put(&self.agy_path(AGY_LOGIN), &state.to_string())
+    }
+
+    /// Write only the new login file of `agy`, with the marker that `agy` picks it by.
+    pub fn set_agy_new(&self, state: &Value) -> Result<()> {
+        remove_if_there(&self.agy_path(AGY_LOGIN))?;
+        put(&self.agy_path(AGY_NEW_LOGIN), &state.to_string())?;
+        put(&self.agy_path(AGY_LOGIN_MARKER), "")
+    }
+
+    /// Write both login files of `agy`, with or without the marker that picks the new one.
+    pub fn set_agy_both(&self, old: &Value, new: &Value, marker: bool) -> Result<()> {
+        self.set_agy_both_raw(&old.to_string(), new, marker)
+    }
+
+    /// Write both login files of `agy`, with the old one as raw bytes.
+    pub fn set_agy_both_raw(&self, old: &str, new: &Value, marker: bool) -> Result<()> {
+        put(&self.agy_path(AGY_LOGIN), old)?;
+        put(&self.agy_path(AGY_NEW_LOGIN), &new.to_string())?;
+        let path = self.agy_path(AGY_LOGIN_MARKER);
+        if marker {
+            put(&path, "")
+        } else {
+            remove_if_there(&path)
+        }
+    }
+
+    /// Note both login files of `agy`, byte for byte, and whether the marker is there.
+    pub fn note_agy_logins(&mut self) -> Result<()> {
+        let read = |path: PathBuf| -> Result<Value> {
+            Ok(match fs::read(&path) {
+                Ok(bytes) => json!(String::from_utf8_lossy(&bytes).into_owned()),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Value::Null,
+                Err(error) => return Err(error.into()),
+            })
+        };
+        let old = read(self.agy_path(AGY_LOGIN))?;
+        let new = read(self.agy_path(AGY_NEW_LOGIN))?;
+        let marker = self.agy_path(AGY_LOGIN_MARKER).exists();
+        self.notes.insert("agy_old_login".into(), old);
+        self.notes.insert("agy_new_login".into(), new);
+        self.notes.insert("agy_login_marker".into(), json!(marker));
+        Ok(())
     }
 
     /// Plan what goes wrong in a call such as `gh pr create` or `git push`.
@@ -952,6 +1003,14 @@ fn host_pid_of_marker(root: &Path, home: &Path, marker: &Path) -> Result<i32> {
 pub fn alive(pid: i32) -> bool {
     rustix::process::Pid::from_raw(pid)
         .is_some_and(|pid| rustix::process::test_kill_process(pid).is_ok())
+}
+
+fn remove_if_there(path: &Path) -> Result<()> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+    }
 }
 
 pub(crate) fn put(path: &Path, text: &str) -> Result<()> {
