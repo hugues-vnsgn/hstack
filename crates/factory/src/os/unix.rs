@@ -36,8 +36,17 @@ static FIRST_SIGNAL: AtomicI32 = AtomicI32::new(0);
 /// Starts `wrapper` with the command behind it, or the command itself if `wrapper` is empty.
 ///
 /// A cage that is a program of its own, such as `sandbox-exec`, is such a wrapper.
-#[expect(unsafe_code, reason = "std has no stable call that starts a session")]
 pub(super) fn start(wrapper: &[&OsStr], command: &Command<'_>) -> Result<Box<dyn Child>, FsError> {
+    Ok(Box::new(start_session(wrapper, command, |_| ())?))
+}
+
+/// As [`start`]. `prepare` can change how the program starts, after it has its own session.
+#[expect(unsafe_code, reason = "std has no stable call that starts a session")]
+pub(super) fn start_session(
+    wrapper: &[&OsStr],
+    command: &Command<'_>,
+    prepare: impl FnOnce(&mut process::Command),
+) -> Result<Session, FsError> {
     let mut words = wrapper
         .iter()
         .copied()
@@ -79,20 +88,21 @@ pub(super) fn start(wrapper: &[&OsStr], command: &Command<'_>) -> Result<Box<dyn
     // SAFETY: between the fork and the start of the program it makes one system call, which a
     // forked process may do. It takes no lock and no memory.
     unsafe { start.pre_exec(own_session) };
+    prepare(&mut start);
     // macOS cannot make a pipe that a program started by another thread at this moment does not get
     // too. That program would then hold the output of this one open.
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
     let one = ONE_AT_A_TIME.lock();
     let child = start.spawn().map_err(failed)?;
     drop(one);
-    Ok(Box::new(Session {
+    Ok(Session {
         child,
         is_stopped: false,
-    }))
+    })
 }
 
 /// A program that leads a session of its own.
-struct Session {
+pub(super) struct Session {
     child: process::Child,
     is_stopped: bool,
 }
@@ -279,6 +289,9 @@ impl System for Unix {
     const NULL_DEVICE: &'static str = "/dev/null";
     const PATH_SEPARATOR: char = ':';
     const SHARED_TEMPORARY: &'static [&'static str] = &["/tmp", "/var/tmp", "/usr/tmp"];
+    /// Linux takes the time of a change from a clock that stands still for up to 10 ms.
+    #[cfg(target_os = "linux")]
+    const CHANGE_STEP: Duration = Duration::from_millis(20);
 
     fn tool_folders(tools: SystemTools) -> &'static [&'static str] {
         match tools {
@@ -403,6 +416,10 @@ impl System for Unix {
 
     fn link_new(from: &Path, to: &Path) -> io::Result<()> {
         fs::hard_link(from, to)
+    }
+
+    fn make_link(target: &Path, link: &Path) -> io::Result<()> {
+        symlink(target, link)
     }
 
     fn sync_folder(path: &Path) -> io::Result<()> {

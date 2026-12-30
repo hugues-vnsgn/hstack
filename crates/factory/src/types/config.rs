@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 
+use crate::os::cage::HomeLink;
 use crate::types::{
     AttemptRole, DriverName, EffortLevel, GithubLogin, HoldoutColor, IssueUrl, Language, ModelName,
     Playbook, ReviewKind, SandboxAllow, Slug, TypesError, Vendor,
@@ -288,6 +289,26 @@ pub struct VerificationConfig {
     pub format_commands: Vec<Argv>,
 }
 
+/// A folder with build tools.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolDir {
+    /// The real folder.
+    pub folder: PathBuf,
+    /// Its place below the home folder as the config names it, such as `.rustup`. A tool looks for
+    /// it there. `None` if the config names a place outside the home folder.
+    pub name_in_home: Option<PathBuf>,
+}
+
+impl ToolDir {
+    /// The link that stands for the folder in the own home of a command.
+    pub fn link(&self) -> Option<HomeLink> {
+        Some(HomeLink {
+            name: self.name_in_home.clone()?,
+            target: self.folder.clone(),
+        })
+    }
+}
+
 /// A repo config, `repos/<repo_id>.toml` in the hStack home.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RepoConfig {
@@ -299,6 +320,8 @@ pub struct RepoConfig {
     pub forge_account: String,
     /// The folder that comes first on every `PATH`.
     pub toolchain_path: PathBuf,
+    /// Folders with build tools that Tier 1 may read, from the optional top-level list `tool_dirs`.
+    pub tool_dirs: Vec<ToolDir>,
     pub drivers: DriversConfig,
     pub budgets: BudgetsConfig,
     pub setup: SetupConfig,
@@ -571,6 +594,7 @@ mod tests {
             default_base_branch: "main".to_owned(),
             forge_account: "Octo".to_owned(),
             toolchain_path: "/tools".into(),
+            tool_dirs: Vec::new(),
             drivers: drivers(CLAUDE, AGY, false, &[]).unwrap(),
             budgets: BudgetsConfig::new(2, 30, 5.0, 600).unwrap(),
             setup: SetupConfig {

@@ -46,6 +46,13 @@ pub fn run(scenarios: &[Scenario], stand_in: &str, golden: &Path) -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let Some(hstack) = std::env::var_os("HSTACK_BIN") else {
+        if std::env::var("HSTACK_CAGE_MUST_WORK").ok().as_deref() == Some("1") {
+            eprintln!(
+                "HSTACK_CAGE_MUST_WORK=1: scenarios: {} not run, because HSTACK_BIN names no program",
+                chosen.len()
+            );
+            return ExitCode::FAILURE;
+        }
         println!(
             "scenarios: {} skipped, because HSTACK_BIN names no program",
             chosen.len()
@@ -75,7 +82,12 @@ fn report(error: &anyhow::Error) -> ExitCode {
 fn unused(scenarios: &[Scenario], golden: &Path) -> Result<Vec<String>> {
     let known: BTreeSet<String> = scenarios
         .iter()
-        .map(|one| format!("{}.json", one.name))
+        .flat_map(|one| {
+            [
+                format!("{}.json", one.name),
+                format!("{}.linux.json", one.name),
+            ]
+        })
         .collect();
     let mut found = Vec::new();
     for entry in fs::read_dir(golden)? {
@@ -95,7 +107,12 @@ fn run_all(chosen: &[&Scenario], hstack: PathBuf, stand_in: &str, golden: &Path)
             .context("HSTACK_SCENARIO_JOBS is not a number")?,
         Err(_) => std::thread::available_parallelism().map_or(1, |cores| cores.get().div_ceil(2)),
     };
-    let temp = std::env::temp_dir().canonicalize()?;
+    let base = if cfg!(target_os = "linux") {
+        PathBuf::from("/var/tmp")
+    } else {
+        std::env::temp_dir()
+    };
+    let temp = base.canonicalize()?;
     let settings = Settings {
         program: Program {
             hstack: hstack
@@ -167,7 +184,13 @@ fn play(one: &Scenario, settings: &Settings) -> Result<()> {
         Ok(got) => got?,
         Err(_) => bail!("the scenario panicked"),
     };
-    let path = settings.golden.join(format!("{}.json", one.name));
+    let name = format!("{}.json", one.name);
+    let linux = format!("{}.linux.json", one.name);
+    let path = if cfg!(target_os = "linux") && settings.golden.join(&linux).is_file() {
+        settings.golden.join(linux)
+    } else {
+        settings.golden.join(name)
+    };
     if settings.bless {
         // The order of the keys depends on the features that the build gives `serde_json`.
         got.sort_all_objects();

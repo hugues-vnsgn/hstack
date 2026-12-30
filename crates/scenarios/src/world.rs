@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use serde_json::{Value, json};
 
+use crate::claude_login;
 use crate::config::{Spec, toml, usual_config};
 use crate::ledger;
 
@@ -19,7 +20,10 @@ const PATIENCE: Duration = Duration::from_secs(180);
 const PROGRAMS: [&str; 6] = ["claude", "agy", "gh", "git", "widget", "npm"];
 const GITHUB_URL: &str = "https://github.com/acme/widgets.git";
 const TOKEN: &str = "gho_StandInToken0123456789abcdefXYZ";
-const AGY_LOGIN: &str = ".gemini/antigravity-cli/antigravity-oauth-token";
+const AGY_DIR: &str = ".gemini/antigravity-cli";
+const AGY_LOGIN: &str = "antigravity-oauth-token";
+const AGY_NEW_LOGIN: &str = "antigravity-oauth-token-unified";
+const AGY_LOGIN_MARKER: &str = "antigravity-oauth-token-unified-session";
 
 /// The programs that every scenario uses.
 #[derive(Debug, Clone)]
@@ -89,6 +93,8 @@ impl World {
     pub fn new(program: &Program, root: PathBuf) -> Result<Self> {
         for folder in [
             "toolchain",
+            "toolchain/hold",
+            "toolchain/keep",
             "forge/control-planes",
             "hold",
             "keep",
@@ -276,16 +282,44 @@ impl World {
     /// Write a file of the scenario's folder and give its whole path.
     pub fn write_file(&self, path: &str, text: &str) -> Result<String> {
         let path = self.root.join(path);
+        #[cfg(unix)]
+        if let Ok(metadata) = fs::symlink_metadata(&path) {
+            use std::os::unix::fs::MetadataExt;
+            if metadata.file_type().is_file() && metadata.nlink() > 1 {
+                bail!(
+                    "write_file would write through a hard link: {}",
+                    path.display()
+                );
+            }
+        }
         put(&path, text)?;
         Ok(path.to_string_lossy().into_owned())
     }
 
-    /// Write a script that the system can start.
+    /// Write a script that the system can start, moving it into place in one step.
     pub fn write_program(&self, path: &str, text: &str) -> Result<String> {
-        let path = self.write_file(path, text)?;
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let path = self.root.join(path);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let temporary = path.with_file_name(format!(
+            ".{}.{}.{}.tmp",
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("program"),
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        put(&temporary, text)?;
         #[cfg(unix)]
-        fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755))?;
-        Ok(path)
+        fs::set_permissions(
+            &temporary,
+            std::os::unix::fs::PermissionsExt::from_mode(0o755),
+        )?;
+        fs::rename(&temporary, &path)?;
+        Ok(path.to_string_lossy().into_owned())
     }
 
     /// Say what each `claude` attempt does, such as `{"builder-1": {"exit": 1}}`.
@@ -293,9 +327,9 @@ impl World {
         self.set_claude(&json!({"attempts": attempts}))
     }
 
-    /// Write the whole login file of `claude`.
+    /// Write the whole login of `claude`.
     pub fn set_claude(&self, state: &Value) -> Result<()> {
-        put(&self.user_home().join(".claude.json"), &state.to_string())
+        claude_login::write(&self.user_home(), state)
     }
 
     /// Say what each `agy` attempt does.
@@ -303,9 +337,57 @@ impl World {
         self.set_agy(&json!({"attempts": attempts}))
     }
 
-    /// Write the whole login file of `agy`.
+    fn agy_path(&self, name: &str) -> PathBuf {
+        self.user_home().join(AGY_DIR).join(name)
+    }
+
+    /// Write the whole login file of `agy`, the old one only.
     pub fn set_agy(&self, state: &Value) -> Result<()> {
-        put(&self.user_home().join(AGY_LOGIN), &state.to_string())
+        remove_if_there(&self.agy_path(AGY_NEW_LOGIN))?;
+        remove_if_there(&self.agy_path(AGY_LOGIN_MARKER))?;
+        put(&self.agy_path(AGY_LOGIN), &state.to_string())
+    }
+
+    /// Write only the new login file of `agy`, with the marker that `agy` picks it by.
+    pub fn set_agy_new(&self, state: &Value) -> Result<()> {
+        remove_if_there(&self.agy_path(AGY_LOGIN))?;
+        put(&self.agy_path(AGY_NEW_LOGIN), &state.to_string())?;
+        put(&self.agy_path(AGY_LOGIN_MARKER), "")
+    }
+
+    /// Write both login files of `agy`, with or without the marker that picks the new one.
+    pub fn set_agy_both(&self, old: &Value, new: &Value, marker: bool) -> Result<()> {
+        self.set_agy_both_raw(&old.to_string(), new, marker)
+    }
+
+    /// Write both login files of `agy`, with the old one as raw bytes.
+    pub fn set_agy_both_raw(&self, old: &str, new: &Value, marker: bool) -> Result<()> {
+        put(&self.agy_path(AGY_LOGIN), old)?;
+        put(&self.agy_path(AGY_NEW_LOGIN), &new.to_string())?;
+        let path = self.agy_path(AGY_LOGIN_MARKER);
+        if marker {
+            put(&path, "")
+        } else {
+            remove_if_there(&path)
+        }
+    }
+
+    /// Note both login files of `agy`, byte for byte, and whether the marker is there.
+    pub fn note_agy_logins(&mut self) -> Result<()> {
+        let read = |path: PathBuf| -> Result<Value> {
+            Ok(match fs::read(&path) {
+                Ok(bytes) => json!(String::from_utf8_lossy(&bytes).into_owned()),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Value::Null,
+                Err(error) => return Err(error.into()),
+            })
+        };
+        let old = read(self.agy_path(AGY_LOGIN))?;
+        let new = read(self.agy_path(AGY_NEW_LOGIN))?;
+        let marker = self.agy_path(AGY_LOGIN_MARKER).exists();
+        self.notes.insert("agy_old_login".into(), old);
+        self.notes.insert("agy_new_login".into(), new);
+        self.notes.insert("agy_login_marker".into(), json!(marker));
+        Ok(())
     }
 
     /// Plan what goes wrong in a call such as `gh pr create` or `git push`.
@@ -345,19 +427,33 @@ impl World {
     /// Make the next call of a step wait. Steps are the arguments of `widget`, and calls such as
     /// `git-fetch` and `gh-pr-view`.
     pub fn arm(&self, step: &str) -> Result<()> {
-        fs::write(self.root.join("keep").join(step), "")?;
-        fs::write(self.root.join("hold").join(step), "")?;
+        for base in [self.root.clone(), self.toolchain()] {
+            fs::write(base.join("keep").join(step), "")?;
+            fs::write(base.join("hold").join(step), "")?;
+        }
         Ok(())
     }
 
     /// Let later calls of a step pass. The one that waits goes on waiting.
     pub fn disarm(&self, step: &str) -> Result<()> {
-        Ok(fs::remove_file(self.root.join("hold").join(step))?)
+        for base in [self.root.clone(), self.toolchain()] {
+            let path = base.join("hold").join(step);
+            if path.exists() {
+                fs::remove_file(path)?;
+            }
+        }
+        Ok(())
     }
 
     /// Let the call that waits go on.
     pub fn release(&self, step: &str) -> Result<()> {
-        Ok(fs::remove_file(self.root.join("keep").join(step))?)
+        for base in [self.root.clone(), self.toolchain()] {
+            let path = base.join("keep").join(step);
+            if path.exists() {
+                fs::remove_file(path)?;
+            }
+        }
+        Ok(())
     }
 
     pub fn start(&self, args: &[&str]) -> Result<Started> {
@@ -672,7 +768,20 @@ impl World {
                 let Ok(text) = fs::read_to_string(&marker) else {
                     continue;
                 };
-                let pid = text.trim().parse()?;
+                let pid = if cfg!(target_os = "linux") {
+                    match host_pid_of_marker(&self.root, &self.home(), &marker) {
+                        Ok(pid) => pid,
+                        Err(error) => {
+                            if Instant::now() >= deadline {
+                                return Err(error);
+                            }
+                            sleep(Duration::from_millis(10));
+                            continue;
+                        }
+                    }
+                } else {
+                    text.trim().parse()?
+                };
                 if self.seen_markers.insert((marker.clone(), pid)) {
                     return Ok(Held { pid, marker });
                 }
@@ -835,11 +944,73 @@ fn drain(stream: Option<impl Read + Send + 'static>) -> JoinHandle<Vec<u8>> {
     })
 }
 
+/// The host number of the process that holds `marker`. A process inside a cage sees only its own
+/// process numbers, so the number written there is not used. Its host number is the one in the
+/// child record that hStack wrote outside the cage.
+fn host_pid_of_marker(root: &Path, home: &Path, marker: &Path) -> Result<i32> {
+    #[cfg(target_os = "linux")]
+    {
+        let record_pid = |path: &Path| -> Option<i32> {
+            let text = fs::read(path).ok()?;
+            let value: Value = serde_json::from_slice(&text).ok()?;
+            i32::try_from(value["pid"].as_i64()?).ok()
+        };
+        if let Some(attempt) = marker.parent().and_then(Path::parent)
+            && let Ok(entries) = fs::read_dir(attempt)
+        {
+            for entry in entries.flatten() {
+                if entry.file_name().to_string_lossy().ends_with(".child")
+                    && let Some(pid) = record_pid(&entry.path())
+                {
+                    return Ok(pid);
+                }
+            }
+        }
+        if let Ok(entries) = fs::read_dir(home.join("runs")) {
+            for entry in entries.flatten() {
+                let run = entry.path();
+                let recorded = fs::read(run.join("temporary-folders.json"))
+                    .ok()
+                    .and_then(|bytes| serde_json::from_slice::<Vec<PathBuf>>(&bytes).ok());
+                let owns = recorded
+                    .is_some_and(|folders| folders.iter().any(|folder| marker.starts_with(folder)));
+                if owns && let Some(pid) = record_pid(&run.join("command.child")) {
+                    return Ok(pid);
+                }
+            }
+        }
+        // A forge and a login renewal run outside every cage, so their own numbers are the host's.
+        if !marker.starts_with(home) && !marker.starts_with(root.join("tmp")) {
+            return fs::read_to_string(marker)?
+                .trim()
+                .parse()
+                .context("no pid in held");
+        }
+        bail!("no host process holds {}", marker.display())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (root, home);
+        fs::read_to_string(marker)?
+            .trim()
+            .parse()
+            .context("no pid in held")
+    }
+}
+
 /// Whether a process still runs.
 #[cfg(unix)]
 pub fn alive(pid: i32) -> bool {
     rustix::process::Pid::from_raw(pid)
         .is_some_and(|pid| rustix::process::test_kill_process(pid).is_ok())
+}
+
+fn remove_if_there(path: &Path) -> Result<()> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+    }
 }
 
 pub(crate) fn put(path: &Path, text: &str) -> Result<()> {
@@ -851,8 +1022,12 @@ pub(crate) fn put(path: &Path, text: &str) -> Result<()> {
 
 /// A link, because macOS checks each new program file at its first start.
 fn link(program: &Path, name: &Path) -> Result<()> {
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
     std::os::unix::fs::symlink(program, name)?;
+    #[cfg(target_os = "linux")]
+    if fs::hard_link(program, name).is_err() {
+        fs::copy(program, name)?;
+    }
     #[cfg(windows)]
     fs::copy(program, name.with_extension("exe"))?;
     Ok(())

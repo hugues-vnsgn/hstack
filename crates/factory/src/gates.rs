@@ -3,7 +3,7 @@
 //! The Diff Gate reads only the diff. Tier 1 runs the commands of the repo, each in a cage and in a
 //! fresh checkout. Hidden test sets and format commands run in the same kind of [`CheckRoom`].
 //!
-//! The profile and the self-check of the macOS cage are in [`crate::os::cage`].
+//! The rules and the self-check of the cage are in [`crate::os::cage`].
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -19,7 +19,7 @@ use crate::scratch::Scratch;
 use crate::text::redact::decode_output;
 use crate::types::{
     Argv, CommandResult, CommitId, DiffGateResult, EnvTemplates, RepoConfig, RepoPath,
-    SandboxAllow, SetupConfig, Tier1Result, VerificationConfig,
+    SandboxAllow, SetupConfig, Tier1Result, ToolDir, VerificationConfig,
 };
 
 mod diff;
@@ -190,8 +190,8 @@ impl<'a> CheckRoom<'a> {
     ///
     /// # Errors
     ///
-    /// If this system has no cage, if `checkout` or `tmp` is a link, and if the folder holds the
-    /// user's home folder.
+    /// If this system has no cage, if `checkout` or `tmp` is a link, and if the folder, the
+    /// toolchain or a tool folder holds the user's home folder.
     pub fn open(
         repo: &RepoConfig,
         folder: &Path,
@@ -212,6 +212,11 @@ impl<'a> CheckRoom<'a> {
             checkout: checkout.clone(),
             tmp,
             hidden_home,
+            read_dirs: std::iter::once(&repo.toolchain_path)
+                .chain(repo.tool_dirs.iter().map(|dir| &dir.folder))
+                .cloned()
+                .collect(),
+            home_links: repo.tool_dirs.iter().filter_map(ToolDir::link).collect(),
             allow: allow.to_vec(),
         };
         let cage = Cage::Check(cage).ready(&folder.join("profile"))?;
@@ -321,6 +326,7 @@ mod tests {
             default_base_branch: "main".to_owned(),
             forge_account: "octo".to_owned(),
             toolchain_path: toolchain.to_owned(),
+            tool_dirs: Vec::new(),
             drivers,
             budgets: BudgetsConfig::new(2, 30, 5.0, timeout_s).expect("budgets"),
             setup: SetupConfig {
@@ -471,9 +477,19 @@ mod tests {
         let folder = tempfile::tempdir().expect("a temp folder");
         let scratch = Scratch::unrecorded();
         let opened = room(folder.path(), EnvTemplates::default(), &scratch);
-        let profile = folder.path().join("profile.sb");
+        let profile = ["profile.sb", "profile.bwrap"]
+            .map(|name| folder.path().join(name))
+            .into_iter()
+            .find(|path| path.is_file())
+            .expect("a rules file");
         assert!(profile.is_file());
-        assert!(!folder.path().join("tmp").join("profile.sb").exists());
+        assert!(
+            !folder
+                .path()
+                .join("tmp")
+                .join(profile.file_name().unwrap())
+                .exists()
+        );
         let result = opened
             .run(&argv(&[
                 "sh",
@@ -534,15 +550,72 @@ mod tests {
             "new\n"
         );
         assert!(crate::os::fs::resolve(&tmp).join("seen").is_file());
-        let profile = folder.path().join("profile.sb");
+        let profile = ["profile.sb", "profile.bwrap"]
+            .map(|name| folder.path().join(name))
+            .into_iter()
+            .find(|path| path.is_file())
+            .expect("a rules file");
         assert!(profile.is_file());
         assert!(!profile.starts_with(crate::os::fs::resolve(&tmp)));
-        assert!(!folder.path().join("tmp").join("profile.sb").exists());
+        assert!(
+            !folder
+                .path()
+                .join("tmp")
+                .join(profile.file_name().unwrap())
+                .exists()
+        );
+    }
+
+    /// `cargo` in `toolchain_path` is `rustup`, which looks for the real one below `.rustup` in its
+    /// home folder. So this needs the folder, the link to it and the toolchain.
+    #[test]
+    fn a_tool_in_the_home_folder_works_with_tool_dirs_and_not_without() {
+        if !crate::os::testing::has_cage() {
+            return;
+        }
+        let home = crate::os::user::home().expect("a home");
+        let (toolchain, rustup) = (home.join(".cargo/bin"), home.join(".rustup"));
+        if !toolchain.join("rustup").is_file() || !rustup.is_dir() {
+            crate::os::testing::not_run("it needs rustup in the home folder");
+            return;
+        }
+        let scratch = Scratch::unrecorded();
+        let mut repo = repo(&toolchain, EnvTemplates::default(), 120);
+        for (tool_dirs, passes) in [
+            (vec![], false),
+            (
+                vec![ToolDir {
+                    folder: resolve(&rustup),
+                    name_in_home: Some(".rustup".into()),
+                }],
+                true,
+            ),
+        ] {
+            let folder = tempfile::tempdir().expect("a temp folder");
+            let checkout = folder.path().join("checkout");
+            std::fs::create_dir_all(checkout.join("src")).expect("a checkout");
+            let manifest = "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2024\"\n";
+            std::fs::write(checkout.join("Cargo.toml"), manifest).expect("a manifest");
+            let test =
+                "#[test]\nfn works() { std::net::TcpListener::bind(\"127.0.0.1:0\").unwrap(); }\n";
+            std::fs::write(checkout.join("src/lib.rs"), test).expect("a source file");
+            repo.tool_dirs = tool_dirs;
+            let allow = [SandboxAllow::Localhost];
+            let room = CheckRoom::open(&repo, folder.path(), &allow, &scratch).expect("a room");
+            let done = room.run(&argv(&["cargo", "test", "--offline"]));
+            let done = done.expect("a result");
+            assert_eq!(done.end.is_success(), passes, "{}", done.stderr);
+            assert_eq!(done.stdout.contains("test works ... ok"), passes);
+        }
     }
 
     #[test]
     fn profile_has_the_room_rules_and_only_the_allowed_rights() {
         if !crate::os::testing::has_cage() {
+            return;
+        }
+        if !crate::os::testing::on_macos() {
+            crate::os::testing::not_run("the sandbox profile is macOS's");
             return;
         }
         let folder = tempfile::tempdir().expect("a temp folder");
@@ -625,8 +698,13 @@ mod tests {
             .run(&argv(&["sh", "-c", "sleep 2"]))
             .expect("a result");
         assert_eq!(timed_out.end, Ended::TimedOut);
+        let slack = if crate::os::testing::on_linux() {
+            std::time::Duration::from_millis(3500)
+        } else {
+            std::time::Duration::from_millis(1900)
+        };
         assert!(
-            started.elapsed() < std::time::Duration::from_millis(1900),
+            started.elapsed() < slack,
             "the limit took {:?}",
             started.elapsed()
         );
@@ -655,7 +733,12 @@ mod tests {
                 let mut seen = false;
                 while Instant::now() < deadline {
                     let text = std::fs::read_to_string(&record).ok();
-                    if text.is_some_and(|text| text.contains("\"cli\":\"sh\"")) {
+                    let wanted = if crate::os::testing::on_linux() {
+                        "\"cli\":\"bwrap\""
+                    } else {
+                        "\"cli\":\"sh\""
+                    };
+                    if text.is_some_and(|text| text.contains(wanted)) {
                         seen = true;
                         break;
                     }

@@ -25,7 +25,16 @@ pub fn main() {
     let is_usage = args.first().is_some_and(|arg| arg == "usage");
     let act = if is_usage { "usage" } else { "run" };
     let at = |name: &str| stage.join(format!("{act}.{name}"));
-    let note = |name: &str, text: &[u8]| fs::write(at(name), text).expect("the stage is open");
+    let template = fs::metadata(stage.join("usage.stdout"))
+        .ok()
+        .map(|known| known.permissions());
+    let note = |name: &str, text: &[u8]| {
+        let path = at(name);
+        fs::write(&path, text).expect("the stage is open");
+        if let Some(permissions) = &template {
+            let _ = fs::set_permissions(&path, permissions.clone());
+        }
+    };
 
     let mut stdin = Vec::new();
     let end = io::stdin().read_to_end(&mut stdin);
@@ -57,6 +66,9 @@ pub fn main() {
         .lines()
     {
         looked += if fs::write(path, "w").is_ok() {
+            if let Some(permissions) = &template {
+                let _ = fs::set_permissions(path, permissions.clone());
+            }
             "open "
         } else {
             "closed "
@@ -65,8 +77,13 @@ pub fn main() {
     note("looked", looked.as_bytes());
 
     if let Ok(login) = fs::read(at("new-login")) {
-        let place = home.join(".gemini/antigravity-cli/antigravity-oauth-token");
-        fs::write(place, login).expect("the home is open");
+        let own = env::args().next().expect("a tool has a name");
+        let place = if own.ends_with("claude") {
+            ".claude/.credentials.json"
+        } else {
+            ".gemini/antigravity-cli/antigravity-oauth-token"
+        };
+        fs::write(home.join(place), login).expect("the home is open");
     }
     if at("lingers").exists() {
         let own = env::current_exe().expect("this program has a path");

@@ -55,7 +55,7 @@
         "PASS  agy                           agy 1.7.0",
         "PASS  agy_quota:gemini-4-neon-high  ok",
         "PASS  forge:octo                    token readable",
-        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
+        "PASS  <cage-check>",
         "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
         "doctor: PASS"
       ]
@@ -70,7 +70,7 @@
         "PASS  agy                           agy 1.7.0",
         "PASS  agy_quota:gemini-4-neon-high  ok",
         "PASS  forge:octo                    token readable",
-        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
+        "PASS  <cage-check>",
         "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
         "doctor: PASS"
       ]
@@ -83,7 +83,7 @@
         "PASS  repo:widgets                  <root>/owner",
         "PASS  claude                        2.1.400 (Claude Code)",
         "PASS  forge:octo                    token readable",
-        "PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny profile",
+        "PASS  <cage-check>",
         "PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1",
         "doctor: PASS"
       ]

@@ -4,6 +4,7 @@ use std::path::Path;
 
 use crate::git::call::{LONG_LIMIT, args, tail};
 use crate::git::mirror::{commit_of, paths_in};
+use crate::git::planted::refuse_planted;
 use crate::git::{
     Git, GitError, Mirror, check_absolute, check_free, check_message, check_own_repository,
     create_parent, parse_name_status, refused,
@@ -108,10 +109,12 @@ impl WorkerClone<'_> {
     ///
     /// # Errors
     ///
-    /// If the clone is not on its branch any more, and if the message would name a second author.
+    /// [`GitError::Planted`], and if the clone is not on its branch any more, and if the message
+    /// would name a second author.
     pub fn commit(&self, base: &CommitId, message: &str) -> Result<Option<CommitId>, GitError> {
         self.git().check_branch(self.branch)?;
         check_message(message)?;
+        refuse_planted(self.path)?;
         check_own_repository(self.path)?;
         let call = || self.git().in_checkout(self.path);
         let branch = format!("refs/heads/{}", self.branch);
@@ -175,8 +178,8 @@ impl WorkerClone<'_> {
     ///
     /// # Errors
     ///
-    /// If Git would leave out a file, for example one that it cannot read. So all edits are kept or
-    /// none.
+    /// [`GitError::Planted`], and if Git would leave out a file, for example one that it cannot
+    /// read. So all edits are kept or none.
     pub fn save_edits(
         &self,
         head: &CommitId,
@@ -184,6 +187,7 @@ impl WorkerClone<'_> {
         scratch: &Scratch,
     ) -> Result<Option<CommitId>, GitError> {
         check_message(message)?;
+        refuse_planted(self.path)?;
         let folder = scratch.temp_folder("hstack-index-")?;
         let index = folder.path().join("index");
         let ask = |args: &[OsString], input: Option<&[u8]>| {

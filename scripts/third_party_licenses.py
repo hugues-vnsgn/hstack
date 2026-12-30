@@ -15,6 +15,8 @@ C_CODE = {
     "PCRE2": "upstream/src/pcre2_match.c",
     "sljit, inside PCRE2": "upstream/deps/sljit/sljit_src/sljitLir.c",
 }
+# A static Linux program contains musl. The package with its headers brings the license.
+MUSL_LICENSE = Path("/usr/share/doc/musl-dev/copyright")
 
 
 def _cargo(*args: str) -> str:
@@ -53,6 +55,8 @@ def main(target: str) -> None:
         if package["name"] == "pcre2-sys":
             for part, path in C_CODE.items():
                 users.setdefault(_head_comments(folder / path), []).append(part)
+    if target.endswith("-musl"):
+        users.setdefault(MUSL_LICENSE.read_text(encoding="utf-8").strip(), []).append("musl")
     if linked:
         raise SystemExit(f"no license was found for {sorted(linked)}")
     print("The hstack program contains the Rust standard library (MIT OR Apache-2.0), SQLite, which")

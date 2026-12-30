@@ -9,7 +9,7 @@
 //! | System | `System`: programs, files, locks, user | `Cages`: confining a program |
 //! |---|---|---|
 //! | macOS | `unix.rs` | `macos.rs`, with `sandbox-exec` |
-//! | Linux | `unix.rs` | `other.rs`, so no worker and no check starts there yet |
+//! | Linux | `unix.rs` | `linux.rs`, with `bwrap` |
 //! | Windows | `other.rs`, so nothing works there yet | `other.rs` |
 //!
 //! A call that `other.rs` gets answers with [`Unsupported`]. To add a system, write a file with its
@@ -24,9 +24,15 @@ pub mod user;
 
 mod system;
 
+/// It has no code for one system, so its tests run on the Mac too.
+#[cfg(all(test, target_os = "macos"))]
+#[path = "linux/door.rs"]
+mod door;
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
-#[cfg(any(test, not(target_os = "macos")))]
+#[cfg(any(test, not(any(target_os = "linux", target_os = "macos"))))]
 mod other;
 #[cfg(all(test, unix))]
 pub(crate) mod testing;
@@ -38,9 +44,11 @@ use other::Other as Current;
 #[cfg(unix)]
 use unix::Unix as Current;
 
+#[cfg(target_os = "linux")]
+use linux::Bubblewrap as CurrentCages;
 #[cfg(target_os = "macos")]
 use macos::Seatbelt as CurrentCages;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 use other::Other as CurrentCages;
 
 /// This system has no code for a call yet.
@@ -92,6 +100,8 @@ mod tests {
             checkout: "a".into(),
             tmp: "b".into(),
             hidden_home: "c".into(),
+            read_dirs: Vec::new(),
+            home_links: Vec::new(),
             allow: vec![],
         });
         let text = format!(

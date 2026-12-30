@@ -7,19 +7,82 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Read, Write};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result, bail};
+use factory_scenarios::claude_login::{self, Reader};
 use serde_json::{Map, Value, json};
 
 use crate::hold::hold;
 
-const AGY_LOGIN: &str = ".gemini/antigravity-cli/antigravity-oauth-token";
+const AGY_DIR: &str = ".gemini/antigravity-cli";
+const AGY_LOGIN: &str = "antigravity-oauth-token";
+const AGY_NEW_LOGIN: &str = "antigravity-oauth-token-unified";
+const AGY_LOGIN_MARKER: &str = "antigravity-oauth-token-unified-session";
 const QUOTA_GROUPS: [&str; 2] = ["Gemini Models", "Claude and GPT models"];
 
 pub fn added_by_the_system(name: &str) -> bool {
-    matches!(name, "PWD" | "OLDPWD" | "SHLVL" | "_") || name.starts_with("__CF")
+    matches!(name, "PWD" | "OLDPWD" | "SHLVL" | "_")
+        || name.starts_with("__CF")
+        || (cfg!(target_os = "linux")
+            && matches!(
+                name,
+                "HTTPS_PROXY"
+                    | "HTTP_PROXY"
+                    | "https_proxy"
+                    | "http_proxy"
+                    | "NO_PROXY"
+                    | "no_proxy"
+            ))
+}
+
+/// Checks that the cage gives a worker all six proxy variables in the right form. Once is enough.
+fn check_linux_proxies() {
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let vars: BTreeMap<String, String> = std::env::vars().collect();
+        let get = |name: &str| {
+            vars.get(name)
+                .unwrap_or_else(|| panic!("the worker has no {name}"))
+        };
+        let upper = get("HTTP_PROXY");
+        assert_eq!(
+            get("http_proxy"),
+            upper,
+            "http_proxy does not match HTTP_PROXY"
+        );
+        let https = get("HTTPS_PROXY");
+        assert_eq!(
+            get("https_proxy"),
+            https,
+            "https_proxy does not match HTTPS_PROXY"
+        );
+        for value in [upper, https] {
+            let port = value
+                .strip_prefix("http://127.0.0.1:")
+                .unwrap_or_else(|| panic!("proxy has the wrong form: {value}"));
+            assert!(
+                !port.is_empty() && port.chars().all(|c| c.is_ascii_digit()),
+                "proxy has the wrong form: {value}"
+            );
+        }
+        let no_proxy = get("NO_PROXY");
+        assert_eq!(
+            get("no_proxy"),
+            no_proxy,
+            "no_proxy does not match NO_PROXY"
+        );
+        assert!(
+            no_proxy.split(',').any(|host| host == "localhost")
+                && no_proxy.split(',').any(|host| host == "127.0.0.1"),
+            "NO_PROXY has the wrong form: {no_proxy}"
+        );
+    });
 }
 
 fn env_path(name: &str) -> Result<PathBuf> {
@@ -28,9 +91,20 @@ fn env_path(name: &str) -> Result<PathBuf> {
     ))
 }
 
-fn read_json(path: &Path) -> Result<Value> {
-    let text = fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
-    Ok(serde_json::from_slice(&text)?)
+/// The login that `agy` looks for: the new one when the empty marker file is there, else the old.
+///
+/// On Linux a real `agy` that can reach the password store of the desktop does not look for the
+/// marker. In a cage, which the proxy shows, it cannot.
+fn agy_login(home: &Path) -> PathBuf {
+    let folder = home.join(AGY_DIR);
+    let is_set = |name| std::env::var_os(name).is_some();
+    let sees_passwords =
+        cfg!(target_os = "linux") && !is_set("HTTPS_PROXY") && !is_set("XDG_RUNTIME_DIR");
+    if !sees_passwords && folder.join(AGY_LOGIN_MARKER).exists() {
+        folder.join(AGY_NEW_LOGIN)
+    } else {
+        folder.join(AGY_LOGIN)
+    }
 }
 
 /// The name of the attempt folder, which holds the temporary folder of a caged worker.
@@ -68,6 +142,7 @@ fn call(args: &[String], stdin: &str) -> Result<Value> {
 }
 
 fn record(args: &[String], stdin: &str) -> Result<()> {
+    check_linux_proxies();
     let path = env_path("TMPDIR")?.join("call.json");
     fs::write(path, serde_json::to_vec_pretty(&call(args, stdin)?)?)?;
     Ok(())
@@ -119,6 +194,9 @@ fn work(step: &Value) -> Result<()> {
     if let Some(edits) = step["edits"].as_object() {
         edit(edits)?;
     }
+    if let Some(folder) = step["closes"].as_str() {
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o000))?;
+    }
     if let Some(probes) = step["probes"].as_object() {
         let mut found = Map::new();
         for (name, probe) in probes {
@@ -133,7 +211,7 @@ fn work(step: &Value) -> Result<()> {
     std::io::stdout().flush()?;
     if step["hold"] == true {
         if step["keeps_login"] == true {
-            let login = env_path("HOME")?.join(AGY_LOGIN);
+            let login = agy_login(&env_path("HOME")?);
             std::thread::spawn(move || {
                 loop {
                     // The folder can go away between the two calls.
@@ -148,16 +226,22 @@ fn work(step: &Value) -> Result<()> {
 }
 
 pub fn claude(args: &[String]) -> Result<u8> {
-    let login = env_path("HOME")?.join(".claude.json");
-    let mut state = read_json(&login)?;
+    let home = env_path("HOME")?;
+    let is_worker = args.iter().any(|arg| arg == "--output-format");
+    let reader = if is_worker {
+        Reader::Worker
+    } else {
+        Reader::User
+    };
+    let mut state = claude_login::read(&home, reader)?;
     if args.first().is_some_and(|arg| arg == "--version") {
         println!("2.1.400 (Claude Code)");
         return exit_code(&state["version"]);
     }
     let mut stdin = String::new();
     std::io::stdin().read_to_string(&mut stdin)?;
-    if !args.iter().any(|arg| arg == "--output-format") {
-        return renew(args, &stdin, &login, &mut state);
+    if !is_worker {
+        return renew(args, &stdin, &home, &mut state);
     }
     record(args, &stdin)?;
     let name = attempt()?;
@@ -254,26 +338,36 @@ fn verdict(step: &Value) -> Value {
 }
 
 /// The one `claude` that runs outside the cage. Only it can save a new login.
-fn renew(args: &[String], stdin: &str, login: &Path, state: &mut Value) -> Result<u8> {
-    let log = env_path("HOME")?.join("renewals.jsonl");
+fn renew(args: &[String], stdin: &str, home: &Path, state: &mut Value) -> Result<u8> {
+    let log = home.join("renewals.jsonl");
     let mut log = fs::OpenOptions::new().append(true).create(true).open(log)?;
     writeln!(log, "{}", call(args, stdin)?)?;
     if state["renewal"] == "waits" {
-        hold(&env_path("HOME")?, None)?;
+        hold(home, None)?;
     }
     if state["renewal"] == "fails" {
         println!("Not logged in. Please run /login");
         return Ok(1);
     }
     state["login"] = json!("ok");
-    fs::write(login, serde_json::to_vec(state)?)?;
+    claude_login::write(home, state)?;
     println!("ok");
     Ok(0)
 }
 
 pub fn agy(args: &[String]) -> Result<u8> {
-    let login = env_path("HOME")?.join(AGY_LOGIN);
-    let state = read_json(&login)?;
+    let home = env_path("HOME")?;
+    let login = agy_login(&home);
+    let bytes = match fs::read(&login) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            eprintln!("Not logged in. Please log in to agy.");
+            return Ok(1);
+        }
+        Err(error) => return Err(error.into()),
+    };
+    let state: Value = serde_json::from_slice(&bytes)
+        .with_context(|| format!("cannot read {}", login.display()))?;
     match args.first().map(String::as_str) {
         Some("--version") => {
             println!("agy 1.7.0");

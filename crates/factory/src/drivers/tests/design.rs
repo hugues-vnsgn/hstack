@@ -39,7 +39,24 @@ fn start(rig: &Rig, task: &Task, answer: &Value) -> (Vec<String>, [String; 4]) {
         let name = format!("run.{name}");
         rig.seen(&name)
     });
-    (args, [rig.read("attempt/worker.sb"), input, env, looked])
+    let env = env
+        .split('\0')
+        .filter(|name| {
+            !(crate::os::testing::on_linux()
+                && [
+                    "HTTP_PROXY=",
+                    "HTTPS_PROXY=",
+                    "http_proxy=",
+                    "https_proxy=",
+                    "NO_PROXY=",
+                    "no_proxy=",
+                ]
+                .iter()
+                .any(|prefix| name.starts_with(prefix)))
+        })
+        .collect::<Vec<_>>()
+        .join("\0");
+    (args, [rig.read_rules("worker"), input, env, looked])
 }
 
 #[test]
@@ -60,7 +77,18 @@ fn a_design_starts_as_a_review_does_but_with_the_limits_of_a_builder() {
     let claude = DriverName::Claude;
     let (review, reviewer) = start(&rig, &task("verifier", claude), &pass());
     let (mut design, designer) = start(&rig, &task("designer", claude), &a_design());
-    assert_eq!(designer, reviewer);
+    for (at, name) in ["rules", "input", "env", "looked"].iter().enumerate() {
+        if designer[at] != reviewer[at] {
+            let left: Vec<&str> = designer[at].lines().collect();
+            let right: Vec<&str> = reviewer[at].lines().collect();
+            let differing: Vec<_> = left
+                .iter()
+                .zip(&right)
+                .filter(|(left, right)| left != right)
+                .collect();
+            panic!("{name} differs: {differing:?}");
+        }
+    }
     assert_eq!(designer[3], "open closed ");
     let form = at(&design, "--json-schema") + 1;
     let schema: Value = serde_json::from_str(&design[form]).unwrap();
@@ -78,10 +106,59 @@ fn a_design_starts_as_a_review_does_but_with_the_limits_of_a_builder() {
     let (review, reviewer) = start(&rig, &task("verifier", agy), &pass());
     let (design, designer) = start(&rig, &task("designer", agy), &a_design());
     let named = |text: &String| text.replace("design.schema.json", "verdict.schema.json");
+    let sorted = |text: &str| {
+        if crate::os::testing::on_linux() {
+            let mut lines: Vec<&str> = text.lines().collect();
+            lines.sort_unstable();
+            lines.join("\n")
+        } else {
+            text.to_owned()
+        }
+    };
     assert_eq!(design.iter().map(named).collect::<Vec<_>>(), review);
-    assert_eq!(designer.each_ref().map(named), reviewer);
+    for (at, name) in ["rules", "input", "env", "looked"].iter().enumerate() {
+        let left = named(&designer[at]);
+        let left = if at == 0 { sorted(&left) } else { left };
+        let right = if at == 0 {
+            sorted(&reviewer[at])
+        } else {
+            reviewer[at].clone()
+        };
+        if left != right {
+            let left: Vec<&str> = left.lines().collect();
+            let right: Vec<&str> = right.lines().collect();
+            let differing: Vec<_> = left
+                .iter()
+                .zip(&right)
+                .filter(|(left, right)| left != right)
+                .collect();
+            panic!("agy {name} differs: {differing:?}");
+        }
+    }
     let schema: Value = serde_json::from_str(&rig.read("attempt/design.schema.json")).unwrap();
     assert_eq!(schema["required"], keys);
+}
+
+#[test]
+fn agy_can_read_its_brief_and_the_form_of_its_answer() {
+    if !has_cage() {
+        return;
+    }
+    let rig = Rig::new();
+    for (role, answer, form) in [
+        ("verifier", pass(), "verdict.schema.json"),
+        ("designer", a_design(), "design.schema.json"),
+    ] {
+        let files = ["brief.md", form].map(|name| rig.at("attempt").join(name));
+        let files = files.map(|file| file.into_os_string().into_string().unwrap());
+        rig.reset();
+        rig.stage("run.stdout", &agy_result(&answer));
+        rig.stage("run.reads", &files.join("\n"));
+        let result = rig.task(role, DriverName::Agy, Vendor::Google).finish();
+        assert_eq!(rig.seen("run.looked"), "open open ", "{result}");
+        let args = rig.seen("run.args");
+        assert!(args.contains(&format!("\0--json-schema\0{}\0", files[1])));
+    }
 }
 
 #[test]

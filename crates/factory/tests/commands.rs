@@ -183,7 +183,7 @@ fn a_temporary_folder_that_is_gone_stops_nothing() {
         assert_eq!(String::from_utf8(done.stderr).unwrap(), "", "{named:?}");
         let said = String::from_utf8(done.stdout).unwrap();
         assert!(said.contains("PASS  sqlite_ledger"), "{said}");
-        let is_caged = said.contains("PASS  sandbox_exec");
+        let is_caged = said.contains("PASS  sandbox");
         assert_eq!(is_caged, hstack_factory::os::cage::IS_SUPPORTED, "{said}");
         // A home that is not there has no config, so nothing names the tools of this test.
         if home != &gone {

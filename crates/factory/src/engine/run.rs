@@ -32,6 +32,7 @@ use crate::engine::{EngineError, Workers, refused};
 use crate::forge::{parse_github_repo, read_token};
 use crate::gates::LockedTests;
 use crate::git::{DepsCache, ForgeRemote, Git, Mirror, WorkerClone};
+use crate::os::cage::CLAUDE_LOGIN;
 use crate::os::fs::{FsError, resolve};
 use crate::os::stop::{self, Stopped};
 use crate::os::user;
@@ -248,6 +249,7 @@ fn worker_tools(repo: &RepoConfig) -> Result<WorkerTools, EngineError> {
     Ok(WorkerTools {
         toolchain: repo.toolchain_path.clone(),
         user_home: user::home()?,
+        claude_login: CLAUDE_LOGIN,
     })
 }
 

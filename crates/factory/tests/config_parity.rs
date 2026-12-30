@@ -328,6 +328,15 @@ fn repo_config() {
     let overrides = vec![
         ("edge-accepted-3", json!({ "ok": accepted })),
         ("rejects-unknown-keys-3", accepts_skills),
+        // The thirty-seventh difference.
+        (
+            "edge-folders-5",
+            json!({ "error": "$ROOT/widgets.toml: toolchain_path must not hold or lie in /Users/robin/.hstack, got '/'" }),
+        ),
+        (
+            "edge-folders-11",
+            json!({ "error": "$ROOT/widgets.toml: toolchain_path must not hold or lie in /Users/robin/.hstack, got '/Users/robin'" }),
+        ),
         (
             "edge-budget-max-worker-timeout-s-6",
             json!({ "error": "$ROOT/widgets.toml: invalid TOML: u64 value was too large (at line 19, column 24)" }),

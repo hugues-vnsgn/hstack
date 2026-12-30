@@ -40,7 +40,8 @@ pub struct CommandResult {
 pub struct DiffViolation {
     /// Empty if the rule is about the whole change.
     pub path: String,
-    /// The status letter that Git gives the file, with its number, such as `M` or `R100`.
+    /// The status letter that Git gives the file, with its number, such as `M` or `R100`. Empty if
+    /// Git was not asked.
     pub status: String,
     pub rule: String,
     pub detail: String,

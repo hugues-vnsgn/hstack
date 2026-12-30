@@ -94,6 +94,23 @@ fn a_login_that_ends_twice_in_a_run_is_renewed_twice() {
     assert_eq!(verifier.asked.borrow().len(), 2);
 }
 
+/// The builder in between worked with the new login. It only lacked a tool.
+#[test]
+fn a_builder_that_lacked_a_tool_after_a_renewal_allows_the_next_renewal() {
+    let Some(rig) = rig_with_renewal(true) else {
+        return;
+    };
+    let refused = || edit(&[]).ends(BuilderEnd::LoginRefused);
+    let builder = Builder::new()
+        .edits(refused())
+        .edits(edit(&[]).denied(&["Bash"]))
+        .edits(refused())
+        .edits(edit(&[GOOD]));
+    let run = rig.run(&builder, &claude().says(Review::pass()));
+    assert_eq!(run.state, RunState::Verified);
+    assert_eq!(rig.details(&run, GateName::Login).len(), 2);
+}
+
 #[test]
 fn a_renewal_that_fails_ends_the_reason_of_the_worker() {
     let Some(rig) = rig_with_renewal(false) else {

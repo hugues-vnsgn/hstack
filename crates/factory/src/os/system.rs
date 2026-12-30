@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::os::Unsupported;
-use crate::os::cage::{Cage, CageError, Probe};
+use crate::os::cage::{Cage, CageError, LoginStore, Probe};
 use crate::os::fs::FsError;
 use crate::os::process::{Command, SystemTools};
 use crate::os::stop::StopSignal;
@@ -23,6 +23,8 @@ pub(super) trait System {
     const PATH_SEPARATOR: char;
     /// Where every user may make temporary files, the best one first.
     const SHARED_TEMPORARY: &'static [&'static str];
+    /// How far apart two changes of a file must be to get different [`System::change_marks`].
+    const CHANGE_STEP: Duration = Duration::ZERO;
 
     /// The system's own folders with programs.
     fn tool_folders(tools: SystemTools) -> &'static [&'static str];
@@ -90,6 +92,11 @@ pub(super) trait System {
         Err(not_yet("naming a finished file"))
     }
 
+    /// Makes a link with a name that is free.
+    fn make_link(_target: &Path, _link: &Path) -> io::Result<()> {
+        Err(not_yet("making a link"))
+    }
+
     /// Makes sure that the names in a folder survive a power cut.
     fn sync_folder(_path: &Path) -> io::Result<()> {
         Err(not_yet("saving a folder"))
@@ -150,12 +157,19 @@ pub(super) trait Cages {
     /// Characters of a path that could change the meaning of the rules.
     const UNSAFE_IN_PATHS: &'static [char] = &['\0'];
     const IS_SUPPORTED: bool = false;
+    /// See [`crate::os::cage::CLAUDE_LOGIN`].
+    const CLAUDE_LOGIN: LoginStore = LoginStore::File;
+    /// See [`crate::os::cage::HIDDEN_SESSION`].
+    const HIDDEN_SESSION: Option<&'static str> = None;
 
     /// Turns the rules into what this system enforces, and writes its form of them to
     /// `rules_file` plus its own extension.
     fn ready(_cage: &Cage, _rules_file: &Path) -> Result<Box<dyn Confinement>, CageError> {
         Err(CageError::Unsupported(NO_CAGE))
     }
+
+    /// See [`crate::os::cage::clear_leftover`].
+    fn clear_leftover(_folder: &Path) {}
 
     /// See [`crate::os::cage::check`].
     fn check() -> DoctorCheck {
@@ -165,6 +179,9 @@ pub(super) trait Cages {
             detail: NO_CAGE.to_string(),
         }
     }
+
+    /// See [`crate::os::cage::run_if_inside`].
+    fn run_if_inside() {}
 
     /// See [`crate::os::cage::prove`].
     fn prove(_allow: &[SandboxAllow], _toolchain: &Path) -> Result<Vec<Probe>, CageError> {
@@ -190,6 +207,11 @@ pub(super) trait Confinement {
 pub(super) trait Child {
     fn pid(&self) -> u32;
 
+    /// The name of the program with this number, if that is a part of the cage and stays one.
+    fn leader(&self) -> Option<&'static str> {
+        None
+    }
+
     /// The way to the program's input. `None` if the command gave none, and after the first call.
     fn take_stdin(&mut self) -> Option<Box<dyn Write + Send>>;
 
@@ -200,6 +222,12 @@ pub(super) trait Child {
     /// Waits at most `limit` for the program to end, and gives its exit code. A signal that ended
     /// it counts as its number below zero.
     fn wait(&mut self, limit: Duration) -> io::Result<Option<i32>>;
+
+    /// Why the cage did not start the program, if it did not. Only asked after
+    /// [`Child::stop_all`].
+    fn why_not_started(&mut self) -> Option<FsError> {
+        None
+    }
 
     /// Ends the program and everything that it started, and waits until none of it is left. Does
     /// nothing if nothing runs. Dropping the value does the same.

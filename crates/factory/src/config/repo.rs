@@ -10,7 +10,7 @@ use crate::os::fs::{is_same_file, resolve};
 use crate::pystr::{is_printable, is_space, repr};
 use crate::types::{
     AttemptRole, BudgetsConfig, DriverName, DriversConfig, EffortLevel, EnvTemplates, HstackHome,
-    Language, RepoConfig, SandboxAllow, SetupConfig, Slug, TIER1_ENV_KEYS, TrustedAuthors,
+    Language, RepoConfig, SandboxAllow, SetupConfig, Slug, TIER1_ENV_KEYS, ToolDir, TrustedAuthors,
     TypesError, VerificationConfig, WorkerConfig,
 };
 
@@ -25,7 +25,7 @@ pub const TOP_KEYS: &[&str] = &[
     "setup",
     "verification",
 ];
-pub const OPTIONAL_TOP_KEYS: &[&str] = &["intake", "skills"];
+pub const OPTIONAL_TOP_KEYS: &[&str] = &["tool_dirs", "intake", "skills"];
 pub const INTAKE_KEYS: &[&str] = &["trusted_authors"];
 pub const DRIVERS_KEYS: &[&str] = &[
     "builder_driver",
@@ -37,7 +37,20 @@ pub const DRIVERS_KEYS: &[&str] = &[
 ];
 pub const DRIVERS_OPTIONAL_KEYS: &[&str] = &["allow_same_vendor_verifier", "read_only_dirs"];
 const PRIVATE_IN_HOME: &[&str] = &[
-    ".hstack*", ".claude*", ".ssh", ".gnupg", ".aws", ".config", "Library",
+    ".hstack*",
+    ".claude*",
+    ".ssh",
+    ".gnupg",
+    ".aws",
+    ".config",
+    "Library",
+    ".gemini",
+    ".docker",
+    ".kube",
+    ".password-store",
+    ".local/share/keyrings",
+    ".cargo/credentials.toml",
+    ".cargo/credentials",
 ];
 pub const BUDGETS_KEYS: &[&str] = &[
     "max_fix_rounds",
@@ -114,6 +127,11 @@ fn validate_repo_config(data: &toml::Table, hstack_home: &Path) -> Result<RepoCo
     let default_base_branch =
         as_token(required(data, "default_base_branch"), "default_base_branch")?;
     let toolchain_path = absolute_path(required(data, "toolchain_path"), "toolchain_path")?;
+    let home = crate::os::user::home().map_err(|err| err.to_string())?;
+    let mut places = vec![hstack_home.to_owned()];
+    places.extend(private_places(&home));
+    refuse_private(&resolve(&toolchain_path), "toolchain_path", &places)?;
+    let tool_dirs = parse_tool_dirs(data, &repo_path, hstack_home)?;
     let drivers = parse_drivers(data, &repo_path, hstack_home)?;
     let budgets = parse_budgets(data)?;
     let setup = parse_setup(data)?;
@@ -126,6 +144,7 @@ fn validate_repo_config(data: &toml::Table, hstack_home: &Path) -> Result<RepoCo
         default_base_branch,
         forge_account,
         toolchain_path,
+        tool_dirs,
         drivers,
         budgets,
         setup,
@@ -191,7 +210,7 @@ fn parse_drivers(
     let mut read_only_dirs: Vec<PathBuf> = Vec::new();
     if let Some(value) = table.get("read_only_dirs") {
         let paths = as_list(value, "read_only_dirs", |item, at| {
-            read_only_dir(item, at, repo_path, hstack_home)
+            checked_dir(item, at, repo_path, hstack_home)
         })?;
         for path in paths {
             if !read_only_dirs.contains(&path) {
@@ -223,17 +242,61 @@ fn parse_drivers(
     .map_err(wrap)
 }
 
-fn read_only_dir(
+fn parse_tool_dirs(
+    data: &toml::Table,
+    repo_path: &Path,
+    hstack_home: &Path,
+) -> Result<Vec<ToolDir>, String> {
+    let Some(value) = data.get("tool_dirs") else {
+        return Ok(Vec::new());
+    };
+    let home = crate::os::user::home().map_err(|err| err.to_string())?;
+    let named = as_list(value, "tool_dirs", |item, at| {
+        Ok(ToolDir {
+            folder: checked_dir(item, at, repo_path, hstack_home)?,
+            name_in_home: name_in_home(&absolute_path(item, at)?, &home),
+        })
+    })?;
+    let mut tool_dirs: Vec<ToolDir> = Vec::with_capacity(named.len());
+    for (index, dir) in named.into_iter().enumerate() {
+        let path = &dir.folder;
+        for earlier in tool_dirs.iter().map(|dir| &dir.folder) {
+            let shown = repr(&path.to_string_lossy());
+            if is_same_file(earlier, path) || earlier == path {
+                return Err(format!(
+                    "tool_dirs[{index}] must not repeat another folder of the list, got {shown}"
+                ));
+            }
+            if holds(earlier, path) || holds(path, earlier) {
+                return Err(format!(
+                    "tool_dirs[{index}] must not lie inside or hold another folder of the list, got {shown}"
+                ));
+            }
+        }
+        tool_dirs.push(dir);
+    }
+    Ok(tool_dirs)
+}
+
+/// The part of a path below the home folder, whether the path has the folder's own name or its real
+/// one.
+pub(super) fn name_in_home(path: &Path, home: &Path) -> Option<PathBuf> {
+    let below = path.strip_prefix(home);
+    let below = below.or_else(|_| path.strip_prefix(resolve(home))).ok()?;
+    Some(below.to_owned())
+}
+
+fn checked_dir(
     value: &toml::Value,
     where_: &str,
     repo_path: &Path,
     hstack_home: &Path,
 ) -> Result<PathBuf, String> {
     let home = crate::os::user::home().map_err(|err| err.to_string())?;
-    read_only_dir_with_home(value, where_, repo_path, hstack_home, &home)
+    checked_folder_with_home(value, where_, repo_path, hstack_home, &home)
 }
 
-pub(super) fn read_only_dir_with_home(
+pub(super) fn checked_folder_with_home(
     value: &toml::Value,
     where_: &str,
     repo_path: &Path,
@@ -256,24 +319,32 @@ pub(super) fn read_only_dir_with_home(
             repr(&path.to_string_lossy())
         ));
     }
-    let mut places: Vec<PathBuf> = vec![hstack_home.to_path_buf(), repo_path.to_path_buf()];
+    let mut places = vec![hstack_home.to_owned(), repo_path.to_owned()];
     places.extend(private_places(home));
-    for place in places {
-        if holds(&path, &resolve(&place)) || holds(&place, &path) {
-            return Err(format!(
-                "{where_} must not hold or lie in {}, got {}",
-                place.display(),
-                repr(&path.to_string_lossy())
-            ));
-        }
-    }
+    refuse_private(&path, where_, &places)?;
     Ok(path)
 }
 
-fn holds(outer: &Path, inner: &Path) -> bool {
-    if !outer.exists() {
-        return false;
+/// Commands and workers can read all of a folder that the config names. `path` is resolved.
+fn refuse_private(path: &Path, where_: &str, places: &[PathBuf]) -> Result<(), String> {
+    let near = |place: &&PathBuf| holds(path, &resolve(place)) || holds(place, path);
+    match places.iter().find(near) {
+        Some(place) => Err(format!(
+            "{where_} must not hold or lie in {}, got {}",
+            place.display(),
+            repr(&path.to_string_lossy())
+        )),
+        None => Ok(()),
     }
+}
+
+fn holds(outer: &Path, inner: &Path) -> bool {
+    // By name for what does not exist yet, without case, because some disks have none.
+    let name = |path| PathBuf::from(resolve(path).to_string_lossy().to_lowercase());
+    if name(inner).starts_with(name(outer)) {
+        return true;
+    }
+    // A private place may not exist yet, but an existing parent of `inner` can still be it.
     let mut current = Some(inner);
     while let Some(path) = current {
         if path.exists() && is_same_file(path, outer) {
@@ -299,11 +370,9 @@ fn private_places(home: &Path) -> Vec<PathBuf> {
                     places.push(home.join(name));
                 }
             }
+            places.push(home.join(prefix));
         } else {
-            let candidate = home.join(pattern);
-            if std::fs::symlink_metadata(&candidate).is_ok() {
-                places.push(candidate);
-            }
+            places.push(home.join(pattern));
         }
     }
     places

@@ -7,7 +7,7 @@
 //! without secrets: `brief.md`, `raw.json`, `stderr.txt`, the rules of the cage and `result.json`.
 //! While the tool runs, `<driver>.child` there names it. `agy` also leaves what it said about its
 //! quota in `quota.json`. It gets a `home` there with a copy of its login, which the driver deletes
-//! at the end.
+//! at the end. So does `claude` where it keeps its login in a file.
 
 pub mod answer;
 
@@ -16,6 +16,7 @@ mod agy;
 mod attempt;
 mod claude;
 mod design;
+mod home;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -30,7 +31,7 @@ pub use agy::{AgyDriver, AgyQuota, agy_model_id, check_agy_quota, read_quota};
 pub use claude::{ClaudeDriver, renew_claude_login};
 pub use design::read_design;
 
-use crate::os::cage::CageError;
+use crate::os::cage::{self, CageError, LoginStore};
 use crate::os::fs::{FsError, resolve};
 use crate::os::process::{
     Env, Leftover, NameCheck, PathEntryError, ProcessError, SystemTools, search_path, stop_leftover,
@@ -161,6 +162,8 @@ pub struct WorkerTools {
     pub toolchain: PathBuf,
     /// The home folder of the user whose login the tool uses. `.local/bin` in it is on the `PATH`.
     pub user_home: PathBuf,
+    /// Where `claude` keeps the login of that user, see [`crate::os::cage::CLAUDE_LOGIN`].
+    pub claude_login: LoginStore,
 }
 
 /// The builder that a repo config names.
@@ -236,11 +239,12 @@ pub fn worker_env(tmp: &Path, first: &[&Path], user_home: &Path) -> Result<Env, 
 }
 
 /// Stops the worker that a killed hStack left running in this attempt, and deletes the copy of its
-/// login.
+/// login and what its cage left.
 pub fn stop_leftover_worker(artifact_dir: &Path, driver: DriverName) -> Leftover {
     let record = artifact_dir.join(attempt::child_record(driver));
     let leftover = stop_leftover(&record, NameCheck::MustMatch);
-    agy::remove_home(&artifact_dir.join(agy::HOME));
+    home::remove_home(&artifact_dir.join(home::HOME));
+    cage::clear_leftover(artifact_dir);
     leftover
 }
 

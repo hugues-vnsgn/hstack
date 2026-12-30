@@ -26,6 +26,10 @@ pub const ALL: &[Scenario] = &[
         play: login_renewed,
     },
     Scenario {
+        name: "login_renewed_for_all_workers",
+        play: login_renewed_for_all,
+    },
+    Scenario {
         name: "login_lost",
         play: login_lost,
     },
@@ -182,6 +186,15 @@ fn login_renewed(world: &mut World) -> Result<()> {
         "builder-1": {"edits": {"src/half.txt": "half\n"}, "login": "ended"},
         "verifier-1": {"login": "ended"},
     }}))?;
+    world.run_to("VERIFIED")?;
+    keep_renewals(world)
+}
+
+/// Every worker is refused until the user's login is new. So the ones after the renewal must have got
+/// the new one.
+fn login_renewed_for_all(world: &mut World) -> Result<()> {
+    world.use_claude_only();
+    world.set_claude(&json!({"login": "ended"}))?;
     world.run_to("VERIFIED")?;
     keep_renewals(world)
 }

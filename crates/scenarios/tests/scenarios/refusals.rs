@@ -2,6 +2,7 @@
 
 use std::ffi::OsStr;
 use std::fs;
+use std::path::Path;
 
 use anyhow::{Result, ensure};
 use factory_scenarios::{Scenario, Spec, World};
@@ -68,6 +69,14 @@ pub const ALL: &[Scenario] = &[
         name: "new_keys_accepted",
         play: new_keys_accepted,
     },
+    Scenario {
+        name: "tool_dirs_refusals",
+        play: tool_dirs_refusals,
+    },
+    Scenario {
+        name: "tool_dirs_accepted",
+        play: tool_dirs_accepted,
+    },
 ];
 
 /// Reads the repo config first, and then finds no hidden set.
@@ -127,6 +136,8 @@ fn drivers_and_budgets(world: &mut World) -> Result<()> {
     let home = world.home();
     let hidden = world.user_home().join(".SSH");
     fs::create_dir_all(world.user_home().join(".ssh"))?;
+    #[cfg(target_os = "linux")]
+    std::os::unix::fs::symlink(world.user_home().join(".ssh"), &hidden)?;
     let odd = world.root().join("odd\"name");
     fs::create_dir_all(&odd)?;
     let dirs = |path: &dyn AsRef<OsStr>| json!([path.as_ref().to_string_lossy()]);
@@ -541,6 +552,126 @@ fn refused_repeated_skill(world: &mut World) -> Result<()> {
     world.config["skills"] = json!(["rust", "rust"]);
     world.write_config()?;
     world.refused("a language skill that is listed twice", &READ_CONFIG)
+}
+
+fn both_keys(cases: &mut Vec<(&'static str, &'static str, Value)>, path: &Path) {
+    let value = json!([path.to_string_lossy()]);
+    cases.push(("", "tool_dirs", value.clone()));
+    cases.push(("drivers", "read_only_dirs", value));
+}
+
+fn tool_dirs_refusals(world: &mut World) -> Result<()> {
+    world.full_text = true;
+    let user = world.user_home();
+    for folder in [
+        ".cargo/bin",
+        ".cargo/registry/src",
+        ".local/share/mise",
+        ".docker",
+        ".docker/sub",
+        ".kube",
+        ".password-store",
+        ".gemini/antigravity-cli",
+        ".rustup/toolchains",
+        ".nvm/versions",
+    ] {
+        fs::create_dir_all(user.join(folder))?;
+    }
+    // The credential and keyring paths do not exist yet, but their parents are refused.
+    let mut missing = Vec::new();
+    for folder in [".cargo", ".local", ".local/share"] {
+        both_keys(&mut missing, &user.join(folder));
+        missing.push(("", "toolchain_path", json!(user.join(folder))));
+    }
+    // Also a folder that is not there yet, and a way through one that is not there.
+    for folder in [".aws/bin", ".gnupg", "no-such-folder/../.docker"] {
+        missing.push(("", "toolchain_path", json!(user.join(folder))));
+    }
+    let hidden_tests = world.home().join("holdouts");
+    missing.push(("", "toolchain_path", json!(hidden_tests)));
+    missing.push(("", "toolchain_path", json!(world.home())));
+    missing.push(("", "toolchain_path", json!(user)));
+    refuse_values(world, &missing)?;
+    for folder in [
+        ".local/share/keyrings",
+        ".cargo/credentials.toml",
+        ".cargo/credentials",
+    ] {
+        fs::create_dir_all(user.join(folder))?;
+    }
+    let mut present = Vec::new();
+    for folder in [
+        ".gemini",
+        ".gemini/antigravity-cli",
+        ".docker",
+        ".docker/sub",
+        ".kube",
+        ".password-store",
+        ".local/share/keyrings",
+        ".cargo/credentials.toml",
+        ".cargo/credentials",
+    ] {
+        both_keys(&mut present, &user.join(folder));
+    }
+    present.push(("", "tool_dirs", json!(["relative"])));
+    present.push(("", "tool_dirs", json!(["/no/such/folder"])));
+    present.push(("", "tool_dirs", json!(["~"])));
+    present.push(("", "tool_dirs", json!(["~/no-such-folder"])));
+    present.push(("", "tool_dirs", json!([world.owner().to_string_lossy()])));
+    present.push((
+        "",
+        "tool_dirs",
+        json!([
+            user.join(".rustup").to_string_lossy(),
+            user.join(".rustup").to_string_lossy()
+        ]),
+    ));
+    present.push((
+        "",
+        "tool_dirs",
+        json!([
+            user.join(".rustup").to_string_lossy(),
+            user.join(".rustup/toolchains").to_string_lossy()
+        ]),
+    ));
+    present.push((
+        "",
+        "tool_dirs",
+        json!([
+            user.join(".rustup/toolchains").to_string_lossy(),
+            user.join(".rustup").to_string_lossy()
+        ]),
+    ));
+    refuse_values(world, &present)
+}
+
+fn tool_dirs_accepted(world: &mut World) -> Result<()> {
+    let user = world.user_home();
+    for folder in [
+        ".rustup",
+        ".cargo/bin",
+        ".cargo/registry/src",
+        ".local/share/mise",
+        ".nvm/versions",
+    ] {
+        fs::create_dir_all(user.join(folder))?;
+    }
+    world.config["tool_dirs"] = json!([
+        "~/.rustup",
+        "~/.cargo/bin",
+        "~/.cargo/registry/src",
+        "~/.local/share/mise",
+        "~/.nvm/versions",
+    ]);
+    world.write_config()?;
+    world.add_hidden_set("greets", "hello world\n", &[])?;
+    let edits = json!({"src/app.txt": "hello world\n"});
+    world.claude(json!({"builder-1": {"edits": edits}}))?;
+    let spec = world.write_spec(&Spec::with("playbook: feature"))?;
+    world.expect(0, &["run", &spec])?;
+    let run = world.newest_run()?;
+    world.then(0, "publish", &run, "PR_OPENED")?;
+    Ok(())
 }
 
 /// All three new keys are present, and a run still goes to a pull request.

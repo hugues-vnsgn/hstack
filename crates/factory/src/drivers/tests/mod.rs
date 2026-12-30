@@ -4,6 +4,7 @@
 //! what it leaves on the disk and what becomes of the login.
 
 mod answers;
+mod claude_login;
 mod design;
 mod login;
 mod requests;
@@ -19,10 +20,11 @@ use std::{env, fs};
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use tempfile::{TempDir, tempdir};
+use tempfile::TempDir;
 
 use super::*;
-use crate::os::testing::{Recorded, has_cage, make_link, with_names};
+use crate::os::cage::CLAUDE_LOGIN;
+use crate::os::testing::{Recorded, has_cage, make_link, set_mode, soon, with_names};
 use crate::text::json;
 
 const LOGIN: &str = ".gemini/antigravity-cli/antigravity-oauth-token";
@@ -88,6 +90,7 @@ struct Task {
     cwd: PathBuf,
     toolchain: PathBuf,
     home: PathBuf,
+    claude_login: LoginStore,
     attempt: PathBuf,
 }
 
@@ -101,7 +104,7 @@ struct Rig {
 
 impl Rig {
     fn new() -> Self {
-        let folder = tempdir().unwrap();
+        let folder = crate::os::testing::test_tempdir("rig-");
         let root = resolve(folder.path());
         let rig = Self {
             _folder: Some(folder),
@@ -109,6 +112,7 @@ impl Rig {
             recorded: None,
         };
         fs::create_dir(rig.at("toolchain")).unwrap();
+        set_mode(&rig.at("toolchain"), 0o755);
         for name in ["claude", "agy"] {
             make_link(stand_in(), &rig.at("toolchain").join(name));
         }
@@ -147,14 +151,48 @@ impl Rig {
         self.write("home/.claude.json", "{}");
         self.write(&format!("home/{LOGIN}"), OLD_LOGIN);
         self.write("clone/a.txt", "a\n");
-        fs::create_dir_all(self.at("attempt/tmp/stage")).unwrap();
+        self.make_dirs(&self.at("attempt/tmp/stage"));
         self.stage("usage.stdout", &usage(0.5, 0.5));
+    }
+
+    fn make_dirs(&self, path: &Path) {
+        fs::create_dir_all(path).unwrap();
+        let mut current = Some(path);
+        while let Some(dir) = current {
+            if dir.starts_with(&self.root) && !dir.is_symlink() {
+                set_mode(dir, 0o755);
+            }
+            if dir == self.root {
+                break;
+            }
+            current = dir.parent();
+        }
     }
 
     fn write(&self, name: &str, text: &str) {
         let path = self.at(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, text).unwrap();
+        self.make_dirs(path.parent().unwrap());
+        fs::write(&path, text).unwrap();
+        set_mode(&path, 0o644);
+    }
+
+    fn read_rules(&self, stem: &str) -> String {
+        for extension in ["sb", "bwrap"] {
+            let name = format!("attempt/{stem}.{extension}");
+            if self.at(&name).is_file() {
+                return self.read(&name);
+            }
+        }
+        panic!("no rules file for {stem}");
+    }
+
+    fn child_pid(&self, driver: DriverName) -> u32 {
+        let name = format!("attempt/{}.child", driver.as_str());
+        let path = self.at(&name);
+        assert!(soon(|| path.is_file()), "no child record {name}");
+        let text = fs::read_to_string(&path).unwrap();
+        let record: Value = serde_json::from_str(&text).unwrap();
+        u32::try_from(record["pid"].as_u64().unwrap()).unwrap()
     }
 
     fn read(&self, name: &str) -> String {
@@ -180,6 +218,7 @@ impl Rig {
         WorkerTools {
             toolchain: self.at("toolchain"),
             user_home: self.at("home"),
+            claude_login: CLAUDE_LOGIN,
         }
     }
 
@@ -202,6 +241,7 @@ impl Rig {
             cwd: self.at("clone"),
             toolchain: self.at("toolchain"),
             home: self.at("home"),
+            claude_login: CLAUDE_LOGIN,
             attempt: self.at("attempt"),
         }
     }
@@ -229,6 +269,7 @@ impl Task {
         let tools = WorkerTools {
             toolchain: self.toolchain.clone(),
             user_home: self.home.clone(),
+            claude_login: self.claude_login,
         };
         let timeout = Duration::from_secs(self.timeout_s);
         let request = BuilderRequest {

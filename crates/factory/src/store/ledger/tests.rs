@@ -540,7 +540,7 @@ fn a_run_goes_from_its_first_step_to_the_build_once_and_never_back() {
 }
 
 #[test]
-fn a_first_step_that_failed_goes_back_to_its_builder_for_one_more_fix_round() {
+fn a_builder_that_failed_gets_one_more_fix_round() {
     let again = |fix_rounds_used| Transition {
         fix_rounds_used,
         ..Transition::to(RunState::Executing)
@@ -557,10 +557,18 @@ fn a_first_step_that_failed_goes_back_to_its_builder_for_one_more_fix_round() {
     }
     let first = |playbook| Some(Progress::First(playbook));
     let once_more = || again(Some(2));
+    // Nothing is committed of a builder that left a Git folder, so its run never leaves the state.
+    let everywhere = places.iter().cloned().map(Some).chain([None]);
+    let (executing, after_a_commit) = taken.split_at(places.len() + 1);
     assert_eq!(
-        taken,
+        executing,
+        everywhere
+            .map(|at| (RunState::Executing, at, once_more()))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        after_a_commit,
         [
-            (RunState::Executing, first(Playbook::Feature), once_more()),
             (RunState::DiffGate, first(Playbook::BugFix), once_more()),
             (
                 RunState::DiffGate,
@@ -581,7 +589,7 @@ fn a_first_step_that_failed_goes_back_to_its_builder_for_one_more_fix_round() {
         broken,
         [first(Playbook::BugFix), first(Playbook::Refactoring)]
     );
-    // From here each fix round starts, with a playbook and without one.
+    // From here a fix round starts after red checks, with a playbook and without one.
     for at in places.iter().map(Some).chain([None]) {
         let taken = steps_taken_at(RunState::Tier1Checking, at, &[once_more()]);
         let is_design = at == Some(&Progress::First(Playbook::Feature));
@@ -618,6 +626,7 @@ fn a_run_in_its_first_step_goes_forward_only_to_where_that_step_ends() {
     let test = [
         (Intake, BaselineChecking, any),
         (BaselineChecking, Executing, any),
+        (Executing, Executing, once_more),
         (Executing, DiffGate, any),
         (DiffGate, Executing, once_more),
         (DiffGate, Tier1Checking, any),

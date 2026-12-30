@@ -131,8 +131,7 @@ pub(super) struct Rig {
 impl Rig {
     /// `None` on a system without a cage, where no command of a repo can run.
     pub(super) fn new() -> Option<Self> {
-        if !crate::os::cage::IS_SUPPORTED {
-            eprintln!("NOT RUN: this system has no cage yet");
+        if !crate::os::testing::has_cage() {
             return None;
         }
         // Below the user's home folder, because hidden test sets work only there.

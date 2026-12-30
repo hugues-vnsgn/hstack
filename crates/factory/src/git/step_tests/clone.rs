@@ -345,12 +345,17 @@ fn edits_are_saved_as_a_whole_or_not_at_all() {
     let (mirror, base) = world.start(&path);
     let clone = clone_of(&mirror, &path);
     let scratch = world.scratch();
+    let save = || clone.save_edits(&base, "half", &scratch).unwrap_err();
     let refused = || {
-        let refused = clone.save_edits(&base, "half", &scratch).unwrap_err();
+        let refused = save();
         assert!(
             matches!(refused, GitError::Refused(_) | GitError::Failed { .. }),
             "{refused}"
         );
+    };
+    let planted = |path: &str| match save() {
+        GitError::Planted(planted) => assert_eq!(planted.path, path),
+        other => panic!("{other}"),
     };
     write(&path, "src/app.ts", "a good edit\n");
     write(&path, "closed.txt", "x\n");
@@ -359,12 +364,12 @@ fn edits_are_saved_as_a_whole_or_not_at_all() {
     fs::remove_file(path.join("closed.txt")).unwrap();
     write(&path, "closed/file.txt", "x\n");
     set_mode(&path.join("closed"), 0);
-    refused();
+    planted("closed");
     set_mode(&path.join("closed"), 0o700);
     fs::remove_dir_all(path.join("closed")).unwrap();
     git(&path, &["init", "-q", "nested"]);
     write(&path, "nested/file.txt", "x\n");
-    refused();
+    planted("nested/.git");
     fs::remove_dir_all(path.join("nested")).unwrap();
     // Git says such a thing on its error output only and ends with 0.
     for said in [

@@ -18,7 +18,8 @@ use std::time::Duration;
 use rustix::process::getuid;
 
 use crate::os::cage::{
-    Access, Cage, CageError, CheckCage, Login, Probe, ReadyCage, WorkerCage, check_path,
+    Access, Cage, CageError, CheckCage, Login, LoginStore, Probe, ReadyCage, WorkerCage,
+    check_path, refuse_home_inside,
 };
 use crate::os::fs::{FsError, resolve, temporary_folder, write_atomic};
 use crate::os::process::{
@@ -38,6 +39,7 @@ pub(super) struct Seatbelt;
 impl Cages for Seatbelt {
     const UNSAFE_IN_PATHS: &'static [char] = &['"', '\\', '\n', '\r', '\0'];
     const IS_SUPPORTED: bool = true;
+    const CLAUDE_LOGIN: LoginStore = LoginStore::Passwords;
 
     /// Writes the profile to `rules_file` with the extension `sb`. The same rules give the same
     /// text as in 0.3.1.
@@ -118,19 +120,6 @@ fn filters<'a>(kind: &str, paths: impl IntoIterator<Item = &'a Path>) -> Result<
 fn above(path: &Path) -> impl Iterator<Item = &Path> {
     let folders: Vec<&Path> = path.ancestors().skip(1).collect();
     folders.into_iter().rev()
-}
-
-fn refuse_home_inside<'a>(
-    home: &Path,
-    folders: impl IntoIterator<Item = &'a PathBuf>,
-) -> Result<(), CageError> {
-    match folders.into_iter().find(|folder| home.starts_with(folder)) {
-        Some(folder) => Err(CageError::ExposesHome {
-            folder: folder.clone(),
-            home: home.to_owned(),
-        }),
-        None => Ok(()),
-    }
 }
 
 const SYSTEM_READ: [&str; 7] = [
@@ -336,13 +325,20 @@ fn check_profile(
 ) -> Result<String, CageError> {
     let folders = [&cage.checkout, &cage.tmp].map(|path| resolve(path));
     let home = resolve(&cage.hidden_home);
-    for path in folders.iter().chain([&home]) {
+    // What lies outside the home folder needs no rule, because the command reads all of that.
+    let (read_dirs, outside): (Vec<PathBuf>, Vec<PathBuf>) = cage
+        .read_dirs
+        .iter()
+        .map(|path| resolve(path))
+        .partition(|path| path.starts_with(&home));
+    for path in folders.iter().chain(&read_dirs).chain([&home]) {
         check_path(path)?;
     }
-    refuse_home_inside(&home, &folders)?;
+    refuse_home_inside(&home, folders.iter().chain(&read_dirs).chain(&outside))?;
     let in_home = |path: &&Path| path.starts_with(&home);
     let mut above_folders: Vec<&Path> = Vec::new();
-    for folder in folders.iter().filter(|folder| folder.starts_with(&home)) {
+    let visible = folders.iter().chain(&read_dirs);
+    for folder in visible.filter(|folder| folder.starts_with(&home)) {
         for path in above(folder).filter(in_home) {
             if !above_folders.contains(&path) {
                 above_folders.push(path);
@@ -369,8 +365,11 @@ fn check_profile(
         let folder = filters("literal", iter::once(path))?;
         lines.push(format!("(allow file-read-metadata {folder})"));
     }
+    lines.push(format!("(allow file-read* {own})"));
+    if !read_dirs.is_empty() {
+        lines.push(format!("(allow file-read* {})", subpaths(&read_dirs)?));
+    }
     lines.extend([
-        format!("(allow file-read* {own})"),
         format!("(allow file-write* {own})"),
         WRITE_DEVICES.to_owned(),
         CONTROL_DEVICES.to_owned(),
@@ -475,6 +474,8 @@ fn check_cage(
         checkout: checkout.clone(),
         tmp,
         hidden_home: home,
+        read_dirs: Vec::new(),
+        home_links: Vec::new(),
         allow: Vec::new(),
     });
     let cage = cage

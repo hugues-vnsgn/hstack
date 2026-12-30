@@ -107,6 +107,8 @@ impl Prober {
             checkout: checkout.clone(),
             tmp,
             hidden_home: home.clone(),
+            read_dirs: Vec::new(),
+            home_links: Vec::new(),
             allow: allow.to_vec(),
         });
         let cage = cage.ready(&real_root.join("profile"))?;

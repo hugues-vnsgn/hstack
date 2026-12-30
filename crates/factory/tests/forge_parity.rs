@@ -419,6 +419,7 @@ fn make_repo(repo_id: &str, base_branch: &str, trusted: &[String], toolchain: &P
         default_base_branch: base_branch.to_owned(),
         forge_account: "octo".to_owned(),
         toolchain_path: toolchain.to_owned(),
+        tool_dirs: Vec::new(),
         drivers,
         budgets: BudgetsConfig::new(2, 30, 5.0, 600).expect("budgets"),
         setup: SetupConfig {

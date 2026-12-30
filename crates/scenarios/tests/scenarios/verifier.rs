@@ -2,7 +2,7 @@
 
 use std::net::TcpListener;
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use factory_scenarios::{Scenario, Spec, World};
 use serde_json::{Value, json};
 
@@ -301,6 +301,10 @@ fn cage_of_claude(world: &mut World) -> Result<()> {
     }
     world.claude(json!({"builder-1": {"probes": probes}, "verifier-1": {"probes": review}}))?;
     world.run_to("VERIFIED")?;
+    ensure!(
+        std::fs::read_to_string(world.root().join("outside.txt"))? == "outside\n",
+        "the probe changed the file outside"
+    );
     Ok(())
 }
 
@@ -313,5 +317,9 @@ fn cage_of_agy(world: &mut World) -> Result<()> {
         json!({"read": world.user_home().join(".gemini/antigravity-cli/antigravity-oauth-token")});
     world.agy(json!({"builder-1": {"probes": probes}}))?;
     world.run_to("VERIFIED")?;
+    ensure!(
+        std::fs::read_to_string(world.root().join("outside.txt"))? == "outside\n",
+        "the probe changed the file outside"
+    );
     Ok(())
 }

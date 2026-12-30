@@ -9,12 +9,68 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+/// Whether this computer is the one named. A test outside `os` asks here.
+pub(crate) fn on_linux() -> bool {
+    cfg!(target_os = "linux")
+}
+
+pub(crate) fn on_macos() -> bool {
+    cfg!(target_os = "macos")
+}
+
+/// A temporary folder for a test rig. On Linux it is below `/var/tmp`, so a cage that hides
+/// paths outside its own folders is not confused by the test's own `/tmp`.
+pub(crate) fn test_tempdir(prefix: &str) -> tempfile::TempDir {
+    let builder = || tempfile::Builder::new().prefix(prefix).to_owned();
+    if on_linux() {
+        builder()
+            .tempdir_in("/var/tmp")
+            .expect("a temporary folder")
+    } else {
+        builder().tempdir().expect("a temporary folder")
+    }
+}
+
+/// The process group on this computer that holds `marker` in its environment.
+pub(crate) fn host_group_of_env(marker: &str) -> Option<u32> {
+    #[cfg(target_os = "linux")]
+    {
+        let needle = marker.as_bytes();
+        for entry in fs::read_dir("/proc").ok()? {
+            let entry = entry.ok()?;
+            if entry.file_name().to_string_lossy().parse::<u32>().is_err() {
+                continue;
+            }
+            let Ok(environ) = fs::read(entry.path().join("environ")) else {
+                continue;
+            };
+            if !environ.split(|byte| *byte == 0).any(|word| word == needle) {
+                continue;
+            }
+            let Ok(stat) = fs::read_to_string(entry.path().join("stat")) else {
+                continue;
+            };
+            let rest = stat.rsplit_once(')')?.1;
+            let mut fields = rest.split_whitespace();
+            let (_state, _ppid, pgrp) = (fields.next()?, fields.next()?, fields.next()?);
+            return pgrp.parse().ok();
+        }
+        None
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = marker;
+        None
+    }
+}
+
 pub(crate) use rustix::process::Signal;
 use rustix::process::{Pid, getuid, kill_process, kill_process_group, test_kill_process_group};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::os::unix::group_id;
 
@@ -35,7 +91,13 @@ pub(crate) struct Recorded {
 impl Recorded {
     pub(crate) fn of(name: &str) -> Self {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recorded");
-        let file = folder.join(format!("{name}.jsonl"));
+        let usual = folder.join(format!("{name}.jsonl"));
+        let linux = folder.join(format!("{name}.linux.jsonl"));
+        let file = if cfg!(target_os = "linux") && linux.is_file() {
+            linux
+        } else {
+            usual
+        };
         let lines = fs::read_to_string(&file);
         let lines = lines.unwrap_or_else(|error| panic!("{}: {error}", file.display()));
         let read = |line| serde_json::from_str(line).expect("a line is JSON");
@@ -46,6 +108,11 @@ impl Recorded {
                 .is_some_and(|value| value == "1")
                 .then(RefCell::default),
         }
+    }
+
+    /// Drops the next answer, for a case of a test that runs only on another computer.
+    pub(crate) fn skip_next(&self) {
+        let _ = self.next();
     }
 
     /// The next answer, for a test that begins with something that 0.3.1 wrote.
@@ -66,8 +133,16 @@ impl Recorded {
         if let Some(new) = &self.new {
             self.left.borrow_mut().pop_front();
             new.borrow_mut().push(ours.clone());
-        } else if let Some(difference) = difference(ours, &self.next()) {
-            panic!("{about}: {difference}");
+        } else {
+            let expected = self.next();
+            let (ours, expected) = if on_linux() {
+                (with_linux_names(ours), with_linux_names(&expected))
+            } else {
+                (ours.clone(), expected)
+            };
+            if let Some(difference) = difference(&ours, &expected) {
+                panic!("{about}: {difference}");
+            }
         }
     }
 }
@@ -85,6 +160,51 @@ impl Drop for Recorded {
             let left = self.left.get_mut().len();
             assert_eq!(left, 0, "answers left in {}", self.file.display());
         }
+    }
+}
+
+/// A cage's rules file and the name of the program that leads its process group differ on Linux.
+/// Linux stands in `<cage>`; the Mac compares its own words byte for byte.
+fn with_linux_names(value: &Value) -> Value {
+    match value {
+        Value::Object(fields) => {
+            let mut out = serde_json::Map::new();
+            for (name, value) in fields {
+                if name == "attempt/worker.sb" || name == "attempt/worker.bwrap" {
+                    out.insert("attempt/worker.sb".into(), json!("<cage>"));
+                } else if name == "cli"
+                    && matches!(value.as_str(), Some("claude" | "agy" | "bwrap" | "<cage>"))
+                {
+                    out.insert(name.clone(), json!("<cage>"));
+                } else {
+                    out.insert(name.clone(), with_linux_names(value));
+                }
+            }
+            Value::Object(out)
+        }
+        Value::Array(items) => Value::Array(items.iter().map(with_linux_names).collect()),
+        Value::String(text) => {
+            let mut text = text.replace(
+                "the home directory $ROOT/attempt/home",
+                "the home directory $ROOT/home",
+            );
+            for driver in ["claude", "agy"] {
+                text = text.replace(
+                    &format!(
+                        "sandbox-exec: execvp() of '$ROOT/broken toolchain/{driver}' failed: Operation not permitted"
+                    ),
+                    "<cage-start-error>",
+                );
+                text = text.replace(
+                    &format!(
+                        "hstack: cannot start $ROOT/broken toolchain/{driver}: No such file or directory (os error 2)"
+                    ),
+                    "<cage-start-error>",
+                );
+            }
+            Value::String(text)
+        }
+        other => other.clone(),
     }
 }
 
@@ -246,9 +366,17 @@ pub(crate) fn send(signal: Signal, to: &Child) {
 /// Whether hStack can confine a program here. A test that needs it ends early if not, and says so.
 pub(crate) fn has_cage() -> bool {
     if !crate::os::cage::IS_SUPPORTED {
-        not_run("this system has no cage yet");
+        cage_not_run("this system has no cage yet");
     }
     crate::os::cage::IS_SUPPORTED
+}
+
+/// A check that needs a cage and cannot have one. The variable makes such a gap fail.
+pub(crate) fn cage_not_run(reason: &str) {
+    if std::env::var("HSTACK_CAGE_MUST_WORK").ok().as_deref() == Some("1") {
+        panic!("HSTACK_CAGE_MUST_WORK=1: NOT RUN: {reason}");
+    }
+    not_run(reason);
 }
 
 /// Says that a test did not run. `eprintln!` would not do, because `cargo test` hides its text when
@@ -265,9 +393,22 @@ pub(crate) fn make_link(target: &Path, link: &Path) {
 }
 
 /// Writes a script that the system can start, to stand in for a tool such as `gh`.
+///
+/// The file is written aside and moved into place, so a process starting the old one never sees
+/// it half written or held open for writing.
 pub(crate) fn write_program(path: &Path, script: &str) {
-    fs::write(path, script).expect("the folder takes a file");
-    set_mode(path, 0o755);
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let temp = path.with_file_name(format!(
+        ".{}.{}.{}.tmp",
+        path.file_name()
+            .and_then(OsStr::to_str)
+            .unwrap_or("program"),
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::write(&temp, script).expect("the folder takes a file");
+    set_mode(&temp, 0o755);
+    fs::rename(&temp, path).expect("the folder takes the program");
 }
 
 pub(crate) fn set_mode(path: &Path, mode: u32) {

@@ -347,6 +347,9 @@ impl FolderState {
                 entries.insert(below, marks);
             }
         }
+        // A change that comes too early could get the time of the last one, and would then look like
+        // no change.
+        thread::sleep(Current::CHANGE_STEP);
         Ok(Self { entries })
     }
 

@@ -15,6 +15,7 @@ mod hidden_sets;
 mod history;
 mod login;
 mod merging;
+mod planted;
 mod publishing;
 mod resume;
 mod review;
