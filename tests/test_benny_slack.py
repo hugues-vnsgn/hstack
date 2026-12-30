@@ -1255,12 +1255,16 @@ def test_two_posts_at_the_same_time_end_with_one_ticket_and_one_reply(desk: Desk
 
 def test_while_a_triage_runs_status_answers_and_post_does_not(desk: Desk) -> None:
     desk.judge()
-    (desk.root / "sleep").write_text("1")
+    hold = desk.root / "hold"
+    hold.touch()
     with ThreadPoolExecutor(1) as pool:
         judging = pool.submit(desk.on, "triage")
-        wait_until(lambda: [*desk.state.rglob("triage.child")], "the model runs")
-        listed, refused = desk.status(), desk.post()
-        assert not judging.done()
+        try:
+            wait_until(lambda: [*desk.state.rglob("triage.child")], "the model runs")
+            listed, refused = desk.status(), desk.post()
+            assert not judging.done()
+        finally:
+            hold.unlink()
     assert listed.startswith("judged")
     assert refused.code == 2 and "another benny.py works on the reports" in refused.err
     assert judging.result().code == 0

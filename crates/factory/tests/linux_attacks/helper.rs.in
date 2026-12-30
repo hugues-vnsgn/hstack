@@ -766,9 +766,20 @@ fn handle_proxy(mut client: TcpStream) -> io::Result<()> {
 }
 
 fn serve_tcp_dual(port: u16, token: &str) -> i32 {
-    let listener = match TcpListener::bind(("0.0.0.0", port)) {
-        Ok(l) => l,
-        Err(e) => broken(format!("bind 0.0.0.0:{port}: {e}")),
+    // A program of the test machine can hold the port for a moment.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let listener = loop {
+        match TcpListener::bind(("0.0.0.0", port)) {
+            Ok(l) => break l,
+            Err(e) if e.kind() == io::ErrorKind::AddrInUse && Instant::now() < deadline => {
+                thread::sleep(Duration::from_millis(100));
+            }
+            Err(e) => {
+                let holder = Command::new("ss").args(["-tanp", &format!("sport = :{port}")]).output();
+                let holder = holder.map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
+                broken(format!("bind 0.0.0.0:{port}: {e}; {}", holder.unwrap_or_default()));
+            }
+        }
     };
     let mut listeners = vec![listener];
     match TcpListener::bind(("::", port)) {
