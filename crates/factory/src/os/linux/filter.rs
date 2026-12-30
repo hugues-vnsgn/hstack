@@ -24,7 +24,7 @@ const X64: Processor = Processor {
     socket: 41,
     keys: [248, 249, 250],
 };
-#[cfg(any(test, target_arch = "aarch64"))]
+#[cfg(target_arch = "aarch64")]
 const ARM64: Processor = Processor {
     name: 0xC000_00B7,
     socket: 198,

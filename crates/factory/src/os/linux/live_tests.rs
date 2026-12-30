@@ -201,7 +201,8 @@ fn a_program_behind_two_links_starts() {
     for folder in ["bin", "lib/tool", "versions/2"] {
         fs::create_dir_all(place.at(folder)).unwrap();
     }
-    fs::copy("/usr/bin/cat", place.at("versions/2/tool")).unwrap();
+    // Not `cat`, which is one of many in a single program on Ubuntu 26.04 and needs its name.
+    fs::copy("/usr/bin/grep", place.at("versions/2/tool")).unwrap();
     make_link(&place.at("versions/2/tool"), &place.at("lib/tool/run"));
     make_link(Path::new("../lib/tool/run"), &place.at("bin/tool"));
     make_link(&place.at("bin"), &place.at("bin-link"));
@@ -215,7 +216,7 @@ fn a_program_behind_two_links_starts() {
         worker.programs = vec![place.at(program)];
         let worker = place.ready(Cage::Worker(worker));
         let work = place.at("work");
-        let command = Command::new(place.at(program), &place.env, LIMIT).args(["file"]);
+        let command = Command::new(place.at(program), &place.env, LIMIT).args(["text", "file"]);
         let done = run_caged(&command.cwd(&work), &worker, None).unwrap();
         let said = String::from_utf8_lossy(&done.stderr);
         assert_eq!(done.stdout, b"text\n", "{program}: {said}");
@@ -250,7 +251,10 @@ fn a_worker_reaches_port_443_through_the_door_and_no_other_port() {
     }
     assert_eq!(ask(&[&secure], Some(&worker)), "200 200 0 0");
     // `-p` asks for a way to port 80, as for port 443.
-    assert_eq!(ask(&["-p", &plain], Some(&worker)), "403 000 0 56");
+    let refused = ask(&["-p", &plain], Some(&worker));
+    // The exit code of `curl` for a refusing proxy, before and in Ubuntu 26.04.
+    let known = ["403 000 0 56", "403 000 0 7"];
+    assert!(known.contains(&refused.as_str()), "{refused}");
     // Without the door there is no way, not even to the name.
     assert_eq!(
         ask(&["--noproxy", "*", &secure], Some(&worker)),

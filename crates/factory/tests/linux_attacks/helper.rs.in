@@ -933,6 +933,15 @@ fn serve_vsock(token: &str) -> i32 {
     0
 }
 
+/// Makes the socket and no more, for a kernel in which nobody answers on it.
+fn vsock_socket() -> i32 {
+    // SAFETY: The call takes no pointer.
+    let fd = unsafe { socket(AF_VSOCK, SOCK_STREAM, 0) };
+    if fd < 0 { refused(format!("socket AF_VSOCK: {}", io::Error::last_os_error())); }
+    say("THROUGH: a vsock socket");
+    0
+}
+
 fn vsock_connect(port: u32) -> i32 {
     let mut last = String::new();
     for cid in [1u32, 2u32] {
@@ -1547,6 +1556,7 @@ fn run(args: &[String]) -> i32 {
         Some("serve-vsock") => serve_vsock(arg(1)),
         Some("abstract-connect") => abstract_connect(arg(1), args.get(2).map(String::as_str).unwrap_or("")),
         Some("vsock-connect") => vsock_connect(port32(1)),
+        Some("vsock-socket") => vsock_socket(),
         Some("unix-connect") => unix_connect(arg(1), args.get(2).map(String::as_str).unwrap_or("")),
         Some("listen-attack") => listen_attack(port16(1), arg(2), num(3)),
         Some("key-attack") => key_attack(arg(1), arg(2)),

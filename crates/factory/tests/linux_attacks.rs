@@ -2427,27 +2427,27 @@ mod linux_attacks {
                 .ok_or("vsock server printed no port")?;
             Ok((server, port))
         };
-        let (server, port) = match start(&helper_bin) {
-            Ok(pair) => pair,
-            Err(first) => {
-                let _ = sudo(&["modprobe", "vsock_loopback"]);
-                match start(&helper_bin) {
-                    Ok(pair) => pair,
-                    Err(second) => {
-                        not_tested(name, &format!("{first}; after modprobe: {second}"), false);
-                        return;
-                    }
-                }
-            }
-        };
-        let _server = server;
+        let _ = sudo(&["modprobe", "vsock_loopback"]);
+        let kinds = [Kind::Worker, Kind::Check];
         run_attack(
-            name,
+            "make a vsock socket",
             &site,
-            &[Kind::Worker, Kind::Check],
-            &|_a, _k| vec!["vsock-connect".into(), port.to_string()],
+            &kinds,
+            &|_a, _k| vec!["vsock-socket".into()],
             &Options::default(),
         );
+        let (_server, port) = match start(&helper_bin) {
+            Ok(pair) => pair,
+            Err(why) => return not_tested(name, &why, false),
+        };
+        let connect = ["vsock-connect".to_owned(), port.to_string()];
+        // Some kernels have no loopback for it. There, the socket above is the whole attack.
+        let answers = Command::new(&helper_bin).args(&connect).output();
+        if !answers.is_ok_and(|output| output.status.success()) {
+            return not_tested(name, "nobody answers on a vsock here", true);
+        }
+        let args = |_: &Attempt, _| connect.to_vec();
+        run_attack(name, &site, &kinds, &args, &Options::default());
     }
 
     #[test]
