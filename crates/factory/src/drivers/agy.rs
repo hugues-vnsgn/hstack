@@ -27,8 +27,12 @@ use crate::types::{
     VerifierEnd, VerifierResult,
 };
 
-/// Where `agy` keeps its login, in the home folder.
+/// Where `agy` keeps its login, in the home folder. If [`UNIFIED_MARKER`] is there, it looks only in
+/// [`UNIFIED_LOGIN`], and otherwise only in [`LOGIN`].
 const LOGIN: &str = ".gemini/antigravity-cli/antigravity-oauth-token";
+const UNIFIED_LOGIN: &str = ".gemini/antigravity-cli/antigravity-oauth-token-unified";
+/// An empty file.
+const UNIFIED_MARKER: &str = ".gemini/antigravity-cli/antigravity-oauth-token-unified-session";
 const LOGIN_LIMIT: usize = 65_536;
 
 /// `agy` gets the brief as an argument, which can hold only so many bytes.
@@ -353,6 +357,8 @@ fn own_command(what: &str, brief: &str) -> Option<String> {
 /// deletes the folder.
 struct LoginCopy {
     home: OwnHome,
+    /// Where the login is, in both home folders.
+    login: &'static Path,
     /// The login of the user, and what it held when it was copied.
     owner: PathBuf,
     copied: Vec<u8>,
@@ -360,8 +366,10 @@ struct LoginCopy {
 
 impl LoginCopy {
     fn make(attempt: &mut Attempt<'_>) -> Result<Self, DriverError> {
-        let login = Path::new(LOGIN);
-        let owner = Path::new(&attempt.env["HOME"]).join(login);
+        let user_home = Path::new(&attempt.env["HOME"]);
+        let has_marker = user_home.join(UNIFIED_MARKER).exists();
+        let login = Path::new(if has_marker { UNIFIED_LOGIN } else { LOGIN });
+        let owner = user_home.join(login);
         let copied = fs::read(&owner).map_err(|source| {
             let reason = FsError::new(&owner, source).reason();
             let owner = owner.display();
@@ -375,8 +383,13 @@ impl LoginCopy {
         }
         // Until the copy is there, nothing may be given back. A login in the home that a killed
         // hStack left is not one that this start has renewed.
+        let home = OwnHome::make(attempt, Some((login, &copied)))?;
+        if has_marker {
+            write_atomic(&home.folder.join(UNIFIED_MARKER), b"")?;
+        }
         Ok(Self {
-            home: OwnHome::make(attempt, Some((login, &copied)))?,
+            home,
+            login,
             owner,
             copied,
         })
@@ -387,7 +400,7 @@ impl LoginCopy {
     /// The worker could have put anything in its place. So only a plain file with a JSON object
     /// counts, and no link is followed.
     fn give_back(&self) {
-        let Some(renewed) = read_beneath(&self.home.folder, Path::new(LOGIN), LOGIN_LIMIT) else {
+        let Some(renewed) = read_beneath(&self.home.folder, self.login, LOGIN_LIMIT) else {
             return;
         };
         let is_login = matches!(json::parse(&renewed), Ok(Value::Object(_)));

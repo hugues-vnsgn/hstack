@@ -237,6 +237,155 @@ fn agy_does_not_start_without_a_login() {
     }
 }
 
+/// The login of an `agy` that has [`UNIFIED_MARKER`], an empty file beside it.
+const UNIFIED_LOGIN: &str = ".gemini/antigravity-cli/antigravity-oauth-token-unified";
+const UNIFIED_MARKER: &str = ".gemini/antigravity-cli/antigravity-oauth-token-unified-session";
+const OTHER_LOGIN: &str = r#"{"access_token": "of another file"}"#;
+
+/// The files of `agy` in the home folder of a user, and what each one holds.
+type AgyFiles<'a> = &'a [(&'a str, &'a str)];
+
+/// Starts afresh with a user who has only these files of `agy`.
+fn user_has(rig: &Rig, files: AgyFiles<'_>) {
+    rig.reset();
+    fs::remove_file(rig.at("home").join(LOGIN)).unwrap();
+    for (name, text) in files {
+        rig.write(&format!("home/{name}"), text);
+    }
+}
+
+fn assert_agy_files(rig: &Rig, home: &str, expected: AgyFiles<'_>, what: &str) {
+    let root = rig.at(home);
+    let below = all_below(&root.join(".gemini"));
+    let mut found: Vec<(String, String)> = below
+        .iter()
+        .filter(|(path, _)| !path.is_dir())
+        .map(|(path, _)| {
+            let name = path.strip_prefix(&root).unwrap().to_str().unwrap();
+            (name.to_owned(), fs::read_to_string(path).unwrap())
+        })
+        .collect();
+    found.sort();
+    let expected = expected.iter();
+    let mut expected: Vec<_> = expected
+        .map(|(name, text)| ((*name).to_owned(), (*text).to_owned()))
+        .collect();
+    expected.sort();
+    assert_eq!(found, expected, "{what}: {home}");
+}
+
+#[test]
+fn agy_gets_the_login_that_it_would_open_itself_and_a_renewed_one_goes_back_there() {
+    if !has_cage() {
+        return;
+    }
+    let rig = Rig::new();
+    let marker = (UNIFIED_MARKER, "");
+    let cases: [(&str, AgyFiles<'_>, AgyFiles<'_>, AgyFiles<'_>); 3] = [
+        (
+            "the new name",
+            &[(UNIFIED_LOGIN, OLD_LOGIN), marker],
+            &[(UNIFIED_LOGIN, OLD_LOGIN), marker],
+            &[(UNIFIED_LOGIN, NEW_LOGIN), marker],
+        ),
+        (
+            "both names and the marker",
+            &[(LOGIN, OTHER_LOGIN), (UNIFIED_LOGIN, OLD_LOGIN), marker],
+            &[(UNIFIED_LOGIN, OLD_LOGIN), marker],
+            &[(LOGIN, OTHER_LOGIN), (UNIFIED_LOGIN, NEW_LOGIN), marker],
+        ),
+        (
+            "both names without the marker",
+            &[(LOGIN, OLD_LOGIN), (UNIFIED_LOGIN, OTHER_LOGIN)],
+            &[(LOGIN, OLD_LOGIN)],
+            &[(LOGIN, NEW_LOGIN), (UNIFIED_LOGIN, OTHER_LOGIN)],
+        ),
+    ];
+    for (what, users, workers, after) in cases {
+        user_has(&rig, users);
+        review_while(&rig, || {
+            assert_agy_files(&rig, "attempt/home", workers, what);
+            let (login, _) = workers[0];
+            fs::write(rig.at("attempt/home").join(login), NEW_LOGIN).unwrap();
+        });
+        assert_agy_files(&rig, "home", after, what);
+        assert!(!rig.at("attempt/home").exists(), "{what}");
+    }
+}
+
+#[test]
+fn nothing_that_a_worker_does_to_the_marker_changes_where_a_login_goes() {
+    if !has_cage() {
+        return;
+    }
+    let rig = Rig::new();
+    let copy = |name: &str| rig.at("attempt/home").join(name);
+    let secret = rig.at("secret.json");
+    fs::write(&secret, OTHER_LOGIN).unwrap();
+    let put = |name: &str, text: &str| fs::write(copy(name), text).unwrap();
+    let deletes = || fs::remove_file(copy(UNIFIED_MARKER)).unwrap();
+    let links = || make_link(&secret, &copy(UNIFIED_MARKER));
+
+    let new_name: AgyFiles<'_> = &[(UNIFIED_LOGIN, OLD_LOGIN), (UNIFIED_MARKER, "")];
+    let old_name: AgyFiles<'_> = &[(LOGIN, OLD_LOGIN)];
+    let acts: [(&str, AgyFiles<'_>, &dyn Fn()); 5] = [
+        ("deleted", new_name, &|| {
+            deletes();
+            put(LOGIN, OTHER_LOGIN);
+        }),
+        ("filled", new_name, &|| put(UNIFIED_MARKER, OTHER_LOGIN)),
+        ("made a link", new_name, &|| {
+            deletes();
+            links();
+        }),
+        ("added", old_name, &|| {
+            put(UNIFIED_MARKER, "");
+            put(UNIFIED_LOGIN, OTHER_LOGIN);
+        }),
+        ("added as a link", old_name, &|| {
+            links();
+            put(UNIFIED_LOGIN, OTHER_LOGIN);
+        }),
+    ];
+    for (what, users, act) in acts {
+        user_has(&rig, users);
+        review_while(&rig, act);
+        assert_agy_files(&rig, "home", users, what);
+
+        let (login, _) = users[0];
+        user_has(&rig, users);
+        review_while(&rig, || {
+            act();
+            put(login, NEW_LOGIN);
+        });
+        let mut renewed = users.to_vec();
+        renewed[0] = (login, NEW_LOGIN);
+        assert_agy_files(&rig, "home", &renewed, what);
+        assert_eq!(fs::read_to_string(&secret).unwrap(), OTHER_LOGIN, "{what}");
+    }
+}
+
+#[test]
+fn a_marker_without_its_login_is_no_login() {
+    let rig = Rig::new();
+    let users: AgyFiles<'_> = &[(LOGIN, OLD_LOGIN), (UNIFIED_MARKER, "")];
+    user_has(&rig, users);
+    let error = rig
+        .builder(DriverName::Agy)
+        .run(&|_| ())
+        .unwrap_err()
+        .to_string();
+    let missing = rig.at("home").join(UNIFIED_LOGIN);
+    let missing = missing.display();
+    assert_eq!(
+        error,
+        format!("agy login token unreadable (No such file or directory) at {missing}")
+    );
+    assert!(!rig.has_started("usage") && !rig.has_started("run"));
+    assert!(!rig.at("attempt/home").exists());
+    assert_agy_files(&rig, "home", users, "refused");
+}
+
 #[test]
 fn the_copy_of_the_login_goes_away_however_the_attempt_ends() {
     if !has_cage() {
