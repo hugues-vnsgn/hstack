@@ -2,7 +2,7 @@
 
 The hStack AI Software Factory is a Rust program, `hstack`, that turns a Markdown work item spec into a verified, human-approved pull request and squash merge. Its source is in `crates/factory/`. The hStack skills ship from `plugin/` in the same repository and in the same release. [Get hStack](../README.md#get-hstack) installs both.
 
-Up to 0.3.1 the factory was a Python program. The Rust program has the same commands and flags, and reads the same home folder, repo configs and ledger. [Allowed differences](../tests/parity/differences.md) lists the 36 places where it does something else.
+Up to 0.3.1 the factory was a Python program. The Rust program has the same commands and flags, and reads the same home folder, repo configs and ledger. [Allowed differences](../tests/parity/differences.md) lists the 37 places where it does something else.
 
 **Which program was observed.** This guide marks what somebody saw happen with **Observed**. Unless such a note names 0.11.0 or newer, it is about the Python program, 0.3.1 or older. With the Rust program:
 
@@ -18,7 +18,7 @@ Up to 0.3.1 the factory was a Python program. The Rust program has the same comm
 ## Requirements
 
 - A Mac with Apple silicon for the ready program. It is built for macOS 11 or newer. Live runs were on macOS 27 only. The 104 whole-run tests of 0.11.0 also pass on macOS 15 and 26 at GitHub, with stand-ins for the workers. On an Intel Mac you can try to [build it from source](#build-from-source), which is unobserved.
-- `/usr/bin/sandbox-exec`, which macOS brings. Tier 1 and every worker CLI run in it. On Linux, `/usr/bin/bwrap` from the package `bubblewrap` does that work, see [the cage on Linux](#the-cage-on-linux). There is no ready program for Linux yet, and no worker has done real work there. There is no program for Windows.
+- `/usr/bin/sandbox-exec`, which macOS brings. Tier 1 and every worker CLI run in it. On Linux, `/usr/bin/bwrap` from the package `bubblewrap` does that work, see [the cage on Linux](#the-cage-on-linux). There is no ready program for Linux yet. Real workers did their work there on one computer, with Ubuntu 24.04 arm64. There is no program for Windows.
 - Authenticated `agy` CLI, `claude` CLI, or both. Each one can run the builder and the Tier-3 verifier.
 - Authenticated `gh` CLI, version 2.50.0 or later, for the target GitHub forge account. `hstack merge` refuses with an older one. `hstack doctor` does not check the version.
 
@@ -201,7 +201,7 @@ Without the key, the config fails to load, and the error names the key:
 <!-- phase 4 -->
 ### Name folders with build tools (`tool_dirs`)
 
-The optional top-level `tool_dirs` list, beside `toolchain_path`, names folders in the home folder that hold build tools. Tier 1, format and hidden test commands do not see the rest of the home folder, so a tool there works only if the config names its folder. The same commands can read everything in `toolchain_path`.
+The optional top-level `tool_dirs` list, beside `toolchain_path`, names folders in the home folder that hold build tools. Tier 1, format and hidden test commands do not see the rest of the home folder, so a tool there works only if the config names its folder. The same commands can read everything in `toolchain_path`, so it must not hold or lie in a private folder, such as `~/.local` with its keyrings.
 
 For rustup:
 
@@ -690,7 +690,8 @@ On Linux, `bubblewrap` gives each worker and each check a private view of the co
 - **The record.** The file that names a running worker for the next hStack holds `bwrap` on Linux, because that process leads the group.
 - **Cost.** 11 to 12 ms for each start in that virtual machine, the median of 101.
 - **Observed.** On 2026-12-29 on Ubuntu 24.04 arm64 in a virtual machine: `claude` 2.1.358 from its installer and from npm, and `agy` 1.6.5, each with `--version`. `curl` as the worker reached `https://github.com` through the door with a checked certificate, and port 80 was refused with `403`. A `claude` worker without a login stopped with `no_credential`. With a made-up login and a made-up API on the same computer, `claude` finished a request from such a copy, although the login's end lay in the past, and left the copy as it was. When that API answered `401`, `claude` reported this status, which hStack takes for a refused login.
-- **Unobserved.** A real login of either tool in this cage, what `claude` says about a real login that has run out, `agy` on a desktop with a password store, x64, and every distribution but Ubuntu 24.04.
+- **Observed with real logins.** On 2026-12-30 in the same virtual machine: three runs with live workers reached `VERIFIED`, two built by `claude` and one by `agy`, each reviewed by the other tool. hStack was killed during one build. Its programs were gone, and `hstack resume` deleted the copy of the login and finished the run. `agy` renewed its login in the cage, and the new one came back. For a changed login, `claude` reported `401`, which hStack takes for a refused login. Both logins had been made over SSH.
+- **Unobserved.** What `claude` says about a real login that has run out by itself, `agy` on a desktop with a password store, and live workers on x64 or on another distribution.
 
 ## Renew the claude login
 
@@ -739,7 +740,7 @@ Up to 0.11.1, a workflow at GitHub built and published the release. GitHub often
 
 ## Known limits
 
-- Tier-1 and worker sandboxing require macOS `sandbox-exec` or, on Linux, `bubblewrap`. The [cage on Linux](#the-cage-on-linux) is tested with stand-ins and with `--version` of both tools. No worker has answered a request in it yet.
+- Tier-1 and worker sandboxing require macOS `sandbox-exec` or, on Linux, `bubblewrap`. The [cage on Linux](#the-cage-on-linux) was tried with live workers on Ubuntu 24.04 arm64 only.
 - `hstack resume` was observed live on an open PR on 2026-12-20, where it checked the PR against GitHub and left the run in `PR_OPENED`, and `hstack merge` then merged it. On 2026-12-22 it was observed on a run whose engine was killed during `EXECUTING`, where it started a new builder attempt. On 2026-12-25 it was observed on a run in `BLOCKED_BUILDER_QUOTA`, where a stand-in had reported the usage limit, and the run [reached `VERIFIED`](#unfinished-edits-of-a-stopped-builder). Its other paths are covered by tests but unobserved live. A PR merged or closed outside the factory moves the run from `PR_OPENED` to `MERGED` or `ABORTED`. A PR whose head moved blocks the run in `BLOCKED_PR_DRIFTED`. Resume also reconciles a push, PR create or merge that a crash cut off, and resumes a quota-blocked, verifier-unavailable or crashed run. `hstack override-verifier`, the owner's command, is unobserved live.
 - `hstack merge` refused a pull request with no check runs and no commit statuses. Observed on 2026-12-28 with 0.11.0. A pull request whose only checks were commit statuses was observed on 2026-12-21, as the Gradle section describes.
 - Live `hstack merge` on a pull request with a cancelled, skipped or neutral check is unobserved. Tests cover these with a stub for `gh`. On 2026-12-25, `gh` 2.106.0 reported a cancelled check as `cancel` and a neutral one as `skipping` on public pull requests of other projects.

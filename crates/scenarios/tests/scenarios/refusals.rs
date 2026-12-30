@@ -581,7 +581,10 @@ fn tool_dirs_refusals(world: &mut World) -> Result<()> {
     let mut missing = Vec::new();
     for folder in [".cargo", ".local", ".local/share"] {
         both_keys(&mut missing, &user.join(folder));
+        missing.push(("", "toolchain_path", json!(user.join(folder))));
     }
+    missing.push(("", "toolchain_path", json!(world.home())));
+    missing.push(("", "toolchain_path", json!(user)));
     refuse_values(world, &missing)?;
     for folder in [
         ".local/share/keyrings",
