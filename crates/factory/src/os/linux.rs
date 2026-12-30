@@ -46,6 +46,7 @@ impl Cages for Bubblewrap {
     /// The rules file has one argument on each line.
     const UNSAFE_IN_PATHS: &'static [char] = &['\n', '\0'];
     const IS_SUPPORTED: bool = true;
+    const HIDDEN_SESSION: Option<&'static str> = Some("XDG_RUNTIME_DIR");
 
     /// Writes the arguments of `bwrap` to `rules_file` with the extension `bwrap`, one on each
     /// line.

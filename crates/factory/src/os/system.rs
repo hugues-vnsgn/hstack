@@ -159,6 +159,8 @@ pub(super) trait Cages {
     const IS_SUPPORTED: bool = false;
     /// See [`crate::os::cage::CLAUDE_LOGIN`].
     const CLAUDE_LOGIN: LoginStore = LoginStore::File;
+    /// See [`crate::os::cage::HIDDEN_SESSION`].
+    const HIDDEN_SESSION: Option<&'static str> = None;
 
     /// Turns the rules into what this system enforces, and writes its form of them to
     /// `rules_file` plus its own extension.

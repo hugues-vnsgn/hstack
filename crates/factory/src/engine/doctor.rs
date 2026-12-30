@@ -5,6 +5,7 @@ use crate::config::{ConfigError, resolve_repo_config};
 use crate::drivers::{AgyQuota, agy_model_id, check_agy_quota, worker_env};
 use crate::engine::EngineError;
 use crate::forge::ForgeError;
+use crate::os::cage::HIDDEN_SESSION;
 use crate::os::process::{Command, Env, ProcessError, find_program, run};
 use crate::os::stop::{self, Stopped};
 use crate::pystr::{lines, repr, strip};
@@ -162,7 +163,10 @@ fn check_workers(
     }
     let scratch = Scratch::unrecorded();
     let folder = scratch.temp_folder("hstack-doctor-")?;
-    let env = worker_env(folder.path(), &toolchains, &crate::os::user::home()?)?;
+    let mut env = worker_env(folder.path(), &toolchains, &crate::os::user::home()?)?;
+    if let Some(session) = HIDDEN_SESSION {
+        env.insert(session.to_owned(), folder.path().into());
+    }
     if workers.claude {
         let program = find_program("claude", &env);
         checks.push(check_version(

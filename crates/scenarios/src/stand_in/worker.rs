@@ -92,9 +92,15 @@ fn env_path(name: &str) -> Result<PathBuf> {
 }
 
 /// The login that `agy` looks for: the new one when the empty marker file is there, else the old.
+///
+/// On Linux a real `agy` that can reach the password store of the desktop does not look for the
+/// marker. In a cage, which the proxy shows, it cannot.
 fn agy_login(home: &Path) -> PathBuf {
     let folder = home.join(AGY_DIR);
-    if folder.join(AGY_LOGIN_MARKER).exists() {
+    let is_set = |name| std::env::var_os(name).is_some();
+    let sees_passwords =
+        cfg!(target_os = "linux") && !is_set("HTTPS_PROXY") && !is_set("XDG_RUNTIME_DIR");
+    if !sees_passwords && folder.join(AGY_LOGIN_MARKER).exists() {
         folder.join(AGY_NEW_LOGIN)
     } else {
         folder.join(AGY_LOGIN)

@@ -17,6 +17,10 @@ pub const ALL: &[Scenario] = &[
         name: "agy_old_login_wins_without_the_marker",
         play: old_login_wins_without_the_marker,
     },
+    Scenario {
+        name: "agy_new_login_seen_by_doctor",
+        play: new_login_seen_by_doctor,
+    },
 ];
 
 fn new_login_builds_and_reviews(world: &mut World) -> Result<()> {
@@ -52,5 +56,13 @@ fn old_login_wins_without_the_marker(world: &mut World) -> Result<()> {
     world.set_agy_both(&old, &stale, false)?;
     world.run_to("VERIFIED")?;
     world.note_agy_logins()?;
+    Ok(())
+}
+
+fn new_login_seen_by_doctor(world: &mut World) -> Result<()> {
+    world.use_agy_only();
+    world.write_config()?;
+    world.set_agy_new(&json!({}))?;
+    world.expect(0, &["doctor", "--repo", "widgets"])?;
     Ok(())
 }

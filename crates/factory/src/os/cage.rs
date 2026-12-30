@@ -89,6 +89,12 @@ pub enum LoginStore {
 /// Where it is on this system.
 pub const CLAUDE_LOGIN: LoginStore = CurrentCages::CLAUDE_LOGIN;
 
+/// The variable that names the folder of the user's desktop session, if a cage hides that folder.
+///
+/// The password store is reached through it. So a tool outside a cage gets an empty folder there, or
+/// it would find another login than a worker does.
+pub const HIDDEN_SESSION: Option<&str> = CurrentCages::HIDDEN_SESSION;
+
 /// The rules for a command of a repo: Tier 1, a formatter or a hidden test.
 ///
 /// It may start any program. On macOS it reads everything outside `hidden_home`, on Linux only the
