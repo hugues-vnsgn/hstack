@@ -40,6 +40,20 @@ impl Rig {
 }
 
 #[test]
+fn a_round_that_starts_at_the_same_commit_has_its_own_retry_after_a_refused_tool() {
+    let Some(rig) = Rig::new() else { return };
+    let refused = || edit(&[]).denied(&["Bash"]);
+    let builder = with_git_folder(Builder::new().edits(refused()), edit(&[HALF]))
+        .edits(refused())
+        .edits(edit(&[GOOD]));
+    let run = rig
+        .try_run(&Item::default(), &builder, &Verifier::passes())
+        .unwrap();
+    rig.assert_verified(&run, 1);
+    assert_eq!(builder.briefs().len(), 4);
+}
+
+#[test]
 fn a_builder_that_left_a_git_folder_makes_room_for_one_that_starts_clean() {
     let Some(rig) = Rig::new() else { return };
     let builder = with_git_folder(Builder::new(), edit(&[HALF, MORE])).acts(|request| {

@@ -394,12 +394,20 @@ pub(in crate::engine) fn holdout_feedback(head: &CommitId) -> String {
     )
 }
 
-/// The tools that an attempt on this head was refused, if that cost the round its one retry.
+/// What happened since the last fix round began. Two rounds can begin with the same commit.
+fn this_round(events: &[EventRecord]) -> &[EventRecord] {
+    let start = events
+        .iter()
+        .rposition(|event| event.detail.contains_key("fix_round"));
+    &events[start.unwrap_or(0)..]
+}
+
+/// The tools that an attempt of this round was refused, if that cost the round its one retry.
 pub(in crate::engine) fn refused_tools(
     events: &[EventRecord],
     head: Option<&CommitId>,
 ) -> Vec<String> {
-    let mut attempts = results(events, GateName::Builder, head);
+    let mut attempts = results(this_round(events), GateName::Builder, head);
     attempts
         .next()
         .and_then(|event| texts(event, "refused_tools"))
@@ -408,15 +416,14 @@ pub(in crate::engine) fn refused_tools(
 
 /// The commit with the edits that the last stopped builder of this round left, if any.
 pub(in crate::engine) fn saved_edits(events: &[EventRecord], run: &RunRecord) -> Option<String> {
-    // Two rounds can begin with the same commit.
-    let round = events
-        .iter()
-        .rposition(|event| event.detail.contains_key("fix_round"));
-    let events = &events[round.unwrap_or(0)..];
     // Only a save that was finished has a `commit`. It is null if there were no edits.
-    let last = results(events, GateName::UnfinishedWork, Some(run.clean_sha()))
-        .rev()
-        .find_map(|event| event.detail.get("commit"))?;
+    let last = results(
+        this_round(events),
+        GateName::UnfinishedWork,
+        Some(run.clean_sha()),
+    )
+    .rev()
+    .find_map(|event| event.detail.get("commit"))?;
     last.as_str().map(str::to_owned)
 }
 
