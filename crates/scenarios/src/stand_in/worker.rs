@@ -17,7 +17,10 @@ use serde_json::{Map, Value, json};
 
 use crate::hold::hold;
 
-const AGY_LOGIN: &str = ".gemini/antigravity-cli/antigravity-oauth-token";
+const AGY_DIR: &str = ".gemini/antigravity-cli";
+const AGY_LOGIN: &str = "antigravity-oauth-token";
+const AGY_NEW_LOGIN: &str = "antigravity-oauth-token-unified";
+const AGY_LOGIN_MARKER: &str = "antigravity-oauth-token-unified-session";
 const QUOTA_GROUPS: [&str; 2] = ["Gemini Models", "Claude and GPT models"];
 
 pub fn added_by_the_system(name: &str) -> bool {
@@ -88,9 +91,14 @@ fn env_path(name: &str) -> Result<PathBuf> {
     ))
 }
 
-fn read_json(path: &Path) -> Result<Value> {
-    let text = fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
-    Ok(serde_json::from_slice(&text)?)
+/// The login that `agy` looks for: the new one when the empty marker file is there, else the old.
+fn agy_login(home: &Path) -> PathBuf {
+    let folder = home.join(AGY_DIR);
+    if folder.join(AGY_LOGIN_MARKER).exists() {
+        folder.join(AGY_NEW_LOGIN)
+    } else {
+        folder.join(AGY_LOGIN)
+    }
 }
 
 /// The name of the attempt folder, which holds the temporary folder of a caged worker.
@@ -197,7 +205,7 @@ fn work(step: &Value) -> Result<()> {
     std::io::stdout().flush()?;
     if step["hold"] == true {
         if step["keeps_login"] == true {
-            let login = env_path("HOME")?.join(AGY_LOGIN);
+            let login = agy_login(&env_path("HOME")?);
             std::thread::spawn(move || {
                 loop {
                     // The folder can go away between the two calls.
@@ -342,8 +350,18 @@ fn renew(args: &[String], stdin: &str, home: &Path, state: &mut Value) -> Result
 }
 
 pub fn agy(args: &[String]) -> Result<u8> {
-    let login = env_path("HOME")?.join(AGY_LOGIN);
-    let state = read_json(&login)?;
+    let home = env_path("HOME")?;
+    let login = agy_login(&home);
+    let bytes = match fs::read(&login) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            eprintln!("Not logged in. Please log in to agy.");
+            return Ok(1);
+        }
+        Err(error) => return Err(error.into()),
+    };
+    let state: Value = serde_json::from_slice(&bytes)
+        .with_context(|| format!("cannot read {}", login.display()))?;
     match args.first().map(String::as_str) {
         Some("--version") => {
             println!("agy 1.7.0");
