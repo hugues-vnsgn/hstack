@@ -42,6 +42,8 @@ answers = json.loads((root / "answers.json").read_text())
 report = brief[brief.rindex("REPORT STARTS"):]
 answer = next(answer for text, answer in answers if text in report)
 time.sleep(float((root / "sleep").read_text()))
+while (root / "hold").exists():
+    time.sleep(0.01)
 seen = {"brief": brief, "files": files, "cwd": os.getcwd(), "pid": os.getpid(),
         "time": [start, time.monotonic()]}
 (root / "seen" / f"{os.getpid()}.json").write_text(json.dumps(seen))
