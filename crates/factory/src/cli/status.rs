@@ -1329,11 +1329,11 @@ mod comparison_tests {
     #[test]
     fn the_watch_table_is_that_of_0_3_1() {
         let fixture = comparison_home();
+        // Looked at on a fixed day, because a longer age makes its column wider.
+        let now = "2026-12-28T00:00:00+00:00".parse().unwrap();
         let table = crate::cli::status::board_table(
-            &crate::board::board(&fixture.ledger, &Timestamp::now(), crate::board::pid_alive)
-                .unwrap(),
+            &crate::board::board(&fixture.ledger, &now, crate::board::pid_alive).unwrap(),
         );
-        // An age depends on when someone looks.
         let ageless = |table: &str| {
             let is_age = |word: &str| {
                 let digits = word.strip_suffix('s').unwrap_or_default();
