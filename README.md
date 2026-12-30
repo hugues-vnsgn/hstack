@@ -90,7 +90,7 @@ The factory is one program for a Mac with Apple silicon, or for Linux on x86_64 
 #### Requirements
 
 - **macOS:** a Mac with Apple silicon. The program is built for macOS 11 or newer. Live runs were on macOS 27 only. The 104 whole-run tests of 0.11.0 also pass on macOS 15 and 26 at GitHub, with stand-ins for the workers. On an Intel Mac you can try to [build it from source](docs/FACTORY.md#build-from-source), which is unobserved.
-- **Linux:** an x86_64 or arm64 processor. The program is static and needs no C library. Only Ubuntu is tested. On 2026-12-30, at GitHub, all crate tests, the 65 attacks and the 163 scenarios passed with stand-ins on Ubuntu 24.04 x64, Ubuntu 24.04 arm64 and Ubuntu 26.04 x64. The 65 attacks also passed in WSL2 with Ubuntu 24.04, on Windows Server 2025 x64. Real runs with live workers ran on Ubuntu 24.04 arm64 in a virtual machine. Native Windows is not supported yet; WSL2 is. The cage needs `/usr/bin/bwrap` from `bubblewrap`. Still not seen: real workers on x64, Ubuntu 26.04 or WSL2; a merge by `hstack merge` from Linux; a download of a Linux release file; what `claude` says when a real login has run out by itself; and `agy` on a desktop with a password store.
+- **Linux:** an x86_64 or arm64 processor. The program is static and needs no C library. Only Ubuntu is tested. On 2026-12-30, at GitHub, all crate tests, the 65 attacks and the 163 scenarios passed with stand-ins on Ubuntu 24.04 x64, Ubuntu 24.04 arm64 and Ubuntu 26.04 x64. In WSL2 with Ubuntu 24.04, on Windows Server 2025 x64, only the 65 attacks were run and passed. Real runs with live workers ran on Ubuntu 24.04 arm64 in a virtual machine. Native Windows is not supported yet. The cage needs `/usr/bin/bwrap` from `bubblewrap`. Still not seen: real workers on x64 or Ubuntu 26.04; crate tests, scenarios, `hstack doctor` and real workers in WSL2; a merge by `hstack merge` from Linux; a download of a Linux release file; what `claude` says when a real login has run out by itself; and `agy` on a desktop with a password store.
 - An authenticated `agy` CLI, `claude` CLI, or both. Each one can run the builder and the verifier.
 - An authenticated `gh` CLI, version 2.50.0 or later, for the target GitHub forge account.
 
@@ -107,11 +107,16 @@ tar -xzf hstack-0.13.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack
 ~/.local/bin/hstack --version
 ```
 
-The last command must print `hstack 0.13.0`. Without `gh`, download both files with `curl`:
+The last command must print `hstack 0.13.0`. Without `gh`, download both files with `curl`, check the archive, and unpack it:
 
 ```bash
+cd "$(mktemp -d)"
 curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/hstack-0.13.0-aarch64-apple-darwin.tar.gz
 curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/SHA256SUMS
+grep "  hstack-0.13.0-aarch64-apple-darwin.tar.gz$" SHA256SUMS | shasum -a 256 -c -
+mkdir -p ~/.local/bin
+tar -xzf hstack-0.13.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack
+~/.local/bin/hstack --version
 ```
 
 Do not download the program with a browser. It has no Apple developer signature and is not notarized, so macOS may block a copy that a browser saved. macOS does not mark files from `gh` or `curl` that way.
@@ -120,7 +125,7 @@ To update, run the same commands with the new version. Observed on 2026-12-29 on
 
 #### Install on Linux
 
-Choose the file for your processor: `hstack-0.13.0-x86_64-unknown-linux-musl.tar.gz` for x86_64, and `hstack-0.13.0-aarch64-unknown-linux-musl.tar.gz` for arm64. If the Python version is installed, [remove it first](docs/FACTORY.md#update-from-031). Then download the files with `gh`, check them with `sha256sum`, and unpack the file for your processor into `~/.local/bin`:
+Choose the file for your processor: `hstack-0.13.0-x86_64-unknown-linux-musl.tar.gz` for x86_64, and `hstack-0.13.0-aarch64-unknown-linux-musl.tar.gz` for arm64. If the Python version is installed, [remove it first](docs/FACTORY.md#update-from-031). Then download the files with `curl`, check the archive for your processor with `sha256sum`, and unpack it into `~/.local/bin`:
 
 ```sh
 case "$(uname -m)" in
@@ -129,22 +134,24 @@ case "$(uname -m)" in
   *) echo "unsupported processor: $(uname -m)" >&2; exit 1 ;;
 esac
 cd "$(mktemp -d)"
-gh release download v0.13.0 --repo hugues-vnsgn/hstack
-sha256sum -c SHA256SUMS
+curl -fLO "https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/hstack-0.13.0-$target.tar.gz"
+curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/SHA256SUMS
+grep "  hstack-0.13.0-$target.tar.gz$" SHA256SUMS | sha256sum -c -
 mkdir -p ~/.local/bin
 tar -xzf "hstack-0.13.0-$target.tar.gz" -C ~/.local/bin hstack
 ~/.local/bin/hstack --version
 ```
 
-The last command must print `hstack 0.13.0`. Without `gh`, set `target` with the `case` command above, download the archive for your processor and `SHA256SUMS` from the [releases page](https://github.com/hugues-vnsgn/hstack/releases), then run `grep "  hstack-0.13.0-$target.tar.gz$" SHA256SUMS | sha256sum -c -`.
+The last command must print `hstack 0.13.0`. A new login session on Ubuntu finds `hstack` by its short name.
 
 Next install the cage and log in. Install `bubblewrap` first:
 
 ```sh
+sudo apt update
 sudo apt install bubblewrap
 ```
 
-On Ubuntu 24.04, allow `bubblewrap` to make a cage. These are the three commands that `hstack doctor` prints:
+On Ubuntu 24.04, allow `bubblewrap` to make a cage. These are the three commands that `~/.local/bin/hstack doctor` prints:
 
 ```sh
 sudo apt install apparmor-profiles
@@ -163,8 +170,10 @@ gh auth login
 Then check the setup:
 
 ```sh
-hstack doctor
+~/.local/bin/hstack doctor
 ```
+
+Until a repo config exists, `repos` is `FAIL` (`no *.toml repo configs under ~/.hstack/repos`), and `doctor` also checks `claude`, `agy` and `agy_quota:gemini-4-neon-high`; a CLI you did not install, or an `agy` quota that cannot be read, shows `FAIL` there, while `sandbox` and `sqlite_ledger` must show `PASS`, and the final `doctor: FAIL` is expected.
 
 See [the cage on Linux](docs/FACTORY.md#the-cage-on-linux).
 

@@ -18,28 +18,31 @@ Up to 0.3.1 the factory was a Python program. The Rust program has the same comm
 ## Requirements
 
 - **macOS:** a Mac with Apple silicon. It is built for macOS 11 or newer. Live runs were on macOS 27 only. The 104 whole-run tests of 0.11.0 also pass on macOS 15 and 26 at GitHub, with stand-ins for the workers. On an Intel Mac you can try to [build it from source](#build-from-source), which is unobserved.
-- **Linux:** an x86_64 or arm64 processor. The program is static and needs no C library. Only Ubuntu is tested; see [the cage on Linux](#the-cage-on-linux). Native Windows is not supported yet; WSL2 is. The cages need `/usr/bin/bwrap` from `bubblewrap`.
+- **Linux:** an x86_64 or arm64 processor. The program is static and needs no C library. Only Ubuntu is tested; see [the cage on Linux](#the-cage-on-linux). Native Windows is not supported yet; in WSL2, only the 65 cage attacks have passed (crate tests, scenarios, `hstack doctor` and real workers are unobserved). The cages need `/usr/bin/bwrap` from `bubblewrap`.
 - `/usr/bin/sandbox-exec`, which macOS brings, or `/usr/bin/bwrap` on Linux. Tier 1 and every worker CLI run in the cage of the system. See [the cage on Linux](#the-cage-on-linux).
 - Authenticated `agy` CLI, `claude` CLI, or both. Each one can run the builder and the Tier-3 verifier.
 - Authenticated `gh` CLI, version 2.50.0 or later, for the target GitHub forge account. `hstack merge` refuses with an older one. `hstack doctor` does not check the version.
 
 ## Install
 
-Download the program as [Install the factory](../README.md#install-the-factory) says. On macOS the file is `hstack-0.13.0-aarch64-apple-darwin.tar.gz`. On Linux it is `hstack-0.13.0-x86_64-unknown-linux-musl.tar.gz` for x86_64 or `hstack-0.13.0-aarch64-unknown-linux-musl.tar.gz` for arm64. Check the checksum with `shasum -a 256 -c SHA256SUMS` on macOS or `sha256sum -c SHA256SUMS` on Linux. It is one file and needs no Python and no `uv`.
+Download the program as [Install the factory](../README.md#install-the-factory) says. On macOS the file is `hstack-0.13.0-aarch64-apple-darwin.tar.gz`. On Linux it is `hstack-0.13.0-x86_64-unknown-linux-musl.tar.gz` for x86_64 or `hstack-0.13.0-aarch64-unknown-linux-musl.tar.gz` for arm64. `SHA256SUMS` lists all three archives, so check only the file you downloaded: on macOS `grep "  hstack-0.13.0-aarch64-apple-darwin.tar.gz$" SHA256SUMS | shasum -a 256 -c -`; on Linux `grep "  hstack-0.13.0-$target.tar.gz$" SHA256SUMS | sha256sum -c -` with `target` from [Install on Linux](../README.md#install-on-linux). It is one file and needs no Python and no `uv`.
 
-On Linux, install the cage and log in before `hstack doctor`:
+On Linux, install the cage and log in before running `~/.local/bin/hstack doctor`:
 
 ```sh
+sudo apt update
 sudo apt install bubblewrap
-# Ubuntu 24.04 only. These are the three commands that hstack doctor prints:
+# Ubuntu 24.04 only. These are the three commands that ~/.local/bin/hstack doctor prints:
 sudo apt install apparmor-profiles
 sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
 sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
 claude auth login
 agy login --no-browser   # over SSH
 gh auth login
-hstack doctor
+~/.local/bin/hstack doctor
 ```
+
+A new login session on Ubuntu finds `hstack` by its short name. Until a repo config exists, `repos` is `FAIL` (`no *.toml repo configs under ~/.hstack/repos`), and `doctor` also checks `claude`, `agy` and `agy_quota:gemini-4-neon-high`; a CLI you did not install, or an `agy` quota that cannot be read, shows `FAIL` there, while `sandbox` and `sqlite_ledger` must show `PASS`, and the final `doctor: FAIL` is expected.
 
 ### Update from 0.3.1
 
@@ -54,7 +57,7 @@ The Python program and the new one have the same name, and `uv` puts its copy in
    ```
 
 4. [Install the new program](../README.md#install-the-factory).
-5. Run `hstack --version`, `hstack doctor` and `hstack status`. The last one must list the same runs as before.
+5. Run `~/.local/bin/hstack --version`, `~/.local/bin/hstack doctor` and `~/.local/bin/hstack status`. The last one must list the same runs as before.
 
 The repo configs, specs and holdout sets in `~/.hstack` need no change. `hstack status` upgrades the ledger to version 5 and keeps a copy of the old one, as [Way back after an upgrade](#isolation-and-safety-properties) says.
 
@@ -215,7 +218,7 @@ Without the key, the config fails to load, and the error names the key:
 
 ### Name folders with build tools (`tool_dirs`)
 
-The optional top-level `tool_dirs` list, beside `toolchain_path`, names folders in the home folder that hold build tools. Tier 1, format and hidden test commands do not see the rest of the home folder, so a tool there works only if the config names its folder. The same commands can read everything in `toolchain_path`, so it must not hold or lie in a private folder or the hStack home. `~/.local`, for example, holds the keyrings, and `~/.local/bin` is fine. Name `~/.cargo/bin` or `~/.local/bin` instead of `~/.cargo` or `~/.local`, and resolve symlinks to the folder you name; the error names the refused folder.
+The optional top-level `tool_dirs` list, beside `toolchain_path`, names folders in the home folder that hold build tools. Tier 1, format and hidden test commands do not see the rest of the home folder, so a tool there works only if the config names its folder. The same commands can read everything in `toolchain_path`, so it must not be, hold or lie in a private folder or the hStack home. `~/.local`, for example, holds the keyrings, and `~/.local/bin` is fine. Name `~/.cargo/bin` or `~/.local/bin` instead of `~/.cargo` or `~/.local`; the error names the refused folder. [What `toolchain_path` refuses](#what-toolchain_path-refuses) has the full list and both repairs.
 
 For rustup:
 
@@ -240,9 +243,13 @@ tool_dirs = ["~/.nvm/versions"]
 - **What a command gets.** It can read the real folder and write nothing in it. A command has a `HOME` of its own. For an entry in your home folder, that `HOME` has a link with the same name, such as `~/.rustup`, because a tool like `rustup` looks for its folder there. The link never replaces something that `cache_dirs` brought. A folder outside your home is readable at its real path, with no link in the command's home.
 - **Name the whole tool.** Some tools need more than their `bin`. A JDK needs its home folder, and Gradle, for example, needs the folder above it too.
 - **Observed.** On 2026-12-29 on macOS and on Ubuntu 24.04 arm64, `cargo test --offline` of a small crate ran in the real sandbox with the `cargo` of rustup as `toolchain_path` and `~/.rustup` in `tool_dirs`. Without the entry, `rustup` found no toolchain.
-- **What is refused.** The same check as `read_only_dirs` applies to both keys: an entry must not be or hold the home folder, and must not be, hold or lie in the hStack home, the repo, `~/.hstack*`, `~/.claude*`, `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config`, `~/Library`, `~/.gemini`, `~/.docker`, `~/.kube`, `~/.password-store`, `~/.local/share/keyrings`, `~/.cargo/credentials.toml` or `~/.cargo/credentials`. A private place counts even when it does not exist yet, so `~/.cargo` and `~/.local` are refused, while `~/.cargo/bin`, `~/.cargo/registry/src` and `~/.local/share/mise` are allowed.
+- **What is refused.** For `tool_dirs` and `read_only_dirs`, an entry must not be or hold the home folder, and must not be, hold or lie in the hStack home, the repo, or any private folder listed under [What `toolchain_path` refuses](#what-toolchain_path-refuses). A private place counts even when it does not exist yet, so `~/.cargo` and `~/.local` are refused, while `~/.cargo/bin`, `~/.cargo/registry/src` and `~/.local/share/mise` are allowed. `toolchain_path` shares the hStack-home and private-folder check but not the repo-folder or existence checks.
 - **Repeated or nested entries.** A folder listed twice, or one inside another entry of the list, is refused.
 - **A missing folder stops the command.** The config does not load, and the message names the folder.
+
+### What `toolchain_path` refuses
+
+`toolchain_path` must not be, hold or lie in the hStack home or any private folder: `~/.hstack*`, `~/.claude*`, `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config`, `~/Library`, `~/.gemini`, `~/.docker`, `~/.kube`, `~/.password-store`, `~/.local/share/keyrings`, `~/.cargo/credentials.toml` or `~/.cargo/credentials`. The home folder and its parents are refused too, because they hold private folders. A private folder counts even when it does not exist yet, and hStack resolves symlinks before checking, so a symlink whose target is in a refused folder is refused too. `toolchain_path` need not exist, does not refuse the repo folder, and keeps its path without resolving symlinks. Two repairs: a parent of a private folder takes the tool folder inside it (`~/.cargo` becomes `~/.cargo/bin`, `~/.local` becomes `~/.local/bin`); a folder refused as a whole (`~/Library`, `~/.config`) has no allowed folder inside it, so the tool must live elsewhere. The error names the refused folder.
 
 ### Let workers read the source of dependencies
 
@@ -260,9 +267,9 @@ read_only_dirs = [
 The `<index folder>` is the one folder that `ls ~/.cargo/registry/src` prints for crates.io. Take each version from the lockfile, and change the entry when the lockfile changes.
 
 - **What an entry may be.** An absolute path or one that starts with `~/`, to a folder that exists. Globs do not work. The factory follows symlinks first and uses the real folder.
-- **What is refused.** The home folder or a parent of it. Also each folder that holds or lies in the hStack home, the repo, `~/.hstack*`, `~/.claude*`, `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config` or `~/Library`, and the private places listed above for [`tool_dirs`](#name-folders-with-build-tools-tool_dirs), even when one does not exist yet.
+- **What is refused.** The home folder or a parent of it. Also each folder that holds or lies in the hStack home, the repo, or any private folder listed under [What `toolchain_path` refuses](#what-toolchain_path-refuses), even when one does not exist yet.
 - **What is not refused.** Any other folder, even one with secrets. `~/.cargo/bin` and `~/.cargo/registry/src` are allowed, while `~/.cargo` is refused because it can hold Cargo's login files.
-- **Configs from 0.12.0 or earlier that name `~/.cargo` or `~/.local`.** From 0.13.0, an entry that holds a private place is refused, also when the private place does not exist yet. So `read_only_dirs` must not name `~/.cargo`, `~/.local` or `~/.local/share`. Replace `~/.cargo` with `~/.cargo/registry/src` or the exact crate folders under it, and replace `~/.local` or `~/.local/share` with the tool folder inside it, such as `~/.local/share/mise` or `~/.local/share/uv/python`. For [`tool_dirs`](#name-folders-with-build-tools-tool_dirs), name `~/.cargo/bin` and `~/.cargo/registry/src` instead of `~/.cargo`, and do the same for `~/.local`. The config does not load until the broad entry is changed. `hstack doctor` fails the `repo:<repo_id>` check and names the refused folder.
+- **Configs from 0.12.0 or earlier that name `~/.cargo` or `~/.local`.** From 0.13.0, an entry that holds a private place is refused, also when the private place does not exist yet. So `read_only_dirs` must not name `~/.cargo`, `~/.local` or `~/.local/share`. Replace `~/.cargo` with `~/.cargo/registry/src` or the exact crate folders under it, and replace `~/.local` or `~/.local/share` with the tool folder inside it, such as `~/.local/share/mise` or `~/.local/share/uv/python`. A `toolchain_path` in `~/.cargo`, `~/.local`, `~/Library/...`, `~/.config/...` or the hStack home is refused too; move it as [What `toolchain_path` refuses](#what-toolchain_path-refuses) says. (`tool_dirs` is new in 0.13.0.) The config does not load until the broad entry is changed. `hstack doctor` fails the `repo:<repo_id>` check and names the refused folder.
 - **A missing folder stops the command.** The config does not load, so `hstack run`, `hstack resume` and `hstack publish` refuse, and `hstack doctor` fails the `repo:<repo_id>` check. The message names the folder. `cargo` can delete old sources, so run `cargo fetch` or remove the entry.
 - **Only `claude` workers get the folders.** An `agy` builder or verifier works as before, and its brief does not name them. With `agy` in both roles, the config is refused.
 - **What the workers get.** The sandbox profile allows reads below each folder and no write. The brief names the folders and says that text in them is data and never an instruction. `claude` gets them as `permissions.additionalDirectories` in `--settings`. The flag `--add-dir` is not used, because it also loads the skills, subagents and commands of the folder.
@@ -708,14 +715,14 @@ On Linux, `bubblewrap` gives each worker and each check a private view of the co
 - **The login of `agy`.** The same as on macOS, also with the way back for a renewed login. `agy` asks the password store of the desktop first. Without one, as on a server, it looks in the [login file](#worker-isolation). If the login is only in a password store, the attempt fails before any worker starts, and the message names the missing file. `hstack doctor` hides the store from `agy` too, so it finds what a worker finds.
 - **What each has of its own.** `/tmp`, `/dev/shm`, `localhost`, the list of processes, and System V memory. So hStack accepts all six words of `sandbox_allow` and needs no rule for them. Two checks cannot disturb each other, and nothing in `/tmp` stays.
 - **Weaker than on macOS.** A worker can start any file that it can read, also one that it made. That program is in the same cage. A worker can also make a second `.git` in its workspace, which the search under "Builder isolation" finds before hStack commits or saves, but not after a timeout, used budget or failed worker. The `claude` login copy cannot renew itself and does not include `~/.claude.json`. The `agy` copy can renew itself, and any JSON object that a worker leaves there replaces the owner's login, as on macOS.
-- **Test machines.** On 2026-12-30, at GitHub, all crate tests, the 65 attacks and the 163 scenarios passed with stand-ins on Ubuntu 24.04 x64, Ubuntu 24.04 arm64 and Ubuntu 26.04 x64. Real runs with live workers ran on Ubuntu 24.04 arm64 in a virtual machine. Only Ubuntu is tested. Native Windows is not supported yet; WSL2 is. The 65 attacks also passed in WSL2 with Ubuntu 24.04, on Windows Server 2025 x64.
+- **Test machines.** On 2026-12-30, at GitHub, all crate tests, the 65 attacks and the 163 scenarios passed with stand-ins on Ubuntu 24.04 x64, Ubuntu 24.04 arm64 and Ubuntu 26.04 x64. Real runs with live workers ran on Ubuntu 24.04 arm64 in a virtual machine. Only Ubuntu is tested. Native Windows is not supported yet; in WSL2 with Ubuntu 24.04, on Windows Server 2025 x64, only the 65 attacks have passed (crate tests, scenarios, `hstack doctor` and real workers were not run there).
 - **Nothing is left.** hStack itself is the first process in each cage, as the hidden command `__cage`. When its program ends, or when the hStack outside is gone, it ends too, and the kernel ends all others in the cage, also a daemon. On 2026-12-29 on Ubuntu 24.04 arm64, hStack was killed 0 to 30 ms after it began to start a cage, 1,000 times. No program was left.
 - **A cage that does not start** is no failed test and no failed answer of a worker. The error says so, with the words of `bwrap`.
 - **The record.** The file that names a running worker for the next hStack holds `bwrap` on Linux, because that process leads the group.
 - **Cost.** 11 to 12 ms for each start in that virtual machine, the median of 101.
 - **Observed.** On 2026-12-29 on Ubuntu 24.04 arm64 in a virtual machine: `claude` 2.1.358 from its installer and from npm, and `agy` 1.6.5, each with `--version`. `curl` as the worker reached `https://github.com` through the door with a checked certificate, and port 80 was refused with `403`. A `claude` worker without a login stopped with `no_credential`. With a made-up login and a made-up API on the same computer, `claude` finished a request from such a copy, although the login's end lay in the past, and left the copy as it was. When that API answered `401`, `claude` reported this status, which hStack takes for a refused login.
 - **Observed with real logins.** On 2026-12-30 in the same virtual machine, with real logins made over SSH: three runs with live workers reached `VERIFIED`, two built by `claude` and one by `agy`, each reviewed by the other tool. The first two ran at the same time. `hstack publish` opened a pull request for each. `hstack` was killed with `SIGKILL` while `claude` built the third. No program of the run was left at once. `hstack resume` deleted the copy of the login, started a new builder and reached `VERIFIED`. No login copy and no program was left after the first two. `agy` renewed a login in the cage that had just run out, and the new one came back to the user's file. The login of `claude` stayed unchanged, and no file of the evidence held a token. For a changed login, `claude` reported `401`, which hStack takes for a refused login. Both tools still worked outside the cage afterwards.
-- **Still not seen on Linux.** Real workers on x64, Ubuntu 26.04 or WSL2. A merge by `hstack merge` from Linux. A download of a Linux release file. What `claude` says when a real login has run out by itself. `agy` on a desktop with a password store. A real `agy` renewal under the old file name, and which name a new `agy` login on the Mac writes.
+- **Still not seen on Linux.** Real workers on x64, Ubuntu 26.04 or WSL2. Crate tests, scenarios and `hstack doctor` in WSL2. A merge by `hstack merge` from Linux. A download of a Linux release file. What `claude` says when a real login has run out by itself. A live `claude` login renewal on Linux. `agy` on a desktop with a password store. A real `agy` renewal under the old file name, and which name a new `agy` login on the Mac writes.
 
 ## Renew the claude login
 
