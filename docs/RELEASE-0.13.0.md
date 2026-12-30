@@ -30,7 +30,7 @@ gh release download v0.13.0 --repo hugues-vnsgn/hstack &&
 shasum -a 256 -c SHA256SUMS &&
 mkdir -p ~/.local/bin &&
 tar -xzf hstack-0.13.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack &&
-~/.local/bin/hstack --version
+~/.local/bin/hstack --version &&
 ~/.local/bin/hstack doctor
 ```
 
