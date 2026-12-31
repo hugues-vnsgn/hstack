@@ -458,17 +458,18 @@ Per Orca's source, `terminal create` without `--worktree` uses the workspace tha
 
 ### orca: Workers in their own terminal
 
-Observed on 2026-12-31 on macOS with Orca 1.4.327, `agy` 1.6.7 and Claude Code 2.1.358, in checkouts of a scratch repository, on small models. The omp runs are under "omp: Orca pane" above.
+Observed on 2026-12-31 on macOS with Orca 1.4.327, `agy` 1.6.7 and Claude Code 2.1.358, in checkouts of a scratch repository, on small models. The earlier omp runs are under "omp: Orca pane" above. On this day omp also started through `env` with `HSTACK_WORKER` set, and wrote its report.
 
 - **Start.** `agy` and Claude Code each opened with `orca terminal create`, read a brief, changed a file, ran an allowed command, wrote a report outside the checkout and stayed open. A rules file passed with `--settings` worked for both.
 - **Report file.** `agy` in `plan` mode asked before it wrote the report. With `write_file(<absolute path>)` allowed, it did not. In `accept-edits` it wrote outside the checkout without a question.
+- **`agy` that only reads.** A follow-up in `plan` mode got a written plan and a wait for approval, not the work. Without `--mode`, `agy` took the owner's own mode, which was auto and approves edits. In `accept-edits` with `"deny": ["write_file(<checkout>)"]`, it refused to create a file and to edit one in the checkout. It did a follow-up and wrote both reports into an allowed folder.
 - **A command that the rules do not list.** `agy` in `accept-edits` and Claude Code in `acceptEdits` asked on the screen, and `wait --for tui-idle` timed out with no `blockedReason`. Claude Code in `dontAsk` refused the command and went on. In `acceptEdits` it ran `touch` in the checkout without a question.
 - **Browser question.** Without `--no-chrome`, Claude Code stopped at a question about the browser, and the wait returned `satisfied: true`.
 - **Follow-up.** One sent with `orca terminal send` ran in the same Claude Code terminal. `--wait-submit` reported `unsupported` for one of the terminals.
 - **MCP servers.** With `--strict-mcp-config`, Claude Code still listed its built-in servers for artifacts and charts. `agy` listed the owner's servers. No call to one was tried.
 - **Trust dialog.** Both showed one in a new folder, and a wait returned `agent-trust-workspace`. `agy` had "Yes" selected. Claude Code had "No, exit" selected with "Yes" below it, and one Down selected "Yes". Trust given to a repository covered a later worktree of it in Claude Code. `agy` asked again after its terminal was closed.
 
-Unobserved: a follow-up to `agy`, a lead in Codex or omp, omp started through `env` with `HSTACK_WORKER` set, `owner-approved` access in such a terminal, Windows and a real task.
+Unobserved: a lead in Codex or omp, `owner-approved` access in such a terminal, Windows and a real task.
 
 ### orca: Send row
 

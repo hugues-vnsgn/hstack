@@ -348,7 +348,7 @@ def test_an_omp_terminal_gets_the_rules_and_flags_of_a_worker_py_job(
 def test_an_agy_terminal_gets_the_rules_and_flags_of_a_worker_py_job(
     worker: ModuleType, tmp_path: Path
 ) -> None:
-    allow = ["write_file(<report>)", "command(git commit)"]
+    allow = ["write_file(<reports>)", "command(git commit)"]
     given = job(tmp_path, "<model>", "read", allow)
     command, _ = worker.agy_command(given, "brief", "")
     [rules] = [value for value in command if value.startswith("{")]
@@ -365,7 +365,7 @@ def test_an_agy_terminal_gets_the_rules_and_flags_of_a_worker_py_job(
 def test_a_claude_terminal_gets_the_rules_and_flags_of_a_worker_py_job(
     worker: ModuleType, tmp_path: Path
 ) -> None:
-    given = job(tmp_path, "<id>", "read", ["Edit(/<report>)", "Bash(git commit *)"])
+    given = job(tmp_path, "<id>", "read", ["Edit(/<reports>/**)", "Bash(git commit *)"])
     command, _ = worker.claude_command(given, "brief", "schema")
     allowed = command.pop(command.index("--allowedTools") + 1)
     command.remove("--allowedTools")  # A terminal gets these from its rules file.
@@ -386,6 +386,9 @@ def test_a_terminal_gets_the_access_flags_of_a_worker_py_job(worker: ModuleType)
     rows = re.findall(r"(?m)^   \| `([a-z-]+)` \| `([^`]+)`.*? \| `([^`]+)` \| (.+) \|$", page)
     agy = {access: " ".join(found) for access, found in worker.AGY_ACCESS.items()}
     claude = {access: " ".join(found[0]) for access, found in worker.CLAUDE_ACCESS.items()}
+    # In plan mode, agy answers a follow-up with a plan and waits. A rule stops edits instead.
+    agy["read"] = agy["edit"]
+    assert '`"deny": ["write_file(<checkout>)"]`' in page
     assert {access: cell for access, cell, _, _ in rows} == agy
     assert {access: cell for access, _, cell, _ in rows} == claude
     omp = {access: cell for access, _, _, cell in rows}
