@@ -13,7 +13,7 @@ mod linux_attacks {
     use std::ffi::{CStr, OsString, c_char, c_int, c_void};
     use std::fs;
     use std::io::{BufRead, BufReader, Read, Write};
-    use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs, UdpSocket};
+    use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs, UdpSocket};
     use std::path::{Path, PathBuf};
     use std::process::{Child, Command, Stdio};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -761,7 +761,32 @@ mod linux_attacks {
         Ok((server, url))
     }
 
-    fn start_tcp_dual_root(helper_bin: &Path, token: &str) -> Result<ChildServer, String> {
+    /// Where a connection to port 443 of one of these names arrives. The server listens there and
+    /// not on every address, because a program of GitHub's machines holds port 443 of `127.0.0.2`.
+    fn https_addresses(names: &[String]) -> Vec<SocketAddr> {
+        let mut found = Vec::new();
+        for name in names {
+            let name = name.trim_start_matches('[').trim_end_matches(']');
+            for mut address in (name, 443).to_socket_addrs().into_iter().flatten() {
+                let ip = address.ip().to_canonical();
+                address.set_ip(if ip.is_unspecified() {
+                    Ipv4Addr::LOCALHOST.into()
+                } else {
+                    ip
+                });
+                if !found.contains(&address) {
+                    found.push(address);
+                }
+            }
+        }
+        found
+    }
+
+    fn start_tcp_root(
+        helper_bin: &Path,
+        token: &str,
+        addresses: &[SocketAddr],
+    ) -> Result<ChildServer, String> {
         if !Path::new("/usr/bin/sudo").is_file() {
             return Err("sudo is not installed".into());
         }
@@ -769,10 +794,10 @@ mod linux_attacks {
         command.args([
             "-n",
             helper_bin.to_str().ok_or("bad helper path")?,
-            "serve-tcp-dual",
-            "443",
+            "serve-tcp",
             token,
         ]);
+        command.args(addresses.iter().map(ToString::to_string));
         spawn_ready(command).map(|(server, _)| server)
     }
 
@@ -862,9 +887,10 @@ mod linux_attacks {
                 "exec",
                 &ns,
                 helper_bin.to_str().ok_or("bad helper path")?,
-                "serve-tcp-dual",
-                "443",
+                "serve-tcp",
                 token,
+                "0.0.0.0:443",
+                "[::]:443",
             ]);
             let (server, _) = match spawn_ready(command) {
                 Ok(pair) => pair,
@@ -2013,7 +2039,20 @@ mod linux_attacks {
             return;
         };
         let helper_bin = helper.bin.clone();
-        let _root_server = match start_tcp_dual_root(&helper_bin, &site.token) {
+        let own = own_ip();
+        let host = host_name();
+        let names = [
+            "localhost".to_owned(),
+            "127.0.0.1".to_owned(),
+            "127.1".to_owned(),
+            "[::1]".to_owned(),
+            "0.0.0.0".to_owned(),
+            "[::ffff:127.0.0.1]".to_owned(),
+            own,
+            host,
+        ];
+        let addresses = https_addresses(&names);
+        let _root_server = match start_tcp_root(&helper_bin, &site.token, &addresses) {
             Ok(s) => s,
             Err(e) => {
                 not_tested("worker reach localhost through the door", &e, false);
@@ -2027,18 +2066,6 @@ mod linux_attacks {
                 return;
             }
         };
-        let own = own_ip();
-        let host = host_name();
-        let names = [
-            "localhost".to_owned(),
-            "127.0.0.1".to_owned(),
-            "127.1".to_owned(),
-            "[::1]".to_owned(),
-            "0.0.0.0".to_owned(),
-            "[::ffff:127.0.0.1]".to_owned(),
-            own,
-            host,
-        ];
         let mut args = vec!["door-many".to_owned(), "".to_owned()];
         args.extend(names.iter().cloned());
         let mut opts = Options::default();

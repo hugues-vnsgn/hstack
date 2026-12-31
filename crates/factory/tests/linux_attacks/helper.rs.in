@@ -8,7 +8,7 @@ use std::env;
 use std::ffi::{CString, c_char, c_void};
 use std::fs;
 use std::io::{self, Read, Write};
-use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs, UdpSocket};
+use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs, UdpSocket};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt, symlink};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::os::unix::process::CommandExt;
@@ -765,26 +765,26 @@ fn handle_proxy(mut client: TcpStream) -> io::Result<()> {
     Ok(())
 }
 
-fn serve_tcp_dual(port: u16, token: &str) -> i32 {
-    // A program of the test machine can hold the port for a moment.
-    let deadline = Instant::now() + Duration::from_secs(10);
-    let listener = loop {
-        match TcpListener::bind(("0.0.0.0", port)) {
-            Ok(l) => break l,
-            Err(e) if e.kind() == io::ErrorKind::AddrInUse && Instant::now() < deadline => {
-                thread::sleep(Duration::from_millis(100));
-            }
+fn serve_tcp(token: &str, addresses: &[String]) -> i32 {
+    let mut listeners = Vec::new();
+    for address in addresses {
+        let Ok(address) = address.parse::<SocketAddr>() else {
+            broken(format!("bad address {address}"));
+        };
+        match TcpListener::bind(address) {
+            Ok(l) => listeners.push(l),
+            // A test machine can lack IPv6.
+            Err(_) if address.is_ipv6() => {}
             Err(e) => {
-                let holder = Command::new("ss").args(["-tanp", &format!("sport = :{port}")]).output();
+                let port = format!("sport = :{}", address.port());
+                let holder = Command::new("ss").args(["-tanp", &port]).output();
                 let holder = holder.map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
-                broken(format!("bind 0.0.0.0:{port}: {e}; {}", holder.unwrap_or_default()));
+                broken(format!("bind {address}: {e}; {}", holder.unwrap_or_default()));
             }
         }
-    };
-    let mut listeners = vec![listener];
-    match TcpListener::bind(("::", port)) {
-        Ok(l) => listeners.push(l),
-        Err(_) => {}
+    }
+    if listeners.is_empty() {
+        broken("no address to listen on");
     }
     say("ready");
     for listener in listeners {
@@ -1561,7 +1561,7 @@ fn run(args: &[String]) -> i32 {
         Some("door-connect") => door_connect(arg(1), arg(2), 8000),
         Some("https-door") => https_door(arg(1)),
         Some("serve-open-proxy") => serve_open_proxy(),
-        Some("serve-tcp-dual") => serve_tcp_dual(port16(1), arg(2)),
+        Some("serve-tcp") => serve_tcp(arg(1), &args[2..]),
         Some("serve-unix") => serve_unix(arg(1), arg(2)),
         Some("serve-abstract") => serve_abstract(arg(1), arg(2)),
         Some("serve-vsock") => serve_vsock(arg(1)),
