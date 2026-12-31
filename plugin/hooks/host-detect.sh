@@ -54,8 +54,9 @@
 # which says so. A chat that is neither a bot nor a worker has none of the four variables,
 # only ORCA_STRUCTURED_SESSION. That was observed on Orca 1.4.327 on 2026-12-31 in Claude Code
 # and in Antigravity, where only the names were read. It gets the pane page. The other two
-# kinds of chat set that variable too, so it is tested last. The token is Orca's key to the bot tool relay, so the hook tests
-# that it is set and never prints, echoes or logs its value.
+# kinds of chat set that variable too, so it is tested last. The token is Orca's key to
+# the bot tool relay, so the hook tests that it is set and never prints, echoes or logs
+# its value.
 #
 # Google Antigravity reads the plugin's root hooks.json, never hooks/hooks.json, and
 # that file runs `sh ./hooks/host-detect.sh antigravity`. Antigravity runs a hook

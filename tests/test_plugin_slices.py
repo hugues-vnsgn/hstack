@@ -393,7 +393,7 @@ def test_the_contract_tells_a_session_without_a_hook_how_to_know_orca() -> None:
     pane, bot = rows
     hook = (ADAPTERS.parent / "hooks/host-detect.sh").read_text(encoding="utf-8")
     variables = set(re.findall(r"\$\{(ORCA_\w+)[:-]", hook)) - {"ORCA_BOT_TOOLS_TOKEN"}
-    assert variables | {"ORCA_STRUCTURED_SESSION"} == set(re.findall(r"`(ORCA_\w+)`", pane))
+    assert variables == set(re.findall(r"`(ORCA_\w+)`", pane))
     assert "(hosts/orca-pane.md)" in pane
     assert "before your first dispatch, `orca` command or message with another session" in pane
     assert "${ORCA_BOT_TOOLS_TOKEN-}" in bot

@@ -710,12 +710,17 @@ def test_in_orca_only_a_review_starts_a_cli(rig: WorkerRig, place: str, harness:
     assert (status["state"], status["exit"]) == ("blocked", None)
     assert not status.keys() & {"quota_check", "argv_flags"}
     assert (rig.calls(), rig.files()) == ([], ["job-1.status.json"])
-    in_bot = place == "bot"
-    assert (f"{HOSTS / 'orca-bot-start.md'} says" in status["reason"]) == in_bot
-    assert ("worker-start" in status["reason"]) == in_bot
-    page = HOSTS / "orca-worker.md"
-    own_terminal = f"start the {harness} CLI in its own Orca terminal, as {page} says"
-    assert (own_terminal in status["reason"]) == (not in_bot)
+    if place != "bot":
+        page = HOSTS / "orca-worker.md"
+        start = f"start the {harness} CLI in its own Orca terminal, as {page} says"
+    elif harness != "omp":
+        page = HOSTS / "orca-bot-start.md"
+        start = f"start it with `orca orchestration worker-start`, as {page} says"
+    else:
+        page = HOSTS / "orca-bot.md"
+        start = "a bot chat starts no omp worker, so take the role's next alternative"
+    assert f"in Orca: {start}. " in status["reason"]
+    assert page.is_file()
     assert "review is only for a code review whose verdict counts" in status["reason"]
     assert BOT_TOKEN not in status["reason"]
 

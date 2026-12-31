@@ -319,8 +319,12 @@ def orca_refusal(job: Job) -> dict:
     place = orca_place(os.environ)
     if not place or job.get("review") or job.get("isolated"):
         return {}
-    start = (f"start it with `orca orchestration worker-start`, as {HOSTS / 'orca-bot-start.md'} says" if place == "bot"
-             else f"start the {job['harness']} CLI in its own Orca terminal, as {HOSTS / 'orca-worker.md'} says")
+    if place != "bot":
+        start = f"start the {job['harness']} CLI in its own Orca terminal, as {HOSTS / 'orca-worker.md'} says"
+    elif job["harness"] == "omp":
+        start = "a bot chat starts no omp worker, so take the role's next alternative"
+    else:
+        start = f"start it with `orca orchestration worker-start`, as {HOSTS / 'orca-bot-start.md'} says"
     return {"state": "blocked", "reason": f"worker.py does not start this worker in Orca: {start}. The job field review "
                                           "is only for a code review whose verdict counts"}
 
