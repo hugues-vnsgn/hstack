@@ -410,7 +410,14 @@ On the same day, an Antigravity session that Orca had started followed the pages
 
 Later that day two Antigravity leads on `gemini-4-neon-high` ran in ordinary chats, with these pages loaded from a workspace copy. The prompt named the pages and the model, not how to start a worker. The start hook said "in an Orca chat". One lead opened omp and one opened Claude Code with `orca terminal create`, each sent a follow-up to the same terminal, read both reports and closed it. Neither ran `worker.py`. They ran `orca` with `BypassSandbox`. Without it, one call failed with `runtime_access_denied`.
 
-Unobserved: a message to or from such a chat, and a code review started there with `orca terminal create`.
+On the same day, with the pages after two fixes, two more leads ran in ordinary chats. The prompts named the models and the pages.
+
+- A Claude Code lead on `claude-opus-5-6` opened `agy` and omp at the same time for two audits, sent `agy` a follow-up and closed both. Then it ran a code review: `orca terminal create` started `worker.py --pane` with `review`, `--wait` returned 0 and the status file said `done`. The runner ended by itself, but its tab stayed in the list until the lead closed it.
+- An Antigravity lead on `gemini-4-neon-high` opened `agy`, with a `deny` rule for the plugin and for each of nine checkouts, sent a follow-up and closed it. The prompt told it not to use `invoke_subagent`.
+
+Two reviews of #401 ran from a Claude Code pane through `orca terminal split` and `worker.py --pane` with `review`. Both ended `done`.
+
+Unobserved: a message to or from such a chat.
 
 ### orca: The start hook carries the page
 
@@ -464,7 +471,7 @@ Observed on 2026-12-31 on macOS with Orca 1.4.327, `agy` 1.6.7 and Claude Code 2
 
 - **Start.** `agy` and Claude Code each opened with `orca terminal create`, read a brief, changed a file, ran an allowed command, wrote a report outside the checkout and stayed open. A rules file passed with `--settings` worked for both.
 - **Report file.** `agy` in `plan` mode asked before it wrote the report. With `write_file(<absolute path>)` allowed, it did not. In `accept-edits` it wrote outside the checkout without a question.
-- **`agy` that only reads.** A follow-up in `plan` mode got a written plan and a wait for approval, not the work. Without `--mode`, `agy` took the owner's own mode, which was auto and approves edits. In `accept-edits` with `"deny": ["write_file(<checkout>)"]`, it refused to create a file and to edit one in the checkout. It did a follow-up and wrote both reports into an allowed folder.
+- **`agy` that only reads.** A follow-up in `plan` mode got a written plan and a wait for approval, not the work. Without `--mode`, `agy` took the owner's own mode, which was auto and approves edits. In `accept-edits` with `"deny": ["write_file(<checkout>)"]`, it refused to create a file and to edit one in the checkout. It did a follow-up and wrote both reports into an allowed folder. A `deny` or `ask` rule for `/` also stopped the report, because it beats `allow`. `"toolPermission": "request-review"` in `--settings` changed nothing on this account. So `agy` still writes in any folder that no rule names.
 - **omp that only reads.** omp 19.9.1 with `--approval-mode write` and the `write` tool can write in the checkout. With the `toolInterceptor` rule of the page, `omp -p` refused a new file in the checkout by absolute and by relative path, a path through `..`, a file whose content named the report folder, and an overwrite. It wrote plain file names in the report folder. An omp terminal with that rule refused a write in the checkout, ran an allowed `git log -1` and wrote its report.
 - **A command that the rules do not list.** `agy` in `accept-edits` and Claude Code in `acceptEdits` asked on the screen, and `wait --for tui-idle` timed out with no `blockedReason`. Claude Code in `dontAsk` refused the command and went on. In `acceptEdits` it ran `touch` in the checkout without a question.
 - **Browser question.** Without `--no-chrome`, Claude Code stopped at a question about the browser, and the wait returned `satisfied: true`.
@@ -472,7 +479,7 @@ Observed on 2026-12-31 on macOS with Orca 1.4.327, `agy` 1.6.7 and Claude Code 2
 - **MCP servers.** With `--strict-mcp-config`, Claude Code still listed its built-in servers for artifacts and charts. `agy` listed the owner's servers. No call to one was tried.
 - **Trust dialog.** Both showed one in a new folder, and a wait returned `agent-trust-workspace`. `agy` had "Yes" selected. Claude Code had "No, exit" selected with "Yes" below it, and one Down selected "Yes". Trust given to a repository covered a later worktree of it in Claude Code. `agy` asked again after its terminal was closed.
 
-Unobserved: a lead in Codex or omp, `owner-approved` access in such a terminal, Windows and a real task.
+Unobserved: a lead in Codex, Cursor or omp, `owner-approved` access in such a terminal, Windows and a real task.
 
 ### orca: Send row
 

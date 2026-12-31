@@ -19,7 +19,7 @@
 ### The skills
 
 - **`/benny` answers a GitHub issue.** `triage --issue <number>` reads the issue, its comments, other open issues and the newest pull requests and commits, then shows a reply without the Slack marker or ticket line. After you say yes, `post --issue` adds one comment to the issue. A second run finds its comment and posts nothing. It refuses when the issue, the signed-in account or the readers changed. Observed on 2026-12-29 on macOS against a real GitHub issue.
-- **In Orca, a worker opens as itself.** In an Orca pane or chat, omp, `agy` and Claude Code workers each get their own Orca terminal, where you can watch them and type to them. `worker.py` still runs code reviews there. hStack now also recognizes an ordinary Orca chat. Observed on 2026-12-31 on macOS with Orca 1.4.327, in a scratch repository on small models: `agy` and Claude Code in their own terminals. A Claude or Gemini worker has no cost cap there, so the lead sets a deadline. Not seen: a lead in Codex or omp, and Windows.
+- **In Orca, a worker opens as itself.** In an Orca pane or chat, omp, `agy` and Claude Code workers each get their own Orca terminal, where you can watch them and type to them. `worker.py` still runs code reviews there. hStack now also recognizes an ordinary Orca chat. Observed on 2026-12-31 on macOS with Orca 1.4.327: leads in Claude Code and Antigravity chats opened omp, `agy` and Claude Code workers for small jobs, and one ran a code review. A Claude or Gemini worker has no cost cap there, so the lead sets a deadline. Not seen: a lead in Codex, Cursor or omp, and Windows.
 
 ## Update on macOS
 

@@ -116,7 +116,7 @@ HOMES: Mapping[str, list[str]] = {
         "so the owner can watch it and type to it.",
         "Its last line is `DONE`, or `BLOCKED` below the reason.",
         "omp then asks on its screen before any other command,",
-        "Only that rule stops `agy` from editing the checkout.",
+        "Only these rules stop `agy` from editing there.",
         "Never allow a rebase or a push. `<reports>` is",
         "If it returns `selector_not_found`, add `--worktree path:<abs>`",
         "`worktreeId` names a workspace, not the `cd` folder.",

@@ -29,7 +29,7 @@ Use this lane for every omp, `agy` and Claude Code worker, except [a code review
     "pattern": "^\\{(?!\"path\":\"<reports>/[^\"/]+\")"}]}}
    ```
 
-   For `agy`, a command rule is a prefix, with no `*`. For `read` access, add `"deny": ["write_file(<checkout>)"]` beside `allow`. Only that rule stops `agy` from editing the checkout.
+   For `agy`, a command rule is a prefix, with no `*`. For `read` access, add `"deny": ["write_file(<folder>)"]` beside `allow`, with an entry for `<plugin>` and for each checkout that `git worktree list` shows. No entry may hold `<reports>`. Only these rules stop `agy` from editing there. Elsewhere it writes without a question.
 
    ```json
    {"permissions": {"allow": ["write_file(<reports>)", "command(git commit)"]}}
@@ -51,7 +51,7 @@ Use this lane for every omp, `agy` and Claude Code worker, except [a code review
 
    | [Access](../workers.md#pick-the-route) | `agy` | Claude Code | omp |
    |---|---|---|---|
-   | `read` | `--mode accept-edits`, with the `deny` rule of step 3 | `--permission-mode dontAsk` | `--tools read,grep,glob,write`, with `toolInterceptor` of step 3. Add `bash` only when the brief names a command |
+   | `read` | `--mode accept-edits`, with the `deny` rules of step 3 | `--permission-mode dontAsk` | `--tools read,grep,glob,write`, with `toolInterceptor` of step 3. Add `bash` only when the brief names a command |
    | `edit` | `--mode accept-edits` | `--permission-mode acceptEdits` | As shown |
    | `owner-approved` | `--dangerously-skip-permissions`, no `--mode` | `--permission-mode bypassPermissions` | `--approval-mode yolo`, and rules without `tools` and `bash` |
 
@@ -73,4 +73,4 @@ Use this lane for every omp, `agy` and Claude Code worker, except [a code review
 
 **A terminal that the owner names as a worker:** use it instead of steps 3 and 5, once idle. It may run any command without asking. Never close it.
 
-Not yet seen: a lead in Codex or omp, Windows.
+Not yet seen: a lead in Codex, Cursor or omp, Windows.

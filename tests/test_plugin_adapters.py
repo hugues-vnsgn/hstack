@@ -147,9 +147,9 @@ def test_the_folder_holds_only_these_files() -> None:
         ("hosts/orca-bot-start.md", 325),
         ("hosts/orca-bot.md", 950),
         ("hosts/orca-pane-commands.md", 225),
-        ("hosts/orca-pane-one-shot.md", 295),
+        ("hosts/orca-pane-one-shot.md", 305),
         ("hosts/orca-pane.md", 630),
-        ("hosts/orca-worker.md", 980),
+        ("hosts/orca-worker.md", 1005),
     ],
 )
 def test_a_page_stays_short(page: str, limit: int) -> None:
@@ -389,7 +389,7 @@ def test_a_terminal_gets_the_access_flags_of_a_worker_py_job(worker: ModuleType)
     claude = {access: " ".join(found[0]) for access, found in worker.CLAUDE_ACCESS.items()}
     # In plan mode, agy answers a follow-up with a plan and waits. A rule stops edits instead.
     agy["read"] = agy["edit"]
-    assert '`"deny": ["write_file(<checkout>)"]`' in page
+    assert '`"deny": ["write_file(<folder>)"]`' in page
     assert {access: cell for access, cell, _, _ in rows} == agy
     assert {access: cell for access, _, cell, _ in rows} == claude
     omp = {access: cell for access, _, _, cell in rows}

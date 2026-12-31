@@ -2,7 +2,7 @@
 
 Read [orca-pane.md](orca-pane.md) first.
 
-- **Send:** `orca terminal send --terminal <handle> --text <text> --enter --wait-submit 20`. The turn started if `result.send.prompt.stages` has `turn_started`. Without it, as from omp, read the screen.
+- **Send:** `orca terminal send --terminal <handle> --text <text> --enter --wait-submit 20`. The turn started if `result.send.prompt.stages` has `turn_started`. Without it, as from omp or `agy`, read the screen.
 - **Read:** `orca terminal read --terminal <handle> --screen` reads the screen. `--cursor <last nextCursor>` reads a plain command's new output, not Claude Code's conversation.
 - **Wait:** `orca terminal wait --terminal <handle> --for tui-idle --timeout-ms <ms>`.
 
