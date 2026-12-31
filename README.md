@@ -27,6 +27,8 @@ Claude Code, Google Antigravity, Orca and omp have full support. The skills of e
 
 Add the pinned marketplace, then install the plugin. Observed on 2026-12-29: the host installed `hstack` 0.12.0 with 68 skills.
 
+If the [releases page](https://github.com/hugues-vnsgn/hstack/releases) does not list v0.13.0 yet, use the commands of the [0.12.0 README](https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/README.md).
+
 ```sh
 claude plugin marketplace add hugues-vnsgn/hstack#v0.13.0
 claude plugin install hstack@hstack
@@ -84,6 +86,8 @@ Then type `/skill:hugues-mode` and the task. Workers run through the `claude` CL
 From any host except an Orca bot chat, a role can also run another vendor's model through omp, such as DeepSeek, but only if you name that model in `.hstack/models.md`, and your provider bills you per token. Observed on 2026-12-27 from Claude Code and omp, and on 2026-12-28 from Antigravity in Orca. Codex is unobserved.
 
 ### Install the factory
+
+If the [releases page](https://github.com/hugues-vnsgn/hstack/releases) does not list v0.13.0 yet, use the commands of the [0.12.0 README](https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/README.md).
 
 The factory is one program for a Mac with Apple silicon, or for Linux on x86_64 or arm64. It needs no Python and no `uv`. The Factory run playbook needs it.
 
