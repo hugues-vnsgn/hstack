@@ -84,7 +84,7 @@ details{font:14px system-ui;margin-top:12px;color:#222}details pre{background:#f
 <header>
 <h1>hStack and the software factory: a guide for developers</h1>
 <p class="lede">hStack makes a coding agent follow a fixed procedure and show proof. The software factory is a separate program that builds one small change, checks it, and waits for your approval before anything reaches GitHub.</p>
-<p class="meta">Updated 2026-12-29 for hStack <code>v0.12.0</code>, skills and factory. Source: <a href="https://github.com/hugues-vnsgn/hstack">hugues-vnsgn/hstack</a>, MIT license.</p>
+<p class="meta">Updated 2026-12-31 for hStack <code>v0.13.0</code>, skills and factory. Source: <a href="https://github.com/hugues-vnsgn/hstack">hugues-vnsgn/hstack</a>, MIT license.</p>
 <p>This guide is for developers who want to use hStack in their own projects. You need to know Git, pull requests and a terminal. You do not need to know hStack.</p>
 <ul>
 <li><strong>New here?</strong> Read <a href="#part-1">Part 1</a>, <a href="#install-skills">install the skills</a>, then send <a href="#p-basic">the first three prompts</a>. Leave the factory for later.</li>
@@ -102,7 +102,7 @@ details{font:14px system-ui;margin-top:12px;color:#222}details pre{background:#f
 </ul>
 <p>hStack is a set of working methods for coding agents. It picks a written procedure that fits your task, has the agent follow it, and asks for evidence at the end. Evidence means something you can check, such as a failing test that now passes, a screenshot or a reviewed diff.</p>
 <h2 id="two-products">Two parts in one release</h2>
-<p>Since 0.11.0 the repository ships both parts in one release with one version. This guide covers <code>v0.12.0</code>. You can use the skills without the factory. The factory is one program for a Mac with Apple silicon, with no Python and no <code>uv</code>.</p>
+<p>Since 0.11.0 the repository ships both parts in one release with one version. This guide covers <code>v0.13.0</code>. You can use the skills without the factory. The factory is one program for macOS and Linux, with no Python and no <code>uv</code>.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -115,7 +115,7 @@ details{font:14px system-ui;margin-top:12px;color:#222}details pre{background:#f
 <tr>
 <td>What it is</td>
 <td>68 skills and 2 agent definitions that a coding agent reads</td>
-<td>One downloaded program, <code>hstack</code>, for a Mac with Apple silicon</td>
+<td>One downloaded program, <code>hstack</code>, for macOS and Linux</td>
 </tr>
 <tr>
 <td>Where it lives</td>
@@ -144,13 +144,13 @@ details{font:14px system-ui;margin-top:12px;color:#222}details pre{background:#f
 </tr>
 <tr>
 <td>Version in this guide</td>
-<td><code>v0.12.0</code></td>
-<td><code>v0.12.0</code></td>
+<td><code>v0.13.0</code></td>
+<td><code>v0.13.0</code></td>
 </tr>
 <tr>
 <td>Works in</td>
 <td>Claude Code, Google Antigravity, omp, Codex, Cursor. <a href="#hosts">What was seen on each</a></td>
-<td>A Mac with Apple silicon. The program is built for macOS 11 or newer, and live runs are on macOS 27 only</td>
+<td>macOS 11 or newer on Apple silicon, and Linux on x86_64 or arm64. Only Ubuntu is tested on Linux. Native Windows is not supported yet</td>
 </tr>
 </tbody>
 </table></div>
@@ -280,7 +280,7 @@ details{font:14px system-ui;margin-top:12px;color:#222}details pre{background:#f
 </tr>
 </tbody>
 </table></div>
-<p>A sandbox is a macOS feature that limits what a program can read, write and reach on the network.</p>
+<p>A sandbox, or cage, limits what a program can read, write and reach on the network. macOS uses <code>sandbox-exec</code>; Linux uses <code>bubblewrap</code>.</p>
 <h2 id="how-skills">How the skills work</h2>
 <p>You type a task after <code>/hstack:hugues-mode</code>. The mode matches it to a playbook and copies the steps into a todo list.</p>
 <figure class="small"><svg xmlns="http://www.w3.org/2000/svg" id="dg-s1" class="mermaid mermaid-flowchart" viewBox="0 0 656 82" width="100%" role="img" aria-roledescription="flowchart" data-mermaid-version="13.0.0" style="max-width:656px;--_ff:var(--mermaid-fontFamily,system-ui,sans-serif);--_fs:var(--mermaid-fontSize,15px);--_mb:var(--mermaid-mainBkg,#eeeeee);--_nb:var(--mermaid-nodeBorder,#999999);--_nt:var(--mermaid-nodeTextColor,color(from color(from var(--_mb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.175)*1e9,1) 0 0 / 1) srgb calc(1 + -1*r) calc(1 + -1*r) calc(1 + -1*r)));--_sw:var(--mermaid-strokeWidth,1px);--_l:var(--mermaid-lineColor,#666666);--_ah:var(--mermaid-arrowheadColor,var(--_l))" font-family="var(--_ff)" font-size="var(--_fs)"><g class="edgePaths" fill="none" stroke="var(--_l)" stroke-width="var(--_sw)" stroke-linecap="round"><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_you_mode_0" data-ast="e:you&gt;mode"><path d="M188,41L231,41" fill="none"/><path class="marker" d="M238,41L230,45L230,37Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_mode_pb_0" data-ast="e:mode&gt;pb"><path d="M418,41L461,41" fill="none"/><path class="marker" d="M468,41L460,45L460,37Z" fill="var(--_ah)" stroke="none"/></g></g><g class="edgeLabels"/><g class="nodes" fill="var(--_nt)"><g class="node default" data-id="you" data-ast="n:you" transform="translate(98,41)"><rect x="-90" y="-33" width="180" height="66" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">You: fix the</tspan><tspan x="0" y="15">export bug</tspan></text></g><g class="node default" data-id="mode" data-ast="n:mode" transform="translate(328,41)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">hugues-mode</text></g><g class="node default" data-id="pb" data-ast="n:pb" transform="translate(558,41)"><rect x="-90" y="-24" width="180" height="48" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="6" text-anchor="middle">Bug fix playbook</text></g></g></svg></figure>
@@ -381,23 +381,24 @@ details{font:14px system-ui;margin-top:12px;color:#222}details pre{background:#f
 <p>So start both parts on small work, read the evidence yourself, and use the factory in a repository with good tests.</p>
 <h1 id="part-2">Part 2. Practical setup</h1>
 <p>Do the shared setup once per computer. Then follow <a href="#greenfield">Path A</a> for a new project or <a href="#brownfield">Path B</a> for an existing one. If several people work on the project, read <a href="#team">Set it up for a team</a> too.</p>
-<p><strong>Observed</strong> marks a result that was seen on macOS with the version named in its note. The skills and factory runs for 0.11.0 were on 2026-12-28 and 2026-12-29. The hello-factory walkthrough was observed with factory 0.3.1. The released 0.11.1 was downloaded, installed and started on 2026-12-29. Other expected results come from the source code and the release notes. The released 0.12.0 was downloaded, installed and started on 2026-12-29.</p>
+<p><strong>Observed</strong> marks a result that was seen on the system and with the version named in its note. The skills and factory runs for 0.11.0 were on 2026-12-28 and 2026-12-29. The hello-factory walkthrough was observed with factory 0.3.1. The released 0.11.1 was downloaded, installed and started on 2026-12-29. Other expected results come from the source code and the release notes. The released 0.12.0 was downloaded, installed and started on 2026-12-29. Installing or updating to the released 0.13.0 has not been seen on any host.</p>
 <h2 id="shared">Shared setup</h2>
 <h3 id="install-skills">1. Install the skills</h3>
 <p>You need a host. These commands are for Claude Code:</p>
-<pre><code class="language-sh">claude plugin marketplace add hugues-vnsgn/hstack#v0.12.0
+<p>If the <a href="https://github.com/hugues-vnsgn/hstack/releases">releases page</a> does not list v0.13.0 yet, use the commands of the <a href="https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/README.md">0.12.0 README</a>.</p>
+<pre><code class="language-sh">claude plugin marketplace add hugues-vnsgn/hstack#v0.13.0
 claude plugin install hstack@hstack
 </code></pre>
 <p>Restart Claude Code and open a new session.</p>
 <p><strong>Sign of success.</strong> <code>claude plugin list</code> shows this.</p>
 <pre><code class="language-text">❯ hstack@hstack
-  Version: 0.12.0
+  Version: 0.13.0
   Scope: user
   Status: ✔ enabled
 </code></pre>
 <p>These commands were observed with <code>v0.11.1</code> on 2026-12-29, in an empty home folder and as an update of an installed 0.11.0. Observed again on 2026-12-29 with the released <code>v0.12.0</code>, in an empty home folder and as an update of an installed 0.11.1.</p>
 <p>Then type <code>/hstack:hugues-help which skill reviews a branch?</code> in a session. It should answer and not start any work.</p>
-<p>Keep the <code>#v0.12.0</code>. Without it the host follows <code>main</code>, which holds changes that no release has checked.</p>
+<p>Keep the <code>#v0.13.0</code>. Without it the host follows <code>main</code>, which holds changes that no release has checked.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -409,17 +410,17 @@ claude plugin install hstack@hstack
 <tbody>
 <tr>
 <td>Codex</td>
-<td><code>codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.12.0</code>, then <code>codex plugin add hstack@hstack</code></td>
+<td><code>codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.13.0</code>, then <code>codex plugin add hstack@hstack</code></td>
 <td><code>$hstack:hugues-mode</code></td>
 </tr>
 <tr>
 <td>Google Antigravity</td>
-<td><code>agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.12.0/plugin</code></td>
+<td><code>agy plugin install https://github.com/hugues-vnsgn/hstack/tree/v0.13.0/plugin</code></td>
 <td><code>/hugues-mode</code></td>
 </tr>
 <tr>
 <td>omp (Oh My Pi)</td>
-<td><code>git clone --depth 1 --branch v0.12.0 https://github.com/hugues-vnsgn/hstack.git "/absolute/path/to/clone"</code>, then <code>omp plugin marketplace add "/absolute/path/to/clone" &amp;&amp; omp plugin install hstack@hstack</code></td>
+<td><code>git clone --depth 1 --branch v0.13.0 https://github.com/hugues-vnsgn/hstack.git "/absolute/path/to/clone"</code>, then <code>omp plugin marketplace add "/absolute/path/to/clone" &amp;&amp; omp plugin install hstack@hstack</code></td>
 <td><code>/skill:hugues-mode</code></td>
 </tr>
 <tr>
@@ -437,7 +438,7 @@ claude plugin install hstack@hstack
 </ul>
 <p><a href="#hosts">What was seen on each host</a> says how well each one is tested. If you already have an older hStack, follow <a href="#update">Update</a> instead.</p>
 <h3 id="install-factory">2. Install the factory</h3>
-<p>Skip this step if you only want the skills. The factory is one program for a Mac with Apple silicon. It needs no Python and no <code>uv</code>.</p>
+<p>Skip this step if you only want the skills. The factory is one program for macOS and Linux. It needs no Python and no <code>uv</code>.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -447,12 +448,16 @@ claude plugin install hstack@hstack
 </thead>
 <tbody>
 <tr>
-<td>A Mac with Apple silicon</td>
-<td>The program is built for macOS 11 or newer. Live runs were on macOS 27 only. 155 whole-run tests use stand-ins for GitHub and the workers; the 104 tests of 0.11.0 also pass on macOS 15 and 26 at GitHub. There is no ready program for an Intel Mac, Linux or Windows. On Linux it builds from source, but no worker can start and <code>hstack doctor</code> fails.</td>
+<td>macOS</td>
+<td>A Mac with Apple silicon. The program is built for macOS 11 or newer. Live runs were on macOS 27 only. On an Intel Mac you can try to <a href="https://github.com/hugues-vnsgn/hstack/blob/v0.13.0/docs/FACTORY.md#build-from-source">build it from source</a>, which is unobserved.</td>
 </tr>
 <tr>
-<td><code>/usr/bin/sandbox-exec</code></td>
-<td>macOS brings it. Tier 1 and every worker CLI run in it.</td>
+<td>Linux</td>
+<td>An x86_64 or arm64 processor. The program is static and needs no C library. Only Ubuntu is tested. On 2026-12-30 at GitHub, all crate tests, the 65 tests of the attack suite and the 163 scenarios passed with stand-ins on Ubuntu 24.04 x64, Ubuntu 24.04 arm64 and Ubuntu 26.04 x64. In WSL2 with Ubuntu 24.04 on Windows Server 2025 x64, only the 65 attack-suite tests ran and passed. Four live runs with real logins on Ubuntu 24.04 arm64 reached <code>VERIFIED</code>, and two opened a pull request. Native Windows is not supported yet.</td>
+</tr>
+<tr>
+<td><code>/usr/bin/sandbox-exec</code> on macOS, <code>/usr/bin/bwrap</code> from <code>bubblewrap</code> on Linux</td>
+<td>Tier 1 and every worker CLI run in a cage.</td>
 </tr>
 <tr>
 <td>GitHub's CLI, version 2.50.0 or newer, logged in</td>
@@ -465,17 +470,47 @@ claude plugin install hstack@hstack
 </tbody>
 </table></div>
 <p>To have two vendors, you need <code>agy</code>, which runs the Gemini models. With <code>claude</code> alone you can still work, but every review is advice only.</p>
-<p>If the Python version is installed, remove it first. Both programs are called <code>hstack</code> and use <code>~/.local/bin</code>. If you remove the old one later, <code>uv</code> deletes the new one. Then download the program, check it, and unpack it into a folder on your <code>PATH</code>, such as <code>~/.local/bin</code>:</p>
-<pre><code class="language-sh">cd &quot;$(mktemp -d)&quot;
-gh release download v0.12.0 --repo hugues-vnsgn/hstack
-shasum -a 256 -c SHA256SUMS
-mkdir -p ~/.local/bin
-tar -xzf hstack-0.12.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack
+<p><strong>On macOS.</strong> If the Python version is installed, remove it first. Both programs are called <code>hstack</code> and use <code>~/.local/bin</code>. If you remove the old one later, <code>uv</code> deletes the new one. Then download the program, check it, and unpack it into a folder on your <code>PATH</code>, such as <code>~/.local/bin</code>:</p>
+<pre><code class="language-bash">cd &quot;$(mktemp -d)&quot; &amp;&amp;
+gh release download v0.13.0 --repo hugues-vnsgn/hstack &amp;&amp;
+shasum -a 256 -c SHA256SUMS &amp;&amp;
+mkdir -p ~/.local/bin &amp;&amp;
+tar -xzf hstack-0.13.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack &amp;&amp;
 ~/.local/bin/hstack --version
 </code></pre>
-<p><strong>Sign of success.</strong> The last command prints <code>hstack 0.12.0</code>. Observed on 2026-12-29 on macOS 27.2 with the released 0.12.0 archive, downloaded with <code>gh</code> and with <code>curl</code>.</p>
+<p><strong>Sign of success.</strong> The last command prints <code>hstack 0.13.0</code>. The earlier commands printed <code>hstack 0.12.0</code> on 2026-12-29 on macOS 27.2 with the released 0.12.0 archive, downloaded with <code>gh</code> and with <code>curl</code>.</p>
 <p>Do not download the program with a browser. It has no Apple developer signature and is not notarized, so macOS may block a copy that a browser saved. macOS does not mark files from <code>gh</code> or <code>curl</code> that way.</p>
-<p>If the shell cannot find <code>hstack</code>, add <code>~/.local/bin</code> to your <code>PATH</code>. To update from 0.3.1 or go back, see <a href="#update-factory">Update the factory</a>.</p>
+<p><strong>On Linux.</strong> Choose the file for your processor: <code>hstack-0.13.0-x86_64-unknown-linux-musl.tar.gz</code> for x86_64, and <code>hstack-0.13.0-aarch64-unknown-linux-musl.tar.gz</code> for arm64. If the Python version is installed, remove it first. Then download the files with <code>curl</code>, check the archive for your processor with <code>sha256sum</code>, and unpack it into <code>~/.local/bin</code>. Each command runs only if the one before it worked:</p>
+<pre><code class="language-sh">target=&quot;$(uname -m)-unknown-linux-musl&quot;
+cd &quot;$(mktemp -d)&quot; &amp;&amp;
+curl -fLO &quot;https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/hstack-0.13.0-$target.tar.gz&quot; &amp;&amp;
+curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/SHA256SUMS &amp;&amp;
+grep &quot;  hstack-0.13.0-$target.tar.gz$&quot; SHA256SUMS | sha256sum -c - &amp;&amp;
+mkdir -p ~/.local/bin &amp;&amp;
+tar -xzf &quot;hstack-0.13.0-$target.tar.gz&quot; -C ~/.local/bin hstack &amp;&amp;
+~/.local/bin/hstack --version
+</code></pre>
+<p>The last command must print <code>hstack 0.13.0</code>. A new login session on Ubuntu finds <code>hstack</code> by its short name.</p>
+<p>Next install the cage and log in. Install <code>bubblewrap</code> first:</p>
+<pre><code class="language-sh">sudo apt update
+sudo apt install bubblewrap
+</code></pre>
+<p>On Ubuntu 24.04, allow <code>bubblewrap</code> to make a cage. These are the three commands that <code>~/.local/bin/hstack doctor</code> prints:</p>
+<pre><code class="language-sh">sudo apt install apparmor-profiles
+sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+</code></pre>
+<p>Log in to <code>claude</code> or <code>agy</code>, or both, and to <code>gh</code>. Over SSH, <code>agy</code> logs in with <code>--no-browser</code>:</p>
+<pre><code class="language-sh">claude auth login
+agy login --no-browser
+gh auth login
+</code></pre>
+<p>Then check the setup:</p>
+<pre><code class="language-sh">~/.local/bin/hstack doctor
+</code></pre>
+<p>Until a repo config exists, <code>repos</code> is <code>FAIL</code> (<code>no *.toml repo configs under ~/.hstack/repos</code>), and <code>doctor</code> also checks <code>claude</code>, <code>agy</code> and <code>agy_quota:gemini-4-neon-high</code>; a CLI you did not install, or an <code>agy</code> quota that cannot be read, shows <code>FAIL</code> there, while <code>sandbox</code> and <code>sqlite_ledger</code> must show <code>PASS</code>, and the final <code>doctor: FAIL</code> is expected.</p>
+<p>On Linux, <code>bubblewrap</code> gives each worker and each check a private view. A worker sees its workspace, its <code>tmp/</code>, its home, its brief, the folders in <code>read_only_dirs</code>, its own program and the libraries, certificates and time zones of the system. It sees no <code>/usr/bin</code>. Its only network is one door on <code>localhost</code>, named by <code>HTTPS_PROXY</code> and <code>HTTP_PROXY</code>, that reaches port 443 of other computers and not this computer; each request is recorded in <code>door.log</code> inside the attempt folder. A check sees <code>/usr</code>, <code>/etc</code> and <code>/opt</code>, its checkout, its <code>TMPDIR</code>, <code>toolchain_path</code> and <code>tool_dirs</code>, and has no network. See <a href="https://github.com/hugues-vnsgn/hstack/blob/v0.13.0/docs/FACTORY.md#the-cage-on-linux">the cage on Linux</a>.</p>
+<p>If the shell cannot find <code>hstack</code>, add <code>~/.local/bin</code> to your <code>PATH</code>. To update from an older version or go back, see <a href="#update-factory">Update the factory</a>.</p>
 <h3 id="models">3. Choose the AI models for the skills</h3>
 <p>In your project, type:</p>
 <pre><code class="language-text">/hstack:setup-hstack
@@ -557,7 +592,7 @@ git@github.com:&lt;owner&gt;/hello-factory.git
 <p>The factory keeps its files outside your project, in <code>~/.hstack/</code>. Nothing has to be added to your repository.</p>
 <pre><code class="language-sh">mkdir -p ~/.hstack/repos ~/.hstack/specs/hello-factory
 </code></pre>
-<p>Save this as <code>~/.hstack/repos/hello-factory.toml</code>. The file name must match <code>repo_id</code>. Replace the path and the GitHub login.</p>
+<p>Save this as <code>~/.hstack/repos/hello-factory.toml</code>. The file name must match <code>repo_id</code>. Replace the path and the GitHub login. On Linux, set <code>toolchain_path</code> to <code>/usr/bin</code> unless your tools live elsewhere.</p>
 <pre><code class="language-toml">repo_id = &quot;hello-factory&quot;
 repo_path = &quot;/Users/&lt;you&gt;/code/hello-factory&quot;
 default_base_branch = &quot;main&quot;
@@ -633,12 +668,13 @@ sandbox_allow = []
 </tr>
 <tr>
 <td><code>sandbox_allow</code></td>
-<td>Extra permissions for your tests, such as <code>localhost</code>. Start with none.</td>
+<td>Extra permissions for your tests, such as <code>localhost</code>. Start with none. On Linux all six entries are accepted and need no rule, because each check gets its own <code>/tmp</code>, <code>localhost</code>, process list and memory namespaces.</td>
 </tr>
 </tbody>
 </table></div>
 <p>Two optional keys are new in 0.12.0. <code>skills</code> is a top-level list that names the language rules by hand instead of the ones hStack detects in your files: <code>rust</code>, <code>typescript</code>, <code>kotlin</code>, <code>swift</code> or <code>sql</code>. Without it, hStack takes each language that has at least a tenth of the source files at the base; for <code>sql</code>, one file is enough. It does not count files in <code>node_modules</code>, <code>vendor</code>, <code>third_party</code>, <code>dist</code> and <code>build</code>. An empty list means no language skill, and a repeated or unknown name is refused. Example: <code>skills = ["rust", "typescript"]</code>. The design worker, every builder and the verifier get the rules of these skills in their brief.</p>
 <p><code>test_paths</code> in <code>[verification]</code> names the patterns, in the form of <code>protected_paths</code>, for test files that the step <code>test</code> of a bug fix or a refactoring may add. Upper and lower case count. Without it, the patterns are <code>**/tests/**</code>, <code>**/test/**</code>, <code>**/__tests__/**</code>, <code>**/spec/**</code>, <code>**/*.test.*</code>, <code>**/*_test.*</code>, <code>**/*.spec.*</code>, <code>**/test_*.*</code>, <code>**/*Test.*</code> and <code>**/*Tests.*</code>; an empty list is refused. Set it before you use <code>bug-fix</code> or <code>refactoring</code> if your test files have unusual names. Example: <code>test_paths = ["**/tests/**", "src/**/*_test.rs"]</code>.</p>
+<p><code>tool_dirs</code>, new in 0.13.0, is an optional top-level list beside <code>toolchain_path</code>. It names folders in your home folder that hold build tools, such as <code>~/.rustup</code>, <code>~/.cargo/bin</code> and <code>~/.cargo/registry/src</code>. Tier 1, format and hidden test commands can read them, and each folder in your home gets a link in the command's own home. Example: <code>tool_dirs = ["~/.rustup", "~/.cargo/bin", "~/.cargo/registry/src"]</code>. <code>toolchain_path</code> and <code>tool_dirs</code> must not be, hold or lie in the hStack home or a private folder. From 0.13.0, a config may no longer name folders such as <code>~/.cargo</code>, <code>~/.local</code> or <code>~/.local/share</code> in <code>toolchain_path</code>, <code>tool_dirs</code> or <code>read_only_dirs</code>. The list and repairs are in <a href="https://github.com/hugues-vnsgn/hstack/blob/v0.13.0/docs/FACTORY.md#what-toolchain_path-refuses">What <code>toolchain_path</code> refuses</a>.</p>
 <p>If you only have Claude, set <code>verifier_driver = "claude"</code>, <code>verifier_model = "claude-opus-5-6"</code> and <code>verifier_effort = "xhigh"</code>, and add <code>allow_same_vendor_verifier = true</code> under <code>[drivers]</code>. Then read each diff yourself, because a <code>PASS</code> from the builder's vendor is advice only.</p>
 <h3 id="a5">Step 5. Ask the doctor</h3>
 <pre><code class="language-sh">hstack doctor --repo hello-factory
@@ -653,6 +689,7 @@ PASS  sandbox_exec                  /usr/bin/sandbox-exec enforces default-deny 
 PASS  sqlite_ledger                 journal_mode=wal, foreign_keys=1
 doctor: PASS
 </code></pre>
+<p>In 0.13.0, the sandbox line is <code>sandbox_exec</code> on macOS (<code>/usr/bin/sandbox-exec enforces default-deny profile</code>) and <code>sandbox</code> on Linux (<code>/usr/bin/bwrap hides the home folder from workers and checks</code>). Until a repo config exists, <code>hstack doctor</code> fails <code>repos</code> with <code>no *.toml repo configs under ~/.hstack/repos</code> and ends with <code>doctor: FAIL</code>.</p>
 <p>The doctor misses some faults. It does not check these:</p>
 <ul>
 <li>your tests, and the <code>origin</code> address</li>
@@ -755,7 +792,7 @@ state       VERIFIED
   playbook: feature, step build
 review      cross-vendor
 head_sha    &lt;40 characters&gt;
-  rules: hStack 0.12.0 (&lt;checksum&gt;)
+  rules: hStack 0.13.0 (&lt;checksum&gt;)
 pr draft    Greet in capitals when asked to shout
 next        hstack publish &lt;run_id&gt; --sha &lt;head_sha&gt;
 </code></pre>
@@ -905,10 +942,10 @@ sandbox_allow = []
 <p>Leave out <code>format_commands</code> if you have no <code>format</code> script. Only <code>cargo fmt</code> has been seen working there so far.</p>
 <p>Some projects need more settings. The factory reference has a section for each:</p>
 <ul>
-<li><a href="https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/docs/FACTORY.md#gradle-and-android-repos">Gradle and Android</a></li>
-<li><a href="https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/docs/FACTORY.md#postgresql-in-tier-1">Tests that start PostgreSQL</a></li>
-<li><a href="https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/docs/FACTORY.md#let-workers-read-the-source-of-dependencies">Workers that must read the source of a dependency</a></li>
-<li><a href="https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/docs/FACTORY.md#fix-a-red-base">A work item that repairs a red base</a></li>
+<li><a href="https://github.com/hugues-vnsgn/hstack/blob/v0.13.0/docs/FACTORY.md#gradle-and-android-repos">Gradle and Android</a></li>
+<li><a href="https://github.com/hugues-vnsgn/hstack/blob/v0.13.0/docs/FACTORY.md#postgresql-in-tier-1">Tests that start PostgreSQL</a></li>
+<li><a href="https://github.com/hugues-vnsgn/hstack/blob/v0.13.0/docs/FACTORY.md#let-workers-read-the-source-of-dependencies">Workers that must read the source of a dependency</a></li>
+<li><a href="https://github.com/hugues-vnsgn/hstack/blob/v0.13.0/docs/FACTORY.md#fix-a-red-base">A work item that repairs a red base</a></li>
 </ul>
 <p><strong>Then prove the setup with a small work item:</strong></p>
 <ol>
@@ -932,7 +969,7 @@ sandbox_allow = []
 <tr>
 <td>The hStack version</td>
 <td>Each person's host and the factory</td>
-<td>Agree on one tag, such as <code>v0.12.0</code>, and update together</td>
+<td>Agree on one tag, such as <code>v0.13.0</code>, and update together</td>
 </tr>
 <tr>
 <td>Models per role</td>
@@ -1023,9 +1060,9 @@ trusted_authors = [&quot;&lt;your GitHub login&gt;&quot;, &quot;&lt;teammate's l
 <td>Fix the patch or the test</td>
 </tr>
 <tr>
-<td><code>hstack doctor</code> fails <code>sandbox_exec</code> on Linux</td>
-<td>No worker can start there</td>
-<td>Use a Mac with Apple silicon for the factory. The skills do not need one</td>
+<td><code>hstack doctor</code> fails <code>sandbox</code> on Linux</td>
+<td>No <code>/usr/bin/bwrap</code>, or Ubuntu 24.04 forbids it</td>
+<td>Install <code>bubblewrap</code>, and on Ubuntu 24.04 run the three commands that <code>hstack doctor</code> prints (<a href="https://github.com/hugues-vnsgn/hstack/blob/v0.13.0/docs/FACTORY.md#the-cage-on-linux">the cage on Linux</a>)</td>
 </tr>
 </tbody>
 </table></div>
@@ -1056,7 +1093,7 @@ trusted_authors = [&quot;&lt;your GitHub login&gt;&quot;, &quot;&lt;teammate's l
 </tr>
 <tr>
 <td><code>hstack doctor [--repo &lt;repo_id&gt;]</code></td>
-<td>Checks the config, that each AI tool starts, the <code>agy</code> quota, the GitHub login, the sandbox and the ledger. <a href="#a5">It misses some faults</a></td>
+<td>Checks the config, that each AI tool starts, the <code>agy</code> quota, the GitHub login, the sandbox and the ledger. The <code>repos</code> check fails until a repo config exists. <a href="#a5">It misses some faults</a></td>
 </tr>
 </tbody>
 </table></div>
@@ -1750,22 +1787,22 @@ trusted_authors = [&quot;&lt;your GitHub login&gt;&quot;, &quot;&lt;teammate's l
 </ul>
 <h1 id="part-5">Part 5. Update, repair and limits</h1>
 <h2 id="update">Update</h2>
-<p>The <a href="https://github.com/hugues-vnsgn/hstack/releases">releases page</a> has the notes of each version. Since 0.11.0 the skills and the factory have one version and one tag, <code>v&lt;version&gt;</code>. The current release is <code>v0.12.0</code>. Up to 0.3.1 the factory had its own tags, <code>factory-v&lt;version&gt;</code>. The last is <code>factory-v0.3.1</code>. Pin a tag. The <code>main</code> branch holds changes that no release has checked.</p>
+<p>The <a href="https://github.com/hugues-vnsgn/hstack/releases">releases page</a> has the notes of each version. Since 0.11.0 the skills and the factory have one version and one tag, <code>v&lt;version&gt;</code>. This guide covers <code>v0.13.0</code>. Up to 0.3.1 the factory had its own tags, <code>factory-v&lt;version&gt;</code>. The last is <code>factory-v0.3.1</code>. Pin a tag. The <code>main</code> branch holds changes that no release has checked.</p>
 <h3 id="update-skills">Update the skills</h3>
 <p>In Claude Code:</p>
 <pre><code class="language-sh">claude plugin marketplace remove hstack
-claude plugin marketplace add hugues-vnsgn/hstack#v0.12.0
+claude plugin marketplace add hugues-vnsgn/hstack#v0.13.0
 claude plugin install hstack@hstack
 </code></pre>
 <p>The first command also uninstalls the plugin, so run all three. Restart Claude Code and open a new session.</p>
 <p>In Codex:</p>
 <pre><code class="language-sh">codex plugin marketplace remove hstack
-codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.12.0
+codex plugin marketplace add https://github.com/hugues-vnsgn/hstack.git --ref v0.13.0
 codex plugin add hstack@hstack
 </code></pre>
 <p>In Google Antigravity, run the install command again. It replaces the installed copy. Cursor follows Claude Code after you reload its window.</p>
 <p>In omp, clone the new tag, remove the old marketplace, add the new clone, and install with <code>--force</code>:</p>
-<pre><code class="language-sh">git clone --depth 1 --branch v0.12.0 https://github.com/hugues-vnsgn/hstack.git &quot;/absolute/path/to/new-clone&quot;
+<pre><code class="language-sh">git clone --depth 1 --branch v0.13.0 https://github.com/hugues-vnsgn/hstack.git &quot;/absolute/path/to/new-clone&quot;
 omp plugin marketplace remove hstack
 omp plugin marketplace add &quot;/absolute/path/to/new-clone&quot; &amp;&amp; omp plugin install hstack@hstack --force
 </code></pre>
@@ -1774,34 +1811,50 @@ omp plugin marketplace add &quot;/absolute/path/to/new-clone&quot; &amp;&amp; om
 <p>Before you update, finish the runs that you started on the old version. The wording of a playbook step can change, and <code>check_records.py --playbook</code> compares whole steps. A skills run that started on 0.10.0 should finish on 0.10.0. For the factory, also read the ledger rule under <a href="#update-factory">Update the factory</a>.</p>
 <h3 id="update-factory">Update the factory</h3>
 <p>The Python program and the new one have the same name, and <code>uv</code> puts its copy in <code>~/.local/bin</code> too. Remove the old one first. If you remove it later, <code>uv</code> deletes the new program.</p>
-<p>0.12.0 moves the ledger to version 5. Before its first command changes anything, it copies the old ledger to <code>ledger.db.v&lt;old&gt;-backup</code> beside it with mode <code>0600</code>. If the copy fails, the upgrade does not start. An unfinished run stops the move: a run in <code>INTAKE</code> to <code>TIER3_REVIEWING</code>, in <code>BLOCKED_BUILDER_QUOTA</code> or in <code>BLOCKED_VERIFIER_UNAVAILABLE</code> makes the command refuse, name each such run and state, and change nothing. Finish such a run with <code>hstack resume &lt;run_id&gt;</code> or end it with <code>hstack close &lt;run_id&gt; --reason "&lt;text&gt;"</code> using the old <code>hstack</code> (0.11.1). A run in <code>VERIFIED</code> or <code>PR_OPENED</code> moves over and can still be published and merged. The command prints both versions and the copy path once on stderr.</p>
+<p>0.13.0 keeps the ledger at version 5. A ledger from 0.12.0 does not move, and no backup is made. Open runs can continue. A ledger from 0.11.1 or older moves to version 5 when first read, as the <a href="https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/docs/RELEASE-0.12.0.md">0.12.0 notes</a> describe: finish or stop open runs first, the move keeps a copy beside the ledger, and 0.11.1 and 0.3.1 cannot read version 5.</p>
 <ol>
-<li>Let active runs finish or stop. Run the old <code>hstack</code> first on every run that is not finished. A run in <code>VERIFIED</code> or <code>PR_OPENED</code> can stay.</li>
+<li>Let active runs finish or stop on a ledger older than 0.12.0. A run in <code>VERIFIED</code> or <code>PR_OPENED</code> can stay.</li>
 <li>Close every <code>hstack status --watch</code>, and every chat that uses <code>hstack mcp</code>.</li>
 <li>
 <p>If you have the Python program, remove it:</p>
-<p><code>sh
-uv tool uninstall hstack-factory</code></p>
+<pre><code>uv tool uninstall hstack-factory
+</code></pre>
 </li>
 <li>
-<p>Download the new program, check it and unpack it:</p>
-<p><code>sh
-cd "$(mktemp -d)"
+<p>Download the new program, check it and unpack it. On macOS:</p>
+<pre><code>cd "$(mktemp -d)" &amp;&amp;
+gh release download v0.13.0 --repo hugues-vnsgn/hstack &amp;&amp;
+shasum -a 256 -c SHA256SUMS &amp;&amp;
+mkdir -p ~/.local/bin &amp;&amp;
+tar -xzf hstack-0.13.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack
+</code></pre>
+<p>On Linux:</p>
+<pre><code>target="$(uname -m)-unknown-linux-musl"
+cd "$(mktemp -d)" &amp;&amp;
+curl -fLO "https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/hstack-0.13.0-$target.tar.gz" &amp;&amp;
+curl -fLO https://github.com/hugues-vnsgn/hstack/releases/download/v0.13.0/SHA256SUMS &amp;&amp;
+grep "  hstack-0.13.0-$target.tar.gz$" SHA256SUMS | sha256sum -c - &amp;&amp;
+mkdir -p ~/.local/bin &amp;&amp;
+tar -xzf "hstack-0.13.0-$target.tar.gz" -C ~/.local/bin hstack
+</code></pre>
+</li>
+<li>
+<p>Run <code>hstack --version</code>, <code>hstack doctor</code> and <code>hstack status</code>. The first must print <code>hstack 0.13.0</code>, and the last must list the same runs as before. If the shell cannot find <code>hstack</code>, add <code>~/.local/bin</code> to your <code>PATH</code>.</p>
+</li>
+</ol>
+<p>An older ledger, from 0.11.1 or earlier, is upgraded on the same path as in 0.12.0. Plain <code>hstack status</code>, or another command that writes, upgrades it to version 5; <code>--watch</code>, <code>--json</code> and <code>hstack mcp</code> only tell you to run it. The upgrade prints the old version, the new version and the path of the copy once on stderr. An existing copy is never overwritten: if it holds a different state, the new copy gets the next free name, such as <code>ledger.db.v3-backup-2</code>. Version 5 adds <code>playbook</code>, <code>step</code>, <code>step_sha</code> to <code>runs</code>, and <code>step</code>, <code>hstack_version</code> and <code>rules_sha256</code> to <code>attempts</code>; older runs show null. The 0.11.1 and 0.3.1 programs cannot read version 5.</p>
+<p><strong>To go back to 0.12.0,</strong> stop every <code>hstack</code> process, including <code>hstack mcp</code> and <code>hstack status --watch</code>, and remove <code>tool_dirs</code> from <code>~/.hstack/repos/*.toml</code>, because 0.12.0 refuses a config with an unknown key. The ledger stays at version 5, so 0.12.0 reads it as it is. 0.12.0 has a program for a Mac only, so on Linux there is no way back. Then unpack 0.12.0:</p>
+<pre><code class="language-sh">cd &quot;$(mktemp -d)&quot;
 gh release download v0.12.0 --repo hugues-vnsgn/hstack
 shasum -a 256 -c SHA256SUMS
 mkdir -p ~/.local/bin
-tar -xzf hstack-0.12.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack</code></p>
-</li>
-<li>
-<p>Run <code>hstack --version</code>, <code>hstack doctor</code> and <code>hstack status</code>. The first must print <code>hstack 0.12.0</code>, and the last must list the same runs as before. If the shell cannot find <code>hstack</code>, add <code>~/.local/bin</code> to your <code>PATH</code>.</p>
-</li>
-</ol>
-<p>The first command that opens an old ledger upgrades it to version 5 and prints the old version, the new version and the path of the copy once on stderr. An existing copy is never overwritten: if it holds a different state, the new copy gets the next free name, such as <code>ledger.db.v3-backup-2</code>. Version 5 adds <code>playbook</code>, <code>step</code> and <code>step_sha</code> to <code>runs</code>, and <code>step</code>, <code>hstack_version</code> and <code>rules_sha256</code> to <code>attempts</code>; older runs show null. The 0.11.1 and 0.3.1 programs cannot read version 5.</p>
+tar -xzf hstack-0.12.0-aarch64-apple-darwin.tar.gz -C ~/.local/bin hstack
+</code></pre>
 <p><strong>To go back to 0.11.1 or 0.3.1,</strong> stop every <code>hstack</code> process, including <code>hstack mcp</code> and <code>hstack status --watch</code>, then:</p>
 <ol>
 <li>Move <code>ledger.db</code> out of <code>~/.hstack</code>, together with <code>ledger.db-wal</code> and <code>ledger.db-shm</code> if they exist.</li>
 <li>Copy the backup to <code>ledger.db</code>. It does not hold anything recorded after the upgrade.</li>
-<li>Remove settings that the older <code>hstack</code> does not know from <code>~/.hstack/repos/*.toml</code>; it refuses a config with an unknown key. For 0.11.1, remove the new <code>skills</code> and <code>test_paths</code> keys. Also remove <code>playbook</code> and <code>design</code> from each spec that you still want to run, because the older <code>hstack</code> refuses these keys too.</li>
+<li>Remove settings that the older <code>hstack</code> does not know from <code>~/.hstack/repos/*.toml</code>; it refuses a config with an unknown key. For 0.11.1, remove the <code>skills</code>, <code>test_paths</code> and <code>tool_dirs</code> keys. Also remove <code>playbook</code> and <code>design</code> from each spec that you still want to run, because the older <code>hstack</code> refuses these keys too.</li>
 <li>If the older <code>hstack</code> is 0.2.0, move each <code>reference.patch</code>, <code>reference-2.patch</code> and so on out of the sets in <code>~/.hstack/holdouts/</code>; it refuses a set that holds one.</li>
 </ol>
 <p>For 0.11.1:</p>
@@ -1824,6 +1877,10 @@ uv tool install &quot;git+https://github.com/hugues-vnsgn/hstack@factory-v0.3.1&
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>0.13.0</td>
+<td>The factory runs on macOS and Linux. The Linux program is static, for x86_64 and arm64; <code>bubblewrap</code> cages every worker and every check. <code>tool_dirs</code> names build-tool folders in your home folder. A config may no longer name private folders such as <code>~/.cargo</code> or <code>~/.local</code> (<a href="https://github.com/hugues-vnsgn/hstack/blob/v0.13.0/docs/FACTORY.md#what-toolchain_path-refuses">what <code>toolchain_path</code> refuses</a>). <code>hstack doctor</code> prints <code>sandbox</code> on Linux. A second <code>.git</code> in a builder's clone rejects the attempt. <code>agy</code> logins over SSH work. The ledger stays at version 5. <code>/benny</code> can answer a GitHub issue. See the <a href="https://github.com/hugues-vnsgn/hstack/releases/tag/v0.13.0">notes of 0.13.0</a></td>
+</tr>
 <tr>
 <td>0.12.0</td>
 <td>The factory works by hStack playbooks and rules. Specs take <code>playbook</code> and <code>design</code>; a bug fix and refactoring start with a test, and a feature can start with a design. Workers get hStack language rules from <code>skills</code> or detected files; a review finding can name a rule; <code>hstack status</code>, the board and <code>hstack mcp</code> show playbook, step and rules; <code>test_paths</code> names files the test step may add. The ledger moves to version 5, keeps a copy and refuses while a run is unfinished; 0.11.1 and 0.3.1 cannot read it. The <code>/benny</code> skill triages reports as a dry run. It differs from 0.3.1 in 35 known ways, listed in <a href="https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/tests/parity/differences.md">Allowed differences</a>. See the <a href="https://github.com/hugues-vnsgn/hstack/releases/tag/v0.12.0">notes of 0.12.0</a></td>
@@ -1970,6 +2027,7 @@ hstack resume &lt;run_id&gt;
 <li><strong>Saved edits of a stopped builder stay on your disk,</strong> in <code>~/.hstack/mirrors/</code>. They are never pushed.</li>
 </ul>
 <h2 id="hosts">What was seen on each host</h2>
+<p>With 0.13.0, on 2026-12-30 at GitHub, stand-in tests passed on Ubuntu 24.04 x64, Ubuntu 24.04 arm64 and Ubuntu 26.04 x64: all crate tests, the 65 tests of the attack suite and the 163 scenarios. In WSL2 with Ubuntu 24.04 on Windows Server 2025 x64, only the 65 tests of the attack suite ran and passed. Four live runs with real logins on Ubuntu 24.04 arm64 in a virtual machine reached <code>VERIFIED</code>. Two opened their pull request. <code>hstack</code> was killed during the build of the third, and <code>hstack resume</code> finished it. In the fourth, the <code>claude</code> login had run out, and hStack renewed it. The skills of 0.13.0 ran on 2026-12-30, loaded from a folder and not installed: in Claude Code (headless and in an Orca pane), Antigravity in an Orca pane, and omp one-shot in an Orca pane. They ran the Feature playbook, a small <code>notes delete</code> command and one review. Codex and Cursor: nothing with 0.13.0.</p>
 <p>For 0.12.0, a build from before the release was observed on real GitHub on 2026-12-29: a feature with a design, a bug fix and a refactoring went from the spec to the merge, with <code>agy</code> building two and <code>claude</code> one, and the other vendor reviewing each. A real ledger with ten finished runs upgraded from version 4 to 5 with every stored value unchanged, and 0.11.1 refused the new ledger with a message. With stand-ins, 155 whole-run tests pass, 35 of them new, with a <code>kill -9</code> in each new step. With the released program, a bug fix went from the spec to the merge on the same day, with one live fix round: <code>claude</code> refused the first fix, and a second <code>agy</code> builder repaired it. During that run the <code>claude</code> login ran out, and hStack renewed it and repeated the review without help. The skills ran live from a folder in Claude Code 2.1.358, Google Antigravity, Orca and omp: in each, one run took a small feature from the prompt to a reviewed commit. The released skills were then installed or updated in Claude Code, Codex, Antigravity and omp, as <a href="#update">Update</a> says. Cursor is unobserved for this version.</p>
 <p>All runs for 0.11.0 were on 2026-12-28 and 2026-12-29 on macOS. The skills runs used Claude Code 2.1.358, Orca 1.4.324, <code>agy</code> 1.6.4 and omp 19.8.15, with the plugin files of this release loaded from a folder and not installed. The factory runs used claude 2.1.358, <code>agy</code> 1.6.4 and <code>gh</code> 2.106.0. The first two used a build from before the release, and later ones the released program.</p>
 <p>On 2026-12-29, a new Claude Code session and a new Antigravity session ran a skill of an installed 0.11.0, and omp 19.8.15 updated its installed copy from 0.10.0 to 0.11.0 with <code>--force</code>. On 2026-12-29, a build of 0.11.1 from before the release was observed on the real GitHub: <code>hstack merge</code> refused a pull request whose base branch had changed and one in a renamed repository until <code>origin</code> had the new name; <code>hstack resume</code> worked once the base branch was set back, and the merge worked once <code>origin</code> was right. The released 0.11.1 was then installed in Claude Code, Codex and omp, in empty home folders and as an update of 0.11.0. Google Antigravity took the update from 0.11.0 to 0.11.1 with its install command. A new Claude Code session and a new Antigravity session each used a skill of the installed 0.11.1. No Codex or omp session has used an installed 0.11.1 yet.</p>
@@ -2013,7 +2071,9 @@ hstack resume &lt;run_id&gt;
 <p>Claude Code is the safest choice for a first try. The project keeps the full list in <a href="https://github.com/hugues-vnsgn/hstack/blob/main/docs/HOST-EVIDENCE.md">docs/HOST-EVIDENCE.md</a>.</p>
 <h2 id="limits">Known limits of the factory</h2>
 <ul>
-<li><strong>It needs a Mac with Apple silicon.</strong> The ready program is built for macOS 11 or newer, and live runs are on macOS 27 only. There is no ready program for an Intel Mac, Linux or Windows. On Linux it builds from source, but no worker can start and <code>hstack doctor</code> fails. Workers and Tier 1 run under <code>sandbox-exec</code>.</li>
+<li><strong>It needs macOS or Linux.</strong> On a Mac it needs Apple silicon and macOS 11 or newer; live runs are on macOS 27 only. On Linux it needs an x86_64 or arm64 processor; only Ubuntu is tested. Native Windows is not supported yet. Workers and Tier 1 run under <code>sandbox-exec</code> on macOS and under <code>bubblewrap</code> on Linux.</li>
+<li><strong>Linux is weaker than macOS in some places.</strong> A worker can start any file that it can read, including one that it made; that program is in the same cage. A worker can make a second <code>.git</code> in its workspace; hStack finds it before it commits or saves, but not after a timeout, used budget or failed worker. The <code>claude</code> login copy cannot renew itself and does not include <code>~/.claude.json</code>. The <code>agy</code> login copy can renew itself, and any JSON object that a worker leaves there replaces the owner's login.</li>
+<li><strong>The static Linux program does not read <code>/etc/nsswitch.conf</code>.</strong> A user from a directory service must set <code>HOME</code> and <code>USER</code>, and <code>.local</code> names do not resolve.</li>
 <li><strong>It takes one change at a time.</strong> It cannot choose the goal or plan multiple work items, install a package or run a migration tool; a feature with <code>design: true</code> runs its own design step. While one run works in a repository, <code>hstack</code> refuses to start or change another run there.</li>
 <li><strong>A live worker can still be stuck.</strong> <code>LIVE</code> means that the process runs, not that it makes progress.</li>
 <li><strong>A red base can go unseen.</strong> For a feature or refactoring, when the builder's change is green, nothing tests the base. A bug fix tests the base before its first builder.</li>
@@ -2021,7 +2081,8 @@ hstack resume &lt;run_id&gt;
 <li><strong>The base branch can change in the seconds before a merge.</strong> <code>hstack merge</code> checks the base branch before the checks and again after the merge, but <code>gh pr merge</code> cannot name the branch. If somebody changes it between those checks, the commit can land in the other branch and the run ends <code>BLOCKED_PR_DRIFTED</code> instead of <code>MERGED</code>.</li>
 <li><strong>A real merge queue and a pull request from a real fork are unobserved live.</strong> Tests with stand-ins cover both. If GitHub accepts a merge and still shows the pull request open after about 5 seconds, <code>hstack merge</code> exits with 1 and says <code>has not merged it yet</code>; the run stays <code>PR_OPENED</code>, and <code>hstack resume &lt;run_id&gt;</code> records <code>MERGED</code> later.</li>
 <li><strong>A changed <code>origin</code> stops a merge.</strong> <code>hstack merge</code> and <code>hstack resume</code> refuse until <code>origin</code> names the repository of the pull request. After a rename on GitHub, set <code>origin</code> to the new name and run the command again.</li>
-<li><strong>Not seen live with 0.12.0:</strong> a refused design, a test step that was refused, a large project, and any language other than Rust and JavaScript. Stand-in tests cover most of these. Among the older gaps are a stop at a real usage limit in any step, <code>hstack override-verifier</code> and a repo with Gradle; <a href="https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/docs/FACTORY.md#known-limits">Known limits</a> has the full list.</li>
+<li><strong>Not seen live with 0.12.0:</strong> a refused design, a test step that was refused, a large project, and any language other than Rust and JavaScript. Stand-in tests cover most of these. Among the older gaps are a stop at a real usage limit in any step, <code>hstack override-verifier</code> and a repo with Gradle; <a href="https://github.com/hugues-vnsgn/hstack/blob/v0.13.0/docs/FACTORY.md#known-limits">Known limits</a> has the full list.</li>
+<li><strong>Not seen with 0.13.0:</strong> installing or updating to the released 0.13.0 on any host; real workers on x64, Ubuntu 26.04 or WSL2; crate tests, scenarios and <code>hstack doctor</code> in WSL2; a merge by <code>hstack merge</code> from Linux; a download of a Linux release file; <code>agy</code> on a desktop with a password store; a real <code>agy</code> renewal under the old file name; which name a new <code>agy</code> login on the Mac writes; posting <code>/benny</code> in a real Slack workspace; and the other <a href="https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/docs/RELEASE-0.12.0.md#known-gaps">0.12.0 known gaps</a>.</li>
 <li><strong>A red check of any kind counts as proof of a bug,</strong> also a red lint. Only the review sees whether the test failed for the right reason.</li>
 </ul>
 <h2 id="next">Where to look next</h2>
@@ -2039,7 +2100,7 @@ hstack resume &lt;run_id&gt;
 </tr>
 <tr>
 <td>Each command, config key and state of the factory</td>
-<td><a href="https://github.com/hugues-vnsgn/hstack/blob/v0.12.0/docs/FACTORY.md">docs/FACTORY.md</a></td>
+<td><a href="https://github.com/hugues-vnsgn/hstack/blob/v0.13.0/docs/FACTORY.md">docs/FACTORY.md</a></td>
 </tr>
 <tr>
 <td>What changed in a version</td>
@@ -2047,7 +2108,7 @@ hstack resume &lt;run_id&gt;
 </tr>
 <tr>
 <td>The steps of a playbook</td>
-<td><a href="https://github.com/hugues-vnsgn/hstack/tree/v0.12.0/plugin/skills/hugues-mode/playbooks">The playbooks folder</a></td>
+<td><a href="https://github.com/hugues-vnsgn/hstack/tree/v0.13.0/plugin/skills/hugues-mode/playbooks">The playbooks folder</a></td>
 </tr>
 <tr>
 <td>To report a problem</td>
