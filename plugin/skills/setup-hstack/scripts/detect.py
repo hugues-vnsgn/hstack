@@ -16,8 +16,6 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 ALIASES = {"opus": "claude-opus-5-6", "sonnet": "claude-sonnet-5-6", "haiku": "claude-haiku-5-5",
            "fable": "claude-fable-5-2"}
 OFF_ANTHROPIC = ("CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY")
-PANE_VARIABLES = ("ORCA_TERMINAL_HANDLE", "ORCA_PANE_KEY", "ORCA_TAB_ID")
-BOT_VARIABLE = "ORCA_BOT_TOOLS_TOKEN"
 OTHER_CLIS = ("codex", "gemini", "cursor-agent", "opencode")
 VENDORS = (("claude-", "Anthropic"), ("gemini-", "Google"))
 PARENT_VENDORS = ((re.compile("claude|opus|sonnet|haiku|fable", re.I), "Anthropic"), (re.compile("gemini", re.I), "Google"))
@@ -35,6 +33,7 @@ ORCA_AGENTS = {"claude": (ORCA_CLAUDE, "claude-"), "antigravity": (ORCA_AGY, "ge
 ROUTES = {
     "plain": ((AGENT_TOOL, ""), (AGY, "gemini-4-")),
     "pane": ((AGENT_TOOL, ""), (AGY, "gemini-4-")),
+    "chat": ((AGENT_TOOL, ""), (AGY, "gemini-4-")),
     "bot": ((ORCA_CLAUDE, "claude-"), (ORCA_AGY, "gemini-4-")),
 }
 HOST_ROUTES = {
@@ -51,9 +50,7 @@ def routes(found: dict) -> tuple:
 
 
 def context(env) -> str:
-    if any(env.get(name) for name in PANE_VARIABLES):
-        return "pane"
-    return "bot" if env.get(BOT_VARIABLE) else "plain"
+    return load_worker().orca_place(env) or "plain"
 
 
 def vendor(model: str) -> Optional[str]:
@@ -443,15 +440,17 @@ def quota_text(quota: dict) -> str:
 
 
 def render(full: dict) -> str:
-    names = {"plain": "no Orca variable", "pane": "an Orca pane", "bot": "an Orca bot"}
+    names = {"plain": "no Orca variable", "pane": "an Orca pane", "chat": "an Orca chat", "bot": "an Orca bot"}
     out = ["## CLIs found", f"- context: {names[full['context']]}"]
     if full.get("host"):
         out.append(f"- host: {HOST_NAMES[full['host']]}")
+    claude_start = ("through worker.py with harness claude" if full["context"] == "plain" else
+                    "in its own Orca terminal, or for a code review through worker.py")
     for source in full["sources"]:
         state = "runs here" if source["runs_here"] else "listed only, no start here"
         models = "; ".join(f"{model} at {', '.join(efforts)}" for model, efforts in source["models"].items())
         if source["route"] == CLAUDE_CLI and not source["error"]:
-            models = f"claude at {source['path']}" + (". Any claude-* id starts through worker.py with harness claude, "
+            models = f"claude at {source['path']}" + (f". Any claude-* id starts {claude_start}, "
                                                      "unverified unless Orca's claude agent lists it" if source["runs_here"] else "")
         if source["route"] == OMP and not source["error"]:
             models = models or (f"omp at {source['path']}, which runs only a <provider>/<model-id> that the user "
