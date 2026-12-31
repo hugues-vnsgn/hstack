@@ -47,7 +47,7 @@ Then detect Gemini 4 Neon, Gemini 4 Carbon and Gemini 4 Hydrogen. Run `command -
 
 Run these checks with `python3 <skill dir>/scripts/detect.py --agent-tool <models> --efforts <efforts> --parent <model ID>`, where `<skill dir>` is the folder that holds this file. Pass the `model` and effort values from the agent tool's schema, comma-separated, such as `--agent-tool opus,sonnet,haiku,fable --efforts low,medium,high,xhigh,max` in Claude Code, and your own model ID as `--parent`. The script sends no prompt. It applies this step's rules, runs `agy models`, and in Orca runs the reference below. It also looks for `omp`, and reads its model list only when a role names a model with a `/` or you pass `--omp-search`. It checks `PATH` for a fixed list of four other agent CLIs, the script's `OTHER_CLIS`, and lists each one it finds. No role value names a model for those CLIs, so the script reads no model list from them. Show the user its **CLIs found** section.
 
-When an `ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY`, `ORCA_TAB_ID` or `ORCA_BOT_TOOLS_TOKEN` variable is set, read [Orca agents and routes](references/orca-agents.md) in full. It adds Orca's agents to this step and rules to steps 3 and 6.
+When an `ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY`, `ORCA_TAB_ID`, `ORCA_BOT_TOOLS_TOKEN` or `ORCA_STRUCTURED_SESSION` variable is set, read [Orca agents and routes](references/orca-agents.md) in full. It adds Orca's agents to this step and rules to steps 3 and 6.
 
 ### 2. Load current state
 

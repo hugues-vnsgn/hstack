@@ -11,10 +11,10 @@ If your brief starts by naming `worker.md`, you are a worker, not the lead. Do t
 
 ## Start a worker
 
-Follow omp's row in [Pick the route](../workers.md#pick-the-route).
+Follow omp's row in [Pick the route](../workers.md#pick-the-route), and its rule for Orca.
 
 - **Orca bot chat:** start every worker with [`worker-start`](orca-bot-start.md).
-- **`claude-*`:** run `python3 "<plugin>/adapters/worker.py" <job.json>` through `bash`, with `harness: claude` in the job. Set its other fields as "For that Claude job" in [Antigravity's rules](antigravity.md#start-a-worker) says.
+- **`claude-*`:** outside Orca, or for a code review, run `python3 "<plugin>/adapters/worker.py" <job.json>` through `bash`, with `harness: claude` in the job. Set its other fields as "For that Claude job" in [Antigravity's rules](antigravity.md#start-a-worker) says.
 - **`gemini-4-*`:** [call Gemini through agy](antigravity.md#call-gemini-through-agy).
 - **Never buy a Claude or Gemini model through omp's own provider or gateway.** It bills per token. So never start such a role with `task`, and never ask for or change the user's `task.perCallModel` setting.
 - **Time:** `bash` stops a command after 300 seconds by default. Pass a `timeout` of at least the job's `timeout_s` plus 60, at most 3600.
@@ -38,7 +38,7 @@ Not yet seen: messaging or closing a `task` worker.
 
 ## Call a model through omp
 
-In an Orca pane, a model written `<provider>/<model-id>` runs in [an omp terminal](orca-pane-omp.md). Elsewhere it runs only as a `worker.py` job with `harness: omp`.
+In an Orca pane or chat, a model written `<provider>/<model-id>` runs in [its own Orca terminal](orca-worker.md). Elsewhere, and for a code review, it runs only as a `worker.py` job with `harness: omp`.
 
 - **Never a Claude or Gemini model.** Take its own [route](../workers.md#pick-the-route).
 - **Use one only where the models file or the user names it.** It bills per token, so cap it: `--max-cost` or `max_cost_usd`.

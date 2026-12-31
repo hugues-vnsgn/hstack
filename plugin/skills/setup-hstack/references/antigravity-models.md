@@ -25,7 +25,7 @@ Run step 1 as written. The script then applies these rules.
 
 - The agent tool, `invoke_subagent`, starts only `gemini-4-*` ids. Pass the model values its schema lists to `--agent-tool` as they are, such as `Gemini Neon (High)`. The script finds each one's id in `agy models`. When the schema offers no model choice, pass `--agent-tool ""`. A `claude-*` id it lists never counts for it.
 - `agy` starts only `gemini-4-*` ids, read from `agy models` as step 1 says. A `claude-*` id that `agy models` lists never counts.
-- The `claude CLI` route starts every `claude-*` alternative, as a `worker.py` job with `harness: claude`. It exists when `command -v claude` finds `claude`. The script never runs `claude`.
+- The `claude CLI` route starts every `claude-*` alternative, as a `worker.py` job with `harness: claude`. In an Orca pane or chat, only a code review runs so, and any other worker opens in [its own terminal](../../../adapters/hosts/orca-worker.md). The route exists when `command -v claude` finds `claude`. The script never runs `claude`.
 
 **CLIs found** names the host, then a `claude CLI` line with the path it found, or
 `claude is not on PATH`.
@@ -48,7 +48,7 @@ start workers there.
 
 ## What stays unverified
 
-- A `claude-*` alternative on the `claude CLI` route. `claude` lists no models without a prompt. In an Orca pane, an id that `orca agent models --agent claude --json` lists at that effort counts as verified, per [Orca agents and routes](orca-agents.md).
+- A `claude-*` alternative on the `claude CLI` route. `claude` lists no models without a prompt. In an Orca pane or chat, an id that `orca agent models --agent claude --json` lists at that effort counts as verified, per [Orca agents and routes](orca-agents.md).
 - The other hosts' alternatives, as step 4 says.
 
 Name each one in step 6.

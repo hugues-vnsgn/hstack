@@ -253,9 +253,8 @@ def test_a_page_that_cannot_be_read_is_not_announced(tmp_path: Path) -> None:
 
 # The pages of each lane, and the most words that its lead may have to read before a dispatch.
 LANES = {
-    "one-shot": (["orca-pane-one-shot.md"], 3750),
-    "interactive": (["orca-pane-commands.md", "orca-pane-interactive.md"], 3925),
-    "omp": (["orca-pane-commands.md", "orca-pane-omp.md"], 4125),
+    "review": (["orca-pane-one-shot.md"], 3825),
+    "worker": (["orca-pane-commands.md", "orca-worker.md"], 4675),
 }
 
 
