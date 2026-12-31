@@ -36,6 +36,15 @@ USAGE = (TESTS / "fixtures/agy/agy-1.5.28-usage.json").read_text(encoding="utf-8
 STREAM = (TESTS / "fixtures/agy/agy-1.5.31-stream.ndjson").read_text(encoding="utf-8")
 OMP_STREAM = (TESTS / "fixtures/omp/omp-19.8.14-stream.ndjson").read_text(encoding="utf-8")
 OMP_MODEL = "some-gateway/deepseek/deepseek-v9"
+BOT_TOKEN = "bot-token-canary-8c41"
+# What Orca sets in each place. A bot chat and a bot's worker have the chat's variable too.
+CHAT = {"ORCA_STRUCTURED_SESSION": "chat-1"}
+ORCA: dict[str, dict[str, str]] = {
+    "pane": {"ORCA_TERMINAL_HANDLE": "term_1", "ORCA_PANE_KEY": "tab:leaf", "ORCA_TAB_ID": "tab"},
+    "bot": {"ORCA_BOT_TOOLS_TOKEN": BOT_TOKEN, **CHAT},
+    "chat": CHAT,
+    "bot's worker": {"ORCA_TERMINAL_HANDLE": "structworker_1", **CHAT},
+}
 
 
 def claude_result(**fields: Any) -> dict[str, Any]:

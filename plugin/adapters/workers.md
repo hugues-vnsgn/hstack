@@ -4,10 +4,18 @@ A worker is a subagent or CLI process that does one assignment and never passes 
 
 ## Check for Orca first
 
-Run `[ -n "${ORCA_TERMINAL_HANDLE-}${ORCA_PANE_KEY-}${ORCA_TAB_ID-}" ]`.
+Run this:
 
-- It succeeds: read [orca-pane.md](hosts/orca-pane.md) in full.
-- It fails, and `[ -n "${ORCA_BOT_TOOLS_TOKEN-}" ]` succeeds: read [orca-bot.md](hosts/orca-bot.md) in full. Never print the token.
+```sh
+if [ -n "${ORCA_TERMINAL_HANDLE-}${ORCA_PANE_KEY-}${ORCA_TAB_ID-}" ]; then echo pane
+elif [ -n "${ORCA_BOT_TOOLS_TOKEN-}" ]; then echo bot
+elif [ -n "${ORCA_STRUCTURED_SESSION-}" ]; then echo chat
+else echo none; fi
+```
+
+- `pane` or `chat`: read [orca-pane.md](hosts/orca-pane.md) in full.
+- `bot`: read [orca-bot.md](hosts/orca-bot.md) in full. Never print the token.
+- `none`: you are outside Orca, even if its app is running.
 
 ## Write the brief
 
@@ -48,15 +56,18 @@ Also:
 | omp | `worker.py` with `harness: claude` | `worker.py` or `agy -p` | `worker.py` |
 | Orca bot chat, any host | `worker-start --agent claude` | `worker-start --agent antigravity` | None |
 
-- In an Orca pane, `<provider>/<id>` gets [an omp terminal](hosts/orca-pane-omp.md). Run other `worker.py` jobs with `--pane` [in a split](hosts/orca-pane-one-shot.md), never `agy -p`.
+- **In an Orca pane or chat,** where the table or a rule below says `worker.py` or `agy -p`, do this instead:
+  - A code review whose verdict counts gets [the review lane](hosts/orca-pane-one-shot.md). That is an interrogate reviewer, arena's cross-judge, the reviewer of [One review](../skills/hugues-mode/playbooks/opening-a-pr.md#one-review), a verifier, or Factory run's Claude reviewer.
+  - Every other job, such as a build, an arena runner, research or an audit, gets [its own Orca terminal](hosts/orca-worker.md).
+
+  The Agent tool and `invoke_subagent` stay.
 - Not yet seen: Codex rejecting a Claude ID or running `agy`.
 - When a step requires Claude, as Factory run's review does, take no other model. Outside Claude Code and Orca bot chats, start it with `worker.py` and `harness: claude`.
 - `python3 "<plugin>/adapters/worker.py" --help` explains jobs, states and exit codes. [Call Gemini through agy](hosts/antigravity.md#call-gemini-through-agy) lists the checks to run first.
 - **Access.** Use `read` for research and review, `edit` to change files or write repros, and `owner-approved` only when the task says the owner approved it.
-- **Commands.** One command outside the access and `allow` ends a run `denied`. List every command the job needs in `allow`, and say in the brief to run no other. [Gemini](hosts/antigravity.md#start-a-gemini-worker) needs exact wording. If you cannot list them, use an agent-tool worker.
+- **Commands.** In a `worker.py` or `agy -p` run, one command outside the access and `allow` ends it `denied`. List every command the job needs in `allow`, and say in the brief to run no other. [Gemini](hosts/antigravity.md#start-a-gemini-worker) needs exact wording. If you cannot list them, use an agent-tool worker.
 - **Rejected runs.** Before you discard a `denied` or `failed` run, read its `structured` and `text`. If `git status` shows that it changed files, start the next alternative in a fresh checkout of the same base.
 - Never retry around a denial or classifier block.
-- Start an interactive `agy` only when the owner asks, never for a verdict.
 
 ## Model defaults and role labels
 

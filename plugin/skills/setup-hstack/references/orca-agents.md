@@ -6,11 +6,12 @@ rules to steps 3 and 6.
 
 ## When it applies
 
-It applies in an Orca pane or an Orca bot. Test the environment and never print
-a value.
+It applies in an Orca pane, an Orca bot or an Orca chat. Test the environment and
+never print a value. The first match wins.
 
 - An Orca pane: `[ -n "${ORCA_TERMINAL_HANDLE-}" ]`, `[ -n "${ORCA_PANE_KEY-}" ]` or `[ -n "${ORCA_TAB_ID-}" ]` is true.
 - An Orca bot: `[ -n "${ORCA_BOT_TOOLS_TOKEN-}" ]` is true and the three pane tests are false.
+- An Orca chat: `[ -n "${ORCA_STRUCTURED_SESSION-}" ]` is true and the four tests above are false. It has the routes of a pane.
 
 Never print the token. It is Orca's key to the bot tool relay. With none of
 these set, run step 1 as written and ignore this file.
@@ -34,11 +35,11 @@ aliases `opus`, `fable`, `sonnet` and `haiku`, and any `claude-*` id that only
 Union the result with step 1's sets: the agent tool's models and the ids `agy
 models` lists. One alternative can have more than one route, and you keep each.
 An agent that Orca does not list is not an Orca route. It does not remove the
-host's agent tool or `agy` in a pane.
+host's agent tool or `agy` in a pane or chat.
 
 Show every agent the first command lists, so the user sees what the team can
 start. `codex`, `omp`, `gemini` and `claude-agent-teams` have no route here as
-Orca agents. A model with a `/` runs in an omp terminal, in a pane only. No role value
+Orca agents. A model with a `/` runs in an omp terminal, in a pane or chat only. No role value
 names a model for the other three, and `orca agent models --agent gemini`
 returns `capability_unsupported`, so do not query them or write a route for them.
 When `orca` is missing or a command fails, detect nothing from Orca, say so, and
@@ -46,16 +47,18 @@ go on with step 1's sets.
 
 ## Routes by family
 
-| Family | Vendor | Route in a pane | Route in a bot |
+| Family | Vendor | Route in a pane or chat | Route in a bot |
 |---|---|---|---|
 | `claude-*` | Anthropic | The host's agent tool, when step 1 detected the id there. In Google Antigravity and in omp, the `claude CLI` route of [Antigravity model roles](antigravity-models.md#what-to-detect) | `worker-start --agent claude`, per [Start a worker](../../../adapters/hosts/orca-bot-start.md) |
-| `gemini-4-*` | Google | In Google Antigravity, `invoke_subagent` when step 1 detected the id there. Otherwise `agy` through the [headless lane](../../../adapters/hosts/orca-pane-one-shot.md), per [Call Gemini through agy](../../../adapters/hosts/antigravity.md#call-gemini-through-agy) | `worker-start --agent antigravity`, per the same page |
-| A model with a `/` | Its own | omp in [its own terminal](../../../adapters/hosts/orca-pane-omp.md), per [omp model roles](omp-models.md#models-that-run-through-omp) | None: the next alternative |
+| `gemini-4-*` | Google | In Google Antigravity, `invoke_subagent` when step 1 detected the id there. Otherwise `agy`, per [Call Gemini through agy](../../../adapters/hosts/antigravity.md#call-gemini-through-agy) | `worker-start --agent antigravity`, per the same page |
+| A model with a `/` | Its own | omp, per [omp model roles](omp-models.md#models-that-run-through-omp) | None: the next alternative |
 
-A route runs here when something detected it and this session can start it. A
-pane starts each family as the table says, never through `orca --agent`. The
-headless lane runs `agy`, so in a pane a `gemini-4-*` alternative that only Orca
-lists is unverified. A bot starts every worker through `worker-start`.
+A route runs here when something detected it and this session can start it. In a
+pane or chat, the `claude`, `agy` or omp of a route opens in
+[its own Orca terminal](../../../adapters/hosts/orca-worker.md), and a code review
+runs in [the review lane](../../../adapters/hosts/orca-pane-one-shot.md). Neither
+uses `orca --agent`. Both run `agy` itself, so there a `gemini-4-*` alternative
+that only Orca lists is unverified. A bot starts every worker through `worker-start`.
 There only an Orca route runs, and an alternative that only `agy` lists does not.
 In a bot, a `gemini-4-*` alternative has the route `orca --agent antigravity`
 only when Orca lists it at that effort and, when `agy models` runs without error

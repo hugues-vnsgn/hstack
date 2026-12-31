@@ -102,49 +102,47 @@ HOMES: Mapping[str, list[str]] = {
         "**Read:** `orca terminal read --terminal <handle> --screen` reads",
         "**Wait:** `orca terminal wait --terminal <handle> --for tui-idle",
         "| Wait result | Meaning",
-        '| `ok: false`, `error.code: "timeout"` | Timed out',
+        '| `ok: false`, `error.code: "timeout"` | Still working,',
         '| `error.code: "terminal_exited"`, or `result.wait.status` is',
         '| `result.wait.blockedReason: "agent-trust-workspace"` | Trust',
-        "After a timeout, idle or another `blockedReason`, read the screen.",
+        '| `result.wait.blockedReason: "agent-interactive-prompt"` | omp',
+        "After a timeout, idle or any `blockedReason`, read the screen.",
         "| `result.wait.satisfied: true` | Idle, not DONE",
-        "`tui-idle` did not fire under a Claude Code permission card.",
         "but `false` or `tab_not_found` can mean success.",
         "A worker is lost when a send returns `terminal_not_writable`,",
         "`terminal_handle_stale` can follow an Orca restart.",
     ],
-    "hosts/orca-pane-interactive.md": [
-        "Use this lane when the worker needs more than one turn.",
-        "**Your hStack is the installed copy, and `orca worktree list` shows",
-        "Orca adds a permission flag, by default",
-        "`orca terminal create --command \"cd '<abs>' && claude --plugin-dir",
-        "Then:",
-        "In a folder that it does not trust yet, Claude Code shows a dialog",
-        "in Codex after `$hstack:hugues-mode`.",
-        "Take the model, the effort and the `hugues-mode/SKILL.md` it read",
-        "In your evidence store, record its handle, worktree path, DONE",
-    ],
-    "hosts/orca-pane-omp.md": [
+    "hosts/orca-worker.md": [
         "so the owner can watch it and type to it.",
+        "Its last line is `DONE`, or `BLOCKED` below the reason.",
         "omp then asks on its screen before any other command,",
-        "whose last line is `DONE`, or `BLOCKED` below the reason.",
+        "Only these rules stop `agy` from editing there.",
+        "Never allow a rebase or a push. `<reports>` is",
+        "If it returns `selector_not_found`, add `--worktree path:<abs>`",
+        "`worktreeId` names a workspace, not the `cd` folder.",
         "`--no-tools` keeps the owner's MCP servers and extensions out.",
-        "`No model selected` means a wrong id or no login:",
+        "For a wrong model or `No model selected`, close the terminal",
+        "answer it only in a folder that this run made.",
+        'Only when "Yes" is selected, send `--enter` alone.',
+        "never answer. Tell the owner what it asks,",
         "`Cost cap reached` ends the work.",
-        "On `agent-interactive-prompt`, tell the owner what omp asks and do not answer.",
-        "Leave out `--wait-submit`, which proves nothing for omp,",
+        "At the deadline, close the terminal and count the job as timed out.",
         "Text on the input line is the owner's draft: do not send, and ask the owner.",
-        "in the repository's checkouts with one from before step 3.",
+        "compare `git status` in the repository's checkouts with step 4.",
+        "Record its handle, checkout, DONE time, head SHA and closure",
         "Never close it.",
     ],
     "hosts/orca-pane-one-shot.md": [
-        "It has no trust dialog and needs no send.",
+        "Without that field, `worker.py` starts no reviewer here",
+        "This lane has no trust dialog and needs no send.",
         "Before every launch, rewrite the file or change its `id`.",
-        "or it starts with `structworker_`, run the job in your own shell",
+        "One that starts with `structworker_` does not count.",
         "or if that is unset, the one that `orca terminal list --json` shows",
-        "Run `orca terminal split --terminal <your handle> --json --command",
+        "With a handle, run `orca terminal split --terminal <your handle> --json",
+        "Without one, run `orca terminal create --title",
         "From your own shell, in the background if you can, run `python3",
         "On exit 0, read `<out_dir>/<id>.status.json`.",
-        "If its pane is still open, read the runner's error there before you",
+        "If its terminal is still open, read the runner's error there before you",
         "If you just checked the quota for a batch, set `skip_quota_check:",
     ],
     "hosts/orca-pane.md": [
@@ -159,9 +157,7 @@ HOMES: Mapping[str, list[str]] = {
         "Not yet seen: any Codex pane.",
         "Skipped in Orca: Runs, Tasks, Dispatches, `worker_done`, heartbeats",
         "After any other result it is held open for the owner.",
-        "`orca agent launch` adds the flag of Orca's own mode for that agent,",
-        "Write on the Workers line the mode that the worker's screen shows,",
-        "In Orca's `full-access` mode, the default, it approves its own tool calls.",
+        "Never start a worker with `orca agent launch`,",
         "never with `--all` or `--tab`.",
         "Close a round's panes before the next round opens any,",
         "Main sessions may message each other,",
@@ -218,12 +214,11 @@ UNCONDITIONAL: Mapping[str, list[str]] = {
         "Pass `--json` to every `orca` command and read the result.",
         "Never run `orca worktree create` or `orca repo add`.",
         "Send to and close only panes that this run created. An observer only lists and reads.",
-        "Exception: send to an owner-named omp terminal.",
-        "only when the task says that the owner approved it. Otherwise pass no permission flag",
-        "**An interactive `agy`,** only when the owner asks",
+        "Exception: send to a terminal that the owner names as a worker.",
+        "Skip permissions only when the task says that the owner approved it.",
         "never answer a permission card",
         "never with `--all` or `--tab`",
-        "except held headless panes",
+        "except held review panes",
         "Do not close a held pane or send to it.",
         "Never use `orca terminal send` to a peer. It types as the user.",
         "Orca wrote that, not the owner.",
@@ -260,9 +255,8 @@ TRIGGERS: Mapping[str, Mapping[str, list[str]]] = {
     },
     "hosts/orca-pane.md": {
         "orca-pane-commands.md": ["`orca terminal read`", "`wait`", "`send`", "`close`", "exited"],
-        "orca-pane-one-shot.md": ["`worker.py`", "`orca terminal split`"],
-        "orca-pane-omp.md": ["`<provider>/<id>`", "omp terminal"],
-        "orca-pane-interactive.md": ["`orca agent launch`", "`orca terminal create`", "trust"],
+        "orca-pane-one-shot.md": ["code review", "`worker.py`", "`orca terminal split`"],
+        "orca-worker.md": ["omp, `agy` or Claude Code", "`orca terminal create`", "trust"],
     },
     "hosts/orca-bot.md": {
         "orca-bot-start.md": ["`worker-start`", "brief", "independent check"],
@@ -270,6 +264,12 @@ TRIGGERS: Mapping[str, Mapping[str, list[str]]] = {
         "orca-bot-group.md": ["group message", "team list"],
     },
 }
+
+
+def _slices(kind: str) -> list[Path]:
+    """The pages of a card: those with its name in theirs, and a pane's worker page."""
+    names = [f"orca-{kind}-*.md", *(["orca-worker.md"] if kind == "pane" else [])]
+    return [page for name in names for page in (ADAPTERS / "hosts").glob(name)]
 
 
 def _pages() -> dict[str, str]:
@@ -314,7 +314,7 @@ def test_every_slice_is_in_the_index_of_its_own_card() -> None:
     """A page that no index names is lost to a session, because nothing else points at it."""
     for kind in ("pane", "bot"):
         card = f"hosts/orca-{kind}.md"
-        slices = {page.name for page in (ADAPTERS / "hosts").glob(f"orca-{kind}-*.md")}
+        slices = {page.name for page in _slices(kind)}
         assert slices == set(_index(card)) == set(TRIGGERS[card])
     own = {page.name for page in ADAPTERS.glob("*.md")} - {"host.md"}
     assert own == {page for page in _index("host.md") if "/" not in page}
@@ -381,7 +381,7 @@ def test_an_orca_command_on_a_card_or_a_slice_is_one_that_the_card_allows(
 
 @pytest.mark.parametrize("kind", ["pane", "bot"])
 def test_a_slice_that_a_link_opened_first_sends_the_session_to_its_card(kind: str) -> None:
-    pages = list((ADAPTERS / "hosts").glob(f"orca-{kind}-*.md"))
+    pages = _slices(kind)
     assert len(pages) == len(TRIGGERS[f"hosts/orca-{kind}.md"])
     for page in pages:
         first = page.read_text(encoding="utf-8").split("\n\n")[1]

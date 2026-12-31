@@ -16,8 +16,9 @@
 # The written check in workers.md stays. It is the only path for Codex and omp,
 # which load no plugin hook.
 #
-# The page names below are files in adapters/hosts/, and each place is the title of its page.
-# Change both together. A pane page also binds a session that only watches or answers, so its
+# The page names below are files in adapters/hosts/, and each place is the title of its page,
+# but an Orca chat gets the pane page. Change both together, and the places with orca_place
+# in adapters/worker.py. A pane page also binds a session that only watches or answers, so its
 # deadline names an orca command and a message beside the first dispatch, as adapters/host.md
 # does. Each page's own table names the page to read before each kind of step.
 #
@@ -48,11 +49,14 @@
 # chat is the token set with all three pane variables unset. A session with the token
 # and any pane variable gets the pane page, because a bot's worker must never get the bot
 # one. Orca 1.4.321's source strips the token from every pane, and four workers that a bot
-# started on 1.4.281 had none. A worker that runs as a chat has only ORCA_TERMINAL_HANDLE,
-# `structworker_...`, and no pane. It gets the pane page too, which says so. Per the same
-# source, a chat that is neither a bot nor a worker has none of the four variables, so it
-# gets no page. That is unobserved. The token is Orca's key to the bot tool relay, so the
-# hook tests that it is set and never prints, echoes or logs its value.
+# started on 1.4.281 had none. A worker that runs as a chat has no pane, and only
+# ORCA_TERMINAL_HANDLE of the pane variables, `structworker_...`. It gets the pane page too,
+# which says so. A chat that is neither a bot nor a worker has none of the four variables,
+# only ORCA_STRUCTURED_SESSION. That was observed on Orca 1.4.327 on 2026-12-31 in Claude Code
+# and in Antigravity, where only the names were read. It gets the pane page. The other two
+# kinds of chat set that variable too, so it is tested last. The token is Orca's key to
+# the bot tool relay, so the hook tests that it is set and never prints, echoes or logs
+# its value.
 #
 # Google Antigravity reads the plugin's root hooks.json, never hooks/hooks.json, and
 # that file runs `sh ./hooks/host-detect.sh antigravity`. Antigravity runs a hook
@@ -89,6 +93,9 @@ elif [ -n "${ORCA_TERMINAL_HANDLE:-}" ] || [ -n "${ORCA_PANE_KEY:-}" ] || [ -n "
 elif [ -n "${ORCA_BOT_TOOLS_TOKEN:-}" ]; then
     place="an Orca bot chat"
     page="${plugin_root}/adapters/hosts/orca-bot.md"
+elif [ -n "${ORCA_STRUCTURED_SESSION:-}" ]; then
+    place="an Orca chat"
+    page="${plugin_root}/adapters/hosts/orca-pane.md"
 fi
 
 # Only Claude Code sends the event. Reading it to its end could hang where stdin stays open,

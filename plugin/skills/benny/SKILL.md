@@ -150,7 +150,7 @@ A state that ends in `_intended`, or `ticketed`, means that a run stopped after 
 
 ## Let the user watch in Orca
 
-1. Find your handle as step 2 of [One-shot worker in an Orca pane](../../adapters/hosts/orca-pane-one-shot.md) says. If you find none, run the command in your own shell and say so.
+1. Find your handle as step 2 of [Code review in an Orca pane or chat](../../adapters/hosts/orca-pane-one-shot.md) says. If you find none, run the command in your own shell and say so.
 2. Write this script to a new file outside the project:
 
    ```sh

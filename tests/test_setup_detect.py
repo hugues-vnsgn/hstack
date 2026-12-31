@@ -32,6 +32,7 @@ WHERE = {
     "plain": {},
     "pane": {"ORCA_PANE_KEY": "p"},
     "bot": {"ORCA_BOT_TOOLS_TOKEN": TOKEN},
+    "chat": {"ORCA_STRUCTURED_SESSION": "s"},
 }
 QUOTA = (
     "Gemini Models quota: gemini-weekly 24% left, resets 2026-12-17T03:53:50Z, "
@@ -176,9 +177,12 @@ def test_each_source_lists_its_models_and_no_command_sends_a_prompt(rig: DetectR
         ("bot", {}, "bot"),
         ("bot", {"ORCA_TERMINAL_HANDLE": "t"}, "pane"),
         ("bot", {"ORCA_TAB_ID": "t"}, "pane"),
+        ("bot", {"ORCA_STRUCTURED_SESSION": "s"}, "bot"),
+        ("chat", {}, "chat"),
+        ("chat", {"ORCA_TERMINAL_HANDLE": "structworker_1"}, "pane"),
     ],
 )
-def test_orca_is_asked_only_in_a_pane_or_a_bot(
+def test_orca_is_asked_only_where_it_runs_the_session(
     rig: DetectRig, where: str, env: dict[str, str], context: str
 ) -> None:
     rig.orca()
@@ -561,6 +565,38 @@ def test_in_antigravity_orcas_claude_list_verifies_a_claude_cli_model(rig: Detec
     full = antigravity(rig, roles, where="bot")
     assert runs(full, "swarm workers")[1] == "orca --agent claude"
     assert source(full, "claude CLI")["runs_here"] is False
+
+
+@pytest.mark.parametrize("host", ["antigravity", "omp", None])
+def test_a_chat_has_the_routes_of_a_pane(rig: DetectRig, host: str | None) -> None:
+    rig.agy()
+    rig.orca()
+    rig.stub("claude")
+    omp_lists(rig)
+    roles = (
+        f"bug-fix: {OMP_ID} high\nhillclimb: claude-opus-5-6 high\n"
+        "perf-issue: gemini-4-neon high\n"
+    )
+    pane, chat = [rig.full(roles, where, host=host) for where in ("pane", "chat")]
+    assert runs(chat, "bug-fix")[1] == "omp"
+    assert {**chat, "context": "pane"} == pane
+    assert "- context: an Orca chat\n" in rig.text(roles, "chat", host=host)
+
+
+@pytest.mark.parametrize(
+    ("where", "start"),
+    [
+        ("plain", "through worker.py with harness claude,"),
+        ("pane", "in its own Orca terminal, or for a code review through worker.py,"),
+        ("chat", "in its own Orca terminal, or for a code review through worker.py,"),
+    ],
+)
+def test_the_claude_cli_route_says_how_a_worker_starts_there(
+    rig: DetectRig, where: str, start: str
+) -> None:
+    rig.stub("claude")
+    text = rig.text("", where, host="antigravity", agent_tool="")
+    assert f"Any claude-* id starts {start}" in text
 
 
 def test_outside_antigravity_the_claude_cli_is_no_route(rig: DetectRig) -> None:

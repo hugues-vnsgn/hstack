@@ -1,12 +1,16 @@
 """Run the plugin's session hooks as Claude Code and Google Antigravity run them."""
 
+import importlib.util
+import itertools
 import json
 import os
 import re
 import subprocess
+import sys
 import time
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import pytest
 from test_plugin_adapters import words
@@ -33,10 +37,14 @@ PANES: Mapping[str, Mapping[str, str]] = {
     **{name: {name: "probe-value"} for name in PANE_VARIABLES},
     "whole-pane": dict.fromkeys(PANE_VARIABLES, "probe-value"),
 }
-TOKENS: Mapping[str, Mapping[str, str]] = {
-    "no-token": {},
-    "empty-token": {"ORCA_BOT_TOOLS_TOKEN": ""},
-    "token": {"ORCA_BOT_TOOLS_TOKEN": TOKEN},
+BOT_TOKEN = {"ORCA_BOT_TOOLS_TOKEN": TOKEN}
+CHAT = {"ORCA_STRUCTURED_SESSION": "probe-chat"}
+CHATS: Mapping[str, Mapping[str, str]] = {
+    "no-chat": {},
+    "empty-chat-variables": {"ORCA_BOT_TOOLS_TOKEN": "", "ORCA_STRUCTURED_SESSION": ""},
+    "token": BOT_TOKEN,
+    "bot-chat": {**BOT_TOKEN, **CHAT},
+    "chat": CHAT,
 }
 ROOT_VARIABLE = {"claude": "CLAUDE_PLUGIN_ROOT", "antigravity": "PLUGIN_ROOT"}
 SCRIPTS = {
@@ -118,73 +126,80 @@ def _named(message: str, root: Path) -> set[Path]:
     return named
 
 
-@pytest.mark.parametrize("token", TOKENS)
+@pytest.mark.parametrize("chat", CHATS)
 @pytest.mark.parametrize("pane", PANES)
 @pytest.mark.parametrize("host", ["claude", "antigravity"])
 def test_a_session_is_told_to_read_the_page_of_its_own_host_and_ade(
-    host: str, pane: str, token: str, root: Path, path: str, tmp_path: Path
+    host: str, pane: str, chat: str, root: Path, path: str, tmp_path: Path
 ) -> None:
-    env = {"PATH": path, ROOT_VARIABLE[host]: str(root), **PANES[pane], **TOKENS[token]}
+    env = {"PATH": path, ROOT_VARIABLE[host]: str(root), **PANES[pane], **CHATS[chat]}
     cwd = root if host == "antigravity" else tmp_path
     output = _run(["sh", "-c", _command(host, "SessionStart")], env, cwd)
 
     in_pane = "probe-value" in PANES[pane].values()
-    in_bot_chat = token == "token" and not in_pane
-    if host == "claude" and not in_pane and not in_bot_chat:
+    in_bot_chat = chat in ("token", "bot-chat") and not in_pane
+    in_chat = chat == "chat" and not in_pane
+    if host == "claude" and not (in_pane or in_bot_chat or in_chat):
         assert output == ""
         return
     message = _message(host, output)
-    page = PANE if in_pane else BOT
+    page = BOT if in_bot_chat else PANE
     if host == "claude":
         # Claude Code gets the page itself. Antigravity gets its name.
         message = _split(message, page)
     named = _named(message, root)
     assert (HOSTS / "antigravity.md" in named) == (host == "antigravity")
     assert (MODE / "SKILL.md" in named) == in_bot_chat
-    assert (PANE in named) == in_pane
+    assert (PANE in named) == (in_pane or in_chat)
     assert (BOT in named) == in_bot_chat
     assert CONTRACT not in named
     # The page is found by its name and checked by its title.
     for card, title, wanted in ((PANE, "Orca pane", in_pane), (BOT, "Orca bot chat", in_bot_chat)):
         assert card.read_text(encoding="utf-8").startswith(f"# {title}\n")
-        assert (f"an {title}" in message) == wanted
+        assert (f"in an {title}" in message) == wanted
+    assert ("in an Orca chat" in message) == in_chat
     if host == "claude":
         # The same two deadlines as the "You run in" table of adapters/host.md.
-        assert ("Before your first dispatch, orca command or message" in message) == in_pane
+        assert ("Before your first dispatch, orca command or message" in message) != in_bot_chat
         assert ("Before any other tool call" in message) == in_bot_chat
-        assert ("Its table names the page to read before each kind of step." in message) == in_pane
+        table = "Its table names the page to read before each kind of step."
+        assert (table in message) != in_bot_chat
     else:
         # Antigravity runs this hook once per conversation, never after a compaction.
         assert "again after a compaction" in message
-        assert (f"{page.name} in full. Its table names" in message) == (in_pane or in_bot_chat)
+        in_orca = in_pane or in_bot_chat or in_chat
+        assert (f"{page.name} in full. Its table names" in message) == in_orca
         assert len(message) <= 1_000
 
 
-@pytest.mark.parametrize("token", TOKENS)
+@pytest.mark.parametrize("chat", CHATS)
 @pytest.mark.parametrize("pane", PANES)
 def test_after_a_compaction_claude_code_gets_its_page_again_and_is_sent_to_the_contract(
-    pane: str, token: str, root: Path, path: str, tmp_path: Path
+    pane: str, chat: str, root: Path, path: str, tmp_path: Path
 ) -> None:
     """Claude Code drops the files a session read, and runs this hook again."""
-    env = {"PATH": path, "CLAUDE_PLUGIN_ROOT": str(root), **PANES[pane], **TOKENS[token]}
+    env = {"PATH": path, "CLAUDE_PLUGIN_ROOT": str(root), **PANES[pane], **CHATS[chat]}
     output = _run(["sh", "-c", _command("claude", "SessionStart")], env, tmp_path, COMPACT)
 
     in_pane = "probe-value" in PANES[pane].values()
-    in_bot_chat = token == "token" and not in_pane
+    in_bot_chat = chat in ("token", "bot-chat") and not in_pane
+    in_chat = chat == "chat" and not in_pane
     if path != os.environ["PATH"]:
         # Without python3 the event is not read, so a compaction gets the first message again.
         first = _run(["sh", "-c", _command("claude", "SessionStart")], env, tmp_path)
         assert output == first
         return
     message = _message("claude", output)
-    if in_pane or in_bot_chat:
-        message = _split(message, PANE if in_pane else BOT)
-    cards = {CONTRACT, *([PANE] * in_pane), *([BOT, MODE / "SKILL.md"] * in_bot_chat)}
+    on_pane_page = in_pane or in_chat
+    if on_pane_page or in_bot_chat:
+        message = _split(message, PANE if on_pane_page else BOT)
+    cards = {CONTRACT, *([PANE] * on_pane_page), *([BOT, MODE / "SKILL.md"] * in_bot_chat)}
     assert _named(message, root) == cards
     assert "compacted" in message
     assert "first" not in message, "a session that already dispatched would think itself done"
     assert "If this session uses an hStack skill" in message
-    assert ("Before your next dispatch, orca command or message" in message) == in_pane
+    assert ("Before your next dispatch, orca command or message" in message) == on_pane_page
+    assert ("runs in an Orca chat" in message) == in_chat
     assert ("Before any other tool call" in message) == in_bot_chat
 
 
@@ -233,7 +248,7 @@ def test_a_module_in_the_project_folder_does_not_run_in_a_hook(
     planted.mkdir()
     for name in ("json", "os", "select", "sys", "time"):
         (planted / f"{name}.py").write_text("print('planted module ran')\n")
-    env = {"PATH": os.environ["PATH"], "CLAUDE_PLUGIN_ROOT": str(root), **TOKENS["token"]}
+    env = {"PATH": os.environ["PATH"], "CLAUDE_PLUGIN_ROOT": str(root), **BOT_TOKEN}
     for script in ("host-detect.sh", "subagent-start.sh"):
         hook = [str(PLUGIN / "hooks" / script)]
         output = _run(hook, env, planted, event)
@@ -253,9 +268,8 @@ def test_a_page_that_cannot_be_read_is_not_announced(tmp_path: Path) -> None:
 
 # The pages of each lane, and the most words that its lead may have to read before a dispatch.
 LANES = {
-    "one-shot": (["orca-pane-one-shot.md"], 3750),
-    "interactive": (["orca-pane-commands.md", "orca-pane-interactive.md"], 3925),
-    "omp": (["orca-pane-commands.md", "orca-pane-omp.md"], 4125),
+    "review": (["orca-pane-one-shot.md"], 3830),
+    "worker": (["orca-pane-commands.md", "orca-worker.md"], 4750),
 }
 
 
@@ -275,34 +289,75 @@ def test_a_lead_in_an_orca_pane_reads_little_before_its_first_dispatch(
     assert total <= limit, total
 
 
-@pytest.mark.parametrize("token", TOKENS)
+@pytest.mark.parametrize("chat", CHATS)
 @pytest.mark.parametrize("pane", PANES)
 @pytest.mark.parametrize("host", ["claude", "antigravity"])
 def test_a_session_that_worker_py_started_is_not_sent_to_the_orca_page(
-    host: str, pane: str, token: str, root: Path, tmp_path: Path
+    host: str, pane: str, chat: str, root: Path, tmp_path: Path
 ) -> None:
     env = {"PATH": os.environ["PATH"], ROOT_VARIABLE[host]: str(root), "HSTACK_WORKER": "1"}
-    output = _run(SCRIPTS[host], {**env, **PANES[pane], **TOKENS[token]}, tmp_path)
+    output = _run(SCRIPTS[host], {**env, **PANES[pane], **CHATS[chat]}, tmp_path)
     if host == "claude":
         assert output == ""
         # Nor after a compaction: its brief names what it reads.
-        assert _run(SCRIPTS[host], {**env, **PANES[pane], **TOKENS[token]}, tmp_path, COMPACT) == ""
+        assert _run(SCRIPTS[host], {**env, **PANES[pane], **CHATS[chat]}, tmp_path, COMPACT) == ""
     else:
         assert _named(_message(host, output), root) == {HOSTS / "antigravity.md"}
 
 
-@pytest.mark.parametrize("token", TOKENS)
+@pytest.mark.parametrize("chat", CHATS)
 @pytest.mark.parametrize("pane", PANES)
 @pytest.mark.parametrize("host", ["claude", "antigravity"])
 def test_without_a_plugin_root_a_session_is_told_nothing(
-    host: str, pane: str, token: str, tmp_path: Path
+    host: str, pane: str, chat: str, tmp_path: Path
 ) -> None:
-    env = {"PATH": os.environ["PATH"], **PANES[pane], **TOKENS[token]}
+    env = {"PATH": os.environ["PATH"], **PANES[pane], **CHATS[chat]}
     assert _run(SCRIPTS[host], env, tmp_path) == ""
 
 
+# The variables of each place. The first row with one that is not empty decides.
+PLACES = {
+    "pane": PANE_VARIABLES,
+    "bot": ("ORCA_BOT_TOOLS_TOKEN",),
+    "chat": ("ORCA_STRUCTURED_SESSION",),
+}
+SAID = {"": "", "pane": "an Orca pane", "bot": "an Orca bot chat", "chat": "an Orca chat"}
+
+
+def _module(path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(f"{path.stem}_for_places", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize("unset", ["absent", "empty"])
+def test_the_hook_worker_py_and_setup_agree_on_the_place_of_a_session(
+    unset: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every combination of the variables, where the others are absent or empty."""
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    worker = _module(ADAPTERS / "worker.py")
+    setup = _module(PLUGIN / "skills/setup-hstack/scripts/detect.py")
+    names = [name for row in PLACES.values() for name in row]
+    base = {"PATH": os.environ["PATH"], "CLAUDE_PLUGIN_ROOT": str(PLUGIN)}
+    seen = set()
+    for values in itertools.product((TOKEN, ""), repeat=len(names)):
+        given = dict(zip(names, values, strict=True))
+        place = next((key for key, row in PLACES.items() if any(given[name] for name in row)), "")
+        env = given if unset == "empty" else {name: value for name, value in given.items() if value}
+        output = _run(SCRIPTS["claude"], {**base, **env}, tmp_path)
+        message = _message("claude", output) if output else ""
+        said = re.search(r"runs in (an Orca [a-z ]+)\.", message)
+        assert (said[1] if said else "") == SAID[place]
+        assert (worker.orca_place(env), setup.context(env)) == (place, place or "plain")
+        seen.add(place)
+    assert seen == SAID.keys()
+
+
 def _subagent(env: Mapping[str, str], cwd: Path, stdin: str) -> str:
-    env = {"PATH": os.environ["PATH"], **TOKENS["token"], **env}
+    env = {"PATH": os.environ["PATH"], **BOT_TOKEN, **env}
     return _run(["sh", "-c", _command("claude", "SubagentStart")], env, cwd, stdin)
 
 
@@ -337,5 +392,5 @@ def test_any_other_subagent_event_is_told_nothing(stdin: str, root: Path, tmp_pa
 
 def test_without_a_plugin_root_a_subagent_is_told_nothing(tmp_path: Path) -> None:
     script = str(PLUGIN / "hooks/subagent-start.sh")
-    env = {"PATH": os.environ["PATH"], **TOKENS["token"]}
+    env = {"PATH": os.environ["PATH"], **BOT_TOKEN}
     assert _run([script], env, tmp_path, '{"agent_type": "hugues-agent"}') == ""

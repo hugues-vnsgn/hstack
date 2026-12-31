@@ -8,7 +8,7 @@ If you use hStack in Claude Code, install nothing in Cursor, because Cursor load
 
 ## Start a worker
 
-- A `claude-*` role runs in the agent tool, if it lists the ID. A `gemini-4-*` role runs through `worker.py` or `agy -p`. [Pick the route](../workers.md#pick-the-route) explains both.
+- A `claude-*` role runs in the agent tool, if it lists the ID. A `gemini-4-*` role runs through `worker.py` or `agy -p`, [except in Orca](../workers.md#pick-the-route).
 - Pass `subagent_type: "hugues-agent"`. Cursor registers the plugin's agents.
 - The worker runs in the foreground, and `run_in_background` has no field. Dispatch it, wait in the same turn, and say that it ran in the foreground.
 - `readonly: true` and `readonly: false` work as written. A read-only worker can read files but not edit them.

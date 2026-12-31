@@ -384,7 +384,7 @@ omp as a worker in its own terminal. Observed 2026-12-28 on macOS with Orca 1.4.
 
 ## hosts/orca.md
 
-The rules are now in `plugin/adapters/hosts/orca-pane.md` and the `orca-pane-*.md` pages beside it. The rules for messages between main sessions are in that first page's section "Message another main session".
+The rules are now in `plugin/adapters/hosts/orca-pane.md`, and in `orca-worker.md` and the `orca-pane-*.md` pages beside it. The rules for messages between main sessions are in that first page's section "Message another main session".
 
 The entries dated 2026-12-25 that name Orca 1.4.321 come from one run with Claude Code 2.1.357 on macOS: two panes that a worker created and closed itself, on a machine where the user's Claude Code default is auto mode. "Orca's source" with no other version means tag `v1.4.321`, read on 2026-12-24 and 2026-12-25 and not run.
 
@@ -401,6 +401,25 @@ On macOS, `printenv` with several names tests only the first. On 2026-12-22, wit
 On 2026-12-25, on Orca 1.4.321, `ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY` and `ORCA_TAB_ID` were all set in a pane, and `ORCA_BOT_TOOLS_TOKEN` was not.
 
 Per Orca's source, a worker that `worker-start` runs as a chat has only `ORCA_TERMINAL_HANDLE`, with a value that starts with `structworker_`. It has no pane, and a terminal command that needs one refuses the handle with `terminal_unsupported_for_agent_session`. An ordinary chat that is not a bot has none of the three variables and no bot token. Every pane drops an inherited bot token. Unobserved on 1.4.321: all of this paragraph.
+
+### orca: Ordinary chats
+
+Observed on 2026-12-31 on macOS with Orca 1.4.327, Claude Code 2.1.358 and `agy` 1.6.7. `orca agent launch --surface chat` opened an ordinary chat in Claude Code and in Antigravity. In the shell of both, `ORCA_STRUCTURED_SESSION` and `ORCA_CLI_COMMAND` were set. The three pane variables and the bot token were not. The probe read names, not values. `orca terminal list` and `orca worktree current` worked there. For Antigravity the probe did not record whether `BypassSandbox` was used.
+
+On the same day, an Antigravity session that Orca had started followed the pages of hStack 0.12.0, read "no Orca" and ran nine omp jobs through `worker.py` (#399). So the check now names a chat, which follows the pane page.
+
+Later that day two Antigravity leads on `gemini-4-neon-high` ran in ordinary chats, with these pages loaded from a workspace copy. The prompt named the pages and the model, not how to start a worker. The start hook said "in an Orca chat". One lead opened omp and one opened Claude Code with `orca terminal create`, each sent a follow-up to the same terminal, read both reports and closed it. Neither ran `worker.py`. They ran `orca` with `BypassSandbox`. Without it, one call failed with `runtime_access_denied`.
+
+On the same day, with the pages after two fixes, two more leads ran in ordinary chats. The prompts named the models and the pages.
+
+- A Claude Code lead on `claude-opus-5-6` opened `agy` and omp at the same time for two audits, sent `agy` a follow-up and closed both. Then it ran a code review: `orca terminal create` started `worker.py --pane` with `review`, `--wait` returned 0 and the status file said `done`. The runner ended by itself, but its tab stayed in the list until the lead closed it.
+- An Antigravity lead on `gemini-4-neon-high` opened `agy`, with a `deny` rule for the plugin and for each of nine checkouts, sent a follow-up and closed it. The prompt told it not to use `invoke_subagent`.
+
+A Claude Code lead on `claude-opus-5-6` in a pane then opened omp with the rules for `read` access, sent it a follow-up and closed it. omp wrote both reports and changed nothing in the checkout.
+
+Three reviews of #401 ran from a Claude Code pane through `orca terminal split` and `worker.py --pane` with `review`. All three ended `done`.
+
+Unobserved: a message to or from such a chat.
 
 ### orca: The start hook carries the page
 
@@ -447,6 +466,22 @@ In the same run, `orca terminal create --command "cd '<abs>' && claude --plugin-
 Per Orca's source, the mode is a setting with one value for all agents and an override per agent, and a new profile starts at `full-access`. `own` adds no flag. Orca also adds the owner's configured arguments, and the owner's default model and effort when the call names none. If those arguments already set a permission flag, Orca adds none. Before a launch of an agent that it knows, Orca marks the folder as trusted, unless the owner turned that off. `terminal create --command` names no agent, so it does neither. Unobserved: the folder trust and the configured arguments.
 
 Per Orca's source, `terminal create` without `--worktree` uses the workspace that holds the caller's folder, or else the caller's own. On 2026-10-27, on Orca 1.4.241, a probe noted that a `terminal create` pane had the `worktreeId` of Orca's active workspace. On 2026-12-25 on 1.4.321 the `worktreeId` named the primary checkout, which was also the caller's folder, so that run does not tell the two apart.
+
+### orca: Workers in their own terminal
+
+Observed on 2026-12-31 on macOS with Orca 1.4.327, `agy` 1.6.7 and Claude Code 2.1.358, in checkouts of a scratch repository, on small models. The earlier omp runs are under "omp: Orca pane" above. On this day omp also started through `env` with `HSTACK_WORKER` set, and wrote its report.
+
+- **Start.** `agy` and Claude Code each opened with `orca terminal create`, read a brief, changed a file, ran an allowed command, wrote a report outside the checkout and stayed open. A rules file passed with `--settings` worked for both.
+- **Report file.** `agy` in `plan` mode asked before it wrote the report. With `write_file(<absolute path>)` allowed, it did not. In `accept-edits` it wrote outside the checkout without a question.
+- **`agy` that only reads.** A follow-up in `plan` mode got a written plan and a wait for approval, not the work. Without `--mode`, `agy` took the owner's own mode, which was auto and approves edits. In `accept-edits` with `"deny": ["write_file(<checkout>)"]`, it refused to create a file and to edit one in the checkout. It did a follow-up and wrote both reports into an allowed folder. A `deny` or `ask` rule for `/` also stopped the report, because it beats `allow`. `"toolPermission": "request-review"` in `--settings` changed nothing on this account. So `agy` still writes in any folder that no rule names.
+- **omp that only reads.** omp 19.9.1 with `--approval-mode write` and the `write` tool can write in the checkout. With the `toolInterceptor` rule of the page, `omp -p` refused a new file in the checkout by absolute and by relative path, a path through `..`, a file whose content named the report folder, and an overwrite. It wrote plain file names in the report folder. An omp terminal with that rule refused a write in the checkout, ran an allowed `git log -1` and wrote its report.
+- **A command that the rules do not list.** `agy` in `accept-edits` and Claude Code in `acceptEdits` asked on the screen, and `wait --for tui-idle` timed out with no `blockedReason`. Claude Code in `dontAsk` refused the command and went on. In `acceptEdits` it ran `touch` in the checkout without a question.
+- **Browser question.** Without `--no-chrome`, Claude Code stopped at a question about the browser, and the wait returned `satisfied: true`.
+- **Follow-up.** One sent with `orca terminal send` ran in the same Claude Code terminal. `--wait-submit` reported `unsupported` for one of the terminals.
+- **MCP servers.** With `--strict-mcp-config`, Claude Code still listed its built-in servers for artifacts and charts. `agy` listed the owner's servers. No call to one was tried.
+- **Trust dialog.** Both showed one in a new folder, and a wait returned `agent-trust-workspace`. `agy` had "Yes" selected. Claude Code had "No, exit" selected with "Yes" below it, and one Down selected "Yes". Trust given to a repository covered a later worktree of it in Claude Code. `agy` asked again after its terminal was closed.
+
+Unobserved: a lead in Codex, Cursor or omp, `owner-approved` access in such a terminal, Windows and a real task.
 
 ### orca: Send row
 

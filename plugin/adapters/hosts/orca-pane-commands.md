@@ -2,18 +2,19 @@
 
 Read [orca-pane.md](orca-pane.md) first.
 
-- **Send:** `orca terminal send --terminal <handle> --text <text> --enter --wait-submit 20`. The turn started if `result.send.prompt.stages` has `turn_started`.
+- **Send:** `orca terminal send --terminal <handle> --text <text> --enter --wait-submit 20`. The turn started if `result.send.prompt.stages` has `turn_started`. Without it, as from omp or `agy`, read the screen.
 - **Read:** `orca terminal read --terminal <handle> --screen` reads the screen. `--cursor <last nextCursor>` reads a plain command's new output, not Claude Code's conversation.
-- **Wait:** `orca terminal wait --terminal <handle> --for tui-idle --timeout-ms <ms>`. Stop at DONE in the brief's status file or when the wait ends, and report which.
+- **Wait:** `orca terminal wait --terminal <handle> --for tui-idle --timeout-ms <ms>`.
 
 | Wait result | Meaning |
 |---|---|
-| `ok: false`, `error.code: "timeout"` | Timed out |
+| `ok: false`, `error.code: "timeout"` | Still working, or `agy` or Claude Code asks for permission |
 | `error.code: "terminal_exited"`, or `result.wait.status` is `exited` | Lost, unless DONE is written. Check this first. |
 | `result.wait.blockedReason: "agent-trust-workspace"` | Trust dialog |
+| `result.wait.blockedReason: "agent-interactive-prompt"` | omp asks for permission |
 | `result.wait.satisfied: true` | Idle, not DONE |
 
-After a timeout, idle or another `blockedReason`, read the screen. On Orca 1.4.241, `tui-idle` did not fire under a Claude Code permission card. Not seen since.
+After a timeout, idle or any `blockedReason`, read the screen.
 
 ## Close or loss
 

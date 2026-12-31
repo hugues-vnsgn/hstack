@@ -5,13 +5,17 @@ from typing import Any
 
 import pytest
 from worker_rig import (
+    BOT_TOKEN,
     BRIEF,
+    ORCA,
     SCHEMA,
     STREAM,
     USAGE,
+    WORKER,
     WorkerRig,
     agy_result,
     claude_result,
+    help_text,
     ndjson,
     omp_answer,
     omp_stream,
@@ -503,6 +507,7 @@ def test_a_status_file_that_cannot_be_written_exits_2_and_leaves_no_temporary_fi
         ("claude", {"plugin_dir": 7}, "plugin_dir"),
         ("claude", {"trim_claude": "false"}, "trim_claude"),
         ("claude", {"skip_quota_check": None}, "skip_quota_check"),
+        ("claude", {"review": "yes"}, "review"),
     ],
 )
 def test_a_bad_job_that_names_an_id_and_out_dir_ends_failed_and_starts_no_cli(
@@ -686,3 +691,102 @@ def test_a_claude_model_on_the_antigravity_harness_is_blocked_and_starts_nothing
     assert "harness claude" in status["reason"]
     assert not status.keys() & {"quota_check", "argv_flags"}
     assert (rig.calls(), rig.files()) == ([], ["job-1.status.json"])
+
+
+ANSWERS: dict[str, Any] = {
+    "claude": claude_result(),
+    "antigravity": agy_result(),
+    "omp": omp_stream(*omp_answer()),
+}
+HOSTS = WORKER.parent / "hosts"
+
+
+@pytest.mark.parametrize("harness", ANSWERS)
+@pytest.mark.parametrize("place", ORCA)
+def test_in_orca_only_a_review_starts_a_cli(rig: WorkerRig, place: str, harness: str) -> None:
+    rig.env |= ORCA[place]
+    fields = {"skip_quota_check": False} if harness == "antigravity" else {}
+    rig.plan(ANSWERS[harness], usage=USAGE)
+    printed = rig.cli(rig.write_job(rig.job(harness, **fields))).out
+    status = rig.status("job-1")
+    assert (status["state"], status["exit"]) == ("blocked", None)
+    assert not status.keys() & {"quota_check", "argv_flags"}
+    assert (rig.calls(), rig.files()) == ([], ["job-1.status.json"])
+    if place != "bot":
+        page = HOSTS / "orca-worker.md"
+        cli = "agy" if harness == "antigravity" else harness
+        start = f"read hosts/{page.name} and start the {cli} CLI in its own terminal."
+    elif harness != "omp":
+        page = HOSTS / "orca-bot-start.md"
+        start = f"read hosts/{page.name} and run `orca orchestration worker-start`."
+    else:
+        page = None
+        start = "a bot chat starts no omp worker, so take the role's next alternative."
+    assert f"in Orca, {start} " in printed
+    assert "a code review whose verdict counts there, with the job field review" in status["reason"]
+    if page:
+        assert page.is_file()
+        assert status["reason"].endswith(str(page))
+    assert BOT_TOKEN not in status["reason"]
+
+    review = rig.run(rig.job(harness, review=True, **fields), ANSWERS[harness], usage=USAGE)
+    assert review["state"] == "done"
+    assert rig.calls()[-1]["env"]["HSTACK_WORKER"] == "1"
+
+
+@pytest.mark.parametrize("harness", ANSWERS)
+@pytest.mark.parametrize(
+    "env",
+    [dict.fromkeys(set().union(*ORCA.values()), ""), {"ORCA_APP_VERSION": "1", "ORCA_CLI": "orca"}],
+    ids=["empty variables", "other Orca variables"],
+)
+def test_a_session_that_orca_does_not_run_starts_every_job(
+    rig: WorkerRig, env: dict[str, str], harness: str
+) -> None:
+    rig.env |= env
+    assert rig.run(rig.job(harness), ANSWERS[harness])["state"] == "done"
+    assert len(rig.calls()) == 1
+
+
+@pytest.mark.parametrize(
+    ("harness", "model", "named"),
+    [
+        ("antigravity", "claude-sonnet-5-5", "harness claude"),
+        ("omp", "google/gemini-4-neon", "its own CLI"),
+        ("omp", "deepseek", "<provider>/<model-id>"),
+    ],
+)
+def test_in_orca_a_wrong_model_is_still_the_first_reason(
+    rig: WorkerRig, harness: str, model: str, named: str
+) -> None:
+    outside = rig.run(rig.job(harness, model=model))
+    rig.env |= ORCA["pane"]
+    inside = rig.run(rig.job(harness, model=model))
+    assert (inside["state"], inside["reason"]) == (outside["state"], outside["reason"])
+    assert named in inside["reason"]
+    assert rig.calls() == []
+
+
+def test_in_orca_a_long_agy_brief_is_no_reason_to_shorten_it(rig: WorkerRig) -> None:
+    """Only the argument that this runner passes has the limit. In a terminal agy reads the file."""
+    rig.brief.write_text("x" * 128_001)
+    rig.env |= ORCA["pane"]
+    status = rig.run(rig.job("antigravity"))
+    assert (status["state"], rig.calls()) == ("blocked", [])
+    assert "orca-worker.md" in status["reason"]
+    status = rig.run(rig.job("antigravity", review=True))
+    assert (status["state"], rig.calls()) == ("failed", [])
+    assert "128000-byte limit" in status["reason"]
+
+
+@pytest.mark.parametrize("place", ORCA)
+def test_the_other_commands_work_in_orca(rig: WorkerRig, place: str) -> None:
+    rig.env |= ORCA[place]
+    rig.plan(usage=USAGE)
+    path = rig.write_job(rig.job("omp"))
+    done, waited = rig.cli(path), rig.cli("--wait", path)
+    assert (done.code, waited.code, waited.out) == (0, 0, done.out)
+    assert done.out.startswith("job-1 blocked ")
+    quota = rig.cli("--check-quota", "gemini-4-neon-high")
+    assert json.loads(quota.out)["check"] == "ok"
+    assert rig.cli("--help").out == help_text()

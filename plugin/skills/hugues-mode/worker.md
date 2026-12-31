@@ -8,7 +8,7 @@ You are working for the operator. The operator is the person this whole run work
 - Before your first source read, read in full each language skill that your kickoff names, at the absolute path it gives.
 - Keep a `checklist.md` only if you may write to the evidence store. Put it in your own folder there, never in the run's. On Claude Code, write it through your shell, because the Write tool can refuse a report file.
 - Before you report, check that file with `python3 "<path>/scripts/check_records.py" "<your folder>" --repo "<worktree>" --final`, with `<path>` the folder that holds this file. Add `--playbook "<file>"` when the checklist copies a playbook with numbered steps. Fix what it names and paste its last line in your report.
-- Never write a `verdict-<n>.md`. Give your verdict in your final message, and the main agent writes the file. A read-only worker writes no file.
+- Never write a `verdict-<n>.md`. Give your verdict in your final message, and the main agent writes the file. A read-only worker writes no file but the report file that its kickoff names.
 - Open every PR ready for review, never as a draft.
 - PR title: `type(scope): subject`.
 - PR body: 40 lines at most, with these `##` headings in this order, empty ones dropped: `Why`, `What changed`, `Scope`, `Tradeoffs`, `Blast Radius`, `Verification`.

@@ -6,7 +6,8 @@ things: models that run through omp on any host, and setup in omp itself.
 ## Models that run through omp
 
 A role value such as `<provider>/<model-id> high` starts omp in its own terminal in an
-Orca pane, and a `worker.py` job with `harness: omp` elsewhere, per
+Orca pane or chat. Elsewhere, and for a code review, it starts a `worker.py` job with
+`harness: omp`, per
 [Call a model through omp](../../../adapters/hosts/omp.md#call-a-model-through-omp).
 Every host has this route except an Orca bot chat, which takes the next alternative.
 

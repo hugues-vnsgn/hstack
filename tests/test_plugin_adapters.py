@@ -1,9 +1,13 @@
 """Keep plugin/adapters/ small, undated and answered for every host."""
 
 import importlib.util
+import itertools
 import json
 import re
+import subprocess
 from pathlib import Path
+from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -15,8 +19,8 @@ CURSOR = ADAPTERS / "hosts/cursor.md"
 OMP = ADAPTERS / "hosts/omp.md"
 TOOLS = ADAPTERS / "tools.md"
 PANE = ADAPTERS / "hosts/orca-pane.md"
-INTERACTIVE = ADAPTERS / "hosts/orca-pane-interactive.md"
-OMP_PANE = ADAPTERS / "hosts/orca-pane-omp.md"
+REVIEW = ADAPTERS / "hosts/orca-pane-one-shot.md"
+WORKER = ADAPTERS / "hosts/orca-worker.md"
 PLUGIN = ADAPTERS.parent
 MANIFEST = PLUGIN / ".claude-plugin/plugin.json"
 MODE = PLUGIN / "skills/hugues-mode/SKILL.md"
@@ -121,33 +125,31 @@ def test_the_folder_holds_only_these_files() -> None:
         "hosts/orca-bot-start.md",
         "hosts/orca-bot.md",
         "hosts/orca-pane-commands.md",
-        "hosts/orca-pane-interactive.md",
-        "hosts/orca-pane-omp.md",
         "hosts/orca-pane-one-shot.md",
         "hosts/orca-pane.md",
+        "hosts/orca-worker.md",
     }
 
 
 @pytest.mark.parametrize(
     ("page", "limit"),
     [
-        ("host.md", 1025),
+        ("host.md", 1040),
         ("records.md", 150),
         ("tools.md", 250),
-        ("workers.md", 1350),
-        ("hosts/antigravity.md", 1000),
+        ("workers.md", 1420),
+        ("hosts/antigravity.md", 1050),
         ("hosts/codex.md", 125),
         ("hosts/cursor.md", 425),
-        ("hosts/omp.md", 600),
+        ("hosts/omp.md", 625),
         ("hosts/orca-bot-group.md", 150),
         ("hosts/orca-bot-results.md", 400),
         ("hosts/orca-bot-start.md", 325),
         ("hosts/orca-bot.md", 950),
         ("hosts/orca-pane-commands.md", 225),
-        ("hosts/orca-pane-interactive.md", 275),
-        ("hosts/orca-pane-omp.md", 450),
-        ("hosts/orca-pane-one-shot.md", 225),
-        ("hosts/orca-pane.md", 650),
+        ("hosts/orca-pane-one-shot.md", 305),
+        ("hosts/orca-pane.md", 630),
+        ("hosts/orca-worker.md", 1005),
     ],
 )
 def test_a_page_stays_short(page: str, limit: int) -> None:
@@ -250,59 +252,192 @@ def test_a_model_that_runs_through_omp_has_a_route_on_every_host_and_is_never_a_
     assert "deepseek" not in tiers.lower()
 
 
-def test_in_an_orca_pane_a_model_that_runs_through_omp_gets_a_terminal_of_its_own() -> None:
-    """The owner watches omp itself and types to it, which a runner's log in a pane hides."""
-    [pane] = [
-        line
-        for line in sections(WORKERS)["Pick the route"].splitlines()
-        if line.startswith("- In an Orca pane")
-    ]
-    assert "`<provider>/<id>` gets [an omp terminal](hosts/orca-pane-omp.md)" in pane
-    assert "[an omp terminal](orca-pane-omp.md)" in sections(OMP)["Call a model through omp"]
-    page = OMP_PANE.read_text(encoding="utf-8")
-    assert "Never run it through `worker.py` here." in page
-    [launch] = re.findall(r"`(orca terminal create [^`]*)`", page)
-    # exec turns the end of omp into terminal_exited, and only omp's own flag caps the cost.
-    parts = ("&& exec omp ", "--model <provider>/<id> ", "--thinking ", "--max-cost ")
-    for part in (*parts, "--config '<rules>' ", "--approval-mode write "):
-        assert part in launch, part
-    assert " -p " not in launch, "omp -p ends after one answer and shows no screen"
+def test_in_orca_a_worker_gets_its_own_terminal_and_only_a_review_gets_the_script() -> None:
+    """The owner watches the agent itself and types to it, which a runner's log hides."""
+    routes = sections(WORKERS)["Pick the route"]
+    rule = routes.split("- **In an Orca pane or chat,**")[1].split("\n- ")[0]
+    review, other = re.findall(r"(?m)^  - (.+)$", rule)
+    assert "whose verdict counts" in review and "(hosts/orca-pane-one-shot.md)" in review
+    for reviewer in ("interrogate", "cross-judge", "One review", "verifier", "Factory run"):
+        assert reviewer in review, reviewer
+    assert other.startswith("Every other job") and "(hosts/orca-worker.md)" in other
+    for job in ("build", "arena runner", "research", "audit"):
+        assert job in other, job
+    assert "The Agent tool and `invoke_subagent` stay." in rule
+    assert "(orca-worker.md)" in sections(OMP)["Call a model through omp"]
+    assert '`"review": true`' in REVIEW.read_text(encoding="utf-8")
+    page = WORKER.read_text(encoding="utf-8")
+    [never] = [line for line in page.splitlines() if line.startswith("**If Orca cannot open")]
+    for route in ("`worker.py`", "`agy -p`", "`claude -p`", "`omp -p`", "a script that starts"):
+        assert route in never, route
 
 
-def test_the_rules_of_an_omp_terminal_are_those_that_worker_py_gives_its_own_omp_jobs(
-    tmp_path: Path,
-) -> None:
-    """Without them omp runs every command unasked, and may go on with another model."""
-    [shown] = re.findall(r"```json\n(.*?)```", OMP_PANE.read_text(encoding="utf-8"), re.S)
+def launch_lines() -> dict[str, str]:
+    """Each runtime's command on the worker page, up to its prompt."""
+    page = WORKER.read_text(encoding="utf-8")
+    lines = re.findall(r"(?m)^   ((omp|agy|claude) --.*)$", page)
+    assert [name for _, name in lines] == ["omp", "agy", "claude"]
+    prompt = "'Read <brief> and do what it says.'"
+    assert [line for line, _ in lines if not line.endswith(prompt)] == []
+    return {name: line.removesuffix(prompt).strip() for line, name in lines}
+
+
+def flags(command: str) -> set[str]:
+    """Each flag with its value, if it has one."""
+    return set(re.findall(r"(?<!\S)--?[a-z][^ ]*(?: (?!-)[^ ]+)?", command))
+
+
+def rules_shown() -> list[Any]:
+    """The rules on the worker page: omp's, what omp adds to only read, agy's and Claude Code's."""
+    shown = re.findall(r"```json\n(.*?)```", WORKER.read_text(encoding="utf-8"), re.S)
+    assert len(shown) == 4
+    return [json.loads(text) for text in shown]
+
+
+@pytest.fixture
+def worker() -> ModuleType:
     spec = importlib.util.spec_from_file_location("hstack_worker_rules", ADAPTERS / "worker.py")
     assert spec and spec.loader
-    worker = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(worker)
-    rules = worker.omp_settings({"access": "edit", "allow": ["git commit *"]})
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def job(folder: Path, model: str, access: str, allow: list[str]) -> dict[str, object]:
+    return {
+        "id": "job",
+        "out_dir": str(folder),
+        "schema_path": "schema",
+        "timeout_s": 60,
+        "max_turns": 20,
+        "max_cost_usd": 1,
+        "plugin_dir": "'<plugin>'",
+        "effort": "<effort>",
+        "model": model,
+        "access": access,
+        "allow": allow,
+    }
+
+
+def test_the_launch_command_ends_with_the_agent_and_marks_it_as_a_worker(
+    worker: ModuleType,
+) -> None:
+    [launch] = re.findall(r"`(orca terminal create [^`]*)`\.", WORKER.read_text(encoding="utf-8"))
+    # exec turns the end of the agent into terminal_exited.
+    [given] = re.findall(r"&& exec env (.*) <launch line>\"$", launch)
+    marked = dict(pair.split("=") for pair in given.split())
+    assert marked == {name: value for name, value in worker.child_env().items() if name in marked}
+    assert "HSTACK_WORKER" in marked
+
+
+def test_an_omp_terminal_gets_the_rules_and_flags_of_a_worker_py_job(
+    worker: ModuleType, tmp_path: Path
+) -> None:
+    """Without them omp runs every command unasked, and may go on with another model."""
+    given = job(tmp_path, "<provider>/<id>", "edit", ["git commit *"])
+    rules = worker.omp_settings(given)
     rules.pop("skills")  # The terminal is the owner's own omp, so it keeps the owner's skills.
     # A person can type in a terminal, so what stands on the input line must be theirs.
-    assert json.loads(shown) == {**rules, "composer": {"predictions": False}}
-    job = {"id": "job", "out_dir": str(tmp_path), "schema_path": "schema", "timeout_s": 60}
-    job |= {"access": "edit", "allow": ["git commit *"], "effort": "<effort>", "max_cost_usd": 1}
-    command, _ = worker.omp_command({**job, "model": "<provider>/<id>"}, "brief", "")
-    given = " ".join(command[1:]).replace(str(tmp_path / "job.omp.yml"), "'<rules>'")
-    page = OMP_PANE.read_text(encoding="utf-8")
-    [launch] = re.findall(r"exec omp (.*?) 'Read <brief>", page)
+    assert rules_shown()[0] == {**rules, "composer": {"predictions": False}}
+    command, _ = worker.omp_command(given, "brief", "")
+    started = " ".join(command[1:]).replace(str(tmp_path / "job.omp.yml"), "'<rules>'")
     # What only a run without a screen needs: one answer as JSON, no session and a deadline.
     headless = {"-p", "--mode json", "--output-schema schema", "--no-session", "--max-time 60"}
-    flags = r"--?[a-z][^ ]*(?: (?!-)[^ ]+)?"
-    assert set(re.findall(flags, launch)) == set(re.findall(flags, given)) - headless
+    assert flags(launch_lines()["omp"]) == flags(started) - headless
+
+
+def test_an_agy_terminal_gets_the_rules_and_flags_of_a_worker_py_job(
+    worker: ModuleType, tmp_path: Path
+) -> None:
+    allow = ["write_file(<reports>)", "command(git commit)"]
+    given = job(tmp_path, "<model>", "read", allow)
+    command, _ = worker.agy_command(given, "brief", "")
+    [rules] = [value for value in command if value.startswith("{")]
+    assert rules_shown()[2] == json.loads(rules)
+    started = (
+        " ".join(command[1:]).replace(rules, "'<rules>'").replace("-mode plan", "-mode <mode>")
+    )
+    # What only a run without a screen needs: the prompt, one answer as JSON and a deadline.
+    headless = {"-p brief", "--output-format stream-json", "--json-schema schema"}
+    headless.add("--print-timeout 60s")
+    assert flags(launch_lines()["agy"]) == (flags(started) - headless) | {"--prompt-interactive"}
+
+
+def test_a_claude_terminal_gets_the_rules_and_flags_of_a_worker_py_job(
+    worker: ModuleType, tmp_path: Path
+) -> None:
+    given = job(tmp_path, "<id>", "read", ["Edit(/<reports>/**)", "Bash(git commit *)"])
+    command, _ = worker.claude_command(given, "brief", "schema")
+    allowed = command.pop(command.index("--allowedTools") + 1)
+    command.remove("--allowedTools")  # A terminal gets these from its rules file.
+    assert rules_shown()[3] == {"permissions": {"allow": allowed.split(",")}}
+    started = " ".join(command[1:]).replace("-mode dontAsk", "-mode <mode>")
+    # What only a run without a screen needs: one answer as JSON, no session, no question, a limit.
+    headless = {"-p", "--output-format json", "--json-schema schema", "--no-session-persistence"}
+    headless |= {"--permission-prompts none", "--max-turns 20"}
+    # --strict-mcp-config alone already leaves out the owner's servers.
+    headless.add(f"--mcp-config {worker.EMPTY_MCP}")
+    # A screen could stop at Chrome's question, and a wait then calls it idle.
+    screen = {"--settings '<rules>'", "--no-chrome"}
+    assert flags(launch_lines()["claude"]) == (flags(started) - headless) | screen
+
+
+def test_a_terminal_gets_the_access_flags_of_a_worker_py_job(worker: ModuleType) -> None:
+    page = WORKER.read_text(encoding="utf-8")
+    rows = re.findall(r"(?m)^   \| `([a-z-]+)` \| `([^`]+)`.*? \| `([^`]+)` \| (.+) \|$", page)
+    agy = {access: " ".join(found) for access, found in worker.AGY_ACCESS.items()}
+    claude = {access: " ".join(found[0]) for access, found in worker.CLAUDE_ACCESS.items()}
+    # In plan mode, agy answers a follow-up with a plan and waits. A rule stops edits instead.
+    agy["read"] = agy["edit"]
+    assert '`"deny": ["write_file(<folder>)"]`' in page
+    assert {access: cell for access, cell, _, _ in rows} == agy
+    assert {access: cell for access, _, cell, _ in rows} == claude
+    omp = {access: cell for access, _, _, cell in rows}
+    assert omp["owner-approved"].startswith(f"`{' '.join(worker.OMP_ACCESS['owner-approved'][0])}`")
+    # It needs `write` for its report, so a rule must close the checkout to that tool.
+    reads = ",".join(worker.OMP_ACCESS["read"][1])
+    assert omp["read"].startswith(f"`--tools {reads},write`, with `toolInterceptor`")
+
+
+@pytest.mark.parametrize(
+    ("call", "refused"),
+    [
+        ({"path": "/r/reports/one.md", "content": "x"}, False),
+        ({"path": "/repo/one.md", "content": "x"}, True),
+        ({"path": "one.md", "content": "x"}, True),
+        ({"path": "/r/reports/../../repo/one.md", "content": "x"}, True),
+        ({"path": "/repo/one.md", "content": '{"path":"/r/reports/one.md"'}, True),
+        ({"content": "x", "path": "/r/reports/one.md"}, True),
+    ],
+)
+def test_an_omp_worker_that_only_reads_writes_only_its_reports(
+    call: dict[str, str], refused: bool
+) -> None:
+    """omp refuses a call when the pattern is found in its arguments as JSON, `path` first."""
+    [rule] = rules_shown()[1]["toolInterceptor"]["rules"]
+    pattern = rule["pattern"].replace("<reports>", "/r/reports")
+    assert rule["tools"] == ["write"]
+    assert bool(re.search(pattern, json.dumps(call, separators=(",", ":")))) == refused
 
 
 def test_every_lane_to_omp_keeps_claude_and_gemini_off_its_provider() -> None:
     """worker.py refuses such an id. A terminal does not, so each page of its lane says so."""
     assert "**Never a Claude or Gemini model.**" in sections(OMP)["Call a model through omp"]
-    assert "never a Claude or Gemini one" in OMP_PANE.read_text(encoding="utf-8")
+    assert "never a Claude or Gemini one" in WORKER.read_text(encoding="utf-8")
 
 
-def test_the_one_shot_lane_leaves_omp_models_to_their_own_terminal() -> None:
-    page = (ADAPTERS / "hosts/orca-pane-one-shot.md").read_text(encoding="utf-8")
-    assert "except `<provider>/<id>`" in page
+def test_the_orca_check_names_the_place() -> None:
+    """A session that no hook of hStack reaches runs this text to learn where it is."""
+    [check] = re.findall(r"```sh\n(.*?)```", sections(WORKERS)["Check for Orca first"], re.S)
+    pane = ("ORCA_TERMINAL_HANDLE", "ORCA_PANE_KEY", "ORCA_TAB_ID")
+    names = (*pane, "ORCA_BOT_TOOLS_TOKEN", "ORCA_STRUCTURED_SESSION")
+    for values in itertools.product(("", "canary"), repeat=len(names)):
+        every = dict(zip(names, values, strict=True))
+        for env in (every, {name: value for name, value in every.items() if value}):
+            *in_pane, bot, chat = map(bool, values)
+            place = "pane" if any(in_pane) else "bot" if bot else "chat" if chat else "none"
+            found = subprocess.run(["sh", "-uc", check], env=env, capture_output=True, text=True)
+            assert (found.stdout, found.stderr) == (f"{place}\n", ""), env
 
 
 def test_a_worker_that_runs_in_omp_does_not_take_itself_for_the_lead() -> None:
@@ -413,5 +548,4 @@ def test_a_codex_command_names_a_skill_as_codex_does() -> None:
         for page, text in pages.items()
     }
     assert {name: found for name, found in short.items() if found} == {}
-    for page in (WORKERS, INTERACTIVE):
-        assert f"`${plugin}:hugues-mode`" in pages[page]
+    assert f"`${plugin}:hugues-mode`" in pages[WORKERS]

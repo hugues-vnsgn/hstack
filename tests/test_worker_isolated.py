@@ -10,6 +10,7 @@ import pytest
 from worker_rig import (
     BRIEF,
     OMP_MODEL,
+    ORCA,
     SCHEMA,
     TESTS,
     WorkerRig,
@@ -202,6 +203,19 @@ def test_an_isolated_omp_job_starts_in_an_empty_folder_with_everything_beside_cw
         assert outside in closed
     targets = {path.resolve() for path in closed}
     assert not {rig.workspace, rig.workspace / "notes.txt", *rig.workspace.parents} & targets
+
+
+@pytest.mark.parametrize("harness", ANSWERS)
+@pytest.mark.parametrize("place", ORCA)
+def test_an_isolated_job_starts_its_cli_in_orca_too(
+    rig: WorkerRig, place: str, harness: str
+) -> None:
+    rig.env |= ORCA[place]
+    assert rig.run(rig.job(harness), ANSWERS[harness])["state"] == "blocked"
+    assert rig.calls() == []
+    assert rig.run(rig.job(harness, isolated=True), ANSWERS[harness])["state"] == "done"
+    [call] = rig.calls()
+    assert not ORCA[place].keys() & set(call["env_names"])
 
 
 @pytest.mark.parametrize(

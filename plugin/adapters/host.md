@@ -11,8 +11,8 @@ Read this page once per session, and after compaction. "Read the host contract" 
 | Google Antigravity | [antigravity.md](hosts/antigravity.md), before any other tool call |
 | Codex | [codex.md](hosts/codex.md), before any other command |
 | omp: `OMPCODE` is set, even beside `CLAUDECODE`, and your shell tool is lowercase `bash` | [omp.md](hosts/omp.md), before any other tool call |
-| Orca pane: `ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY` or `ORCA_TAB_ID` is set | [orca-pane.md](hosts/orca-pane.md), before your first dispatch, `orca` command or message with another session |
-| Orca bot chat: none of those is set, and `[ -n "${ORCA_BOT_TOOLS_TOKEN-}" ]` succeeds. Never print that token. | [orca-bot.md](hosts/orca-bot.md), before any other tool call |
+| Orca pane: `ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY` or `ORCA_TAB_ID` is set. Orca chat: `ORCA_STRUCTURED_SESSION` is set, without those or a bot token | [orca-pane.md](hosts/orca-pane.md), before your first dispatch, `orca` command or message with another session |
+| Orca bot chat: none of those three is set, and `[ -n "${ORCA_BOT_TOOLS_TOKEN-}" ]` succeeds. Never print that token. | [orca-bot.md](hosts/orca-bot.md), before any other tool call |
 
 ## What this page can change
 
