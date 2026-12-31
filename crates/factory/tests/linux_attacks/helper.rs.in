@@ -773,8 +773,8 @@ fn serve_tcp(token: &str, addresses: &[String]) -> i32 {
         };
         match TcpListener::bind(address) {
             Ok(l) => listeners.push(l),
-            // A test machine can lack IPv6.
-            Err(_) if address.is_ipv6() => {}
+            // A test machine can lack IPv6, and its host name can lead to another computer.
+            Err(e) if address.is_ipv6() || e.kind() == io::ErrorKind::AddrNotAvailable => {}
             Err(e) => {
                 let port = format!("sport = :{}", address.port());
                 let holder = Command::new("ss").args(["-tanp", &port]).output();
