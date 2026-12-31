@@ -28,7 +28,7 @@ A step that needs something only Claude Code has gets the [skip line](../host.md
 - **Orca bot chat:** start every worker with [`worker-start`](orca-bot-start.md).
 - **Orca pane or chat:** `invoke_subagent` stays. For Claude, omp or `agy`, follow [the rule for Orca](../workers.md#pick-the-route).
 - **Gemini:** use `invoke_subagent` when its `Model` list names the model and effort, as in `Gemini Neon (High)`. Its `TypeName` is `hugues-agent` for a code delegate or `hugues-comment-sicko` for Comment Sicko. Both can edit files and run commands. Otherwise, and for any other role, [start it through agy](#start-a-gemini-worker).
-- **Claude:** never pass a `claude-*` id to `invoke_subagent` or to `agy --model`, which spends a quota that hStack does not use. Outside Orca, or for a code review, write a `job.json` with `harness: claude` and run `python3 "<plugin>/adapters/worker.py" <job.json>` through `run_command`, per [the route](../workers.md#pick-the-route).
+- **Claude:** never pass a `claude-*` id to `invoke_subagent` or to `agy --model`, which spends a quota that hStack does not use. Outside Orca, or for a [code review in Orca](orca-pane-one-shot.md), write a `job.json` with `harness: claude` and run `python3 "<plugin>/adapters/worker.py" <job.json>` through `run_command`, per [the route](../workers.md#pick-the-route).
 - **`<provider>/<id>`:** per [omp's rule](omp.md#call-a-model-through-omp).
 - **Sandbox:** `run_command`'s sandbox hides `claude`, blocks `orca`, and keeps `worker.py` from files outside the workspace. As the coordinator, run all three with `BypassSandbox: true`. If Antigravity refuses, hold the step. If `claude` is still missing, take the next alternative.
 

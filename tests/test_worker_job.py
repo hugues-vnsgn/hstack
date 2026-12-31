@@ -712,7 +712,8 @@ def test_in_orca_only_a_review_starts_a_cli(rig: WorkerRig, place: str, harness:
     assert (rig.calls(), rig.files()) == ([], ["job-1.status.json"])
     if place != "bot":
         page = HOSTS / "orca-worker.md"
-        start = f"start the {harness} CLI in its own Orca terminal, as {page} says"
+        cli = "agy" if harness == "antigravity" else harness
+        start = f"start the {cli} CLI in its own Orca terminal, as {page} says"
     elif harness != "omp":
         page = HOSTS / "orca-bot-start.md"
         start = f"start it with `orca orchestration worker-start`, as {page} says"

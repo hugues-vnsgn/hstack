@@ -320,7 +320,8 @@ def orca_refusal(job: Job) -> dict:
     if not place or job.get("review") or job.get("isolated"):
         return {}
     if place != "bot":
-        start = f"start the {job['harness']} CLI in its own Orca terminal, as {HOSTS / 'orca-worker.md'} says"
+        cli = "agy" if job["harness"] == "antigravity" else job["harness"]
+        start = f"start the {cli} CLI in its own Orca terminal, as {HOSTS / 'orca-worker.md'} says"
     elif job["harness"] == "omp":
         start = "a bot chat starts no omp worker, so take the role's next alternative"
     else:

@@ -7,6 +7,7 @@ import re
 import subprocess
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -148,7 +149,7 @@ def test_the_folder_holds_only_these_files() -> None:
         ("hosts/orca-pane-commands.md", 225),
         ("hosts/orca-pane-one-shot.md", 295),
         ("hosts/orca-pane.md", 630),
-        ("hosts/orca-worker.md", 935),
+        ("hosts/orca-worker.md", 980),
     ],
 )
 def test_a_page_stays_short(page: str, limit: int) -> None:
@@ -286,10 +287,10 @@ def flags(command: str) -> set[str]:
     return set(re.findall(r"(?<!\S)--?[a-z][^ ]*(?: (?!-)[^ ]+)?", command))
 
 
-def rules_shown() -> list[object]:
-    """The rules files on the worker page: omp's, agy's and Claude Code's."""
+def rules_shown() -> list[Any]:
+    """The rules on the worker page: omp's, what omp adds to only read, agy's and Claude Code's."""
     shown = re.findall(r"```json\n(.*?)```", WORKER.read_text(encoding="utf-8"), re.S)
-    assert len(shown) == 3
+    assert len(shown) == 4
     return [json.loads(text) for text in shown]
 
 
@@ -352,7 +353,7 @@ def test_an_agy_terminal_gets_the_rules_and_flags_of_a_worker_py_job(
     given = job(tmp_path, "<model>", "read", allow)
     command, _ = worker.agy_command(given, "brief", "")
     [rules] = [value for value in command if value.startswith("{")]
-    assert rules_shown()[1] == json.loads(rules)
+    assert rules_shown()[2] == json.loads(rules)
     started = (
         " ".join(command[1:]).replace(rules, "'<rules>'").replace("-mode plan", "-mode <mode>")
     )
@@ -369,7 +370,7 @@ def test_a_claude_terminal_gets_the_rules_and_flags_of_a_worker_py_job(
     command, _ = worker.claude_command(given, "brief", "schema")
     allowed = command.pop(command.index("--allowedTools") + 1)
     command.remove("--allowedTools")  # A terminal gets these from its rules file.
-    assert rules_shown()[2] == {"permissions": {"allow": allowed.split(",")}}
+    assert rules_shown()[3] == {"permissions": {"allow": allowed.split(",")}}
     started = " ".join(command[1:]).replace("-mode dontAsk", "-mode <mode>")
     # What only a run without a screen needs: one answer as JSON, no session, no question, a limit.
     headless = {"-p", "--output-format json", "--json-schema schema", "--no-session-persistence"}
@@ -393,7 +394,30 @@ def test_a_terminal_gets_the_access_flags_of_a_worker_py_job(worker: ModuleType)
     assert {access: cell for access, _, cell, _ in rows} == claude
     omp = {access: cell for access, _, _, cell in rows}
     assert omp["owner-approved"].startswith(f"`{' '.join(worker.OMP_ACCESS['owner-approved'][0])}`")
-    assert "drop `edit` and `bash`" in omp["read"]
+    # It needs `write` for its report, so a rule must close the checkout to that tool.
+    reads = ",".join(worker.OMP_ACCESS["read"][1])
+    assert omp["read"].startswith(f"`--tools {reads},write`, with `toolInterceptor`")
+
+
+@pytest.mark.parametrize(
+    ("call", "refused"),
+    [
+        ({"path": "/r/reports/one.md", "content": "x"}, False),
+        ({"path": "/repo/one.md", "content": "x"}, True),
+        ({"path": "one.md", "content": "x"}, True),
+        ({"path": "/r/reports/../../repo/one.md", "content": "x"}, True),
+        ({"path": "/repo/one.md", "content": '{"path":"/r/reports/one.md"'}, True),
+        ({"content": "x", "path": "/r/reports/one.md"}, True),
+    ],
+)
+def test_an_omp_worker_that_only_reads_writes_only_its_reports(
+    call: dict[str, str], refused: bool
+) -> None:
+    """omp refuses a call when the pattern is found in its arguments as JSON, `path` first."""
+    [rule] = rules_shown()[1]["toolInterceptor"]["rules"]
+    pattern = rule["pattern"].replace("<reports>", "/r/reports")
+    assert rule["tools"] == ["write"]
+    assert bool(re.search(pattern, json.dumps(call, separators=(",", ":")))) == refused
 
 
 def test_every_lane_to_omp_keeps_claude_and_gemini_off_its_provider() -> None:

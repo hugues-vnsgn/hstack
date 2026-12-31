@@ -22,6 +22,13 @@ Use this lane for every omp, `agy` and Claude Code worker, except [a code review
     "bash": {"patterns": [{"match": "git commit *", "approval": "allow"}, {"match": "*", "approval": "prompt"}]}}
    ```
 
+   For `read` access in omp, add this key too. It refuses every write outside `<reports>`.
+
+   ```json
+   {"toolInterceptor": {"enabled": true, "rules": [{"tools": ["write"], "message": "Write only in the report folder.",
+    "pattern": "^\\{(?!\"path\":\"<reports>/[^\"/]+\")"}]}}
+   ```
+
    For `agy`, a command rule is a prefix, with no `*`. For `read` access, add `"deny": ["write_file(<checkout>)"]` beside `allow`. Only that rule stops `agy` from editing the checkout.
 
    ```json
@@ -44,7 +51,7 @@ Use this lane for every omp, `agy` and Claude Code worker, except [a code review
 
    | [Access](../workers.md#pick-the-route) | `agy` | Claude Code | omp |
    |---|---|---|---|
-   | `read` | `--mode accept-edits`, with the `deny` rule of step 3 | `--permission-mode dontAsk` | Without a command in the brief, drop `edit` and `bash` |
+   | `read` | `--mode accept-edits`, with the `deny` rule of step 3 | `--permission-mode dontAsk` | `--tools read,grep,glob,write`, with `toolInterceptor` of step 3. Add `bash` only when the brief names a command |
    | `edit` | `--mode accept-edits` | `--permission-mode acceptEdits` | As shown |
    | `owner-approved` | `--dangerously-skip-permissions`, no `--mode` | `--permission-mode bypassPermissions` | `--approval-mode yolo`, and rules without `tools` and `bash` |
 
@@ -55,6 +62,7 @@ Use this lane for every omp, `agy` and Claude Code worker, except [a code review
 7. **Wait** with [`orca terminal wait`](orca-pane-commands.md) and `--timeout-ms 270000`, in the background if you can. Then read the report's last line, because idle does not mean done. On `DONE` or `BLOCKED`, go to step 9. Otherwise read the screen:
    - **It asks for permission:** never answer. Tell the owner what it asks, `sleep 270`, then wait again.
    - **It works:** wait again.
+   - **Trust dialog:** as in step 6.
    - **It is idle:** the screen says why, such as a command that `dontAsk` refused. Send a follow-up if that can help. Otherwise the job failed. `Cost cap reached` ends the work.
 
    At the deadline, close the terminal and count the job as timed out.

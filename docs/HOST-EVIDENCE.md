@@ -408,7 +408,9 @@ Observed on 2026-12-31 on macOS with Orca 1.4.327, Claude Code 2.1.358 and `agy`
 
 On the same day, an Antigravity session that Orca had started followed the pages of hStack 0.12.0, read "no Orca" and ran nine omp jobs through `worker.py` (#399). So the check now names a chat, which follows the pane page.
 
-Unobserved: a message to or from such a chat, a lead there that follows the new pages, and a code review started there with `orca terminal create`.
+Later that day two Antigravity leads on `gemini-4-neon-high` ran in ordinary chats, with these pages loaded from a workspace copy. The prompt named the pages and the model, not how to start a worker. The start hook said "in an Orca chat". One lead opened omp and one opened Claude Code with `orca terminal create`, each sent a follow-up to the same terminal, read both reports and closed it. Neither ran `worker.py`. They ran `orca` with `BypassSandbox`. Without it, one call failed with `runtime_access_denied`.
+
+Unobserved: a message to or from such a chat, and a code review started there with `orca terminal create`.
 
 ### orca: The start hook carries the page
 
@@ -463,6 +465,7 @@ Observed on 2026-12-31 on macOS with Orca 1.4.327, `agy` 1.6.7 and Claude Code 2
 - **Start.** `agy` and Claude Code each opened with `orca terminal create`, read a brief, changed a file, ran an allowed command, wrote a report outside the checkout and stayed open. A rules file passed with `--settings` worked for both.
 - **Report file.** `agy` in `plan` mode asked before it wrote the report. With `write_file(<absolute path>)` allowed, it did not. In `accept-edits` it wrote outside the checkout without a question.
 - **`agy` that only reads.** A follow-up in `plan` mode got a written plan and a wait for approval, not the work. Without `--mode`, `agy` took the owner's own mode, which was auto and approves edits. In `accept-edits` with `"deny": ["write_file(<checkout>)"]`, it refused to create a file and to edit one in the checkout. It did a follow-up and wrote both reports into an allowed folder.
+- **omp that only reads.** omp 19.9.1 with `--approval-mode write` and the `write` tool can write in the checkout. With the `toolInterceptor` rule of the page, `omp -p` refused a new file in the checkout by absolute and by relative path, a path through `..`, a file whose content named the report folder, and an overwrite. It wrote plain file names in the report folder. An omp terminal with that rule refused a write in the checkout, ran an allowed `git log -1` and wrote its report.
 - **A command that the rules do not list.** `agy` in `accept-edits` and Claude Code in `acceptEdits` asked on the screen, and `wait --for tui-idle` timed out with no `blockedReason`. Claude Code in `dontAsk` refused the command and went on. In `acceptEdits` it ran `touch` in the checkout without a question.
 - **Browser question.** Without `--no-chrome`, Claude Code stopped at a question about the browser, and the wait returned `satisfied: true`.
 - **Follow-up.** One sent with `orca terminal send` ran in the same Claude Code terminal. `--wait-submit` reported `unsupported` for one of the terminals.
