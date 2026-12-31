@@ -319,15 +319,19 @@ def orca_refusal(job: Job) -> dict:
     place = orca_place(os.environ)
     if not place or job.get("review") or job.get("isolated"):
         return {}
+    page = ""
     if place != "bot":
+        page = "orca-worker.md"
         cli = "agy" if job["harness"] == "antigravity" else job["harness"]
-        start = f"start the {cli} CLI in its own Orca terminal, as {HOSTS / 'orca-worker.md'} says"
+        start = f"read hosts/{page} and start the {cli} CLI in its own terminal"
     elif job["harness"] == "omp":
         start = "a bot chat starts no omp worker, so take the role's next alternative"
     else:
-        start = f"start it with `orca orchestration worker-start`, as {HOSTS / 'orca-bot-start.md'} says"
-    return {"state": "blocked", "reason": f"worker.py does not start this worker in Orca: {start}. The job field review "
-                                          "is only for a code review whose verdict counts"}
+        page = "orca-bot-start.md"
+        start = f"read hosts/{page} and run `orca orchestration worker-start`"
+    # print_summary cuts a long reason, so the next step comes first and the full path last.
+    return {"state": "blocked", "reason": f"in Orca, {start}. worker.py starts only a code review whose verdict counts "
+                                          "there, with the job field review" + (f". The page: {HOSTS / page}" if page else "")}
 
 
 def model_not_for_omp(model: str) -> str:

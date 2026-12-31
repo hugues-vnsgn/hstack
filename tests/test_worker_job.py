@@ -706,23 +706,27 @@ HOSTS = WORKER.parent / "hosts"
 def test_in_orca_only_a_review_starts_a_cli(rig: WorkerRig, place: str, harness: str) -> None:
     rig.env |= ORCA[place]
     fields = {"skip_quota_check": False} if harness == "antigravity" else {}
-    status = rig.run(rig.job(harness, **fields), ANSWERS[harness], usage=USAGE)
+    rig.plan(ANSWERS[harness], usage=USAGE)
+    printed = rig.cli(rig.write_job(rig.job(harness, **fields))).out
+    status = rig.status("job-1")
     assert (status["state"], status["exit"]) == ("blocked", None)
     assert not status.keys() & {"quota_check", "argv_flags"}
     assert (rig.calls(), rig.files()) == ([], ["job-1.status.json"])
     if place != "bot":
         page = HOSTS / "orca-worker.md"
         cli = "agy" if harness == "antigravity" else harness
-        start = f"start the {cli} CLI in its own Orca terminal, as {page} says"
+        start = f"read hosts/{page.name} and start the {cli} CLI in its own terminal."
     elif harness != "omp":
         page = HOSTS / "orca-bot-start.md"
-        start = f"start it with `orca orchestration worker-start`, as {page} says"
+        start = f"read hosts/{page.name} and run `orca orchestration worker-start`."
     else:
-        page = HOSTS / "orca-bot.md"
-        start = "a bot chat starts no omp worker, so take the role's next alternative"
-    assert f"in Orca: {start}. " in status["reason"]
-    assert page.is_file()
-    assert "review is only for a code review whose verdict counts" in status["reason"]
+        page = None
+        start = "a bot chat starts no omp worker, so take the role's next alternative."
+    assert f"in Orca, {start} " in printed
+    assert "a code review whose verdict counts there, with the job field review" in status["reason"]
+    if page:
+        assert page.is_file()
+        assert status["reason"].endswith(str(page))
     assert BOT_TOKEN not in status["reason"]
 
     review = rig.run(rig.job(harness, review=True, **fields), ANSWERS[harness], usage=USAGE)

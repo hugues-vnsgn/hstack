@@ -415,7 +415,9 @@ On the same day, with the pages after two fixes, two more leads ran in ordinary 
 - A Claude Code lead on `claude-opus-5-6` opened `agy` and omp at the same time for two audits, sent `agy` a follow-up and closed both. Then it ran a code review: `orca terminal create` started `worker.py --pane` with `review`, `--wait` returned 0 and the status file said `done`. The runner ended by itself, but its tab stayed in the list until the lead closed it.
 - An Antigravity lead on `gemini-4-neon-high` opened `agy`, with a `deny` rule for the plugin and for each of nine checkouts, sent a follow-up and closed it. The prompt told it not to use `invoke_subagent`.
 
-Two reviews of #401 ran from a Claude Code pane through `orca terminal split` and `worker.py --pane` with `review`. Both ended `done`.
+A Claude Code lead on `claude-opus-5-6` in a pane then opened omp with the rules for `read` access, sent it a follow-up and closed it. omp wrote both reports and changed nothing in the checkout.
+
+Three reviews of #401 ran from a Claude Code pane through `orca terminal split` and `worker.py --pane` with `review`. All three ended `done`.
 
 Unobserved: a message to or from such a chat.
 
