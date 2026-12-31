@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 from worker_rig import (
     OMP_MODEL,
+    ORCA,
     TESTS,
     Run,
     WorkerRig,
@@ -519,6 +520,16 @@ def test_the_other_hosts_give_the_same_reply_from_an_isolated_job(
     assert (verdict["host"], verdict["model"], verdict["effort"]) == (host, model, "high")
     call = benny.worker.calls()[-1]
     assert options(call["argv"]).keys() & {"--no-server", "--untrusted-project"}
+
+
+@pytest.mark.parametrize("place", ORCA)
+def test_a_report_gets_its_verdict_in_orca_too(benny: Benny, place: str) -> None:
+    """worker.py starts no other kind of worker there. Benny's job is isolated."""
+    outside, _ = benny.triage()
+    benny.env |= ORCA[place]
+    inside, _ = benny.triage()
+    assert len(benny.seen()) == 2
+    assert inside.partition("Run record: ")[0] == outside.partition("Run record: ")[0]
 
 
 def test_the_run_record_holds_every_input_and_result(benny: Benny) -> None:

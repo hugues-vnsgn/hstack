@@ -22,13 +22,13 @@ import tempfile
 import textwrap
 import threading
 import time
-from typing import Callable, NamedTuple, Optional, TypedDict
+from typing import Callable, Mapping, NamedTuple, Optional, TypedDict
 
 STATES = ("done", "blocked", "denied", "failed", "timeout")
 EFFORTS = ("low", "medium", "high", "xhigh")
 REQUIRED = ("id", "harness", "brief", "cwd", "model", "effort", "access", "schema_path", "out_dir")
 PATHS = ("brief", "cwd", "schema_path", "out_dir", "plugin_dir")
-FLAGS = ("trim_claude", "skip_quota_check", "isolated")
+FLAGS = ("trim_claude", "skip_quota_check", "isolated", "review")
 DEFAULTS = {"timeout_s": 600, "max_turns": 20, "max_cost_usd": 1}
 GRACE_S = 30
 DRAIN_S = 2
@@ -40,6 +40,13 @@ CHILD_START_SLACK_S = 2
 EMPTY_MCP = '{"mcpServers":{}}'
 AGY_BRIEF_LIMIT = 128_000 if os.name == "posix" else 24_000
 EDIT_ACCESS = ("edit", "owner-approved")
+# The first match wins: a bot chat sets the last variable too, and a bot's worker chat sets it beside a handle.
+ORCA_PLACES = (
+    ("pane", ("ORCA_TERMINAL_HANDLE", "ORCA_PANE_KEY", "ORCA_TAB_ID")),
+    ("bot", ("ORCA_BOT_TOOLS_TOKEN",)),
+    ("chat", ("ORCA_STRUCTURED_SESSION",)),
+)
+HOSTS = Path(__file__).absolute().parent / "hosts"
 # What an isolated CLI needs to start and find its own login. Everything else in the environment may be a secret.
 ISOLATED_ENV = ("HOME", "USER", "LOGNAME", "PATH", "SHELL", "TMPDIR", "LANG", "LC_ALL", "TERM", "CLAUDE_CONFIG_DIR",
                 "USERPROFILE", "USERNAME", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "PATHEXT", "SYSTEMROOT", "COMSPEC")
@@ -77,6 +84,7 @@ class Job(TypedDict, total=False):
     skip_quota_check: bool
     trim_claude: bool
     isolated: bool
+    review: bool
 
 
 class Result(TypedDict, total=False):
@@ -301,6 +309,22 @@ def omp_command(job: Job, prompt: str, schema_text: str) -> tuple:
             "--no-tools", "--tools", ",".join(tools), *flags], prompt
 
 
+def orca_place(env: Mapping) -> str:
+    """Where Orca runs this session: "pane", "bot", "chat" or "". It never returns a value, because one is a secret."""
+    return next((place for place, names in ORCA_PLACES if any(env.get(name) for name in names)), "")
+
+
+def orca_refusal(job: Job) -> dict:
+    """In Orca a worker opens as itself, so this runner starts only a code review or an isolated job there."""
+    place = orca_place(os.environ)
+    if not place or job.get("review") or job.get("isolated"):
+        return {}
+    start = (f"start it with `orca orchestration worker-start`, as {HOSTS / 'orca-bot-start.md'} says" if place == "bot"
+             else f"start the {job['harness']} CLI in its own Orca terminal, as {HOSTS / 'orca-worker.md'} says")
+    return {"state": "blocked", "reason": f"worker.py does not start this worker in Orca: {start}. The job field review "
+                                          "is only for a code review whose verdict counts"}
+
+
 def model_not_for_omp(model: str) -> str:
     *providers, name = model.split("/")
     if OWN_CLI_MODEL.search(name) or "anthropic" in map(str.lower, providers):
@@ -322,7 +346,8 @@ def agy_refusal(job: Job, prompt: str) -> dict:
     blocked = claude_on_agy(job["model"])
     if blocked:
         return {"state": "blocked", "reason": blocked}
-    too_long = "" if job.get("isolated") else agy_brief_problem(prompt)  # Only an argument has the limit.
+    # Only an argument has the limit, and a job that Orca starts another way needs its own reason.
+    too_long = "" if job.get("isolated") or orca_refusal(job) else agy_brief_problem(prompt)
     return {"state": "failed", "reason": too_long} if too_long else {}
 
 
@@ -1244,7 +1269,7 @@ def run_job(job: Job, out: Optional[object] = None) -> Result:
     harness = HARNESS[job["harness"]]
     result: Result = {key: job[key] for key in ("id", "harness", "model", "effort", "access")}
     started = time.monotonic()
-    refused = harness.refusal(job, prompt)
+    refused = harness.refusal(job, prompt) or orca_refusal(job)
     progress = harness.progress(out, job["cwd"]) if out is not None and harness.progress and not refused else None
     if progress is not None:
         show(f"[{job['id']}] {harness.model(job)} ({job['access']})", out)
@@ -1321,7 +1346,9 @@ def access_flags(access: str) -> str:
 def help_text() -> str:
     edits = " or ".join(EDIT_ACCESS)
     commands = {
-        "<job.json>": "Run the job, write its status file last and print one summary line.",
+        "<job.json>": (
+            "Run the job, write its status file last and print one summary line. In Orca this runs only a job with "
+            "review or isolated."),
         "--pane": (
             "The same run in a terminal pane, started as `worker.py --pane <job.json>; exit`. An antigravity "
             "or omp job prints `[<id>] <model> (<access>)`, a `[tool] <name> <detail>` line per tool step and the "
@@ -1391,6 +1418,11 @@ def help_text() -> str:
             "the reason names the step. "
             "omp closes what lies beside cwd when the job starts, but not what appears there later. Each CLI keeps its "
             "own login."),
+        "review": (
+            "Optional, default false. true is only for a code review whose verdict counts. In an Orca pane, chat or bot "
+            "chat, a job with neither review nor isolated ends blocked before any CLI or quota check starts. The reason "
+            "names the page that starts the worker in its own Orca terminal, or through worker-start in a bot chat. "
+            "Outside Orca review changes nothing."),
     }
     access = {
         "read": access_flags("read"),
@@ -1401,8 +1433,9 @@ def help_text() -> str:
     }
     states = {
         "done": "The worker answered done.",
-        "blocked": "The worker answered blocked, or the runner did not start the CLI: an empty agy quota, or a "
-                   "Claude or Gemini model on a CLI that hStack does not use for it.",
+        "blocked": "The worker answered blocked, or the runner did not start the CLI: an empty agy quota, a "
+                   "Claude or Gemini model on a CLI that hStack does not use for it, or in Orca a job with neither "
+                   "review nor isolated.",
         "denied": "A tool was denied, even when the worker answered done or agy reported SUCCESS.",
         "failed": (
             "The CLI did not start, exited non-zero even after a done answer, reported an error or gave no usable "

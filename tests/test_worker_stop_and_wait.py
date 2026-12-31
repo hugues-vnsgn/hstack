@@ -36,7 +36,10 @@ def rig(tmp_path: Path) -> Iterator[WorkerRig]:
 
 
 @pytest.fixture
-def worker() -> Iterator[Any]:
+def worker(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
+    """worker.py in this process, which must not see the Orca that the tests may run in."""
+    for name in [name for name in os.environ if name.startswith("ORCA_")]:
+        monkeypatch.delenv(name)
     spec = importlib.util.spec_from_file_location("worker_in_process", WORKER)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)

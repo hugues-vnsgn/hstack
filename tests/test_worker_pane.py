@@ -323,7 +323,7 @@ def test_a_run_that_is_not_done_stays_open_without_a_terminal_until_a_signal(
 def test_without_the_pane_flag_a_run_in_an_orca_terminal_never_stays_open(rig: WorkerRig) -> None:
     rig.plan(agy_result(**DENIED))
     orca = {"ORCA_TERMINAL_HANDLE": "term_shell", "ORCA_PANE_KEY": "tab:leaf"}
-    pane = Pane(rig, rig.write_job(rig.job("antigravity")), env=orca)
+    pane = Pane(rig, rig.write_job(rig.job("antigravity", review=True)), env=orca)
     assert pane.close() == 0
     assert pane.text.startswith("job-1 denied ")
     assert pane.text.count("\n") == 1
